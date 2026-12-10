@@ -64,28 +64,24 @@ const PRESS_END_ORDER_INDEX = 1000;
 const MENU_ABOVE_BUTTON_GAP = 4;
 
 /**
- * The keys the plugin reads from the `dropdownMenu` object. `settingsSchema` lists them as the only keys
- * `validateSettings()` accepts there, so a key the plugin starts to read belongs here.
+ * What the function form of the `dropdownMenu` list receives.
  */
-export interface DropdownMenuSettings {
-  callback?: Function | null;
-  uiContainer?: HTMLElement | null;
-  items?: Array<string | Record<string, unknown>> | Record<string, unknown> | null;
-  sections?: DropdownMenuSection[] | null;
-}
-
-/**
- * What a section's `render()` receives besides its element.
- */
-export interface DropdownMenuSectionContext {
+export interface DropdownMenuContext {
   /**
    * The Handsontable instance.
    */
   hot: HotInstance;
   /**
-   * The visual index of the column the menu was opened for, or `-1` when no column is selected.
+   * The visual index of the column the menu is built for, or `-1` when no column is selected (the list is also
+   * built once when the plugin is enabled, before any column is selected).
    */
   column: number;
+}
+
+/**
+ * What a section's `render()` receives besides its element.
+ */
+export interface DropdownMenuSectionContext extends DropdownMenuContext {
   /**
    * Closes the column menu.
    */
@@ -95,6 +91,7 @@ export interface DropdownMenuSectionContext {
 /**
  * A group of controls drawn beside the items of the column menu, in the same popup, as a `fieldset` named by
  * its title. The column menu's own `role="menu"` holds the items only, so a form control belongs in a section.
+ * In the `dropdownMenu` list, an entry with a `render` function is a section.
  */
 export interface DropdownMenuSection {
   /**
@@ -106,14 +103,31 @@ export interface DropdownMenuSection {
    */
   title: string | (() => string);
   /**
-   * Returns `true` to leave the section out of the menu opened for the given visual column.
-   */
-  hidden?: (column: number) => boolean;
-  /**
    * Draws the section's content into its `fieldset`, after the `legend`. A function it returns runs when the menu
    * closes.
    */
   render: (element: HTMLElement, context: DropdownMenuSectionContext) => void | (() => void);
+}
+
+/**
+ * One entry of the `dropdownMenu` list: the key of a predefined item, a separator, an item definition, or a
+ * section.
+ */
+export type DropdownMenuEntry = string | Record<string, unknown> | DropdownMenuSection;
+
+/**
+ * The `dropdownMenu` list: the entries, or a function that returns them, called each time the menu is built.
+ */
+export type DropdownMenuList = DropdownMenuEntry[] | ((context: DropdownMenuContext) => DropdownMenuEntry[]);
+
+/**
+ * The keys the plugin reads from the `dropdownMenu` object. `settingsSchema` lists them as the only keys
+ * `validateSettings()` accepts there, so a key the plugin starts to read belongs here.
+ */
+export interface DropdownMenuSettings {
+  callback?: Function | null;
+  uiContainer?: HTMLElement | null;
+  items?: DropdownMenuList | Record<string, unknown> | null;
 }
 
 /**
@@ -244,6 +258,10 @@ export class DropdownMenu extends BasePlugin {
    */
   itemsFactory: ItemsFactory | null = null;
   /**
+   * The sections of the list the menu was last built from.
+   */
+  #sections: MenuSection[] = [];
+  /**
    * Instance of {@link Menu}.
    *
    * @private
@@ -317,7 +335,7 @@ export class DropdownMenu extends BasePlugin {
         // Resolved on each open, so the name follows a language changed after the plugin was enabled.
         ariaLabel: () => this.hot.getTranslatedPhrase(DROPDOWNMENU_LABEL),
         itemsAriaLabel: () => this.hot.getTranslatedPhrase(DROPDOWNMENU_ITEMS_LABEL),
-        sections: () => this.#resolveSections(),
+        sections: () => this.#sections,
         keepInViewport: true,
         container: (typeof settings === 'object' ? settingsObj.uiContainer : null) ||
           this.hot.rootPortalElement,
@@ -358,15 +376,16 @@ export class DropdownMenu extends BasePlugin {
 
     this.itemsFactory = new ItemsFactory(this.hot, DropdownMenu.DEFAULT_ITEMS, PLUGIN_KEY);
 
-    const settings = this.hot.getSettings()[PLUGIN_KEY];
+    const { itemsPattern, sections } = this.#resolveList();
     const predefinedItems = {
-      items: this.itemsFactory.getItems(settings)
+      items: this.itemsFactory.getItems(itemsPattern)
     };
 
+    this.#sections = sections;
     this.hot.runHooks('afterDropdownMenuDefaultOptions', predefinedItems);
 
     this.itemsFactory.setPredefinedItems(predefinedItems.items);
-    const menuItems = this.itemsFactory.getItems(settings, reportUnresolvedKeys);
+    const menuItems = this.itemsFactory.getItems(itemsPattern, reportUnresolvedKeys);
 
     this.hot.runHooks('beforeDropdownMenuSetItems', menuItems);
 
@@ -649,53 +668,124 @@ export class DropdownMenu extends BasePlugin {
   }
 
   /**
-   * Resolves the `sections` of the settings for one open: the valid ones the column does not leave out, with
-   * their titles read and their `render()` bound to the column the menu opened for.
+   * Reads the `dropdownMenu` setting for one build of the menu: the pattern of its items, as `ItemsFactory`
+   * takes it, and its sections. A list given as a function is called here, with the column the menu is built for.
+   * The object form of `items` (keys mapped to items) holds no sections and is passed on as it is.
    *
-   * @returns {MenuSection[]}
+   * @returns {{ itemsPattern: unknown, sections: MenuSection[] }}
    */
-  #resolveSections(): MenuSection[] {
-    const settings = this.hot.getSettings()[PLUGIN_KEY];
-    const declared = typeof settings === 'object' && settings !== null
-      ? (settings as DropdownMenuSettings).sections
-      : null;
+  #resolveList(): { itemsPattern: unknown; sections: MenuSection[] } {
+    const settings = this.hot.getSettings()[PLUGIN_KEY] as unknown;
+    const column = this.hot.getSelectedRangeLast()?.highlight.col ?? -1;
+    const declared = this.#readDeclaredList(settings);
+    const list = typeof declared === 'function' ? this.#callListFunction(declared, column) : declared;
 
-    if (!Array.isArray(declared) || declared.length === 0) {
-      return [];
+    if (!Array.isArray(list)) {
+      return { itemsPattern: settings, sections: [] };
     }
 
-    const column = this.hot.getSelectedRangeLast()?.highlight.col ?? -1;
+    const items: unknown[] = [];
+    const sections: DropdownMenuSection[] = [];
+
+    list.forEach((entry) => {
+      if (!this.#isSectionEntry(entry)) {
+        if (sections.length > 0) {
+          this.#warnAboutSectionOrder(sections[sections.length - 1]);
+        }
+
+        items.push(entry);
+
+      } else if (this.#isValidSection(entry)) {
+        sections.push(entry);
+      }
+    });
+
     const context: DropdownMenuSectionContext = { hot: this.hot, column, close: () => this.close() };
 
-    return declared
-      .filter(section => this.#isValidSection(section) && !section.hidden?.(column))
-      .map(section => ({
+    return {
+      itemsPattern: items,
+      sections: sections.map(section => ({
         key: section.key,
         title: String((typeof section.title === 'function' ? section.title() : section.title) ?? ''),
         render: (element: HTMLElement) => section.render(element, context),
-      }));
+      })),
+    };
   }
 
   /**
-   * Tells whether a declared section can be drawn: a non-empty string `key` and a `render` function. A section
-   * that cannot is left out with a warning, once per grid and key.
+   * Returns the list the setting declares: the setting itself when it is an array or a function, or its `items`.
    *
-   * @param {unknown} section The declared section.
+   * @param {unknown} settings The `dropdownMenu` setting.
+   * @returns {unknown}
+   */
+  #readDeclaredList(settings: unknown): unknown {
+    if (Array.isArray(settings) || typeof settings === 'function') {
+      return settings;
+    }
+
+    return typeof settings === 'object' && settings !== null ? (settings as DropdownMenuSettings).items : null;
+  }
+
+  /**
+   * Calls a list given as a function. A result that is no array is reported once and read as an empty list.
+   *
+   * @param {Function} listFunction The function form of the list.
+   * @param {number} column The visual column the menu is built for.
+   * @returns {DropdownMenuEntry[]}
+   */
+  #callListFunction(listFunction: Function, column: number): DropdownMenuEntry[] {
+    const list = listFunction({ hot: this.hot, column } satisfies DropdownMenuContext) as unknown;
+
+    if (Array.isArray(list)) {
+      return list as DropdownMenuEntry[];
+    }
+
+    warnOnce(this.hot, 'dropdownMenu.list:not-an-array',
+      'A `dropdownMenu` list given as a function must return an array of entries. The column menu shows no items.');
+
+    return [];
+  }
+
+  /**
+   * Tells whether an entry of the list is a section: an object with a `render` function. A menu item takes a
+   * `renderer`, never a `render`.
+   *
+   * @param {unknown} entry The entry.
    * @returns {boolean}
    */
-  #isValidSection(section: unknown): section is DropdownMenuSection {
-    const candidate = (typeof section === 'object' && section !== null ? section : {}) as Record<string, unknown>;
-    const hasKey = typeof candidate.key === 'string' && candidate.key !== '';
+  #isSectionEntry(entry: unknown): entry is DropdownMenuSection {
+    return typeof entry === 'object' && entry !== null &&
+      typeof (entry as Record<string, unknown>).render === 'function';
+  }
 
-    if (hasKey && typeof candidate.render === 'function') {
+  /**
+   * Tells whether a section can be drawn: it needs a non-empty string `key`. A section that cannot is left out
+   * with a warning, once per grid.
+   *
+   * @param {DropdownMenuSection} section The section.
+   * @returns {boolean}
+   */
+  #isValidSection(section: DropdownMenuSection): boolean {
+    if (typeof section.key === 'string' && section.key !== '') {
       return true;
     }
 
-    warnOnce(this.hot, `dropdownMenu.sections:${hasKey ? candidate.key : 'no-key'}`,
-      'A `dropdownMenu.sections` entry needs a non-empty string `key` and a `render` function. ' +
-      `It is left out of the column menu${hasKey ? ` (key: "${candidate.key}")` : ''}.`);
+    warnOnce(this.hot, 'dropdownMenu.section:no-key',
+      'A section of the `dropdownMenu` list needs a non-empty string `key`. It is left out of the column menu.');
 
     return false;
+  }
+
+  /**
+   * Reports, once per grid and section, a section listed before a menu item. Sections are drawn below the items,
+   * so the list should end with them.
+   *
+   * @param {DropdownMenuSection} section The section listed before an item.
+   */
+  #warnAboutSectionOrder(section: DropdownMenuSection) {
+    warnOnce(this.hot, `dropdownMenu.section-order:${section.key}`,
+      `The "${section.key}" section of the \`dropdownMenu\` list stands before a menu item. Sections are drawn ` +
+      'below the items of the column menu, so list them after the items.');
   }
 
   /**

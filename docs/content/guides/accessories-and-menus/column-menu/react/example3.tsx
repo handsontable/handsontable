@@ -47,7 +47,7 @@ const ExampleComponent = () => {
       autoWrapRow={true}
       autoWrapCol={true}
       height="auto"
-      dropdownMenu={{ items: ['make_read_only', '---------', 'alignment'], sections: [renameColumn] }}
+      dropdownMenu={['make_read_only', '---------', 'alignment', renameColumn]}
     />
   );
 };

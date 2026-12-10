@@ -152,16 +152,17 @@ The menu builds its item list every time it opens, so entries follow the current
 
 ## Add your own controls to the column menu
 
-A menu item runs one command. To put a form in the column menu -- a field, a select, a button -- add a section with the `sections` option of [`dropdownMenu`](@/api/options.md#dropdownmenu). The menu draws each section below its items, in the same popup, as a named group: a `fieldset` whose `legend` is the section's title. Screen readers announce the items as the "Column actions" menu and each section as a group with its title.
+A menu item runs one command. To put a form in the column menu -- a field, a select, a button -- add a section to the [`dropdownMenu`](@/api/options.md#dropdownmenu) list. An entry with a `render` function is a section. The menu draws the sections below its items, in the same popup, each as a named group: a `fieldset` whose `legend` is the section's title. Screen readers announce the items as the "Column actions" menu and each section as a group with its title.
 
 | Property | Type | Description |
 | --- | --- | --- |
 | `key` | `string` | Identifies the section. Written to the section's element as `data-key`. Required. |
 | `title` | `string` or a function returning a string | The section's title, shown as its `legend` and announced as the group's name. A function is called each time the menu opens, so the title can follow the language. |
-| `hidden` | `(column) => boolean` | Optional. Return `true` to leave the section out for that column. Gets the visual index of the column the menu opened for. |
 | `render` | `(element, context) => void` or a function returning a cleanup function | Draws the section's controls into `element`. Called each time the menu opens. A function it returns runs when the menu closes. Required. |
 
 The `context` argument of `render` holds `hot` (the Handsontable instance), `column` (the visual index of the column the menu opened for), and `close()`, which closes the menu and returns the focus to the grid. Build the controls with `element.ownerDocument`, so they belong to the document the menu renders in, also when you set the menu's `uiContainer` to an element of another document.
+
+List the sections after the items. A section listed before an item is still drawn below the items, and Handsontable logs a console warning about the order.
 
 The example below adds a **Rename column** section. Open the column menu, change the header, and click **Apply**.
 
@@ -208,7 +209,35 @@ The example below adds a **Rename column** section. Open the column menu, change
 
 :::
 
-A key or a click inside a section never runs a menu item. With `items` set to an empty array, the menu shows the sections alone, and opening it moves the focus to the first control of the first section.
+A key or a click inside a section never runs a menu item. A list that holds sections only shows them alone, and opening the menu moves the focus to the first control of the first section.
+
+## Build the column menu for each column
+
+To change the menu from column to column, set [`dropdownMenu`](@/api/options.md#dropdownmenu) to a function. Handsontable calls it each time it builds the menu, with `hot` (the Handsontable instance) and `column` (the visual index of the column the menu opens for), and uses the list it returns. The function is also called once when the plugin is enabled, with `column` set to `-1`.
+
+```js
+dropdownMenu: ({ column }) => [
+  'col_left',
+  'col_right',
+  // no "Remove column" in the first column
+  ...(column === 0 ? [] : ['---------', 'remove_col']),
+  '---------',
+  'alignment',
+],
+```
+
+The function takes the place of a `hidden` function on each item: an entry you leave out of the list is not in the menu. To keep other settings next to the list, pass the function as `items`: `dropdownMenu: { items: ({ column }) => [...], uiContainer }`.
+
+## Change a predefined item
+
+To change one property of a predefined item, list an object with the item's `key` and the properties to change. The properties you leave out -- the item's action, its `disabled` rule, its submenu -- stay as they are.
+
+```js
+dropdownMenu: [
+  { key: 'col_left', name: 'Add a column before' },
+  'col_right',
+],
+```
 
 ## Filter menu items
 

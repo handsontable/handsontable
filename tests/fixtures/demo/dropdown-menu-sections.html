@@ -32,8 +32,9 @@
 </head>
 <body>
   <!--
-    Column menu sections (`dropdownMenu.sections`). The column menu shows a "Column note" section with a
-    labeled field and a Save button beside its items. The section is left out for the last column.
+    Column menu sections (entries of the `dropdownMenu` list with a `render` function). The column menu shows a "Column note" section with a
+    labeled field and a Save button beside its items. The list is a function, and it leaves the section out for
+    the last column.
     `buildGrid()` builds the grid on demand, so one page serves both `ariaTags` values and a menu with no items.
     Every Save and every cleanup is recorded in `window.sectionLog`.
   -->
@@ -57,7 +58,6 @@
     const noteSection = {
       key: 'columnNote',
       title: 'Column note',
-      hidden: column => column === 4,
       render(element, { column, close }) {
         const doc = element.ownerDocument;
         const label = doc.createElement('label');
@@ -98,13 +98,13 @@
           width: 700,
           height: 300,
           filters,
-          dropdownMenu: {
-            items: noItems ? [] : [
-              'col_left', 'col_right', '---------', 'alignment', 'clear_column',
-              ...(filters ? ['---------', 'filter_by_condition', 'filter_by_value', 'filter_action_bar'] : []),
-            ],
-            sections: [noteSection],
-          },
+          // One list: the items, then the section (an entry with a `render` function).
+          dropdownMenu: ({ column }) => [
+            ...(noItems ? [] : ['col_left', 'col_right', '---------', 'alignment', 'clear_column']),
+            ...(filters && !noItems ? ['---------', 'filter_by_condition', 'filter_by_value', 'filter_action_bar'] : []),
+            // The last column gets no section.
+            ...(column === 4 ? [] : [noteSection]),
+          ],
           ariaTags,
           licenseKey: window.htTestLicenseKey,
         });

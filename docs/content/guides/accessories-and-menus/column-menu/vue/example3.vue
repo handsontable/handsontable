@@ -45,7 +45,7 @@ const hotSettings: GridSettings = {
   autoWrapRow: true,
   autoWrapCol: true,
   height: 'auto',
-  dropdownMenu: { items: ['make_read_only', '---------', 'alignment'], sections: [renameColumn] },
+  dropdownMenu: ['make_read_only', '---------', 'alignment', renameColumn],
   // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/
 };
 </script>

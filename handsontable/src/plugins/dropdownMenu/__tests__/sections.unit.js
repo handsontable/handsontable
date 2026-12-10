@@ -1,14 +1,18 @@
 import Handsontable from 'handsontable/base';
-import { AutoColumnSize, DropdownMenu, HiddenRows, registerPlugin } from 'handsontable/plugins';
+import {
+  AutoColumnSize, DropdownMenu, HiddenColumns, HiddenRows, ManualColumnFreeze, registerPlugin,
+} from 'handsontable/plugins';
 import { registerLanguageDictionary, plPL } from 'handsontable/i18n';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 registerPlugin(AutoColumnSize);
 registerPlugin(DropdownMenu);
+registerPlugin(HiddenColumns);
 registerPlugin(HiddenRows);
+registerPlugin(ManualColumnFreeze);
 registerLanguageDictionary(plPL);
 
-describe('DropdownMenu: sections', () => {
+describe('DropdownMenu: the list of items and sections', () => {
   let container;
   let hot;
 
@@ -66,6 +70,27 @@ describe('DropdownMenu: sections', () => {
     };
   }
 
+  /**
+   * Reads the keys of the sections the open menu draws.
+   *
+   * @param {object} menu The opened menu.
+   * @returns {string[]}
+   */
+  function sectionKeys(menu) {
+    return Array.from(menu.container.querySelectorAll('.ht-menu-section')).map(element => element.dataset.key);
+  }
+
+  /**
+   * Reads the texts of the items the open menu draws.
+   *
+   * @param {object} menu The opened menu.
+   * @returns {string[]}
+   */
+  function itemTexts(menu) {
+    return menu.hotMenu.getSourceData()
+      .map(item => (typeof item.name === 'function' ? item.name.call(hot) : item.name));
+  }
+
   beforeEach(() => {
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -78,9 +103,10 @@ describe('DropdownMenu: sections', () => {
     }
 
     container.remove();
+    jest.restoreAllMocks();
   });
 
-  it('should draw no panel and keep the menu as it was when no section is declared', () => {
+  it('should draw no panel and keep the menu as it was when the list holds no section', () => {
     createGrid({ dropdownMenu: true });
 
     const menu = openMenu();
@@ -91,10 +117,8 @@ describe('DropdownMenu: sections', () => {
     expect(menu.hotMenu.rootElement.getAttribute('aria-label')).toBe('Column menu');
   });
 
-  it('should draw each section as a fieldset with a legend after the menu grid, in the declared order', () => {
-    createGrid({
-      dropdownMenu: { items: ['col_left', 'col_right'], sections: [inputSection('first'), inputSection('second')] },
-    });
+  it('should read an entry with a render function as a section, drawn after the menu grid in the listed order', () => {
+    createGrid({ dropdownMenu: ['col_left', 'col_right', inputSection('first'), inputSection('second')] });
 
     const menu = openMenu();
     const panel = menu.container.querySelector('.ht-menu-sections');
@@ -102,15 +126,25 @@ describe('DropdownMenu: sections', () => {
 
     expect(panel.parentElement).toBe(menu.container);
     expect(menu.container.querySelector(':scope > .ht_master').contains(panel)).toBe(false);
-    expect(Array.from(fieldsets).map(fieldset => fieldset.dataset.key)).toEqual(['first', 'second']);
+    expect(sectionKeys(menu)).toEqual(['first', 'second']);
     expect(fieldsets[0].querySelector(':scope > legend').textContent).toBe('Title of first');
     expect(fieldsets[0].querySelector('input')).not.toBeNull();
+    expect(itemTexts(menu)).toEqual(['Insert column left', 'Insert column right']);
+  });
+
+  it('should read the list from the `items` of the object form too', () => {
+    createGrid({ dropdownMenu: { items: ['col_left', inputSection('probe')] } });
+
+    const menu = openMenu();
+
+    expect(sectionKeys(menu)).toEqual(['probe']);
+    expect(itemTexts(menu)).toEqual(['Insert column left']);
   });
 
   it('should hand render() the visual column, the instance and a close() that closes the menu', () => {
     const render = jest.fn();
 
-    createGrid({ dropdownMenu: { items: ['col_left'], sections: [{ key: 'probe', title: 'Probe', render }] } });
+    createGrid({ dropdownMenu: ['col_left', { key: 'probe', title: 'Probe', render }] });
 
     const menu = openMenu(2);
     const [element, context] = render.mock.calls[render.mock.calls.length - 1];
@@ -124,28 +158,91 @@ describe('DropdownMenu: sections', () => {
     expect(menu.isClosed()).toBe(true);
   });
 
-  it('should leave out a section whose hidden() answers true for the column', () => {
-    createGrid({
-      dropdownMenu: {
-        items: ['col_left'],
-        sections: [inputSection('always'), inputSection('notFirst', { hidden: column => column === 0 })],
-      },
+  describe('a list given as a function', () => {
+    it('should be called on each open with the instance and the column the menu opens for', () => {
+      const list = jest.fn(({ column }) => [
+        'col_left',
+        ...(column === 0 ? [] : ['col_right', inputSection('notFirst')]),
+      ]);
+
+      createGrid({ dropdownMenu: list });
+
+      let menu = openMenu(0);
+
+      expect(list).toHaveBeenLastCalledWith({ hot, column: 0 });
+      expect(itemTexts(menu)).toEqual(['Insert column left']);
+      expect(sectionKeys(menu)).toEqual([]);
+      expect(menu.container.getAttribute('role')).toBe('menu');
+
+      hot.getPlugin('dropdownMenu').close();
+      menu = openMenu(1);
+
+      expect(list).toHaveBeenLastCalledWith({ hot, column: 1 });
+      expect(itemTexts(menu)).toEqual(['Insert column left', 'Insert column right']);
+      expect(sectionKeys(menu)).toEqual(['notFirst']);
+      expect(menu.container.getAttribute('role')).toBe('group');
     });
 
-    let keys = Array.from(openMenu(0).container.querySelectorAll('.ht-menu-section')).map(el => el.dataset.key);
+    it('should work as the `items` of the object form', () => {
+      createGrid({ dropdownMenu: { items: ({ column }) => (column === 1 ? ['col_right'] : ['col_left']) } });
 
-    expect(keys).toEqual(['always']);
+      expect(itemTexts(openMenu(1))).toEqual(['Insert column right']);
+    });
 
-    hot.getPlugin('dropdownMenu').close();
-    keys = Array.from(openMenu(1).container.querySelectorAll('.ht-menu-section')).map(el => el.dataset.key);
+    it('should be called with column -1 when the plugin builds the list with no column selected', () => {
+      const list = jest.fn(() => ['col_left']);
 
-    expect(keys).toEqual(['always', 'notFirst']);
+      createGrid({ dropdownMenu: list });
+
+      expect(list).toHaveBeenCalledWith({ hot, column: -1 });
+    });
+
+    it('should show no items and warn once when the function returns no array', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      createGrid({ dropdownMenu: () => 'col_left' });
+      hot.selectColumns(0);
+      hot.getPlugin('dropdownMenu').open({ top: 0, left: 0 });
+      hot.getPlugin('dropdownMenu').close();
+      hot.getPlugin('dropdownMenu').open({ top: 0, left: 0 });
+
+      const reports = warn.mock.calls.filter(([message]) => String(message).includes('must return an array'));
+
+      expect(reports).toHaveLength(1);
+    });
+
+    it('should resolve an entry of a plugin that only makes its items available', () => {
+      createGrid({
+        hiddenColumns: true,
+        dropdownMenu: () => ['col_left', 'hidden_columns_hide'],
+      });
+
+      expect(itemTexts(openMenu(1))).toEqual(['Insert column left', 'Hide column']);
+    });
+
+    it('should hand both menu hooks the items only, never a section', () => {
+      const afterDefaultOptions = jest.fn();
+      const beforeSetItems = jest.fn();
+
+      createGrid({
+        dropdownMenu: () => ['col_left', inputSection('probe')],
+        afterDropdownMenuDefaultOptions: afterDefaultOptions,
+        beforeDropdownMenuSetItems: beforeSetItems,
+      });
+      openMenu(1);
+
+      const defaults = afterDefaultOptions.mock.calls[afterDefaultOptions.mock.calls.length - 1][0].items;
+      const finalItems = beforeSetItems.mock.calls[beforeSetItems.mock.calls.length - 1][0];
+
+      expect(defaults.some(item => typeof item.render === 'function')).toBe(false);
+      expect(finalItems.map(item => item.key)).toEqual(['col_left']);
+    });
   });
 
   it('should read a function title on each open', () => {
     let title = 'First';
 
-    createGrid({ dropdownMenu: { items: ['col_left'], sections: [inputSection('probe', { title: () => title })] } });
+    createGrid({ dropdownMenu: ['col_left', inputSection('probe', { title: () => title })] });
 
     expect(openMenu().container.querySelector('legend').textContent).toBe('First');
 
@@ -158,9 +255,7 @@ describe('DropdownMenu: sections', () => {
   it('should run the function render() returned when the menu closes, and remove the panel', () => {
     const cleanup = jest.fn();
 
-    createGrid({
-      dropdownMenu: { items: ['col_left'], sections: [{ key: 'probe', title: 'Probe', render: () => cleanup }] },
-    });
+    createGrid({ dropdownMenu: ['col_left', { key: 'probe', title: 'Probe', render: () => cleanup }] });
 
     const menu = openMenu();
 
@@ -173,7 +268,7 @@ describe('DropdownMenu: sections', () => {
   });
 
   it('should name the popup as a group and the items as the column actions while a section shows', () => {
-    createGrid({ dropdownMenu: { items: ['col_left'], sections: [inputSection('probe')] } });
+    createGrid({ dropdownMenu: ['col_left', inputSection('probe')] });
 
     const menu = openMenu();
 
@@ -188,7 +283,7 @@ describe('DropdownMenu: sections', () => {
   });
 
   it('should take both names from the language', () => {
-    createGrid({ language: 'pl-PL', dropdownMenu: { items: ['col_left'], sections: [inputSection('probe')] } });
+    createGrid({ language: 'pl-PL', dropdownMenu: ['col_left', inputSection('probe')] });
 
     const menu = openMenu();
 
@@ -197,23 +292,8 @@ describe('DropdownMenu: sections', () => {
       .toBe(plPL['DropdownMenu:itemsLabel']);
   });
 
-  it('should build the menu on the container again, as a named menu, when the next open shows no section', () => {
-    createGrid({
-      dropdownMenu: { items: ['col_left'], sections: [inputSection('notFirst', { hidden: column => column === 0 })] },
-    });
-
-    expect(openMenu(1).container.getAttribute('role')).toBe('group');
-
-    hot.getPlugin('dropdownMenu').close();
-    const menu = openMenu(0);
-
-    expect(menu.container.getAttribute('role')).toBe('menu');
-    expect(menu.container.getAttribute('aria-label')).toBe('Column menu');
-    expect(menu.container.querySelector(':scope > .ht_master').hasAttribute('role')).toBe(false);
-  });
-
   it('should write no role and no name with ariaTags off, and keep the legend', () => {
-    createGrid({ ariaTags: false, dropdownMenu: { items: ['col_left'], sections: [inputSection('probe')] } });
+    createGrid({ ariaTags: false, dropdownMenu: ['col_left', inputSection('probe')] });
 
     const menu = openMenu();
 
@@ -222,13 +302,14 @@ describe('DropdownMenu: sections', () => {
     expect(menu.container.querySelector('legend').textContent).toBe('Title of probe');
   });
 
-  it('should show the sections alone, with no menu grid in the tree, when no item is listed', () => {
-    createGrid({ dropdownMenu: { items: [], sections: [inputSection('probe')] } });
+  it('should show the sections alone, with no menu grid in the tree, when the list holds no item', () => {
+    createGrid({ dropdownMenu: [inputSection('probe')] });
 
     const menu = openMenu();
 
     expect(menu.isOpened()).toBe(true);
-    expect(menu.container.querySelector('.ht-menu-section')).not.toBeNull();
+    expect(sectionKeys(menu)).toEqual(['probe']);
+
     const items = menu.container.querySelector(':scope > .ht_master');
 
     expect(items.hidden).toBe(true);
@@ -238,10 +319,7 @@ describe('DropdownMenu: sections', () => {
 
   it('should close the menu it opened when a render() throws, and let the error through', () => {
     createGrid({
-      dropdownMenu: {
-        items: ['col_left'],
-        sections: [{ key: 'broken', title: 'Broken', render() { throw new Error('render failed'); } }],
-      },
+      dropdownMenu: ['col_left', { key: 'broken', title: 'Broken', render() { throw new Error('render failed'); } }],
     });
 
     const plugin = hot.getPlugin('dropdownMenu');
@@ -253,14 +331,65 @@ describe('DropdownMenu: sections', () => {
     expect(plugin.menu.container.querySelector('.ht-menu-sections')).toBeNull();
   });
 
-  it('should reject a section with no key or no render function', () => {
+  it('should leave out a section with no key and warn once', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
-    createGrid({ dropdownMenu: { items: ['col_left'], sections: [{ title: 'No key', render() {} }, { key: 'x' }] } });
+    createGrid({ dropdownMenu: ['col_left', { title: 'No key', render() {} }] });
 
     const menu = openMenu();
 
     expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
-    expect(warn).toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('non-empty string `key`'))).toHaveLength(1);
+  });
+
+  it('should draw a section listed before an item below the items, and warn once about the order', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    createGrid({ dropdownMenu: ['col_left', inputSection('early'), 'col_right'] });
+
+    const menu = openMenu();
+
+    expect(itemTexts(menu)).toEqual(['Insert column left', 'Insert column right']);
+    expect(sectionKeys(menu)).toEqual(['early']);
+
+    hot.getPlugin('dropdownMenu').close();
+    openMenu();
+
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('stands before a menu item')))
+      .toHaveLength(1);
+  });
+
+  it('should let an item object change a known item by its key, and keep what the object leaves out', () => {
+    createGrid({
+      manualColumnFreeze: true,
+      dropdownMenu: [{ key: 'col_left', name: 'Add before' }, { key: 'freeze_column', name: 'Pin' }, 'col_right'],
+    });
+
+    const items = openMenu(1).hotMenu.getSourceData();
+
+    expect(items.map(item => item.key)).toEqual(['col_left', 'freeze_column', 'col_right']);
+    expect(items[0].name).toBe('Add before');
+    expect(typeof items[0].callback).toBe('function');
+    expect(items[1].name).toBe('Pin');
+    expect(typeof items[1].callback).toBe('function');
+
+    hot.getPlugin('dropdownMenu').close();
+    hot.selectColumns(1);
+    hot.getPlugin('dropdownMenu').executeCommand('col_left');
+
+    expect(hot.countCols()).toBe(4);
+    // The known item itself is untouched: the next build of a plain key reads its own name.
+    hot.updateSettings({ dropdownMenu: ['col_left'] });
+
+    expect(itemTexts(openMenu(1))).toEqual(['Insert column left']);
+  });
+
+  it('should keep the object form of `items`, keys mapped to items, working with no section', () => {
+    createGrid({ dropdownMenu: { items: { col_left: {}, own: { name: 'Own item' } } } });
+
+    const menu = openMenu();
+
+    expect(itemTexts(menu)).toEqual(['Insert column left', 'Own item']);
+    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
   });
 });

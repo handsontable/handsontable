@@ -6,6 +6,9 @@ export {
 
 export type {
   MenuAnchorRectProvider,
+  DropdownMenuContext,
+  DropdownMenuEntry,
+  DropdownMenuList,
   DropdownMenuSection,
   DropdownMenuSectionContext,
   DropdownMenuSettings,

@@ -1,5 +1,8 @@
 import Handsontable from 'handsontable';
 import type {
+  DropdownMenuContext,
+  DropdownMenuEntry,
+  DropdownMenuList,
   DropdownMenuSection,
   DropdownMenuSectionContext,
   DropdownMenuSettings,
@@ -99,9 +102,6 @@ new Handsontable(document.createElement('div'), {
 const noteSection: DropdownMenuSection = {
   key: 'note',
   title: 'Column note',
-  hidden(column) {
-    return column === 0;
-  },
   render(element, { hot: instance, column, close }) {
     const input = element.ownerDocument.createElement('input');
 
@@ -122,16 +122,38 @@ const cleanupSection: DropdownMenuSection = {
   },
 };
 const sectionContext: DropdownMenuSectionContext = { hot, column: 1, close() {} };
-const sectionsSettings: DropdownMenuSettings = { items: [], sections: [noteSection, cleanupSection] };
+const listContext: DropdownMenuContext = { hot, column: 1 };
+const entries: DropdownMenuEntry[] = [
+  'col_left',
+  '---------',
+  { key: 'own', name: 'Own item', callback() {} },
+  noteSection,
+  cleanupSection,
+];
+const listFunction: DropdownMenuList = ({ hot: instance, column }) => [
+  'col_left',
+  ...(column === 0 || instance.countCols() === 1 ? [] : ['remove_col']),
+  noteSection,
+];
+const objectSettings: DropdownMenuSettings = { items: listFunction, uiContainer: document.createElement('div') };
 
 cleanupSection.render(document.createElement('fieldset'), sectionContext);
+(listFunction as (context: DropdownMenuContext) => DropdownMenuEntry[])(listContext);
 
 new Handsontable(document.createElement('div'), {
-  dropdownMenu: sectionsSettings,
+  dropdownMenu: entries,
 });
 
 new Handsontable(document.createElement('div'), {
-  dropdownMenu: { sections: null },
+  dropdownMenu: listFunction,
+});
+
+new Handsontable(document.createElement('div'), {
+  dropdownMenu: objectSettings,
+});
+
+new Handsontable(document.createElement('div'), {
+  dropdownMenu: { items: entries },
 });
 
 const dropdownMenu = hot.getPlugin('dropdownMenu');

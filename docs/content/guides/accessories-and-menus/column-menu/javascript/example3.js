@@ -42,10 +42,8 @@ new Handsontable(container, {
   colHeaders: ['Company', 'Quarter', 'Revenue', 'Region'],
   // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/
   height: 'auto',
-  dropdownMenu: {
-    items: ['make_read_only', '---------', 'alignment'],
-    sections: [renameColumn],
-  },
+  // An entry with a `render` function is a section: it is drawn below the menu items.
+  dropdownMenu: ['make_read_only', '---------', 'alignment', renameColumn],
   autoWrapRow: true,
   autoWrapCol: true,
 });

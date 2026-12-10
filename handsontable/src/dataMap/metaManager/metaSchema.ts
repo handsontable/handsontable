@@ -3212,24 +3212,31 @@ export default (): Record<string, unknown> => {
      * | `true`    | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Use the [default context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-default-options)    |
      * | An array  | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Modify [individual context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-specific-options) |
      * | An object | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Apply a custom dropdown menu configuration                                                                                  |
+     * | A function | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Build the list each time the menu opens: the function gets `{ hot, column }` and returns an array                              |
      *
-     * The object form takes these keys:
+     * An entry of the array is one of the following:
      *
-     * | Key           | Description                                                                                         |
-     * | ------------- | --------------------------------------------------------------------------------------------------- |
-     * | `items`       | The menu items, in the array or the object form                                                     |
-     * | `callback`    | A function called after any menu item runs                                                          |
-     * | `uiContainer` | The element the menu renders in                                                                     |
-     * | `sections`    | Groups of your own controls, drawn below the items in the same popup (see the table below)          |
+     * | Entry                                   | Description                                                                                                                    |
+     * | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+     * | A string                                | The key of a predefined item, or `'---------'` for a separator                                                                 |
+     * | An object with a `name`                 | An item of your own. With the `key` of a predefined item, it changes that item and keeps the properties it leaves out          |
+     * | An object with a `render` function      | A section: a group of your own controls, drawn below the items in the same popup (see the table below)                        |
      *
-     * Each entry of `sections` takes these keys:
+     * A section takes these keys:
      *
      * | Key      | Description                                                                                                                                              |
      * | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
      * | `key`    | A string that identifies the section. Required.                                                                                                          |
      * | `title`  | The section's title (a string, or a function returning one), drawn as the `legend` that names the group.                                                 |
-     * | `hidden` | Optional. A function that gets the visual column index and returns `true` to leave the section out for that column.                                     |
      * | `render` | A function `(element, { hot, column, close })` that draws the section's controls into `element` on each open. A function it returns runs on close. Required. |
+     *
+     * The object form takes these keys:
+     *
+     * | Key           | Description                                                                                         |
+     * | ------------- | --------------------------------------------------------------------------------------------------- |
+     * | `items`       | The list: an array of entries, a function returning one, or an object that maps keys to items       |
+     * | `callback`    | A function called after any menu item runs                                                          |
+     * | `uiContainer` | The element the menu renders in                                                                     |
      *
      * This option can only be set at the [grid level](@/guides/configuration/configuration-options/configuration-options.md#set-grid-options).
      * It is not possible to show or hide the dropdown menu icon for individual columns using this option.
@@ -3240,7 +3247,7 @@ export default (): Record<string, unknown> => {
      * - [Plugins: `DropdownMenu`](@/api/dropdownMenu.md)
      *
      * @memberof Options#
-     * @type {boolean|object|string[]}
+     * @type {boolean|object|string[]|Function}
      * @default undefined
      * @category DropdownMenu
      * @configScope grid
@@ -3282,9 +3289,11 @@ export default (): Record<string, unknown> => {
      *
      * // enable the `DropdownMenu` plugin
      * // and add a section of your own controls below the items
-     * dropdownMenu: {
-     *   items: ['make_read_only', '---------', 'alignment'],
-     *   sections: [{
+     * dropdownMenu: [
+     *   'make_read_only',
+     *   '---------',
+     *   'alignment',
+     *   {
      *     key: 'renameColumn',
      *     title: 'Rename column',
      *     render(element, { hot, column, close }) {
@@ -3294,8 +3303,12 @@ export default (): Record<string, unknown> => {
      *       input.addEventListener('change', close);
      *       element.append(input);
      *     },
-     *   }],
-     * },
+     *   },
+     * ],
+     *
+     * // enable the `DropdownMenu` plugin
+     * // and build the list for each column
+     * dropdownMenu: ({ column }) => (column === 0 ? ['col_right'] : ['col_left', 'col_right', 'remove_col']),
      * ```
      */
     dropdownMenu: undefined,

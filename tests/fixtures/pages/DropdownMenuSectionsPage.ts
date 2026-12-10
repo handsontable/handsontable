@@ -5,8 +5,8 @@ import { FilterPanelPage } from './FilterPanelPage';
 
 /**
  * Page Object for the column menu sections fixture (`dropdown-menu-sections.html`): the column menu with a
- * "Column note" section (a "Note" field and a "Save" button) beside its items. The section is left out for
- * the last column.
+ * "Column note" section (a "Note" field and a "Save" button) beside its items. The menu list is a function that
+ * leaves the section out for the last column.
  *
  * Everything is found by role and name, never by DOM order: the menu renders into a body-level portal.
  */

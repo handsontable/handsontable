@@ -51,10 +51,7 @@ export class AppComponent {
   readonly hotSettings: GridSettings = {
     colHeaders: ['Company', 'Quarter', 'Revenue', 'Region'],
     height: 'auto',
-    dropdownMenu: {
-      items: ['make_read_only', '---------', 'alignment'],
-      sections: [renameColumn],
-    },
+    dropdownMenu: ['make_read_only', '---------', 'alignment', renameColumn],
     autoWrapRow: true,
     autoWrapCol: true,
   };

@@ -37,19 +37,52 @@ function getDefaultOptionsHookName(menuName: MenuName) {
 }
 
 /**
+ * Lists the keys of a built item list: each entry's string `key`, and its `name` when the entry stands in for a
+ * key that is not resolved yet.
+ *
+ * @param {Array} builtItems The items built so far.
+ * @returns {string[]}
+ */
+function getBuiltKeys(builtItems: unknown[]): string[] {
+  const keys: string[] = [];
+
+  arrayEach(builtItems, (entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null) {
+      return;
+    }
+
+    const { key, name } = entry as Record<string, unknown>;
+
+    if (typeof key === 'string') {
+      keys.push(key);
+    }
+    if (typeof name === 'string') {
+      keys.push(name);
+    }
+  });
+
+  return keys;
+}
+
+/**
  * Returns the item keys a menu option lists, read the way `ItemsFactory#getItems()` reads the option:
  * the `items` of an object, then an array of keys or item objects, or an object keyed by item key,
  * where a string value names an item key too.
  * The `true` option, and any value that falls back to the default list, lists nothing.
+ * A list given as a function lists the keys of what it built.
  *
  * @param {*} setting The value of the `contextMenu` or `dropdownMenu` option.
+ * @param {Array} [builtItems] The items built so far, read for a list given as a function.
  * @returns {Set<string>}
  */
-function getListedKeys(setting: unknown) {
+function getListedKeys(setting: unknown, builtItems: unknown[] = []) {
   const keys = new Set<string>();
-  const pattern = typeof setting === 'object' && setting !== null && 'items' in setting && setting.items
+  const declared = typeof setting === 'object' && setting !== null && 'items' in setting && setting.items
     ? setting.items
     : setting;
+  // A list given as a function is read from what it built: the first pass of `ItemsFactory#getItems()` keeps a
+  // key it cannot resolve yet as an entry named by that key.
+  const pattern = typeof declared === 'function' ? getBuiltKeys(builtItems) : declared;
 
   if (Array.isArray(pattern)) {
     arrayEach(pattern, (entry: unknown) => {
@@ -111,7 +144,7 @@ export function registerMenuEntries(
         return;
       }
 
-      const listedKeys = getListedKeys(plugin.hot.getSettings()[menuName]);
+      const listedKeys = getListedKeys(plugin.hot.getSettings()[menuName], options.items);
 
       if (listedKeys.size === 0) {
         return;

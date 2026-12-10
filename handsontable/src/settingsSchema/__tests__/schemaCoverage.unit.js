@@ -97,7 +97,7 @@ describe('settingsSchema coverage', () => {
       // DropdownMenu and FormulaBuilder declare no defaults: their keys are the ones the plugin reads
       // from the object.
       const declared = {
-        dropdownMenu: ['callback', 'items', 'sections', 'uiContainer'],
+        dropdownMenu: ['callback', 'items', 'uiContainer'],
         formulaBuilder: ['builder', 'direction', 'popups', 'showFormulaBar'],
       };
 

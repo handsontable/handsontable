@@ -2,10 +2,11 @@ import { test, expect, THEMES_TAG, CROSS_BROWSER_TAG } from '../fixtures/test';
 import { DropdownMenuSectionsPage } from '../fixtures/pages/DropdownMenuSectionsPage';
 
 /**
- * Column menu sections (`dropdownMenu.sections`). A section is a `fieldset` named by its `legend`, drawn beside
- * the menu's items in the same popup and never inside `role="menu"`. Its controls are native Tab stops: Tab
- * from the items enters the sections, Tab past the last control returns to the item the keyboard left, Escape
- * closes the menu, and a key or a press in a section runs no menu command.
+ * Column menu sections: entries of the `dropdownMenu` list with a `render` function. A section is a `fieldset`
+ * named by its `legend`, drawn below the menu's items in the same popup and never inside `role="menu"`. Its
+ * controls are Tab stops: Tab from the items enters the sections, Tab past the last control returns to the item
+ * the keyboard left, Escape closes the menu, and a key or a press in a section runs no menu command. The
+ * fixture's list is a function, so the menu is built for the column it opens for.
  */
 test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   let grid: DropdownMenuSectionsPage;
@@ -152,7 +153,7 @@ test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, 
     await expect(grid.popup).toBeVisible();
   });
 
-  test('leaves the section out for a column its hidden() names and keeps the plain menu', async({ page }) => {
+  test('leaves the section out for a column the list function skips it for, and keeps the plain menu', async({ page }) => {
     await grid.goto();
     await grid.openWithKeyboard(4);
 
