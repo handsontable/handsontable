@@ -37,6 +37,23 @@ addedIn: "17.0.0"          # Optional; version that introduced the feature
 4. `##` and below only, basic to advanced: Enable the feature, Basic usage, Configuration options, Advanced usage, Keyboard shortcuts, Known limitations, API reference links.
 5. Accessible by construction: a title unique per framework, no skipped heading level, link text that names its target (`docs/AGENTS.md`, "Accessible pages").
 
+### Link sections are card grids
+
+A section that only lists links (**Related articles**, **Related guides**, **Related API reference**, **Related blog articles**, **More in this guide**, or a bold sub-label such as **Configuration options** inside one) is always a card grid, never a plain bullet list. Wrap the list in `<div class="boxes-list">`, with a blank line after the opening tag and before the closing one:
+
+```markdown
+## Related articles
+
+<div class="boxes-list">
+
+- [Supported browsers](@/guides/technical-specification/supported-browsers/supported-browsers.md)
+- [Long-term support (LTS)](@/guides/upgrade-and-migration/long-term-support/long-term-support.md)
+
+</div>
+```
+
+`convertBoxesListToCardGrid()` in `src/plugins/vuepress-preprocessor.mjs` (and its twin in `src/plugins/framework-loader.mjs`) turns it into `.ht-card-grid` with one `.ht-link-card` per item (styles in `src/styles/components/cards.css`). Each item is one `- [text](link)` line; the link text becomes the card title. When you edit a page whose link section is still a plain list, convert it too.
+
 ## 3. Framework-specific content
 
 ```markdown
