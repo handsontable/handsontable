@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T13:06:27.011Z",
+  "generatedAt": "2026-12-10T13:31:51.615Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -20,7 +20,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 493,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 9,
+      "count7": 8,
       "count30": 21,
       "countAll": 21,
       "runs30": 16,
@@ -287,7 +287,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 25,
+      "count7": 24,
       "count30": 55,
       "countAll": 55,
       "runs30": 46,
