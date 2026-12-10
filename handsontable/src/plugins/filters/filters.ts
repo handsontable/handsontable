@@ -2984,7 +2984,11 @@ export class Filters extends BasePlugin {
       this.setListeningDropdownMenu();
     }
 
-    menu?.updateMenuDimensions();
+    // A condition can be chosen as the menu closes (a press outside it that lands on the open list): a closed
+    // menu has no grid to measure.
+    if (menu?.isOpened()) {
+      menu.updateMenuDimensions();
+    }
   }
 
   /**

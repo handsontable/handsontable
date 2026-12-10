@@ -63,13 +63,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -96,13 +93,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -126,13 +120,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -156,13 +147,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -188,13 +176,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -219,11 +204,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {},
-          filter_action_bar: {}
+          filters: {}
         }
       },
       filters: true
@@ -860,7 +841,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
       byValueMultipleSelect().element.querySelector('input').focus();
 
-      expect(menuShortcutManager.getActiveContextName()).toBe('menu:filters');
+      expect(menuShortcutManager.getActiveContextName()).toBe('menu:sections');
     }
 
     await updateSettings({ dropdownMenu: true });
@@ -874,7 +855,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
       byValueMultipleSelect().element.querySelector('input').focus();
 
-      expect(menuShortcutManager.getActiveContextName()).toBe('menu:filters');
+      expect(menuShortcutManager.getActiveContextName()).toBe('menu:sections');
     }
   });
 });
