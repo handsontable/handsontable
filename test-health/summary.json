@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T13:51:55.742Z",
+  "generatedAt": "2026-12-10T14:17:21.159Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -287,7 +287,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 22,
+      "count7": 21,
       "count30": 55,
       "countAll": 55,
       "runs30": 46,
@@ -310,40 +310,6 @@
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/row-selection/row-selection-checkbox-states.spec.ts|js-only/row-selection/row-selection-checkbox-states-1",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/row-selection/row-selection-checkbox-states.spec.ts",
-      "line": null,
-      "title": "js-only/row-selection/row-selection-checkbox-states-1",
-      "count7": 0,
-      "count30": 4,
-      "countAll": 4,
-      "runs30": 2,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-10T15:12:45Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/42833069145",
-        "branch": "feature/DEV-3764_Row-header-width-per-level",
-        "leg": "js/chromium-theme-main-dark",
-        "status": "failed",
-        "error": "differs from base/develop (pr tier); render sha256 70861b1d8686",
         "source": "ci"
       },
       "needsTicket": false
@@ -1279,6 +1245,40 @@
         "leg": "e2e-horizon-min",
         "status": "flaky",
         "error": "Error: expect(locator).toBeInViewport() failed",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/row-selection/row-selection-checkbox-states.spec.ts|js-only/row-selection/row-selection-checkbox-states-1",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/row-selection/row-selection-checkbox-states.spec.ts",
+      "line": null,
+      "title": "js-only/row-selection/row-selection-checkbox-states-1",
+      "count7": 0,
+      "count30": 2,
+      "countAll": 4,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-10T15:12:45Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/42833069145",
+        "branch": "feature/DEV-3764_Row-header-width-per-level",
+        "leg": "js/chromium-theme-main-dark",
+        "status": "failed",
+        "error": "differs from base/develop (pr tier); render sha256 70861b1d8686",
         "source": "ci"
       },
       "needsTicket": false
@@ -2590,13 +2590,13 @@
       "line": null,
       "title": "AutocompleteEditor disallow html mode should strip html from strings provided in source (sync mode)",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 2,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
