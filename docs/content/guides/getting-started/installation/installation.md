@@ -203,6 +203,8 @@ For more information on `@handsontable/angular`, see the [15.3 documentation](ht
 | Older than 16   | [@handsontable/angular](https://www.npmjs.com/package/@handsontable/angular) (deprecated)   |
 | 16 and newer    | [@handsontable/angular-wrapper](https://www.npmjs.com/package/@handsontable/angular-wrapper)        |
 
+For the Angular versions that each Handsontable release line supports, see [Supported frameworks](@/guides/technical-specification/supported-frameworks/supported-frameworks.md).
+
 ### Troubleshooting
 
 If you're using Angular 21 or newer, please note that older versions of `@handsontable/angular-wrapper` are incompatible due to recent breaking changes in Angular. To ensure smooth integration, upgrade to `@handsontable/angular-wrapper@16.2` or later.
