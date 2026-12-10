@@ -380,14 +380,34 @@ export class DropdownMenu extends BasePlugin {
 
     this.itemsFactory = new ItemsFactory(this.hot, DropdownMenu.DEFAULT_ITEMS, PLUGIN_KEY);
 
-    const { itemsPattern, sections } = this.#resolveList(reportUnresolvedKeys);
+    const settings = this.hot.getSettings()[PLUGIN_KEY] as unknown;
+    const column = this.hot.getSelectedRangeLast()?.highlight.col ?? -1;
+    const list = this.#readList(settings, column, reportUnresolvedKeys);
     const predefinedItems = {
-      items: this.itemsFactory.getItems(itemsPattern)
+      items: this.itemsFactory.getItems(list ? list.filter(entry => !this.#isSectionEntry(entry)) : settings)
     };
 
-    this.#sections = sections;
     this.hot.runHooks('afterDropdownMenuDefaultOptions', predefinedItems);
 
+    // A plugin adds a section the way it adds an item: it pushes the entry in the hook. The sections are taken
+    // out, so the items factory gets items only.
+    const pluginSections = new Map<string, DropdownMenuSection>();
+
+    predefinedItems.items = predefinedItems.items.filter((entry) => {
+      if (!this.#isSectionEntry(entry)) {
+        return true;
+      }
+
+      if (this.#isValidSection(entry)) {
+        pluginSections.set(entry.key, entry);
+      }
+
+      return false;
+    });
+
+    const { itemsPattern, sections } = this.#resolveList(settings, list, pluginSections, column);
+
+    this.#sections = sections;
     this.itemsFactory.setPredefinedItems(predefinedItems.items);
     const menuItems = this.itemsFactory.getItems(itemsPattern, reportUnresolvedKeys);
 
@@ -672,17 +692,17 @@ export class DropdownMenu extends BasePlugin {
   }
 
   /**
-   * Reads the `dropdownMenu` setting for one build of the menu: the pattern of its items, as `ItemsFactory`
-   * takes it, and its sections. A list given as a function is called here, with the column the menu is built for.
-   * The object form of `items` (keys mapped to items) holds no sections and is passed on as it is.
+   * Reads the list form of the `dropdownMenu` setting for one build of the menu. A list given as a function is
+   * called here, with the column the menu is built for.
    *
+   * @param {*} settings The `dropdownMenu` setting.
+   * @param {number} column The visual index of the column the menu is built for, or `-1`.
    * @param {boolean} callsListFunction `false` for the build made while the plugin is enabled, which reads a list
    * given as a function as empty.
-   * @returns {{ itemsPattern: unknown, sections: MenuSection[] }}
+   * @returns {Array|null} The entries, or `null` when the setting is no list (`true`, or the object form of
+   * `items`).
    */
-  #resolveList(callsListFunction: boolean): { itemsPattern: unknown; sections: MenuSection[] } {
-    const settings = this.hot.getSettings()[PLUGIN_KEY] as unknown;
-    const column = this.hot.getSelectedRangeLast()?.highlight.col ?? -1;
+  #readList(settings: unknown, column: number, callsListFunction: boolean): unknown[] | null {
     const declared = this.#readDeclaredList(settings);
     let list = declared;
 
@@ -693,36 +713,99 @@ export class DropdownMenu extends BasePlugin {
       list = callsListFunction ? this.#callListFunction(declared, column) : [];
     }
 
-    if (!Array.isArray(list)) {
-      return { itemsPattern: settings, sections: [] };
-    }
+    return Array.isArray(list) ? list : null;
+  }
 
-    const items: unknown[] = [];
-    const sections: DropdownMenuSection[] = [];
+  /**
+   * Splits one build of the menu into the pattern of its items, as `ItemsFactory` takes it, and its sections.
+   * A section is an entry of the list with a `render` function, or the key of a section a plugin added in the
+   * `afterDropdownMenuDefaultOptions` hook (`'filters'`). With no list (`true`), every section the plugins added
+   * is shown. The object form of `items` (keys mapped to items) shows a plugin's section when it has its key.
+   *
+   * @param {*} settings The `dropdownMenu` setting.
+   * @param {Array|null} list The entries of the list form, or `null`.
+   * @param {Map<string, DropdownMenuSection>} pluginSections The sections the plugins added, by key.
+   * @param {number} column The visual index of the column the menu is built for, or `-1`.
+   * @returns {{ itemsPattern: unknown, sections: MenuSection[] }}
+   */
+  #resolveList(
+    settings: unknown, list: unknown[] | null, pluginSections: Map<string, DropdownMenuSection>, column: number,
+  ): { itemsPattern: unknown; sections: MenuSection[] } {
+    let itemsPattern: unknown = settings;
+    let sections: DropdownMenuSection[] = [];
 
-    list.forEach((entry) => {
-      if (!this.#isSectionEntry(entry)) {
-        if (sections.length > 0) {
-          this.#warnAboutSectionOrder(sections[sections.length - 1]);
+    if (list) {
+      const items: unknown[] = [];
+
+      list.forEach((entry) => {
+        const pluginSection = typeof entry === 'string' ? pluginSections.get(entry) : undefined;
+
+        if (pluginSection) {
+          sections.push(pluginSection);
+
+        } else if (!this.#isSectionEntry(entry)) {
+          if (sections.length > 0) {
+            this.#warnAboutSectionOrder(sections[sections.length - 1]);
+          }
+
+          items.push(entry);
+
+        } else if (this.#isValidSection(entry)) {
+          sections.push(entry);
         }
+      });
 
-        items.push(entry);
+      itemsPattern = items;
 
-      } else if (this.#isValidSection(entry)) {
-        sections.push(entry);
+    } else {
+      const keyedItems = this.#readKeyedItems(settings);
+
+      if (keyedItems) {
+        const listedKeys = new Set([
+          ...Object.keys(keyedItems),
+          ...Object.values(keyedItems).filter(value => typeof value === 'string'),
+        ]);
+        const ownItems = Object.fromEntries(Object.entries(keyedItems)
+          .filter(([key, value]) => !pluginSections.has(key) && !pluginSections.has(value as string)));
+
+        sections = Array.from(pluginSections.values()).filter(section => listedKeys.has(section.key));
+        itemsPattern = { ...(settings as object), items: ownItems };
+
+      } else {
+        sections = Array.from(pluginSections.values());
       }
-    });
+    }
 
     const context: DropdownMenuSectionContext = { hot: this.hot, column, close: () => this.close() };
 
     return {
-      itemsPattern: items,
-      sections: sections.map(section => ({
-        key: section.key,
-        title: String((typeof section.title === 'function' ? section.title() : section.title) ?? ''),
-        render: (element: HTMLElement) => section.render(element, context),
-      })),
+      itemsPattern,
+      sections: sections.map((section) => {
+        const { isTitleHidden, className } = section as DropdownMenuSection & MenuSection;
+
+        return {
+          key: section.key,
+          title: String((typeof section.title === 'function' ? section.title() : section.title) ?? ''),
+          render: (element: HTMLElement) => section.render(element, context),
+          // Read only for a section a plugin added: the public section has neither.
+          ...(pluginSections.get(section.key) === section ? { isTitleHidden, className } : {}),
+        };
+      }),
     };
+  }
+
+  /**
+   * Reads the object form of `items`: keys mapped to items.
+   *
+   * @param {*} settings The `dropdownMenu` setting.
+   * @returns {object|null}
+   */
+  #readKeyedItems(settings: unknown): Record<string, unknown> | null {
+    const items = typeof settings === 'object' && settings !== null && !Array.isArray(settings)
+      ? (settings as DropdownMenuSettings).items : null;
+
+    return typeof items === 'object' && items !== null && !Array.isArray(items)
+      ? items as Record<string, unknown> : null;
   }
 
   /**

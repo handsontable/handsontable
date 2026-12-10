@@ -189,6 +189,19 @@
           font-weight: var(--ht-font-weight);
           color: var(--ht-foreground-color);
         }
+
+        // A title that only names the group: the section's content labels its own parts. It stays in the
+        // accessibility tree.
+        .ht-menu-section__title--hidden {
+          position: absolute;
+          inline-size: 1px;
+          block-size: 1px;
+          margin: -1px;
+          padding: 0;
+          overflow: hidden;
+          clip-path: inset(50%);
+          white-space: nowrap;
+        }
       }
 
       .ht_clone_top,

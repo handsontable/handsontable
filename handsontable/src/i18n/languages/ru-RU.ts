@@ -111,6 +111,7 @@ const dictionary = {
   [C.FILTERS_LABELS_CONJUNCTION]: 'И',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Или',
   [C.FILTERS_LABELS_SECOND_CONDITION]: 'Второе условие',
+  [C.FILTERS_LABELS_PANEL]: 'Фильтры',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Выбрать все',
   [C.FILTERS_BUTTONS_CLEAR]: 'Отменить выбор',

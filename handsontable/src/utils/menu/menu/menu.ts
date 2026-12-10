@@ -1940,7 +1940,17 @@ export class Menu {
     const index = controls.findIndex(control => control === focused);
     let next: number;
 
-    if (index === -1) {
+    if (index === -1 && focused && this.#mountedSections!.element.contains(focused)) {
+      // The focus is on an element that is no Tab stop (a value of a list the arrow keys move in): the move
+      // starts from its place in the document.
+      const elements = Array.from(this.#mountedSections!.element.querySelectorAll('*'));
+      const focusedAt = elements.indexOf(focused);
+      const following = controls.findIndex(control => elements.indexOf(control) > focusedAt);
+      const after = following === -1 ? controls.length : following;
+
+      next = backward ? after - 1 : after;
+
+    } else if (index === -1) {
       next = backward ? controls.length - 1 : 0;
     } else {
       next = backward ? index - 1 : index + 1;

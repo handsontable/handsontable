@@ -10,13 +10,12 @@ import { BaseUI } from './_base';
 export class LinkUI extends BaseUI {
   /**
    * Returns the default configuration options for the link UI component: a native button that looks like
-   * a link, out of the Tab order (the Filters menu moves the focus between its components).
+   * a link.
    */
   static get DEFAULTS(): BaseUIOptions {
     return clone({
       tagName: 'button',
       type: 'button',
-      tabIndex: -1,
     }) as BaseUIOptions;
   }
 

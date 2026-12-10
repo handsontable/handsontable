@@ -109,6 +109,7 @@ export const FILTERS_DIVS_FILTER_BY_VALUE = `${FILTERS_NAMESPACE}labels.filterBy
 export const FILTERS_LABELS_CONJUNCTION = `${FILTERS_NAMESPACE}labels.conjunction`;
 export const FILTERS_LABELS_DISJUNCTION = `${FILTERS_NAMESPACE}labels.disjunction`;
 export const FILTERS_LABELS_SECOND_CONDITION = `${FILTERS_NAMESPACE}labels.secondCondition`;
+export const FILTERS_LABELS_PANEL = `${FILTERS_NAMESPACE}labels.panel`;
 
 export const FILTERS_VALUES_BLANK_CELLS = `${FILTERS_NAMESPACE}values.blankCells`;
 

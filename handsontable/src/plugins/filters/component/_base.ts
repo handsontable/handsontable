@@ -34,6 +34,12 @@ export class BaseComponent {
    */
   hidden = false;
   /**
+   * The element the component is drawn in while the column menu shows the Filters panel.
+   *
+   * @type {HTMLElement|null}
+   */
+  panelElement: HTMLElement | null = null;
+  /**
    * The component states id.
    *
    * @type {string}
@@ -174,14 +180,45 @@ export class BaseComponent {
   }
 
   /**
-   * Returns the menu item descriptor for this component (used to add it to the dropdown menu).
+   * Draws the component into a new element at the end of the Filters panel. The element lives until the column
+   * menu closes.
    *
-   * @returns {object}
+   * @param {HTMLElement} panel The panel's element.
    */
-  getMenuItemDescriptor(): Record<string, unknown> {
-    throwWithCause('The menu item descriptor logic is not implemented');
+  mount(panel: HTMLElement) {
+    const element = panel.ownerDocument.createElement('div');
 
-    return {};
+    this.renderInto(element);
+    panel.appendChild(element);
+    this.panelElement = element;
+  }
+
+  /**
+   * Takes the component out of the Filters panel.
+   */
+  unmount() {
+    this.panelElement?.remove();
+    this.panelElement = null;
+  }
+
+  /**
+   * Shows or hides the component in the Filters panel it is drawn in.
+   *
+   * @param {boolean} isShown `false` to hide it.
+   */
+  setShownInPanel(isShown: boolean) {
+    if (this.panelElement) {
+      this.panelElement.hidden = !isShown;
+    }
+  }
+
+  /**
+   * Draws the component into its element of the Filters panel.
+   *
+   * @param {HTMLElement} _element The component's element.
+   */
+  renderInto(_element: HTMLElement) {
+    throwWithCause('The rendering logic is not implemented');
   }
 
   /**
@@ -191,6 +228,7 @@ export class BaseComponent {
     this.hot?.columnIndexMapper.unregisterMap(this.stateId);
     this.clearLocalHooks();
     arrayEach(this.elements, ui => (ui as { destroy: () => void }).destroy());
+    this.unmount();
     this.state = null;
     this.elements.length = 0;
     this.hot = null;

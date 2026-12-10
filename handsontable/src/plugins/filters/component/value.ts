@@ -99,8 +99,7 @@ export class ValueComponent extends BaseComponent {
    */
   registerHooks() {
     this.getMultipleSelectElement()
-      .addLocalHook('keydown', (event: KeyboardEvent) => this.#onInputKeyDown(event))
-      .addLocalHook('listTabKeydown', (event: Event) => this.runLocalHooks('listTabKeydown', event));
+      .addLocalHook('keydown', (event: KeyboardEvent) => this.#onInputKeyDown(event));
 
     // A negative order index keeps the formatter ahead of the application's own listeners, which expect
     // the formatted label. The component is rebuilt on every enable, so without it a rebuilt listener
@@ -350,55 +349,30 @@ export class ValueComponent extends BaseComponent {
   }
 
   /**
-   * Get object descriptor for menu item entry.
+   * Draws the component into its element of the Filters panel.
    *
-   * @returns {object}
+   * @param {HTMLElement} element The component's element.
    */
-  getMenuItemDescriptor() {
-    return {
-      key: this.id,
-      name: this.name,
-      isCommand: false,
-      disableSelection: true,
-      hidden: () => this.isHiddenInMenu(),
-      renderer: (hot: HotInstance, wrapper: HTMLTableCellElement, row: number, col: number,
-                 prop: string | number, value: string) => {
-        const isGhostTable = !!wrapper.parentElement?.hasAttribute('ghost-table');
-        const label = this.hot?.rootDocument.createElement('div') ?? wrapper.ownerDocument.createElement('div');
+  renderInto(element: HTMLElement) {
+    const label = element.ownerDocument.createElement('div');
 
-        addClass(label, 'htFiltersMenuLabel');
-        label.textContent = value;
+    addClass(element, 'htFiltersMenuValue');
+    addClass(label, 'htFiltersMenuLabel');
+    label.textContent = typeof this.name === 'function' ? this.name() : this.name;
+    element.appendChild(label);
 
-        wrapper.appendChild(label);
+    if (this.hot?.getSettings().ariaTags) {
+      label.id = this.#labelId;
+      setAttribute(element, [A11Y_GROUP(), A11Y_LABELED_BY(this.#labelId)]);
+    }
 
-        if (isHTMLElement(wrapper.parentNode)) {
-          addClass(wrapper.parentNode, 'htFiltersMenuValue');
+    arrayEach(this.elements, (ui) => {
+      const el = ui.element;
 
-          if (!isGhostTable && this.hot?.getSettings().ariaTags) {
-            label.id = this.#labelId;
-            // The row stays a menu item, the only role a menu may own, and takes its name from its
-            // content. The group is the wrapper inside it: a group that is a child of the menu may
-            // hold menu items only.
-            removeAttribute(wrapper.parentNode, 'aria-label');
-            setAttribute(wrapper, [A11Y_GROUP(), A11Y_LABELED_BY(this.#labelId)]);
-          }
-        }
-
-        // The MultipleSelectUI should not extend the menu width (it should adjust to the menu item width only).
-        // That's why it's skipped from rendering when the GhostTable tries to render it.
-        if (!isGhostTable) {
-          arrayEach(this.elements, (ui) => {
-            const el = ui.element;
-
-            if (el) {
-              wrapper.appendChild(el);
-            }
-          });
-        }
-
-        return wrapper;
+      if (el) {
+        element.appendChild(el);
       }
-    };
+    });
   }
 
   /**

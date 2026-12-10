@@ -258,7 +258,7 @@ export function createValueList(options: ValueListOptions): ValueList {
       onEscape?.(event);
 
     } else if (key === 'Tab') {
-      event.stopPropagation();
+      // Tab travels on: the column menu moves the focus between the controls of the panel.
       onTab?.(event);
 
     } else if (key === 'ArrowUp' && active <= 0) {

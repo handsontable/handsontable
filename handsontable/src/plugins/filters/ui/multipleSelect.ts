@@ -358,11 +358,10 @@ export class MultipleSelectUI extends BaseUI {
         this.#searchInput?.focus();
       },
       onEscape: event => this.runLocalHooks('keydown', event, this),
+      // The column menu moves the focus on Tab, from the value the keyboard is on to the control after the list.
       onTab: (event) => {
         this.#list?.clearActive();
-
         this.runLocalHooks('keydown', event, this);
-        this.runLocalHooks('listTabKeydown', event, this);
       },
     });
     rootElement.appendChild(this.#list.element);
