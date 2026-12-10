@@ -771,7 +771,9 @@ export class ValidationMessages {
    * `keydown` event callback of the window, in the capture phase, so it reads the editor's state before the
    * grid acts on the key. Escape hides the shown popup until the pointer and the selection have left its cell.
    * The key is not consumed: the page still receives it. An open cell editor keeps its Escape, and an input
-   * method composition keeps the key.
+   * method composition keeps the key. A popup the pointer opened hides on any Escape, whichever grid has the
+   * keyboard, as a comment shown by the pointer does. A popup the selection or an edit opened hides only while
+   * its own grid has the keyboard, so an Escape in another grid on the page leaves it.
    *
    * @param {Event} event The `keydown` event.
    */
@@ -781,6 +783,10 @@ export class ValidationMessages {
     }
 
     if (!this.#isVisible() || this.#rejected || this.hot.getActiveEditor()?.isOpened()) {
+      return;
+    }
+
+    if (this.#openedBy !== 'hover' && !this.hot.isListening()) {
       return;
     }
 

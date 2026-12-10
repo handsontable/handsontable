@@ -424,4 +424,38 @@ test.describe('Validation message popup, two grids on one page', { tag: THEMES_T
 
     await expect(grid.shownPopups()).toHaveCount(0);
   });
+
+  test('Escape in the second grid leaves the first grid\'s popup opened by the selection', async({ page, theme, bundle }) => {
+    const grid = new ValidationMessagesPage(page, theme, bundle);
+
+    await grid.goto({ second: 'on' });
+    await grid.selectCell(1, COLUMN.qty);
+    await page.keyboard.press('ArrowUp');
+
+    await expect(grid.shownPopups()).toHaveCount(1);
+
+    await grid.selectSecondGridCell(1, COLUMN.qty);
+    await page.keyboard.press('Escape');
+    await expect(grid.secondGridCell(1, COLUMN.qty)).toBeVisible();
+
+    await expect(grid.shownPopups()).toHaveCount(1);
+    await expect(grid.shownPopups()).toContainText(QTY_MESSAGE);
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+  });
+
+  test('Escape hides the first grid\'s popup opened by the pointer while the second grid has the keyboard', async({ page, theme, bundle }) => {
+    const grid = new ValidationMessagesPage(page, theme, bundle);
+
+    await grid.goto({ second: 'on' });
+    await grid.selectSecondGridCell(1, COLUMN.qty);
+    await grid.cell(0, COLUMN.qty).hover();
+    await page.clock.runFor(HOVER_DELAY_MS + 10);
+
+    await expect(grid.shownPopups()).toHaveCount(1);
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+
+    await page.keyboard.press('Escape');
+
+    await expect(grid.shownPopups()).toHaveCount(0);
+  });
 });
