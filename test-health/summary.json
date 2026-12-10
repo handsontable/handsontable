@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T02:17:12.188Z",
+  "generatedAt": "2026-12-10T04:18:20.871Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2482
+    "entries": 2483
   },
   "rows": [
     {
@@ -53,11 +53,11 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 9,
-      "count30": 9,
-      "countAll": 9,
-      "runs30": 6,
-      "flakyRuns30": 6,
+      "count7": 10,
+      "count30": 10,
+      "countAll": 10,
+      "runs30": 7,
+      "flakyRuns30": 7,
       "branches30": 5,
       "nightlyRuns30": 0,
       "openBranches30": 5,
@@ -71,10 +71,10 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-09T12:08:46Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48286919958/attempts/2",
-        "branch": "feature/DEV-4322_Borderless-icon-button-variant",
-        "leg": "e2e-main",
+        "seenAt": "2026-12-10T04:17:07Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48466526819",
+        "branch": "develop",
+        "leg": "e2e-classic",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
@@ -1319,42 +1319,6 @@
       "needsTicket": false
     },
     {
-      "key": "jasmine|handsontable/src/__tests__/core/layout.spec.js|Layout slots applies the filled-slot holder styling through the state class (not `:has()`)",
-      "tier": "jasmine",
-      "file": "handsontable/src/__tests__/core/layout.spec.js",
-      "line": null,
-      "title": "Layout slots applies the filled-slot holder styling through the state class (not `:has()`)",
-      "count7": 0,
-      "count30": 2,
-      "countAll": 6,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "UMD (theme: horizon)",
-        "UMD.min (theme: horizon)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (1 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-10T03:58:48Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/42750553914",
-        "branch": "develop",
-        "leg": "UMD (theme: horizon)",
-        "status": "failed",
-        "error": "Expected 'rgb(231, 231, 233) 0px 0px 0px 1px inset' not to be 'rgb(231, 231, 233) 0px 0px 0px 1px inset'.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
       "key": "jasmine|handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js|Filters UI cooperation with DropdownMenu should display proper width of value box after change of another elements width to lower (bug: once rendered `MultipleSelectUI` has elbowed the table created by AutoColumnSize plugin)",
       "tier": "jasmine",
       "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
@@ -2580,6 +2544,42 @@
         "leg": "cross-browser/webkit",
         "status": "failed",
         "error": "differs from base/develop (full tier); render sha256 e6bc06fa9f3c",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/__tests__/core/layout.spec.js|Layout slots applies the filled-slot holder styling through the state class (not `:has()`)",
+      "tier": "jasmine",
+      "file": "handsontable/src/__tests__/core/layout.spec.js",
+      "line": null,
+      "title": "Layout slots applies the filled-slot holder styling through the state class (not `:has()`)",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 6,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "UMD (theme: horizon)",
+        "UMD.min (theme: horizon)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (1 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-10T03:58:48Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/42750553914",
+        "branch": "develop",
+        "leg": "UMD (theme: horizon)",
+        "status": "failed",
+        "error": "Expected 'rgb(231, 231, 233) 0px 0px 0px 1px inset' not to be 'rgb(231, 231, 233) 0px 0px 0px 1px inset'.",
         "source": "ci"
       },
       "needsTicket": false
