@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T09:23:56.790Z",
+  "generatedAt": "2026-12-10T10:26:36.127Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -1188,7 +1188,7 @@
       "file": "e2e/nested-headers-empty-group-header-role.spec.ts",
       "line": 87,
       "title": "nested headers: a group cell with no label › stays a column header when its label is markup only or it reaches the cells, and an authored empty group is a plain cell",
-      "count7": 1,
+      "count7": 0,
       "count30": 2,
       "countAll": 2,
       "runs30": 2,
