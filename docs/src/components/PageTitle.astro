@@ -303,6 +303,10 @@ const bannerCompareLabel = latestVersion
 
   // Set on <html> while the popup is open, so the page behind it cannot scroll.
   const SCROLL_LOCK_CLASS = 'hot-nv-scroll-lock';
+  // Added with it only when the page shows a classic scrollbar, so the layout
+  // keeps the scrollbar's width instead of shifting when it goes away. A page
+  // with no scrollbar (or overlay scrollbars) gets no gutter, so nothing moves.
+  const SCROLL_GUTTER_CLASS = 'hot-nv-scroll-lock--gutter';
 
   function openNewerVersionDialog(
     template: HTMLTemplateElement,
@@ -344,13 +348,17 @@ const bannerCompareLabel = latestVersion
       pressBeganOnBackdrop = false;
     });
     dialog.addEventListener('close', () => {
-      document.documentElement.classList.remove(SCROLL_LOCK_CLASS);
+      document.documentElement.classList.remove(SCROLL_LOCK_CLASS, SCROLL_GUTTER_CLASS);
       writeDismissed(pair, latest);
       dialog.remove();
     }, { once: true });
 
     document.body.append(dialog);
-    document.documentElement.classList.add(SCROLL_LOCK_CLASS);
+    const root = document.documentElement;
+    if (window.innerWidth > root.clientWidth) {
+      root.classList.add(SCROLL_GUTTER_CLASS);
+    }
+    root.classList.add(SCROLL_LOCK_CLASS);
     dialog.showModal();
     // Start on the main action rather than the X, which comes first in the DOM.
     (dialog.querySelector('[data-banner-switch]') as HTMLAnchorElement).focus();
@@ -751,10 +759,14 @@ const bannerCompareLabel = latestVersion
     }
   }
 
-  /* showModal() does not stop the page from scrolling behind the backdrop.
-     The gutter keeps the layout from shifting when the scrollbar goes away. */
+  /* showModal() does not stop the page from scrolling behind the backdrop. */
   :global(html.hot-nv-scroll-lock) {
     overflow: hidden;
+  }
+
+  /* Only when a classic scrollbar was showing: keep its width, so the layout
+     does not shift when it goes away. */
+  :global(html.hot-nv-scroll-lock--gutter) {
     scrollbar-gutter: stable;
   }
 

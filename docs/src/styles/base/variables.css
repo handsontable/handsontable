@@ -109,25 +109,39 @@
 
 /* The dim behind a modal dialog. Starlight sets this variable on `::backdrop`
  * itself (a backdrop does not read the page's `:root` value), so the override
- * needs the same selectors Starlight uses for each theme. */
-:root,
+ * needs the same selectors Starlight uses for each theme. `:root` and
+ * `::backdrop` are separate rules: a browser without `::backdrop` drops a
+ * whole selector list that names it, which would drop the `:root` value too. */
+:root {
+  --sl-color-backdrop-overlay: oklch(24% 0 0 / 0.7);
+}
+
 ::backdrop {
   --sl-color-backdrop-overlay: oklch(24% 0 0 / 0.7);
 }
 
-:root[data-theme='light'],
+:root[data-theme='light'] {
+  --sl-color-backdrop-overlay: oklch(84% 0 0 / 0.7);
+}
+
 [data-theme='light'] ::backdrop {
   --sl-color-backdrop-overlay: oklch(84% 0 0 / 0.7);
 }
 
 /* Hex fallbacks when oklch is unsupported (Safari / iOS before 15.4). */
 @supports not (color: oklch(0% 0 0)) {
-  :root,
+  :root {
+    --sl-color-backdrop-overlay: rgba(28, 28, 28, 0.7);
+  }
+
   ::backdrop {
     --sl-color-backdrop-overlay: rgba(28, 28, 28, 0.7);
   }
 
-  :root[data-theme='light'],
+  :root[data-theme='light'] {
+    --sl-color-backdrop-overlay: rgba(214, 214, 214, 0.7);
+  }
+
   [data-theme='light'] ::backdrop {
     --sl-color-backdrop-overlay: rgba(214, 214, 214, 0.7);
   }

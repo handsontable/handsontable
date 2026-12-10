@@ -394,6 +394,8 @@ test.describe('Newer-version popup', () => {
     const html = page.locator('html');
 
     await expect(html).toHaveClass(/hot-nv-scroll-lock/);
+    // Headless Chromium draws overlay scrollbars, which take no width, so no gutter is reserved.
+    await expect(html).not.toHaveClass(/hot-nv-scroll-lock--gutter/);
 
     // A wheel over the backdrop is outside the dialog's box, where showModal() alone scrolls the page.
     await page.mouse.move(2, 2);
@@ -407,6 +409,34 @@ test.describe('Newer-version popup', () => {
 
     await page.mouse.wheel(0, 600);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+
+  test('reserves the scrollbar gutter only when the page shows a classic scrollbar', async({ page, baseURL }) => {
+    // Playwright's Chromium hides scrollbars, so a 15px classic scrollbar is simulated by
+    // making the root report 15px less than the window, the measure the script reads.
+    await page.addInitScript(() => {
+      // Patched on the prototype, because the root element may not exist yet when this runs.
+      const native = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')!;
+
+      Object.defineProperty(Element.prototype, 'clientWidth', {
+        configurable: true,
+        get(this: Element) {
+          const width = native.get!.call(this) as number;
+
+          return this === document.documentElement ? width - 15 : width;
+        },
+      });
+    });
+    await openDialog(page, baseURL);
+
+    const html = page.locator('html');
+
+    await expect(html).toHaveClass(/hot-nv-scroll-lock--gutter/);
+    expect(await html.evaluate(element => getComputedStyle(element).scrollbarGutter)).toBe('stable');
+
+    await page.keyboard.press('Escape');
+    await expect(html).not.toHaveClass(/hot-nv-scroll-lock/);
+    expect(await html.evaluate(element => getComputedStyle(element).scrollbarGutter)).toBe('auto');
   });
 
   test('draws its backdrop with the docs overlay color in both themes', async({ page, baseURL }) => {
