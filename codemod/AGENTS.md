@@ -615,10 +615,16 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
      `to: '18.1'` and `--to 18.1` cases in `test/`). A draft mechanic that those tests covered stays covered by a
      temporary manifest (`draft-manifest.test.mjs`), also the empty draft, which no shipped manifest is any more.
    - A changelog entry.
-   `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, reason }`, or
-   `{ title, reason }` for a change the guide has no section for (a row of the deprecation table). It changes
-   nothing in a run. `--list` prints how many there are, on the line before the counts, so the last line is always the
-   counts. Write one sentence of reason per entry, and drop an entry when a rule starts to cover its section.
+   `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, kind, reason }`, or
+   `{ title, kind, reason }` for a change the guide has no section for (a row of the deprecation table). `kind` is
+   required, one of `NOT_AUTOMATED_KINDS` in `manifest.mjs` (`behavior`, `compiler`, `default`, `deprecation`,
+   `not-breaking`), mirrored in the schema enum (`manifest.test.mjs` holds the two together): pick the one a reader
+   would act on, a bug fix is `not-breaking`, something that still works with a warning is `deprecation`. It changes
+   no file. `--list` prints how many there are, on the line before the counts, so the last line is always the counts
+   (`noRuleLine()` in `report.mjs`); the console report prints the same line above the summary line, the Markdown
+   report lists every entry in a closing section "Changes with no rule" (by version, then by `kind`), and `--json`
+   lists them in `notAutomated`. All three read `result.notAutomated`, so they agree. Write one sentence of reason per
+   entry, and drop an entry when a rule starts to cover its section.
 7. Run the package tests, the lint, and the smoke test. `manifest.test.mjs` checks that every manifest loads, ids
    are unique and prefixed, `from` is valid, and the guide source file and anchors exist.
 

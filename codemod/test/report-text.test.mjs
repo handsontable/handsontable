@@ -348,3 +348,82 @@ describe('a Vue block that does not parse reports the line of the file', () => {
     assert.doesNotMatch(script.entries[0].message, /unexpected end of file/);
   });
 });
+
+describe('the changes with no rule', () => {
+  const ITEMS = [
+    { version: '18.1.0',
+      guide: 'expect-expired-key-notices-to-reappear',
+      kind: 'behavior',
+      reason: 'No pattern.',
+      guideUrl: 'https://example.com/g18#expect-expired-key-notices-to-reappear' },
+    { version: '19.0.0',
+      guide: 'the-filters-option-is-type-checked',
+      kind: 'compiler',
+      reason: 'The compiler.',
+      guideUrl: 'https://example.com/g19#the-filters-option-is-type-checked' },
+    { version: '19.0.0',
+      guide: 'cmdctrl--click-moves-it',
+      kind: 'behavior',
+      reason: 'A `click` <b>.',
+      guideUrl: 'https://example.com/g19#cmdctrl--click-moves-it' },
+    { version: '19.0.0',
+      title: 'A row of the *deprecation* table',
+      kind: 'deprecation',
+      reason: 'Still works.',
+      guideUrl: null },
+  ];
+
+  it('closes the Markdown report with one checkbox per change, by version, then by kind', () => {
+    const text = renderMarkdown(new Report(), { notAutomated: ITEMS });
+    const section = text.slice(text.indexOf('## Changes with no rule'));
+
+    assert.equal(section.split('\n').filter(line => line.startsWith('- [ ] ')).length, 4);
+    assert.ok(section.indexOf('### 18.1.0') < section.indexOf('### 19.0.0'));
+    assert.ok(section.includes('- [ ] [Expect expired key notices to reappear]'
+      + '(https://example.com/g18#expect-expired-key-notices-to-reappear) (behavior change): No pattern.\n'));
+
+    const v19 = section.slice(section.indexOf('### 19.0.0')).split('\n').filter(line => line.startsWith('- [ ] '));
+
+    assert.deepEqual(v19.map(line => /\) \(([^()]+)\): /.exec(line)?.[1] ?? /\(([^()]+)\): /.exec(line)[1]),
+      ['behavior change', 'the TypeScript compiler reports it', 'deprecation, still works']);
+    assert.match(v19[0], /^- \[ \] \[Cmdctrl click moves it\]\(/);
+    // The tags of a reason render as code, as in every message of the tool.
+    assert.match(v19[0], /: A `click` `<b>`\.$/);
+    // A change with no guide link is named, not linked, and its title renders as text.
+    assert.equal(v19[2], '- [ ] A row of the \\*deprecation\\* table (deprecation, still works): Still works.');
+  });
+
+  it('adds no section when every change has a rule', () => {
+    assert.doesNotMatch(renderMarkdown(new Report()), /Changes with no rule/);
+    assert.doesNotMatch(renderConsole(new Report()), /Changes with no rule/);
+  });
+
+  it('counts them in the console, above the summary line, and says where they are listed', () => {
+    const withFile = renderConsole(new Report(), { notAutomated: ITEMS, reportFile: 'r.md' }).trimEnd().split('\n');
+    const without = renderConsole(new Report(), { notAutomated: ITEMS }).trimEnd().split('\n');
+
+    assert.equal(withFile.at(-3),
+      'Changes with no rule, to read in the guide: 1 in 18.1.0, 3 in 19.0.0. They are listed in r.md.');
+    assert.match(withFile.at(-1), /^Summary: /);
+    assert.equal(without.at(-3), 'Changes with no rule, to read in the guide: 1 in 18.1.0, 3 in 19.0.0. Use --report '
+      + '<file> to list them.');
+  });
+
+  it('lists in the report file of a run every change that --json lists', async() => {
+    await inPlainProject({ 'package.json': '{ "dependencies": { "handsontable": "^18.1.0" } }\n' }, async(dir) => {
+      const run = await migrate(dir, ['--from', '18.1', '--dry-run', '--report', 'r.md']);
+      const text = await readFile(join(dir, 'r.md'), 'utf8');
+      const { stdout } = await migrate(dir, ['--from', '18.1', '--dry-run', '--json']);
+      const listed = JSON.parse(stdout).notAutomated;
+
+      assert.equal(run.status, 0, run.stderr);
+      assert.ok(listed.length > 0);
+      assert.ok(run.stdout.includes(`\nChanges with no rule, to read in the guide: ${listed.length} in 19.0.0. `
+        + 'They are listed in r.md.\n'), run.stdout);
+
+      for (const item of listed) {
+        assert.ok(text.includes(`](${item.guideUrl})`), item.guide);
+      }
+    });
+  });
+});

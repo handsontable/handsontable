@@ -11,26 +11,32 @@
   "notAutomated": [
     {
       "guide": "migrate-from-css-based-themes-to-the-theme-api",
+      "kind": "not-breaking",
       "reason": "A theme loaded as a CSS file and named by a string still works in 17.0, so the move to the Theme API is a choice and not a fix."
     },
     {
       "guide": "migrate-from-numbro-format-to-intlnumberformat",
+      "kind": "deprecation",
       "reason": "The numbro.js options still work in 17.0, and the 18.0 migration, which removes them, reports every numbro pattern in a run that goes past 17.0."
     },
     {
       "guide": "migrate-from-momentjs-format-to-intldatetimeformat",
+      "kind": "deprecation",
       "reason": "The Moment.js formats still work in 17.0, and the 18.0 migration, which removes them, reports every date and time format in a run that goes past 17.0."
     },
     {
       "guide": "migrate-from-built-in-dompurify-to-the-sanitizer-option",
+      "kind": "deprecation",
       "reason": "The built-in DOMPurify still sanitizes in 17.0, and the 18.0 migration, which removes it, reports the grids that show HTML without a sanitizer in a run that goes past 17.0."
     },
     {
       "guide": "built-in-hyperformula-deprecation-notice",
+      "kind": "deprecation",
       "reason": "HyperFormula is still bundled in 17.0, and the 18.0 migration, which unbundles it, adds the dependency in a run that goes past 17.0."
     },
     {
       "guide": "custom-renderers-always-receive-the-base-cell-classes",
+      "kind": "behavior",
       "reason": "It adds class names to the cells of every custom renderer, and no pattern in your code shows a stylesheet that relies on their absence."
     }
   ]

@@ -46,9 +46,13 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["reason"],
+        "required": ["kind", "reason"],
         "oneOf": [{ "required": ["guide"] }, { "required": ["title"] }],
         "properties": {
+          "kind": {
+            "enum": ["behavior", "compiler", "default", "deprecation", "not-breaking"],
+            "description": "The class of the change: a behavior change that no pattern marks, a change the TypeScript compiler reports, a changed default, a deprecation that still works, or a change that breaks nothing."
+          },
           "guide": { "type": "string", "description": "Anchor of a section of the guide that no rule covers." },
           "title": { "type": "string", "description": "Short title of a change that the guide has no section for, such as a row of the deprecation table." },
           "reason": { "type": "string", "description": "One sentence that says why the tool cannot detect or rewrite it." }

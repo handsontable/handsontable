@@ -352,16 +352,27 @@ export function validateRule(rule, version) {
 }
 
 /**
- * Check the `notAutomated` list of a manifest: the parts of the migration that have no rule, each with the reason. An
- * item names a section of the guide by its anchor (`guide`), or, for a change the guide has no section for, by a
- * short `title`.
+ * The classes of a `notAutomated` item, so a reader can skip or group them without reading the reason:
+ *
+ * - `behavior`: a change of run-time behavior that no pattern in the code of a project marks.
+ * - `compiler`: a change that the TypeScript compiler reports where it matters.
+ * - `default`: a default value that changed.
+ * - `deprecation`: something that still works in this version, with a warning or a later removal.
+ * - `not-breaking`: a change that breaks nothing, such as a bug fix or a new way that is a choice.
+ */
+export const NOT_AUTOMATED_KINDS = Object.freeze(['behavior', 'compiler', 'default', 'deprecation', 'not-breaking']);
+
+/**
+ * Check the `notAutomated` list of a manifest: the parts of the migration that have no rule, each with the reason and
+ * its `kind` (`NOT_AUTOMATED_KINDS`). An item names a section of the guide by its anchor (`guide`), or, for a change
+ * the guide has no section for, by a short `title`.
  *
  * @param {unknown} list The `notAutomated` value.
  * @returns {string[]} Problem descriptions.
  */
 function validateNotAutomated(list) {
   if (!Array.isArray(list) || list.length === 0) {
-    return ['"notAutomated" must be a non-empty array of { "guide" or "title", "reason" } objects'];
+    return ['"notAutomated" must be a non-empty array of { "guide" or "title", "kind", "reason" } objects'];
   }
 
   const problems = [];
@@ -376,6 +387,10 @@ function validateNotAutomated(list) {
         + 'string fields "guide" and "title"');
 
       return;
+    }
+
+    if (!NOT_AUTOMATED_KINDS.includes(item.kind)) {
+      problems.push(`"notAutomated[${index}]" must have a "kind": one of ${NOT_AUTOMATED_KINDS.join(', ')}`);
     }
 
     if (seen.has(name)) {

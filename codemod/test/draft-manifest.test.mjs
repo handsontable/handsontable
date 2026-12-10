@@ -209,7 +209,7 @@ describe('a draft manifest with no guide yet', () => {
       const withRule = await loadManifest(await writeVersion(join(root, 'b'), '20.0.0', {
         ...draft,
         rules: [rule, { ...rule, id: '20.0.0/b', inGuide: false }],
-        notAutomated: [{ title: 'A change the page will describe', reason: 'No pattern shows it.' }],
+        notAutomated: [{ title: 'A change the page will describe', kind: 'behavior', reason: 'No pattern shows it.' }],
       }));
 
       assert.equal(empty.guide, null);
@@ -245,7 +245,7 @@ describe('a draft manifest with no guide yet', () => {
       const ruleDir = await writeVersion(root, '20.0.0', { ...draft, rules: [{ ...rule, guide: 'some-section' }] });
       const itemDir = await writeVersion(join(root, 'b'), '20.0.0', {
         ...draft,
-        notAutomated: [{ guide: 'some-section', reason: 'It is a behavior change.' }],
+        notAutomated: [{ guide: 'some-section', kind: 'behavior', reason: 'It is a behavior change.' }],
       });
 
       await assert.rejects(loadManifest(ruleDir),
@@ -501,8 +501,8 @@ describe('notAutomated', () => {
         from: '18.1',
         status: 'draft',
         rules: [{ id: '19.0.0/a', kind: 'optionRemove', name: 'a', safe: true }],
-        notAutomated: [{ guide: 'some-section', reason: 'It is a behavior change.' },
-          { title: 'A row of the deprecation table', reason: 'The guide has no section for it.' }],
+        notAutomated: [{ guide: 'some-section', kind: 'behavior', reason: 'It is a behavior change.' },
+          { title: 'A row of the deprecation table', kind: 'deprecation', reason: 'The guide has no section for it.' }],
       });
 
       const manifests = await loadManifests(root);
@@ -511,15 +511,20 @@ describe('notAutomated', () => {
       assert.equal(manifests[1].notAutomated.length, 2);
       assert.deepEqual(manifests[0].notAutomated, []);
       assert.deepEqual(plan.notAutomated.map(item => item.version), ['19.0.0', '19.0.0']);
+      assert.deepEqual(plan.notAutomated.map(item => item.kind), ['behavior', 'deprecation']);
     });
   });
 
-  it('is rejected when an item has no reason, no name, both names, or repeats a name', async() => {
+  it('is rejected when an item has no reason, no name, both names, no known kind, or repeats a name', async() => {
     const bad = [
-      [{ guide: 'a' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
-      [{ reason: 'Why.' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
-      [{ guide: 'a', title: 'b', reason: 'Why.' }, /exactly one of the string fields "guide" and "title"/],
-      [[{ guide: 'a', reason: 'Why.' }, { guide: 'a', reason: 'Why.' }], /repeats "a"/],
+      [{ guide: 'a', kind: 'behavior' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
+      [{ kind: 'behavior', reason: 'Why.' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
+      [{ guide: 'a', title: 'b', kind: 'behavior', reason: 'Why.' },
+        /exactly one of the string fields "guide" and "title"/],
+      [{ guide: 'a', reason: 'Why.' }, /"notAutomated\[0\]" must have a "kind": one of behavior, compiler, default/],
+      [{ guide: 'a', kind: 'bug-fix', reason: 'Why.' }, /"notAutomated\[0\]" must have a "kind"/],
+      [[{ guide: 'a', kind: 'behavior', reason: 'Why.' }, { guide: 'a', kind: 'behavior', reason: 'Why.' }],
+        /repeats "a"/],
       [[], /"notAutomated" must be a non-empty array/],
     ];
 

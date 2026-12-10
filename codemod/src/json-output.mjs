@@ -121,7 +121,7 @@ function spelled(file) {
  * A guide change that no rule covers, as the document lists it.
  *
  * @param {object} item An item of `plan.notAutomated`.
- * @returns {object} `version`, `guide` (anchor) or `title`, `guideUrl`, `reason`.
+ * @returns {object} `version`, `guide` (anchor) or `title`, `guideUrl`, `kind`, `reason`.
  */
 function notAutomatedOf(item) {
   return {
@@ -129,6 +129,7 @@ function notAutomatedOf(item) {
     guide: item.guide ?? null,
     title: item.title ?? null,
     guideUrl: item.guideUrl ?? null,
+    kind: item.kind,
     reason: item.reason,
   };
 }

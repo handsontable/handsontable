@@ -3,6 +3,7 @@ import { chmod, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { main } from '../src/cli.mjs';
+import { NOT_AUTOMATED_KINDS } from '../src/manifest.mjs';
 import { SCHEMA_VERSION, cleanDeep, serialize, wantsJson, wantsList } from '../src/json-output.mjs';
 import { inPlainProject, migrate, migrateBin } from './helpers/plain-project.mjs';
 
@@ -192,7 +193,9 @@ describe('--json on a run', () => {
       assert.equal(item.version, '19.0.0');
       assert.equal(item.title, null);
       assert.match(item.guideUrl, /migration-from-18\.1-to-19\.0#license-keys-are-checked-more-strictly$/);
+      assert.equal(item.kind, 'behavior');
       assert.ok(item.reason.length > 0);
+      assert.ok(document.notAutomated.every(entry => NOT_AUTOMATED_KINDS.includes(entry.kind)));
     });
   });
 
