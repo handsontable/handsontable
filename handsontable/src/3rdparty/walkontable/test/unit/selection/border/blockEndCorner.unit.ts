@@ -33,9 +33,15 @@ function createBorder(hookAnswer: (row: number, column: number, source: unknown)
   return Object.assign(Object.create(Border.prototype), { wot, settings: { selectionType } }) as BorderStub;
 }
 
+type CornerFn = (fromRow: number, fromColumn: number, toRow: number, toColumn: number) => [number, number];
+
+const rangeCorner = (border: BorderStub, from: [number, number], to: [number, number]): [number, number] =>
+  (Border.prototype as unknown as { getBlockEndCorner: CornerFn })
+    .getBlockEndCorner.call(border, from[0], from[1], to[0], to[1]);
+
+// A selected merged cell reaches the border as one coordinate, its first cell.
 const corner = (border: BorderStub, row: number, column: number): [number, number] =>
-  (Border.prototype as unknown as { getBlockEndCorner: (r: number, c: number) => [number, number] })
-    .getBlockEndCorner.call(border, row, column);
+  rangeCorner(border, [row, column], [row, column]);
 
 describe('Border#getBlockEndCorner', () => {
   it('should extend the corner to the last row and column of the merged block it lies in', () => {
@@ -60,7 +66,22 @@ describe('Border#getBlockEndCorner', () => {
   it('should keep a corner past the block, as a range whose end lies beyond it', () => {
     const border = createBorder(() => [3, 1, 5, 2]);
 
-    expect(corner(border, 7, 4)).toEqual([7, 4]);
+    expect(rangeCorner(border, [3, 1], [7, 4])).toEqual([7, 4]);
+  });
+
+  it('should keep the corner of a header selection that cuts a merged block', () => {
+    // `selectRows(12)` is never grown over a merge, so its bottom-end cell can be a block's first cell while
+    // the selection ends on row 12.
+    const border = createBorder(() => [12, 9, 13, 9]);
+
+    expect(rangeCorner(border, [12, -1], [12, 9])).toEqual([12, 9]);
+    expect(rangeCorner(border, [12, 0], [12, 9])).toEqual([12, 9]);
+  });
+
+  it('should keep the corner of a range that ends inside a block it does not start on', () => {
+    const border = createBorder(() => [13, 0, 13, 2], CUSTOM_SELECTION_TYPE);
+
+    expect(rangeCorner(border, [10, 0], [13, 0])).toEqual([13, 0]);
   });
 
   it('should keep the corner when the hook gives no full extent', () => {
@@ -73,5 +94,68 @@ describe('Border#getBlockEndCorner', () => {
     const border = createBorder(() => [3, 1, 5, 2], CUSTOM_SELECTION_TYPE);
 
     expect(corner(border, 3, 1)).toEqual([3, 2]);
+  });
+});
+
+/**
+ * Builds a stub for `Border#getRenderedBlockEndCorner`: a table that renders up to the given row and column,
+ * drawn as the given overlay, and a master whose last visible row and column come from the draw's snapshot.
+ *
+ * @param {object} options The block, the table and the snapshot.
+ * @returns {object}
+ */
+function createHandleBorder({ block, overlay = 'master', lastRendered = [99, 99], lastVisible = [99, 99] }: {
+  block: [number, number, number, number],
+  overlay?: string,
+  lastRendered?: [number, number],
+  lastVisible?: [number, number],
+}): object {
+  const range = (end: number) => ({ partial: [0, end], full: [0, end] });
+  const wot = {
+    getSetting: (key: string) => (key === 'onModifyGetCellCoords' ? block : undefined),
+    wtTable: {
+      name: overlay,
+      getLastRenderedRow: () => lastRendered[0],
+      getLastRenderedColumn: () => lastRendered[1],
+    },
+    wtOverlays: { selectionVisibleRange: { row: range(lastVisible[0]), column: range(lastVisible[1]) } },
+  };
+
+  return Object.assign(Object.create(Border.prototype), { wot, settings: {} });
+}
+
+const handleCorner = (border: object, row: number, column: number): [number, number] =>
+  (Border.prototype as unknown as { getRenderedBlockEndCorner: CornerFn })
+    .getRenderedBlockEndCorner.call(border, row, column, row, column);
+
+describe('Border#getRenderedBlockEndCorner', () => {
+  it('should read the block\'s corner when the overlay shows it', () => {
+    expect(handleCorner(createHandleBorder({ block: [10, 1, 12, 3] }), 10, 1)).toEqual([12, 3]);
+  });
+
+  it('should stop at the last rendered track for a block whose end is not rendered', () => {
+    const border = createHandleBorder({ block: [5, 3, 299, 40], lastRendered: [120, 20], lastVisible: [130, 30] });
+
+    expect(handleCorner(border, 5, 3)).toEqual([120, 20]);
+  });
+
+  it('should stop at the master\'s last visible track on an axis the overlay scrolls', () => {
+    // Without `virtualized`, MergeCells renders the whole block, so the rendered band reaches its end.
+    const border = createHandleBorder({ block: [5, 3, 299, 40], lastRendered: [299, 40], lastVisible: [110, 12] });
+
+    expect(handleCorner(border, 5, 3)).toEqual([110, 12]);
+  });
+
+  it('should not cap a frozen axis by the master\'s visible range', () => {
+    // The bottom clone shows its frozen rows, which lie past the master's last visible row.
+    const border = createHandleBorder({ block: [13, 1, 14, 3], overlay: 'bottom', lastVisible: [12, 99] });
+
+    expect(handleCorner(border, 13, 1)).toEqual([14, 3]);
+  });
+
+  it('should keep a corner that is no merged block, even when it is scrolled out', () => {
+    const border = createHandleBorder({ block: [150, 3, 150, 3], lastRendered: [120, 20], lastVisible: [110, 12] });
+
+    expect(handleCorner(border, 150, 3)).toEqual([150, 3]);
   });
 });

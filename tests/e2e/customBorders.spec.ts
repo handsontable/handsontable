@@ -2041,3 +2041,57 @@ test.describe('CustomBorders edges on the first track after the frozen ones', { 
     }
   });
 });
+
+test.describe('CustomBorders on a merged block ending on the fixedRowsBottom line', { tag: THEMES_TAG }, () => {
+  const EDGE_COLOR = 'rgb(224, 0, 0)';
+  const LAST_SCROLLABLE_ROW = 13;
+
+  /**
+   * Builds a grid whose last scrollable row (13) carries a 3px bottom edge on its first three
+   * columns, as one merged block or as three plain cells, and scrolls that row to the bottom of the
+   * viewport, onto the freeze line. Column 0 is frozen.
+   */
+  async function createGrid(page: Page, lab: CustomBordersLabPage, merged: boolean): Promise<void> {
+    await lab.goto();
+    await page.evaluate(settings => (window as any).createHot(settings), {
+      dataRows: 16,
+      dataCols: 8,
+      fixedColumnsStart: 1,
+      fixedRowsBottom: 2,
+      mergeCells: merged ? [{ row: LAST_SCROLLABLE_ROW, col: 0, rowspan: 1, colspan: 3 }] : [],
+      customBorders: (merged ? [0] : [0, 1, 2])
+        .map(col => ({ row: LAST_SCROLLABLE_ROW, col, bottom: { width: 3, color: EDGE_COLOR } })),
+    });
+    await page.evaluate(row => (window as any).hot.scrollViewportTo({ row, verticalSnap: 'bottom' }), LAST_SCROLLABLE_ROW);
+    await expect.poll(() => page.evaluate(row => (window as any).hot.getLastFullyVisibleRow() >= row,
+      LAST_SCROLLABLE_ROW)).toBe(true);
+  }
+
+  /**
+   * The edge's pixels below each of the first three columns, read across the boundary between the
+   * last scrollable row and the first frozen bottom row.
+   */
+  async function bottomEdgePixels(lab: CustomBordersLabPage): Promise<number[]> {
+    const pixels = [];
+
+    for (let col = 0; col < 3; col++) {
+      pixels.push(await lab.edgePixelCount(LAST_SCROLLABLE_ROW + 1, col, 'top', EDGE_COLOR));
+    }
+
+    return pixels;
+  }
+
+  test('draws the block\'s bottom edge as the plain cells it covers draw theirs', async({ page, theme, bundle }) => {
+    const lab = new CustomBordersLabPage(page, theme, bundle);
+
+    await createGrid(page, lab, false);
+
+    // Control: the plain cells show their edge, so the comparison below is not two empty reads.
+    const plain = await bottomEdgePixels(lab);
+
+    expect(plain.some(count => count > 0)).toBe(true);
+
+    await createGrid(page, lab, true);
+    await expect.poll(() => bottomEdgePixels(lab)).toEqual(plain);
+  });
+});

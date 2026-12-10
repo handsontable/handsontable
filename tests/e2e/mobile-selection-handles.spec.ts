@@ -204,6 +204,20 @@ test.describe('mobile selection handles', { tag: THEMES_TAG }, () => {
     await expect.poll(() => mobileGrid.isBottomHandleHitAreaAtHandleCenter()).toBe(true);
   });
 
+  test('keep the bottom handle interactive for a merged cell whose block ends on the bottom freeze line', async () => {
+    await mobileGrid.goto({ frozenBottom: true, rows: 'tall' });
+    // Rows 38 and 39 are frozen, so the block's last row, not its first, ends on the freeze line.
+    await mobileGrid.mergeCells([{ row: 35, col: 1, rowspan: 3, colspan: 3 }]);
+    await mobileGrid.tapCell(1, 1);
+    // Selecting the merged cell scrolls to its first row only, so the block's last row is lined up first.
+    await mobileGrid.scrollRowToBottom(37);
+    await mobileGrid.selectCellWithoutScroll(35, 1);
+
+    await expect(mobileGrid.bottomHandle()).toBeVisible();
+    await expect.poll(() => mobileGrid.isBottomHandleHitAreaAtHandleCenter()).toBe(true);
+    await expect.poll(() => mobileGrid.reachableBottomHandles()).toEqual(['ht_master']);
+  });
+
   test('keep the bottom handle above the bottom rows for a cell lined up with them', async () => {
     await mobileGrid.goto({ frozenBottom: true, rows: 'tall' });
     await mobileGrid.tapCell(1, 1);

@@ -259,6 +259,34 @@ test.describe('selection of a merged cell with an edge on a freeze line', { tag:
     });
   }
 
+  test('draws the end edge on the fixedColumnsEnd line along every row of the block in a right-to-left grid', async () => {
+    const block = { row: 3, col: 7, rowspan: 3, colspan: 1 };
+
+    await grid.initGrid({ layoutDirection: 'rtl', width: 300, fixedColumnsEnd: 2, mergeCells: [block] });
+    await grid.scrollHolderToInlineEnd();
+    await expect.poll(() => grid.lastFullyVisibleColumn()).toBe(block.col);
+    await grid.selectCells(block.row, block.col, block.row, block.col);
+
+    await expectFullOutline(block.row, block.col, block);
+  });
+
+  test('draws the top and bottom freeze-line edges of a block with both fixedRowsTop and fixedRowsBottom', async () => {
+    // One block starts on the row after the top band, the other ends on the row before the bottom band.
+    const topBlock = { row: 2, col: 1, rowspan: 2, colspan: 3 };
+    const bottomBlock = { row: 10, col: 5, rowspan: 3, colspan: 3 };
+
+    await grid.initGrid({ data: tallData(), fixedRowsTop: 2, fixedRowsBottom: 2, mergeCells: [topBlock, bottomBlock] });
+    await grid.selectCells(topBlock.row, topBlock.col, topBlock.row, topBlock.col);
+
+    await expectFullOutline(topBlock.row, topBlock.col, topBlock);
+    expect(await grid.hasHorizontalEdgeAcrossBlockIn('ht_clone_top', topBlock.row, topBlock.col)).toBe(true);
+
+    await grid.scrollRowToBottom(12);
+    await grid.selectCells(bottomBlock.row, bottomBlock.col, bottomBlock.row, bottomBlock.col);
+
+    await expectFullOutline(bottomBlock.row, bottomBlock.col, bottomBlock);
+  });
+
   test('draws the start edge on the fixedColumnsStart line along every row of the block in a right-to-left grid', async () => {
     const block = { row: 3, col: 1, rowspan: 3, colspan: 1 };
 
@@ -343,6 +371,58 @@ test.describe('selection of a merged cell with an edge on a freeze line', { tag:
     await grid.selectCells(block.row, block.col, block.row, block.col, false);
 
     expect((await grabbableFillHandle(block.row, block.col)).dx).toBeLessThan(-1);
+  });
+
+  test('lifts the fill handle off the grid\'s last row for a block that ends on it', async () => {
+    // No freeze line: the holder's bottom edge clips the overhang of the last row's handle.
+    const block = { row: 12, col: 1, rowspan: 3, colspan: 3 };
+
+    await grid.initGrid({ data: tallData(), mergeCells: [block] });
+    await grid.scrollRowToBottom(14, 4);
+    await grid.selectCells(block.row, block.col, block.row, block.col, false);
+
+    expect((await grabbableFillHandle(block.row, block.col)).dy).toBeLessThan(-1);
+  });
+
+  for (const virtualized of [false, true]) {
+    test(`shows no fill handle for a block reaching the last row with its end scrolled out (virtualized ${virtualized})`, async () => {
+      // The block's corner cell is far below the viewport. Read as the grid's last row, it pulled
+      // the handle to the viewport's bottom edge, over a cell in the middle of the block.
+      const block = { row: 5, col: 3, rowspan: 295, colspan: 2 };
+      const data = Array.from({ length: 300 }, (_, row) =>
+        Array.from({ length: 10 }, (__, col) => `R${row + 1}C${col + 1}`));
+
+      await grid.initGrid({ data, mergeCells: { virtualized, cells: [block] } });
+      await grid.selectCells(block.row, block.col, block.row, block.col, false);
+      await grid.scrollToRow(100);
+
+      // The start edge proves the selection is drawn before the absence is checked.
+      await expect.poll(() => grid.startEdgeAndGrabbableFillHandles(102, block.col))
+        .toEqual({ startEdgeDrawn: true, grabbableFillHandles: 0 });
+    });
+  }
+
+  test('draws the bottom edge on the fixedRowsBottom line for a row selection that cuts a block', async () => {
+    // A header selection is not grown over a merge, so the selection ends on row 12 while the block
+    // runs into the frozen bottom rows.
+    await grid.initGrid({ data: tallData(), fixedRowsBottom: 2, mergeCells: [{ row: 12, col: 9, rowspan: 2, colspan: 1 }] });
+    await grid.scrollRowToBottom(12);
+    await grid.selectRows(12, 12);
+
+    await expect.poll(() => grid.horizontalEdgesOnRowBottomIn('ht_clone_bottom', 12, 'area')).toBeGreaterThan(0);
+  });
+
+  test('draws the end edge on the fixedColumnsEnd line for a column selection that cuts a block', async () => {
+    // The column twin: the block in the last row runs into the frozen end columns.
+    await grid.initGrid({
+      data: tallData(),
+      fixedColumnsEnd: 2,
+      mergeCells: [{ row: 14, col: 7, rowspan: 1, colspan: 2 }],
+    });
+    await grid.scrollToColumn(7);
+    await grid.selectColumns(7, 7);
+
+    await expect.poll(() => grid.verticalEdgesOnColumnEndIn('ht_clone_inline_end', 7, 'area')).toBeGreaterThan(0);
   });
 
   test('draws no edge on the fixedRowsBottom line when only the block\'s first row lines up with it', async () => {

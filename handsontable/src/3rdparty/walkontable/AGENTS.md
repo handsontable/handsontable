@@ -213,18 +213,27 @@ the side had no edge), one column wide on the `fixedRowsTop` line, missing on th
 a block ending on it and drawn through the block for one whose first row ends on it, and one row tall on the
 `fixedColumnsEnd` line. The hides in `paint()` read the same corner: a block that starts in a frozen column
 and runs past `fixedColumnsStart` is not "all in frozen columns", so the master keeps its half of the top
-edge on the `fixedRowsTop` line, and the bottom-line hide tests the block's last row. For a range of several
-cells the lookup is a no-op unless its bottom-end cell lies in a merge, which `Math.max` then extends to, as
-the end-line test always did. The lookup is one `onModifyGetCellCoords` call (a hook run plus two index
-translations, no layout), made only once an edge lies on a line or the overlay is a bottom or end one, so a
-header clone with nothing on a line pays nothing for it. A custom border keeps its own row (no frozen overlay
+edge on the `fixedRowsTop` line, and the bottom-line hide tests the block's last row. The corner is extended
+only when the border starts on the block's first cell, which is how a merged cell arrives. A cell range is
+already grown over whole merges, and a header selection is never grown (it can cut a merge, MergeCells R4):
+extending its bottom-end cell's block moved `selectRows()` past the `fixedRowsBottom` line, and the bottom clone
+stopped drawing its edge there. The end-line test read the block for any range before, so a `selectColumns()`
+cut by a block running into the end band drew no edge on the `fixedColumnsEnd` line either; it does now. The
+lookup is one `onModifyGetCellCoords` call (a hook run plus two index
+translations, no layout, about 50 ns). `drawFrozenBoundaryEdge` makes it once an edge lies on a line or the
+overlay is a bottom or end one; the bottom-line hide in `paint()` makes it on the master and the inline-start
+overlay on every paint while `fixedRowsBottom` is set; the top clones make it only for an edge on a line. A custom border keeps its own row (no frozen overlay
 draws a copy of it, so a bottom-line rule read for the block's last row would hide an edge nothing redraws);
 its column follows the block, as the end-line test always read it. The fill handle and the mobile bottom
 handle ask the same corner: `paint()` lifts the handle off the bottom or end line (`isCornerLiftedAtBlockEnd`,
 `isCornerLiftedAtInlineEnd`, `getCornerScrollbarShift`) and `updateMultipleSelectionHandlesPosition` pulls the
 mobile handle inside (`isBottomHandleOccludedByClone`, `isBottomHandleOccludedByInlineEndClone`) for the
-block's last row and column. Read from the first cell, a block ending on the line kept its handle half under
-the frozen pane, its center the clone's, and so did a block ending on the grid's last row. Pinned by the
+block's last row and column, kept to the part of the block the overlay shows (`Border#getRenderedBlockEndCorner`:
+the table's last rendered track and, on an axis the overlay scrolls, the master's last partially visible one,
+because MergeCells without `virtualized` renders the whole block). Read from the first cell, a block ending on
+the line kept its handle half under the frozen pane, its center the clone's, and so did a block ending on the
+grid's last row. Read unclamped, a block reaching the last row with its end scrolled out counted as ending on
+that row, and its handle, whose cell ends off screen, was pulled to the viewport's edge. Pinned by the
 "selection of a merged cell with an edge on a freeze line" block of
 `tests/e2e/merge-cells-frozen-selection.spec.ts`. The outline hit test cannot see the `fixedRowsTop` case,
 because the master's own copy reaches the line, so that case measures the top overlay's edge
@@ -2613,7 +2622,7 @@ the range `[total - N, total)`, queried through `table/rangeQuery/stickyColumnsE
     cell is rendered), so it is the one that moves off the covered pixel, as it does on the start and top lines
     (`Border#isCustomBorder`). And a selected merged cell reaches the border as its first cell only, so the end
     column is the block's (`Border#getBlockEndCorner`): a block that starts on the lined-up column and runs into
-    the band does not end there, and the end clones must draw its outline and fill handle as usual.
+    the band does not end there (for a merged cell only, not a range that cuts a block), and the end clones must draw its outline and fill handle as usual.
   - The pointer on the line pixel hits the end clone's first cell, not the column before it.
   - An open editor on the column before the band ends right before the line, because
     `BaseEditor#getEditedCellRect` keeps the overlap out of its `maxWidth`; reaching 1px under the clone hid half
