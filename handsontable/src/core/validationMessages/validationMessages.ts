@@ -137,6 +137,10 @@ export class ValidationMessages {
    */
   #rejected: RejectedEdit | null = null;
   /**
+   * The editor the finish listener was added to, while it holds it.
+   */
+  #listenedEditor: { _removeFinishListener(listener: () => void): void } | null = null;
+  /**
    * Follows the shown popup's cell on a scroll and a resize.
    */
   #follower: PopupFollower | null = null;
@@ -227,6 +231,7 @@ export class ValidationMessages {
     this.eventManager.clear();
     this.#sources.reset();
     this.#rejected = null;
+    this.#stopListeningToEditor();
     this.#popup?.remove();
     this.#popup = null;
     this.#popupTitle = null;
@@ -606,6 +611,14 @@ export class ValidationMessages {
   }
 
   /**
+   * Removes the finish listener from the editor it was added to.
+   */
+  #stopListeningToEditor(): void {
+    this.#listenedEditor?._removeFinishListener(this.#onEditorFinish);
+    this.#listenedEditor = null;
+  }
+
+  /**
    * `mouseover` event callback of the grid's root element: the pointer entered an invalid cell.
    *
    * @param {Event} event The `mouseover` event.
@@ -789,7 +802,12 @@ export class ValidationMessages {
     if (!valid && reason && isEditedCell && typeof col === 'number' &&
         this.hot.getCellMeta(row, col).allowInvalid === false) {
       this.#rejected = { row, col, reason };
-      editor._addFinishListener(this.#onEditorFinish);
+
+      if (this.#listenedEditor !== editor) {
+        this.#stopListeningToEditor();
+        editor._addFinishListener(this.#onEditorFinish);
+        this.#listenedEditor = editor;
+      }
     } else if (this.#rejected && this.#rejected.row === row && this.#rejected.col === col) {
       this.#rejected = null;
     }
@@ -805,7 +823,7 @@ export class ValidationMessages {
     this.#refreshRejection();
 
     if (this.#rejected === null) {
-      this.hot.getActiveEditor()?._removeFinishListener(this.#onEditorFinish);
+      this.#stopListeningToEditor();
     }
   };
 
