@@ -103,9 +103,9 @@
         colHeaders: true,
         colWidths: 160,
         height: 400,
-        filters: true,
+        filters: { panel: ['byCondition', 'buttons'] },
         contextMenu: true,
-        dropdownMenu: ['filter_by_condition', 'filter_action_bar'],
+        dropdownMenu: ['filters'],
         licenseKey: window.htTestLicenseKey,
       });
     } catch (error) {

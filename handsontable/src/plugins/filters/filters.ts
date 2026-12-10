@@ -2799,12 +2799,9 @@ export class Filters extends BasePlugin {
    * @param {object} defaultOptions The menu's default options.
    */
   #onAfterDropdownMenuDefaultOptions = (defaultOptions: Record<string, unknown[]>) => {
-    if (this.#getPanelComponents().length === 0) {
-      return;
-    }
-
     defaultOptions.items.push({
       key: SECTION_KEY,
+      hidden: () => this.#getPanelComponents().length === 0,
       title: () => this.hot.getTranslatedPhrase(constants.FILTERS_LABELS_PANEL),
       isTitleHidden: true,
       className: 'htFiltersMenuSection',

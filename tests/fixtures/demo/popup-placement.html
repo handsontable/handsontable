@@ -159,9 +159,9 @@
           contextMenu: ['row_above', 'row_below', '---------', 'alignment'],
           // The `filters` surface turns the column menu into the condition filter alone, whose select opens
           // the condition list.
-          dropdownMenu: window.htSurface === 'filters' ? ['filter_by_condition']
+          dropdownMenu: window.htSurface === 'filters' ? ['filters']
             : ['col_left', 'col_right', '---------', 'alignment'],
-          filters: window.htSurface === 'filters',
+          filters: window.htSurface === 'filters' ? { panel: ['byCondition'], conditions: 1 } : false,
           comments: true,
           cell: [{ row: 6, col: 5, comment: { value: 'A comment the spec shows at its cell.' } }],
         });

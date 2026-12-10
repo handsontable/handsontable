@@ -731,6 +731,10 @@ export class DropdownMenu extends BasePlugin {
   #resolveList(
     settings: unknown, list: unknown[] | null, pluginSections: Map<string, DropdownMenuSection>, column: number,
   ): { itemsPattern: unknown; sections: MenuSection[] } {
+    // A plugin's section that has nothing to show for this column still answers for its key, so the key is not
+    // reported as one that names nothing.
+    const isHidden = (section: DropdownMenuSection) =>
+      (section as DropdownMenuSection & { hidden?: () => boolean }).hidden?.() === true;
     let itemsPattern: unknown = settings;
     let sections: DropdownMenuSection[] = [];
 
@@ -741,7 +745,9 @@ export class DropdownMenu extends BasePlugin {
         const pluginSection = typeof entry === 'string' ? pluginSections.get(entry) : undefined;
 
         if (pluginSection) {
-          sections.push(pluginSection);
+          if (!isHidden(pluginSection)) {
+            sections.push(pluginSection);
+          }
 
         } else if (!this.#isSectionEntry(entry)) {
           if (sections.length > 0) {
@@ -768,11 +774,12 @@ export class DropdownMenu extends BasePlugin {
         const ownItems = Object.fromEntries(Object.entries(keyedItems)
           .filter(([key, value]) => !pluginSections.has(key) && !pluginSections.has(value as string)));
 
-        sections = Array.from(pluginSections.values()).filter(section => listedKeys.has(section.key));
+        sections = Array.from(pluginSections.values())
+          .filter(section => listedKeys.has(section.key) && !isHidden(section));
         itemsPattern = { ...(settings as object), items: ownItems };
 
       } else {
-        sections = Array.from(pluginSections.values());
+        sections = Array.from(pluginSections.values()).filter(section => !isHidden(section));
       }
     }
 

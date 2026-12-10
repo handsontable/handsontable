@@ -53,13 +53,13 @@ describe('SelectUI: the Filters condition select over the list select', () => {
     return { select, button, shown, listOptions: readOptions, press };
   }
 
-  it('keeps the wrapper class and draws a named combobox button that is no Tab stop', () => {
+  it('keeps the wrapper class and draws a named combobox button that is a Tab stop', () => {
     const { select, button } = setup();
     const label = document.querySelector(`label[for="${button.id}"]`)!;
 
     expect(select.element!.classList.contains('htUISelect')).toBe(true);
     expect(button.getAttribute('role')).toBe('combobox');
-    expect(button.tabIndex).toBe(-1);
+    expect(button.tabIndex).toBe(0);
     expect(button.dataset.hotInput).toBe('true');
     expect(label.textContent).toBe('Filter by condition');
   });
