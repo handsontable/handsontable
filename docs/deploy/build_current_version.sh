@@ -57,11 +57,37 @@ do
     # of both layouts and the VuePress client, which re-inserts it.
     node stripCanonicalLinks.mjs "./docs/docs/$version"
 
+    # Every frozen version gets the old-docs banner and popup of the current
+    # docs, baked in with this version and the latest one. It runs
+    # after rewriteVersionedPaths.mjs because its asset URLs must stay
+    # unversioned, and the files it links are copied below, once.
+    #
+    # The notice is cosmetic, so a failure here warns and the deploy goes on:
+    # the content of the version must still ship. The injector writes each page
+    # through a temp file and a rename, so a crash leaves every page either
+    # untouched (it keeps its old banner) or complete.
+    if ! node injectOldDocsNotice.mjs "./docs/docs/$version" "$version" "$LATEST_VERSION"; then
+        echo "::warning::The old-docs notice was not added to version $version. Its pages keep their old banner."
+    fi
+
     docker rm "$img_id" >/dev/null
 done
 
 echo "Building current version $LATEST_VERSION"
 img_id=$(docker create "ghcr.io/handsontable/handsontable/handsontable-documentation:v$LATEST_VERSION")
 docker cp "$img_id:/usr/share/nginx/html/docs" ./docs
+
+# The script and the stylesheet that the frozen versions' pages link, under
+# /docs/_old-docs-notice/. After the copy above, so that it merges into the
+# same tree and cannot be overwritten by it.
+#
+# Cosmetic as well: a failure warns and the deploy goes on. Nothing is removed
+# when it fails, so pages that were already injected link files that do not
+# exist. A VuePress page then keeps its staged banner visually hidden and its old
+# banner stays, and an Astro page shows the new banner without its styles. Both
+# are readable, and the content is unaffected.
+if ! node injectOldDocsNotice.mjs --install-assets ./docs/docs; then
+    echo "::warning::The old-docs notice assets were not installed. Injected pages link missing files: VuePress pages keep the old banner, Astro pages show an unstyled banner."
+fi
 
 cp docs/docs/404.html docs/404.html
