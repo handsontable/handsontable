@@ -206,6 +206,18 @@ export class ValidationMessagesPage {
   }
 
   /**
+   * Writes a new message to the cell meta and renders the grid, as a validation that finds a new reason does.
+   */
+  async replaceInvalidReasonAndRender(row: number, col: number, reason: string): Promise<void> {
+    await this.page.evaluate(([r, c, text]) => {
+      const { hot } = window as unknown as ValidationMessagesWindow;
+
+      hot.setCellMeta(r as number, c as number, 'invalidReason', text);
+      hot.render();
+    }, [row, col, reason] as const);
+  }
+
+  /**
    * The value of a cell.
    */
   async valueAt(row: number, col: number): Promise<unknown> {

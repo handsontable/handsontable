@@ -233,6 +233,21 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       expect(Math.abs(popup.x + popup.width - cell.x)).toBeLessThanOrEqual(TOUCH);
     });
 
+    test('places the popup by its new text when a render changes the message', async({ page }) => {
+      await grid.selectCell(2, COLUMN.last);
+      await page.keyboard.press('ArrowUp');
+      await expect(grid.popup()).toBeVisible();
+
+      const longMessage = 'Last must be a whole number from 1 to 100, with no letters, no spaces, and no decimals';
+
+      await grid.replaceInvalidReasonAndRender(1, COLUMN.last, longMessage);
+      await expect(grid.popup()).toContainText(longMessage);
+
+      const { popup, cell } = await boxes(grid, 1, COLUMN.last);
+
+      expect(Math.abs(popup.x + popup.width - cell.x)).toBeLessThanOrEqual(TOUCH);
+    });
+
     test('follows its cell when the grid scrolls, and closes once the cell leaves the view', async({ page }) => {
       await grid.selectCell(1, COLUMN.qty);
       await page.keyboard.press('ArrowDown');

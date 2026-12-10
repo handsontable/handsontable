@@ -841,13 +841,20 @@ export class ValidationMessages {
 
     const reason = this.getMessage(cell.row, cell.col);
 
-    if (!reason || !this.#place()) {
+    if (!reason) {
       this.#close();
 
       return;
     }
 
     this.#writeText(reason);
+
+    if (!this.#place()) {
+      this.#close();
+
+      return;
+    }
+
     this.#link(true);
   };
 
