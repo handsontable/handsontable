@@ -223,7 +223,8 @@ function withoutApplied(entries) {
 /**
  * The entries of a file the run changed, or would change, with the lines they name in the text it wrote
  * (`lineAfter`, `linesAfter`): `line` and `lines` stay lines of the text the run read. An entry about another file
- * (the Browserslist file of a `package.json`) or with no line is left as it is.
+ * (the Browserslist file of a `package.json`), a note for the whole run, and an entry with no line are left as they
+ * are. A line the map cannot place gets `null`.
  *
  * @param {import('./types.mjs').ReportEntry[]} entries The entries of the file.
  * @param {string} file The project-relative file.
@@ -235,7 +236,9 @@ function withLinesAfter(entries, file, before, after) {
   let lineAfter = null;
 
   return entries.map((entry) => {
-    if (entry.file !== file || (!Number.isInteger(entry.line) && !(entry.lines?.length > 0))) {
+    // A note for the whole run names no line of one file in the report.
+    if (entry.file !== file || entry.scope === 'run'
+      || (!Number.isInteger(entry.line) && !(entry.lines?.length > 0))) {
       return entry;
     }
 
@@ -1562,6 +1565,9 @@ export function describeRules(plan, registry = defaultRegistry) {
  * file at that path does not make the git tree dirty.
  * @param {number} [options.maxFileSize] Largest file in bytes. A bigger file is skipped with a warning.
  * Defaults to `MAX_FILE_BYTES`.
+ * @param {boolean} [options.linesAfter] Give each entry of a changed file its lines in the written text
+ * (`lineAfter`, `linesAfter`). Only `--json` prints them, and the map costs a line diff per file, so it is off by
+ * default.
  * @param {(progress: {done: number, total: number}) => void} [options.onProgress] Called at most once per
  * `progressIntervalMs` while files are visited.
  * @param {number} [options.progressIntervalMs] Milliseconds between progress reports. Defaults to
@@ -1600,6 +1606,7 @@ export async function run({
   registry = defaultRegistry,
   reportPath,
   maxFileSize = MAX_FILE_BYTES,
+  linesAfter = false,
   onProgress,
   progressIntervalMs = PROGRESS_INTERVAL_MS,
   onWarning,
@@ -1919,7 +1926,7 @@ export async function run({
       }
     }
 
-    report.addAll(withLinesAfter(outcome.entries, file, source, outcome.output));
+    report.addAll(linesAfter ? withLinesAfter(outcome.entries, file, source, outcome.output) : outcome.entries);
     result.changedFiles.push(file);
 
     // The diff is only for a preview, and it costs time in the size of the change, so a run that writes does not build it.

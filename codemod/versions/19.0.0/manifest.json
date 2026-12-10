@@ -21,6 +21,11 @@
   "rules": [],
   "notAutomated": [
     {
+      "title": "A change listener can get a change whose row is null",
+      "kind": "behavior",
+      "reason": "19.0.0/cell-change-listener reports a listener only in a file that names CellChange; a listener in plain JavaScript, or typed another way, that reads the row of afterChange or beforeChangeRender has no pattern, and neither has the race with a sort or a move."
+    },
+    {
       "guide": "date-cells-reach-the-formula-engine-the-same-way-on-every-data-path",
       "kind": "behavior",
       "reason": "It changes what the formula engine reads from a date cell, and no pattern in your code shows which cells or formulas that touches."

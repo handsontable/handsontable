@@ -634,6 +634,12 @@ describe('a TODO on a property of its own line keeps the line comment that trail
     assert.equal(await propertyRuns(above, 'rowHeights'), above.replace(`  ${LINE}`, `  ${A}\n  ${LINE}`));
   });
 
+  it('keeps a comment on the line below the last property there, which the parser also calls trailing', async() => {
+    const source = 'const s = {\n  rowHeights: 28,\n  // A note on the object.\n};\n';
+
+    assert.equal(await propertyRuns(source, 'rowHeights'), source.replace('  rowHeights', `  ${A}\n  rowHeights`));
+  });
+
   it('leaves a property that the rule rewrote to the printer, with its TODO', async() => {
     const source = `const s = {\n  ${LINE}\n};\n`;
     const output = await propertyRuns(source, 'rowHeights', 'a.js', (ctx, property) => {

@@ -145,6 +145,17 @@ function exampleOf(example) {
 }
 
 /**
+ * The line of an entry in the file as the run wrote it: `lineAfter` when the run changed the file (`null` when the map
+ * could not place it), else `line`.
+ *
+ * @param {object} entry A report entry.
+ * @returns {number|null} The line.
+ */
+function lineAfterOf(entry) {
+  return entry.lineAfter === undefined ? entry.line ?? null : entry.lineAfter;
+}
+
+/**
  * One report entry, as the document lists it. A note that holds for every file (`scope: "run"`) has no `file` and
  * lists its `files`.
  *
@@ -162,8 +173,8 @@ function entryOf(entry) {
     line: entry.line ?? null,
     lines: entry.lines ?? [],
     // The same spots in the text the run wrote, or would write: equal to `line` and `lines` in a file it left alone.
-    lineAfter: entry.lineAfter ?? entry.line ?? null,
-    linesAfter: entry.linesAfter ?? entry.lines ?? [],
+    lineAfter: run ? null : lineAfterOf(entry),
+    linesAfter: run ? [] : entry.linesAfter ?? entry.lines ?? [],
     message: entry.message,
     guideUrl: entry.guideUrl ?? null,
     marker: entry.marked === true,

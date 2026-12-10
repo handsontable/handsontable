@@ -58,7 +58,44 @@ describe('createLineMap()', () => {
 
   it('maps a deleted line to the line that stands in its place, and keeps the order of a block', () => {
     assert.deepEqual(mapped('a\nremoved();\nb\n', 'a\nb\n'), [1, 2, 2]);
-    assert.deepEqual(mapped('a\nfoo(1);\nbar(2);\nz\n', 'a\nbar(2, 3);\nfoo(1, 3);\nz\n'), [1, 3, 3, 4]);
+    // Two lines for two lines pair in order, whatever their words.
+    assert.deepEqual(mapped('a\nfoo(1);\nbar(2);\nz\n', 'a\nbar(2, 3);\nfoo(1, 3);\nz\n'), [1, 2, 3, 4]);
+  });
+
+  it('never maps a line onto a blank line, a comment line, or a TODO of the tool, and maps a deletion past them', () => {
+    assert.deepEqual(mapped('a();\nfoo();\nb();\n', 'a();\n\nb();\n'), [1, 3, 3]);
+    const todo = '// TODO(handsontable-codemod r/x): Deleted.';
+
+    assert.deepEqual(mapped('a();\nx();\nb();\n', `a();\n${todo}\nb();\n`), [1, 3, 3]);
+    // A line comment that a reprint moved to a line of its own shares the words of the old line, but is no code.
+    const before = 'o = {\n  dateFormat: \'DD\', // eslint-disable-line no-restricted-syntax\n'
+      + '  correctFormat: true,\n};\n';
+    const after = 'o = {\n\n  // eslint-disable-line no-restricted-syntax\n  // TODO(handsontable-codemod a/b): x\n'
+      + '  dateFormat: \'DD\'\n};\n';
+
+    assert.deepEqual(mapped(before, after), [1, 5, 5, 6]);
+  });
+
+  it('gives two equal lines that the run rewrote two lines, not one', () => {
+    assert.deepEqual(mapped('f(a);\nf(a);\n', 'g(a);\ng(a);\n'), [1, 2]);
+    const plugin = 'hot.getPlugin(\'undoRedo\')';
+
+    assert.deepEqual(mapped('a\nhot.undo();\nhot.undo();\nhot.redo();\nz\n',
+      `a\n${plugin}.undo();\n${plugin}.undo();\n${plugin}.redo();\nz\n`), [1, 2, 3, 4, 5]);
+  });
+
+  it('counts a lone CR as a line break, as the parser does', () => {
+    const map = createLineMap('a\rb\rc\r', '// TODO(handsontable-codemod a/b): x\ra\rb\rc\r');
+
+    assert.deepEqual([1, 2, 3].map(map), [2, 3, 4]);
+  });
+
+  it('answers null for every line when the two texts differ too much to diff', () => {
+    const before = Array.from({ length: 3000 }, (_, i) => `x${i}();`).join('\n');
+    const map = createLineMap(before, before.replace(/x/g, 'y'));
+
+    assert.equal(map(1), null);
+    assert.equal(map(3000), null);
   });
 
   it('reads CRLF text as lines, and answers null for a line that is not a positive integer', () => {

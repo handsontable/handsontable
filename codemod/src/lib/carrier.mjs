@@ -60,7 +60,8 @@ function sameComments(node) {
 
 /**
  * Whether a node is a property that takes the comment of the tool as text, as a statement does: a plain `key: value`
- * property with a line comment of the file trailing it on its line (`rowHeights: 28, // eslint-disable-line`). recast
+ * property with a line comment of the file trailing it (`rowHeights: 28, // eslint-disable-line`, or a comment on the
+ * line below the last property, which the parser also attaches as trailing). recast
  * prints a trailing line comment of a node it prints again in front of the node, so a TODO comment in the tree would
  * move that comment off its line, and a directive for the same line would no longer cover the code. A property without
  * such a comment keeps its TODO in the tree: printed again, it keeps the text of its children.

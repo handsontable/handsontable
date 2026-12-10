@@ -423,6 +423,7 @@ export async function main(argv, {
       allowDirty: Boolean(values['allow-dirty']),
       reportPath: values.report,
       maxFileSize,
+      linesAfter: json,
       onWarning: text => stderr(`${text}\n`),
       signal,
       onProgress: progress

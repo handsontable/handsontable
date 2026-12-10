@@ -170,8 +170,15 @@ describe('--json on a run', () => {
         '  dateFormat: \'DD/MM/YYYY\',',
         '};',
         'new Handsontable(el2, settings);',
+        'hot.undo();',
+        'hot.undo();',
+        'new Handsontable(el3, {',
+        '  correctFormat: true,',
+        '  data: [],',
+        '});',
         '',
       ].join('\n'),
+      'src/types.ts': 'import { CellValue } from \'handsontable/common\';\n\nexport type Value = CellValue;\n',
     };
 
     await inPlainProject(files, async(dir) => {
@@ -201,6 +208,26 @@ describe('--json on a run', () => {
 
       // The range bump names no line, so it has none after the run either.
       assert.equal(applied.entries.find(item => item.file === 'package.json').lineAfter, null);
+
+      // Two equal calls on two lines keep two lines, and a deleted property of its own line maps past its TODO.
+      const undoLines = applied.entries.filter(item => item.ruleId === '18.0.0/core-undo-methods' && item.line > 5);
+
+      assert.deepEqual(undoLines.map(item => item.line), [11, 12]);
+      assert.deepEqual(undoLines.map(item => written[item.lineAfter - 1]), ['hot.getPlugin(\'undoRedo\').undo();',
+        'hot.getPlugin(\'undoRedo\').undo();']);
+      assert.notEqual(undoLines[0].lineAfter, undoLines[1].lineAfter);
+
+      const removed = applied.entries.find(item => item.ruleId === '18.0.0/correct-format-removed' && item.line === 14);
+
+      assert.match(written[removed.lineAfter - 1], /^ {2}data: \[\],?$/);
+
+      // A note for the whole run names no line of one file.
+      const notes = applied.entries.filter(item => item.scope === 'run');
+
+      assert.ok(notes.length > 0, 'the type import leaves a note');
+      notes.forEach((item) => {
+        assert.deepEqual([item.line, item.lineAfter, item.linesAfter], [null, null, []], item.ruleId);
+      });
     });
   });
 

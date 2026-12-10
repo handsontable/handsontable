@@ -152,7 +152,7 @@ How versions are chosen:
   and the reason. Every `notAutomated` entry has a required `kind` (`behavior`, `compiler`, `default`, `deprecation`,
   or `not-breaking`), in the manifests and in `--json`.
 - `--json` gives each entry `lineAfter` and `linesAfter`, its lines in the file as the run wrote it. `line` and `lines`
-  stay lines of the file before the run, and the README says so.
+  stay lines of the file before the run.
 - The 18.1 to 19.0 migration reports an `afterChange` or `beforeChangeRender` listener in a file that names
   `CellChange` (`19.0.0/cell-change-listener`): an `addHook()` listener annotated with it still compiles, and its row
   can be `null` in 19.0.
@@ -605,7 +605,8 @@ How versions are chosen:
   read.
 - The README says that `--report` is the one file the tool writes outside the project, if you point it there.
 - A TODO on a property of its own line no longer moves the line comment after the property to the line above, so an
-  `eslint-disable-line` directive still covers the code.
+  `eslint-disable-line` directive still covers the code. This holds when the run changes nothing else in the object: a
+  property that takes the comment of a deleted neighbor is still printed again, with its comment above it.
 - The `--json` entry of a deleted option has `marker: true`, because the run writes its `Deleted <option> here.` comment.
 
 ## [0.1.0] – not published
