@@ -20,21 +20,30 @@ import { isFocusScopeEnabled } from '../../focusManager/scopeManager';
 import CommentEditor from './commentEditor';
 import { CommentResize } from './commentResize';
 import DisplaySwitch from './displaySwitch';
-import { getEditorAnchorHeight, getEditorAnchorWidth, getSelectionBorderOverhang } from './utils';
+import { getEditorAnchorHeight } from './utils';
 import {
-  EDITOR_TOP_OVERLAP,
   META_COMMENT,
   META_COMMENT_VALUE,
   META_STYLE,
   META_READONLY,
   type CommentMeta,
 } from './constants';
-import { shrinkSizeToViewport, clampPositionToViewport } from '../../utils/ui/popup/placement/rules/overflow';
-import { getViewportBox, getVisibleRangeX } from '../../utils/ui/popup/placement/geometry';
+import { getViewportBox } from '../../utils/ui/popup/placement/geometry';
 import {
-  computeCommentEditorPosition,
-  computeSelectionBorderReach,
-} from '../../utils/ui/popup/placement/commentEditor';
+  computeCellPopupPosition,
+  computeStackedCellPopupPosition,
+} from '../../utils/ui/popup/placement/cellPopup';
+import {
+  CELL_POPUP_RANK,
+  CELL_POPUP_STACK_GAP,
+  getCellPopupStackBase,
+  isInOtherCellPopup,
+  onCellPopupStackChange,
+  reportCellPopup,
+} from '../../utils/ui/popup/cellPopupStack';
+import { isSamePopupCell, type PopupCell } from '../../utils/ui/popup/cellSources';
+import { isPopupCellInGridView } from '../../utils/ui/popup/cellInView';
+import type { CellPopupOpener } from '../../utils/ui/popup/follower';
 import addEditCommentItem from './contextMenuItem/addEditComment';
 import removeCommentItem from './contextMenuItem/removeComment';
 import readOnlyCommentItem from './contextMenuItem/readOnlyComment';
@@ -335,6 +344,37 @@ export class Comments extends BasePlugin {
    */
   #shownByHover = false;
   /**
+   * Whether the selection opened the comment on screen: it moved to a cell with a comment. Such a comment is read
+   * only (it takes no focus), closes when the selection leaves the cell, and hides on Escape.
+   *
+   * @type {boolean}
+   */
+  #shownBySelection = false;
+  /**
+   * The cell the selection's highlight is on, or `null` with no selection.
+   *
+   * @type {PopupCell|null}
+   */
+  #selectionCell: PopupCell | null = null;
+  /**
+   * The cell whose comment Escape hid, until the selection leaves it.
+   *
+   * @type {PopupCell|null}
+   */
+  #suppressedCell: PopupCell | null = null;
+  /**
+   * Stops listening to the popups of the grid's cells, the error popup the comment stacks under.
+   *
+   * @type {Function|null}
+   */
+  #stopStackListener: (() => void) | null = null;
+  /**
+   * Whether the editor is being placed, so its own report to the cell popup stack does not place it again.
+   *
+   * @type {boolean}
+   */
+  #isPlacing = false;
+  /**
    * Prevents saving the comment value when the editor is blurred.
    *
    * @type {boolean}
@@ -413,7 +453,10 @@ export class Comments extends BasePlugin {
 
     if (!this.#displaySwitch) {
       this.#displaySwitch = new DisplaySwitch(this.getSetting<number>('displayDelay'));
-      this.#displaySwitch.addLocalHook('hide', () => this.hide());
+      this.#displaySwitch.addLocalHook('hide', () => {
+        this.hide();
+        this.#showSelectionComment();
+      });
       this.#displaySwitch.addLocalHook('show', (row: number, col: number) => {
         // Set after the show, which clears the flag, and only when the show succeeded: a failed one
         // (the cell left the grid inside the display delay) returns before it clears anything, and
@@ -429,15 +472,21 @@ export class Comments extends BasePlugin {
       (TD: HTMLTableCellElement, row: number, col: number, prop: string | number,
        value: unknown, cellProperties: Record<string, unknown>) =>
         this.#onAfterRenderer(TD, cellProperties));
-    // The editor hides on the grid's own scroll, unless the user is typing in it. A page scroll carries it
-    // along, because it is placed in page coordinates. A scroll of an element that contains the grid, and a resize, move its cell
-    // and not the editor, so it follows those while it is shown (`show()` starts them, `hide()` stops).
+    // The grid's own scroll goes through the shared scroll rule of the cell popups: a comment the pointer opened
+    // closes; one the selection opened, or one the user edits, follows its cell and closes once the cell leaves the
+    // grid's view. A page scroll carries the editor along, because it is placed in page coordinates. A scroll of an
+    // element that contains the grid, and a resize, move its cell and not the editor, so it follows those while it
+    // is shown (`show()` starts them, `hide()` stops).
     this.#follower = createPopupFollower({
       hot: this.hot,
       eventManager: this.eventManager,
-      gridScroll: {
+      cellPopup: {
         addHook: (name, callback) => this.addHook(name, callback),
-        onScroll: this.#onAfterScroll,
+        openedBy: () => this.#getOpener(),
+        isCellInView: () => this.#isCellInView(),
+        follow: () => this.#followForScroll(),
+        close: () => this.#closeForScroll(),
+        gridScrollOnly: true,
       },
       onScroll: this.#onScrollOutsideGrid,
       onResize: this.#onWindowResize,
@@ -456,6 +505,9 @@ export class Comments extends BasePlugin {
     this.addHook('afterUndo', this.#onAfterUndoRedo);
     this.addHook('afterRedo', this.#onAfterUndoRedo);
     this.addHook('afterBeginEditing', () => this.hide());
+    this.addHook('afterSelectionEnd', this.#onSelectionChange);
+    this.addHook('afterDeselect', this.#onSelectionChange);
+    this.#stopStackListener = onCellPopupStackChange(this.hot, this.#onCellPopupStackChange);
     this.addHook('afterDocumentKeyDown', this.#onAfterDocumentKeyDown);
     this.addHook('beforeCompositionStart', this.#onAfterDocumentKeyDown);
 
@@ -483,6 +535,10 @@ export class Comments extends BasePlugin {
 
     this.#displaySwitch?.cancel();
     this.hide();
+    this.#stopStackListener?.();
+    this.#stopStackListener = null;
+    this.#selectionCell = null;
+    this.#suppressedCell = null;
 
     // The hold flag outlives a disable, because it is an instance field and `enablePlugin()` never
     // touches it. A disable that lands between the editor's own "mousedown" and the document's
@@ -848,8 +904,10 @@ export class Comments extends BasePlugin {
 
     const meta = this.hot.getCellMeta<{ [META_COMMENT]?: CommentMeta }>(row, col);
 
-    // Every show starts as "not by hover"; the hover path sets the flag after this call returns.
+    // Every show starts as "not by hover" and "not by the selection"; those paths set their flag after this call
+    // returns.
     this.#shownByHover = false;
+    this.#shownBySelection = false;
     this.#displaySwitch?.cancelHiding();
     const commentMeta = meta[META_COMMENT];
 
@@ -896,9 +954,11 @@ export class Comments extends BasePlugin {
    */
   hide(): void {
     this.#shownByHover = false;
+    this.#shownBySelection = false;
     this.#follower?.stop();
     this.#resize?.cancel();
     this.#editor?.hide();
+    reportCellPopup(this.hot, CELL_POPUP_RANK.comment, null);
   }
 
   /**
@@ -925,6 +985,23 @@ export class Comments extends BasePlugin {
     if (!this.#editor) {
       return null;
     }
+
+    this.#isPlacing = true;
+
+    try {
+      return this.#placeEditorAtCell(this.#editor);
+    } finally {
+      this.#isPlacing = false;
+    }
+  }
+
+  /**
+   * Places the editor at the cell of the plugin's range (see `#placeEditor()`).
+   *
+   * @param {CommentEditor} editor The editor.
+   * @returns {{ left: number, top: number, width: number, height: number }|null}
+   */
+  #placeEditorAtCell(editor: CommentEditor): ViewportBox | null {
 
     const { rowIndexMapper, columnIndexMapper } = this.hot;
     const { row: visualRow, col: visualColumn } = this.#getRangeCoords();
@@ -959,7 +1036,6 @@ export class Comments extends BasePlugin {
     renderableColumn = renderableColumn ?? 0;
 
     const { rootWindow, view: { _wt: wt } } = this.hot;
-    const { wtTable } = wt;
     // TODO: Probably using `hot.getCell` would be the best. However, case for showing comment editor for hidden cell
     // potentially should be removed with that change (currently a test for it is passing).
     const TD = wt.getCell({ row: renderableRow, col: renderableColumn }, true);
@@ -972,7 +1048,7 @@ export class Comments extends BasePlugin {
 
     // Reset the editor position to (0, 0) so the opening direction calculation wouldn't be influenced by its
     // previous position. Only once the cell is known: a placement that finds no cell leaves the editor where it was.
-    this.#editor.setPosition(0, 0);
+    editor.setPosition(0, 0);
     const cellMeta = this.hot.getCellMeta<{
       colspan?: number;
       rowspan?: number;
@@ -990,99 +1066,72 @@ export class Comments extends BasePlugin {
 
     // Always reset first: a saved style that holds only one of the sizes sets nothing, and would leave the
     // size of the previous comment's box on this one.
-    this.#editor.resetSize();
+    editor.resetSize();
 
     let blockHeight: number | undefined;
 
     if (commentStyle) {
-      this.#editor.setSize(commentStyle.width, commentStyle.height);
+      editor.setSize(commentStyle.width, commentStyle.height);
 
     // A hidden row or column is anchored to a neighbor's cell, which is not the range the comment belongs to.
     } else if (!targetingPreviousRow && !targetingOtherColumn) {
       blockHeight = this.#getMergedBlockHeight(TD, visualRow, renderableRow, renderableColumn, metaRowspan);
 
       if (blockHeight !== undefined) {
-        this.#editor.setHeight(blockHeight);
+        editor.setHeight(blockHeight);
       }
     }
-
-    const lastColWidth = isBeforeRenderedColumns ? 0 :
-      getEditorAnchorWidth(metaColspan, TD, wtTable.getColumnWidth(renderableColumn));
-    const lastRowHeight = targetingPreviousRow && !isBeforeRenderedRows ? outerHeight(TD) : 0;
 
     const {
       width: editorWidth,
       height: editorHeight,
-    } = this.#editor.getSize();
-
-    const { innerHeight } = this.hot.rootWindow;
-    // The box a fixed element is laid out in leaves out a vertical scrollbar and a reserved gutter, on either
-    // side, so the editor reads its horizontal edges from it and never guesses whether a scrollbar is drawn.
-    const box = getViewportBox(this.hot.rootDocument, this.hot.rootWindow);
-    // A transformed root element is the box and moves with the page, so the edges the editor stays inside
-    // are the part of the viewport the window shows.
-    const visible = getVisibleRangeX(this.hot.rootDocument, this.hot.rootWindow, box);
-    const boxWidth = visible.right - visible.left;
-    const scrollbarWidth = getScrollbarWidth(this.hot.rootDocument);
-    const horizontalScrollbarWidth = hasHorizontalScrollbar(this.hot.rootWindow) ? scrollbarWidth : 0;
-    const position = computeCommentEditorPosition({
-      cell: { top, left, width: cellWidth, height: cellHeight },
-      anchorWidth: lastColWidth,
-      anchorRowOffset: lastRowHeight,
-      spansColumns: metaColspan > 1,
-      blockHeight,
-      editor: { width: editorWidth, height: editorHeight },
-      viewport: {
-        innerWidth: boxWidth,
-        innerHeight,
-        boxLeft: visible.left,
-        boxRight: visible.right,
-        originX: box.originX,
-      },
-      scrollbars: { vertical: 0, horizontal: horizontalScrollbarWidth },
-      scroll: { x: rootWindow.scrollX, y: rootWindow.scrollY },
-      direction: this.hot.isRtl() ? 'rtl' : 'ltr',
+    } = editor.getSize();
+    const { rootDocument } = this.hot;
+    const { documentElement } = rootDocument;
+    const viewport = { width: documentElement.clientWidth, height: documentElement.clientHeight };
+    const gridRect = this.hot.rootElement.getBoundingClientRect();
+    const bounds = { left: gridRect.left, top: gridRect.top, right: gridRect.right, bottom: gridRect.bottom };
+    const direction = this.hot.isRtl() ? 'rtl' : 'ltr';
+    const popupCell = { row: visualRow, col: visualColumn };
+    const base = getCellPopupStackBase(this.hot, CELL_POPUP_RANK.comment, popupCell);
+    // A hidden row is anchored under the row before it, and a column before the rendered ones at the grid's start.
+    const anchor = {
+      left,
+      top: targetingPreviousRow && !isBeforeRenderedRows ? top + cellHeight : top,
+      width: isBeforeRenderedColumns ? 0 : cellWidth,
+      height: targetingPreviousRow ? 0 : cellHeight,
+    };
+    const position = base ? computeStackedCellPopupPosition({
+      base,
+      popup: { width: editorWidth, height: editorHeight },
+      viewport,
+      bounds,
+      gap: this.hot.stylesHandler?.getResolvedLength(CELL_POPUP_STACK_GAP) ?? 0,
+      direction,
+    }) : computeCellPopupPosition({
+      cell: anchor,
+      popup: { width: editorWidth, height: editorHeight },
+      viewport,
+      bounds,
+      direction,
     });
 
-    // Cap the display size to the viewport. This setSize MUST happen before
-    // observeSize() below so the resize observer's #ignoreInitialCall guard
-    // swallows the resulting resize event - otherwise the clamped size would
-    // be persisted to the cell meta and overwrite the user's intent.
-    const shrunk = shrinkSizeToViewport(
-      { width: editorWidth, height: editorHeight },
-      { innerWidth: boxWidth, innerHeight, verticalScrollbarWidth: 0, horizontalScrollbarWidth }
-    );
-
-    if (shrunk.width !== editorWidth || shrunk.height !== editorHeight) {
-      this.#editor.setSize(shrunk.width, shrunk.height);
+    // The cap to the grid or the window MUST happen before observeSize() below, which records the placed size: the
+    // resize observer ignores a report of that size, so the capped size is not saved to the cell meta.
+    if (position.maxWidth !== undefined || position.maxHeight !== undefined) {
+      editor.setSize(position.maxWidth ?? editorWidth, position.maxHeight ?? editorHeight);
     }
 
-    const clamped = clampPositionToViewport(
-      { x: position.x, y: position.y, width: shrunk.width, height: shrunk.height },
-      {
-        innerWidth: boxWidth,
-        innerHeight,
-        // The visible left edge in page coordinates: the window's scroll offset on a page nothing moves.
-        scrollX: visible.left - box.originX,
-        scrollY: rootWindow.scrollY,
-        verticalScrollbarWidth: 0,
-        horizontalScrollbarWidth,
-      }
-    );
+    // The editor is placed in page coordinates: page x = 0 sits at the viewport's `originX`.
+    const { originX } = getViewportBox(rootDocument, rootWindow);
 
-    // The editor's top edge goes up to the top edge of the cell's selection border, which is drawn up to
-    // `EDITOR_TOP_OVERLAP` above the cell's box. Only a box that sits on its own cell does: a flipped or clamped one
-    // has its own placement, and one anchored to a neighbor of a hidden row or column has no border of its own to
-    // reach. The box never goes above the window's top edge, where the clamp would move it a margin down.
-    const sitsOnCell = !position.flipsUp && !targetingPreviousRow && !targetingOtherColumn &&
-      clamped.y === position.y;
-    const reach = sitsOnCell ? computeSelectionBorderReach(
-      getSelectionBorderOverhang(TD, EDITOR_TOP_OVERLAP), position.y, rootWindow.scrollY
-    ) : 0;
-
-    this.#editor.setPosition(clamped.x, clamped.y - reach);
-    this.#editor.setReadOnlyState(this.getCommentMeta(visualRow, visualColumn, META_READONLY) ?? false);
-    this.#editor.observeSize();
+    editor.setPosition(position.left - originX, position.top + rootWindow.scrollY);
+    editor.setReadOnlyState(this.getCommentMeta(visualRow, visualColumn, META_READONLY) ?? false);
+    editor.observeSize();
+    reportCellPopup(this.hot, CELL_POPUP_RANK.comment, {
+      element: editor.getEditorElement() as HTMLElement,
+      cell: popupCell,
+    });
 
     return { left, top, width: cellWidth, height: cellHeight };
   }
@@ -1302,7 +1351,7 @@ export class Comments extends BasePlugin {
     // pointer (the browser hit-tests each "mousemove" against the textarea's pre-resize box) and
     // `elementFromPoint` already resolves to the resized textarea, so the next event - the one
     // over the textarea - matches and would return before canceling anything.
-    if (this.targetIsCommentTextArea(event)) {
+    if (this.targetIsCommentTextArea(event) || this.#isInStackedPopup(target)) {
       this.#displaySwitch?.keepVisible();
       // Returning early skips the `#cellBelowCursor` write below, so the field would keep naming
       // the cell the pointer left the editor FOR. Moving back onto that same cell then matches the
@@ -1342,6 +1391,23 @@ export class Comments extends BasePlugin {
   };
 
   /**
+   * Checks whether an element sits in a popup stacked with the comment at its cell (the cell's error popup). The
+   * popups of one cell are one place for the pointer: a move from the comment into the error popup keeps both.
+   *
+   * @param {EventTarget|null} target The element.
+   * @returns {boolean}
+   */
+  #isInStackedPopup(target: EventTarget | null): boolean {
+    if (!this.#editor?.isVisible() || !this.range.from) {
+      return false;
+    }
+
+    const { row, col } = this.#getRangeCoords();
+
+    return isInOtherCellPopup(this.hot, CELL_POPUP_RANK.comment, { row, col }, target);
+  }
+
+  /**
    * `keydown` event callback of the document: Escape hides a comment that a hover opened.
    *
    * Such a comment is not focused, so the plugin's own Escape shortcut never runs for it, and without
@@ -1349,7 +1415,8 @@ export class Comments extends BasePlugin {
    * of the `grid` context, because a shortcut runs only while the grid listens: a user whose focus is
    * in a field next to the grid could hover a comment and not dismiss it. The event's default is left
    * alone, so the grid's own Escape shortcuts and the host page's Escape handling work as before. A
-   * comment the API opened stays: an application may show one on purpose.
+   * comment the selection opened hides too, while its grid has the keyboard, and stays hidden until the selection
+   * leaves the cell. A comment the API opened stays: an application may show one on purpose.
    *
    * @param {Event} event The `keydown` event.
    */
@@ -1361,7 +1428,15 @@ export class Comments extends BasePlugin {
       return;
     }
 
-    if (this.#shownByHover && this.#editor?.isVisible() && !this.#editor.isFocused()) {
+    if (!this.#editor?.isVisible() || this.#editor.isFocused()) {
+      return;
+    }
+
+    if (this.#shownByHover) {
+      this.hide();
+
+    } else if (this.#shownBySelection && this.hot.isListening()) {
+      this.#suppressedCell = this.#selectionCell;
       this.hide();
     }
   };
@@ -1510,23 +1585,133 @@ export class Comments extends BasePlugin {
   };
 
   /**
-   * Hides the comment editor when the grid scrolls its cells. A focused editor follows its cell instead, so
-   * the scroll does not end what the user types.
+   * Tells the shared scroll rule what opened the shown comment: `edit` while the user types in it (or the comment
+   * shortcut scrolls to its cell), `selection` when the selection opened it, and `hover` for one the pointer or
+   * the API opened. `null` while it is hidden.
+   *
+   * @returns {CellPopupOpener|null}
    */
-  #onAfterScroll = () => {
-    if (this.#preventEditorHiding) {
-      return;
+  #getOpener(): CellPopupOpener | null {
+    if (!this.#editor?.isVisible() || !this.range.from) {
+      return null;
     }
 
-    // The user is typing: the editor follows its cell instead (a grid without a height scrolls with the
-    // element around it, whose scroll reaches the grid as its own).
+    if (this.#preventEditorHiding || this.#editor.isFocused()) {
+      return 'edit';
+    }
+
+    return this.#shownBySelection ? 'selection' : 'hover';
+  }
+
+  /**
+   * Checks whether the cell the comment is anchored to is in the grid's view. A hidden row or column is anchored to
+   * the nearest rendered one before it. The window is left out: the editor is placed in page coordinates, so a
+   * scroll of the window carries it along with its cell, focused or not, as before.
+   *
+   * @returns {boolean}
+   */
+  #isCellInView(): boolean {
+    const { row, col } = this.#getRangeCoords();
+    const anchorRow = this.hot.rowIndexMapper.getNearestNotHiddenIndex(row, -1);
+    const anchorCol = this.hot.columnIndexMapper.getNearestNotHiddenIndex(col, -1);
+
+    if (anchorRow === null || anchorCol === null) {
+      return false;
+    }
+
+    return isPopupCellInGridView(this.hot, { row: anchorRow, col: anchorCol });
+  }
+
+  /**
+   * Places the comment at its cell again for the shared scroll rule, or hides it when its cell is no longer
+   * rendered.
+   */
+  #followForScroll(): void {
+    if (this.#editor?.isVisible() && this.range.from && !this.#placeEditor()) {
+      this.hide();
+    }
+  }
+
+  /**
+   * Closes the comment for the shared scroll rule, unless the comment shortcut is scrolling to its cell.
+   */
+  #closeForScroll(): void {
+    if (!this.#preventEditorHiding) {
+      this.hide();
+    }
+  }
+
+  /**
+   * Returns the cell the selection's highlight is on, when it holds a comment.
+   *
+   * @returns {PopupCell|null}
+   */
+  #getSelectionCommentCell(): PopupCell | null {
+    const cell = this.#selectionCell;
+
+    if (!cell || !this.getCommentAtCell(cell.row, cell.col)) {
+      return null;
+    }
+
+    return cell;
+  }
+
+  /**
+   * Shows the comment of the cell the selection is on, read only, unless Escape hid it there, and hides a comment
+   * the selection opened when the selection left its cell. A comment the user edits is left alone.
+   */
+  #showSelectionComment(): void {
     if (this.#editor?.isFocused()) {
-      this.#followCell();
+      return;
+    }
+
+    const cell = this.#getSelectionCommentCell();
+
+    if (cell && !isSamePopupCell(cell, this.#suppressedCell)) {
+      if (this.showAtCell(cell.row, cell.col)) {
+        this.#shownBySelection = true;
+      }
 
       return;
     }
 
-    this.hide();
+    if (this.#shownBySelection) {
+      this.hide();
+    }
+  }
+
+  /**
+   * `afterSelectionEnd` and `afterDeselect` hook callback. The comment opens, read only, when the selection moves
+   * to its cell, and closes when the selection leaves it.
+   */
+  #onSelectionChange = () => {
+    const highlight = this.hot.getSelectedRangeActive()?.highlight;
+    const cell = highlight && highlight.row !== null && highlight.col !== null &&
+      highlight.row >= 0 && highlight.col >= 0 ? { row: highlight.row, col: highlight.col } : null;
+
+    if (isSamePopupCell(cell, this.#selectionCell)) {
+      return;
+    }
+
+    this.#selectionCell = cell;
+
+    if (!isSamePopupCell(cell, this.#suppressedCell)) {
+      this.#suppressedCell = null;
+    }
+
+    this.#showSelectionComment();
+  };
+
+  /**
+   * Called when a popup of a cell opens, moves, or closes: the comment is placed again, so it stacks under the
+   * error popup of its cell, or goes back to its cell when that popup closed.
+   */
+  #onCellPopupStackChange = () => {
+    if (this.#isPlacing || !this.#editor?.isVisible() || !this.range.from) {
+      return;
+    }
+
+    this.#placeEditor();
   };
 
   /**

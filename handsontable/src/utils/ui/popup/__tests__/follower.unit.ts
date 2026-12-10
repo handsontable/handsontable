@@ -1371,4 +1371,78 @@ describe('createPopupFollower with `cellPopup`', () => {
     expect(follow).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
   });
+
+  describe('with `gridScrollOnly`', () => {
+    /**
+     * Builds a follower for a cell popup that answers a scroll outside the grid and a resize itself.
+     *
+     * @param {object} state The popup's state.
+     * @param {CellPopupOpener|null} state.openedBy What opened the popup, or `null` while it is closed.
+     * @param {boolean} state.inView Whether its cell is in the view.
+     * @returns {object}
+     */
+    function followGridScrollOnly(state: { openedBy: CellPopupOpener | null, inView: boolean }) {
+      const hooks = createHooks();
+      const follow = jest.fn();
+      const close = jest.fn();
+      const onScroll = jest.fn();
+      const onResize = jest.fn();
+      const isCellInView = jest.fn(() => state.inView);
+      const follower = createPopupFollower({
+        hot: grid,
+        eventManager,
+        onScroll,
+        onResize,
+        cellPopup: {
+          addHook: hooks.addHook,
+          openedBy: () => state.openedBy,
+          isCellInView,
+          follow,
+          close,
+          gridScrollOnly: true,
+        },
+      });
+
+      return { hooks, follow, close, onScroll, onResize, isCellInView, follower };
+    }
+
+    it('does not run the rule on a scroll outside the grid or a resize, and leaves them to the owner', () => {
+      const { follow, close, onScroll, onResize, isCellInView, follower } =
+        followGridScrollOnly({ openedBy: 'selection', inView: false });
+
+      follower.start();
+      scroll(outside);
+      window.dispatchEvent(new Event('resize'));
+
+      expect(onScroll).toHaveBeenCalledTimes(1);
+      expect(onResize).toHaveBeenCalledTimes(1);
+      expect(isCellInView).not.toHaveBeenCalled();
+      expect(follow).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('does not place a popup a hover opened again on a scroll outside the grid', () => {
+      const { follow, close, follower } = followGridScrollOnly({ openedBy: 'hover', inView: true });
+
+      follower.start();
+      scroll(outside);
+      scroll(document);
+
+      expect(follow).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('still runs the rule on the grid\'s own scroll', () => {
+      const state = { openedBy: 'selection' as CellPopupOpener | null, inView: true };
+      const { hooks, follow, close, follower } = followGridScrollOnly(state);
+
+      follower.start();
+      hooks.run('afterScroll');
+      state.inView = false;
+      hooks.run('afterScroll');
+
+      expect(follow).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+  });
 });

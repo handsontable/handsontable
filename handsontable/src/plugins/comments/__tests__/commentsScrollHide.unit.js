@@ -46,6 +46,7 @@ describe('Comments: the editor hides on the grid\'s own scroll', () => {
 
     hot.updateSettings({ comments: { displayDelay: 100 } });
     hot.updateSettings({ comments: { displayDelay: 200 } });
+    plugin.showAtCell(0, 1);
 
     const hide = jest.spyOn(plugin, 'hide');
 

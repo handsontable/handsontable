@@ -1,25 +1,22 @@
 import { readFileSync } from 'fs';
 import path from 'path';
-import { computeCommentEditorPosition, computeSelectionBorderReach } from '../commentEditor';
-import { clampPositionToViewport, shrinkSizeToViewport } from '../rules/overflow';
+import { computeCellPopupPosition } from '../cellPopup';
 import type { PlacementDirection, PlacementRect } from '../types';
 
 /**
  * Replays the placement fixtures of the Comments editor (`tests/placement-fixtures/<theme>/comment-editor.json`,
- * recorded from `Comments#refreshEditor()` before it placed through the engine). Each scenario holds what the
- * placement read and the page-absolute `top` and `left` it wrote; the engine, with the shrink and the clamp of
- * `rules/overflow.ts`, must write exactly the same in every layout, at every spot, and on every theme.
+ * recorded from `Comments#placeEditor()`). The editor is placed as the error popup is, through
+ * `computeCellPopupPosition()`: each scenario holds what the placement read and the page-absolute `top` and `left`
+ * it wrote, and the engine must write exactly the same in every layout, at every spot, and on every theme.
  *
- * Three things the fixture does not record, and what the replay takes for them:
- * - The anchor is the comment's own cell, a plain one: its column width is the cell's width, it spans one
- *   column, and no block height applies (the merged and hidden anchors are in `commentEditor.unit.ts`).
- * - The page has no scrollbars that take space (Playwright's Chromium hides them).
- * - The fixture opens the editor with no cell selected, so the selection border reaches nothing (overhang 0).
+ * What the replay takes for what the fixture does not record:
+ * - The anchor is the comment's own cell, a plain one, with no other popup of the cell to stack under.
+ * - The page has no scrollbars that take space (Playwright's Chromium hides them) and no gutter, so page x = 0
+ *   sits at viewport x `-scrollX`.
  *
- * And one thing it records too late: `reads.commentInputSize` is read after the editor was shrunk into the
- * viewport, while the code places it with the size it had before. Only the `cramped` spot shrinks it, so
- * there the replay takes the size the same layout recorded at the `open` spot: the same comment, at its
- * default size.
+ * And one thing it records too late: `reads.commentInputSize` is read after the editor was capped to the limit,
+ * while the code places it with the size it had before. Only the `cramped` spot caps it, so there the replay takes
+ * the size the same layout recorded at the `open` spot: the same comment, at its default size.
  */
 
 const FIXTURES = path.resolve(__dirname, '../../../../../../../tests/placement-fixtures');
@@ -32,45 +29,34 @@ interface Scenario {
   layout: { doc: string; grid: string };
   spot: string;
   reads: {
-    viewport: { innerWidth: number; innerHeight: number };
+    viewport: { clientWidth: number; clientHeight: number };
     scroll: { x: number; y: number };
     direction: { grid: PlacementDirection };
     anchor: PlacementRect;
+    grid: { root: PlacementRect };
     commentInputSize: { width: number; height: number };
   };
   result: { written: { top: string; left: string } };
 }
 
 /**
- * Works out what `Comments#refreshEditor()` writes for one scenario.
+ * Works out what `Comments#placeEditor()` writes for one scenario.
  *
  * @param {object} reads The scenario's reads.
- * @param {object} editor The editor's size before it is shrunk.
+ * @param {object} editor The editor's size before it is capped.
  * @returns {{ x: number, y: number }} The editor's page-absolute `left` and `top`.
  */
 function place(reads: Scenario['reads'], editor: { width: number, height: number }): { x: number, y: number } {
-  const { anchor, viewport, scroll } = reads;
-  const position = computeCommentEditorPosition({
+  const { anchor, viewport, scroll, grid: { root } } = reads;
+  const position = computeCellPopupPosition({
     cell: anchor,
-    anchorWidth: anchor.width,
-    anchorRowOffset: 0,
-    spansColumns: false,
-    blockHeight: undefined,
-    editor,
-    viewport,
-    scrollbars: { vertical: 0, horizontal: 0 },
-    scroll,
+    popup: editor,
+    viewport: { width: viewport.clientWidth, height: viewport.clientHeight },
+    bounds: { left: root.left, top: root.top, right: root.left + root.width, bottom: root.top + root.height },
     direction: reads.direction.grid,
   });
-  const shrunk = shrinkSizeToViewport(editor, viewport);
-  const clamped = clampPositionToViewport(
-    { x: position.x, y: position.y, width: shrunk.width, height: shrunk.height },
-    { ...viewport, scrollX: scroll.x, scrollY: scroll.y }
-  );
-  const sitsOnCell = !position.flipsUp && clamped.y === position.y;
-  const reach = sitsOnCell ? computeSelectionBorderReach(0, position.y, scroll.y) : 0;
 
-  return { x: clamped.x, y: clamped.y - reach };
+  return { x: position.left + scroll.x, y: position.top + scroll.y };
 }
 
 describe('the comment editor placement replays the recorded placements', () => {

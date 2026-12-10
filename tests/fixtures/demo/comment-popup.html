@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture, the comment popup next to the error popup</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htDirection = ({ ltr: 'ltr', rtl: 'rtl' })[htParams.get('direction') ?? 'ltr'];
+    if (!window.htDirection) {
+      throw new Error('Unknown ?direction= value: ' + JSON.stringify(htParams.get('direction')));
+    }
+    window.htMessages = ({ on: true, off: false })[htParams.get('messages') ?? 'on'];
+    if (window.htMessages === undefined) {
+      throw new Error('Unknown ?messages= value: ' + JSON.stringify(htParams.get('messages')));
+    }
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    A grid of 40 rows and 5 columns, 520 by 220 pixels, with comments on and `validationMessages` on
+    (`?messages=off` turns the error popup off). Validated on load:
+    - Qty (column 0): a number from 1 to 100; the validator passes 'Qty must be 1 to 100'. Row 0 holds 500.
+    - Comments: (0, 0) 'Check the quantity with the warehouse.' on the invalid cell, (2, 1) 'A plain note.'
+      and (3, 1) 'Another note.' on valid cells. No other cell has one.
+    The page records every `keydown` that reaches its document in `window.htPageKeys`, and the 600px block
+    under the grid lets the window scroll.
+  -->
+  <div data-testid="grid-host"></div>
+  <input data-testid="outside-field" aria-label="Outside field">
+  <div data-testid="outside" style="height: 1200px;"></div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    window.htPageKeys = [];
+    document.addEventListener('keydown', (event) => {
+      window.htPageKeys.push({ key: event.key, defaultPrevented: event.defaultPrevented });
+    });
+
+    const container = document.createElement('div');
+
+    container.setAttribute('data-testid', 'grid');
+    container.className = `ht-theme-${window.htTheme}`;
+    document.querySelector('[data-testid="grid-host"]').appendChild(container);
+
+    const qty = (value, callback) => {
+      const number = Number(value);
+
+      callback(number >= 1 && number <= 100, 'Qty must be 1 to 100');
+    };
+    const data = Array.from({ length: 40 }, (_, row) => [row + 1, 'abc', `Note ${row}`, 'yes', row + 1]);
+
+    data[0][0] = 500;
+
+    try {
+      window.hot = new Handsontable(container, {
+        data,
+        rowHeaders: true,
+        colHeaders: ['Qty', 'Code', 'Note', 'Answer', 'Last'],
+        width: 520,
+        height: 220,
+        colWidths: 90,
+        layoutDirection: window.htDirection,
+        comments: true,
+        validationMessages: window.htMessages,
+        columns: [{ validator: qty }, {}, {}, {}, {}],
+        cell: [
+          { row: 0, col: 0, comment: { value: 'Check the quantity with the warehouse.' } },
+          { row: 2, col: 1, comment: { value: 'A plain note.' } },
+          { row: 3, col: 1, comment: { value: 'Another note.' } },
+        ],
+        afterRenderer: (td, row, col) => {
+          td.setAttribute('data-testid', `cell-${row}-${col}`);
+        },
+        licenseKey: window.htTestLicenseKey,
+      });
+
+      window.hot.validateCells(() => {
+        window.htValidated = true;
+      });
+    } catch (error) {
+      window.htBuildError = String((error && error.stack) || error);
+      throw error;
+    }
+  </script>
+</body>
+</html>

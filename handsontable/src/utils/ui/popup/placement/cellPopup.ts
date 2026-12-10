@@ -124,7 +124,9 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  *
  * The limit is the grid's box cut to the viewport. A popup larger than that box (a grid of a few rows) takes the
  * viewport as its limit instead, so it is not capped and clamped over the column headers while the page has room
- * for it. A cell wholly above or below the window keeps the popup at its own top, with no block-axis clamp.
+ * for it. A cell wholly above or below the window keeps the popup at its own top, with no block-axis clamp, while
+ * the cell is still inside the grid's box (the page scrolled the grid away). A cell the grid's own scroll took out of
+ * its box is clamped as usual, so the popup stays in the window.
  *
  * @param {object} input What the placement reads.
  * @param {{ left: number, top: number, width: number, height: number }} input.cell The cell's box.
@@ -163,7 +165,7 @@ export function computeCellPopupPosition(input: {
 
   const position = clampIntoLimit({ left, top: cell.top }, size, popup, limit);
 
-  if (isOutsideWindowBlockAxis(cell, input.viewport)) {
+  if (isOutsideWindowBlockAxis(cell, input.viewport) && overlapsGridBlockAxis(cell, input.bounds)) {
     position.top = cell.top;
   }
 
@@ -181,4 +183,56 @@ export function computeCellPopupPosition(input: {
  */
 function isOutsideWindowBlockAxis(cell: { top: number; height: number }, viewport: { height: number }): boolean {
   return cell.top + cell.height <= 0 || cell.top >= viewport.height;
+}
+
+/**
+ * Checks whether the cell overlaps the grid's box on the block axis. A cell the grid's own scroll moved out of the box
+ * is clipped by the grid, so a popup kept at it would open where nothing shows its cell.
+ *
+ * @param {{ top: number, height: number }} cell The cell's box.
+ * @param {CellPopupBounds} [bounds] The grid's box.
+ * @returns {boolean}
+ */
+function overlapsGridBlockAxis(cell: { top: number; height: number }, bounds?: CellPopupBounds): boolean {
+  if (!bounds) {
+    return true;
+  }
+
+  return cell.top + cell.height > bounds.top && cell.top < bounds.bottom;
+}
+
+/**
+ * Works out where a popup goes that stacks on another popup of the same cell (a comment under the cell's error
+ * popup): under the base popup, a gap apart, with the same inline-start edge, or above it when there is no room
+ * below, then moved back inside the limit. The limit is chosen as for `computeCellPopupPosition()`.
+ *
+ * @param {object} input What the placement reads.
+ * @param {CellPopupBounds} input.base The box of the popup this one stacks on.
+ * @param {{ width: number, height: number }} input.popup The popup's own size.
+ * @param {{ width: number, height: number }} input.viewport The viewport's size.
+ * @param {CellPopupBounds} [input.bounds] The grid's box.
+ * @param {number} input.gap The gap between the two popups.
+ * @param {PlacementDirection} input.direction The grid's direction.
+ * @returns {CellPopupPosition}
+ */
+export function computeStackedCellPopupPosition(input: {
+  base: CellPopupBounds;
+  popup: { width: number; height: number };
+  viewport: { width: number; height: number };
+  bounds?: CellPopupBounds;
+  gap: number;
+  direction: PlacementDirection;
+}): CellPopupPosition {
+  const { base, popup, gap, direction } = input;
+  const gridLimit = resolveCellPopupLimit(input.viewport, input.bounds);
+  const limit = fitsInLimit(popup, gridLimit) ? gridLimit : resolveCellPopupLimit(input.viewport);
+  const size = capToLimit(popup, limit);
+  const left = direction === 'rtl' ? base.right - size.width : base.left;
+  const below = base.bottom + gap;
+  const above = base.top - gap - size.height;
+  const fitsBelow = below + size.height <= limit.bottom - CELL_POPUP_PADDING;
+  const fitsAbove = above >= limit.top + CELL_POPUP_PADDING;
+  const top = !fitsBelow && fitsAbove ? above : below;
+
+  return clampIntoLimit({ left, top }, size, popup, limit);
 }

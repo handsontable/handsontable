@@ -395,17 +395,20 @@ test.describe('a grid box that moves and narrows for a second', { tag: THEMES_TA
   const popups = [
     {
       name: 'comment editor',
+      row: 2,
       open: (grid: PopupViewportPage) => grid.showComment(2, 1),
       read: (grid: PopupViewportPage) => grid.commentBox(),
     },
     {
       name: 'context menu',
-      open: (grid: PopupViewportPage) => grid.openContextMenuOnCell(2, 1),
+      // A cell with no comment: a right click selects the cell, and the selection opens a comment that is on it.
+      row: 3,
+      open: (grid: PopupViewportPage) => grid.openContextMenuOnCell(3, 1),
       read: (grid: PopupViewportPage) => grid.contextMenuBox(),
     },
   ] as const;
 
-  for (const { name, open, read } of popups) {
+  for (const { name, row, open, read } of popups) {
     test(`the ${name} ends at its anchor, with no ResizeObserver error`, async({ page, theme, bundle }) => {
       const grid = new PopupViewportPage(page, theme, bundle);
 
@@ -413,7 +416,7 @@ test.describe('a grid box that moves and narrows for a second', { tag: THEMES_TA
       await grid.goto({ dir: 'ltr', layout: 'plain', x: 200, top: 120 });
       await grid.sizeBox(700);
 
-      const cellBefore = await grid.cellBox(2, 1);
+      const cellBefore = await grid.cellBox(row, 1);
       const popupBefore = await open(grid);
       const offset = { top: popupBefore.top - cellBefore.top, left: popupBefore.left - cellBefore.left };
 
@@ -421,12 +424,12 @@ test.describe('a grid box that moves and narrows for a second', { tag: THEMES_TA
       await grid.resetObserverTally();
       await grid.animateBox({ top: 120 + DISTANCE, width: 500 }, TRANSITION_MS);
       // The precondition: the box really moves by the distance.
-      await expect.poll(async() => Math.round((await grid.cellBox(2, 1)).top - cellBefore.top), { timeout: 5000 })
+      await expect.poll(async() => Math.round((await grid.cellBox(row, 1)).top - cellBefore.top), { timeout: 5000 })
         .toBe(DISTANCE);
       await grid.waitFrames(30);
 
-      await grid.expectKeepsOffset(() => read(grid), () => grid.cellBox(2, 1), offset.top, 'top');
-      await grid.expectKeepsOffset(() => read(grid), () => grid.cellBox(2, 1), offset.left, 'left');
+      await grid.expectKeepsOffset(() => read(grid), () => grid.cellBox(row, 1), offset.top, 'top');
+      await grid.expectKeepsOffset(() => read(grid), () => grid.cellBox(row, 1), offset.left, 'left');
 
       const tally = await grid.observerTally();
 

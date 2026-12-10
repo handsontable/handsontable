@@ -104,6 +104,23 @@ After you've enabled the plugin, the [Context Menu](@/guides/accessories-and-men
 - Delete comment
 - Read-only comment
 
+## Show comments from the keyboard
+
+When the cell selection moves to a cell with a comment, the comment opens next to the cell, read only. It closes when the selection leaves the cell. Press <kbd>**Escape**</kbd> to hide it; it stays hidden until the selection moves to another cell. To edit the comment, press <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> or select **Edit comment** in the context menu.
+
+## Where a comment opens
+
+A comment opens at the inline end of its cell (the right side in a left-to-right layout), aligned with the cell's top edge. When it doesn't fit there, it opens at the inline start of the cell. It stays inside the grid, or inside the browser window when the grid is too small for it, and a comment larger than that space is shrunk to fit. A size you set for the box is kept.
+
+When a cell has both a validation error message and a comment, the error message stays at the cell and the comment opens under it. Both open and close together.
+
+When the grid scrolls:
+
+- A comment shown on hover closes.
+- A comment opened by the cell selection, and a comment you're editing, move with the cell and close once the cell leaves the grid's view.
+
+When the page scrolls, a comment moves with the page.
+
 ## Set up pre-set comments
 
 You can also pre-define comments for your table. Comments are stored in the table's/column's/cell's metadata object and you can declare as any value of the respective type. For example:
@@ -451,7 +468,7 @@ Cells with comments display a small indicator in the corner. Users can view, edi
 | <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> | <kbd>⌃</kbd>+<kbd>⌥</kbd>+<kbd>**M**</kbd> | Add or edit a comment                   | &cross; | &check; |
 | <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**R**</kbd> | <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>**R**</kbd> | Resize the comment box with the arrow keys | &cross; | &cross; |
 | <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd>                | <kbd>⌘</kbd>+<kbd>**Enter**</kbd>                    | Save and exit the current comment, and return the focus to the cell | &cross; | &check; |
-| <kbd>**Escape**</kbd>                                   | <kbd>**Escape**</kbd>                                      | Exit the current comment without saving and return the focus to the cell. Also hides a comment shown on hover, wherever the focus is. The page still receives the key | &cross; | &cross; |
+| <kbd>**Escape**</kbd>                                   | <kbd>**Escape**</kbd>                                      | Exit the current comment without saving and return the focus to the cell. Also hides a comment shown on hover, wherever the focus is, and a comment the cell selection opened. The page still receives the key | &cross; | &cross; |
 
 ## Related API reference
 

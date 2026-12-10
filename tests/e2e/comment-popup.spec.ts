@@ -1,0 +1,255 @@
+import { test, expect, THEMES_TAG } from '../fixtures/test';
+import { CommentPopupPage, type Box } from '../fixtures/pages/CommentPopupPage';
+
+/**
+ * A comment opens, read only, when the selection moves to its cell, and closes when the selection leaves or
+ * on Escape; the page still gets the key. It opens at the cell's inline end, top-aligned, kept inside the grid,
+ * like the error popup. When the cell is also invalid, the error popup stays at the cell and the comment sits
+ * under it, a theme gap apart. On the grid's own scroll a comment the pointer opened closes, and one the
+ * selection opened, or one being edited, follows its cell until the cell leaves the view.
+ *
+ * Fixture: (0, 0) holds an invalid value and a comment, (2, 1) and (3, 1) a comment only.
+ */
+const ERROR_AND_COMMENT = [0, 0] as const;
+const COMMENT_ONLY = [2, 1] as const;
+const HOVER_DELAY_MS = 250;
+const PIXEL = 1;
+
+/**
+ * Asserts a box is present and returns it.
+ */
+function present(box: Box | null, what: string): Box {
+  if (!box) {
+    throw new Error(`The ${what} has no box.`);
+  }
+
+  return box;
+}
+
+test.describe('Comment popup', { tag: THEMES_TAG }, () => {
+  let grid: CommentPopupPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    await page.clock.install();
+    grid = new CommentPopupPage(page, theme, bundle);
+    await grid.goto();
+  });
+
+  test.describe('keyboard focus', () => {
+    test('opens the comment, read only, when the selection moves to its cell, and closes it when the selection leaves', async({ page }) => {
+      await grid.selectCell(2, 0);
+      await page.keyboard.press('ArrowRight');
+
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.commentField()).toHaveValue('A plain note.');
+      await expect(grid.commentField()).not.toBeFocused();
+      await expect(grid.cell(...COMMENT_ONLY)).toBeFocused();
+
+      await page.keyboard.press('ArrowDown');
+
+      await expect(grid.commentField()).toHaveValue('Another note.');
+      await expect(grid.cell(3, 1)).toBeFocused();
+
+      await page.keyboard.press('ArrowRight');
+
+      await expect(grid.comment()).toBeHidden();
+      await expect(grid.cell(3, 2)).toBeFocused();
+    });
+
+    test('the comment shortcut still opens the comment for editing', async({ page }) => {
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      await page.keyboard.press('Control+Alt+m');
+
+      await expect(grid.commentField()).toBeFocused();
+    });
+
+    test('a comment the selection opened stays while the pointer moves over cells without a comment', async({ page }) => {
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      await grid.cell(5, 3).hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.commentField()).toHaveValue('A plain note.');
+    });
+  });
+
+  test.describe('Escape', () => {
+    test('hides a comment the selection opened, and the page still gets the key', async({ page }) => {
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      await page.keyboard.press('Escape');
+
+      await expect(grid.comment()).toBeHidden();
+      expect((await grid.pageKeys()).at(-1)).toEqual({ key: 'Escape', defaultPrevented: false });
+
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+
+      await expect(grid.comment()).toBeVisible();
+    });
+
+    test('hides a comment the pointer opened, and the page still gets the key', async({ page }) => {
+      await grid.cell(...COMMENT_ONLY).hover();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+      await expect(grid.comment()).toBeVisible();
+
+      await page.keyboard.press('Escape');
+
+      await expect(grid.comment()).toBeHidden();
+      expect((await grid.pageKeys()).at(-1)).toEqual({ key: 'Escape', defaultPrevented: false });
+    });
+
+    test('hides the error popup and the comment of one cell together', async({ page }) => {
+      await grid.selectCell(...ERROR_AND_COMMENT);
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.errorPopup()).toBeVisible();
+
+      await page.keyboard.press('Escape');
+
+      await expect(grid.comment()).toBeHidden();
+      await expect(grid.errorPopup()).toBeHidden();
+      expect((await grid.pageKeys()).at(-1)).toEqual({ key: 'Escape', defaultPrevented: false });
+    });
+  });
+
+  test.describe('placement', () => {
+    test('opens at the cell\'s inline end, top-aligned, inside the grid', async() => {
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      const { comment, cell, grid: root } = await grid.boxes(...COMMENT_ONLY);
+      const commentBox = present(comment, 'comment');
+      const cellBox = present(cell, 'cell');
+
+      expect(Math.abs(commentBox.left - cellBox.right)).toBeLessThanOrEqual(PIXEL);
+      expect(Math.abs(commentBox.top - cellBox.top)).toBeLessThanOrEqual(PIXEL);
+      expect(commentBox.right).toBeLessThanOrEqual(root.right);
+      expect(commentBox.bottom).toBeLessThanOrEqual(root.bottom);
+    });
+
+    test('caps a comment larger than the window to the window, and keeps its saved size', async({ page }) => {
+      await grid.setCommentSize(...COMMENT_ONLY, 200, 2000);
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      const { comment } = await grid.boxes(...COMMENT_ONLY);
+      const commentBox = present(comment, 'comment');
+      const viewport = page.viewportSize()!;
+
+      expect(commentBox.top).toBeGreaterThanOrEqual(0);
+      expect(commentBox.bottom).toBeLessThanOrEqual(viewport.height);
+      expect(await grid.savedCommentSize(...COMMENT_ONLY)).toEqual({ width: 200, height: 2000 });
+    });
+  });
+
+  test.describe('a cell with an error and a comment', () => {
+    test('keeps the error popup at the cell and stacks the comment under it, a theme gap apart', async() => {
+      await grid.selectCell(...ERROR_AND_COMMENT);
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+
+      const gap = await grid.gapSize();
+
+      await expect.poll(async() => {
+        const { comment, error, cell } = await grid.boxes(...ERROR_AND_COMMENT);
+        const commentBox = present(comment, 'comment');
+        const errorBox = present(error, 'error popup');
+        const cellBox = present(cell, 'cell');
+
+        return {
+          errorAtCell: Math.abs(errorBox.top - cellBox.top) <= PIXEL && Math.abs(errorBox.left - cellBox.right) <= PIXEL,
+          commentUnderError: Math.abs(commentBox.top - (errorBox.bottom + gap)) <= PIXEL,
+          sameStartEdge: Math.abs(commentBox.left - errorBox.left) <= PIXEL,
+        };
+      }).toEqual({ errorAtCell: true, commentUnderError: true, sameStartEdge: true });
+    });
+
+    test('opens and closes both with the selection', async({ page }) => {
+      await grid.selectCell(1, 0);
+      await page.keyboard.press('ArrowUp');
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+
+      await page.keyboard.press('ArrowDown');
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+    });
+
+    test('opens both on hover, and the pointer moving from one popup to the other keeps both', async({ page }) => {
+      await grid.cell(...ERROR_AND_COMMENT).hover();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+
+      await grid.errorPopup().hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+      await grid.commentField().hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+
+      await grid.parkPointer();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+    });
+  });
+
+  test.describe('the grid\'s own scroll', () => {
+    test('closes a comment the pointer opened', async({ page }) => {
+      await grid.cell(...COMMENT_ONLY).hover();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+      await expect(grid.comment()).toBeVisible();
+
+      await grid.nudgeGridScroll(10);
+
+      await expect(grid.comment()).toBeHidden();
+    });
+
+    test('a comment the selection opened follows its cell, and closes once the cell leaves the view', async() => {
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      await grid.nudgeGridScroll(10);
+
+      await expect.poll(async() => {
+        const { comment, cell } = await grid.boxes(...COMMENT_ONLY);
+
+        return Math.abs(present(comment, 'comment').top - present(cell, 'cell').top) <= PIXEL;
+      }).toBe(true);
+
+      await grid.scrollGridPastRow(COMMENT_ONLY[0]);
+
+      await expect(grid.comment()).toBeHidden();
+    });
+
+    test('a comment being edited follows its cell, and closes once the cell leaves the view', async({ page }) => {
+      await grid.selectCell(...COMMENT_ONLY);
+      await page.keyboard.press('Control+Alt+m');
+      await expect(grid.commentField()).toBeFocused();
+
+      await grid.nudgeGridScroll(10);
+
+      await expect(grid.comment()).toBeVisible();
+      await expect.poll(async() => {
+        const { comment, cell } = await grid.boxes(...COMMENT_ONLY);
+
+        return Math.abs(present(comment, 'comment').top - present(cell, 'cell').top) <= PIXEL;
+      }).toBe(true);
+
+      await grid.scrollGridPastRow(COMMENT_ONLY[0]);
+
+      await expect(grid.comment()).toBeHidden();
+    });
+  });
+});

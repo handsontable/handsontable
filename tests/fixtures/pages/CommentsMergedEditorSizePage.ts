@@ -179,33 +179,6 @@ export class CommentsMergedEditorSizePage {
   }
 
   /**
-   * Scrolls the window until a cell's top edge is `viewportTop` px from the viewport's top edge. The page
-   * is made taller first, so it has room to scroll, and the method ends on the cell's measured position.
-   *
-   * @param {number} row The visual row index.
-   * @param {number} col The visual column index.
-   * @param {number} viewportTop The wanted distance of the cell's top edge from the viewport's top, in px.
-   */
-  async scrollWindowToCellTop(row: number, col: number, viewportTop: number): Promise<void> {
-    await this.page.evaluate(({ testId, wanted }) => {
-      const spacer = document.createElement('div');
-
-      spacer.style.height = '4000px';
-      document.body.appendChild(spacer);
-
-      const cell = document.querySelector(`.ht_master [data-testid="${testId}"]`) as HTMLElement;
-
-      window.scrollTo(0, cell.getBoundingClientRect().top + window.scrollY - wanted);
-    }, { testId: `cell-${row}-${col}`, wanted: viewportTop });
-
-    await expect.poll(() => this.page.evaluate(({ testId }) => {
-      const cell = document.querySelector(`.ht_master [data-testid="${testId}"]`) as HTMLElement;
-
-      return cell.getBoundingClientRect().top;
-    }, { testId: `cell-${row}-${col}` })).toBeCloseTo(viewportTop, 0);
-  }
-
-  /**
    * Freezes the top rows of the grid, so an overlay draws the part of a merged range that sits in them.
    *
    * @param {number} count How many rows to freeze.

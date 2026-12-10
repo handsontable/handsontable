@@ -154,7 +154,9 @@ export interface PopupFollowerOptions {
    * scroll outside the grid and a resize of the window apply it with the `outside` source between `start()`
    * and `stop()`. `openedBy` returns `null` while the popup is closed, and nothing is asked or called then.
    * `isCellInView` is asked only for an open popup. `follow` places the popup at its cell again; `close`
-   * closes it. A scroll inside the grid is left to the hook (`scrollInsideGrid`).
+   * closes it. A scroll inside the grid is left to the hook (`scrollInsideGrid`). With `gridScrollOnly` the rule
+   * runs for the grid's own scroll only, and the owner's `onScroll` and `onResize` answer the other sources: a
+   * page-absolute popup (the comment editor) moves with a window scroll, which a `fixed` one does not.
    */
   cellPopup?: {
     addHook: (name: 'afterScroll', callback: () => void) => void;
@@ -162,6 +164,7 @@ export interface PopupFollowerOptions {
     isCellInView: () => boolean;
     follow: () => void;
     close: () => void;
+    gridScrollOnly?: boolean;
   };
 }
 
@@ -316,8 +319,9 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
       cellPopup!.close();
     }
   };
-  const onScroll = combine(options.onScroll, cellPopup ? () => applyCellPopupRule('outside') : undefined);
-  const onResize = combine(options.onResize, cellPopup ? () => applyCellPopupRule('outside') : undefined);
+  const outsideRule = cellPopup && !cellPopup.gridScrollOnly ? () => applyCellPopupRule('outside') : undefined;
+  const onScroll = combine(options.onScroll, outsideRule);
+  const onResize = combine(options.onResize, outsideRule);
   const detachers: Array<() => void> = [];
   let started = false;
   let lastScrollEvent: Event | null = null;
