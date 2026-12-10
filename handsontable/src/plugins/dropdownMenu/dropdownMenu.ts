@@ -144,6 +144,10 @@ export interface DropdownMenuSettings {
  * or array of any available strings:
  * * `["col_left", "col_right", "remove_col", "---------", "undo", "redo"]`.
  *
+ * The array can also hold item objects and sections (groups of your own controls, drawn below the items), and
+ * the list can be a function that builds it for each column. For details, see the
+ * [`dropdownMenu`](@/api/options.md#dropdownmenu) option.
+ *
  * @example
  * ::: only-for javascript
  * ```js

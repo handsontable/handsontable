@@ -47,6 +47,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
 | [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 | [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
+| [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
 
 ### 1. The list editors edit in a single-line input
 
@@ -833,6 +834,28 @@ button:focus-visible,
 }
 ```
 
+### 19. A menu item object with a predefined key keeps that item's action
+
+In the array form of [`contextMenu`](@/api/options.md#contextmenu) and [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry can be an object. When that object's `key` names a predefined item, or an item a plugin adds, the object now changes that item: the properties you leave out, such as the item's action, its `disabled` rule, and its submenu, stay as they are. The object form of `items` already worked this way.
+
+In 19.x, such an entry replaced the item. An object with only a `key` and a `name` drew a menu row that did nothing when you clicked it.
+
+```js
+// 19.x: the row is named "Add a column before", and a click does nothing
+// 20.0: the row is named "Add a column before", and a click inserts a column
+dropdownMenu: [{ key: 'col_left', name: 'Add a column before' }, 'col_right'],
+```
+
+**Do this:** if an entry reuses a predefined key for an item of your own, give that item a key of its own. Otherwise it now inherits the predefined item's properties you don't set, for example the submenu of `alignment`.
+
+```js
+// Before: an unrelated item under the predefined `alignment` key
+contextMenu: [{ key: 'alignment', name: 'Align to grid', callback() { /* ... */ } }],
+
+// After: its own key
+contextMenu: [{ key: 'align_to_grid', name: 'Align to grid', callback() { /* ... */ } }],
+```
+
 ## TypeScript-only changes
 
 These changes affect type checking only. Your app runs the same. The table also links the type change that comes with
@@ -843,6 +866,7 @@ a change in another group.
 | [A validator function gets `this: CellProperties`](#a-validator-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a validator, or calls a validator it reads back from the settings | Accept `CellProperties` as `this`; call the validator with the cell properties |
 | [A `cells` or `source` function gets `this: CellProperties`](#a-cells-or-source-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a `cells` or `source` function, calls one it reads back from the settings, or relied on `this` being `any` there | Accept `CellProperties` as `this`; call the function with the cell properties; fix the code the stricter `this` now checks |
 | [List editors' `TEXTAREA` is an `HTMLInputElement`](#the-list-editors-edit-in-a-single-line-input) | TypeScript subclasses of `AutocompleteEditor`, `DropdownEditor`, or `HandsontableEditor` that type or assign `TEXTAREA` as an `HTMLTextAreaElement` | Type it as `HTMLInputElement` |
+| [`dropdownMenu` also takes a list function](#the-dropdownmenu-option-type-includes-the-list-forms) | TypeScript code that reads `getSettings().dropdownMenu` and handles each member of its type | Handle a function, and an array that holds objects |
 
 ### 1. A validator function gets `this` typed as `CellProperties`
 
@@ -1001,3 +1025,9 @@ if (typeof settings.cells === 'function') {
 - `CellProperties` keeps its index signature, so a property name the type does not list still compiles.
 
 :::
+
+### 3. The `dropdownMenu` option type includes the list forms
+
+The [`dropdownMenu`](@/api/options.md#dropdownmenu) option now also takes a function that returns the list, and an array that mixes item keys, item objects, and sections. Its type changed from `boolean | object | string[]` to `boolean | object | string[] | DropdownMenuList`. A configuration that compiled before still compiles.
+
+**Do this:** if your code reads the option back, for example from `getSettings().dropdownMenu`, and narrows it member by member, handle the two new forms. `DropdownMenuList`, `DropdownMenuEntry`, and `DropdownMenuSection` are exported from `handsontable/plugins/dropdownMenu`.
