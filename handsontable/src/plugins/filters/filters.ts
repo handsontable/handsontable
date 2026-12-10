@@ -1180,10 +1180,36 @@ export class Filters extends BasePlugin {
         ...Array.from(this.components)
           .map(([, component]) => component?.getElements() ?? [])
           .flat(),
+        // A stand-in for the sections of the column menu (`dropdownMenu.sections`), after the filter controls,
+        // so Tab reaches them. Skipped while the menu shows none.
+        {
+          isFocusable: () => this.#menuFocusNavigator?.getMenu().hasFocusableSections() ?? false,
+          focus: () => {
+            const navigator = this.#menuFocusNavigator;
+
+            navigator?.getMenu().enterSections(navigator.isMovingBackward());
+          },
+        },
       ];
+      const sectionsItemIndex = focusableItems.length - 1;
 
       this.#menuFocusNavigator = createMenuFocusController(
         this.dropdownMenuPlugin.menu!, focusableItems);
+
+      // Shift+Tab on the first control of the sections goes back to the last filter control, not to the items.
+      this.dropdownMenuPlugin.menu!.setSectionsExitHandler((backward) => {
+        const navigator = this.#menuFocusNavigator;
+
+        if (!backward || !navigator) {
+          return false;
+        }
+
+        navigator.listenWithoutFocus();
+        navigator.setPageCursorAt(sectionsItemIndex);
+        navigator.toPreviousItem();
+
+        return true;
+      });
 
       const forwardToFocusNavigation = (event: KeyboardEvent) => {
         this.#menuFocusNavigator?.listen();
@@ -1255,6 +1281,7 @@ export class Filters extends BasePlugin {
       // guard - so a surviving instance keeps pointing the Tab focus at detached elements and blocks
       // a fresh one. Same stale-reference family as the collection/observer above (DEV-2889).
       this.#menuFocusNavigator = undefined;
+      this.dropdownMenuPlugin?.menu?.setSectionsExitHandler(null);
       this.#appliedPinnedRows = undefined;
       this.#isPinnedRowCheckPending = false;
       this.hot.rowIndexMapper.unregisterMap(this.pluginName ?? '');

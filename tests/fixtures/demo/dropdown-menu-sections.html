@@ -84,8 +84,9 @@
      * @param {object} [options] The options.
      * @param {boolean} [options.ariaTags=true] The `ariaTags` setting.
      * @param {boolean} [options.noItems=false] Build the column menu with no items, so it shows the section alone.
+     * @param {boolean} [options.filters=false] Turn Filters on and list its panel after the items.
      */
-    window.buildGrid = ({ ariaTags = true, noItems = false } = {}) => {
+    window.buildGrid = ({ ariaTags = true, noItems = false, filters = false } = {}) => {
       container.removeAttribute('data-init-error');
 
       try {
@@ -96,8 +97,12 @@
           colHeaders: true,
           width: 700,
           height: 300,
+          filters,
           dropdownMenu: {
-            items: noItems ? [] : ['col_left', 'col_right', '---------', 'alignment', 'clear_column'],
+            items: noItems ? [] : [
+              'col_left', 'col_right', '---------', 'alignment', 'clear_column',
+              ...(filters ? ['---------', 'filter_by_condition', 'filter_by_value', 'filter_action_bar'] : []),
+            ],
             sections: [noteSection],
           },
           ariaTags,

@@ -21,6 +21,11 @@ export function createFocusNavigator(elements: unknown[]) {
 
       const elementRecord = element as Record<string, unknown>;
 
+      // A stand-in item (the sections of the column menu) says itself whether it takes part now.
+      if (typeof elementRecord.isFocusable === 'function' && !elementRecord.isFocusable()) {
+        return false;
+      }
+
       if (isHTMLElement(elementRecord.element) && !isVisible(elementRecord.element)) {
         return false;
       }

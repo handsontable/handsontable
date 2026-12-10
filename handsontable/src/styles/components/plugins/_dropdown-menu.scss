@@ -177,7 +177,8 @@
           // A `legend` is drawn on the top edge of its `fieldset`, before the padding, so the room above the
           // title is the title's own padding and the `fieldset` has none at the top.
           padding-block: 0 var(--ht-menu-item-vertical-padding, 4px);
-          padding-inline: var(--ht-menu-item-horizontal-padding, 8px);
+          // The same inset as an item's text: the item padding plus the item wrapper's margin.
+          padding-inline: calc(var(--ht-menu-item-horizontal-padding, 8px) + 2 * var(--ht-gap-size, 4px));
         }
 
         .ht-menu-section__title {

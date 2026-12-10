@@ -65,3 +65,51 @@ describe('Filters menu focus controller', () => {
     });
   });
 });
+
+describe('Filters menu focus controller: moves', () => {
+  /**
+   * Builds the controller over stand-in elements on a stand-in menu.
+   *
+   * @param {object[]} elements The focusable elements.
+   * @returns {object} The controller.
+   */
+  function build(elements: unknown[]) {
+    const menu = { addLocalHook: () => {} };
+
+    return createMenuFocusController(menu as never, elements);
+  }
+
+  it('should skip an element whose isFocusable() answers false, in both directions', () => {
+    const first = { focus: jest.fn() };
+    const skipped = { focus: jest.fn(), isFocusable: () => false };
+    const last = { focus: jest.fn() };
+    const controller = build([first, skipped, last]);
+
+    controller.setPageCursorAt(0);
+    controller.toNextItem();
+
+    expect(skipped.focus).not.toHaveBeenCalled();
+    expect(last.focus).toHaveBeenCalledTimes(1);
+
+    controller.toPreviousItem();
+
+    expect(skipped.focus).not.toHaveBeenCalled();
+    expect(first.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('should focus an element whose isFocusable() answers true, and report the direction of the move', () => {
+    const first = { focus: jest.fn() };
+    const sections = { focus: jest.fn(), isFocusable: () => true };
+    const controller = build([first, sections]);
+
+    controller.setPageCursorAt(0);
+    controller.toNextItem();
+
+    expect(sections.focus).toHaveBeenCalledTimes(1);
+    expect(controller.isMovingBackward()).toBe(false);
+
+    controller.toPreviousItem();
+
+    expect(controller.isMovingBackward()).toBe(true);
+  });
+});

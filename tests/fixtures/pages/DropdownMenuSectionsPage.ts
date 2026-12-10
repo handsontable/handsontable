@@ -1,6 +1,7 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, type Bundle } from '../bundle';
 import { MenuPage } from './MenuPage';
+import { FilterPanelPage } from './FilterPanelPage';
 
 /**
  * Page Object for the column menu sections fixture (`dropdown-menu-sections.html`): the column menu with a
@@ -28,8 +29,9 @@ export class DropdownMenuSectionsPage {
    * @param {object} [options] The options.
    * @param {boolean} [options.ariaTags=true] The `ariaTags` setting.
    * @param {boolean} [options.noItems=false] Build the column menu with no items.
+   * @param {boolean} [options.filters=false] Turn Filters on, with its panel after the items.
    */
-  async goto(options: { ariaTags?: boolean; noItems?: boolean } = {}): Promise<void> {
+  async goto(options: { ariaTags?: boolean; noItems?: boolean; filters?: boolean } = {}): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/dropdown-menu-sections.html?theme=${this.theme}&bundle=${this.bundle}`);
     await awaitBundle(this.page);
@@ -212,6 +214,15 @@ export class DropdownMenuSectionsPage {
         overflowY: getComputedStyle(popup).overflowY,
       };
     });
+  }
+
+  /**
+   * The Filters panel of the open column menu.
+   *
+   * @returns {FilterPanelPage}
+   */
+  get filterPanel(): FilterPanelPage {
+    return new FilterPanelPage(this.page);
   }
 
   /**

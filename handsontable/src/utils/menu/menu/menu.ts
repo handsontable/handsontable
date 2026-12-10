@@ -354,6 +354,11 @@ export class Menu {
    */
   #lastItemRow = -1;
   /**
+   * Asked before a Tab past either end of the sections returns to the items. A handler that moves the focus
+   * itself returns `true`. The Filters panel uses it to keep its own controls in the Tab order.
+   */
+  #sectionsExitHandler: ((backward: boolean) => boolean) | null = null;
+  /**
    * The follower that keeps the menu at its anchor while a document scrolls. Its listeners
    * are added in `open()` (not in the constructor) so that they
    * fire in menu OPEN order: a menu whose anchor lives inside another menu's container
@@ -1824,6 +1829,26 @@ export class Menu {
   }
 
   /**
+   * Tells whether the open menu shows a section with a control the keyboard can reach.
+   *
+   * @returns {boolean}
+   */
+  hasFocusableSections(): boolean {
+    return this.#mountedSections !== null && getTabbableSectionElements(this.#mountedSections.element).length > 0;
+  }
+
+  /**
+   * Sets the function asked before a Tab past either end of the sections returns to the items. It gets `true` for
+   * Shift+Tab and returns `true` when it moved the focus itself. `null` removes it.
+   *
+   * @private
+   * @param {Function|null} handler The handler.
+   */
+  setSectionsExitHandler(handler: ((backward: boolean) => boolean) | null) {
+    this.#sectionsExitHandler = handler;
+  }
+
+  /**
    * Moves the keyboard from the items to the sections: the first control of the sections, or the last one for a
    * Shift+Tab. The highlighted item is remembered, so a Tab back to the items highlights it again.
    *
@@ -1884,6 +1909,13 @@ export class Menu {
 
     if (next >= 0 && next < controls.length) {
       controls[next].focus({ preventScroll: true });
+
+      return;
+    }
+
+    if (this.#sectionsExitHandler?.(backward)) {
+      // The handler took the keyboard elsewhere in the popup: a later press in the sections must enter them again.
+      this.#keyboardInSections = false;
 
       return;
     }

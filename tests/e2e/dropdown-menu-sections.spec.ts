@@ -181,6 +181,61 @@ test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, 
     await expect(grid.cell(0, 1)).toBeFocused();
   });
 
+  test('Tab reaches the section after the Filters panel, and Shift+Tab goes back through it', async({ page }) => {
+    await grid.goto({ filters: true });
+    await grid.openWithKeyboard(1);
+
+    const popup = page.getByRole('group', { name: 'Column menu', exact: true });
+    const cancel = popup.getByRole('button', { name: 'Cancel', exact: true });
+    const ok = popup.getByRole('button', { name: 'OK', exact: true });
+
+    // Tab walks the Filters controls first; the section's field follows the last of them.
+    for (let step = 0; step < 12; step++) {
+      await page.keyboard.press('Tab');
+
+      if (await cancel.evaluate(element => element === element.ownerDocument.activeElement)) {
+        break;
+      }
+    }
+
+    await expect(cancel).toBeFocused();
+
+    await page.keyboard.press('Tab');
+
+    await expect(grid.noteField).toBeFocused();
+
+    await page.keyboard.press('Tab');
+
+    await expect(grid.saveButton).toBeFocused();
+
+    await page.keyboard.press('Tab');
+
+    await expect.poll(() => grid.menu.hasFocus()).toBe(true);
+
+    await page.keyboard.press('Shift+Tab');
+
+    await expect(grid.saveButton).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+
+    await expect(grid.noteField).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+
+    await expect(cancel).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+
+    await expect(ok).toBeFocused();
+
+    // The section takes the keyboard again on a press after the keyboard left it.
+    await grid.noteField.click();
+    await page.keyboard.press('Tab');
+
+    await expect(grid.saveButton).toBeFocused();
+    expect(await grid.countCols()).toBe(5);
+  });
+
   test('keeps the native group and its legend with ariaTags off', async({ page }) => {
     await grid.goto({ ariaTags: false });
     await grid.openWithKeyboard(1);
