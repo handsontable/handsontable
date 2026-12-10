@@ -845,13 +845,29 @@ export class SelectionFeaturesPage {
 
   /**
    * Scroll the target row to the bottom of the viewport.
+   *
+   * Ends once the holder's `scroll` event has been handled, which is when the row headers' clone
+   * follows the master. The visible rows are recomputed from that event too, a frame after the write,
+   * so a selection made before it judges the target against the old rows and scrolls from there.
+   *
+   * @param {number} row The row to scroll to.
+   * @param {number} col A column whose cell in that row the master renders, to wait for. A cell a
+   * merged block covers is not rendered.
    */
-  async scrollRowToBottom(row: number): Promise<void> {
+  async scrollRowToBottom(row: number, col = 0): Promise<void> {
     await this.page.evaluate(targetRow => window.hot.scrollViewportTo({
       row: targetRow,
       verticalSnap: 'bottom',
     }), row);
-    await expect(this.cell(row, 0)).toBeVisible();
+    await expect(this.cell(row, col)).toBeVisible();
+    await expect.poll(() => this.page.evaluate(() => {
+      const master = document.querySelector('[data-testid="grid"] .ht_master .wtHolder');
+      const rowHeaders = document.querySelector('[data-testid="grid"] .ht_clone_inline_start .wtHolder');
+
+      // Without row headers or frozen columns the clone renders nothing and has no scroll range to sync.
+      return !master || !rowHeaders || rowHeaders.scrollHeight <= rowHeaders.clientHeight ||
+        master.scrollTop === rowHeaders.scrollTop;
+    })).toBe(true);
   }
 
   /**
@@ -1053,6 +1069,16 @@ export class SelectionFeaturesPage {
    */
   async selectedLayerCount(): Promise<number> {
     return this.page.evaluate(() => window.hot.getSelected()?.length ?? 0);
+  }
+
+  /**
+   * Select whole rows through the instance API.
+   *
+   * @param {number} fromRow The first row.
+   * @param {number} toRow The last row.
+   */
+  async selectRows(fromRow: number, toRow: number): Promise<void> {
+    await this.page.evaluate(([from, to]) => window.hot.selectRows(from, to), [fromRow, toRow]);
   }
 
   /** Select whole columns through the instance API. */
@@ -2270,6 +2296,40 @@ export class SelectionFeaturesPage {
   }
 
   /**
+   * For a selection whose bottom-end corner may lie outside the rendered rows and columns: whether
+   * its start edge is drawn along a rendered cell, and how many fill handles a user can grab
+   * (displayed, and the topmost element at their own center), read in one evaluation.
+   *
+   * @param {number} row A rendered row the selection covers.
+   * @param {number} col A rendered column the selection covers, whose start edge is the selection's.
+   * @returns {Promise<{ startEdgeDrawn: boolean, grabbableFillHandles: number }>}
+   */
+  async startEdgeAndGrabbableFillHandles(row: number, col: number): Promise<{
+    startEdgeDrawn: boolean,
+    grabbableFillHandles: number,
+  }> {
+    return this.page.evaluate(([targetRow, targetCol]) => {
+      const { hot } = window;
+      const rowRect = hot.getCell(targetRow, -1, true)!.getBoundingClientRect();
+      const columnRect = hot.getCell(-1, targetCol, true)!.getBoundingClientRect();
+      const start = hot.isRtl() ? columnRect.right - 0.5 : columnRect.left + 0.5;
+      const edgeHit = document.elementFromPoint(start, rowRect.top + (rowRect.height / 2));
+      const grid = document.querySelector('[data-testid="grid"]')!;
+      const handles = Array.from(grid.querySelectorAll('.wtBorder.corner')).filter((corner) => {
+        const rect = corner.getBoundingClientRect();
+
+        return getComputedStyle(corner).display !== 'none' && rect.width > 0 &&
+          document.elementFromPoint(rect.x + (rect.width / 2), rect.y + (rect.height / 2)) === corner;
+      });
+
+      return {
+        startEdgeDrawn: !!edgeHit && edgeHit.classList.contains('wtBorder') && !edgeHit.classList.contains('corner'),
+        grabbableFillHandles: handles.length,
+      };
+    }, [row, col] as const);
+  }
+
+  /**
    * Whether a selection edge is drawn on the freeze line below the frozen top rows, at the middle of
    * the given column: hit-tested half a pixel above the line, inside the frozen pane, where a
    * frozen overlay that drew its slice's bottom edge there would show it.
@@ -2281,6 +2341,26 @@ export class SelectionFeaturesPage {
       const line = hot.getCell(lastFrozenRow, -1, true)!.getBoundingClientRect().bottom;
       const column = hot.getCell(-1, targetCol, true)!.getBoundingClientRect();
       const hit = document.elementFromPoint(column.left + (column.width / 2), line - 0.5);
+
+      return !!hit && hit.classList.contains('wtBorder') && !hit.classList.contains('corner');
+    }, col);
+  }
+
+  /**
+   * Whether a selection edge is drawn just below the freeze line under the frozen top rows, at the
+   * middle of the given column: the half of an edge on that line that the master draws, below the
+   * frozen pane. The half above the line is the frozen overlay's ({@link isSelectionEdgeOnFrozenRowsLine}).
+   *
+   * @param {number} col The column to hit-test.
+   * @returns {Promise<boolean>}
+   */
+  async isSelectionEdgeBelowFrozenRowsLine(col: number): Promise<boolean> {
+    return this.page.evaluate((targetCol) => {
+      const { hot } = window;
+      const lastFrozenRow = (hot.getSettings().fixedRowsTop as number) - 1;
+      const line = hot.getCell(lastFrozenRow, -1, true)!.getBoundingClientRect().bottom;
+      const column = hot.getCell(-1, targetCol, true)!.getBoundingClientRect();
+      const hit = document.elementFromPoint(column.left + (column.width / 2), line + 0.5);
 
       return !!hit && hit.classList.contains('wtBorder') && !hit.classList.contains('corner');
     }, col);
@@ -2303,6 +2383,114 @@ export class SelectionFeaturesPage {
 
       return !!hit && hit.classList.contains('wtBorder') && !hit.classList.contains('corner');
     }, [row, col] as const);
+  }
+
+  /**
+   * The number of selection edges (the `current` layer, without the fill handle and the resize
+   * handles) the given overlay displays.
+   *
+   * @param {string} overlay The overlay's class name, for example `ht_clone_bottom`.
+   * @returns {Promise<number>}
+   */
+  async displayedSelectionEdgesIn(overlay: string): Promise<number> {
+    return this.page.evaluate(overlayClass => Array.from(
+      document.querySelectorAll(`[data-testid="grid"] .${overlayClass} .wtBorder.current`)
+    ).filter(edge => !edge.classList.contains('corner') && !edge.className.includes('Handle') &&
+      getComputedStyle(edge).display !== 'none').length, overlay);
+  }
+
+  /**
+   * The number of horizontal selection edges (the `current` layer) the given overlay displays on the
+   * bottom boundary of the given row, read from the DOM. The frozen overlays paint over most of these
+   * copies, so a hit test cannot tell a duplicate from none.
+   *
+   * @param {string} overlay The overlay's class name, for example `ht_clone_inline_start`.
+   * @param {number} row The row whose bottom boundary to read.
+   * @param {string} [layer] The selection layer's class: `current` (the focus cell) or `area` (a range).
+   * @returns {Promise<number>}
+   */
+  async horizontalEdgesOnRowBottomIn(overlay: string, row: number, layer = 'current'): Promise<number> {
+    return this.page.evaluate(([overlayClass, targetRow, layerClass]) => {
+      const boundary = window.hot.getCell(targetRow, -1, true)!.getBoundingClientRect().bottom;
+
+      return Array.from(document.querySelectorAll(`[data-testid="grid"] .${overlayClass} .wtBorder.${layerClass}`))
+        .filter(edge => !edge.classList.contains('corner') && !edge.className.includes('Handle') &&
+          getComputedStyle(edge).display !== 'none')
+        .map(edge => edge.getBoundingClientRect())
+        .filter(rect => rect.width > rect.height && Math.abs(rect.bottom - boundary) <= 2).length;
+    }, [overlay, row, layer] as const);
+  }
+
+  /**
+   * The number of horizontal selection edges of the given layer the bottom clone displays on the
+   * `fixedRowsBottom` line, measured from the clone table's top edge, so it needs no row header.
+   *
+   * @param {string} [layer] The selection layer's class: `current` (the focus cell) or `area` (a range).
+   * @returns {Promise<number>}
+   */
+  async horizontalEdgesOnBottomFreezeLine(layer = 'current'): Promise<number> {
+    return this.page.evaluate((layerClass) => {
+      const clone = document.querySelector('[data-testid="grid"] .ht_clone_bottom .htCore')!;
+      const line = clone.getBoundingClientRect().top;
+
+      return Array.from(clone.closest('.ht_clone_bottom')!.querySelectorAll(`.wtBorder.${layerClass}`))
+        .filter(edge => !edge.classList.contains('corner') && !edge.className.includes('Handle') &&
+          getComputedStyle(edge).display !== 'none')
+        .map(edge => edge.getBoundingClientRect())
+        .filter(rect => rect.width > rect.height && Math.abs(rect.top - line) <= 2).length;
+    }, layer);
+  }
+
+  /**
+   * The number of vertical selection edges (the `current` layer) the given overlay displays on the
+   * inline-end boundary of the given column, read from the DOM, as
+   * {@link SelectionFeaturesPage#horizontalEdgesOnRowBottomIn} does for a row.
+   *
+   * @param {string} overlay The overlay's class name, for example `ht_clone_inline_end`.
+   * @param {number} col The column whose inline-end boundary to read.
+   * @param {string} [layer] The selection layer's class: `current` (the focus cell) or `area` (a range).
+   * @returns {Promise<number>}
+   */
+  async verticalEdgesOnColumnEndIn(overlay: string, col: number, layer = 'current'): Promise<number> {
+    return this.page.evaluate(([overlayClass, targetCol, layerClass]) => {
+      const { hot } = window;
+      const column = hot.getCell(-1, targetCol, true)!.getBoundingClientRect();
+      const boundary = hot.isRtl() ? column.left : column.right;
+
+      return Array.from(document.querySelectorAll(`[data-testid="grid"] .${overlayClass} .wtBorder.${layerClass}`))
+        .filter(edge => !edge.classList.contains('corner') && !edge.className.includes('Handle') &&
+          getComputedStyle(edge).display !== 'none')
+        .map(edge => edge.getBoundingClientRect())
+        .filter(rect => rect.height > rect.width && Math.abs((hot.isRtl() ? rect.left : rect.right) - boundary) <= 2)
+        .length;
+    }, [overlay, col, layer] as const);
+  }
+
+  /**
+   * Whether the given overlay displays a horizontal selection edge that runs along the whole width
+   * of the merged block rooted at the given cell. The hit test of {@link mergedBlockSelection}
+   * cannot tell this on a row freeze line, where the master's own edge also reaches the line.
+   *
+   * @param {string} overlay The overlay's class name, for example `ht_clone_top`.
+   * @param {number} row The block's root row.
+   * @param {number} col The block's root column.
+   * @returns {Promise<boolean>}
+   */
+  async hasHorizontalEdgeAcrossBlockIn(overlay: string, row: number, col: number): Promise<boolean> {
+    return this.page.evaluate(([overlayClass, targetRow, targetCol]) => {
+      const { hot } = window;
+      const { colspan = 1 } = hot.getCellMeta(targetRow, targetCol) as { colspan?: number };
+      const columns = Array.from({ length: colspan }, (_, index) =>
+        hot.getCell(-1, targetCol + index, true)!.getBoundingClientRect());
+      const left = Math.min(...columns.map(rect => rect.left));
+      const right = Math.max(...columns.map(rect => rect.right));
+
+      return Array.from(document.querySelectorAll(`[data-testid="grid"] .${overlayClass} .wtBorder.current`))
+        .filter(edge => !edge.classList.contains('corner') && !edge.className.includes('Handle') &&
+          getComputedStyle(edge).display !== 'none')
+        .map(edge => edge.getBoundingClientRect())
+        .some(rect => rect.width > rect.height && rect.left <= left + 1 && rect.right >= right - 1);
+    }, [overlay, row, col] as const);
   }
 
   /**

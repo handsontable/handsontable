@@ -738,6 +738,8 @@ class Border {
    *   that holds each handle's corner cell (DEV-749, {@link Border#getMultipleSelectionHandlesOwnership}).
    *   The bottom handle is drawn only when this overlay also renders the bottom-end corner
    *   (`rendersBottomEnd`).
+   * @param {boolean} [isSingleCell] Whether the border's unclamped box is one coordinate (a merged cell), so the
+   *   bottom handle sits on the block's corner.
    */
   updateMultipleSelectionHandlesPosition(
     fromRow: number,
@@ -751,6 +753,7 @@ class Border {
     rendersBottomEnd = true,
     tableSize: { width: number, height: number } | null = null,
     ownership: MultipleSelectionHandlesOwnership = { top: true, bottom: true },
+    isSingleCell = fromRow === toRow && fromCol === toCol,
   ) {
     const handles = this.selectionHandles;
 
@@ -805,7 +808,9 @@ class Border {
 
     // Mirror of the row lift below on the inline axis: the `inline_end` clone owns the band past the
     // `fixedColumnsEnd` line that the handle would otherwise hang into, so pull it inside the cell.
-    const isBottomHandleUnderInlineEndClone = this.isBottomHandleOccludedByInlineEndClone(toCol);
+    // The bottom handle sits on a merged block's corner, so both tests read its last rendered row and column.
+    const [handleRow, handleColumn] = this.getRenderedBlockEndCorner(isSingleCell, toRow, toCol);
+    const isBottomHandleUnderInlineEndClone = this.isBottomHandleOccludedByInlineEndClone(handleColumn);
     const bottomHandlerInline = Math.min(
       parseInt(String(isBottomHandleUnderInlineEndClone ? left + width - handleSize - 1 : left + width), 10),
       totalTableWidth - handleSize - (handleBorderSize * 2),
@@ -822,7 +827,7 @@ class Border {
 
     // Mirror of the top handle: the `bottom` clone owns the band below the `fixedRowsBottom` line
     // that the handle would otherwise hang into, so pull it fully inside the scrollable pane.
-    const isBottomHandleUnderBottomClone = this.isBottomHandleOccludedByClone(toRow);
+    const isBottomHandleUnderBottomClone = this.isBottomHandleOccludedByClone(handleRow);
 
     const bottomHandlerTop = Math.min(
       parseInt(String(isBottomHandleUnderBottomClone ? top + height - handleSize - 1 : top + height), 10),
@@ -1269,21 +1274,77 @@ class Border {
   }
 
   /**
-   * Resolves the last column of the selection's bottom-end cell, past a merged block. A selected merged cell
-   * reaches the border as its first cell only, so a block that starts on the column lined up with the end band
-   * but runs into the band does not end there: the end clones draw its outline themselves.
+   * Resolves the last row and the last column of the selection's bottom-end cell, past a merged block. A selected
+   * merged cell reaches the border as its first cell only, so the edges on a freeze line have to span the block's
+   * own extent, not that cell's. The `'meta'` source gives the whole block: the `'render'` one is clamped to the
+   * overlay being drawn, which inside a frozen clone ends on the freeze line. A custom border keeps its own row:
+   * no frozen overlay draws a copy of it, so a bottom freeze-line rule read for the block's last row would hide
+   * or move an edge nothing else draws. Its column was always read from the block, for the end line.
+   *
+   * The corner is extended only for a box of one coordinate, which is how a merged cell arrives. A cell range is
+   * already grown over whole merges, and a header selection is never grown (it can cut a merge, also one rooted
+   * on its first cell), so extending its corner would move a bottom-end that lies inside a block past the freeze
+   * line.
    *
    * @private
+   * @param {boolean} isSingleCell Whether the border's unclamped box is one coordinate.
    * @param {number} toRow The selection's bottom row index.
    * @param {number} toColumn The selection's inline-end column index.
+   * @returns {number[]} The bottom row and the inline-end column, `[toRow, toColumn]`.
+   */
+  getBlockEndCorner(isSingleCell: boolean, toRow: number, toColumn: number): [number, number] {
+    const blockExtent = isSingleCell ? resolveBlockExtent(
+      this.wot.getSetting('onModifyGetCellCoords', toRow, toColumn, false, 'meta'),
+    ) : null;
+
+    return blockExtent ?
+      [this.isCustomBorder() ? toRow : Math.max(toRow, blockExtent[2]), Math.max(toColumn, blockExtent[3])] :
+      [toRow, toColumn];
+  }
+
+  /**
+   * The bottom-end corner a handle is drawn on: {@link Border#getBlockEndCorner}, kept to the part of the block
+   * this overlay shows. The handle sits on the corner cell's box, and a block whose end is scrolled out ends off
+   * screen, so the lift tests must read the last track shown, not the block's last one: read as the grid's last
+   * row, it pulled the handle of an off-screen corner to the viewport's edge. On an axis this overlay scrolls, the
+   * track is capped by the master's last visible one too, because MergeCells (without `virtualized`) renders the
+   * whole block; a frozen pane shows every track it renders.
+   *
+   * @private
+   * @param {boolean} isSingleCell Whether the border's unclamped box is one coordinate.
+   * @param {number} toRow The selection's bottom row index.
+   * @param {number} toColumn The selection's inline-end column index.
+   * @returns {number[]} The bottom row and the inline-end column, `[toRow, toColumn]`.
+   */
+  getRenderedBlockEndCorner(isSingleCell: boolean, toRow: number, toColumn: number): [number, number] {
+    const [blockRow, blockColumn] = this.getBlockEndCorner(isSingleCell, toRow, toColumn);
+    const { wtTable } = this.wot;
+
+    return [
+      blockRow === toRow ? toRow :
+        Math.max(toRow, Math.min(blockRow, wtTable.getLastRenderedRow(), this.getLastShownTrack('row'))),
+      blockColumn === toColumn ? toColumn :
+        Math.max(toColumn, Math.min(blockColumn, wtTable.getLastRenderedColumn(), this.getLastShownTrack('column'))),
+    ];
+  }
+
+  /**
+   * The last track this overlay shows on one axis: on the scrollable segment, the master's last partially visible
+   * track (from the draw's snapshot, read live before the first one); on a frozen segment, no limit.
+   *
+   * @private
+   * @param {'row'|'column'} axis The axis to read.
    * @returns {number}
    */
-  getBlockEndColumn(toRow: number, toColumn: number): number {
-    const blockExtent = resolveBlockExtent(
-      this.wot.getSetting('onModifyGetCellCoords', toRow, toColumn, false, 'meta'),
-    );
+  getLastShownTrack(axis: 'row' | 'column'): number {
+    if (getOverlaySegment(this.wot.wtTable.name, axis) !== 'main') {
+      return Infinity;
+    }
 
-    return blockExtent ? Math.max(toColumn, blockExtent[3]) : toColumn;
+    const snapshot = (this.wot.cloneSource ?? this.wot).wtOverlays.selectionVisibleRange;
+    const lastShown = (snapshot ? snapshot[axis] : this.readMasterVisibleRange(axis)).partial[1];
+
+    return Number.isInteger(lastShown) ? lastShown as number : Infinity;
   }
 
   /**
@@ -1311,7 +1372,9 @@ class Border {
    * Draws the selection-border edge(s) that lie exactly on a frozen-pane boundary, where the master
    * renders them on the freeze line under the occluding frozen overlay. Re-draws each such edge
    * inside the frozen overlay(s) that own it (clamped to each overlay's rendered range), while
-   * `appear` hides the matching master edge so exactly one line is drawn per segment.
+   * `appear` hides the matching master edge so exactly one line is drawn per segment. The bottom-end corner is
+   * resolved past a merged block first ({@link Border#getBlockEndCorner}), so an edge of a selected merged cell
+   * spans the whole block and the bottom and end freeze lines are tested against the block's last track.
    *
    * @param {number[]} corners The selection corners `[fromRow, fromColumn, toRow, toColumn]`.
    * @returns {boolean} `true` when a boundary edge was drawn (regular drawing should be skipped).
@@ -1333,11 +1396,7 @@ class Border {
     // In RTL the horizontal axis is mirrored: edges are anchored with `right`, like the regular flow
     // in `appear`. Row-freeze (vertical) geometry is direction-agnostic.
     const isRtl = this.wot.wtSettings.getSetting('rtlMode');
-    const [fromRow, fromColumn, toRow, toColumn] = corners;
-    const borderWidth = this.settings.border?.width ?? 0;
-    // Along-axis length extension mirroring `appear`'s `ceil(borderWidth / 2)`, so corners meet.
-    // Without it the line falls short of the master's side edges for borders thicker than 1px.
-    const delta = Math.ceil(borderWidth / 2);
+    const [fromRow, fromColumn] = corners;
 
     // `rowEdgeOwned`/`columnEdgeOwned` are true when the selection's top/start edge lands on the
     // freeze line AND its boundary cell is still visible. Resolved once and reused by every branch
@@ -1347,6 +1406,20 @@ class Border {
       !this.isBoundaryCornerScrolledOut('row', fromRow);
     const columnEdgeOwned = columnSegment === 'start' && this.isEdgeOnStartFreezeLine('column', fromColumn) &&
       !this.isBoundaryCornerScrolledOut('column', fromColumn);
+
+    // Every branch below needs a start edge on a line, or an overlay on the bottom or end line. Return before
+    // the merged-block lookup otherwise: the header clones paint every border on every draw.
+    if (!rowEdgeOwned && !columnEdgeOwned && rowSegment !== 'end' && columnSegment !== 'end') {
+      return false;
+    }
+
+    const [toRow, toColumn] = this.getBlockEndCorner(
+      fromRow === corners[2] && fromColumn === corners[3], corners[2], corners[3],
+    );
+    const borderWidth = this.settings.border?.width ?? 0;
+    // Along-axis length extension mirroring `appear`'s `ceil(borderWidth / 2)`, so corners meet.
+    // Without it the line falls short of the master's side edges for borders thicker than 1px.
+    const delta = Math.ceil(borderWidth / 2);
 
     // The bottom-freeze counterpart of `rowEdgeOwned`: the selection's bottom edge lands on the
     // `fixedRowsBottom` line and its boundary cell is still visible in the master.
@@ -1384,7 +1457,7 @@ class Border {
     // The end freeze line is the inline-end border of the column lined up with the end band, and the end clones'
     // first column covers it. The master still draws the edge there, under the clones; they draw the same edge
     // over themselves, clamped to their rows, so the line pixel is the selection's color.
-    if (columnSegment === 'end' && this.isEdgeOnEndFreezeLine(this.getBlockEndColumn(toRow, toColumn))) {
+    if (columnSegment === 'end' && this.isEdgeOnEndFreezeLine(toColumn)) {
       const firstRow = Math.max(fromRow, wtTable.getFirstRenderedRow());
       const lastRow = Math.min(toRow, wtTable.getLastRenderedRow());
 
@@ -2605,11 +2678,21 @@ class Border {
     // frozen pane / editor); the frozen overlay adds the upper half on top of the pane. Only hide the
     // master when the whole selection is in frozen columns (then the inline-start pane occludes it and
     // the corner overlay owns the edge). `inline_start` always hides its row-edge duplicate.
-    const seamAllFrozenCols =
-      originalToColumn < (this.wot.getSetting('fixedColumnsStart') as number);
+    // A selected merged cell reaches the border as its first cell only, so "the whole selection" and its
+    // bottom edge are read from the block's own extent. Only the master and the inline-start overlay ask:
+    // for the top edge once that edge lies on the line, for the bottom edge whenever `fixedRowsBottom` is set.
+    let blockEnd: [number, number] | null = null;
+    const getBlockEnd = () => {
+      blockEnd ??= this.getBlockEndCorner(
+        originalFromRow === originalToRow && originalFromColumn === originalToColumn, originalToRow, originalToColumn,
+      );
+
+      return blockEnd;
+    };
+    const isSeamAllFrozenCols = () => getBlockEnd()[1] < (this.wot.getSetting('fixedColumnsStart') as number);
 
     if (this.isEdgeOnStartFreezeLine('row', originalFromRow) &&
-        (overlayName === 'inline_start' || (wtTable.isMaster && seamAllFrozenCols))) {
+        (overlayName === 'inline_start' || (wtTable.isMaster && isSeamAllFrozenCols()))) {
       this.topStyle!.display = 'none';
     }
     // Only by index: for a column that scrolling lined up, the frozen overlay's holder clips the edge at the line,
@@ -2632,8 +2715,10 @@ class Border {
     // the full thickness in both selection and edit modes. Hide the master only when the whole
     // selection is in frozen columns (then the inline-start pane occludes it and the bottom corner owns
     // the edge); `inline_start` always hides its duplicate.
-    if (this.isEdgeOnBottomFreezeLine(originalToRow) &&
-        (overlayName === 'inline_start' || (wtTable.isMaster && seamAllFrozenCols))) {
+    const hidesBottomCopy = overlayName === 'inline_start' || wtTable.isMaster;
+
+    if (hidesBottomCopy && (this.wot.getSetting('fixedRowsBottom') as number) > 0 &&
+        this.isEdgeOnBottomFreezeLine(getBlockEnd()[0]) && (overlayName === 'inline_start' || isSeamAllFrozenCols())) {
       this.bottomStyle!.display = 'none';
     }
 
@@ -2692,10 +2777,13 @@ class Border {
       const cornerHalfWidth = Math.ceil(parseInt(String(this.cornerDefaultStyle.width), 10) / 2);
       const cornerHalfHeight = Math.ceil(parseInt(String(this.cornerDefaultStyle.height), 10) / 2);
       const fillHandleAnchor = this.getFillHandleAnchor(toTDEl, toOffset, trimToWindow);
+      // A selected merged cell arrives as its first cell, while the handle sits on the block's corner: the
+      // freeze-line and last-track tests below read the block's last rendered row and column.
+      const [cornerRow, cornerColumn] = this.getRenderedBlockEndCorner(!isMultiple, toRow, toColumn);
 
-      const inlineEndShift = this.getCornerScrollbarShift(toColumn, 'vertical', toTDEl, isRtl);
+      const inlineEndShift = this.getCornerScrollbarShift(cornerColumn, 'vertical', toTDEl, isRtl);
       const liftsAtInlineEnd = inlineEndShift !== null || this.isCornerLiftedAtInlineEnd(
-        toColumn, fillHandleAnchor.left, toTDEl, trimmingContainer, isRtl
+        cornerColumn, fillHandleAnchor.left, toTDEl, trimmingContainer, isRtl
       );
 
       if (liftsAtInlineEnd) {
@@ -2714,9 +2802,9 @@ class Border {
         removeClass(this.corner!, 'wtCornerInlineEndEdge');
       }
 
-      const blockEndShift = this.getCornerScrollbarShift(toRow, 'horizontal', toTDEl, isRtl);
+      const blockEndShift = this.getCornerScrollbarShift(cornerRow, 'horizontal', toTDEl, isRtl);
       const liftsAtBlockEnd = blockEndShift !== null || this.isCornerLiftedAtBlockEnd(
-        toRow, fillHandleAnchor.top, toTDEl, trimmingContainer
+        cornerRow, fillHandleAnchor.top, toTDEl, trimmingContainer
       );
 
       if (liftsAtBlockEnd) {
@@ -2755,6 +2843,7 @@ class Border {
         rendersFillCorner,
         tableSize,
         handlesOwnership,
+        !isMultiple,
       );
     }
 
