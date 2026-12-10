@@ -1075,6 +1075,10 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   `intl-time`, `intl-datetime`): these write one text node that their next paint replaces. Checkbox,
   dropdown arrow, chips, `html`, `handsontable` and custom renderers build their own DOM, so they get the
   background, the marker and the description only. **Never `password`**: its old value must not show.
+- **An old value that formats the same as the new one is not shown** (`formatDistinctPrevious()`): `1.001` and
+  `1.004` under a `0.00` format read "1.00 ~~1.00~~" and "1.00 changed from 1.00". The cell keeps its highlight and
+  "unsaved change". The impact path keeps its own rule on purpose: a difference the format rounds to zero shows the
+  old value crossed out, as the guide says (`impactDecoration.unit.js`).
 - **The old value is on the name channel, not the description.** The description holds the constant
   "unsaved change" (rank `PENDING_CHANGE`). "changed from <old>" differs per cell, and the description
   channel keeps one element per distinct text for the grid's life, so it is visually hidden text in the

@@ -194,6 +194,28 @@ describe('PendingChanges decoration in the render path', () => {
     expect(td.textContent).toBe('Ann');
   });
 
+  it('shows no old value when it formats the same as the new one', async() => {
+    createGrid({ pendingChanges: { showPrevious: true } });
+
+    // `$165.004` and `$165.00` both read `$165.00` in the column's currency format.
+    hot.setDataAtCell(0, 1, 165.004);
+    await nextTask();
+
+    const td = hot.getCell(0, 1);
+
+    expect(hot.getPlugin('pendingChanges').isCellChanged(0, 1)).toBe(true);
+    expect(td.classList.contains('htPendingCell')).toBe(true);
+    expect(td.querySelector('del, .htPendingPreviousMessage')).toBeNull();
+    expect(td.textContent).toBe('$165.00');
+    expect(descriptionOf(0, 1)).toEqual(['unsaved change']);
+
+    // A value the format tells apart shows the old one again.
+    hot.setDataAtCell(0, 1, 166);
+    await nextTask();
+
+    expect(hot.getCell(0, 1).querySelector('del').textContent).toBe('$165.00');
+  });
+
   it('formats the old value through the column valueFormatter', () => {
     createGrid({
       pendingChanges: { showPrevious: true },

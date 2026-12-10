@@ -415,6 +415,26 @@ function isCommitStep(step: unknown): boolean {
 }
 
 /**
+ * Formats an old value for the crossed-out text of a cell, or returns `null` when it formats the same as the
+ * value the cell shows (`1.001` and `1.004` under a `0.00` format). The old value would then repeat the new one,
+ * struck through, and a screen reader would read "1.00 changed from 1.00"; the cell keeps its highlight and its
+ * description.
+ *
+ * @param {*} previous The old value.
+ * @param {*} shown The value the renderer drew.
+ * @param {object} cellProperties The cell meta object.
+ * @param {Function} renderer The cell's text-like renderer.
+ * @returns {string|null}
+ */
+function formatDistinctPrevious(
+  previous: unknown, shown: unknown, cellProperties: CellProperties, renderer: RendererWithValueFormatter,
+): string | null {
+  const previousText = stringify(formatCellValue(previous, cellProperties, renderer));
+
+  return previousText === stringify(formatCellValue(shown, cellProperties, renderer)) ? null : previousText;
+}
+
+/**
  * The description phrase of a cell of an inserted or marked row or column, by what the cell belongs to.
  */
 const STRUCTURE_PHRASES: Readonly<Record<StructureKind, string>> = {
@@ -3486,17 +3506,18 @@ export class PendingChanges extends BasePlugin {
    *
    * @param {number} row Visual row index.
    * @param {number} column Visual column index.
+   * @param {*} value The value the renderer drew.
    * @param {object} cellProperties The cell meta object.
    * @returns {string|null}
    */
-  #formatPrevious(row: number, column: number, cellProperties: CellProperties): string | null {
+  #formatPrevious(row: number, column: number, value: unknown, cellProperties: CellProperties): string | null {
     const renderer = this.#getTextLikeRenderer(cellProperties);
 
     if (renderer === null) {
       return null;
     }
 
-    return stringify(formatCellValue(this.getCommittedDataAtCell(row, column), cellProperties, renderer));
+    return formatDistinctPrevious(this.getCommittedDataAtCell(row, column), value, cellProperties, renderer);
   }
 
   /**
@@ -5053,7 +5074,7 @@ export class PendingChanges extends BasePlugin {
       return;
     }
 
-    const previousText = this.#showPrevious ? this.#formatPrevious(row, column, cellProperties) : null;
+    const previousText = this.#showPrevious ? this.#formatPrevious(row, column, value, cellProperties) : null;
 
     decoratePendingCell(TD, {
       description: this.hot.getTranslatedPhrase(PENDING_CHANGES_CELL_UNSAVED) ?? '',

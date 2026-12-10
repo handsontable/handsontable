@@ -252,7 +252,7 @@ Every row and column index in the change set is a physical index, and it names t
 
 ## Show the previous value
 
-With `showPrevious: true`, a changed cell shows its saved value, crossed out, before the new value. When the cell is too narrow, the saved value is shortened first, and the new value stays whole.
+With `showPrevious: true`, a changed cell shows its saved value, crossed out, before the new value. When the cell is too narrow, the saved value is shortened first, and the new value stays whole. When the saved value reads the same as the new one in the cell's format (`1.001` and `1.004` with two decimal places), the cell shows the highlight only.
 
 The saved value is shown in cells of the `text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`, and `intl-datetime` types. Other cells, such as checkbox, dropdown, password, and cells with a custom renderer, get the highlight only.
 
