@@ -79,7 +79,7 @@ import { RowSizeSettings, type RowSizeOption } from './core/rowSizeSettings';
 import { isAutoRowSizeOn, isExactRowHeight, resolveRowHeightSetting } from './core/rowHeightSetting';
 import { isColumnLayoutKept, isSameColumnLayout, type ColumnLayout } from './core/columnLayout';
 import type { HookCallback } from './core/hooks/bucket';
-import type { GridSettings } from './core/settings';
+import type { GridSettings, ValidationMessage, ValidationMessageObject } from './core/settings';
 import {
   FocusGridManager,
   createFocusScopeManager,
@@ -3855,8 +3855,7 @@ export default function Core(
       }
     }
 
-    persistValidationResult(answerMeta, valid, structureVersion, valid ? undefined :
-      (cellMeta as { invalidReason?: string }).invalidReason);
+    persistValidationResult(answerMeta, valid, structureVersion, valid ? undefined : readInvalidReason(cellMeta));
   }
 
   /**
@@ -4540,7 +4539,7 @@ export default function Core(
     cellProperties: Record<string, unknown> & { row?: number, col?: number, visualRow?: number, visualCol?: number },
     valid: boolean,
     structureVersion: number,
-    reason?: string,
+    reason?: ValidationMessageObject,
   ) {
     if (metaManager.getStructureVersion() !== structureVersion) {
       return;
@@ -4582,43 +4581,93 @@ export default function Core(
   }
 
   /**
+   * Reads a validation message: a non-empty string, or an object with a non-empty `description` and an optional
+   * `title`. Anything else (an empty string, an object with an empty or missing `description`) is no message.
+   *
+   * @private
+   * @param {unknown} message The message to read.
+   * @returns {{ description: string, title?: string }|undefined}
+   */
+  function readValidationMessage(message: unknown): ValidationMessageObject | undefined {
+    if (typeof message === 'string') {
+      return message === '' ? undefined : { description: message };
+    }
+
+    if (message === null || typeof message !== 'object') {
+      return undefined;
+    }
+
+    const { description, title } = message as { description?: unknown, title?: unknown };
+
+    if (typeof description !== 'string' || description === '') {
+      return undefined;
+    }
+
+    return typeof title === 'string' && title !== '' ? { description, title } : { description };
+  }
+
+  /**
    * Returns the message that tells why a cell's value is invalid: the one the validator passed to its callback, or
-   * else the `validationMessage` option of the cell (a string, or a function of the value and the cell meta).
+   * else the `validationMessage` option of the cell (a string, an object, or a function of the value and the cell
+   * meta that returns one of them).
    *
    * @private
    * @param {unknown} validatorMessage The second argument the validator passed to its callback.
    * @param {unknown} value The validated value.
    * @param {object} cellProperties The cell meta the validator was handed.
-   * @returns {string|undefined}
+   * @returns {{ description: string, title?: string }|undefined}
    */
   function resolveInvalidReason(
     validatorMessage: unknown,
     value: unknown,
     cellProperties: Record<string, unknown>,
-  ): string | undefined {
-    if (typeof validatorMessage === 'string' && validatorMessage !== '') {
-      return validatorMessage;
+  ): ValidationMessageObject | undefined {
+    const fromValidator = readValidationMessage(validatorMessage);
+
+    if (fromValidator !== undefined) {
+      return fromValidator;
     }
 
     const option = cellProperties.validationMessage;
-    const message = isFunction(option) ?
-      (option as (value: unknown, cellProperties: unknown) => unknown)(value, cellProperties) : option;
 
-    return typeof message === 'string' && message !== '' ? message : undefined;
+    return readValidationMessage(isFunction(option) ?
+      (option as (value: unknown, cellProperties: unknown) => unknown)(value, cellProperties) : option);
   }
 
   /**
-   * Writes the reason of an invalid value on a cell meta (`invalidReason`), or removes it when there is none.
+   * Reads the reason of an invalid value stored on a cell meta (`invalidReason` and `invalidReasonTitle`).
    *
    * @private
    * @param {object} cellMeta The cell meta.
-   * @param {string|undefined} reason The reason, or `undefined` for a valid value.
+   * @returns {{ description: string, title?: string }|undefined}
    */
-  function writeInvalidReason(cellMeta: object, reason: string | undefined) {
+  function readInvalidReason(cellMeta: object): ValidationMessageObject | undefined {
+    const { invalidReason, invalidReasonTitle } = cellMeta as { invalidReason?: unknown, invalidReasonTitle?: unknown };
+
+    return readValidationMessage({ description: invalidReason, title: invalidReasonTitle });
+  }
+
+  /**
+   * Writes the reason of an invalid value on a cell meta (`invalidReason`, and `invalidReasonTitle` when the reason
+   * has a title), or removes both when there is none. A reason without a title removes `invalidReasonTitle`.
+   *
+   * @private
+   * @param {object} cellMeta The cell meta.
+   * @param {{ description: string, title?: string }|undefined} reason The reason, or `undefined` for a valid value.
+   */
+  function writeInvalidReason(cellMeta: object, reason: ValidationMessageObject | undefined) {
+    const meta = cellMeta as { invalidReason?: string, invalidReasonTitle?: string };
+
     if (reason === undefined) {
-      delete (cellMeta as { invalidReason?: string }).invalidReason;
+      delete meta.invalidReason;
     } else {
-      (cellMeta as { invalidReason?: string }).invalidReason = reason;
+      meta.invalidReason = reason.description;
+    }
+
+    if (reason?.title === undefined) {
+      delete meta.invalidReasonTitle;
+    } else {
+      meta.invalidReasonTitle = reason.title;
     }
   }
 
@@ -4792,7 +4841,7 @@ export default function Core(
         validatorAnswerDepth += 1;
 
         try {
-          hold.resume(() => validator.call(cellProperties, value, (valid: boolean, message?: string) => {
+          hold.resume(() => validator.call(cellProperties, value, (valid: boolean, message?: ValidationMessage) => {
             if (!instance) {
               countAnswer();
               hold.release();
@@ -10564,7 +10613,7 @@ export default function Core(
             const storedCellMeta = instance.getCellMeta(row, column, { skipMetaExtension: true });
 
             storedCellMeta.valid = false;
-            writeInvalidReason(storedCellMeta, (cellMeta as { invalidReason?: string }).invalidReason);
+            writeInvalidReason(storedCellMeta, readInvalidReason(cellMeta));
             markCellMetaChanged(storedCellMeta);
           }
           waitingForValidator.removeValidatorFormQueue();

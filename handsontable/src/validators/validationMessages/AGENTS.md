@@ -23,15 +23,25 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
 
 ## What it owns and what it does not
 
-- **Core owns the message.** A validator may answer `callback(false, 'Enter a number from 1 to 100')`. The answer in
-  `core.ts` (`validateCell`) resolves the message after `afterValidate`: the callback's text, or else the cascading
-  `validationMessage` option (a string, or `(value, cellProperties) => string`). It writes it on the cell meta as
-  `invalidReason` next to `valid`, and removes it on every path that makes the cell valid (a valid answer, an
-  `afterValidate` that flips to valid, the `allowInvalid: false` cancel, a cell with no validator, a row never
-  created). The option is not named `invalidReason` on purpose: a cell-level `validationMessage` option would be
-  overwritten and deleted by the answer. `postAfterValidate` (an internal hook) gets the message as its 6th argument.
+- **Core owns the message.** A validator may answer `callback(false, 'Enter a number from 1 to 100')`, or with the
+  object form `callback(false, { title: 'Quantity', description: 'Qty must be 1 to 100' })`. The answer in
+  `core.ts` (`validateCell`) resolves the message after `afterValidate`: the callback's message, or else the
+  cascading `validationMessage` option (a string, an object, or a function of the value and the cell meta that
+  returns either; types `ValidationMessage` and `ValidationMessageObject` in `core/settings.ts`).
+  `readValidationMessage()` reads every form into `{ description, title? }`: an empty string, or an object with an
+  empty or missing `description`, is no message, and an empty `title` is no title. `writeInvalidReason()` writes the
+  description on the cell meta as `invalidReason` (always a string) next to `valid`, and the title as
+  `invalidReasonTitle` only when there is one; a message without a title removes `invalidReasonTitle`. Both are
+  removed on every path that makes the cell valid (a valid answer, an `afterValidate` that flips to valid, the
+  `allowInvalid: false` cancel, a cell with no validator, a row never created). Every path that persists or copies
+  the reason (`persistValidationResult()`, `restoreValidity()`, the `validateCells` write-through) reads it back
+  with `readInvalidReason()` and writes it with `writeInvalidReason()`, so the two properties never part. The
+  option is not named `invalidReason` on purpose: a cell-level `validationMessage` option would be overwritten and
+  deleted by the answer. `postAfterValidate` (an internal hook) gets the message as its 6th argument, as the
+  `{ description, title? }` object (the hook system passes six arguments at most, so the title cannot be a 7th).
 - **The popup owns only the UI**: one popup in `hot.rootPortalElement` (`.htValidationMessage` with a
-  `.htValidationMessage__title` child that reads "Error", `ValidationMessages:title`, and a
+  `.htValidationMessage__title` child that reads the message's `invalidReasonTitle` (`getTitle()`), or "Error"
+  (`ValidationMessages:title`) when it has none, and a
   `.htValidationMessage__message` child under it), `role="tooltip"`, id `<guid>-validation-message`, and the `aria-errormessage`
   link from the anchored cell to it. Core's `aria-invalid` on the cell stays as it is.
 - **One message slot per cell.** A cell whose value in the Formulas engine is an error (an object with `type`, the
@@ -96,8 +106,9 @@ the Formula Builder error popup (hyperformula-ui's `ErrorPopup`, `.hfe-error`), 
   (`prepareCellAriaAttributes` in `3rdparty/walkontable/src/render/cells.ts`). So the anchored cell is kept as visual
   coordinates, never as an element: `hot.getCell(row, col, true)` finds it again on every placement, and the
   `afterRender` refresh writes `aria-errormessage` again after a repaint.
-- The rejected-edit state cannot come from the cell meta: the `allowInvalid: false` cancel sets `valid = true` before
-  `postAfterValidate` runs, so the popup keeps the message itself.
+- The rejected-edit state cannot come from the cell meta: the `allowInvalid: false` cancel sets `valid = true` and
+  removes `invalidReason` and `invalidReasonTitle` before `postAfterValidate` runs, so the popup keeps the message
+  and its title itself.
 - **Comments hid its box when the pointer moved onto this popup** (its document `mouseover` arms the hide for any
   target that is not a commented cell). The popup carries `HOVER_BRIDGE_ATTRIBUTE` (`utils/ui/popup/marker.ts`), and
   Comments' `#onMouseOver` keeps its box for a target inside such an element. The popup's own `mousedown` stops the

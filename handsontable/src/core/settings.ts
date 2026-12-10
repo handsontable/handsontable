@@ -146,6 +146,21 @@ export type TextExtractorContext =
   | (string & {});
 
 /**
+ * A message that tells why a cell's value is invalid, in its object form. The `description` is the message itself.
+ * The optional `title` replaces the translated "Error" title of the validation popup.
+ */
+export interface ValidationMessageObject {
+  title?: string;
+  description: string;
+}
+
+/**
+ * A message that tells why a cell's value is invalid: a string, or an object with a `description` and an
+ * optional `title`.
+ */
+export type ValidationMessage = string | ValidationMessageObject;
+
+/**
  * Grid settings interface representing all possible Handsontable configuration options.
  * Derived from the metaSchema factory in dataMap/metaManager/metaSchema.ts.
  */
@@ -268,8 +283,8 @@ export interface GridSettings {
   undo?: boolean | UndoRedoSettings;
   // Handsontable calls a function validator with the cell properties object as `this`.
   validator?: string | RegExp |
-    ((this: CellProperties, value: unknown, callback: (valid: boolean, message?: string) => void) => void);
-  validationMessage?: string | ((value: unknown, cellProperties: CellProperties) => string);
+    ((this: CellProperties, value: unknown, callback: (valid: boolean, message?: ValidationMessage) => void) => void);
+  validationMessage?: ValidationMessage | ((value: unknown, cellProperties: CellProperties) => ValidationMessage);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   valueParser?(value: any, cellProperties: CellProperties): CellValue;
   wordWrap?: boolean;

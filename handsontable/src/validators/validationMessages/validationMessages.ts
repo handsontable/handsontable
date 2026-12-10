@@ -16,7 +16,7 @@ import {
 } from '../../utils/ui/popup/placement/errorPopup';
 import type { ErrorPopupPosition } from '../../utils/ui/popup/placement/errorPopup';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
-import type { CellProperties } from '../../settings';
+import type { CellProperties, ValidationMessageObject } from '../../settings';
 import type { CellCoords } from '../../3rdparty/walkontable/src';
 
 /**
@@ -43,6 +43,13 @@ interface CellPoint {
  */
 interface CellMessage extends CellPoint {
   message: string;
+}
+
+/**
+ * A rejected edit's cell, its message, and the title of the message, when it has one.
+ */
+interface RejectedCellMessage extends CellMessage {
+  title?: string;
 }
 
 /**
@@ -123,7 +130,7 @@ export class ValidationMessages {
   /**
    * The cell whose edited value an `allowInvalid: false` validator rejected, while its editor stays open.
    */
-  #rejected: CellMessage | null = null;
+  #rejected: RejectedCellMessage | null = null;
   /**
    * The scroll listeners, which place the popup again once per animation frame.
    */
@@ -247,6 +254,28 @@ export class ValidationMessages {
     }
 
     return this.#messageOf(row, column, this.hot.getCellMeta(row, column));
+  }
+
+  /**
+   * Returns the title the message of a cell carries (`invalidReasonTitle`), or `null` when it has none, and the
+   * popup shows the translated "Error" title.
+   *
+   * @param {number} row The visual row index.
+   * @param {number} column The visual column index.
+   * @returns {string|null}
+   */
+  getTitle(row: number, column: number): string | null {
+    if (this.#rejected && this.#rejected.row === row && this.#rejected.col === column) {
+      return this.#rejected.title ?? null;
+    }
+
+    if (row < 0 || column < 0 || this.getMessage(row, column) === null) {
+      return null;
+    }
+
+    const title = this.hot.getCellMeta(row, column).invalidReasonTitle;
+
+    return typeof title === 'string' && title !== '' ? title : null;
   }
 
   /**
@@ -671,7 +700,7 @@ export class ValidationMessages {
       this.#activeCell = { row: cell.row, col: cell.col };
     }
 
-    const title = this.hot.getTranslatedPhrase(VALIDATION_MESSAGES_TITLE) ?? '';
+    const title = this.getTitle(cell.row, cell.col) ?? this.hot.getTranslatedPhrase(VALIDATION_MESSAGES_TITLE) ?? '';
 
     if (this.#popupTitle!.textContent !== title) {
       this.#popupTitle!.textContent = title;
@@ -971,10 +1000,12 @@ export class ValidationMessages {
    * @param {number} row The visual row index.
    * @param {string|number} prop The column property.
    * @param {string} source The source of the validation.
-   * @param {string} [reason] The message of an invalid value.
+   * @param {{ description: string, title?: string }} [reason] The message of an invalid value, and its title
+   * when it has one.
    */
   #onPostAfterValidate = (
-    valid: boolean, value: unknown, row: number, prop: string | number, source: string, reason?: string,
+    valid: boolean, value: unknown, row: number, prop: string | number, source: string,
+    reason?: ValidationMessageObject,
   ): void => {
     const col = typeof prop === 'number' ? prop : this.hot.propToCol(prop);
     const editor = this.hot.getActiveEditor();
@@ -985,7 +1016,7 @@ export class ValidationMessages {
         this.#rejected = null;
       }
     } else if (this.hot.getCellMeta(row, col).allowInvalid === false && !this.#isFormulaError(row, col)) {
-      this.#rejected = { row, col, message: reason };
+      this.#rejected = { row, col, message: reason.description, title: reason.title };
       editor._addFinishListener(this.#onEditorFinish);
     }
 

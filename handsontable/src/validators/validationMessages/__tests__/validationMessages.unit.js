@@ -37,6 +37,18 @@ function silentValidator(value, callback) {
 }
 
 /**
+ * Accepts a number from 1 to 100 and gives a message with a title otherwise.
+ *
+ * @param {*} value The validated value.
+ * @param {Function} callback The validator callback.
+ */
+function titledQtyValidator(value, callback) {
+  const number = Number(value);
+
+  callback(number >= 1 && number <= 100, { title: 'Quantity', description: 'Qty must be 1 to 100' });
+}
+
+/**
  * Returns the popup element.
  *
  * @returns {HTMLElement|null}
@@ -153,6 +165,151 @@ describe('ValidationMessages', () => {
 
       expect(hot.getCellMeta(0, 0).valid).toBe(true);
       expect(hot.getCellMeta(0, 0).invalidReason).toBeUndefined();
+    });
+
+    it('stores the description and the title of an object the validator passes to its callback', async() => {
+      build({ columns: [{ validator: titledQtyValidator }, {}] });
+
+      hot.setDataAtCell(0, 0, 500);
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).valid).toBe(false);
+      expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
+      expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
+    });
+
+    it('takes the description and the title from an object validationMessage option', async() => {
+      build({
+        columns: [{
+          validator: silentValidator,
+          validationMessage: { title: 'Quantity', description: 'Enter a quantity' },
+        }, {}],
+      });
+
+      hot.setDataAtCell(0, 0, 500);
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).invalidReason).toBe('Enter a quantity');
+      expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
+    });
+
+    it('takes the description and the title from an object a validationMessage function returns', async() => {
+      const option = jest.fn(value => ({ title: `Column ${value}`, description: `${value} is not allowed` }));
+
+      build({ columns: [{ validator: silentValidator, validationMessage: option }, {}] });
+
+      hot.setDataAtCell(1, 0, 500);
+      await flush();
+
+      expect(hot.getCellMeta(1, 0).invalidReason).toBe('500 is not allowed');
+      expect(hot.getCellMeta(1, 0).invalidReasonTitle).toBe('Column 500');
+    });
+
+    it('stores no title for an object without one, or with an empty one', async() => {
+      build({
+        columns: [
+          { validator: silentValidator, validationMessage: { description: 'Enter a quantity' } },
+          { validator: silentValidator, validationMessage: { title: '', description: 'Enter a price' } },
+        ],
+      });
+
+      hot.setDataAtCell(0, 0, 500);
+      hot.setDataAtCell(0, 1, 500);
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).invalidReason).toBe('Enter a quantity');
+      expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+      expect(hot.getCellMeta(0, 1).invalidReason).toBe('Enter a price');
+      expect(hot.getCellMeta(0, 1)).not.toHaveProperty('invalidReasonTitle');
+    });
+
+    it('counts an object with an empty or missing description as no message', async() => {
+      const validator = (value, callback) => callback(false, { title: 'Quantity', description: '' });
+
+      build({
+        columns: [
+          { validator },
+          { validator: silentValidator, validationMessage: { title: 'Price' } },
+        ],
+      });
+
+      hot.setDataAtCell(0, 0, 500);
+      hot.setDataAtCell(0, 1, 500);
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).valid).toBe(false);
+      expect(hot.getCellMeta(0, 0).invalidReason).toBeUndefined();
+      expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+      expect(hot.getCellMeta(0, 1).invalidReason).toBeUndefined();
+      expect(hot.getCellMeta(0, 1)).not.toHaveProperty('invalidReasonTitle');
+    });
+
+    it('falls back to the option when the callback object has no description', async() => {
+      const validator = (value, callback) => callback(false, { title: 'Quantity' });
+
+      build({ columns: [{ validator, validationMessage: 'Enter a quantity' }, {}] });
+
+      hot.setDataAtCell(0, 0, 500);
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).invalidReason).toBe('Enter a quantity');
+      expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+    });
+
+    it('removes the title when the cell becomes valid', async() => {
+      build({ columns: [{ validator: titledQtyValidator }, {}] });
+
+      hot.setDataAtCell(0, 0, 500);
+      await flush();
+      hot.setDataAtCell(0, 0, 50);
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).valid).toBe(true);
+      expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReason');
+      expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+    });
+
+    it('removes the title when the next message has none', async() => {
+      let message = { title: 'Quantity', description: 'Qty must be 1 to 100' };
+      const validator = (value, callback) => callback(false, message);
+
+      build({ columns: [{ validator }, {}] });
+
+      hot.setDataAtCell(0, 0, 500);
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
+
+      message = 'Too many';
+      hot.setDataAtCell(0, 0, 600);
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).invalidReason).toBe('Too many');
+      expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+    });
+
+    it('stores no title for a string message', async() => {
+      build({ columns: [{ validator: qtyValidator, validationMessage: () => 'Enter a quantity' }, {}] });
+
+      hot.setDataAtCell(0, 0, 500);
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
+      expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+    });
+
+    it('keeps the title on the stored meta after a bulk validation', async() => {
+      build({
+        data: [[500, 'a'], [20, 'b']],
+        columns: [{ validator: titledQtyValidator }, {}],
+      });
+
+      hot.validateCells();
+      await flush();
+
+      expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
+      expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
+      expect(hot.getCellMeta(1, 0)).not.toHaveProperty('invalidReasonTitle');
     });
 
     it('keeps a one-argument validator working, with no message', async() => {
@@ -566,6 +723,70 @@ describe('ValidationMessages', () => {
         expect(message.textContent).toBe('Qty must be 1 to 100');
         expect(getPopup().textContent).toBe('ErrorQty must be 1 to 100');
         expect(hot.getCell(0, 0).getAttribute('aria-errormessage')).toBe(getPopup().id);
+      });
+    });
+
+    describe('the title', () => {
+      it('shows the title of the message in place of the translated phrase', async() => {
+        await buildInvalid({ columns: [{ validator: titledQtyValidator }, {}] });
+
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        const [title, message] = getPopup().children;
+
+        expect(title.textContent).toBe('Quantity');
+        expect(message.textContent).toBe('Qty must be 1 to 100');
+      });
+
+      it('falls back to the translated phrase when the message has no title', async() => {
+        await buildInvalid({
+          columns: [{ validator: silentValidator, validationMessage: { description: 'Enter a quantity' } }, {}],
+        });
+
+        fire(hot.getCell(0, 0), 'mouseover');
+
+        const [title, message] = getPopup().children;
+
+        expect(title.textContent).toBe(hot.getTranslatedPhrase('ValidationMessages:title'));
+        expect(message.textContent).toBe('Enter a quantity');
+      });
+
+      it('goes back to the translated phrase when the popup moves to a cell without a title', async() => {
+        await buildInvalid({
+          columns: [
+            { validator: titledQtyValidator },
+            { validator: silentValidator, validationMessage: 'Enter a price' },
+          ],
+          data: [[500, 500], [20, 'b'], [20, 'c']],
+        });
+
+        fire(hot.getCell(0, 0), 'focusin');
+
+        expect(getPopup().children[0].textContent).toBe('Quantity');
+
+        fire(hot.getCell(0, 1), 'focusin', hot.getCell(0, 0));
+
+        expect(getPopup().children[0].textContent).toBe('Error');
+        expect(getMessageElement().textContent).toBe('Enter a price');
+      });
+
+      it('shows the title of a rejected edit under allowInvalid: false', async() => {
+        build({ columns: [{ validator: titledQtyValidator, allowInvalid: false }, {}] });
+        setCellRect(0, 0, { top: 100, left: 100, width: 50, height: 23 });
+        hot.selectCell(0, 0);
+
+        const editor = hot.getActiveEditor();
+
+        editor.beginEditing();
+        editor.setValue('500');
+        editor.finishEditing();
+        await flush();
+
+        expect(editor.isOpened()).toBe(true);
+        expect(getPopup().hidden).toBe(false);
+        expect(getPopup().children[0].textContent).toBe('Quantity');
+        expect(getMessageElement().textContent).toBe('Qty must be 1 to 100');
+        expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
       });
     });
 
