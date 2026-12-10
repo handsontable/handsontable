@@ -84,6 +84,8 @@
       - gridcell "F9"
   - textbox "B, row 2"
 # portal
+- LabelText
+  - text: "Comment for B, row 2"
 - textbox "Comment for B, row 2": "A comment that has to stay visible while it is resized."
 - status
 - status
