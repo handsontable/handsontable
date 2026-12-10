@@ -216,6 +216,24 @@ export class ValidationMessagesPage {
   }
 
   /**
+   * Whether the element a cell's `aria-errormessage` names is hidden from assistive technology (`hidden`, or no box
+   * because of `display: none`), or `null` when the id names nothing in the cell's tree.
+   */
+  async isErrorMessageElementHidden(cell: Locator): Promise<boolean | null> {
+    return cell.evaluate((td) => {
+      const id = td.getAttribute('aria-errormessage');
+      const root = td.getRootNode() as Document | ShadowRoot;
+      const element = id ? root.getElementById(id) : null;
+
+      if (!element) {
+        return null;
+      }
+
+      return (element as HTMLElement).hidden || getComputedStyle(element).display === 'none';
+    });
+  }
+
+  /**
    * The texts of the elements a cell's `aria-describedby` names, looked up in the tree the cell is in; a token
    * that does not resolve there reads `null`.
    */

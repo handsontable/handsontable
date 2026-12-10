@@ -166,6 +166,7 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
       expect(await grid.errorMessageTextOf(grid.cell(0, COLUMN.qty))).toContain(QTY_MESSAGE);
       expect((await grid.describedByTextsOf(grid.cell(0, COLUMN.qty))).at(-1)).toContain(QTY_MESSAGE);
+      expect(await grid.isErrorMessageElementHidden(grid.cell(0, COLUMN.qty))).toBe(false);
       await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
 
       await page.keyboard.press('ArrowDown');
@@ -343,6 +344,7 @@ test.describe('Validation message popup, grid in a shadow root', { tag: THEMES_T
 
     expect(described).not.toContain(null);
     expect(described.at(-1)).toContain(QTY_MESSAGE);
+    expect(await grid.isErrorMessageElementHidden(grid.cell(0, COLUMN.qty))).toBe(false);
     await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
 
     await page.keyboard.press('ArrowDown');

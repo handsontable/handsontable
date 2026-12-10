@@ -33,6 +33,7 @@ export const HOVER_DELAY = 250;
 const POPUP_CLASS_NAME = 'htValidationMessage';
 const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';
 const POPUP_MESSAGE_CLASS_NAME = 'htValidationMessage__message';
+const DESCRIPTION_CLASS_NAME = 'htValidationMessageText';
 const ERROR_MESSAGE_ATTRIBUTE = 'aria-errormessage';
 const DESCRIBED_BY_ATTRIBUTE = 'aria-describedby';
 
@@ -68,7 +69,7 @@ function isIndexInView(
 }
 
 /**
- * Removes a cell's link to the hidden copy of the popup's text: `aria-errormessage` when it names the copy, and the
+ * Removes a cell's link to the copy of the popup's text: `aria-errormessage` when it names the copy, and the
  * copy's id from `aria-describedby`, keeping every other token.
  *
  * @param {HTMLTableCellElement} TD The cell element.
@@ -106,7 +107,7 @@ function unlinkCell(TD: HTMLTableCellElement, id: string): void {
  * open editor keeps its own Escape. On a scroll it follows the shared rule of `utils/ui/popup/follower.ts`.
  *
  * The focus never moves into the popup. While the popup is shown, the cell points through `aria-errormessage` and
- * `aria-describedby` (the cell already carries `aria-invalid`) at a hidden copy of its text inside the grid's root
+ * `aria-describedby` (the cell already carries `aria-invalid`) at a visually hidden copy of its text inside the grid's root
  * element, and the popup makes no announcement. The copy lives in the root, not in the portal, because an id has to
  * resolve in the tree the cell is in (a grid inside a shadow root).
  */
@@ -541,7 +542,7 @@ export class ValidationMessages {
   }
 
   /**
-   * Adds or removes the link from the shown cell to the hidden copy of the popup's text: `aria-errormessage`, and
+   * Adds or removes the link from the shown cell to the copy of the popup's text: `aria-errormessage`, and
    * the copy's id at the end of the cell's `aria-describedby`, after the column header and the cell description.
    * Only some screen readers read `aria-errormessage`, and an error message must also reach a reader through a
    * technique that announces it, so the description carries it too. The link goes on the cell element drawn on
@@ -562,6 +563,10 @@ export class ValidationMessages {
     }
 
     if (!TD) {
+      if (this.#description) {
+        this.#description.hidden = true;
+      }
+
       return;
     }
 
@@ -578,7 +583,7 @@ export class ValidationMessages {
   }
 
   /**
-   * Returns the id of the hidden copy of the popup's text.
+   * Returns the id of the copy of the popup's text.
    *
    * @returns {string}
    */
@@ -587,8 +592,10 @@ export class ValidationMessages {
   }
 
   /**
-   * Writes the popup's text into its hidden copy in the grid's root element, making the copy the first time and
-   * again when something took it out of the root, and returns its id.
+   * Writes the popup's text into its copy in the grid's root element, making the copy the first time and again when
+   * something took it out of the root, and returns its id. While a cell points at it, the copy is visually hidden
+   * but stays in the accessibility tree, because `aria-errormessage` must not name a hidden element (axe
+   * `aria-valid-attr-value`). With no cell linked it carries `hidden`, so a reader's browse mode does not read it.
    *
    * @returns {string}
    */
@@ -599,9 +606,11 @@ export class ValidationMessages {
     if (this.#description === null || this.#description.parentNode !== rootElement) {
       this.#description = rootDocument.createElement('span');
       this.#description.id = id;
-      this.#description.hidden = true;
+      this.#description.className = DESCRIPTION_CLASS_NAME;
       rootElement.appendChild(this.#description);
     }
+
+    this.#description.hidden = false;
 
     const text = `${this.#popupTitle!.textContent ?? ''} ${this.#popupMessage!.textContent ?? ''}`.trim();
 

@@ -4,6 +4,7 @@
  * on their own class. The look follows the formula error popup: a title over the message, on the
  * menu surface. It uses existing tokens only.
  */
+@use "../../utils/mixins";
 
 @mixin output {
   .htValidationMessage {
@@ -42,6 +43,14 @@
   .htValidationMessage__title {
     font-weight: 600;
     color: var(--ht-foreground-color, #222);
+  }
+
+  .htValidationMessageText {
+    @include mixins.visually-hidden;
+
+    &[hidden] {
+      display: none;
+    }
   }
 
   .htValidationMessage__message {
