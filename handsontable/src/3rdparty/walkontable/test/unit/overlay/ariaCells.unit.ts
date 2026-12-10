@@ -119,12 +119,21 @@ describe('the rules of the grid\'s single accessibility tree', () => {
   });
 
   it.each([
-    ['row headers', { rowHeadersCount: 1 }, 'start'],
-    ['frozen start columns and no row headers', { rowHeadersCount: 0, fixedColumnsStart: 1 }, 'start'],
+    ['row headers', { rowHeadersCount: 1 }, 'main'],
+    ['row headers and frozen start and end columns', { fixedColumnsStart: 2, fixedColumnsEnd: 1 }, 'main'],
+    ['frozen start columns and no row headers', { rowHeadersCount: 0, fixedColumnsStart: 1 }, 'main'],
     ['neither', { rowHeadersCount: 0 }, 'main'],
     ['frozen end columns beside other columns', { rowHeadersCount: 0, fixedColumnsEnd: 2 }, 'main'],
+    ['every column frozen at the start, with row headers', { fixedColumnsStart: 5 }, 'start'],
+    [
+      'every column frozen at the start or the end',
+      { rowHeadersCount: 0, fixedColumnsStart: 3, fixedColumnsEnd: 2 },
+      'start',
+    ],
+    ['no columns, with row headers', { totalColumns: 0 }, 'start'],
     ['every column frozen at the end', { rowHeadersCount: 0, fixedColumnsEnd: 5 }, 'end'],
-  ])('leads each row with the %s', (_, overrides, segment) => {
+    ['frozen counts larger than the grid', { fixedColumnsStart: 9, fixedColumnsEnd: 9 }, 'start'],
+  ])('leads each row with the segment for %s', (_, overrides, segment) => {
     expect(getLeadingSegment(layout(overrides))).toBe(segment);
   });
 
@@ -136,14 +145,16 @@ describe('the rules of the grid\'s single accessibility tree', () => {
     ];
     const rowTables = (row: number) => tables.filter(name => isGridRowOfTable(name, grid, row));
 
-    expect(rowTables(-1)).toEqual(['top_inline_start_corner']);
-    expect(rowTables(0)).toEqual(['top_inline_start_corner']);
-    expect(rowTables(3)).toEqual(['inline_start']);
-    expect(rowTables(5)).toEqual(['bottom_inline_start_corner']);
+    // The tables of the columns between the frozen ones carry the rows: the main table and its top and bottom
+    // clones. The corners and the side clones take part of each row through `aria-owns`.
+    expect(rowTables(-1)).toEqual(['top']);
+    expect(rowTables(0)).toEqual(['top']);
+    expect(rowTables(3)).toEqual(['master']);
+    expect(rowTables(5)).toEqual(['bottom']);
   });
 
-  it('makes the master the table of the rows of a grid with no row header and no frozen start column', () => {
-    const grid = layout({ rowHeadersCount: 0, fixedRowsTop: 1 });
+  it('makes the master the table of the body rows, with or without row headers', () => {
+    const grid = layout({ fixedRowsTop: 1 });
 
     expect(isGridRowOfTable('master', grid, 3)).toBe(true);
     // The master draws a copy of the frozen top row under the top clone: that row is the top clone's.
@@ -187,21 +198,22 @@ describe('reconcileAriaCells', () => {
 
     reconcileAriaCells(tables, grid, 1, GUID);
 
-    // The corner cell is drawn by the top clone and by the corner: the corner owns it.
+    // The corner cell is drawn by the top clone and by the corner: the corner exposes it, and the top
+    // clone's head row, which stands for the header row, takes it first.
     expect(exposed(top.THEAD)).toEqual([['head:0', 'head:1', 'head:2']]);
     expect(exposed(corner.THEAD)).toEqual([['head:h0']]);
-    expect(owned(corner.THEAD!.children[0], tables)).toEqual(['head:h0', 'head:0', 'head:1', 'head:2']);
-    // The row headers lead the rows and take the master's cells: each row lists its own header first.
+    expect(owned(top.THEAD!.children[0], tables)).toEqual(['head:h0', 'head:0', 'head:1', 'head:2']);
+    // The master's rows lead and take the row headers from the start clone, in column order.
     expect(exposed(start.TBODY)).toEqual([['0:h0'], ['1:h0']]);
-    expect(owned(start.TBODY!.children[0], tables)).toEqual(['0:h0', '0:0', '0:1', '0:2']);
-    expect(owned(start.TBODY!.children[1], tables)).toEqual(['1:h0', '1:0', '1:1', '1:2']);
+    expect(owned(master.TBODY!.children[0], tables)).toEqual(['0:h0', '0:0', '0:1', '0:2']);
+    expect(owned(master.TBODY!.children[1], tables)).toEqual(['1:h0', '1:0', '1:1', '1:2']);
     // The rows that do not stand for a grid row take nothing.
-    expect(master.TBODY!.children[0].hasAttribute('aria-owns')).toBe(false);
-    expect(top.THEAD!.children[0].hasAttribute('aria-owns')).toBe(false);
+    expect(start.TBODY!.children[0].hasAttribute('aria-owns')).toBe(false);
+    expect(corner.THEAD!.children[0].hasAttribute('aria-owns')).toBe(false);
   });
 
   it('lists the leading row\'s own cells before the cells it takes, and gives no list to a row that takes none', () => {
-    // The row headers lead: the start clone draws the header and the frozen column, the master the rest.
+    // The master's row leads: the start clone draws the header and the frozen column, the master the rest.
     const tables = [
       table('master', { rows: [0], columns: [0, 1, 2], rowHeaders: 1 }),
       table('inline_start', { rows: [0], columns: [0], rowHeaders: 1 }),
@@ -214,7 +226,7 @@ describe('reconcileAriaCells', () => {
     });
     reconcileAriaCells(tables, layout({ fixedColumnsStart: 1 }), 0, GUID);
 
-    const ids = start.TBODY!.children[0].getAttribute('aria-owns')!.split(' ');
+    const ids = master.TBODY!.children[0].getAttribute('aria-owns')!.split(' ');
     const masterCells = master.TBODY!.querySelectorAll('td');
 
     // WebKit drops the natural children of a row that owns others, so the list is the whole row.
@@ -222,6 +234,7 @@ describe('reconcileAriaCells', () => {
       start.TBODY!.querySelector('th'), start.TBODY!.querySelector('td'), masterCells[1], masterCells[2],
     ]);
     expect(new Set(ids).size).toBe(4);
+    expect(start.TBODY!.children[0].hasAttribute('aria-owns')).toBe(false);
     // The master's hidden row header and its covered copy of the frozen column are in no list.
     expect(master.TBODY!.querySelector('th')!.id).toBe('');
     expect(masterCells[0].id).toBe('');
@@ -278,10 +291,20 @@ describe('reconcileAriaCells', () => {
 
     const cells = (row: string) => [`${row}:h0`, `${row}:0`, `${row}:1`, `${row}:2`, `${row}:3`, `${row}:4`];
 
-    expect(fullRow('top_inline_start_corner', 'THEAD', 0)).toEqual(cells('head'));
-    expect(fullRow('top_inline_start_corner', 'TBODY', 0)).toEqual(cells('0'));
-    expect(fullRow('inline_start', 'TBODY', 2)).toEqual(cells('2'));
-    expect(fullRow('bottom_inline_start_corner', 'TBODY', 0)).toEqual(cells('5'));
+    // The tables of the columns between the frozen ones lead: the top clone for the head row and the
+    // frozen top row, the master for the body, and the bottom clone for the frozen bottom row.
+    expect(fullRow('top', 'THEAD', 0)).toEqual(cells('head'));
+    expect(fullRow('top', 'TBODY', 0)).toEqual(cells('0'));
+    expect(fullRow('master', 'TBODY', 2)).toEqual(cells('2'));
+    expect(fullRow('bottom', 'TBODY', 0)).toEqual(cells('5'));
+    // The start and end tables' rows are presentation rows and take nothing.
+    [
+      ['top_inline_start_corner', 'THEAD', 0], ['top_inline_start_corner', 'TBODY', 0],
+      ['inline_start', 'TBODY', 2], ['inline_end', 'TBODY', 2], ['bottom_inline_start_corner', 'TBODY', 0],
+    ].forEach(([tableName, section, index]) => {
+      expect(byName.get(tableName as string)![section as 'THEAD' | 'TBODY']!.children[index as number]
+        .hasAttribute('aria-owns')).toBe(false);
+    });
 
     // Every data cell of the grid is exposed by exactly one table: 6 rows of 5 cells, none twice.
     const dataCells = tables.flatMap(item => exposed(item.TBODY).flat()).filter(text => !text.endsWith(':h0'));
@@ -315,7 +338,7 @@ describe('reconcileAriaCells', () => {
 
     expect(exposed(master.TBODY)).toEqual([['0:h0', '0:1', '0:2']]);
     expect(isHiddenByAriaTree(master.TBODY!.querySelector('td')!)).toBe(true);
-    expect(owned(start.TBODY!.children[0], tables)).toEqual(['0:h0', '0:0', '0:1', '0:2']);
+    expect(owned(master.TBODY!.children[0], tables)).toEqual(['0:h0', '0:0', '0:1', '0:2']);
 
     // The column is no longer frozen: the start clone draws the row header only.
     start.TBODY!.querySelector('td')!.remove();
@@ -325,7 +348,7 @@ describe('reconcileAriaCells', () => {
     expect(isHiddenByAriaTree(master.TBODY!.querySelector('td')!)).toBe(false);
     expect(master.TBODY!.querySelector('td')!.hasAttribute('aria-hidden')).toBe(false);
     expect(exposed(start.TBODY)).toEqual([['0:h0']]);
-    expect(owned(start.TBODY!.children[0], tables)).toEqual(['0:h0', '0:0', '0:1', '0:2']);
+    expect(owned(master.TBODY!.children[0], tables)).toEqual(['0:h0', '0:0', '0:1', '0:2']);
   });
 
   it('writes nothing on a second run over an unchanged grid', () => {
@@ -364,7 +387,7 @@ describe('reconcileAriaCells', () => {
     expect(hasAriaTreeId(first)).toBe(false);
     expect(hasAriaTreeId(second)).toBe(true);
     expect(hasAriaTreeId(header)).toBe(true);
-    expect(tables[1].TBODY!.children[0].getAttribute('aria-owns')).toBe(`${header.id} my-cell ${second.id}`);
+    expect(tables[0].TBODY!.children[0].getAttribute('aria-owns')).toBe(`${header.id} my-cell ${second.id}`);
     // Not the pass's own: it neither claims the attribute nor removes it.
     expect(isHiddenByAriaTree(second)).toBe(false);
     expect(second.getAttribute('aria-hidden')).toBe('true');
@@ -391,10 +414,10 @@ describe('reconcileAriaCells', () => {
 
     reconcileAriaCells(tables, grid, 0, GUID, (row, column) => blocks.get(`${row}:${column}`) ?? null);
 
-    expect(owned(start.TBODY!.children[0], tables)).toEqual(['0:h0', '0:0', '0:1', '0:3']);
+    expect(owned(master.TBODY!.children[0], tables)).toEqual(['0:h0', '0:0', '0:1', '0:3']);
     // The master's slice of the block that starts in the frozen column is a copy of the start clone's cell.
     expect(isHiddenByAriaTree(masterCells(1)[1])).toBe(true);
-    expect(owned(start.TBODY!.children[1], tables)).toEqual(['1:h0', '1:0', '1:2', '1:3']);
+    expect(owned(master.TBODY!.children[1], tables)).toEqual(['1:h0', '1:0', '1:2', '1:3']);
   });
 
   it('skips a table that was never drawn', () => {
@@ -461,7 +484,7 @@ describe('reconcileAriaCells', () => {
     topCopy.id = 'cell-0-1';
     reconcileAriaCells(tables, grid, 0, GUID);
 
-    const listed = tables[3].TBODY!.children[0].getAttribute('aria-owns')!.split(' ')
+    const listed = tables[1].TBODY!.children[0].getAttribute('aria-owns')!.split(' ')
       .map(id => document.getElementById(id));
 
     expect(listed).toEqual([
@@ -491,7 +514,7 @@ describe('reconcileAriaCells', () => {
     // Scrolled away, the master's copy does not carry the id yet: the top clone's copy is listed under it.
     topCopy.id = 'cell-0-1';
     reconcileAriaCells(tables, grid, 0, GUID);
-    expect(tables[3].TBODY!.children[0].getAttribute('aria-owns')).toContain('cell-0-1');
+    expect(tables[1].TBODY!.children[0].getAttribute('aria-owns')).toContain('cell-0-1');
 
     // Scrolled back, the renderer paints the master's copy with the same id, earlier in the document, and
     // paints the top clone's copy again after it (jsdom resolves an id to the element that took it first).
@@ -501,7 +524,7 @@ describe('reconcileAriaCells', () => {
     expect(document.getElementById('cell-0-1')).toBe(masterCopy);
     reconcileAriaCells(tables, grid, 0, GUID);
 
-    const listed = tables[3].TBODY!.children[0].getAttribute('aria-owns')!.split(' ')
+    const listed = tables[1].TBODY!.children[0].getAttribute('aria-owns')!.split(' ')
       .map(id => document.getElementById(id));
 
     expect(listed).toEqual([
@@ -534,7 +557,7 @@ describe('reconcileAriaCells', () => {
     expect(removeAttribute).not.toHaveBeenCalled();
     setAttribute.mockRestore();
     removeAttribute.mockRestore();
-    expect(owned(tables[1].TBODY!.children[2], tables)).toEqual(['0:h0', '0:0', '0:1']);
+    expect(owned(tables[0].TBODY!.children[2], tables)).toEqual(['0:h0', '0:0', '0:1']);
   });
 
   it('gives a recycled cell whose renderer cleared its id the same id back', () => {
@@ -552,7 +575,7 @@ describe('reconcileAriaCells', () => {
     reconcileAriaCells(tables, layout(), 0, GUID);
 
     expect(cell.id).toBe(id);
-    expect(tables[1].TBODY!.children[0].getAttribute('aria-owns')).toContain(id);
+    expect(tables[0].TBODY!.children[0].getAttribute('aria-owns')).toContain(id);
   });
 
   it('tells the pass\'s id of a header from an id a renderer wrote over it', () => {
@@ -663,10 +686,12 @@ describe('reconcileAriaCells', () => {
       expect(getExposedCopy(headCells(endCorner)[0])).toBe(headCells(top)[3]);
 
       const cells = [top, startCorner, endCorner].flatMap(headCells);
-      const owned = (startCorner.THEAD!.children[0].getAttribute('aria-owns') ?? '').split(' ')
+      const owned = (top.THEAD!.children[0].getAttribute('aria-owns') ?? '').split(' ')
         .map(id => cells.find(cell => cell.id === id)?.textContent);
 
+      // The top table's head row leads and takes the row header corner from the start corner.
       expect(owned).toEqual(['head:h0', 'head:0', 'head:1', 'head:2']);
+      expect(startCorner.THEAD!.children[0].hasAttribute('aria-owns')).toBe(false);
     });
 
     it('exposes a header the start corner clamps through the top table\'s full part', () => {
@@ -820,6 +845,6 @@ describe('reconcileAriaTree', () => {
     // The master's slice of column 1 is a copy of the start clone's block either way.
     expect(isHiddenByAriaTree(short[0].TBODY!.querySelectorAll('td')[1])).toBe(true);
     expect(isHiddenByAriaTree(full[0].TBODY!.querySelectorAll('td')[1])).toBe(true);
-    expect(owned(short[1].TBODY!.children[0], short)).toEqual(['0:h0', '0:0', '0:2']);
+    expect(owned(short[0].TBODY!.children[0], short)).toEqual(['0:h0', '0:0', '0:2']);
   });
 });

@@ -8,13 +8,13 @@ import { FrozenEdgesPage, type FrozenEdges } from '../fixtures/pages/FrozenEdges
  * with one, WebKit exposes no rows at all (DEV-3652).
  */
 
-// A grid row is a row of one table: the one that holds its first cells. With row headers that is the start
-// corner for the head row and the frozen top rows, the start clone for the rows between, and the bottom
-// start corner for the frozen bottom rows.
-const HEAD = 'top_inline_start_corner head';
-const TOP = 'top_inline_start_corner body';
-const MIDDLE = 'inline_start body';
-const BOTTOM = 'bottom_inline_start_corner body';
+// A grid row is a row of one table: the one that draws the columns between the frozen ones. That is the top
+// clone for the head row and the frozen top rows, the master for the rows between, and the bottom clone for
+// the frozen bottom rows. The row header clones and the corners take part of each row through `aria-owns`.
+const HEAD = 'top head';
+const TOP = 'top body';
+const MIDDLE = 'master body';
+const BOTTOM = 'bottom body';
 
 // The row groups of each shape, in DOM order.
 const EXPECTED: Record<FrozenEdges, string[]> = {
@@ -79,8 +79,10 @@ test.describe('the reading order of the grid\'s row groups', () => {
 
     await grid.loadData([]);
 
-    // No rows: only the head row group is left.
-    await expect.poll(async() => (await grid.rowGroups()).map(item => item.name)).toEqual([HEAD]);
+    // No rows, and no columns either: only the head row group is left, and with no column between the frozen
+    // ones the start corner, which draws the row header corner, leads it.
+    await expect.poll(async() => (await grid.rowGroups()).map(item => item.name))
+      .toEqual(['top_inline_start_corner head']);
 
     await grid.updateSettings({ colHeaders: false, rowHeaders: false });
 
@@ -93,9 +95,9 @@ test.describe('the reading order of the grid\'s row groups', () => {
     await grid.updateSettings({ rowHeaders: false, fixedColumnsStart: 0, fixedColumnsEnd: 0 });
 
     // The start and end clones keep their rows, now without cells: the top clone, the master and the bottom
-    // clone hold the rows' first cells and lead.
+    // clone lead, as they do with the side clones on.
     await expect.poll(async() => (await grid.rowGroups()).map(item => item.name))
-      .toEqual(['top head', 'top body', 'master body', 'bottom body']);
+      .toEqual([HEAD, TOP, MIDDLE, BOTTOM]);
 
     const tree = await grid.accessibilityTree();
 

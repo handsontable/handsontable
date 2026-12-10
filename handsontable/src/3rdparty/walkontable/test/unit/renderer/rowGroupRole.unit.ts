@@ -214,28 +214,48 @@ describe.each([
     rowHeadersCount: 1,
   };
 
-  it('is no row group in the master when the row headers lead the rows', () => {
-    const { rootNode, draw } = createSection({ layout, overlay: 'master' });
+  it('is no row group in the row header clone when the main table leads the rows', () => {
+    const { rootNode, draw } = createSection({ layout, overlay: 'inline_start' });
 
-    draw(2);
+    draw(2, true, 0, 1);
 
     expect(rootNode.hasAttribute('role')).toBe(false);
     expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['presentation', 'presentation']);
     expect(Array.from(rootNode.children, row => row.hasAttribute('aria-rowindex'))).toEqual([false, false]);
   });
 
-  it('takes the role off a master row that carried it before the tree joined the tables', () => {
-    const tree: TreeContext = { layout: null, overlay: 'master' };
+  it('takes the role off a row header clone row that carried it before the tree joined the tables', () => {
+    const tree: TreeContext = { layout: null, overlay: 'inline_start' };
     const { rootNode, draw } = createSection(tree);
 
-    draw(2);
+    draw(2, true, 0, 1);
     expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['row', 'row']);
 
     tree.layout = layout;
-    draw(2);
+    draw(2, true, 0, 1);
 
     expect(rootNode.hasAttribute('role')).toBe(false);
     expect(Array.from(rootNode.children, row => row.hasAttribute('aria-rowindex'))).toEqual([false, false]);
+  });
+});
+
+describe('in a grid that joins its tables into one tree, the head of the master', () => {
+  it('is no row group: the top clone\'s head row leads the header row', () => {
+    const layout: AriaTreeLayout = {
+      totalRows: 6,
+      totalColumns: 5,
+      fixedRowsTop: 0,
+      fixedRowsBottom: 0,
+      fixedColumnsStart: 0,
+      fixedColumnsEnd: 0,
+      rowHeadersCount: 1,
+    };
+    const { rootNode, draw } = createHead({ layout, overlay: 'master' });
+
+    draw(1);
+
+    expect(rootNode.hasAttribute('role')).toBe(false);
+    expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['presentation']);
   });
 });
 
@@ -250,9 +270,10 @@ describe('in a grid that joins its tables into one tree, the body of the table t
       fixedColumnsEnd: 0,
       rowHeadersCount: 1,
     };
-    const { rootNode, draw } = createBody({ layout, overlay: 'inline_start' });
+    // The master holds the columns between the frozen ones, so its rows stand for the grid rows.
+    const { rootNode, draw } = createBody({ layout, overlay: 'master' });
 
-    draw(2, true, 0, 1);
+    draw(2);
 
     expect(rootNode.getAttribute('role')).toBe('rowgroup');
     expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['row', 'row']);
