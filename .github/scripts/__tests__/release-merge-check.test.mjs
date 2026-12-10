@@ -7,29 +7,44 @@ import path from 'node:path';
 import { repoRoot } from '../lib/repo-root.mjs';
 
 const SCRIPT = path.join(repoRoot(), '.github/scripts/release-merge-check.sh');
+const CONFLICTS = '*Merge into `master`*\n:warning: `release/19.1.0` has conflicts with `master`.'
+  + ' Resolve them before the stable release.';
+
+const GIT_ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: os.devNull,
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_AUTHOR_NAME: 'release-merge-check test',
+  GIT_AUTHOR_EMAIL: 'release-merge-check@test.invalid',
+  GIT_COMMITTER_NAME: 'release-merge-check test',
+  GIT_COMMITTER_EMAIL: 'release-merge-check@test.invalid',
+};
+
+delete GIT_ENV.GIT_DIR;
+delete GIT_ENV.GIT_WORK_TREE;
 
 /**
  * Creates a repository with `master` (also as `origin/master`) and `release/19.1.0` checked out.
+ * Each file in `conflicting` gets a different change on both branches.
  *
- * @param {object} [options] The options.
- * @param {boolean} [options.conflict] Whether both branches change the same file.
+ * @param {string[]} [conflicting] The files both branches change.
  * @returns {string} The repository directory.
  */
-function createRepo({ conflict = false } = {}) {
+function createRepo(conflicting = []) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-check-'));
-  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'ignore' });
-  const commit = (file, content) => {
-    fs.writeFileSync(path.join(cwd, file), content);
-    git('add', file);
-    git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', file);
+  const git = (...args) => execFileSync('git', args, { cwd, env: GIT_ENV, stdio: 'ignore' });
+  const commit = (files, content) => {
+    files.forEach(file => fs.writeFileSync(path.join(cwd, file), content));
+    git('add', '.');
+    git('commit', '-m', content);
   };
 
   git('init', '--initial-branch=master');
-  commit('CHANGELOG.md', 'base\n');
-  commit('README.md', 'hotfix\n');
+  commit(['CHANGELOG.md', 'README.md', 'pnpm-lock.yaml'], 'base\n');
+  commit(['README.md', ...conflicting], 'hotfix\n');
   git('update-ref', 'refs/remotes/origin/master', 'master');
   git('checkout', '-b', 'release/19.1.0', 'HEAD~1');
-  commit(conflict ? 'README.md' : 'CHANGELOG.md', 'release\n');
+  commit(['CHANGELOG.md', ...conflicting], 'release\n');
 
   return cwd;
 }
@@ -41,7 +56,12 @@ function createRepo({ conflict = false } = {}) {
  * @returns {string} What it prints.
  */
 function run(cwd) {
-  return execFileSync('bash', [SCRIPT, 'release/19.1.0'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return execFileSync('bash', [SCRIPT, 'release/19.1.0'], {
+    cwd,
+    env: GIT_ENV,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
 }
 
 test('prints nothing when the release branch merges cleanly', () => {
@@ -49,10 +69,15 @@ test('prints nothing when the release branch merges cleanly', () => {
 });
 
 test('prints a conflict notice when it does not', () => {
-  assert.equal(
-    run(createRepo({ conflict: true })),
-    '*Merge into `master`*\n:warning: `release/19.1.0` has conflicts with `master`. Resolve them before the stable release.',
-  );
+  assert.equal(run(createRepo(['README.md'])), CONFLICTS);
+});
+
+test('prints nothing when pnpm-lock.yaml is the only conflict, as the stable merge resolves it', () => {
+  assert.equal(run(createRepo(['pnpm-lock.yaml'])), '');
+});
+
+test('still prints the notice when pnpm-lock.yaml conflicts next to another file', () => {
+  assert.equal(run(createRepo(['pnpm-lock.yaml', 'README.md'])), CONFLICTS);
 });
 
 test('prints "skipped" instead of nothing when git fails, and still exits 0', () => {
