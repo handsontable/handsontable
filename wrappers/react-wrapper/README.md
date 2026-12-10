@@ -74,6 +74,26 @@
 ## 🪄 Installation
 Below is the installation guide for the React functional component.
 
+### Install with an AI coding agent
+
+Install the agent skills in your project, then let your coding agent set up the grid. From your project's root, run:
+
+```bash
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
+```
+
+Then paste this prompt into Claude Code, Codex, or another agent:
+
+```text
+Set up Handsontable DataGrid in this React project with the handsontable skill
+(Skills for Claude Code). Install handsontable and @handsontable/react-wrapper
+if they're missing, and render a HotTable with column headers and five rows
+of sample data. Then tell me how to run the project.
+```
+
+When the agent asks for your license key, paste it. To get one, see [License Key](#-license-key). To install by hand, follow the steps below.
+
 ### Install Handsontable from [npm](https://www.npmjs.com/package/@handsontable/react-wrapper) or [Yarn](https://yarnpkg.com/package/@handsontable/react-wrapper).
 
 ```bash
@@ -201,24 +221,7 @@ Working with an AI assistant or coding agent? Handsontable DataGrid and HyperFor
 - **Docs MCP server** — live semantic search over the docs, API reference, release notes, and GitHub issues: `claude mcp add --transport http handsontable-docs https://docs-assistant.handsontable.com/mcp` → [guide](https://handsontable.com/docs/react-data-grid/docs-mcp-server/)
 - **Docs written for agents** — every docs page has a Markdown twin; start at [handsontable.com/docs/llms.txt](https://handsontable.com/docs/llms.txt)
 
-### Set up Handsontable DataGrid with a coding agent
-
-1. Install the skills in your project. From your project's root, run:
-
-   ```bash
-   claude plugin marketplace add handsontable/handsontable-skills --scope project
-   claude plugin install handsontable-skills@handsontable-skills --scope project
-   ```
-
-2. Paste this prompt into Claude Code, Codex, or another agent:
-
-   ```text
-   Set up Handsontable DataGrid in this React project with the handsontable skill (Skills for Claude Code).
-   Install handsontable and @handsontable/react-wrapper if they're missing, and render a HotTable with column headers and five rows of sample data.
-   Then tell me how to run the project.
-   ```
-
-3. When the agent asks for your license key, paste it. To get one, see [License Key](#-license-key).
+To set up the grid with an agent, see [Install with an AI coding agent](#install-with-an-ai-coding-agent).
 
 ## 🛟 Support
 

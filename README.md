@@ -83,6 +83,26 @@ Below, you'll find the installation guide for the JavaScript component. If you'r
 
 ---
 
+### Install with an AI coding agent
+
+Install the agent skills in your project, then let your coding agent set up the grid. From your project's root, run:
+
+```bash
+claude plugin marketplace add handsontable/handsontable-skills --scope project
+claude plugin install handsontable-skills@handsontable-skills --scope project
+```
+
+Then paste this prompt into Claude Code, Codex, or another agent:
+
+```text
+Set up Handsontable DataGrid in this project with the handsontable skill
+(Skills for Claude Code). Install handsontable if it's missing, and create
+a grid with column headers and five rows of sample data.
+Then tell me how to run the project.
+```
+
+When the agent asks for your license key, paste it. To get one, see [License Key](#-license-key). To install by hand, follow the steps below.
+
 ### Install with npm
 
 You can also use [Yarn](https://yarnpkg.com/package/handsontable), [NuGet](https://www.nuget.org/packages/Handsontable) or load the package from [CDN](https://jsdelivr.com/package/npm/handsontable).
@@ -253,26 +273,7 @@ Handsontable DataGrid and HyperFormula ship first-party resources for AI assista
 - **Docs written for agents** - every docs page has a Markdown twin; start at [handsontable.com/docs/llms.txt](https://handsontable.com/docs/llms.txt).
 - **Already using Context7?** Handsontable and HyperFormula are indexed there too.
 
-### Set up Handsontable DataGrid with a coding agent
-
-1. Install the skills in your project. From your project's root, run:
-
-   ```bash
-   claude plugin marketplace add handsontable/handsontable-skills --scope project
-   claude plugin install handsontable-skills@handsontable-skills --scope project
-   ```
-
-2. Paste this prompt into Claude Code, Codex, or another agent:
-
-   ```text
-   Set up Handsontable DataGrid in this project with the handsontable skill (Skills for Claude Code).
-   Install handsontable if it's missing, and create a grid with column headers and five rows of sample data.
-   Then tell me how to run the project.
-   ```
-
-   For React, Angular, and Vue, use the prompt from the [Installation guide](https://handsontable.com/docs/javascript-data-grid/installation/#ask-your-agent-to-install-handsontable-datagrid) of your framework.
-
-3. When the agent asks for your license key, paste it. To get one, see [License Key](#-license-key).
+To set up the grid with an agent, see [Install with an AI coding agent](#install-with-an-ai-coding-agent).
 
 <br>
 
