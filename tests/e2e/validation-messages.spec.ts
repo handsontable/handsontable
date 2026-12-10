@@ -115,6 +115,25 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       expect((await boxes(grid, 0, COLUMN.qty)).cell.y).toBeLessThan(before.cell.y - 20);
     });
 
+    test('keeps a popup opened by the pointer on a window scroll that takes its cell out of view, until the pointer leaves the cell', async({ page }) => {
+      await grid.cell(0, COLUMN.code).hover();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+      await expect(grid.popup()).toBeVisible();
+
+      const { cell } = await boxes(grid, 0, COLUMN.code);
+
+      await grid.scrollWindowAndWaitForEvent(Math.ceil(cell.y + cell.height) + 4);
+
+      expect(await grid.isCellInWindow(0, COLUMN.code)).toBe(false);
+      await expect(grid.popup()).toBeVisible();
+
+      await expect.poll(async() => {
+        await page.clock.runFor(HOVER_DELAY_MS + 10);
+
+        return grid.popup().isHidden();
+      }).toBe(true);
+    });
+
     test('closes a popup opened by the pointer when the grid scrolls', async({ page }) => {
       await grid.cell(0, COLUMN.qty).hover();
       await page.clock.runFor(HOVER_DELAY_MS + 10);

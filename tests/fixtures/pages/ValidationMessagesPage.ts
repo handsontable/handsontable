@@ -247,6 +247,28 @@ export class ValidationMessagesPage {
   }
 
   /**
+   * Scrolls the window by a number of pixels and resolves once the window's `scroll` event has reached the
+   * window, so every listener the grid added for it has run.
+   */
+  async scrollWindowAndWaitForEvent(pixels: number): Promise<void> {
+    await this.page.evaluate(px => new Promise<void>((resolve) => {
+      window.addEventListener('scroll', () => resolve(), { once: true });
+      window.scrollBy(0, px);
+    }), pixels);
+  }
+
+  /**
+   * Tells whether any part of the cell lies inside the window's viewport.
+   */
+  async isCellInWindow(row: number, col: number): Promise<boolean> {
+    return this.cell(row, col).evaluate((td) => {
+      const rect = td.getBoundingClientRect();
+
+      return rect.bottom > 0 && rect.top < window.innerHeight;
+    });
+  }
+
+  /**
    * Scrolls the window by a number of pixels and waits for the scroll.
    */
   async scrollWindowBy(pixels: number): Promise<void> {

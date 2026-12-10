@@ -1224,7 +1224,10 @@ describe('decideCellPopupScroll', () => {
     expect(decideCellPopupScroll('hover', 'outside', true)).toBe('follow');
     expect(decideCellPopupScroll('selection', 'outside', true)).toBe('follow');
     expect(decideCellPopupScroll('edit', 'outside', true)).toBe('follow');
-    expect(decideCellPopupScroll('hover', 'outside', false)).toBe('close');
+  });
+
+  it('keeps a popup the pointer opened at its cell on a scroll outside the grid, also once the cell left the view', () => {
+    expect(decideCellPopupScroll('hover', 'outside', false)).toBe('follow');
   });
 });
 
