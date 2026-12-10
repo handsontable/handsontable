@@ -61,14 +61,20 @@
     },
     {
       "guide": "the-pagination-and-sheets-bar-buttons-are-shared-buttons",
+      "heading": "The pagination and sheets bar buttons are shared buttons",
+      "kind": "behavior",
       "reason": "It changes which CSS reaches the pagination and sheets bar buttons, and a page-wide rule on `.ht-button` or on `button` has no pattern that tells it apart from one written for other buttons."
     },
     {
       "guide": "a-menu-item-object-with-a-predefined-key-keeps-that-items-action",
+      "heading": "A menu item object with a predefined key keeps that item's action",
+      "kind": "behavior",
       "reason": "It changes what a menu item object with a predefined key means, and the tool cannot tell an item you meant to change from an unrelated item that reuses the key."
     },
     {
       "guide": "the-dropdownmenu-option-type-includes-the-list-forms",
+      "heading": "The dropdownMenu option type includes the list forms",
+      "kind": "compiler",
       "reason": "It only changes a type, so the TypeScript compiler reports it where it matters, and no pattern in your code marks it."
     }
   ]
