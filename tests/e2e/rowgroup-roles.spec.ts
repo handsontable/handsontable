@@ -24,7 +24,8 @@ function emptyRowGroups(sections: TableSection[]): string[] {
 
 /**
  * The sections that hold a `row` without being a `rowgroup`, or are a `rowgroup` without holding a `row`.
- * A grid row is a `row` in one table only (the table that holds the row's first cells), so a section whose
+ * A grid row is a `row` in one table only (the table that draws the columns between the frozen ones, or the
+ * start table when there are none), so a section whose
  * rows all belong to another table's rows is no row group.
  *
  * @param sections The sections.
@@ -76,29 +77,35 @@ test.describe('the rowgroup role of the table sections', () => {
   test('the role follows the rows when frozen rows are turned off and on again', async() => {
     await grid.goto('top-start');
 
-    // The frozen top rows are rows of the top clone, which draws the columns between the frozen ones.
-    const corner = 'clone_top';
+    // The frozen top rows are rows of the top clone, which draws the columns between the frozen ones; the
+    // start corner's copies of them are presentation rows.
+    const top = 'clone_top';
+    const corner = 'clone_top_inline_start_corner';
 
-    await expect.poll(() => grid.section(corner, 'tbody')).toMatchObject({ rows: 1, role: 'rowgroup' });
+    await expect.poll(() => grid.section(top, 'tbody')).toMatchObject({ rows: 1, role: 'rowgroup' });
+    await expect.poll(() => grid.section(corner, 'tbody')).toMatchObject({ rows: 1, rowRoles: 0, role: null });
 
     await grid.updateSettings({ fixedRowsTop: 0 });
 
-    await expect.poll(() => grid.section(corner, 'tbody')).toMatchObject({ rows: 0, role: null });
+    await expect.poll(() => grid.section(top, 'tbody')).toMatchObject({ rows: 0, role: null });
     expect(emptyRowGroups(await grid.sections())).toEqual([]);
 
     await grid.updateSettings({ fixedRowsTop: 2 });
 
-    await expect.poll(() => grid.section(corner, 'tbody')).toMatchObject({ rows: 2, role: 'rowgroup' });
+    await expect.poll(() => grid.section(top, 'tbody')).toMatchObject({ rows: 2, role: 'rowgroup' });
+    await expect.poll(() => grid.section(corner, 'tbody')).toMatchObject({ rows: 2, rowRoles: 0, role: null });
     expect(unnamedRowGroups(await grid.sections())).toEqual([]);
   });
 
   test('the role follows the rows when the column headers are turned off and on again', async() => {
     await grid.goto('none');
 
-    // The head row is a row of the top clone, which draws the headers of the columns between the frozen ones.
-    const corner = 'clone_top';
+    // The head row is a row of the top clone, which takes the corner cell from the start corner.
+    const top = 'clone_top';
+    const corner = 'clone_top_inline_start_corner';
 
-    await expect.poll(() => grid.section(corner, 'thead')).toMatchObject({ rows: 1, role: 'rowgroup' });
+    await expect.poll(() => grid.section(top, 'thead')).toMatchObject({ rows: 1, role: 'rowgroup' });
+    await expect.poll(() => grid.section(corner, 'thead')).toMatchObject({ rows: 1, rowRoles: 0, role: null });
 
     await grid.updateSettings({ colHeaders: false });
 
@@ -107,7 +114,7 @@ test.describe('the rowgroup role of the table sections', () => {
 
     await grid.updateSettings({ colHeaders: true });
 
-    await expect.poll(() => grid.section(corner, 'thead')).toMatchObject({ rows: 1, role: 'rowgroup' });
+    await expect.poll(() => grid.section(top, 'thead')).toMatchObject({ rows: 1, role: 'rowgroup' });
     expect(unnamedRowGroups(await grid.sections())).toEqual([]);
   });
 
@@ -130,8 +137,8 @@ test.describe('the rowgroup role of the table sections', () => {
     // The row index goes with the `row` role.
     expect(sections.filter(item => item.cells === 0 && item.rowIndexes > 0)).toEqual([]);
 
-    // The side clones come back with their cells, and the master still leads the rows: the rows between the
-    // frozen top and bottom rows are its rows. The start and end clones' cells belong to those rows.
+    // The side clones come back with their cells, and the master keeps leading the rows: the rows between
+    // the frozen top and bottom rows are its rows. The start and end clones' cells belong to those rows.
     await grid.updateSettings({ rowHeaders: true, fixedColumnsStart: 1, fixedColumnsEnd: 1 });
 
     await expect.poll(() => grid.section('master', 'tbody'))
@@ -147,7 +154,7 @@ test.describe('the rowgroup role of the table sections', () => {
   test('the body loses the role when the grid has no rows, and gets it back with them', async() => {
     await grid.goto('none');
 
-    // The rows are rows of the master, which draws the columns between the frozen ones.
+    // The rows are rows of the master, which takes their row headers from the start clone.
     const body = 'master';
 
     await expect.poll(() => grid.section(body, 'tbody')).toMatchObject({ rows: 6, role: 'rowgroup' });

@@ -143,13 +143,14 @@ markup that carries the ARIA attributes changes for that.
 
 ::: details Details: Each grid row and each cell is exposed to screen readers once
 - **One `tr` per grid row carries `role="row"` and `aria-rowindex`.** It is the `tr` of the table that draws the
-  row's band (the frozen top rows, the frozen bottom rows, or the rows between them) and holds the row's first
-  cells. With row headers or frozen start columns, that is a `tr` of the inline-start overlay
-  (`.ht_clone_inline_start`) or of one of its corners. Without them, and without frozen rows, the main table's rows
-  keep their `role` and `aria-rowindex`.
+  row's band (the frozen top rows, the frozen bottom rows, or the rows between them) and draws the scrollable
+  columns: the main table (`.ht_master`) for the rows between the frozen ones, and the top or bottom overlay
+  (`.ht_clone_top`, `.ht_clone_bottom`) for a frozen row. The rows of the inline-start and inline-end overlays
+  and of the corners are copies. Only when every column is frozen does the row of the inline-start overlay, or
+  of one of its corners, carry the role.
 - **The other copies of the row get `role="presentation"`** and no `aria-rowindex`.
 - **Header rows follow the same rule.** The `tr` of a column header row with `role="row"` is in the top overlay
-  (`.ht_clone_top`), or in its inline-start corner when the grid has row headers or frozen start columns.
+  (`.ht_clone_top`).
 - **`role="rowgroup"`.** A `thead` or `tbody` carries it only when its rows carry `role="row"`. A section whose
   rows are copies has no `role`.
 - **`aria-owns` on the row.** The `tr` with `role="row"` lists all of the row's cells in `aria-owns`, in column

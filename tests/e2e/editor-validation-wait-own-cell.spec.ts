@@ -134,7 +134,7 @@ async function expectBatchLeavesEditorWaiting(grid: EditorValidationWaitPage): P
 
   await expect.poll(() => grid.editorOpened()).toBe(false);
   // The selected row is still announced as row 3 (one head row, then rows 1 and 2): a grid row is a `row`
-  // in one table only, the master, which draws the columns between the frozen ones.
+  // in one table only, the master, which takes the row header through `aria-owns`.
   await expect.poll(() => grid.selectedGridRowIndex()).toBe('3');
   await expect(grid.selectedRow.locator('td.current')).toHaveAttribute('data-testid', 'cell-2-1');
 }

@@ -78,19 +78,19 @@ export class EditorValidationWaitPage {
   }
 
   /**
-   * The `aria-rowindex` of the grid row that holds the highlighted cell, read from the copy of the row that
-   * carries the `row` role: the master's, the cell's own parent. Read in one evaluation, so a re-render cannot
-   * swap the rows between the two reads.
+   * The `aria-rowindex` of the grid row that holds the highlighted cell, read from the master's copy of the
+   * row, which carries the `row` role (it draws the columns between the frozen ones, and takes the row
+   * header through `aria-owns`). Read in one evaluation, so a re-render cannot swap the rows between the
+   * two reads.
    *
-   * @returns {Promise<string | null>} The index, or `null` when no row holds the highlighted cell.
+   * @returns {Promise<string | null>} The index, or `null` when no `row` holds the highlighted cell.
    */
   async selectedGridRowIndex(): Promise<string | null> {
     return this.grid.evaluate((root) => {
-      const gridRow = root.querySelector('.ht_master tbody tr:has(> td.current)');
+      const gridRow = Array.from(root.querySelectorAll('.ht_master tbody tr'))
+        .find(row => row.querySelector(':scope > td.current') !== null);
 
-      return gridRow === null || gridRow.getAttribute('role') !== 'row'
-        ? null
-        : gridRow.getAttribute('aria-rowindex');
+      return !gridRow || gridRow.getAttribute('role') !== 'row' ? null : gridRow.getAttribute('aria-rowindex');
     });
   }
 

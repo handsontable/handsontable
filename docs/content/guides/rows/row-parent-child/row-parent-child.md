@@ -499,7 +499,7 @@ With [`ariaTags`](@/api/options.md#ariatags) (the default) and [`rowHeaders`](@/
 
 The row header of a parent row gets `aria-expanded`, set to `true` or `false`. Rows without children don't get this attribute.
 
-The grid draws a row in more than one table, and one copy of the row carries `role="row"`. With row headers, that copy is in the table that draws the row headers (`.ht_clone_inline_start` or one of its corners), not in the main table (`.ht_master`).
+The grid draws a row in more than one table, and one copy of the row carries `role="row"`. That copy is in the table that draws the scrollable columns: the main table (`.ht_master`), or the top or bottom overlay (`.ht_clone_top`, `.ht_clone_bottom`) for a frozen row. The copy in the table that draws the row headers (`.ht_clone_inline_start`) gets `role="presentation"`.
 
 The attributes update when you collapse or expand a row and when you load new data. They are removed when you disable the plugin or switch off `rowHeaders`. Not every screen reader reads them: VoiceOver on macOS announces the expanded state but not the level or the position.
 

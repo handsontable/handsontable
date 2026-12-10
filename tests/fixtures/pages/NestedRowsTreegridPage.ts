@@ -57,11 +57,10 @@ export class NestedRowsTreegridPage extends NestedRowsPage {
   /**
    * The treegrid attributes of every rendered row, top to bottom, read in one evaluation so a
    * re-render between two reads cannot mix two layouts. A grid row is a `row` in one table only, the
-   * master, which draws the columns between the frozen ones and owns the row header the inline-start
-   * clone draws; the clone's copy carries no role, and none of the attributes is allowed on it. The
-   * expanded state is read from the clone's row header, the copy assistive technology gets. Throws when
-   * the clone's copy of a row carries a tree attribute, when a master row is no `row`, and when a row
-   * element carries `aria-expanded`, which belongs to the row header.
+   * master, which draws the columns between the frozen ones and takes the row header from the
+   * inline-start clone through `aria-owns`; the clone's copy is a presentation row, and none of the
+   * attributes is allowed on it. Throws when the clone's copy of a row carries one, when a master row
+   * is no `row`, and when a row element carries `aria-expanded`, which belongs to the row header.
    */
   rowAttributes(): Promise<TreegridRowAttributes[]> {
     return this.page.evaluate(() => {
@@ -83,16 +82,13 @@ export class NestedRowsTreegridPage extends NestedRowsPage {
       const masterRoles = Array.from(document.querySelectorAll('.ht_master tbody tr'), TR => TR.getAttribute('role'));
 
       if (clone.some(item => item.level !== null || item.posinset !== null || item.setsize !== null)) {
-        throw new Error(`A clone row, which is no row for assistive technology, carries a tree attribute: ${JSON.stringify(clone)}`);
+        throw new Error(`An inline-start clone row, which is no row for assistive technology, carries a tree attribute: ${JSON.stringify(clone)}`);
       }
       if (masterRoles.some(role => role !== 'row')) {
         throw new Error(`A row of the master is no row: ${JSON.stringify(masterRoles)}`);
       }
-      if (clone.length !== master.length) {
-        throw new Error(`The master holds ${master.length} rows and the inline-start clone ${clone.length}`);
-      }
 
-      return master.map((item, index) => ({ ...item, expanded: clone[index].expanded }));
+      return master;
     });
   }
 

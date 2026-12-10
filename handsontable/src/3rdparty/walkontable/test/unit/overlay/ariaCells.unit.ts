@@ -121,22 +121,21 @@ describe('the rules of the grid\'s single accessibility tree', () => {
   });
 
   it.each([
-    ['columns between, beside row headers', { rowHeadersCount: 1 }, 'main'],
-    ['columns between, beside frozen start columns', { rowHeadersCount: 0, fixedColumnsStart: 1 }, 'main'],
-    ['columns between, beside row headers and both frozen edges', { fixedColumnsStart: 2, fixedColumnsEnd: 2 }, 'main'],
-    ['columns between, in a grid with no row header and no frozen column', { rowHeadersCount: 0 }, 'main'],
-    ['columns between, beside frozen end columns', { rowHeadersCount: 0, fixedColumnsEnd: 2 }, 'main'],
-    ['start tables when every column is frozen at the start', { rowHeadersCount: 0, fixedColumnsStart: 5 }, 'start'],
+    ['row headers', { rowHeadersCount: 1 }, 'main'],
+    ['row headers and frozen start and end columns', { fixedColumnsStart: 2, fixedColumnsEnd: 1 }, 'main'],
+    ['frozen start columns and no row headers', { rowHeadersCount: 0, fixedColumnsStart: 1 }, 'main'],
+    ['neither', { rowHeadersCount: 0 }, 'main'],
+    ['frozen end columns beside other columns', { rowHeadersCount: 0, fixedColumnsEnd: 2 }, 'main'],
+    ['every column frozen at the start, with row headers', { fixedColumnsStart: 5 }, 'start'],
     [
-      'start tables when the frozen start and end columns leave none between',
-      { fixedColumnsStart: 3, fixedColumnsEnd: 2 },
+      'every column frozen at the start or the end',
+      { rowHeadersCount: 0, fixedColumnsStart: 3, fixedColumnsEnd: 2 },
       'start',
     ],
-    ['start tables when row headers stand beside frozen end columns only', { fixedColumnsEnd: 5 }, 'start'],
-    ['start tables when the grid has row headers and no column', { totalColumns: 0 }, 'start'],
-    ['end tables when every column is frozen at the end', { rowHeadersCount: 0, fixedColumnsEnd: 5 }, 'end'],
-    ['end tables when the grid has no column and no row header', { rowHeadersCount: 0, totalColumns: 0 }, 'end'],
-  ])('leads each row with the %s', (_, overrides, segment) => {
+    ['no columns, with row headers', { totalColumns: 0 }, 'start'],
+    ['every column frozen at the end', { rowHeadersCount: 0, fixedColumnsEnd: 5 }, 'end'],
+    ['frozen counts larger than the grid', { fixedColumnsStart: 9, fixedColumnsEnd: 9 }, 'start'],
+  ])('leads each row with the segment for %s', (_, overrides, segment) => {
     expect(getLeadingSegment(layout(overrides))).toBe(segment);
   });
 
@@ -148,6 +147,8 @@ describe('the rules of the grid\'s single accessibility tree', () => {
     ];
     const rowTables = (row: number) => tables.filter(name => isGridRowOfTable(name, grid, row));
 
+    // The tables of the columns between the frozen ones carry the rows: the main table and its top and bottom
+    // clones. The corners and the side clones take part of each row through `aria-owns`.
     expect(rowTables(-1)).toEqual(['top']);
     expect(rowTables(0)).toEqual(['top']);
     expect(rowTables(3)).toEqual(['master']);
@@ -168,12 +169,11 @@ describe('the rules of the grid\'s single accessibility tree', () => {
     expect(rowTables(5)).toEqual(['bottom_inline_start_corner']);
   });
 
-  it('makes the master the table of the rows between the frozen ones, with row headers and without', () => {
-    const grid = layout({ rowHeadersCount: 0, fixedRowsTop: 1 });
+  it('makes the master the table of the body rows, with or without row headers', () => {
+    const grid = layout({ fixedRowsTop: 1 });
 
-    expect(isGridRowOfTable('master', layout({ fixedRowsTop: 1 }), 3)).toBe(true);
-    expect(isGridRowOfTable('inline_start', layout({ fixedRowsTop: 1 }), 3)).toBe(false);
-
+    expect(isGridRowOfTable('master', layout({ rowHeadersCount: 0, fixedRowsTop: 1 }), 3)).toBe(true);
+    expect(isGridRowOfTable('inline_start', grid, 3)).toBe(false);
     expect(isGridRowOfTable('master', grid, 3)).toBe(true);
     // The master draws a copy of the frozen top row under the top clone: that row is the top clone's.
     expect(isGridRowOfTable('master', grid, 0)).toBe(false);
@@ -216,11 +216,12 @@ describe('reconcileAriaCells', () => {
 
     reconcileAriaCells(tables, grid, 1, GUID);
 
-    // The corner cell is drawn by the top clone and by the corner: the corner owns it.
+    // The corner cell is drawn by the top clone and by the corner: the corner exposes it, and the top
+    // clone's head row, which stands for the header row, takes it first.
     expect(exposed(top.THEAD)).toEqual([['head:0', 'head:1', 'head:2']]);
     expect(exposed(corner.THEAD)).toEqual([['head:h0']]);
     expect(owned(top.THEAD!.children[0], tables)).toEqual(['head:h0', 'head:0', 'head:1', 'head:2']);
-    // The master's rows are the grid rows and take the row headers: each row lists its header first.
+    // The master's rows lead and take the row headers from the start clone, in column order.
     expect(exposed(start.TBODY)).toEqual([['0:h0'], ['1:h0']]);
     expect(owned(master.TBODY!.children[0], tables)).toEqual(['0:h0', '0:0', '0:1', '0:2']);
     expect(owned(master.TBODY!.children[1], tables)).toEqual(['1:h0', '1:0', '1:1', '1:2']);
@@ -229,8 +230,8 @@ describe('reconcileAriaCells', () => {
     expect(corner.THEAD!.children[0].hasAttribute('aria-owns')).toBe(false);
   });
 
-  it('lists every cell of the row in column order, and gives no list to a row that takes none', () => {
-    // The master leads: the start clone draws the header and the frozen column, the master the rest.
+  it('lists the leading row\'s own cells before the cells it takes, and gives no list to a row that takes none', () => {
+    // The master's row leads: the start clone draws the header and the frozen column, the master the rest.
     const tables = [
       table('master', { rows: [0], columns: [0, 1, 2], rowHeaders: 1 }),
       table('inline_start', { rows: [0], columns: [0], rowHeaders: 1 }),
@@ -253,6 +254,7 @@ describe('reconcileAriaCells', () => {
       start.TBODY!.querySelector('th'), start.TBODY!.querySelector('td'), masterCells[1], masterCells[2],
     ]);
     expect(new Set(ids).size).toBe(4);
+    expect(start.TBODY!.children[0].hasAttribute('aria-owns')).toBe(false);
     // The master's hidden row header and its covered copy of the frozen column are in no list.
     expect(master.TBODY!.querySelector('th')!.id).toBe('');
     expect(masterCells[0].id).toBe('');
@@ -310,10 +312,20 @@ describe('reconcileAriaCells', () => {
 
     const cells = (row: string) => [`${row}:h0`, `${row}:0`, `${row}:1`, `${row}:2`, `${row}:3`, `${row}:4`];
 
+    // The tables of the columns between the frozen ones lead: the top clone for the head row and the
+    // frozen top row, the master for the body, and the bottom clone for the frozen bottom row.
     expect(fullRow('top', 'THEAD', 0)).toEqual(cells('head'));
     expect(fullRow('top', 'TBODY', 0)).toEqual(cells('0'));
     expect(fullRow('master', 'TBODY', 2)).toEqual(cells('2'));
     expect(fullRow('bottom', 'TBODY', 0)).toEqual(cells('5'));
+    // The start and end tables' rows are presentation rows and take nothing.
+    [
+      ['top_inline_start_corner', 'THEAD', 0], ['top_inline_start_corner', 'TBODY', 0],
+      ['inline_start', 'TBODY', 2], ['inline_end', 'TBODY', 2], ['bottom_inline_start_corner', 'TBODY', 0],
+    ].forEach(([tableName, section, index]) => {
+      expect(byName.get(tableName as string)![section as 'THEAD' | 'TBODY']!.children[index as number]
+        .hasAttribute('aria-owns')).toBe(false);
+    });
     // No other table's row lists a cell: each grid row is one row.
     expect(tables.flatMap(item => [
       ...Array.from(item.THEAD!.querySelectorAll('[aria-owns]')),
@@ -867,7 +879,9 @@ describe('reconcileAriaCells', () => {
       const owned = (top.THEAD!.children[0].getAttribute('aria-owns') ?? '').split(' ')
         .map(id => cells.find(cell => cell.id === id)?.textContent);
 
+      // The top table's head row leads and takes the row header corner from the start corner.
       expect(owned).toEqual(['head:h0', 'head:0', 'head:1', 'head:2']);
+      expect(startCorner.THEAD!.children[0].hasAttribute('aria-owns')).toBe(false);
     });
 
     it('exposes a header the start corner clamps through the top table\'s full part', () => {

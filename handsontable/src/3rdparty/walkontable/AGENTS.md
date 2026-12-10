@@ -2399,10 +2399,12 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     the two cannot disagree and the focused copy is never hidden). Every other copy gets `aria-hidden`.
   - *One table row stands for each grid row* (`isGridRowOfTable`): the row of the table that draws the row's
     band (top, middle, bottom) and belongs to the leading column segment (`getLeadingSegment`: the
-    master/top/bottom tables whenever a column stands between the frozen ones; else the start tables with
-    row headers or frozen start columns; else the end tables). The main segment leads because a reader's
-    cursor is mostly in it: a data cell there is a DOM child of its `role="row"`, and only the row headers
-    and the frozen cells are reached through `aria-owns`.
+    master/top/bottom tables whenever a column lies between the frozen ones, else the start tables with row
+    headers or frozen start columns, else the end tables). The master leads because Firefox builds its table
+    model from the leading row's own children only: it ignores `aria-owns` on a row (any markup, tables or
+    divs) and does not count the cells a row owns, so only the leading table's cells get a row and a column
+    there, and the scrollable columns are the most of them. Do not drop `aria-owns` in Firefox: measured with
+    NVDA, it then loses the row header's row and reads the body out of order.
     `render/rows.ts` and `render/columnHeaderRows.ts` give only that row the `row` role and its index, and
     only a section that holds such a row is a `rowgroup`. That row takes the cells the other tables own
     (`aria-owns`). A row that takes cells lists every exposed cell of the grid row in column order (row
