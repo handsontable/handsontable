@@ -840,6 +840,10 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
 
 ### Known limits
 
+- The "Filter by value" list reads committed values, so the cells of a row inserted during a session show up as
+  blank cells there ("(Blank cells)" appears on a column with no blank of its own). The row is kept in place
+  (`rowsKeptInPlace()`), so unticking that entry hides nothing until the commit filters again. Leaving the kept
+  rows out of the list builders would touch the Filters value list that develop rebuilt as plain DOM; not done.
 - **Committing or discarding many scattered rows is slower than removing them without the plugin.** On
   100,000 rows, 1,000 scattered inserted rows discard in about 4.0 s and 1,000 scattered marks commit in
   about 3.9 s, where one `alter()` with the same 1,000 groups takes about 2.8 s with the plugin off

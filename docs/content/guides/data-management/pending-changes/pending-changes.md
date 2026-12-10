@@ -657,6 +657,7 @@ The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/ac
 - A removed row that a filter hides when you commit stays in your data, marked for removal.
 - When two columns read the same `data` property, a commit may not filter or sort again.
 - [`getDataMapAtColumn()`](@/api/filters.md#getdatamapatcolumn) of the Filters plugin returns the saved values while changes are pending.
+- A row inserted during a session has no saved values, so the **Filter by value** list counts its cells as blank cells. The row stays visible whatever you choose there, until the commit.
 - With [`autoColumnSize`](@/api/options.md#autocolumnsize), the crossed-out saved value does not widen its column.
 - Committing or discarding many scattered inserted or removed rows takes longer than removing them without the plugin. Contiguous rows are fast.
 - [`removeSelectedRows()`](@/api/rowSelection.md#removeselectedrows) returns `true` when the rows were only marked for removal.
