@@ -135,6 +135,22 @@ export class HostSpanStylesPage {
   readonly conditionInput: Locator;
   readonly operatorRadio: Locator;
   readonly valueSearchInput: Locator;
+  /**
+   * The open multi-select editor of the first multiselect cell, and its shared UI controls.
+   */
+  readonly multiSelectEditor: Locator;
+  readonly multiSelectSearchInput: Locator;
+
+  /**
+   * The input of the editable headers plugin, shown over a header while it is renamed.
+   */
+  readonly headerNameInput: Locator;
+  readonly multiSelectSearchIcon: Locator;
+  readonly multiSelectOptionLabel: Locator;
+  readonly multiSelectOptionInput: Locator;
+  readonly multiSelectOptionMark: Locator;
+  readonly multiSelectOptionText: Locator;
+
   readonly valueCheckboxLabel: Locator;
   readonly valueCheckboxText: Locator;
   readonly valueCheckboxBox: Locator;
@@ -190,6 +206,16 @@ export class HostSpanStylesPage {
     this.chipRemove = this.chip.locator('.ht-multi-select-chip-remove');
     this.overflow = this.multiselectCell.locator('.ht-multi-select-overflow');
 
+    this.multiSelectEditor = page.locator('.ht-multi-select-editor');
+    this.multiSelectSearchInput = this.multiSelectEditor.locator('input.ht-multi-select-editor-search-input');
+    this.headerNameInput = page.locator('input.htEditableHeaderInput');
+    this.multiSelectSearchIcon = this.multiSelectEditor.locator('.ht-multi-select-editor-search-icon');
+    this.multiSelectOptionLabel = this.multiSelectEditor.locator('li label.ht-checkbox').first();
+    this.multiSelectOptionInput = this.multiSelectOptionLabel.locator('input.ht-checkbox__input');
+    // The theme icon the checkbox draws its mark with, between the input and the text.
+    this.multiSelectOptionMark = this.multiSelectOptionLabel.locator('> :nth-child(2)');
+    this.multiSelectOptionText = this.multiSelectOptionLabel.locator('span.ht-checkbox__label');
+
     this.columnHeaderCell = page.locator('.ht_clone_top thead tr').first().locator('th').nth(1);
     this.columnHeaderSpan = this.columnHeaderCell.locator('span.colHeader');
 
@@ -204,15 +230,15 @@ export class HostSpanStylesPage {
     this.checkMarkIcon = this.checkMark.locator('.ht-icon');
     this.mixedMark = this.dropdownMenu.locator('.htItemWrapper > span.htMixed');
     this.mixedMarkIcon = this.mixedMark.locator('.ht-icon');
-    this.conditionCaptionLabel = this.dropdownMenu.locator('.htFiltersMenuCondition .htUISelectCaptionLabel').first();
+    this.conditionCaptionLabel = this.dropdownMenu.locator('.htFiltersMenuCondition .ht-select__value').first();
     this.conditionInput = this.dropdownMenu.locator('.htFiltersMenuCondition .htUIInput input').first();
     this.operatorRadio = this.dropdownMenu.locator('.htFiltersMenuOperators input[type="radio"]').first();
     this.valueSearchInput = this.dropdownMenu.locator('.htUIMultipleSelectSearch input');
     this.valueCheckboxLabel = this.dropdownMenu
-      .locator('.htUIMultipleSelect .ht_master .htCheckboxRendererLabel').first();
-    this.valueCheckboxText = this.valueCheckboxLabel.locator('> span:not(.htCheckboxRendererBox)');
-    this.valueCheckboxBox = this.valueCheckboxLabel.locator('.htCheckboxRendererBox');
-    this.valueCheckboxInput = this.valueCheckboxLabel.locator('.htCheckboxRendererInput');
+      .locator('.htUIMultipleSelect .ht-filters-value-list .ht-checkbox').first();
+    this.valueCheckboxText = this.valueCheckboxLabel.locator('.ht-checkbox__label');
+    this.valueCheckboxBox = this.valueCheckboxLabel.locator('.ht-icon');
+    this.valueCheckboxInput = this.valueCheckboxLabel.locator('.ht-checkbox__input');
     this.okButton = this.dropdownMenu.locator('.htUIButtonOK input');
     this.cancelButton = this.dropdownMenu.locator('.htUIButtonCancel input');
 
@@ -241,9 +267,10 @@ export class HostSpanStylesPage {
    * @param {boolean} [options.withoutHostStyles] Removes the host element rules before the grid is
    * built, for the clean render a hostile one is compared with.
    */
-  async goto({ sheetsBar = false, menus = false, nestedRows = false, withoutHostStyles = false }: {
+  async goto({ sheetsBar = false, menus = false, nestedRows = false, withoutHostStyles = false, editableHeaders = false }: {
     sheetsBar?: boolean;
     menus?: boolean;
+    editableHeaders?: boolean;
     nestedRows?: boolean;
     withoutHostStyles?: boolean;
   } = {}): Promise<void> {
@@ -254,6 +281,7 @@ export class HostSpanStylesPage {
     const query = [
       sheetsBar ? '&sheetsBar=1' : '',
       menus ? '&menus=1' : '',
+      editableHeaders ? '&editableHeaders=1' : '',
       nestedRows ? '&nestedRows=1' : '',
       withoutHostStyles ? '&withoutHostStyles=1' : '',
     ].join('');
@@ -321,6 +349,31 @@ export class HostSpanStylesPage {
   }
 
   /**
+   * Selects the first column's header with the keyboard and opens its rename input with F2. The page must
+   * be opened with `editableHeaders`.
+   */
+  async openHeaderEditor(): Promise<void> {
+    await this.page.evaluate(() => {
+      (window as unknown as { hot: { selectCell(row: number, col: number): boolean } }).hot.selectCell(0, 0);
+    });
+    await this.page.keyboard.press('ArrowUp');
+    await this.page.keyboard.press('F2');
+    await expect(this.headerNameInput).toBeFocused();
+  }
+
+  /**
+   * Selects the first data cell of the multi-select column and opens its editor with Enter.
+   */
+  async openMultiSelectEditor(): Promise<void> {
+    await this.page.evaluate(() => {
+      (window as unknown as { hot: { selectCell(row: number, col: number): boolean } }).hot.selectCell(0, 1);
+    });
+    await this.page.keyboard.press('Enter');
+    await expect(this.multiSelectSearchInput).toBeFocused();
+    await expect(this.multiSelectOptionText).toBeVisible();
+  }
+
+  /**
    * Opens a column's dropdown menu, with the Filters controls in it.
    *
    * @param {string} [label] The column header's label.
@@ -344,9 +397,9 @@ export class HostSpanStylesPage {
   async chooseCondition(name: string): Promise<void> {
     await this.conditionCaptionLabel.click();
 
-    const conditionsMenu = this.page.locator('.htFiltersConditionsMenu[role="menu"]');
+    const conditionsMenu = this.page.locator('.htFiltersConditionsMenu:visible');
 
-    await conditionsMenu.getByRole('menuitem', { name, exact: true }).click();
+    await conditionsMenu.getByRole('option', { name, exact: true }).click();
     await expect(conditionsMenu).toBeHidden();
     await expect(this.conditionCaptionLabel).toHaveText(name);
     await expect(this.conditionInput).toBeVisible();

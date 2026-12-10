@@ -1,6 +1,7 @@
-import { getShadowHostChain, isHTMLElement } from '../../../helpers/dom/element';
+import { getShadowHostChain } from '../../../helpers/dom/element';
 import { injectCoreStyles } from '../../stylesHandler';
 import { createFocusLayer, type FocusLayer } from './focusLayer';
+import { setPopupAnchor } from './marker';
 import type { Popup, PopupCloseReason, PopupOptions } from './types';
 
 const BLOCK = 'ht-popup';
@@ -10,6 +11,18 @@ const OPEN_ATTRIBUTE = 'data-ht-open';
  * id lookup does not reach into a shadow root, and two grids on one page may use one popup id.
  */
 const OWNER_POPUPS = new WeakMap<HTMLElement, HTMLElement>();
+
+/**
+ * Tells an anchor element from an anchor rectangle. It reads the node type and never tests the
+ * class: with a `uiContainer` in another document, an anchor built by the grid's document sits in
+ * the container's document and is no instance of that document's `Element`.
+ *
+ * @param {HTMLElement|DOMRect} anchor The popup's anchor.
+ * @returns {boolean}
+ */
+function isElementAnchor(anchor: unknown): anchor is HTMLElement {
+  return typeof anchor === 'object' && anchor !== null && (anchor as Partial<Node>).nodeType === 1;
+}
 
 /**
  * Tells whether an element is inside a popup, or inside a popup opened from it, however deep. A
@@ -128,7 +141,7 @@ export function createPopup(options: PopupOptions): Popup {
       return true;
     }
 
-    return isHTMLElement(anchor) && (anchor.contains(pressed) || getShadowHostChain(anchor).includes(pressed));
+    return isElementAnchor(anchor) && (anchor.contains(pressed) || getShadowHostChain(anchor).includes(pressed));
   };
 
   element.className = className ? `${BLOCK} handsontable ${className}` : `${BLOCK} handsontable`;
@@ -177,13 +190,15 @@ export function createPopup(options: PopupOptions): Popup {
       }
 
       const anchor = options.getAnchor();
-      const ownerPopup = isHTMLElement(anchor) ? anchor.closest<HTMLElement>(`.${BLOCK}`) : null;
+      const ownerPopup = isElementAnchor(anchor) ? anchor.closest<HTMLElement>(`.${BLOCK}`) : null;
 
       if (ownerPopup && ownerPopup !== element) {
         OWNER_POPUPS.set(element, ownerPopup);
       } else {
         OWNER_POPUPS.delete(element);
       }
+
+      setPopupAnchor(element, isElementAnchor(anchor) ? anchor : null);
 
       // The popup opened last is drawn on top: popups share one stacking level, so the order in the
       // container decides, and a list opened from a panel was built before the panel's popup.

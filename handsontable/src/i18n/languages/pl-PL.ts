@@ -109,6 +109,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'Oraz',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Lub',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Drugi warunek',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Zaznacz wszystko',
   [C.FILTERS_BUTTONS_CLEAR]: 'Odznacz wszystko',
@@ -118,6 +119,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Szukaj',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Wartość',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Druga wartość',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Pokazano [shown] z [total] wartości',
 
   [C.PAGINATION_SECTION]: 'Paginacja',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Liczba wierszy',
@@ -259,8 +261,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Liczba dostępnych opcji: [count]. Pierwsza: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Nieprawidłowa wartość. Popraw ją lub naciśnij Escape, aby anulować.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Odrzucono niepełną datę. Nic nie zostało zmienione.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Wybierz opcje',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Szukaj opcji',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Wybierz opcje dla [column], wiersz [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Wybierz opcje dla [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Szukaj opcji dla [column], wiersz [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Szukaj opcji dla [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Szukaj...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nie znaleziono wyników',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'Osiągnięto limit wyboru: [count]. Odznacz opcję, aby wybrać inną.',

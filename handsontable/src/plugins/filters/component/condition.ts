@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../../core/types';
-import { addClass, isHTMLElement } from '../../../helpers/dom/element';
+import { addClass, isHTMLElement, setAttribute } from '../../../helpers/dom/element';
 import { stopImmediatePropagation } from '../../../helpers/dom/event';
+import { A11Y_HIDDEN } from '../../../helpers/a11y';
 import { arrayEach } from '../../../helpers/array';
 import { isKey } from '../../../helpers/unicode';
 import { clone } from '../../../helpers/object';
@@ -51,7 +52,7 @@ export class ConditionComponent extends BaseComponent {
    */
   constructor(hotInstance: HotInstance, options: {
     id: string; name: string | (() => string); addSeparator: boolean; menuContainer?: HTMLElement;
-    hiddenWhen?: (() => boolean);
+    hiddenWhen?: (() => boolean); selectLabel?: string;
   }) {
     super(hotInstance, {
       id: options.id,
@@ -62,7 +63,8 @@ export class ConditionComponent extends BaseComponent {
     this.name = options.name;
     this.addSeparator = options.addSeparator;
 
-    this.elements.push(new SelectUI(hotInstance, { menuContainer: options.menuContainer }));
+    // The name of the select, for a section with no visible label of its own (the second condition).
+    this.elements.push(new SelectUI(hotInstance, { menuContainer: options.menuContainer, label: options.selectLabel }));
     this.elements.push(new InputUI(hotInstance, { placeholder: C.FILTERS_BUTTONS_PLACEHOLDER_VALUE }));
     this.elements.push(new InputUI(hotInstance, { placeholder: C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE }));
     this.registerHooks();
@@ -76,8 +78,7 @@ export class ConditionComponent extends BaseComponent {
   registerHooks() {
     this.getSelectElement()
       .addLocalHook('select', (command: ConditionDescriptor) => this.#onConditionSelect(command))
-      .addLocalHook('afterClose', () => this.runLocalHooks('afterClose'))
-      .addLocalHook('tabKeydown', (event: Event) => this.runLocalHooks('selectTabKeydown', event));
+      .addLocalHook('afterClose', () => this.runLocalHooks('afterClose'));
 
     arrayEach(this.getInputElements(), (input) => {
       input.addLocalHook('keydown', (event: KeyboardEvent) => this.#onInputKeyDown(event));
@@ -221,6 +222,12 @@ export class ConditionComponent extends BaseComponent {
         addClass(label, 'htFiltersMenuLabel');
 
         label.textContent = value;
+
+        // The select carries this text as its own name (a `label` hidden from the eye), so a screen
+        // reader that reads the row would hear the phrase twice. The visible text is for the eye.
+        if (this.hot?.getSettings().ariaTags) {
+          setAttribute(label, [A11Y_HIDDEN()]);
+        }
 
         wrapper.appendChild(label);
 

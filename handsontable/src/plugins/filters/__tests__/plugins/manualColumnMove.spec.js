@@ -52,7 +52,7 @@ describe('Filters UI cooperation with ManualColumnMove', () => {
     // filtering first value of column (deselecting checkbox)
     await dropdownMenu(0);
 
-    await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+    await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
     await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
     // moving column
@@ -62,7 +62,7 @@ describe('Filters UI cooperation with ManualColumnMove', () => {
     // filtering first value of column (deselecting checkbox)
     await dropdownMenu(2);
 
-    await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+    await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
     await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
     expect(getData().length).toBe(2);
@@ -110,7 +110,7 @@ describe('Filters UI cooperation with ManualColumnMove', () => {
     // filtering first value of column (deselecting checkbox)
     await dropdownMenu(0);
 
-    await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(1) [type=checkbox]'));
+    await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
     await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
     // moving column
@@ -120,7 +120,7 @@ describe('Filters UI cooperation with ManualColumnMove', () => {
     // filtering second value of column (deselecting checkbox)
     await dropdownMenu(1);
 
-    await simulateClick(byValueBoxRootElement().querySelector('tr:nth-child(2) [type=checkbox]'));
+    await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) [type=checkbox]'));
     await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
 
     expect(getData().length).toEqual(2);

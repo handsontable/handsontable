@@ -1,8 +1,11 @@
 import type { HotInstance } from '../../../core/types';
-import { addClass, removeClass, setAttribute } from '../../../helpers/dom/element';
-import { A11Y_LABEL } from '../../../helpers/a11y';
-import { createIcon, syncIcon } from '../../../themes/engine/icons';
+import type EventManager from '../../../eventManager';
+import { addClass, removeClass } from '../../../helpers/dom/element';
+import { syncIcon } from '../../../themes/engine/icons';
+import { createCheckbox } from '../../../utils/ui/controls/checkbox';
 import { setControlDisabled } from '../../../utils/ui/controls/state';
+import { createSearchInput } from '../../../utils/ui/controls/textInput';
+import type { TextInputHandle } from '../../../utils/ui/controls/types';
 import { getCheckboxElement } from '../utils/utils';
 
 const classPrefix = 'ht-multi-select-editor';
@@ -58,78 +61,87 @@ export function createSearchInputWrapper({ root }: { root: Document }): HTMLDivE
 
 /**
  * The class the search icon carried before icons became elements, when it was a `<div>` painted by an `iconsMap`
- * rule. Kept on the new `<i class="ht-icon ht-icon-search">` as a legacy hook for custom
- * stylesheets (`.ai/BREAKING-CHANGES.md`: a class Handsontable produces stays in the DOM); nothing
- * in the shipped CSS targets it any more.
+ * rule. Kept on the icon the shared search field draws, as a legacy hook for custom stylesheets
+ * (`.ai/BREAKING-CHANGES.md`: a class Handsontable produces stays in the DOM). The editor's own
+ * stylesheet positions the icon by it.
  */
 export const LEGACY_SEARCH_ICON_CLASS = 'ht-multi-select-editor-search-icon';
 
 /**
  * The slot class `syncIcon()` keys the search icon on, so a refresh re-applies the mapping to the
- * existing element instead of appending a second icon to the wrapper.
+ * existing element instead of appending a second icon to the field.
  */
 const SEARCH_ICON_SLOT_CLASS = 'ht-multi-select-editor-search-slot';
 
 /**
- * Creates the search icon element: a real `<i class="ht-icon ht-icon-search">` (`createIcon()`),
- * styled by the generic `.ht-icon-search` rule the theme engine generates for every icon slot, and
- * still carrying the legacy class name.
+ * The classes the search icon keeps besides its slot class. `syncIcon()` rewrites the icon's classes
+ * when the theme's mapping moves, so every class it must keep is passed back to it.
  */
-export function createSearchIcon(
-  { hotInstance }: { hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager'> }
-): HTMLElement {
-  return createIcon(hotInstance, 'search', { className: `${LEGACY_SEARCH_ICON_CLASS} ${SEARCH_ICON_SLOT_CLASS}` });
+const SEARCH_ICON_CLASSES = `ht-field__icon ${LEGACY_SEARCH_ICON_CLASS}`;
+
+/**
+ * Creates the search field: the shared layer's search input (`createSearchInput()`), named by a
+ * hidden label, with the theme's search icon inside its box. The input keeps its legacy class and
+ * an `id` that carries the Handsontable instance id, so two grids on one page never share it. Its
+ * name and placeholder are translated, so they are written by `applySearchInputTexts()` each time
+ * the editor is prepared.
+ */
+export function createSearchField({ hotInstance, instanceId, eventManager }: {
+  hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager' | 'getSettings'>;
+  instanceId: string;
+  eventManager: EventManager;
+}): TextInputHandle {
+  const handle = createSearchInput({
+    rootDocument: hotInstance.rootDocument,
+    eventManager,
+    // Truthy, as core reads the setting, so a later state write (disabled, invalid) follows the grid.
+    ariaTags: Boolean(hotInstance.getSettings().ariaTags),
+    iconHost: hotInstance,
+    id: `${instanceId}-${SEARCH_INPUT_CLASS}`,
+    label: '',
+    hideLabel: true,
+    className: SEARCH_INPUT_CLASS,
+  });
+  const icon = handle.controlBox.querySelector<HTMLElement>('.ht-field__icon');
+
+  icon?.classList.add(LEGACY_SEARCH_ICON_CLASS, SEARCH_ICON_SLOT_CLASS);
+  handle.control.size = 3;
+  // Makes the element recognizable by Handsontable as its own component's element.
+  handle.control.setAttribute('data-hot-input', '');
+
+  return handle;
 }
 
 /**
- * Re-applies the theme's current icon mapping to the search icon inside a dropdown's search-input
- * wrapper. The dropdown is built once per editor and reused, so without this a runtime `icons` remap
- * or theme switch would never reach the slot. A no-op unless the theme's icons revision moved.
+ * Re-applies the theme's current icon mapping to the search icon inside the search field's control
+ * box. The dropdown is built once per editor and reused, so without this a runtime `icons` remap or
+ * theme switch would never reach the slot. A no-op unless the theme's icons revision moved.
  */
 export function refreshSearchIcon(
-  { hotInstance, wrapper }: {
+  { hotInstance, controlBox }: {
     hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager'>;
-    wrapper: HTMLElement;
+    controlBox: HTMLElement;
   }
 ): void {
-  syncIcon(hotInstance, wrapper, SEARCH_ICON_SLOT_CLASS, 'search', {
-    className: LEGACY_SEARCH_ICON_CLASS,
+  syncIcon(hotInstance, controlBox, SEARCH_ICON_SLOT_CLASS, 'search', {
+    className: SEARCH_ICON_CLASSES,
   });
 }
 
 /**
- * Creates the search input element. Its `id` carries the Handsontable instance id, so two grids on
- * one page never share it. Its name and placeholder are translated, so they are written by
- * `applySearchInputTexts()` each time the editor is prepared.
- */
-export function createSearchInputElement(
-  { root, instanceId }: { root: Document; instanceId: string }
-): HTMLInputElement {
-  const inputElement = root.createElement('input');
-
-  setAttribute(inputElement, [
-    ['type', 'text'],
-    ['size', 3],
-    ['id', `${instanceId}-${SEARCH_INPUT_CLASS}`],
-    // Makes the element recognizable by Handsontable as its own component's element.
-    ['data-hot-input', ''],
-  ]);
-  addClass(inputElement, SEARCH_INPUT_CLASS);
-
-  return inputElement;
-}
-
-/**
- * Writes the search input's accessible name and placeholder, in the grid's current language.
+ * Writes the search field's name (its hidden label) and placeholder, in the grid's current language.
+ * The name is the label's text, so it holds with `ariaTags: false` too. An unchanged name is not
+ * written again: VoiceOver reads a focused field again on any change to its name, even to the same text.
  */
 export function applySearchInputTexts(
-  inputElement: HTMLInputElement,
+  field: Pick<TextInputHandle, 'label' | 'control'>,
   { label, placeholder }: { label: string; placeholder: string }
 ): void {
-  setAttribute(inputElement, [
-    A11Y_LABEL(label),
-    ['placeholder', placeholder],
-  ]);
+  if (field.label.textContent !== label) {
+    field.label.textContent = label;
+  }
+
+  field.control.placeholder = placeholder;
 }
 
 /**
@@ -272,11 +284,18 @@ export interface CreateListItemElementOptions {
   checked?: boolean;
   disabled?: boolean;
   ariaTags?: boolean;
+  eventManager: EventManager;
   hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager'>;
 }
 
 /**
- * Creates a single dropdown row with a checkbox and label.
+ * Creates a single dropdown row: an `li` holding the shared layer's checkbox
+ * (`label.ht-checkbox > input + icon + span`), named by the option's text. The list stays a plain list
+ * of native checkboxes: a `listbox` cannot hold a checkbox. The checkbox keeps its focus when the
+ * `maxSelections` limit blocks it, so the arrow keys still reach it.
+ *
+ * Returns the row and `releaseCheckbox`, which removes the listeners the checkbox registered. Call it
+ * when the row leaves the list.
  */
 export function createListItemElement({
   rootDocument,
@@ -287,15 +306,21 @@ export function createListItemElement({
   checked = false,
   disabled = false,
   ariaTags = true,
+  eventManager,
   hotInstance,
-}: CreateListItemElementOptions): HTMLLIElement {
+}: CreateListItemElementOptions): { itemElement: HTMLLIElement; releaseCheckbox: () => void } {
   const itemElement = rootDocument.createElement('li');
-  const innerContainer = rootDocument.createElement('div');
-  const checkboxElement = rootDocument.createElement('input');
-  const labelElement = rootDocument.createElement('label');
+  const checkbox = createCheckbox({
+    rootDocument,
+    eventManager,
+    ariaTags,
+    iconHost: hotInstance,
+    label: itemValue,
+    keepFocusable: true,
+  });
+  const checkboxElement = checkbox.control;
 
   checkboxElement.id = `${instanceId}-${CHECKBOX_ID_PREFIX}${indexWithinList}`;
-  checkboxElement.type = 'checkbox';
   checkboxElement.dataset.value = itemValue;
   checkboxElement.dataset.index = String(indexWithinList);
   // Makes the element recognizable by Handsontable as its own component's element.
@@ -305,20 +330,9 @@ export function createListItemElement({
     checkboxElement.dataset.key = itemKey;
   }
 
-  labelElement.htmlFor = checkboxElement.id;
-  labelElement.textContent = itemValue;
-
-  innerContainer.appendChild(checkboxElement);
-  // Structurally the same as `checkboxRenderer`'s tick: an `<input>` can hold no
-  // children, so the checked-state icon is a sibling instead, inserted right after it and before
-  // the label. `_multi-select-editor.scss` drives its visibility with `input:checked + .ht-icon`
-  // rather than the `.ht-multi-select-editor-item-selected` class `selectItem()`/`deselectItem()`
-  // also toggle - that class is still applied, but only for the row's background highlight now.
-  innerContainer.appendChild(createIcon(hotInstance, 'checkbox'));
-  innerContainer.appendChild(labelElement);
-  itemElement.appendChild(innerContainer);
+  itemElement.appendChild(checkbox.element);
   // After the row is built, so the row gets its disabled class too.
   setItemCheckboxDisabled(checkboxElement, disabled && !checked, ariaTags);
 
-  return itemElement;
+  return { itemElement, releaseCheckbox: checkbox.destroy };
 }

@@ -3,6 +3,15 @@ import { createControlIcon, joinClassNames, setControlDisabled } from '../contro
 import type { NativeSelectHandle, SelectOption, SelectOptions } from './types';
 
 /**
+ * The classes of the arrow icon in a native select's box. A surface that keeps the arrow in step
+ * with the theme through `syncIcon()` passes them back, because a re-sync rewrites the icon's
+ * classes.
+ *
+ * @type {string}
+ */
+export const SELECT_ARROW_ICON_CLASS_NAME = 'ht-field__icon ht-field__icon--end';
+
+/**
  * Creates a labeled native `select`. The browser supplies the keyboard, the popup, type-ahead,
  * and the picker of a touch device.
  *
@@ -49,7 +58,7 @@ export function createNativeSelect(options: SelectOptions): NativeSelectHandle {
   // `select` leaves its rounded corners unfilled.
   field.controlBox.classList.add('ht-field__control--select');
   field.controlBox.appendChild(
-    createControlIcon(options, 'arrowDown', { className: 'ht-field__icon ht-field__icon--end' })
+    createControlIcon(options, 'arrowDown', { className: SELECT_ARROW_ICON_CLASS_NAME })
   );
 
   /**
@@ -72,6 +81,8 @@ export function createNativeSelect(options: SelectOptions): NativeSelectHandle {
   return {
     element: field.element,
     control: select,
+    label: field.label,
+    controlBox: field.controlBox,
     setDisabled,
     focus: () => select.focus(),
     getValue: () => select.value,

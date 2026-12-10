@@ -82,7 +82,7 @@ const DISCOVERY_STATES: Record<string, (page: Page, entry: DiscoveryPage, root: 
       }
     }
     await page.keyboard.press('ArrowDown');
-    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.htUIMultipleSelectHot')),
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.ht-filters-value-list')),
       { message: 'ArrowDown from the search field moved the focus into the filter value list' }).toBe(true);
   },
   'multi-range': async(page, _entry, root) => {

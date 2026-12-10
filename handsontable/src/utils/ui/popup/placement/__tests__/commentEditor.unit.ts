@@ -56,6 +56,47 @@ describe('computeCommentEditorPosition', () => {
     });
   });
 
+  describe('with a gutter at the left edge', () => {
+    // A 15px gutter on both edges: the box runs from 15 to 985, and page x = 0 sits 15px from the viewport's
+    // left edge when the window is not scrolled.
+    const gutter = {
+      ...input,
+      viewport: { innerWidth: 1000, innerHeight: 800, boxLeft: 15, boxRight: 985 },
+      scroll: { x: 0, y: 70 },
+    };
+
+    it('opens at the cell\'s inline end in page coordinates, which the gutter shifts from the viewport\'s', () => {
+      // 200 - 15 + 100
+      expect(computeCommentEditorPosition(gutter).x).toBe(285);
+    });
+
+    it('flips to the left of the cell when it does not fit before the box\'s right edge', () => {
+      // 200 + 100 + 240 = 540 fits a box ending at 540, and not one ending at 539.
+      expect(computeCommentEditorPosition({ ...gutter, viewport: { ...gutter.viewport, boxRight: 540 } }).x).toBe(285);
+      expect(computeCommentEditorPosition({ ...gutter, viewport: { ...gutter.viewport, boxRight: 539 } }).x)
+        .toBe(200 - 15 - 240 - 1);
+    });
+  });
+
+  describe('with an origin the caller measured', () => {
+    // A transformed root element shifts the page's origin by 20px and its box moves with the scroll, so
+    // the origin is not the box's left edge less the scroll offset.
+    it('takes page x = 0 from `originX` and not from the box and the scroll', () => {
+      const scrolled = {
+        ...input,
+        viewport: { innerWidth: 1000, innerHeight: 800, boxLeft: -30, boxRight: 955, originX: -30 },
+        scroll: { x: 50, y: 70 },
+      };
+
+      // 200 + 30 + 100, where the box less the scroll would give 200 + 80 + 100.
+      expect(computeCommentEditorPosition(scrolled).x).toBe(330);
+      expect(computeCommentEditorPosition({
+        ...scrolled,
+        viewport: { innerWidth: 1000, innerHeight: 800, boxLeft: -30, boxRight: 955 },
+      }).x).toBe(380);
+    });
+  });
+
   describe('in an RTL grid', () => {
     const rtl = { ...input, direction: 'rtl' as const };
 
@@ -89,6 +130,32 @@ describe('computeCommentEditorPosition', () => {
       // 240 + 50 + 100 - 340 = 50; one pixel to the left flips: 239 + 50 + 100 + 1.
       expect(computeCommentEditorPosition({ ...rtl, cell: { ...input.cell, left: 240 } }).x).toBe(50);
       expect(computeCommentEditorPosition({ ...rtl, cell: { ...input.cell, left: 239 } }).x).toBe(390);
+    });
+
+    describe('under a transformed root element', () => {
+      // The origin is where the transform and the scroll put it, so the visible left edge (viewport x = 0, which
+      // `boxLeft` is here) is `-originX` in page coordinates, and is the scroll offset only on a page nothing moves.
+      const shifted = (originX: number, left: number) => ({
+        ...rtl,
+        cell: { ...input.cell, left },
+        scroll: { x: -50, y: 70 },
+        viewport: { innerWidth: 1000, innerHeight: 800, boxLeft: 0, boxRight: 1000, originX },
+      });
+
+      it('stays on the left of the cell while the editor starts inside the viewport, for a page shifted right', () => {
+        // 250 - 20 - 240 = -10: 10px inside the viewport, which the scroll offset (-50) would not tell.
+        expect(computeCommentEditorPosition(shifted(20, 250)).x).toBe(-10);
+        // The same editor flips once it starts before the viewport: 230 - 20 + 100 + 1.
+        expect(computeCommentEditorPosition(shifted(20, 230)).x).toBe(311);
+      });
+
+      it('flips when the editor starts before the viewport, for a page shifted left', () => {
+        // 250 + 20 - 240 = 30: 10px inside the viewport.
+        expect(computeCommentEditorPosition(shifted(-20, 250)).x).toBe(30);
+        // 230 + 20 - 240 = 10: 10px before the viewport, and past the scroll offset (-50) the old test used:
+        // 230 + 20 + 100 + 1.
+        expect(computeCommentEditorPosition(shifted(-20, 230)).x).toBe(351);
+      });
     });
 
     it('reads no viewport width', () => {

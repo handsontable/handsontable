@@ -51,8 +51,8 @@ export class SheetsBarPage {
   }
 
   tabByName(name: string): Locator {
-    // The tab itself carries the button role now, and its accessible name is the sheet name —
-    // the trigger glyph inside it is hidden from the accessibility tree.
+    // The tab is a native button, and its accessible name is the sheet name: the trigger glyph
+    // inside it is hidden from the accessibility tree.
     return this.bar.getByRole('button', { name, exact: true });
   }
 
@@ -550,6 +550,17 @@ export class SheetsBarPage {
 
       hot.updateSettings({ sheetsBar: { sheets: hot.getSettings().sheetsBar.sheets } });
     });
+  }
+
+  /**
+   * Sets the bar's `controls` option through `updateSettings()`, keeping the workbook.
+   */
+  async setControls(controls: boolean | Record<string, boolean>): Promise<void> {
+    await this.page.evaluate((value) => {
+      const hot = (window as never as { hot: any }).hot;
+
+      hot.updateSettings({ sheetsBar: { sheets: hot.getSettings().sheetsBar.sheets, controls: value } });
+    }, controls);
   }
 
   /**

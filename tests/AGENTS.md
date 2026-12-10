@@ -728,6 +728,8 @@ The context, column and sheets bar menus, the Filters panel and the `autocomplet
 `handsontable` editor lists are nested grids today and will be rebuilt as semantic DOM. A new spec reads
 them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPage.ts`, never through
 `.ht_master td` selectors of its own, so the rebuild changes those three files and no spec.
+The Filters value list was the first to move (20.0): it is `ul.ht-filters-value-list` with one `li` per
+value, and "Select all" and "Select none" are `button` elements.
 
 - Each takes a scope: where the surface renders (a `Page`, a `FrameLocator`, or the `uiContainer`
   element as a `Locator`). `MenuPage(scope, kind)` covers `itemLabels()`, `item()`, `clickItem()`,
@@ -855,8 +857,10 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
   `afterScroll` hook in one task: its three-option list cannot scroll, and no route through the DOM or
   real input arms the refocus and closes the editor inside its 100 ms window in one task.
 - A menu root and the Filters panel are the visible container, so two grids in one scope work while only
-  one menu is open. The Filters condition lists are read by their order in the scope: give each grid
-  that uses Filters a scope of its own.
+  one menu is open. The open Filters condition list is read from the scope, and which select it belongs
+  to from that select's own open state (both lists stay in the DOM while closed, and the one opened last
+  moves to the end of its container, so their order says nothing): give each grid that uses Filters a scope
+  of its own.
 - `e2e/ui-hosts.spec.ts` calls every method once in the `plain` host. A new method gets a call there.
 - `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
   lists are virtualized.
@@ -1069,6 +1073,20 @@ is in
   `goto()` rethrows it.
 - A negative assertion ("nothing fired") uses a bounded settle ONLY beside a
   positive control in the same test.
+
+**A `page.mouse.wheel()` does not scroll the same distance on every engine.**
+Firefox scrolls a short scroll container by one page of it per wheel event at
+most, whatever `deltaY` says: `wheel(0, 2000)` over the 110px Filters value list
+moved it 92px there and the whole distance on Chromium and WebKit. A test that
+needs the list scrolled past a row turns the wheel inside `expect(…).toPass()`
+until the state it waits for is there
+(`filters-value-list-semantics.spec.ts`), never once with a large delta.
+
+**A computed-style read in a shared page object declares the theme axis for
+every spec that imports it.** The leg sweep reads a page object as a whole, so
+one `getComputedStyle()` in `FiltersValueListPage` asked 17 specs for
+`THEMES_TAG`. Keep such a read in the spec that needs it (`toHaveCSS()` on a
+locator the page object returns).
 
 **A scroll write is answered one frame later, and a read in between sees the
 grid half-moved.** A programmatic scroll – a `scrollLeft` write, or a key press
@@ -2000,8 +2018,8 @@ judges (`lib/keyboard-walker.mjs`, tested in `lib/__tests__/keyboard-walker.test
   move), the text of the focused text field (`focusedText`, counted as a text change only while the focus
   stays on the same element: a key that also moves the focus reads as a focus move), and a key that only
   switches a mode (`then` presses the key that shows the mode). The column menu's Filter by value list
-  is a grid of its own: the snapshot reads its highlighted item and its checked values while the menu is
-  open, because its keys change only those. The editor's text, caret and list read
+  is a list of checkboxes with a highlight of its own: the snapshot reads its highlighted value and its
+  checked values while the menu is open, because its keys change only those. The editor's text, caret and list read
   `null` while it is closed, so they count as changed only while the editor stays open: a key that
   closes the editor closed it, and a probe that expects an edit reads that as another effect.
 - **A probe's step is its id.** A probe finding has a step and no selector (`probeStep()`): the
@@ -3689,7 +3707,7 @@ screen readers (`docs/AGENTS.md` 2.20).
   check all header (the `editors` group filled the NVDA run step's 40 minutes), `structure` for nested and collapsible headers, merged cells and the freeze bars,
   `status` for the status messages and the bars around the grid: pagination, the sheets bar, a dialog, a
   notification, the loading and empty data overlays, and a value that resolves later, `formulas` for the
-  formula bar, its suggestions and function help, and a cell that shows a formula's result), each group is a
+  formula bar, its suggestions and function help, the formula builder, and a cell that shows a formula's result; the formula builder moved there from `editors` when that group outgrew the run step), each group is a
   matrix entry of both jobs in `.github/workflows/screenreader.yml` with its own job, `HOT_SR_GROUP`,
   artifacts (`screenreader-transcripts-<project>-<group>`, `screenreader-goldens-<project>-<group>`) and
   check run (`Screen reader / <project> <group> report`), and a run without `HOT_SR_GROUP` (a local one)

@@ -41,6 +41,16 @@
  * @property {string[]} [files] Files a `run` entry applies to. Set by the `Report`.
  * @property {RuleExample} [example] The before and after example of the rule that made the entry, when it has one. The
  * runner fills it from the rule, like `guideUrl`.
+ * @property {Suggestion[]} [suggestions] The code the rule's suggester (`suggest`) computed from the value at the spot,
+ * one per line of the entry that has one. Absent when there is none. Never written into a file.
+ */
+
+/**
+ * A replacement the tool computed for one spot it could not rewrite: the report shows it, the file never gets it.
+ *
+ * @typedef {object} Suggestion
+ * @property {number|null} line One-based line in the file of the spot it is for.
+ * @property {string} code The suggested code, which may hold line breaks.
  */
 
 /**
@@ -71,6 +81,8 @@
  * @property {number} [markColumn] The zero-based column of the spot, for a js part: where several JSX elements share
  * `line`, the marker goes in front of the element that holds the spot. Without it, the first element of the line.
  * @property {Array<number|undefined>} [markColumns] The columns of a collapsed group, in the order of `lines`.
+ * @property {Suggestion[]} [suggestions] Suggested code per spot, with lines inside the part's own source; the runner
+ * adds the line offset, as for `line`.
  * @property {'run'} [scope] `run` for a note that is the same in every file (a rule's `note`), so the report shows
  * it once with the list of files.
  * @property {string} [mergeKey] A later entry of the same part with the same key replaces this one instead of adding
@@ -106,6 +118,8 @@
  * marker and the entry (see `createContext()` in `runner.mjs`).
  * @property {RuleExample} [example] A before and after example that the report shows once per rule, next to the guide
  * link (see `exampleProblems()` in `manifest.mjs`).
+ * @property {string} [suggest] The suggester (`SUGGESTERS` in `lib/suggest/index.mjs`) that computes a replacement for
+ * each spot from the value there. Only on a rule that does not rewrite.
  * @property {string} [modulePath] Absolute path of the module of a `custom` rule.
  */
 
@@ -170,12 +184,14 @@
  * @property {object} root The parsed form of this part, edited in place. `js`: a jscodeshift Collection.
  * `css`: a postcss Root. `json`: the parsed JSON value. Other kinds: whatever the adapter documents.
  * @property {(entry: ReportInput) => void} report Add a report entry. Identical entries collapse.
- * @property {(target: object, ruleId: string, text: string, comment?: string) => boolean} todo Leave a
+ * @property {(target: object, ruleId: string, text: string, comment?: string,
+ * extra?: {suggestions?: Suggestion[]}) => boolean} todo Leave a
  * `TODO(handsontable-codemod <ruleId>): <first sentence of text> See <guide link>` comment before `target` (a js
  * AST node or path, or a postcss node) unless that exact comment is already there, and add a `manual` report
  * entry that carries the whole `text`. `comment` replaces `text` as the source of the comment when the caller
  * has a better short form. The link is added only for a rule that has a `guide` anchor. Returns whether a comment
- * was inserted. Files that cannot hold comments (`json`) get the report entry only.
+ * was inserted. Files that cannot hold comments (`json`) get the report entry only. `extra.suggestions` goes on the
+ * entry, never into the comment.
  * @property {(target: object, ruleId: string, text: string) => boolean} comment The comment half of `todo`: leave
  * the TODO comment, with `text` as its source, and add no report entry. A transform whose own entry already carries
  * the advice (a removal) uses it, so the report says it once. Returns whether a comment was inserted.
@@ -208,6 +224,9 @@
  * that holds a `catalog:` spec. `null` for any other part and when no `pnpm-workspace.yaml` lies between the file and
  * the project directory.
  * @property {string} fileSource The text of the whole file. A part of a Vue file shares it with the other blocks.
+ * @property {ComponentTemplate[]} componentTemplates For a `js` part, the templates of the same file: the `<template>`
+ * of a Vue file (`owner` is `null`, the whole script is the component), and each inline template of an Angular
+ * component (`owner` is the class its `@Component` decorates). Empty for every other part.
  * @property {boolean|null} projectUsesHandsontable For an HTML page: `true` when a `package.json` above it declares
  * Handsontable or a wrapper, `false` when the ones the run knows do not, `null` when that is not known (no `package.json`
  * above it in the run, one that cannot be read, a part that is not an HTML page, or a plan with no rule that asks). A rule
@@ -251,9 +270,11 @@
  * @property {(rules: Rule[], source: string, fileKinds: FileKind[]) => Rule[]} [rescue] The rules that may run on a file
  * the adapter's precheck rejected (`fileKinds` are the part kinds of that adapter). The runner calls it only for a file that fails the precheck, and runs the module with the
  * returned rules alone, so every other rule keeps the guard.
- * @property {{fileKinds: FileKind[], precheck?: RegExp}} [scan] Only for a module whose kinds run in phase 2.
+ * @property {{fileKinds: FileKind[], precheck?: RegExp|((rules: Rule[]) => RegExp)}} [scan] Only for a module whose kinds
+ * run in phase 2.
  * In phase 1 the runner also calls `apply`, with the module's rules, on parts of the listed `fileKinds`, so the
- * module can collect facts. The module must not edit in that call. `precheck` replaces the adapter's precheck for
+ * module can collect facts. The module must not edit in that call. `precheck` (a pattern, or a function of the rules of
+ * the step that returns one) replaces the adapter's precheck for
  * that visit, so a file that never names Handsontable can still be scanned. Tell the two calls apart by
  * `ctx.fileKind`: phase 2 visits `package.json` only, so `json` means edit and any other kind means scan.
  */
@@ -273,12 +294,26 @@
  * @property {number} lineOffset Zero-based line of the part inside the file, added to reported lines.
  * @property {boolean} [scoped] `true` for a Vue `<style scoped>` block. Set by the Vue adapter on `css` parts.
  * @property {boolean} [module] `true` for a Vue `<style module>` block. Set by the Vue adapter on `css` parts.
+ * @property {boolean} [setup] `true` for a Vue `<script setup>` block, `false` for a plain `<script>`. Set by the Vue
+ * adapter on `js` parts.
+ * @property {object|null} [owner] On the `template` part of an inline Angular template: the class its `@Component`
+ * decorates, or `null` when the call decorates no class. Not set on any other part (a Vue `<template>` has none).
  * @property {number} [start] Offset of the part's text inside the file. Set by the Vue adapter.
  * @property {number} [end] Offset where the part's text ends inside the file. Set by the Vue adapter.
  * @property {boolean} changed Set by `ctx.markChanged()`.
  * @property {import('./lib/carrier.mjs').MarkerCarriers} [carriers] The array elements and statements of a `js` part
  * whose markers `printJsPart()` splices in as text, and the statements it cuts out. Made by the runner on first use and
  * committed after the last transform.
+ */
+
+/**
+ * A template of the component a `js` part belongs to (`ctx.componentTemplates`).
+ *
+ * @typedef {object} ComponentTemplate
+ * @property {string} source The template text.
+ * @property {object|null} owner The class of an Angular component, `null` for a Vue file.
+ * @property {boolean} scriptSetup For a Vue file: whether it has a `<script setup>` block. Only then does the template
+ * read the names at the top of a script block (a plain `<script>` alone exposes what its component object returns).
  */
 
 /**

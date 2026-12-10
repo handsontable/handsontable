@@ -73,7 +73,7 @@ describe('Comments', () => {
 
       await waitForNextAnimationFrames(25);
 
-      expect(editor.parentNode.style.display).toEqual('block');
+      expect(editor.closest('.htComments').style.display).toEqual('block');
     });
   });
 
@@ -88,6 +88,7 @@ describe('Comments', () => {
 
       afterEach(() => {
         $('html').attr('dir', 'ltr');
+        document.body.style.removeProperty('overflow-y');
       });
 
       it('should display comment indicators in the appropriate cells', async() => {
@@ -326,6 +327,10 @@ describe('Comments', () => {
           $('html').attr('dir', 'ltr');
         }
 
+        // The runner's stylesheet (jasmine.css) sets `overflow-y: scroll` on the body, which draws a vertical
+        // scrollbar on a page that does not scroll. This case is about a page without one.
+        document.body.style.overflowY = 'auto';
+
         const defaultRowHeight = getDefaultRowHeight();
         const rowCount = Math.floor(window.innerHeight / defaultRowHeight);
 
@@ -339,6 +344,9 @@ describe('Comments', () => {
 
         expect(Handsontable.dom.hasVerticalScrollbar(window)).toBe(false);
         expect(Handsontable.dom.hasHorizontalScrollbar(window)).toBe(false);
+        // No scrollbar takes space: the viewport is as wide and as tall as the window.
+        expect(document.documentElement.clientWidth).toBe(window.innerWidth);
+        expect(document.documentElement.clientHeight).toBe(window.innerHeight);
 
         const plugin = getPlugin('comments');
         const $editor = $(plugin.getEditorInputElement());
@@ -429,7 +437,7 @@ describe('Comments', () => {
 
       const editor = getPlugin('comments').getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('block');
+      expect(editor.closest('.htComments').style.display).toBe('block');
     });
 
     it('should display comment after defined delay when custom `displayDelay` option of `comments` plugin is set', async() => {
@@ -543,7 +551,7 @@ describe('Comments', () => {
 
     plugin.showAtCell(0, 0);
 
-    expect(editor.parentNode.style.display).toEqual('block');
+    expect(editor.closest('.htComments').style.display).toEqual('block');
   });
 
   describe('API', () => {
@@ -697,11 +705,11 @@ describe('Comments', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toEqual('none');
+      expect(editor.closest('.htComments').style.display).toEqual('none');
 
       plugin.showAtCell(1, 1);
 
-      expect(editor.parentNode.style.display).toEqual('block');
+      expect(editor.closest('.htComments').style.display).toEqual('block');
     });
 
     it('should allow closing the comment editor using the `hide` method', async() => {
@@ -715,11 +723,11 @@ describe('Comments', () => {
 
       plugin.showAtCell(1, 1);
 
-      expect(editor.parentNode.style.display).toEqual('block');
+      expect(editor.closest('.htComments').style.display).toEqual('block');
 
       plugin.hide();
 
-      expect(editor.parentNode.style.display).toEqual('none');
+      expect(editor.closest('.htComments').style.display).toEqual('none');
     });
 
     it('should show the comment editor for a column outside the first row\'s keys when using sparse object data (#9513)', async() => {
@@ -747,7 +755,7 @@ describe('Comments', () => {
       const editor = plugin.getEditorInputElement();
 
       expect(plugin.showAtCell(0, 3)).toBe(true);
-      expect(editor.parentNode.style.display).toEqual('block');
+      expect(editor.closest('.htComments').style.display).toEqual('block');
     });
   });
 
@@ -810,7 +818,7 @@ describe('Comments', () => {
 
     await waitForNextAnimationFrames(25);
 
-    expect(editor.parentNode.style.display).toBe('block');
+    expect(editor.closest('.htComments').style.display).toBe('block');
   });
 
   it('should set the table active and switch the keyboard shortcuts context to plugin when the comment is triggered ' +
@@ -1240,7 +1248,7 @@ describe('Comments', () => {
       });
 
       const plugin = getPlugin('comments');
-      const $editor = $(plugin.getEditorInputElement().parentNode);
+      const $editor = $(plugin.getEditorInputElement().closest('.htComments'));
       const $mergedCell = $(getCell(1, 1));
 
       plugin.showAtCell(1, 1);
@@ -1270,52 +1278,52 @@ describe('Comments', () => {
 
       plugin.showAtCell(0, 0);
 
-      expect($(editor.parentNode).offset().top).toBeCloseTo($(hot.rootElement).offset().top, 0);
-      expect($(editor.parentNode).offset().left).toBeCloseTo($(hot.rootElement).offset().left, 0);
+      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(hot.rootElement).offset().top, 0);
+      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(hot.rootElement).offset().left, 0);
 
       plugin.showAtCell(1, 1);
 
-      expect($(editor.parentNode).offset().top).toBeCloseTo($(hot.rootElement).offset().top, 0);
-      expect($(editor.parentNode).offset().left).toBeCloseTo($(hot.rootElement).offset().left, 0);
+      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(hot.rootElement).offset().top, 0);
+      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(hot.rootElement).offset().left, 0);
 
       plugin.showAtCell(2, 2);
 
-      expect($(editor.parentNode).offset().top).toBeCloseTo($(getCell(2, 3)).offset().top, 0);
-      expect($(editor.parentNode).offset().left).toBeCloseTo($(getCell(2, 3)).offset().left, 0);
+      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(2, 3)).offset().top, 0);
+      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(getCell(2, 3)).offset().left, 0);
 
       plugin.showAtCell(3, 3);
 
-      expect($(editor.parentNode).offset().top).toBeCloseTo($(getCell(3, 5)).offset().top, 0);
-      expect($(editor.parentNode).offset().left).toBeCloseTo($(getCell(3, 5)).offset().left, 0);
+      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(3, 5)).offset().top, 0);
+      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(getCell(3, 5)).offset().left, 0);
 
       plugin.showAtCell(4, 4);
 
-      expect($(editor.parentNode).offset().top).toBeCloseTo($(getCell(5, 5)).offset().top, 0);
-      expect($(editor.parentNode).offset().left).toBeCloseTo($(getCell(5, 5)).offset().left, 0);
+      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(5, 5)).offset().top, 0);
+      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(getCell(5, 5)).offset().left, 0);
 
       plugin.showAtCell(5, 5);
 
-      expect($(editor.parentNode).offset().top).toBeCloseTo($(getCell(5, 6)).offset().top, 0);
-      expect($(editor.parentNode).offset().left).toBeCloseTo($(getCell(5, 6)).offset().left, 0);
+      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(5, 6)).offset().top, 0);
+      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(getCell(5, 6)).offset().left, 0);
 
       plugin.showAtCell(7, 7);
 
-      expect($(editor.parentNode).offset().top).toBeCloseTo($(getCell(7, 7)).offset().top, 0);
-      expect($(editor.parentNode).offset().left)
+      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(7, 7)).offset().top, 0);
+      expect($(editor.closest('.htComments')).offset().left)
         .toBeCloseTo($(getCell(7, 7)).offset().left + $(getCell(7, 7)).outerWidth(), 0);
 
       plugin.showAtCell(8, 8);
 
-      expect($(editor.parentNode).offset().top)
+      expect($(editor.closest('.htComments')).offset().top)
         .toBeCloseTo($(getCell(7, 7)).offset().top + $(getCell(7, 7)).outerHeight(), 0);
-      expect($(editor.parentNode).offset().left)
+      expect($(editor.closest('.htComments')).offset().left)
         .toBeCloseTo($(getCell(7, 7)).offset().left + $(getCell(7, 7)).outerWidth(), 0);
 
       plugin.showAtCell(9, 9);
 
-      expect($(editor.parentNode).offset().top)
+      expect($(editor.closest('.htComments')).offset().top)
         .toBeCloseTo($(getCell(7, 7)).offset().top + $(getCell(7, 7)).outerHeight(), 0);
-      expect($(editor.parentNode).offset().left)
+      expect($(editor.closest('.htComments')).offset().left)
         .toBeCloseTo($(getCell(7, 7)).offset().left + $(getCell(7, 7)).outerWidth(), 0);
     });
 
@@ -1470,15 +1478,15 @@ describe('Comments', () => {
     const plugin = getPlugin('comments');
     const editor = plugin.getEditorInputElement();
 
-    expect(editor.parentNode.style.display).toBe('none');
+    expect(editor.closest('.htComments').style.display).toBe('none');
 
     plugin.showAtCell(1, 1);
 
-    expect(editor.parentNode.style.display).toBe('block');
+    expect(editor.closest('.htComments').style.display).toBe('block');
 
     hot.useTheme(undefined);
 
-    expect(editor.parentNode.style.display).toBe('none');
+    expect(editor.closest('.htComments').style.display).toBe('none');
   });
 
   describe('viewport clamping (DEV-1712)', () => {

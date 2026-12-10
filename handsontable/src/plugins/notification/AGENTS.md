@@ -80,8 +80,10 @@ inline `['primary', 'secondary']`. The reasoning is in `../dialog/AGENTS.md`.
 
 Action buttons come from `createButton()` (`utils/ui/controls/button.ts`) with no `onActivate()`: the toast's
 delegated click handler (`#onToastClick()`, keyed on `data-ht-notification-action`) still runs the action, and
-the region's Tab model still sets `tabIndex`. The close button stays the plugin's own markup, because
-`createButton()` would draw it as a bordered button.
+the region's Tab model still sets `tabIndex`. The close button is a ghost icon-only `createButton()` too, with no
+`onActivate()` either (the delegated click closes the toast); `_notification.scss` only places it in the toast's row,
+and its look comes from `ui/_button.scss`. Its icon carries `ht-notification__close-icon` through `iconClassName`, and
+`refreshIcons()` passes `BUTTON_ICON_CLASS` back to `syncIcon()`, or a rebuilt icon loses the button's centering.
 
 ## `#lastEffectiveNotificationOptions` skips needless rebuilds
 

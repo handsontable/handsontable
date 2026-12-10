@@ -219,10 +219,10 @@ for (const cellType of CELL_TYPES) {
       expect((await grid.list.optionAria()).every(option => option.role === null)).toBe(true);
       await expect(grid.editorInput).not.toHaveAttribute('aria-controls');
 
-      // A highlight writes nothing either: no reference on the field, no state or name on the list. (The
-      // highlight comes from typing: with `ariaTags: false` ArrowDown closes the editor, as on 18.1.)
-      await grid.page.keyboard.type('p');
+      // A highlight writes nothing either: no reference on the field, no state or name on the list.
+      await grid.page.keyboard.press('ArrowDown');
       await expect.poll(() => grid.list.highlightedOption()).toBe('Alpha');
+      expect(await grid.isEditorOpened()).toBe(true);
       // `aria-selected` on the highlighted cell is the core selection's own: every grid writes it whatever its
       // `ariaTags` (`Selection`'s `cellAttributes`), the root grid's cells too. The editor adds nothing.
       expect(await grid.list.ariaAttributeNames())

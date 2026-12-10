@@ -3,7 +3,8 @@ import type { Popup } from '../popup/types';
 import type { UiContext } from '../types';
 
 /**
- * One option of a listbox. A listbox has no separators, so `kind` is not part of it.
+ * One option of a listbox. A listbox has no separator items, so `kind` is not part of it: a line
+ * between two groups of options is the `separated` flag of the option below it.
  */
 export interface ListboxOption extends Omit<ListItem, 'kind'> {
   /**
@@ -20,6 +21,16 @@ export interface ListboxOption extends Omit<ListItem, 'kind'> {
    * disabled.
    */
   disabled?: boolean;
+  /**
+   * Draws a line above the option: it starts a group of options. The line is drawn by the
+   * stylesheet on the option itself (`ht-listbox__option--separated`), so the list holds options
+   * only, as the `listbox` role requires, and the count a screen reader announces is the count of
+   * options. It carries no meaning of its own: a group that needs a name is not a line.
+   *
+   * The line makes the option 1px taller. A windowed list (`visibleRows`) counts every row at one
+   * height, so use the flag in a list that draws every option.
+   */
+  separated?: boolean;
 }
 
 /**
@@ -46,6 +57,14 @@ export interface ListboxOptions extends UiContext {
    * only, until `render()` runs again with the list shown.
    */
   visibleRows?: number;
+  /**
+   * Tells whether an option is the chosen one. Give it for a list whose owner holds a value apart
+   * from the current option: a select, where the arrows move the current option and the chosen
+   * value stays until Enter. `aria-selected` then marks the chosen option, and `data-ht-selected`
+   * with it, and neither follows the current option. Without it, `aria-selected` marks the current
+   * option, which fits a list under an input the user types in.
+   */
+  isSelected?(option: ListboxOption, index: number): boolean;
   /**
    * Called when the user chooses an option.
    */

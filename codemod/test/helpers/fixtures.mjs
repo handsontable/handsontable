@@ -1,5 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { VERSIONS_DIR, buildPlan, loadManifest } from '../../src/manifest.mjs';
 import { transformFile } from '../../src/runner.mjs';
 
@@ -142,8 +143,26 @@ export async function runFixture(fixture, versionsDir = VERSIONS_DIR) {
 }
 
 /**
+ * Whether a field of an actual entry has the expected value. A list or an object (`suggestions`) is compared by
+ * content, and an expected empty list also matches an entry that has no such field: `"suggestions": []` says that a
+ * spot gets no suggestion.
+ *
+ * @param {object} have The actual entry.
+ * @param {string} field The field.
+ * @param {unknown} value The expected value.
+ * @returns {boolean} `true` when they match.
+ */
+function fieldMatches(have, field, value) {
+  if (value !== null && typeof value === 'object') {
+    return isDeepStrictEqual(have[field] ?? (Array.isArray(value) ? [] : undefined), value);
+  }
+
+  return have[field] === value;
+}
+
+/**
  * Compare expected report entries with actual ones. Every expected entry must match a distinct actual entry
- * on each field it names (`ruleId`, `severity`, `line`). Actual entries that no expectation names are
+ * on each field it names (`ruleId`, `severity`, `line`, `suggestions`). Actual entries that no expectation names are
  * allowed.
  *
  * @param {Array<{ruleId: string, severity: string, line?: number}>} expected Expected entries.
@@ -154,7 +173,8 @@ export function unmatchedEntries(expected, actual) {
   const available = [...actual];
 
   return expected.filter((want) => {
-    const index = available.findIndex(have => Object.entries(want).every(([field, value]) => have[field] === value));
+    const index = available.findIndex(have => Object.entries(want).every(([field, value]) => fieldMatches(have, field,
+      value)));
 
     if (index === -1) {
       return true;

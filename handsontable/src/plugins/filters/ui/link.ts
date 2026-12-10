@@ -9,23 +9,23 @@ import { BaseUI } from './_base';
  */
 export class LinkUI extends BaseUI {
   /**
-   * Returns the default configuration options for the link UI component, including href, tag name, and tab index.
+   * Returns the default configuration options for the link UI component: a native button that looks like
+   * a link, out of the Tab order (the Filters menu moves the focus between its components).
    */
   static get DEFAULTS(): BaseUIOptions {
     return clone({
-      href: '#',
-      tagName: 'a',
+      tagName: 'button',
+      type: 'button',
       tabIndex: -1,
-      role: 'button',
     }) as BaseUIOptions;
   }
 
   /**
-   * The reference to the link element.
+   * The reference to the button element.
    *
-   * @type {HTMLLinkElement}
+   * @type {HTMLButtonElement}
    */
-  #link: HTMLAnchorElement | null = null;
+  #link: HTMLButtonElement | null = null;
 
   /**
    * Initializes the link UI component with the Handsontable instance and merged configuration options.
@@ -41,7 +41,7 @@ export class LinkUI extends BaseUI {
     super.build();
 
     if (this._element) {
-      this.#link = this._element.firstChild as HTMLAnchorElement;
+      this.#link = this._element.firstChild as HTMLButtonElement;
     }
   }
 

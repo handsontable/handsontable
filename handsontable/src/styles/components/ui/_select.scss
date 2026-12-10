@@ -83,5 +83,75 @@
         }
       }
     }
+
+    // The list variant (`utils/ui/select/listSelect.ts`): a button that shows the chosen label,
+    // with its list in a popup. It renders as the condition select of the Filters panel does
+    // today. It shares the `ht-select` class with the native variant, so every property that one
+    // sets is set again here.
+    .ht-select--list {
+      position: relative;
+      display: block;
+      inline-size: 100%;
+      margin: 0;
+      padding-block: var(--ht-input-vertical-padding);
+      padding-inline-start: var(--ht-input-horizontal-padding);
+      padding-inline-end: calc(var(--ht-input-horizontal-padding) + var(--ht-icon-size));
+      font-family: inherit;
+      font-size: var(--ht-font-size);
+      line-height: var(--ht-line-height);
+      font-weight: var(--ht-font-weight);
+      text-align: start;
+      border: var(--ht-input-border-width) solid var(--ht-input-border-color);
+      border-radius: var(--ht-input-border-radius);
+      color: var(--ht-input-foreground-color);
+      background-color: var(--ht-input-background-color);
+      outline: none;
+      cursor: pointer;
+      transition: var(--ht-table-transition) all ease-in-out;
+
+      // Not while focused or open: the focus look wins over the hover look, as it does on the
+      // condition select today, or a select opened with the pointer shows the hover colors for as
+      // long as the pointer stays on it.
+      &:hover:not(:disabled, :focus, [data-ht-open]) {
+        @include mixins.control-state-colors(input, hover);
+      }
+
+      &:disabled {
+        @include mixins.control-state-colors(input, disabled);
+
+        opacity: 1;
+        cursor: default;
+      }
+
+      // Focused, or open: the list belongs to the button, which keeps the focus.
+      &:focus,
+      &[data-ht-open] {
+        @include mixins.control-state-colors(input, focus);
+        // Forced colors replace the border color that marks the focus, so an outline stands in.
+        @include mixins.forced-colors-item-mark;
+      }
+    }
+
+    .ht-select__value {
+      display: block;
+      // An empty value keeps the button's height.
+      min-block-size: var(--ht-line-height);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    // The arrow is centered with a transform, so it must never be an icon that flips in RTL: the
+    // flip is a transform too.
+    .ht-select__icon {
+      position: absolute;
+      // Measured from the button's padding box. Today's arrow is measured from the box around the
+      // caption, which includes the caption's border, so the border comes off here.
+      inset-inline-end: calc(
+        var(--ht-input-horizontal-padding) - var(--ht-icon-size) / 4 - var(--ht-input-border-width)
+      );
+      top: 50%;
+      transform: translateY(-50%);
+    }
   }
 }

@@ -36,9 +36,13 @@ const TODAY = {
   'radio-checked': '.htUIRadio > input[type="radio"]:checked',
   'radio-first': '.htUIRadio:first-child',
   'radio-second': '.htUIRadio:not(:first-child)',
-  // The page size select of the pagination bar, and the box around it.
-  select: '.ht-page-size-section__select-wrapper select',
-  'select-box': '.ht-page-size-section__select-wrapper',
+  // The pagination bar's page size select is not here: it is built by the layer now, so it would
+  // be compared with itself. `pagination-select-background.spec.ts` and the visual suite pin it.
+  // The condition select of the Filters panel: the element that shows the chosen condition. It is
+  // built by the layer since 20.0, so this pair no longer compares a legacy control with the layer.
+  // It pins that the panel's own styles leave the layer's select as the layer draws it, and that
+  // the markup written by hand in the fixture matches what the factory builds.
+  'list-select': '.htFiltersMenuCondition .ht-select',
 } as const;
 
 export type ComparedControl = keyof typeof TODAY;
@@ -215,17 +219,20 @@ export class UiLayerStylesPage {
    * control and for the layer's one.
    *
    * @param {ComparedControl} name The control.
+   * @param {'after'|'inside'} [where] Where the icon is: the control's next sibling (the mark of a
+   * checkbox), or an element inside it (the arrow of a list select).
    * @returns {Promise<{ today: object, layer: object }>}
    */
-  async iconPlacement(name: ComparedControl) {
-    const read = (element: Element) => {
-      const icon = element.nextElementSibling as Element;
+  async iconPlacement(name: ComparedControl, where: 'after' | 'inside' = 'after') {
+    const read = (element: Element, position: string) => {
+      const icon = (position === 'inside' ? element.querySelector('.ht-icon') : element.nextElementSibling) as Element;
       const box = element.getBoundingClientRect();
       const iconBox = icon.getBoundingClientRect();
 
       return {
         isIcon: icon.classList.contains('ht-icon'),
         left: iconBox.left - box.left,
+        fromRight: box.right - iconBox.right,
         top: iconBox.top - box.top,
         width: iconBox.width,
         height: iconBox.height,
@@ -235,17 +242,17 @@ export class UiLayerStylesPage {
     };
 
     return {
-      today: await this.page.locator(TODAY[name]).first().evaluate(read),
-      layer: await this.control(name).evaluate(read),
+      today: await this.page.locator(TODAY[name]).first().evaluate(read, where),
+      layer: await this.control(name).evaluate(read, where),
     };
   }
 
   /**
    * Where the arrow of a select sits in the box around the select: its distance to the box's
    * right and top edges, the box's height, how much wider the box is than the select, and the
-   * arrow's color and visibility.
+   * arrow's color and visibility, read on the layer's select box.
    *
-   * @returns {Promise<{ today: object, layer: object }>}
+   * @returns {Promise<{ layer: object }>}
    */
   async selectArrowPlacement() {
     const read = (box: Element) => {
@@ -266,7 +273,6 @@ export class UiLayerStylesPage {
     };
 
     return {
-      today: await this.page.locator(TODAY['select-box']).evaluate(read),
       layer: await this.control('select-box').evaluate(read),
     };
   }

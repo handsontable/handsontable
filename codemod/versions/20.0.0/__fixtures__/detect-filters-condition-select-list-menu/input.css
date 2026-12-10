@@ -1,0 +1,7 @@
+.htMenu.htFiltersConditionsMenu {
+  color: red;
+}
+
+.htFiltersConditionsMenu.htMenu .htItemWrapper {
+  color: red;
+}

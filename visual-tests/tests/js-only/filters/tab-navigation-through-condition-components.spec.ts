@@ -26,8 +26,7 @@ visualTest(__filename, {
   // becoming the golden. The in-menu locators hang off one root, so a wrong root fails their focus
   // checks rather than matching an element of another menu.
   const menu = tablePage.locator(helpers.selectors.dropdownMenu);
-  const conditionSelect = menu.getByRole('menuitem').filter({ hasText: 'Filter by condition' })
-    .getByRole('listbox');
+  const conditionSelect = menu.getByRole('combobox', { name: 'Filter by condition', exact: true });
   const andRadio = menu.getByRole('radio', { name: 'And', exact: true });
   const orRadio = menu.getByRole('radio', { name: 'Or', exact: true });
   const cell = await selectCell(0, 2);
@@ -45,8 +44,8 @@ visualTest(__filename, {
   // Walk to "Is between" by its label rather than by a count of presses, so a reorder of a date column's
   // conditions cannot make this capture photograph another condition. The order itself is asserted in
   // `handsontable/src/plugins/filters/__tests__/component/conditional.spec.js`.
-  const conditions = tablePage.locator('.htFiltersConditionsMenu:visible');
-  const highlightedCondition = conditions.locator('td.current');
+  const conditions = tablePage.locator('.htFiltersConditionsMenu[data-ht-open]');
+  const highlightedCondition = conditions.locator('[data-ht-active]');
   const highlight = async(label: string, pressesLeft: number): Promise<void> => {
     if ((await highlightedCondition.count()) === 1 && (await highlightedCondition.innerText()).trim() === label) {
       return;

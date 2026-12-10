@@ -1,4 +1,5 @@
 import { eventTargetEl } from '../../../helpers/dom/element';
+import { getViewportBox, type ViewportBox } from '../../ui/popup/placement/geometry';
 import {
   computeMenuSidePosition,
   computeMenuUnclampedLeft,
@@ -74,6 +75,14 @@ export class Positioner {
    * @type {PlacementScroll}
    */
   #origin: PlacementScroll = { x: 0, y: 0 };
+  /**
+   * The viewport box read since the last write, or `null`. Measuring it takes a probe element and a forced
+   * layout, so each stage of a placement shares one read; a write of the menu's `top` or `left` can change what
+   * the document overflows by, and with it the box, so every write drops it and the next stage reads again.
+   *
+   * @type {ViewportBox|null}
+   */
+  #box: ViewportBox | null = null;
   /**
    * Enabling the option allows changing the position calculation so that the menus (or submenus)
    * are always placed within the visible viewport of the browser.
@@ -172,6 +181,7 @@ export class Positioner {
     const mode = this.#getMode();
 
     this.#scroll = { x: rootWindow.scrollX, y: rootWindow.scrollY };
+    this.#box = null;
     this.#origin = this.#readOrigin();
     this.#cursor = this.#readCursor(coords);
 
@@ -203,12 +213,13 @@ export class Positioner {
 
     this.#writeLeft(left);
 
-    // Read again: the write above may have changed what the document overflows by.
+    // Read again: the write above may have changed what the document overflows by, and dropped the box.
+    const box = this.#readBox();
     const clampedLeft = clampLeftToViewport(
       left,
       container.offsetWidth,
       this.#scroll.x,
-      documentElement.clientWidth,
+      box.right - box.left,
       rootWindow.getComputedStyle(documentElement).direction === 'rtl'
     );
 
@@ -269,6 +280,7 @@ export class Positioner {
    */
   #writeTop(top: number) {
     this.#container!.style.top = `${top - this.#origin.y}px`;
+    this.#box = null;
   }
 
   /**
@@ -279,6 +291,7 @@ export class Positioner {
    */
   #writeLeft(left: number) {
     this.#container!.style.left = `${left - this.#origin.x}px`;
+    this.#box = null;
   }
 
   /**
@@ -305,32 +318,43 @@ export class Positioner {
 
     const { left, top } = container.getBoundingClientRect();
     const { marginLeft, marginTop } = rootWindow.getComputedStyle(container);
+    // The scroll read when the placement started, not a fresh one: a menu that makes the page scrollable can
+    // clamp the window's scroll when it is moved above.
+    // Not `ViewportBox#originX`: the placement turns the viewport cursor into page coordinates with this same
+    // scroll offset, so this origin must be counted from it too. Under a transformed root element the box's
+    // `originX` is the true page origin, and mixing it with the scroll-based cursor moves the menu by the
+    // transform's offset (pinned by `tests/e2e/popup-viewport-gutter.spec.ts`, menus under a transformed root).
+    const originX = this.#readBox().left - this.#scroll.x;
 
     return {
-      x: left + this.#scroll.x - (Number.parseFloat(marginLeft) || 0) - inlineLeft,
+      x: left - originX - (Number.parseFloat(marginLeft) || 0) - inlineLeft,
       y: top + this.#scroll.y - (Number.parseFloat(marginTop) || 0) - inlineTop,
     };
   }
 
   /**
    * Turns what the menu was opened with into the point the placement engine takes. A literal holds
-   * viewport coordinates and the size of its anchor; an event holds page coordinates, and the anchor
-   * is the event's target.
+   * viewport coordinates and the size of its anchor; an event is read at its `clientX` and `clientY`, which
+   * are viewport coordinates too, and the anchor is the event's target. Not at `pageX` and `pageY`: a page
+   * coordinate is the viewport one plus the scroll offset, and a page whose left edge is shifted by a reserved
+   * gutter puts page x = 0 at the gutter's edge, so `pageX` is that far from the point the user pressed. An
+   * event that carries only `pageX` and `pageY` (a plain `Event` a script gave them) is read at those, less the
+   * window's scroll offset.
    *
    * @param {object|Event} coords The literal object or the event.
    * @returns {PlacementCursor}
    */
   #readCursor(coords: Event | DOMRect | Record<string, unknown>): PlacementCursor {
     if (coords instanceof Event) {
-      const { pageY, pageX } = coords as MouseEvent;
+      const { clientY, clientX, pageY, pageX } = coords as Partial<MouseEvent>;
       const target = eventTargetEl(coords)!;
+      const hasClientPoint = typeof clientX === 'number' && typeof clientY === 'number';
 
       return {
-        top: Number.parseInt(String(pageY), 10),
-        left: Number.parseInt(String(pageX), 10),
+        top: Number.parseInt(String(hasClientPoint ? clientY : (pageY ?? NaN) - this.#scroll.y), 10),
+        left: Number.parseInt(String(hasClientPoint ? clientX : (pageX ?? NaN) - this.#scroll.x), 10),
         width: target.clientWidth,
         height: target.clientHeight,
-        coordinates: 'page',
       };
     }
 
@@ -354,6 +378,7 @@ export class Positioner {
     const container = this.#container!;
     const rootWindow = container.ownerDocument.defaultView as Window;
     const { documentElement } = rootWindow.document;
+    const box = this.#readBox();
 
     return {
       mode,
@@ -365,12 +390,29 @@ export class Positioner {
         innerHeight: rootWindow.innerHeight,
         clientWidth: documentElement.clientWidth,
         clientHeight: documentElement.clientHeight,
+        boxLeft: box.left,
+        boxWidth: box.right - box.left,
       },
       scroll: this.#scroll,
       containerDirection: container.dir === 'rtl' ? 'rtl' : 'ltr',
       documentDirection: rootWindow.getComputedStyle(documentElement).direction === 'rtl' ? 'rtl' : 'ltr',
       parentInsets: this.#readParentInsets(),
     };
+  }
+
+  /**
+   * Reads the box a `fixed` element is laid out in, once until the next write of the menu's position.
+   *
+   * @returns {ViewportBox}
+   */
+  #readBox(): ViewportBox {
+    if (this.#box === null) {
+      const rootWindow = this.#container!.ownerDocument.defaultView as Window;
+
+      this.#box = getViewportBox(rootWindow.document, rootWindow);
+    }
+
+    return this.#box;
   }
 
   /**

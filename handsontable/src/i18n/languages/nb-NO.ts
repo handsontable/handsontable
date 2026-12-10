@@ -109,6 +109,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'Og',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Eller',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Andre betingelse',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Velg alle',
   [C.FILTERS_BUTTONS_CLEAR]: 'Velg bort alle',
@@ -118,6 +119,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Søk',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Verdi',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Andre verdi',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] av [total] verdier vises',
 
   [C.PAGINATION_SECTION]: 'Paginering',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Antall rader',
@@ -261,8 +263,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] valg tilgjengelige. Første: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Ugyldig verdi. Rett den, eller trykk Escape for å avbryte.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Ufullstendig dato forkastet. Ingenting ble endret.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Velg alternativer',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Søk i alternativer',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Velg alternativer for [column], rad [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Velg alternativer for [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Søk i alternativer for [column], rad [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Søk i alternativer for [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Søk...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Ingen resultater funnet',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]:

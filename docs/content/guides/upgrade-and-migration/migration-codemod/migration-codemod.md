@@ -2,7 +2,7 @@
 type: how-to
 title: How to run the migration codemod
 metaTitle: How to run the migration codemod | Handsontable DataGrid for JavaScript
-description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 17.x to 18.0, 18.1, or 19.0, and get a report of the steps it leaves to you.
+description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 16.1 or 16.2 to 17.0, 18.0, 18.1, or 19.0, and get a report of the steps it leaves to you.
 permalink: /migration-codemod
 canonicalUrl: /migration-codemod
 tags:
@@ -47,7 +47,7 @@ The codemod has no type information. It reports a spot it cannot confirm instead
 - It never inserts a sanitizer. Handsontable 18.0 stopped sanitizing HTML. The codemod reports the grids that pass markup to a surface that used to be sanitized, and you choose the sanitizer.
 - It never inserts or invents a license key. It reports a grid that sets none.
 - It does not rewrite templates or inline scripts. Vue, Angular, and HTML templates, and the inline `<script>` elements of an HTML page, are report-only. The codemod also reads the inline `template` of an Angular `@Component` and reports it, but edits nothing in it.
-- It does not convert Numbro.js patterns or Moment.js date formats. It reports each pattern that no longer works, because the replacement depends on what the pattern meant.
+- It does not rewrite Numbro.js patterns or Moment.js date and time formats. It reports each one that no longer works, because the replacement depends on what the pattern meant. For a common pattern or format, the report suggests the replacement code, which you copy yourself.
 - It does not format code or install packages. Run your formatter and your package manager afterward.
 
 ### What the codemod does on your machine
@@ -58,13 +58,14 @@ The codemod makes no network request and sends no telemetry. The only program it
 
 The codemod covers these migrations:
 
+- 16.1 and 16.2 to 17.0
 - 17.x to 18.0
 - 18.0 to 18.1
 - 18.1 to 19.0
 
-Each migration follows one page of the migration guide: [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). Every entry in the report links to its guide section.
+Each migration follows one page of the migration guide: [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). Every entry in the report links to its guide section.
 
-A project on a version older than 17.0 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
+A project on a version older than 16.1 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
 
 The codemod handles these files:
 
@@ -118,6 +119,8 @@ The file from `--report` is a Markdown checklist with one checkbox per entry. Th
 
 Where a rule cannot rewrite your code, its group can show a short example: the code before the change and the code after it. The console and the report file print the example once per rule, next to the guide link. In the `--json` document, every entry of the rule carries it as `example`. It shows the shape to aim for, so adapt it to your code.
 
+For a few rules, the report also computes the replacement from the value it found at each spot: the `Intl.NumberFormat` options for a Numbro.js pattern, the `Intl.DateTimeFormat` options for a Moment.js format, and the `box-shadow` rule for a wrapper border width. The console and the report file print it under the location, labeled `Suggested:`. In the `--json` document, the entry carries it as `suggestions`. The codemod never writes a suggestion into your file, and a spot gets one only when the codemod reads its value with certainty. Check the code before you paste it.
+
 ### Use the codemod in a script
 
 Pass `--json` to print one JSON document on standard output and nothing else. It holds the counts, the changed files, every report entry, the changes the guides list that no rule covers, and, with `--dry-run`, the diff of each file. The notes and warnings stay on standard error. The exit codes do not change.
@@ -129,6 +132,11 @@ npx @handsontable/codemod migrate --from 18.1 --to 19.0 --dry-run --json > codem
 To fail a CI job when manual steps are left, add `--fail-on-manual`. The run then exits with code 3 when at least one manual step remains. A spot to review, a warning, and a note to read once never cause it. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) lists every field of the document.
 
 ## What the codemod rewrites
+
+For the 16.x to 17.0 migration, the codemod rewrites:
+
+- The `handsontable` and wrapper ranges in `package.json`, which it raises to `^17.0.0`.
+- Calls to `undo()`, `redo()`, `clearUndo()`, `isUndoAvailable()`, and `isRedoAvailable()` on a grid instance, which move to the `UndoRedo` plugin: `hot.getPlugin('undoRedo').undo()`.
 
 For the 17.x to 18.0 migration, the codemod rewrites:
 
@@ -154,6 +162,16 @@ For the 18.1 to 19.0 migration, the codemod rewrites these kinds of change:
 - The `Loading` plugin without the `Dialog` plugin. When you register `Loading` with `registerPlugin(Loading)` as a whole statement, the codemod adds `Dialog` to the import and a `registerPlugin(Dialog)` call before it. It reports a registration it cannot place, for example one inside an `if` without braces, one that `require()` takes, one with a comment between the call and its end or after it, and a place where the name `Dialog` already means something else, such as a local variable or a parameter. A file that calls `registerAllPlugins()` or `registerAllModules()`, or that runs the full `handsontable` package, registers `Dialog` too and gets no entry. The order of the two registrations does not matter, because 19.0 throws when a grid is created.
 
 ## What the codemod only reports
+
+For the 16.x to 17.0 migration, the codemod reports:
+
+- The legacy stylesheet (`dist/handsontable.css`, `dist/handsontable.full.css`, and their `.min.css` files), which 17.0 removed. The codemod does not read `angular.json`, so remove a legacy stylesheet from its `styles` array yourself.
+- The `@handsontable/react`, `@handsontable/angular`, and `@handsontable/vue` packages, which 17.0 removed.
+- The `PersistentState` plugin, its `persistentState` option (also as a template binding), its hooks, and its types, which 17.0 removed.
+- Overrides of the theme variables that 17.0 removed (`--ht-color-*` and `--ht-common-*`). Each entry names the variables that read the removed one, so you know which ones to set instead.
+- A `core-js` import that `package.json` does not declare. Handsontable 17.0 no longer installs `core-js`.
+
+The numbro.js and Moment.js formats, the built-in DOMPurify, and the bundled HyperFormula still work in 17.0. The 18.0 migration reports them.
 
 For the 17.x to 18.0 migration, the codemod reports:
 

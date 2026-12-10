@@ -72,6 +72,13 @@ option, a row header) through an input laid over the header. Read this before to
   **A step that changes the row or column count reports nothing for that axis**: it renumbers the physical
   indexes, so the comparison paired one record's name with another's (rename rows 1 and 3, remove row 1, undo:
   three reports, one with another row's name).
+- **The field moves, not the input.** The input is the layer's text input (`createTextInput()`), so it sits in a
+  `div.htEditableHeaderField` with a visually hidden `label` and the `ht-field__control` box. `#syncEditor` writes the
+  header's box, and `display: none`, on that field, and the box and the input fill it (`_editable-headers.scss`).
+  Styling or measuring the input alone leaves the field where it was. The label is the input's name ("Header name"),
+  rewritten on each open, so the name holds with `ariaTags` off; no `aria-label` is written. The editor keeps an event
+  manager of its own, because it outlives a disable, which clears the plugin's. `_editable-headers.scss` restates
+  `:hover` and `:focus` on its own class, since the layer's `.handsontable .ht-input:hover` and `:focus` outrank it.
 - **The input carries `data-hot-input`.** Without it `TableView` treats it as a page input
   (`isOutsideInput()`) and unlistens the grid on the `mouseup` that follows: the "Rename header" menu click
   opened the input and the grid then stopped listening, so Enter never reached the plugin context (the

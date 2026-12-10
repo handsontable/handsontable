@@ -602,7 +602,7 @@ export async function setAdditionalColumnSorting(
 export async function filterByValue(value: string) {
   await getPageInstance()
     .locator(helpers.selectors.dropdownMenu)
-    .locator('.htUIClearAll a')
+    .locator('.htUIClearAll button')
     .click(); // deselect all checkboxes
   await getPageInstance()
     .getByPlaceholder('Search')
@@ -623,8 +623,10 @@ export async function filterByCondition(
 ) {
   const page = getPageInstance();
 
-  await page.getByRole('listbox').locator('.htUISelectCaption').click();
-  await page.getByText(condition, { exact: true }).click();
+  // The first condition select of the open column menu. Its list keeps its options in the DOM while
+  // closed, so the option is read from the open list only.
+  await page.locator(helpers.selectors.dropdownMenu).locator('.htUISelect button').first().click();
+  await page.locator('.htFiltersConditionsMenu[data-ht-open]').getByText(condition, { exact: true }).click();
 
   if (value !== undefined) {
     const valueInput = page.getByRole('textbox', { name: 'Value', exact: true });

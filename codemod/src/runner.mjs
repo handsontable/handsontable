@@ -381,6 +381,8 @@ function wantsMarker(entry, owner) {
  * @param {import('./types.mjs').AncestorManifest[]} args.ancestors The `package.json` files above this one.
  * @param {Array<{file: string, text?: string, skipped?: string}>|null} args.browserslistrc The Browserslist files that apply to a `package.json`, or `null`.
  * @param {string} args.fileSource The text of the whole file, which a part of a Vue file shares with its other blocks.
+ * @param {import('./types.mjs').ComponentTemplate[]} [args.componentTemplates] For a `js` part, the templates of
+ * the same file (`ctx.componentTemplates`).
  * @param {boolean|null} args.projectUsesHandsontable Whether the `package.json` files above an HTML page declare
  * Handsontable, or `null` when that is not known.
  * @returns {{ctx: import('./types.mjs').Ctx, marks: Mark[]}} The context, and the markers its `manual` entries ask
@@ -388,16 +390,31 @@ function wantsMarker(entry, owner) {
  */
 function createContext({
   filePath, part, plan, entries, facts, options, catalog, ancestors, browserslistrc, projectUsesHandsontable,
-  fileSource,
+  fileSource, componentTemplates = [],
 }) {
   const merged = new Map();
   const marks = [];
   const twinTargets = new Set([...plan.rulesById.values()].flatMap(rule => rule.twins ?? []));
-  // Rules of different migrations that report one spot share a key: the earliest owns the entry and the marker.
-  const twinKeyOf = (rule, line) => {
+  // Rules of different migrations that report one spot share a key: the earliest owns the entry and the marker. The
+  // key counts the entries of each rule on a line, so the n-th entry of a later twin pairs with the n-th of the
+  // earlier one, and two entries of one rule on one line stay two.
+  // `claim: false` only looks at the key the next entry of the rule on the line gets.
+  const twinCounts = new Map();
+  const twinKeyOf = (rule, line, { claim = true } = {}) => {
     const root = rule?.twins?.[0] ?? (twinTargets.has(rule?.id) ? rule.id : null);
 
-    return root && Number.isInteger(line) ? `twin:${root}:${line}` : undefined;
+    if (!root || !Number.isInteger(line)) {
+      return undefined;
+    }
+
+    const counted = `${rule.id}:${line}`;
+    const index = twinCounts.get(counted) ?? 0;
+
+    if (claim) {
+      twinCounts.set(counted, index + 1);
+    }
+
+    return `twin:${root}:${line}:${index}`;
   };
   const annotatable = part.fileKind === 'js' || part.fileKind === 'css';
   // The comments `todo()` wrote into the tree, by report entry, so a later twin can restate them.
@@ -405,8 +422,11 @@ function createContext({
   // A rule of a chain keeps its id, its link, and its marker, and says what the latest twin of the plan says: the entry
   // gets the message of the later twin, and so does the marker, as long as it is not placed yet or is a comment this
   // run wrote. A comment of an earlier run stays as it was.
+  // A later rule with `twinText: "earliest"` leaves the text alone: its own text speaks of a start that a run holding the
+  // earlier twin never has.
   const adopt = (existing, ruleId, commentText, message) => {
-    if ((existing.severity !== 'manual' && existing.severity !== 'review') || existing.ruleId === ruleId) {
+    if ((existing.severity !== 'manual' && existing.severity !== 'review') || existing.ruleId === ruleId
+      || plan.rulesById.get(ruleId)?.twinText === 'earliest') {
       return;
     }
 
@@ -429,7 +449,10 @@ function createContext({
     // transforms say `manual` for work left to the user, and the rule turns it into a spot to look at.
     const severity = entry.severity === 'manual' && owner && !rewrites(owner) && owner.severity === 'review'
       ? 'review' : entry.severity;
-    const key = entry.mergeKey ?? twinKeyOf(owner, entry.line);
+    // Only work left to the user pairs with a twin: a later twin never sees a spot the earlier one rewrote, so counting
+    // a `changed` entry would shift the n-th entry of the later twin onto another spot.
+    const key = entry.mergeKey
+      ?? (severity === 'manual' || severity === 'review' ? twinKeyOf(owner, entry.line) : undefined);
     const policy = entry.mergeKey === undefined && key ? 'earliest' : entry.merge;
 
     if (entry.severity === 'changed' && owner && !rewrites(owner)) {
@@ -447,6 +470,12 @@ function createContext({
       ...(entry.scope === 'run' ? { scope: 'run' } : {}),
       ...(Array.isArray(entry.quoted) ? { quoted: entry.quoted } : {}),
       ...(Array.isArray(entry.lines) ? { lines: entry.lines.map(line => line + part.lineOffset) } : {}),
+      ...(Array.isArray(entry.suggestions) && entry.suggestions.length > 0 ? {
+        suggestions: entry.suggestions.map(item => ({
+          line: Number.isInteger(item.line) ? item.line + part.lineOffset : null,
+          code: item.code,
+        })),
+      } : {}),
     };
 
     if (typeof key === 'string' && merged.has(key)) {
@@ -572,12 +601,14 @@ function createContext({
 
   const comment = (target, ruleId, text) => commentInto(target, ruleId, text, null);
 
-  const todo = (target, ruleId, text, shortText) => {
-    const twinKey = twinKeyOf(plan.rulesById.get(ruleId), lineOf(target) ?? undefined);
+  const todo = (target, ruleId, text, shortText, extra = {}) => {
+    const owner = plan.rulesById.get(ruleId);
+    const twinKey = twinKeyOf(owner, lineOf(target) ?? undefined, { claim: false });
 
     // A rule of an earlier migration already reports this spot in this run, and it owns the marker. It says what this
     // later rule says.
     if (twinKey && merged.has(twinKey)) {
+      twinKeyOf(owner, lineOf(target) ?? undefined);
       adopt(merged.get(twinKey), ruleId, shortText ?? text, text);
 
       return false;
@@ -585,12 +616,16 @@ function createContext({
 
     const sink = [];
     const inserted = commentInto(target, ruleId, shortText ?? text, sink);
-    const stored = store({ ruleId, severity: 'manual', line: lineOf(target) ?? undefined, message: text },
-      { mark: false });
+    const stored = store({
+      ruleId,
+      severity: 'manual',
+      line: lineOf(target) ?? undefined,
+      message: text,
+      // A suggestion is for the spot of the entry.
+      ...(extra.suggestions ? { suggestions: extra.suggestions.map(item => ({ ...item, line: lineOf(target) })) } : {}),
+    }, { mark: false });
 
     if (sink.length > 0) {
-      const owner = plan.rulesById.get(ruleId);
-
       written.set(stored, { ruleId, guideUrl: owner?.guide ? owner.guideUrl : null, comments: sink });
     }
 
@@ -637,6 +672,7 @@ function createContext({
     browserslistrc,
     projectUsesHandsontable,
     fileSource,
+    componentTemplates: part.fileKind === 'js' ? componentTemplates : [],
     markChanged,
   };
 
@@ -788,7 +824,12 @@ export async function transformFile({
     return unchanged('no-transform');
   }
 
-  const precheckOf = step => (step.scan && step.transform.scan.precheck) || adapter.precheck;
+  // A module's precheck is a pattern, or a function of the rules of its step that returns one.
+  const precheckOf = (step) => {
+    const own = step.scan ? step.transform.scan.precheck : undefined;
+
+    return (typeof own === 'function' ? own(step.rules) : own) || adapter.precheck;
+  };
   const steps = candidates.flatMap((step) => {
     if (precheckOf(step).test(source)) {
       return [step];
@@ -832,6 +873,13 @@ export async function transformFile({
 
   const fullOptions = { aggressive: false, dryRun: false, todo: true, ...options };
 
+  // The template of a Vue file, and each inline template of an Angular component, binds names of the script.
+  // An Angular template whose decorator decorates no class (`owner: null`) has no members to bind; a Vue template has
+  // no `owner` at all.
+  const scriptSetup = handle.parts.some(part => part.setup === true);
+  const componentTemplates = handle.parts.filter(part => part.fileKind === 'template' && part.owner !== null)
+    .map(part => ({ source: part.source, owner: part.owner ?? null, scriptSetup }));
+
   try {
     for (const part of handle.parts) {
       const { ctx, marks } = createContext({
@@ -846,6 +894,7 @@ export async function transformFile({
         browserslistrc,
         projectUsesHandsontable,
         fileSource: source,
+        componentTemplates,
       });
 
       for (const step of steps) {

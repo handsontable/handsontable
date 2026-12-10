@@ -1,7 +1,8 @@
 import Handsontable from 'handsontable';
 import type {
-  ImportedBorder, ImportedConditionalFormatting, ImportedNestedHeader, ImportFileSettings, ImportOptions,
-  ImportResult, InferColumnTypesOptions, InferColumnTypesResult, InferredCellType, InferredColumn,
+  ImportedBorder, ImportedConditionalFormatting, ImportedNestedHeader, ImportedSheet, ImportFileSettings, ImportOptions,
+  ImportedWorkbookSheet, ImportResult, ImportWorkbookOptions, ImportWorkbookResult,
+  InferColumnTypesOptions, InferColumnTypesResult, InferredCellType, InferredColumn,
   InferredColumnSettings, InferredColumnStats, InferredInputFormat,
 } from 'handsontable/plugins/importFile';
 import { convertToInferredTypes, inferColumnTypes } from 'handsontable/plugins/importFile';
@@ -73,10 +74,17 @@ async function run(buffer: ArrayBuffer, blob: Blob) {
   const direction: 'rtl' | 'ltr' | undefined = fromBuffer.layoutDirection;
   const nested: ImportedNestedHeader[][] | undefined = fromBuffer.nestedHeaders;
   const conditional: ImportedConditionalFormatting[] | undefined = fromBuffer.conditionalFormatting;
+  const sheets: ImportedSheet[] = fromBuffer.sheets;
+  const sheetState: 'visible' | 'hidden' | 'veryHidden' = sheets[0].state;
+  const sheetIndex: number | null = sheets[0].index;
+  const sheetName: string = sheets[0].name;
   const named: Array<{ name: string; formula: string }> | undefined = fromBuffer.namedExpressions;
 
   void fromView;
   void fromDataView;
+  void sheetState;
+  void sheetIndex;
+  void sheetName;
 
   return {
     data, headers, dropped, kind, supported, settings, styles, borders, direction, nested, conditional, named,
@@ -177,3 +185,25 @@ const convertedReadonlyOrders: Array<Record<string, unknown>> = convertToInferre
 );
 // @ts-expect-error - an array of rows is not an array of objects.
 const wrongRows: Array<Record<string, unknown>> = convertToInferredTypes(readonlyRows, fromReadonly);
+
+/**
+ * Pins the types of the whole-workbook import.
+ */
+async function runWorkbook(buffer: ArrayBuffer, blob: Blob) {
+  const visible: ImportWorkbookOptions = { sheets: 'visible', colHeaders: 'firstRow' };
+  const listed: ImportWorkbookOptions = { sheets: ['Sales', 0], apply: false };
+  // @ts-expect-error - the whole-workbook import selects sheets with `sheets`, not `sheet`.
+  const single: ImportWorkbookOptions = { sheet: 0 };
+  // @ts-expect-error - `sheets` takes 'visible', 'all', or a list.
+  const hidden: ImportWorkbookOptions = { sheets: 'hidden' };
+
+  const fromBlob: ImportWorkbookResult = await plugin.importWorkbook('xlsx', blob, visible);
+  const fromBuffer: ImportWorkbookResult = await plugin.importWorkbook('xlsx', buffer, listed);
+  const fromView: ImportWorkbookResult = await plugin.importWorkbook('xlsx', new Uint8Array(buffer));
+  const first: ImportedWorkbookSheet = fromBlob.sheets[0];
+  const firstResult: ImportResult = first.result;
+  const state: 'visible' | 'hidden' | 'veryHidden' = first.state;
+  const every: ImportedSheet[] = fromBuffer.workbookSheets;
+  const dropped: string[] = fromView.dropped;
+  const kind: 'exceljs' | 'native' = fromView.engine.kind;
+}

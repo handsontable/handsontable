@@ -6,8 +6,10 @@ import type { Listbox, ListboxOption, ListboxOptions } from './types';
 
 const BLOCK = 'ht-listbox';
 const OPTION_CLASS = `${BLOCK}__option`;
+const SEPARATED_CLASS = `${OPTION_CLASS}--separated`;
 const MATCH_CLASS = `${BLOCK}__match`;
 const ACTIVE_ATTRIBUTE = 'data-ht-active';
+const SELECTED_ATTRIBUTE = 'data-ht-selected';
 const DISABLED_ATTRIBUTE = 'data-ht-disabled';
 /**
  * The number of options a Page Up or a Page Down moves in a list without `visibleRows`.
@@ -73,7 +75,7 @@ function getUsableMatches(option: ListboxOption): [number, number][] {
  */
 export function createListbox(options: ListboxOptions): Listbox {
   const {
-    rootDocument, eventManager, ariaTags, iconHost, id, label, getOptions, visibleRows, onChoose,
+    rootDocument, eventManager, ariaTags, iconHost, id, label, getOptions, visibleRows, onChoose, isSelected,
   } = options;
   let all: ListboxOption[] = [];
   let range: WindowingRange = { first: 0, last: -1 };
@@ -164,6 +166,7 @@ export function createListbox(options: ListboxOptions): Listbox {
 
       li.classList.add(OPTION_CLASS);
       li.replaceChildren(...nodes.filter(node => node.textContent !== ''));
+      li.classList.toggle(SEPARATED_CLASS, option.separated === true);
       li.toggleAttribute(DISABLED_ATTRIBUTE, option.disabled === true);
 
       if (ariaTags) {
@@ -191,7 +194,9 @@ export function createListbox(options: ListboxOptions): Listbox {
    * @param {boolean} isActive Whether the option is the current one.
    */
   const markActive = (index: number, isActive: boolean) => {
-    const position = toPosition(index);
+    // No option: the model reports `-1` as the previous index of its first move. Without the
+    // check that index resolved to a drawn option, whose chosen mark was then cleared.
+    const position = index < 0 ? -1 : toPosition(index);
     const li = position === -1 ? null : view.getItemElement(position);
 
     if (!li) {
@@ -200,8 +205,16 @@ export function createListbox(options: ListboxOptions): Listbox {
 
     li.toggleAttribute(ACTIVE_ATTRIBUTE, isActive);
 
+    // With a chosen value of its own, the list marks that one as selected: the current option
+    // moves with every arrow press, and "selected" must not move with it.
+    const isChosen = isSelected ? isSelected(all[index], index) : isActive;
+
+    if (isSelected) {
+      li.toggleAttribute(SELECTED_ATTRIBUTE, isChosen);
+    }
+
     if (ariaTags) {
-      li.setAttribute('aria-selected', String(isActive));
+      li.setAttribute('aria-selected', String(isChosen));
     }
   };
 

@@ -107,6 +107,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'و',
   [C.FILTERS_LABELS_DISJUNCTION]: 'أو',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'الشرط الثاني',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'اختيار الكل',
   [C.FILTERS_BUTTONS_CLEAR]: 'إلغاء اختيار الكل',
@@ -116,6 +117,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'البحث',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'القيمة',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'القيمة الثانية',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'يتم عرض [shown] من [total] قيم',
 
   [C.PAGINATION_SECTION]: 'ترقيم الصفحات',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'عدد الصفوف',
@@ -255,8 +257,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'عدد الخيارات المتاحة: [count]. الأول: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'قيمة غير صالحة. صححها، أو اضغط Escape للإلغاء.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'تم تجاهل التاريخ غير المكتمل. لم يتم تغيير أي شيء.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'اختر الخيارات',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'البحث في الخيارات',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'اختر الخيارات: [column]، الصف [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'اختر الخيارات: [column]، [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'البحث في الخيارات: [column]، الصف [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'البحث في الخيارات: [column]، [row]',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'البحث...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'لم يتم العثور على نتائج',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'تم بلوغ حد التحديد وهو [count]. ألغِ تحديد خيار لتحديد خيار آخر.',

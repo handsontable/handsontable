@@ -1243,7 +1243,9 @@ export async function selectDropdownSubmenuOption(submenuName, optionName, cell)
  * @param {'first' | 'second'} menuName The menu name to select.
  */
 export function openDropdownByConditionMenu(menuName = 'first') {
+  // The select's control is the button inside it.
   $(conditionSelectRootElements()[menuName])
+    .find('button')
     .simulate('mouseenter')
     .simulate('mousedown')
     .simulate('mouseup')
@@ -1259,7 +1261,7 @@ export function openDropdownByConditionMenu(menuName = 'first') {
  */
 export function selectDropdownByConditionMenuOption(optionName, menuName = 'first') {
   const item = $(conditionMenuRootElements()[menuName])
-    .find('tbody td')
+    .find('li')
     .filter((index, element) => element.textContent === optionName);
 
   item

@@ -37,6 +37,15 @@ These changes apply only if you use the feature, option, or API the change names
 | [Menus in a `uiContainer` open at their anchor](#menus-in-a-uicontainer-open-at-their-anchor) | Grids in an iframe whose menus render in another document, `uiContainer` elements inside a positioned or transformed element, and pages whose `<body>` or `<html>` is positioned or transformed | Remove any offset your code or CSS adds to move the menus back to their anchor |
 | [The comment editor follows its cell, and the multi-select list comes back after a scroll](#the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll) | Code or tests that measure where the comment editor sits after a scroll or a resize, or that reopen a `multiselect` editor after its cell scrolled away | Nothing, unless your code moved or reopened them to work around it |
 | [A column or cell `type` drops the options of a higher-level type](#a-column-or-cell-type-drops-the-options-of-a-higher-level-type) | Columns or cells with a `type` under a grid or column with another `type` | Set the options you need next to the lower `type` |
+| [A custom editor gets the editor's keyboard shortcuts](#a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts) | Custom editors that extend `BaseEditor` and don't activate a shortcut context in `open()` | Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, or activate the `grid` context in `open()` |
+| [The page size select is wrapped in a field](#the-pagination-page-size-select-is-wrapped-in-a-field) | CSS, code, or tests that select the pagination bar's page size select or its box through a child combinator, or that read its `aria-label` | Use descendant selectors; read the select's accessible name |
+| [A sheet tab is a `<button>`](#a-sheet-tab-is-a-button-element) | CSS, code, or tests that select sheet tabs by `div.ht-sheets-bar__tab` or `[role="button"]` | Select tabs by the `.ht-sheets-bar__tab` class alone |
+| [The **Filter by value** list is a list of checkboxes](#the-filter-by-value-list-is-a-list-of-checkboxes) | CSS, code, or tests that reach into the list of the column menu: `.htUIMultipleSelectHot`, its table cells, or the `<a>` of **Select all** and **Select none** | Target `.ht-filters-value-list`, its `li` items, and the two `button` elements |
+| [Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows](#popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows) | Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar; code that moves the comment editor, a menu, or an editor list by hand after the page reflows; tests that assert where the `autocomplete`, `dropdown`, and `handsontable` lists flip; custom editors that override `getDropdownHeight()` | Remove the offsets and reposition code you added to work around it; override `getWantedDropdownHeight()` instead |
+| [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role or by the name "Search options", or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name, which now names the cell; find it by the `searchbox` role, with a descendant selector |
+| [The comment textarea sits in a field](#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label) | CSS, code, or tests that reach the comment textarea through a child combinator from `.htComments`, that use the textarea's `parentNode`, or that read its `aria-label` | Use descendant selectors and `closest('.htComments')`; read the textarea's accessible name |
+| [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
+| [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 
 ### 1. The list editors edit in a single-line input
 
@@ -45,7 +54,7 @@ The [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cel
 [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell editors used to edit in a
 `<textarea>`. In 20.0 they edit in an `<input type="text">`, the element the combobox pattern is defined for (ARIA in
 HTML doesn't allow `role="combobox"` on a `<textarea>`). The [`text`](@/guides/cell-types/text-cell-type/text-cell-type.md)
-editor and the editors built on it keep the `<textarea>`.
+and [`numeric`](@/guides/cell-types/numeric-cell-type/numeric-cell-type.md) editors keep the `<textarea>`.
 
 The field keeps its class, `handsontableInput`, its `data-hot-input` and `tabindex="-1"` attributes, and its place in
 the `handsontableInputHolder` element. It covers the edited cell as before, and the editor's `TEXTAREA` property keeps
@@ -56,7 +65,9 @@ its name, but holds an `HTMLInputElement`.
 `DropdownEditor`, or `HandsontableEditor` that assign a `<textarea>` to `TEXTAREA`; and cells or `source` labels whose
 values hold line breaks.
 
-**Do:** Target the field by its class, not by its tag. In TypeScript, type it as `HTMLInputElement`. Keep the values
+**Do:** Target the field by its class, not by its tag. Keep the selector at least as specific as Handsontable's own
+rule for the field, `.handsontableInputHolder .handsontableInput`, or the order in which the stylesheets load decides
+which rule wins. In TypeScript, type the field as `HTMLInputElement`. Keep the values
 of these cells on one line, or use a [`text`](@/guides/cell-types/text-cell-type/text-cell-type.md) cell, whose editor
 keeps line breaks.
 
@@ -71,7 +82,7 @@ Before:
 After:
 
 ```css
-.handsontable .handsontableInput {
+.handsontable .handsontableInputHolder .handsontableInput {
   font-weight: 600;
 }
 ```
@@ -298,6 +309,467 @@ const hot = new Handsontable(container, {
   as part of the type, and the lower `type` drops it. Set it next to the lower `type` instead.
 - A custom cell type that declares no `editor` or `renderer` keeps the ones it inherits, as before.
 - A `text` column in a `numeric` grid stores typed values as text, because it no longer gets the numeric `valueSetter`.
+
+:::
+
+### 9. A custom editor built on `BaseEditor` gets the editor's keyboard shortcuts
+
+A custom editor that extends [`BaseEditor`](@/api/baseEditor.md) used to keep the grid's keyboard shortcuts
+while it was open, unless its `open()` method activated the `editor` shortcut context itself, as every built-in
+editor that opens a field does. <kbd>**Enter**</kbd> did not save the value, <kbd>**Escape**</kbd> did not cancel the edit,
+<kbd>**Backspace**</kbd> and <kbd>**Delete**</kbd> emptied the selected cell instead of editing the field's text,
+and <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**A**</kbd> selected the grid instead of the field's text. In 20.0, `beginEditing()` activates the `editor` context before it
+calls `open()`, so a custom editor gets the same keys as a built-in one:
+
+- <kbd>**Enter**</kbd> saves the value and moves the selection, as set by [`enterMoves`](@/api/options.md#entermoves).
+- <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**Enter**</kbd> saves the value in every selected cell.
+- <kbd>**Escape**</kbd> closes the editor without saving.
+- <kbd>**Tab**</kbd>, <kbd>**Page Up**</kbd>, and <kbd>**Page Down**</kbd> save the value and move the selection.
+- In an editor opened with <kbd>**Enter**</kbd>, <kbd>**F2**</kbd>, or a double-click, the arrow keys stay in the
+  field. In an editor opened by typing, they save the value and move the selection.
+- Other keys, such as <kbd>**Backspace**</kbd>, <kbd>**Delete**</kbd>, and <kbd>**Ctrl**</kbd>/<kbd>**⌘**</kbd>+<kbd>**A**</kbd>,
+  reach the field.
+
+The `grid` context comes back when editing finishes, as before. An `open()` that activates another context keeps
+it, because `beginEditing()` switches the context before it calls `open()`.
+
+**Affects:** Custom editors that extend `BaseEditor` and do not activate a shortcut context in `open()`, in
+particular editors that save on <kbd>**Enter**</kbd> or cancel on <kbd>**Escape**</kbd> in a listener of their own,
+or that rely on a grid shortcut while they are open. This includes Vue 3 editors, which are `BaseEditor` classes, and React
+editors built with the `useHotEditor` hook alone, without the `EditorComponent` component. The built-in editors, `EditorComponent` editors in React, and
+component editors in Angular already activate the `editor` context. An editor that overrides `beginEditing()`
+without calling `super.beginEditing()` is not affected and keeps the context it had.
+An editor that closes itself by calling `close()` now keeps the `editor` context, because the editor still counts as
+open. If it was opened with <kbd>**Enter**</kbd>, <kbd>**F2**</kbd>, or a double-click, the arrow keys then do
+nothing, and only <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Escape**</kbd>, or a click on a cell brings the
+grid's keys back. If it was opened by typing, an arrow key saves what the hidden field holds and moves the selection.
+End the edit with `finishEditing()` or `cancelChanges()` instead.
+
+**Do:** Remove your own <kbd>**Enter**</kbd> and <kbd>**Escape**</kbd> handling, which now runs beside the built-in
+one. After an <kbd>**Enter**</kbd> listener that calls `finishEditing()`, the built-in <kbd>**Enter**</kbd> still runs: the
+editor opens again on the same cell, and when the validator rejects the value under `allowInvalid: false`,
+`beforeChange` and the validator run twice. To keep such a listener, call `event.stopPropagation()` in it, or return
+`false` from a [`beforeKeyDown`](@/api/hooks.md#beforekeydown) callback, so the built-in shortcut does not run.
+
+The same goes for a control inside your editor, such as a button or a list. <kbd>**Enter**</kbd>,
+<kbd>**Tab**</kbd>, and <kbd>**Escape**</kbd> pressed on it save or cancel the edit, and their default action does
+not run, so <kbd>**Enter**</kbd> does not press a focused button. If the control needs one of these keys, call
+`event.stopPropagation()` in its `keydown` listener, or return `false` from a `beforeKeyDown` callback.
+
+Keep your editor's element inside `hot.rootElement` or `hot.rootPortalElement`. The grid stops listening to the
+keyboard when the focus moves outside them, so an editor appended to `document.body` gets none of these keys.
+
+To keep the grid's shortcuts while a class editor (JavaScript or Vue 3) is open, activate the `grid` context at the
+end of `open()`:
+
+```js
+open() {
+  // ...show the editor
+  this.hot.getShortcutManager().setActiveContextName('grid');
+}
+```
+
+In React, an editor built with `EditorComponent` cannot use this opt-out, because `EditorComponent` activates the
+`editor` context after your `onOpen` callback runs. An editor built with the `useHotEditor` hook alone can: call
+`setActiveContextName('grid')` in its `onOpen` callback, on the instance from your `HotTable` ref.
+
+### 10. The pagination page size select is wrapped in a field
+
+In 19.0, the pagination bar's page size select sat in a `div.ht-page-size-section__select-wrapper`, a direct child of
+`.ht-page-size-section`, and was named by its `aria-label`. In 20.0, the select is the same control the rest of the
+grid's UI uses:
+
+- The box around the select is inside a new `div.ht-field`. The box keeps its `ht-page-size-section__select-wrapper`
+  class and also carries `ht-field__control` and `ht-field__control--select`.
+- The select has the `ht-select` class, keeps `name="pageSize"`, and is named by a visually hidden `<label>` instead of
+  an `aria-label` attribute. A screen reader reads the same name.
+- The arrow icon keeps its `ht-page-icon` class and also carries `ht-field__icon`.
+
+The visible "Page size" text and the look of the bar don't change.
+
+**Affects:** Stylesheets, scripts, and tests that reach the box with a child combinator from the section
+(`.ht-page-size-section > .ht-page-size-section__select-wrapper`), or that read the select's `aria-label`.
+
+**Do:** Use a descendant selector, and read the select's accessible name instead of its attribute.
+
+Before:
+
+```css
+.ht-page-size-section > .ht-page-size-section__select-wrapper {
+  outline: 1px solid #1a42e8;
+}
+```
+
+After:
+
+```css
+.ht-page-size-section .ht-page-size-section__select-wrapper {
+  outline: 1px solid #1a42e8;
+}
+```
+
+### 11. A sheet tab is a `<button>` element
+
+In 19.0, each tab of the sheets bar was a `div.ht-sheets-bar__tab` with `role="button"`. In 20.0, it is a
+`<button type="button" class="ht-sheets-bar__tab">`, with no `role` attribute: the browser gives it the button role,
+its name, and its keys. While you rename a tab, the tab is a `div.ht-sheets-bar__tab` that holds the name field,
+because a field cannot sit inside a button. The tab is a `<button>` again when the rename ends. The look of the bar
+doesn't change.
+
+**Affects:** Stylesheets, scripts, and tests that select a tab by `div.ht-sheets-bar__tab` or by
+`[role="button"].ht-sheets-bar__tab`, and code that keeps a reference to a tab element across a rename.
+
+**Do:** Select tabs by their class alone, and find a tab again after a rename starts or ends.
+
+Before:
+
+```js
+const tabs = document.querySelectorAll('div.ht-sheets-bar__tab[role="button"]');
+```
+
+After:
+
+```js
+const tabs = document.querySelectorAll('.ht-sheets-bar__tab');
+```
+
+### 12. The Filter by value list is a list of checkboxes
+
+In 19.0, the **Filter by value** list of the [column filter](@/guides/columns/column-filter/column-filter.md) menu
+was a Handsontable instance of its own, nested in the menu: a `div.htUIMultipleSelectHot` with a table whose cells
+each held a checkbox. In 20.0, it is a `ul.ht-filters-value-list` with one `li.ht-filters-value-list__item` per
+value, and each item holds a native checkbox in a `label`. The list draws only the items near its visible part, as
+before. The elements around it keep their class names: `.htUIMultipleSelect`, `.htUIMultipleSelectSearch`,
+`.htUISelectionControls`, `.htUISelectAll`, and `.htUIClearAll`.
+
+Three more things change in the same section of the menu:
+
+- **Select all** and **Select none** are `button` elements. In 19.0, each was an `a` with the `button` role.
+- A value too long for the list is cut with an ellipsis, and its full text is in the `title` of the label. In 19.0,
+  the list scrolled sideways.
+- With [`ariaTags`](@/api/options.md#ariatags) on, the search field sits in an element with the `search` role, and
+  after each search a screen reader hears how many values the list shows, for example "2 of 5 values shown".
+
+**Affects:** Stylesheets, scripts, and tests that select `.htUIMultipleSelectHot`, the list's `table`, `tr`, or `td`
+elements, the `.htCheckboxRendererLabel` and `.htCheckboxRendererInput` classes inside the list, or
+`.htUISelectAll a` and `.htUIClearAll a`. Such a selector now matches nothing. Code that reads the list as a
+Handsontable instance has nothing to read: the list fires no Handsontable hooks of its own.
+
+**Do:** Select the list, its items, and the two buttons by the new markup.
+
+Before:
+
+```css
+.htUIMultipleSelectHot td label {
+  font-style: italic;
+}
+
+.htUISelectAll a,
+.htUIClearAll a {
+  text-decoration: underline;
+}
+```
+
+```js
+const firstValue = document.querySelector('.htUIMultipleSelectHot tr:first-child input[type="checkbox"]');
+```
+
+After:
+
+```css
+.handsontable .ht-filters-value-list__item .ht-checkbox__label {
+  font-style: italic;
+}
+
+.handsontable .htUISelectAll button,
+.handsontable .htUIClearAll button {
+  text-decoration: underline;
+}
+```
+
+```js
+const firstValue = document.querySelector('.ht-filters-value-list li:first-child input[type="checkbox"]');
+```
+
+::: details Details: The Filter by value list is a list of checkboxes
+- The keys you already use work as before: <kbd>**↓**</kbd> in the search field moves to the first value,
+  <kbd>**↑**</kbd> on the first value moves back, <kbd>**Space**</kbd> and <kbd>**Enter**</kbd> check or uncheck a
+  value, and <kbd>**Tab**</kbd> leaves the list.
+- <kbd>**Home**</kbd>, <kbd>**End**</kbd>, <kbd>**Page Up**</kbd>, and <kbd>**Page Down**</kbd> now move through the
+  list. In 19.0, they did nothing there.
+- The room above the first value stays in place while the list scrolls. In 19.0, it scrolled away with the values.
+- A hook added with `Handsontable.hooks.add()` runs for every Handsontable instance on the page. In 19.0, that
+  included the list, so such a hook ran for it too, for example `modifyAutoColumnSizeSeed` once per listed value.
+  In 20.0, it does not.
+- The values, their order, the checked state, [`searchMode`](@/api/options.md#filters), and the
+  [`modifyFiltersMultiSelectValue`](@/api/hooks.md#modifyfiltersmultiselectvalue) hook work as before.
+
+:::
+
+### 13. Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows
+
+Three changes make the popups around the grid place themselves against the page more exactly.
+
+First, a popup now measures the room it has against the box a `position: fixed` element is laid out in. A page
+with `scrollbar-gutter: stable both-edges` reserves a gutter on both edges of the window, even where the browser
+draws no scrollbar, and a page with a forced vertical scrollbar reserves one on the inline-end edge. In 19.0 the
+popups read the window's width instead. The comment editor opened 15px away from its cell on a page with a gutter,
+the context menu could open in the gutter, an `autocomplete`, `dropdown`, or `handsontable` list in an RTL page
+that the window scrolls could overhang it, and the comment editor could run under the scrollbar of a page too
+short to scroll. In 20.0 each of them stays inside the box. A page with no reserved gutter and no scrollbar that takes room
+sees no change from this part, but it gets the next two.
+
+Second, a popup follows its anchor when the page reflows. Content inserted above the grid, an image that loads, or a
+sibling that grows moves the grid without a `scroll` or `resize` event. In 19.0 the open comment editor, editor
+lists, and menus stayed where they were, away from their cell. In 20.0 the comment editor, the `autocomplete`,
+`dropdown`, `handsontable`, and `multiselect` lists, the context menu, and the column menu move with the grid.
+The context menu and the column menu also follow two moves that 19.0 ignored: a window resize that moves the grid
+on the page, and a scroll of the window under a grid in a `position: fixed` box. In 19.0 an open menu stayed where
+it opened in both cases. A context menu or column menu closes when the grid leaves the document or something hides
+it, such as a closed tab or accordion panel. A context menu that you open through the API at a point of your own, with
+no cell or header as its anchor, stays where you put it. A browser without `IntersectionObserver` keeps the 19.0
+behavior. A menu that you render in the parent document of a grid in an iframe (a `uiContainer` in the parent) does
+not follow a reflow of the parent page that moves the iframe.
+
+Third, the `autocomplete`, `dropdown`, and `handsontable` lists decide whether to open above their cell from the
+height the list wants, not from the height the room around the cell trimmed it to. In 19.0 a trimmed list flipped up
+to one row of scrolling later than a list that fit. In 20.0 a list opens above its cell when the room below cannot
+hold the whole list and the room above is larger than the room below plus the cell's height. A custom editor that
+overrides `getDropdownHeight()` no longer changes that decision: override `getWantedDropdownHeight()` instead.
+
+**Affects:** Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar, code or CSS that
+moves a popup by hand to make up for the gutter or for a reflow, tests that assert the scroll position at which
+an `autocomplete`, `dropdown`, or `handsontable` list flips, and custom editors that override `getDropdownHeight()`.
+
+**Do:** Remove the offsets and the repositioning code you added to work around it. Update any test that pins the
+scroll position of the flip. In a custom editor, move a `getDropdownHeight()` override that sizes the list for the
+flip to `getWantedDropdownHeight()`.
+### 14. The multi-select editor's search field and options are shared controls
+
+In 19.0, the `multiselect` editor drew its search field and its options with its own markup. In 20.0, both are the
+same controls the rest of the grid's UI uses. The look of the editor doesn't change.
+
+The search field:
+
+- The input is now `type="search"`, so its role is `searchbox` instead of `textbox`. It keeps its
+  `ht-multi-select-editor-search-input` class and its `id`, and also carries `ht-input` and `ht-input--search`.
+- The input sits in a new `div.ht-field`, inside a `div.ht-field__control` box. The field is inside the
+  `.ht-multi-select-editor-search-input-wrapper` element, which stays.
+- A visually hidden `<label>` names the input, instead of an `aria-label` attribute. The name now holds with
+  `ariaTags: false` too.
+- The search field and the list are named after the edited cell, as every other editor is: "Search options for
+  Colors, row 2" and "Select options for Colors, row 2", instead of "Search options" and "Select options". A cell in a
+  row with a custom row header reads that header, for example "Select options for Colors, Q2".
+- The search icon keeps its `ht-multi-select-editor-search-icon` class and also carries `ht-field__icon`.
+- <kbd>**Escape**</kbd> closes the editor, as before. The browser does not clear the field first.
+
+Each option:
+
+- The `<li>` holds a `label.ht-checkbox`, which wraps the checkbox and the option's text. The `<div>` around the
+  checkbox and the separate `label[for]` element are gone.
+- The checkbox carries `ht-checkbox__input` and keeps its `id`, `data-value`, `data-index`, and `data-key`. The text
+  sits in a `span.ht-checkbox__label`.
+- The `<li>` keeps its `ht-multi-select-editor-item-selected` and `ht-multi-select-editor-item-disabled` classes.
+- An option that the `maxSelections` limit blocks stays in the arrow key path. With `ariaTags` on, it says it is
+  disabled.
+
+With `ariaTags: false`, the editor's list container no longer gets `role="group"` or an `aria-label`. The rest of the
+editor's ARIA was already off with that setting.
+
+**Affects:** Stylesheets, scripts, and tests that reach an option through `li > div > input` or
+`.ht-multi-select-editor li label`, that follow the label's `for` attribute, that read the search field's
+`aria-label`, that find the search field by the `textbox` role, by `[type="text"]`, or as a child of
+`.ht-multi-select-editor-search-input-wrapper` (`wrapper > input`, `wrapper > .ht-multi-select-editor-search-icon`),
+or that find the search field or the list by the names "Search options" or "Select options".
+
+**Do:** Select an option's checkbox by `.ht-checkbox__input` and its text by `.ht-checkbox__label`. Read the search
+field's accessible name, not its attribute, and find it by the `searchbox` role. Reach the search field and its icon
+from the wrapper with a descendant selector, not a child combinator. Find the search field and the list by the names
+that include the cell. The four phrases of these names are new in 20.0 (`EDITOR_MULTISELECT_LIST_LABEL`,
+`EDITOR_MULTISELECT_SEARCH_LABEL`, and their `_ROW_HEADER` forms for a row with a custom row header). A custom
+language dictionary reads them in English until it translates them, with the `[column]` and `[row]` placeholders.
+
+Before:
+
+```css
+.ht-multi-select-editor li div input {
+  accent-color: #1a42e8;
+}
+
+.ht-multi-select-editor li label {
+  font-weight: 600;
+}
+```
+
+After:
+
+```css
+.ht-multi-select-editor li .ht-checkbox__input {
+  accent-color: #1a42e8;
+}
+
+.ht-multi-select-editor li .ht-checkbox__label {
+  font-weight: 600;
+}
+```
+
+### 15. The comment editor's textarea sits in a field named by a hidden label
+
+In 19.0, the comment editor's `textarea.htCommentTextArea` was a direct child of `div.htComments`, and an
+`aria-label` attribute named it. In 20.0, the textarea is the same control the rest of the grid's UI uses:
+
+- The textarea sits in a new `div.ht-field`, inside a `div.ht-field__control` box, in `div.htComments`.
+- The textarea keeps its `htCommentTextArea` class, also carries `ht-textarea`, and gets an `id`.
+- A visually hidden `<label>` names the textarea, for example "Comment for Note, row 2", instead of an `aria-label`
+  attribute. A screen reader reads the same name, and the name now holds with `ariaTags: false` too.
+
+The look of the editor, its size, and its resize grip don't change. Every class of the editor stays.
+
+**Affects:** Stylesheets, scripts, and tests that reach the textarea with a child combinator
+(`.htComments > .htCommentTextArea`), that use the textarea's `parentNode` as the `.htComments` element, or that read
+its `aria-label`.
+
+**Do:** Use a descendant selector, find the editor's box with `closest('.htComments')`, and read the textarea's
+accessible name instead of its attribute.
+
+Before:
+
+```css
+.htComments > .htCommentTextArea {
+  font-family: Georgia, serif;
+}
+```
+
+```js
+const commentBox = document.querySelector('.htCommentTextArea').parentNode;
+```
+
+After:
+
+```css
+.htComments .htCommentTextArea {
+  font-family: Georgia, serif;
+}
+```
+
+```js
+const commentBox = document.querySelector('.htCommentTextArea').closest('.htComments');
+```
+
+### 16. The toast and license popover close buttons are shared buttons
+
+In 19.0, a notification toast (`button.ht-notification__close`) and the trial license popover
+(`button.ht-license-popover__close`) each styled their close button with rules of their own. In 20.0, both close
+buttons are the borderless icon button the rest of the grid's UI uses. The toast's close button takes its colors and
+sizes from the theme variables (`--ht-icon-button-*`). The license popover's close button takes only its size and
+corner radius from them, and follows the popover's text color, so a change to `--ht-icon-button-icon-color` does not
+reach it:
+
+- Each close button also carries `ht-button`, `ht-button--ghost`, and `ht-button--icon-only`. Its icon also carries
+  `ht-button__icon`, and `ht-notification__close-icon` or `ht-license-popover__close-icon`.
+- The toast's close button looks and sizes as before. The rules of `.handsontable .ht-button--ghost` now set its
+  color, hover fill, corner radius, and focus outline. They are more specific than a rule on `.ht-notification__close`
+  alone.
+- The license popover's close button is now 24 by 24 px. In 19.0 it was 20 px, with a larger invisible pointer target
+  around it. Its glyph is an `<i class="ht-icon ht-icon-chip-close">` element, not a "✕" character in its `::before`:
+  the theme's close icon, or a close icon of the popover's own when you load a stylesheet without icons
+  (`-no-icons`). A light fill shows under the pointer. Its center doesn't move.
+
+**Affects:** Stylesheets that style `.ht-notification__close` with a selector of one class, stylesheets that style
+`.ht-license-popover__close::before` or `::after`, and visual tests of the trial license popover.
+
+**Do:** Style the toast's close button through `.handsontable .ht-button.ht-notification__close`. Style the license
+close button's icon through its `.ht-icon` element, with a selector more specific than the Handsontable stylesheet's.
+Update the baseline screenshots of the license popover.
+
+Before:
+
+```css
+.ht-notification__close {
+  color: #1a42e8;
+}
+
+.ht-license-popover__close::before {
+  font-size: 16px;
+}
+```
+
+After:
+
+```css
+.handsontable .ht-button.ht-notification__close {
+  color: #1a42e8;
+}
+
+.ht-license-badge-wrapper .ht-license-popover .ht-license-popover__close .ht-icon:not(.ht-icon--external) {
+  inline-size: 20px;
+  block-size: 20px;
+}
+```
+
+### 17. The Filter by condition select is a button with a list
+
+In 19.0, the **Filter by condition** select of the [column filter](@/guides/columns/column-filter/column-filter.md)
+menu was a `div.htUISelect` with a caption (`.htUISelectCaption`), and its list of conditions was a Handsontable
+instance of its own: a menu, `.htFiltersConditionsMenu.htMenu`, with one table row per condition. In 20.0, the
+`div.htUISelect` holds a `button.ht-select` whose `span.ht-select__value` shows the chosen condition, and the list
+is a `ul.ht-listbox` with one `li.ht-listbox__option` per condition, inside `div.ht-popup.htFiltersConditionsMenu`.
+The list keeps the `htSelectUI` and `htFiltersConditionsMenu` class names, its place under the select, and its look.
+
+With [`ariaTags`](@/api/options.md#ariatags) on, the button is a `combobox` named "Filter by condition", the second
+select is named "Second condition", and the list is a `listbox` of `option` elements. In 19.0, the select was a
+`listbox` and each condition a `menuitem`.
+
+**Affects:** Stylesheets, scripts, and tests that select `.htUISelectCaption`, `.htUISelectCaptionLabel`,
+`.htUISelectDropdown`, `.htFiltersConditionsMenu.htMenu`, or the `table`, `tr`, and `td` elements of the list. Such a
+selector now matches nothing. Code that reads the text of `.htUISelect` gets the select's name before the chosen
+condition, because the element holds a visually hidden `label`.
+
+**Do:** Select the button, its value, and the options by the new markup.
+
+Before:
+
+```css
+.htFiltersConditionsMenu td {
+  font-style: italic;
+}
+```
+
+```js
+const chosen = document.querySelector('.htFiltersMenuCondition .htUISelectCaption').textContent;
+const options = document.querySelectorAll('.htFiltersConditionsMenu tbody td');
+```
+
+After:
+
+```css
+.handsontable.htFiltersConditionsMenu .ht-listbox__option {
+  font-style: italic;
+}
+```
+
+```js
+const chosen = document.querySelector('.htFiltersMenuCondition .ht-select__value').textContent;
+const options = document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');
+```
+
+::: details Details: The Filter by condition select is a button with a list
+- <kbd>**Enter**</kbd> and <kbd>**Space**</kbd> open the list and choose a condition, and <kbd>**Escape**</kbd>
+  closes the list and leaves the menu open, as before. <kbd>**↓**</kbd> and <kbd>**↑**</kbd> on the closed select now
+  open the list. In 19.0, they did nothing there.
+- The list opens with the chosen condition highlighted. In 19.0, it opened with the first condition highlighted.
+- The `div.htUISelect` wrapper is no control any more: a click on it outside the button does not open the list, and it
+  carries no `tabindex` and, with [`ariaTags`](@/api/options.md#ariatags) on, no `role="listbox"`. The button
+  inside it takes the click, `tabindex="-1"`, and the `combobox` role.
+- A typed character moves to the next condition that starts with it.
+- Both lists stay in the document while closed, hidden, and an open list carries the `data-ht-open` attribute. In
+  19.0, a closed list held no rows. When both lists were opened, the one opened last comes last in the document.
+- A separator between two groups of conditions is a line above the first condition of the group
+  (`.ht-listbox__option--separated`). In 19.0, it was a row of its own.
+- A click on the select no longer selects the menu row around it, and opening the list no longer scrolls the window.
+- A hook added with `Handsontable.hooks.add()` no longer runs for the list, which is no Handsontable instance.
+- The conditions, their order, [`availableConditions`](@/api/options.md#filters), and the Filters API work as
+  before.
 
 :::
 

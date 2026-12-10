@@ -4,6 +4,7 @@ import {
   attributeName,
   calleeName,
   findOf,
+  isPatternTarget,
   lineOfNode,
   memberName,
   propertyName,
@@ -27,7 +28,8 @@ import { GENERIC_OPTIONS, KNOWN_OPTIONS, analyzeOptionObjects, isClaimed } from 
 import { dynamicOptionSites, optionOfAttribute, templateOptionSites } from '../lib/option-sites.mjs';
 import { printTree } from '../lib/print.mjs';
 import { createHop, isReference } from '../lib/resolve.mjs';
-import { findReferences, lookup, referenceSpace } from '../lib/scope.mjs';
+import { suggestFor } from '../lib/suggest/index.mjs';
+import { findReferences, identifierIndex, lookup, referenceSpace } from '../lib/scope.mjs';
 import { blankCodeComments, blankHtmlComments, blankToolComments } from '../lib/tool-comments.mjs';
 import { CSS_PRECHECK } from '../adapters/css.mjs';
 import { TEMPLATE_PRECHECK } from '../adapters/template.mjs';
@@ -53,7 +55,8 @@ const REGISTER_ALL = new Set(['registerAllPlugins', 'registerAllModules']);
  */
 const MODIFIERS = {
   import: [],
-  property: ['withKey', 'siblingKey', 'withoutSiblingKey', 'valueMatches', 'viaReference', 'valueIs', 'in', 'flags'],
+  property: ['withKey', 'siblingKey', 'withoutSiblingKey', 'valueMatches', 'viaReference', 'valueIs', 'in', 'above',
+    'flags'],
   annotatedObject: ['recordEntries', 'withKey', 'flags'],
   call: ['argMatches', 'argHasKey', 'receiver', 'flags'],
   hook: [],
@@ -247,10 +250,19 @@ function validateMatch(spec, files, where) {
     problems.push(`${where}.namespaceMember must be a member path after the namespace or a list of them`);
   }
 
-  const places = { regex: ['strings'], property: ['option-object', 'menu-item', 'column'] }[key] ?? ['option-object'];
+  const places = {
+    regex: ['strings'],
+    property: ['option-object', 'menu-item', 'column', 'grid', 'cell'],
+  }[key] ?? ['option-object'];
 
   if (spec.in !== undefined && !places.includes(spec.in)) {
     problems.push(`${where}.in must be ${places.map(place => `"${place}"`).join(' or ')}`);
+  }
+
+  const aboveIsName = typeof spec.above === 'string' && spec.above !== '';
+
+  if (spec.above !== undefined && (!aboveIsName || !['column', 'cell'].includes(spec.in))) {
+    problems.push(`${where}.above must be an option name, and goes with in "column" or "cell"`);
   }
 
   if (spec.in === 'menu-item' && files.some(file => file !== 'js')) {
@@ -646,6 +658,8 @@ function receiverText(node) {
  * @property {() => import('../lib/option-sites.mjs').DynamicSite[]} dynamicSites The assignments and `setCellMeta()`
  * calls of the part (`dynamicOptionSites()`), read once for every rule.
  * @property {() => ReturnType<import('../lib/resolve.mjs').createHop>} resolver The one-hop resolver of the part.
+ * @property {(key: string, compute: () => *) => *} cached A value of the part computed once per key, for a reading that
+ * many matches of one rule share.
  * @property {() => string} clean The text of the part without the comments the tool wrote.
  * @property {() => string} code The text of a js part without any comment.
  * @property {() => string} markup The text of a template or a page without the HTML comments (and the comments of the
@@ -663,7 +677,9 @@ function createEnv(ctx) {
   // until an edit is recorded (see `ctx.derived()`).
   const shared = (key, compute) => memo(() => (ctx.derived ? ctx.derived(`detect:${key}`, compute) : compute()));
   const bindings = memo(() => hotBindingsOf(ctx));
-  const analysis = shared('analysis', () => analyzeOptionObjects(ctx.j, ctx.root, bindings()));
+  const analysis = shared('analysis', () => analyzeOptionObjects(ctx.j, ctx.root, bindings(), {
+    componentTemplates: ctx.componentTemplates,
+  }));
   const optionList = memo(() => analysis().objects);
   const optionNodes = shared('optionNodes', () => new Set(optionList().map(item => item.path.node)));
   const optionRoles = shared('optionRoles', () => new Map(optionList().map(item => [item.path.node, item.role])));
@@ -671,6 +687,7 @@ function createEnv(ctx) {
   const resolver = shared('resolver', () => createHop(ctx.j, ctx.root, { stable: true }));
   const dynamicSites = shared('dynamicSites', () => dynamicOptionSites(ctx.j, ctx.root));
   const find = findOf(ctx);
+  const cache = new Map();
 
   return {
     ctx,
@@ -686,6 +703,16 @@ function createEnv(ctx) {
     optionRoles,
     claimedNodes,
     resolver,
+    identifiers: shared('identifiers', () => identifierIndex(ctx.j, ctx.root)),
+    objectPaths: shared('objectPaths', () => new Map(ctx.root.find(ctx.j.ObjectExpression).paths()
+      .map(path => [path.node, path]))),
+    cached: (key, compute) => {
+      if (!cache.has(key)) {
+        cache.set(key, compute());
+      }
+
+      return cache.get(key);
+    },
     clean: memo(() => blankToolComments(ctx.source)),
     code: memo(() => blankCodeComments(ctx.parser, ctx.source)),
     markup: memo(() => blankHtmlComments(blankToolComments(ctx.source))),
@@ -701,6 +728,9 @@ function createEnv(ctx) {
  * several elements share the line.
  * @property {object} [element] The JSX element of the attribute. Two matches on one line count as one when they sit in
  * one element, and as two when they sit in different ones.
+ * @property {object} [site] NodePath of the matched property or JSX attribute (`property` matcher), which a
+ * suggester reads (`suggestionInputOf()`).
+ * @property {object} [object] The matched object literal node (`annotatedObject` matcher), likewise.
  */
 
 /**
@@ -1074,16 +1104,645 @@ function isUndefinedName(path) {
 }
 
 /**
- * Whether the object or element a property sits in is a column: an object of the `columns` option (or one that
- * `columns()` returns), or a `<HotColumn>` or `<hot-column>` element.
+ * The level of the cascade the object or element of a property configures: `grid` for the settings of a grid or a
+ * `<HotTable>` element, `column` for an object of the `columns` option (or one that `columns()` returns) or a
+ * `<HotColumn>` element, `cell` for an object of the `cell` option, one that `cells()` returns, or the object of
+ * `setCellMetaObject()`.
  *
  * @param {Env} env Part state.
  * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
- * @returns {boolean} `true` for a column.
+ * @returns {string|undefined} `grid`, `column`, `cell`, or another role of `findOptionObjects`, or `undefined`.
  */
-function isColumnOrigin(env, origin) {
-  return origin.element ? env.bindings().getComponent(origin.element) === 'HotColumn'
-    : env.optionRoles().get(origin.object.node) === 'column';
+function roleOfOrigin(env, origin) {
+  if (origin.element) {
+    return { HotTable: 'grid', HotColumn: 'column' }[env.bindings().getComponent(origin.element)];
+  }
+
+  return env.optionRoles().get(origin.object.node);
+}
+
+/**
+ * The options that hold the objects of a lower level of the cascade: `columns` holds columns, `cell` and `cells` hold
+ * cells.
+ */
+const LOWER_LEVEL_OPTIONS = new Set(['columns', 'cell', 'cells']);
+
+/**
+ * The node types of a function.
+ */
+const FUNCTION_TYPES = new Set([
+  'FunctionExpression', 'ArrowFunctionExpression', 'ObjectMethod', 'FunctionDeclaration',
+]);
+
+/**
+ * A grid of the part that a `new` expression makes (`gridsOfPart()`).
+ *
+ * @typedef {object} Grid
+ * @property {object} settings NodePath of the settings object literal of `new Handsontable(element, { ... })`.
+ * @property {Array<object|null>} updates NodePaths of the object literals of its `updateSettings()` calls, `null` for an
+ * argument that is not one.
+ */
+
+/**
+ * A value of a key at a level above that the tool cannot read: a spread or a name it does not follow, or an argument
+ * of `updateSettings()` that is not an object literal.
+ */
+const UNKNOWN_VALUE = Symbol('unknown value');
+
+/**
+ * The values an object literal gives a key: the value of each property of that name, and, for a spread, the values the
+ * spread object gives. A spread of an object literal of the file that nothing changes is read
+ * (`resolver().spreadsOf()` with `exact`, to any depth); any other spread gives `UNKNOWN_VALUE`.
+ *
+ * @param {Env} env Part state.
+ * @param {object} objectPath NodePath of an `ObjectExpression`.
+ * @param {string} key The key.
+ * @param {Set<object>} [seen] The objects read so far, so objects that spread each other end.
+ * @returns {Array<object|symbol>} The value nodes, or `UNKNOWN_VALUE`.
+ */
+function objectValues(env, objectPath, key, seen = new Set()) {
+  const { node } = objectPath;
+
+  if (seen.has(node)) {
+    return [];
+  }
+
+  seen.add(node);
+
+  const values = node.properties.filter(item => propertyName(item) === key)
+    .map(item => valueOfProperty(item) ?? UNKNOWN_VALUE);
+
+  if (!node.properties.some(item => item.type === 'SpreadElement' || item.type === 'SpreadProperty')) {
+    return values;
+  }
+
+  const spreads = env.resolver().spreadsOf(objectPath, { exact: true });
+
+  return spreads === null ? [...values, UNKNOWN_VALUE]
+    : [...values, ...spreads.flatMap(spread => objectValues(env, spread, key, seen))];
+}
+
+/**
+ * The literal an expression holds: the literal itself, or the one a name of the file holds for its whole life (one
+ * hop).
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} path NodePath of an expression, or `null`.
+ * @param {string} type `ObjectExpression` or `ArrayExpression`.
+ * @returns {object|null} NodePath of the literal, or `null` when the expression holds no literal the tool can read.
+ */
+function literalOf(env, path, type) {
+  const target = path ? unwrapPath(path) : null;
+
+  if (!target?.node) {
+    return null;
+  }
+
+  if (target.node.type === type) {
+    return target;
+  }
+
+  const held = isReference(target.node) ? env.resolver().hop(target) : null;
+  const value = held ? unwrapPath(held) : null;
+
+  return value?.node.type === type ? value : null;
+}
+
+/**
+ * The NodePath of the value of a key of an object literal (the last property of that name).
+ *
+ * @param {object} objectPath NodePath of an `ObjectExpression`.
+ * @param {string} key The key.
+ * @returns {object|null} NodePath of the value, or `null`.
+ */
+function propertyValuePath(objectPath, key) {
+  const index = objectPath.node.properties.findLastIndex(item => propertyName(item) === key);
+
+  return index === -1 ? null : valuePathOf(objectPath.get('properties', index));
+}
+
+/**
+ * The NodePaths of the attributes of a JSX element.
+ *
+ * @param {object} openingElement NodePath of a `JSXOpeningElement`.
+ * @returns {object[]} The attribute paths.
+ */
+function attributePaths(openingElement) {
+  return openingElement.node.attributes.map((item, index) => openingElement.get('attributes', index));
+}
+
+/**
+ * The values a JSX element gives a key: the attribute of that name, the key in its `settings` object (a literal, or a
+ * name that holds one), and `UNKNOWN_VALUE` for a spread attribute or a `settings` value the tool cannot read.
+ *
+ * @param {Env} env Part state.
+ * @param {object} openingElement NodePath of a `JSXOpeningElement`.
+ * @param {string} key The key.
+ * @returns {Array<object|symbol>} The values.
+ */
+function elementValues(env, openingElement, key) {
+  return attributePaths(openingElement).flatMap((attribute) => {
+    if (attribute.node.type === 'JSXSpreadAttribute') {
+      return [UNKNOWN_VALUE];
+    }
+
+    const name = attributeName(attribute.node);
+
+    if (name === key) {
+      return [valueOfProperty(attribute.node) ?? UNKNOWN_VALUE];
+    }
+
+    if (name !== 'settings') {
+      return [];
+    }
+
+    const settings = literalOf(env, valuePathOf(attribute), 'ObjectExpression');
+
+    return settings ? objectValues(env, settings, key) : [UNKNOWN_VALUE];
+  });
+}
+
+/**
+ * The column objects of an array the `columns` option holds: its object literals, from a literal or a name that holds
+ * one. A computed array, or an item that is not an object literal, gives nothing.
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} valuePath NodePath of the value of `columns`, or `null`.
+ * @returns {object[]} NodePaths of the `ObjectExpression` items.
+ */
+function columnObjectsOf(env, valuePath) {
+  const array = literalOf(env, valuePath, 'ArrayExpression');
+
+  return array ? array.node.elements.map((item, index) => array.get('elements', index))
+    .filter(item => item.node?.type === 'ObjectExpression') : [];
+}
+
+/**
+ * The values the columns of a grid object or element give a key: the object literals of its `columns` array (also
+ * the one of the `settings` of an element), and its `<HotColumn>` children.
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} holder The grid.
+ * @param {string} key The key.
+ * @returns {Array<object|symbol>} The values.
+ */
+function columnValues(env, holder, key) {
+  const element = holder.element ?? settingsElementOf(holder.object);
+  const columns = holder.object ? columnObjectsOf(env, propertyValuePath(holder.object, 'columns')) : [];
+  const values = [];
+
+  if (element) {
+    for (const attribute of attributePaths(element)) {
+      const name = attribute.node.type === 'JSXAttribute' ? attributeName(attribute.node) : null;
+      const settings = name === 'settings' && holder.element
+        ? literalOf(env, valuePathOf(attribute), 'ObjectExpression') : null;
+
+      if (name === 'columns') {
+        columns.push(...columnObjectsOf(env, valuePathOf(attribute)));
+      } else if (settings) {
+        columns.push(...columnObjectsOf(env, propertyValuePath(settings, 'columns')));
+      }
+    }
+
+    const elementPath = element.parent;
+
+    elementPath.node.children.forEach((child, index) => {
+      const childPath = elementPath.get('children', index);
+
+      if (child.type === 'JSXElement' && env.bindings().getComponent(childPath) === 'HotColumn') {
+        values.push(...elementValues(env, childPath.get('openingElement'), key));
+      }
+    });
+  }
+
+  return [...values, ...columns.flatMap(column => objectValues(env, column, key))];
+}
+
+/**
+ * The grid or column that holds the object or element of a property, one level up the cascade: the object or wrapper
+ * element whose `columns`, `cell`, or `cells` option holds it, or the `<HotTable>` element around a `<HotColumn>`.
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
+ * @returns {{object: object|null, element: object|null}|null} The holder, or `null` when the file does not show it
+ * (the option holds a name, or the object is built elsewhere).
+ */
+function holderAbove(env, origin) {
+  if (origin.element) {
+    const parent = origin.element.parent?.parent;
+
+    return parent?.node.type === 'JSXElement' && env.bindings().getComponent(parent) === 'HotTable'
+      ? { object: null, element: parent.get('openingElement') } : null;
+  }
+
+  for (let path = origin.object.parent; path && path.node.type !== 'Program'; path = path.parent) {
+    const { node } = path;
+
+    if (node.type === 'JSXAttribute' && LOWER_LEVEL_OPTIONS.has(attributeName(node))) {
+      return { object: null, element: path.parent };
+    }
+
+    if (['ObjectProperty', 'Property', 'ObjectMethod'].includes(node.type)
+      && LOWER_LEVEL_OPTIONS.has(propertyName(node))
+      && path.parent?.node.type === 'ObjectExpression') {
+      return { object: path.parent, element: null };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * The grids of the part that a `new` expression makes, each with the object literals of its settings: the settings
+ * object of `new Handsontable(element, { ... })` that the finder is sure of, written there or held by a name of the file
+ * for its whole life (one hop; two grids made from one such object share it), and the argument of each
+ * `updateSettings()` call on a name that holds the grid for its whole life (`null` for an argument that is not an
+ * object literal). Read once per part.
+ *
+ * @param {Env} env Part state.
+ * @returns {{byCreation: Map<object, Grid>, bySettings: Map<object, Grid>}} The grids, by the node of the `new`
+ * expression and by the node of each of their settings objects.
+ */
+function gridsOfPart(env) {
+  return env.cached('gridsOfPart', () => {
+    const byCreation = new Map();
+    const bySettings = new Map();
+    const sure = new Set(env.optionList()
+      .filter(item => item.role === 'grid' && item.confidence === 'high')
+      .map(item => item.path.node));
+
+    env.find(env.j.NewExpression).forEach((path) => {
+      const settings = path.node.arguments.length > 1 ? literalOf(env, path.get('arguments', 1), 'ObjectExpression')
+        : null;
+
+      if (settings && sure.has(settings.node)) {
+        // Two grids made from one settings object share it, so the updates of either count above its columns.
+        const grid = bySettings.get(settings.node) ?? { settings, updates: [] };
+
+        byCreation.set(path.node, grid);
+        bySettings.set(settings.node, grid);
+      }
+    });
+
+    env.find(env.j.CallExpression).forEach((path) => {
+      const callee = unwrapNode(path.node.callee);
+      const isUpdate = ['MemberExpression', 'OptionalMemberExpression'].includes(callee.type)
+        && memberName(callee) === 'updateSettings' && path.node.arguments.length > 0;
+      const grid = isUpdate ? gridOfReceiver(env, unwrapPath(path.get('callee')).get('object'), byCreation) : null;
+
+      if (grid) {
+        const argument = literalOf(env, path.get('arguments', 0), 'ObjectExpression');
+
+        grid.updates.push(argument);
+
+        if (argument) {
+          bySettings.set(argument.node, grid);
+        }
+      }
+    });
+
+    return { byCreation, bySettings };
+  });
+}
+
+/**
+ * The grid a receiver of a call holds: a name of the file that holds a `new Handsontable(...)` expression for its
+ * whole life (one hop).
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} receiver NodePath of the receiver, or `null`.
+ * @param {Map<object, Grid>} [byCreation] The grids by `new` expression (`gridsOfPart()`).
+ * @returns {Grid|null} The grid, or `null` when the tool cannot tell which grid the receiver holds.
+ */
+function gridOfReceiver(env, receiver, byCreation = gridsOfPart(env).byCreation) {
+  const target = receiver ? unwrapPath(receiver) : null;
+  const held = target?.node && isReference(target.node) ? env.resolver().hop(target) : null;
+
+  return held ? byCreation.get(unwrapNode(held.node)) ?? null : null;
+}
+
+/**
+ * The values a grid of the part gives a key: its settings, each of its `updateSettings()` objects, and, for a cell,
+ * the columns of each of them.
+ *
+ * @param {Env} env Part state.
+ * @param {Grid} grid The grid.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @returns {Array<object|symbol>} The values.
+ */
+function gridValues(env, grid, role, key) {
+  return [grid.settings, ...grid.updates].flatMap((objectPath) => {
+    if (objectPath === null) {
+      return [UNKNOWN_VALUE];
+    }
+
+    const columns = role === 'cell' ? columnValues(env, { object: objectPath, element: null }, key) : [];
+
+    return [...objectValues(env, objectPath, key), ...columns];
+  });
+}
+
+/**
+ * The values that the option objects and wrapper elements of a higher level than a role give a key anywhere in the
+ * part: the fallback of the `above` modifier when the holder of a property is not in sight. Only the objects the finder
+ * is sure of count, and their own keys. Read once per part, role, and key.
+ *
+ * @param {Env} env Part state.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @param {boolean} [bound] For an object a component template binds: leave out the objects of other grids.
+ * @returns {object[]} The value nodes of a grid (or, for a cell, a grid or a column) of the part.
+ */
+function higherLevelValues(env, role, key, bound = false) {
+  return env.cached(`higherLevelValues:${role}:${key}:${bound}`, () => {
+    const higher = role === 'cell' ? ['grid', 'column'] : ['grid'];
+    const components = role === 'cell' ? ['HotTable', 'HotColumn'] : ['HotTable'];
+    const values = [];
+
+    // An object the finder only guesses to be a grid (`medium`) is not a level above: a column preset built with
+    // `Object.assign({ type, dateFormat }, overrides)` has the keys of a grid.
+    // An object a template binds has its grid in sight: the `<hot-table>`. The settings another tag binds, the
+    // settings of `new Handsontable()`, and a JSX wrapper are other grids, so only what may reach that grid counts
+    // (an `updateSettings()` the tool cannot tie to a grid, an annotated object).
+    const otherGrid = origin => bound && ['settings-binding', 'new', 'jsx-settings'].includes(origin.split(':')[0]);
+
+    for (const { path, role: level, confidence, origin } of env.optionList()) {
+      if (confidence === 'high' && higher.includes(level) && path.node.type === 'ObjectExpression'
+        && !otherGrid(origin)) {
+        values.push(...path.node.properties.filter(item => propertyName(item) === key)
+          .map(item => valueOfProperty(item) ?? UNKNOWN_VALUE));
+      }
+    }
+
+    env.find(env.j.JSXOpeningElement).forEach((path) => {
+      if (!bound && components.includes(env.bindings().getComponent(path))) {
+        values.push(...path.node.attributes
+          .filter(attribute => attribute.type === 'JSXAttribute' && attributeName(attribute) === key)
+          .map(attribute => valueOfProperty(attribute) ?? UNKNOWN_VALUE));
+      }
+    });
+
+    return values;
+  });
+}
+
+/**
+ * The objects of the part that a template binds, by node, with each `<hot-table>` that binds them (`boundBy` of
+ * `analyzeOptionObjects()`). Read once per part.
+ *
+ * @param {Env} env Part state.
+ * @returns {Map<object, import('../lib/option-objects.mjs').BoundTag[]>} The tags by object node.
+ */
+function boundTags(env) {
+  return env.cached('boundTags', () => new Map(env.optionList().filter(item => item.boundBy)
+    .map(item => [item.path.node, item.boundBy])));
+}
+
+/**
+ * The values one `<hot-table>` gives a key: a plain attribute and a bound string literal are the string they say, any
+ * other bound value is `UNKNOWN_VALUE`. A `settings` binding gives the values of the objects it holds when it binds a
+ * name the finder follows (`tag.settings`), the value of the key in an object literal written in the attribute, and
+ * `UNKNOWN_VALUE` for anything else, as does `v-bind`. For a cell, the columns the same tag binds, and the columns of
+ * its settings objects, are a level above too.
+ *
+ * @param {Env} env Part state.
+ * @param {import('../lib/option-objects.mjs').BoundTag} tag The tag.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @returns {Array<object|symbol>} The values, as value nodes or `UNKNOWN_VALUE`.
+ */
+function tagValues(env, tag, role, key) {
+  const literal = text => (text === null ? UNKNOWN_VALUE : { type: 'StringLiteral', value: text });
+  const values = [];
+
+  tag.attributes.forEach(({ attribute, option, bound, value }) => {
+    if (option === key) {
+      values.push(literal(bound ? literalOfExpression(value) : value));
+    } else if (option === 'settings' && tag.settings.length > 0) {
+      tag.settings.forEach(objectPath => values.push(...objectValues(env, objectPath, key)));
+    } else if (option === 'settings' || attribute === 'v-bind') {
+      if (!/^\s*\{/.test(value ?? '')) {
+        values.push(UNKNOWN_VALUE);
+      } else if (valueOfKey(value, key) !== null) {
+        values.push(literal(literalOfExpression(valueOfKey(value, key))));
+      }
+    }
+  });
+
+  if (role === 'cell') {
+    env.optionList().filter(item => item.role === 'column' && item.boundBy?.includes(tag))
+      .forEach(item => values.push(...objectValues(env, item.path, key)));
+    tag.settings.forEach(objectPath => values.push(...columnValues(env, { object: objectPath, element: null }, key)));
+  }
+
+  return values;
+}
+
+/**
+ * The values the level above the object or element of a property gives a key (the `above` modifier).
+ *
+ * - A holder in sight: its own values (an element also through its `settings`), and, for a cell, those of its
+ *   columns. A grid that `new Handsontable(...)` makes also counts the objects of its `updateSettings()` calls, because
+ *   each call merges into the settings the grid has.
+ * - An `updateSettings()` object of a grid the tool knows: the values of that grid.
+ * - No holder in sight, or an `updateSettings()` object of a receiver the tool cannot follow: the values of every
+ *   higher level of the part (`higherLevelValues()`).
+ * - An object a component template binds (`boundBy`): also the values of each `<hot-table>` that binds it
+ *   (`tagValues()`).
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @returns {Array<object|symbol>} The values.
+ */
+function valuesAbove(env, origin, role, key) {
+  // A template binds the array that holds the object: the `<hot-table>` is a level above it too, beside what the
+  // script shows.
+  const tags = origin.object ? boundTags(env).get(origin.object.node) ?? [] : [];
+  const bound = tags.flatMap(tag => tagValues(env, tag, role, key));
+
+  return [...bound, ...scriptValuesAbove(env, origin, role, key, tags.length > 0)];
+}
+
+/**
+ * The values the script gives a key above the object or element of a property (`valuesAbove()` without the template).
+ *
+ * @param {Env} env Part state.
+ * @param {{object: object|null, element: object|null}} origin The object or element a property belongs to.
+ * @param {string} role `column` or `cell`.
+ * @param {string} key The key.
+ * @param {boolean} bound Whether a component template binds the object.
+ * @returns {Array<object|symbol>} The values.
+ */
+function scriptValuesAbove(env, origin, role, key, bound) {
+  const holder = holderAbove(env, origin);
+
+  if (holder === null) {
+    return higherLevelValues(env, role, key, bound);
+  }
+
+  if (holder.object) {
+    const grid = gridsOfPart(env).bySettings.get(holder.object.node);
+
+    if (grid) {
+      return gridValues(env, grid, role, key);
+    }
+
+    if (isUpdateSettingsArgument(env, holder.object)) {
+      return higherLevelValues(env, role, key, bound);
+    }
+  }
+
+  const own = holder.element ? elementValues(env, holder.element, key) : objectValues(env, holder.object, key);
+
+  return role === 'cell' ? [...own, ...columnValues(env, holder, key)] : own;
+}
+
+/**
+ * The text of a value that is a string literal: `'text'`, `"text"`, a template literal with no expression, or a JSX
+ * attribute string.
+ *
+ * @param {object|symbol|null|undefined} value A value node, or `UNKNOWN_VALUE`.
+ * @returns {string|null} The text, or `null` for any other value.
+ */
+function literalText(value) {
+  if (!value || typeof value === 'symbol') {
+    return null;
+  }
+
+  const node = unwrapNode(value.type === 'JSXExpressionContainer' ? value.expression : value);
+
+  return node.type === 'TemplateLiteral' && node.expressions.length > 0 ? null : stringValue(node);
+}
+
+/**
+ * Whether the level above sets a key to something else than the property does: some value above, and one of them
+ * that is not the same string literal as the property's own value. A value the tool cannot read counts as another.
+ *
+ * @param {Array<object|symbol>} values The values above (`valuesAbove()`).
+ * @param {object|null|undefined} own The value node of the property.
+ * @returns {boolean} `true` when the property may drop an option of the level above.
+ */
+function differsAbove(values, own) {
+  const text = literalText(own);
+
+  return values.length > 0 && (text === null || values.some(value => literalText(value) !== text));
+}
+
+/**
+ * Whether an object is the argument of an `updateSettings()` call of a grid, as the option object finder says.
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} objectPath NodePath of an `ObjectExpression`, or `null`.
+ * @returns {boolean} `true` for `hot.updateSettings({ ... })`.
+ */
+function isUpdateSettingsArgument(env, objectPath) {
+  return objectPath !== null && env.optionList()
+    .some(item => item.path.node === objectPath.node && item.origin.startsWith('updateSettings'));
+}
+
+/**
+ * The `<HotTable>` element whose `settings` attribute is an object literal.
+ *
+ * @param {object|null} objectPath NodePath of an `ObjectExpression`, or `null`.
+ * @returns {object|null} NodePath of the `JSXOpeningElement`, or `null` when the object is not such a value.
+ */
+function settingsElementOf(objectPath) {
+  const container = objectPath?.parent;
+  const attribute = container?.node.type === 'JSXExpressionContainer' ? container.parent : null;
+
+  return attribute?.node.type === 'JSXAttribute' && attributeName(attribute.node) === 'settings'
+    ? attribute.parent : null;
+}
+
+/**
+ * The cell object an assignment sets a key of inside a `cells` function: `cellProperties.type = 'text'`, where
+ * `cellProperties` is a `const` or `let` of that function that holds an object literal and that the function returns.
+ * An assignment to any other object (`input.type = 'checkbox'` in a renderer) is not a cell.
+ *
+ * @param {Env} env Part state.
+ * @param {object} assignment NodePath of the `AssignmentExpression`.
+ * @returns {{object: object, element: null}|null} The origin of the cell (its object literal), or `null`.
+ */
+function cellOfAssignment(env, assignment) {
+  const target = unwrapNode(assignment.node.left.object);
+  let fn = assignment.parent;
+
+  while (fn && !FUNCTION_TYPES.has(fn.node.type)) {
+    fn = fn.parent;
+  }
+
+  const binding = fn && target.type === 'Identifier' ? lookup(assignment.get('left', 'object'), target.name) : null;
+
+  if (!binding || !['const', 'let', 'var'].includes(binding.kind) || !binding.init
+    || unwrapNode(binding.init).type !== 'ObjectExpression' || !isCellsFunction(fn)) {
+    return null;
+  }
+
+  const declarator = env.j(fn).find(env.j.VariableDeclarator).paths().find(path => path.node === binding.node);
+
+  if (!declarator || enclosingFunction(declarator) !== fn.node || !returnsName(env, fn, target.name)) {
+    return null;
+  }
+
+  return { object: unwrapPath(declarator.get('init')), element: null };
+}
+
+/**
+ * The nearest function around a path.
+ *
+ * @param {object} path A NodePath.
+ * @returns {object|null} The function node, or `null`.
+ */
+function enclosingFunction(path) {
+  for (let current = path.parent; current; current = current.parent) {
+    if (FUNCTION_TYPES.has(current.node.type)) {
+      return current.node;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Whether a function is the value of a `cells` option: `cells(row, col) { ... }`, `cells: function () {...}`, or
+ * `cells={(row, col) => {...}}`.
+ *
+ * @param {object} fn NodePath of a function.
+ * @returns {boolean} `true` for the function of a `cells` option.
+ */
+function isCellsFunction(fn) {
+  if (fn.node.type === 'ObjectMethod') {
+    return propertyName(fn.node) === 'cells';
+  }
+
+  let path = fn;
+
+  while (['TSAsExpression', 'ParenthesizedExpression', 'JSXExpressionContainer'].includes(path.parent?.node.type)) {
+    path = path.parent;
+  }
+
+  const { node } = path.parent ?? {};
+
+  return (['ObjectProperty', 'Property'].includes(node?.type) && propertyName(node) === 'cells'
+      && node.value === path.node)
+    || (node?.type === 'JSXAttribute' && attributeName(node) === 'cells');
+}
+
+/**
+ * Whether a function returns a name: a `return name` statement of the function itself, not of a function inside it.
+ *
+ * @param {Env} env Part state.
+ * @param {object} fn NodePath of a function.
+ * @param {string} name The name.
+ * @returns {boolean} `true` when the function returns the name.
+ */
+function returnsName(env, fn, name) {
+  return env.j(fn).find(env.j.ReturnStatement).paths().some(path => enclosingFunction(path) === fn.node
+    && unwrapNode(path.node.argument ?? { type: 'EmptyStatement' }).type === 'Identifier'
+    && unwrapNode(path.node.argument).name === name);
 }
 
 /**
@@ -1102,7 +1761,7 @@ function matchProperty(env, node) {
   const { spec, re } = node;
   const paths = propertyPaths(spec);
   const place = spec.in ?? (env.requires === 'option-object' ? 'option-object' : null);
-  const optionOnly = place === 'option-object' || place === 'column';
+  const optionOnly = ['option-object', 'column', 'grid', 'cell'].includes(place);
   const seen = new Set();
   const matches = [];
 
@@ -1136,7 +1795,12 @@ function matchProperty(env, node) {
         continue;
       }
 
-      if (spec.in === 'column' && !isColumnOrigin(env, origin)) {
+      if (['column', 'grid', 'cell'].includes(spec.in) && roleOfOrigin(env, origin) !== spec.in) {
+        continue;
+      }
+
+      if (spec.above !== undefined
+        && !differsAbove(valuesAbove(env, origin, spec.in, spec.above), valueOfProperty(path.node))) {
         continue;
       }
 
@@ -1225,7 +1889,7 @@ function matchProperty(env, node) {
         variable = verdict === 'variable';
       }
 
-      matches.push(matchAt(path, variable ? { variable: true } : {}));
+      matches.push(matchAt(path, { ...(variable ? { variable: true } : {}), site: path }));
     }
   };
 
@@ -1233,7 +1897,48 @@ function matchProperty(env, node) {
     .filter(Boolean)
     .forEach(type => env.find(type).forEach(visit));
 
-  return spec.in === 'menu-item' ? matches : [...matches, ...matchDynamicProperty(env, node)];
+  if (spec.in === 'menu-item' || spec.in === 'grid') {
+    return matches;
+  }
+
+  // With `above`, a column reads no dynamic site: `setCellMeta()` sets a cell.
+  if (spec.above !== undefined && spec.in !== 'cell') {
+    return matches;
+  }
+
+  const dynamic = matchDynamicProperty(env, node, spec.in === 'cell' ? site => isCellSiteBelow(env, site, spec.above)
+    : null);
+
+  return [...matches, ...dynamic];
+}
+
+/**
+ * Whether a dynamic site sets a cell, and, with `above`, one below a level that sets the key to something else. An
+ * assignment counts only on the object a `cells` function returns (`cellOfAssignment()`): any other assignment sets a
+ * key of an object the tool cannot place (`input.type = 'checkbox'` in a renderer). A `setCellMeta()` call on a name
+ * that holds a grid reads that grid, and any other call reads every higher level of the part.
+ *
+ * @param {Env} env Part state.
+ * @param {import('../lib/option-sites.mjs').DynamicSite} site The site.
+ * @param {string|undefined} above The `above` key, or `undefined`.
+ * @returns {boolean} `true` when the site counts.
+ */
+function isCellSiteBelow(env, site, above) {
+  if (site.form === 'assignment') {
+    const origin = site.path ? cellOfAssignment(env, site.path) : null;
+
+    return origin !== null
+      && (above === undefined || differsAbove(valuesAbove(env, origin, 'cell', above), site.value));
+  }
+
+  if (above === undefined) {
+    return true;
+  }
+
+  const grid = gridOfReceiver(env, site.receiver ?? null);
+  const values = grid ? gridValues(env, grid, 'cell', above) : higherLevelValues(env, 'cell', above);
+
+  return differsAbove(values, site.value);
 }
 
 /**
@@ -1256,9 +1961,10 @@ function objectHasKey(value, key) {
  *
  * @param {Env} env Part state.
  * @param {Compiled} node The compiled matcher.
+ * @param {((site: object) => boolean)|null} [keep] Which sites may count, or `null` for every site.
  * @returns {Match[]} The matches.
  */
-function matchDynamicProperty(env, node) {
+function matchDynamicProperty(env, node, keep = null) {
   const { spec, re } = node;
 
   if (!env.bindings().isHotFile || spec.siblingKey !== undefined || spec.withoutSiblingKey !== undefined) {
@@ -1298,6 +2004,8 @@ function matchDynamicProperty(env, node) {
     // A call on a receiver the file shows to be another object (not the grid) sets nothing of ours.
     .filter(site => !site.receiver || receiverOfGrid(site.receiver, bindings) !== 'other')
     .filter(site => paths.some(segments => matches(site, segments)))
+    // After the name test, so only the sites of the key pay for the more costly test of `keep`.
+    .filter(site => keep === null || keep(site))
     .map(site => ({ line: site.line }));
 }
 
@@ -1413,9 +2121,24 @@ function matchTemplateProperty(env, node) {
   const paths = propertyPaths(spec);
   const named = word => new RegExp(`(?<![\\w$])${word}(?![\\w$])`);
 
+  // A template has no nesting the tool reads, so the level above is any `<hot-table>` of the part that sets the key,
+  // or that binds `settings` to something other than an object literal (a name the tool does not follow).
+  // The two lists are asked for apart: a `settings` binding is read key by key only when `settings` is not a name asked for.
+  const table = site => /^hot-?table$/i.test(site.tag);
+
+  if (spec.above !== undefined && !templateOptionSites(env.markup(), [spec.above]).some(table)
+    && !templateOptionSites(env.markup(), ['settings']).some(site => table(site) && !/^\s*\{/.test(site.value ?? ''))) {
+    return [];
+  }
+
   return templateOptionSites(env.markup(), paths.map(segments => segments[0]))
     .filter((site) => {
       if (spec.in === 'column' && !/column/i.test(site.tag)) {
+        return false;
+      }
+
+      // A template has no element of a cell, and the grid is the `<hot-table>` element.
+      if (spec.in === 'cell' || (spec.in === 'grid' && !/^hot-?table$/i.test(site.tag))) {
         return false;
       }
 
@@ -1488,7 +2211,7 @@ function matchAnnotatedObject(env, node) {
   const matches = [];
   const report = (object) => {
     if (!records) {
-      matches.push({ line: lineOfNode(object) });
+      matches.push({ line: lineOfNode(object), object });
 
       return;
     }
@@ -1499,7 +2222,7 @@ function matchAnnotatedObject(env, node) {
         ? value.properties.find(property => propertyName(property) === node.spec.withKey) : null;
 
       if (key) {
-        matches.push({ line: lineOfNode(key) });
+        matches.push({ line: lineOfNode(key), object: value });
       }
     }
   };
@@ -2670,6 +3393,7 @@ function uniqueByLine(matches) {
     }
 
     const key = match.element ? `${match.line}:${elements.get(match.element)}` : match.line;
+
     const fresh = !seen.has(key);
 
     seen.add(key);
@@ -2712,6 +3436,410 @@ function isMarked(env) {
 }
 
 /**
+ * The string a value holds: a string literal or a template without expressions, or one that a `const` of the same
+ * file one hop away holds.
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} valuePath NodePath of the value.
+ * @returns {string|null} The string, or `null` when the tool cannot read one.
+ */
+function stringAt(env, valuePath) {
+  const node = valuePath?.node ? unwrapNode(valuePath.node) : null;
+
+  if (!node) {
+    return null;
+  }
+
+  const text = stringValue(node);
+
+  if (text !== null || !isReference(node)) {
+    return text;
+  }
+
+  const resolved = env.resolver().hop(valuePath);
+
+  return resolved ? stringValue(resolved.node) : null;
+}
+
+/**
+ * The keys an object literal or a JSX element sets, each with the string it holds (`null` for a value that is no
+ * string the tool can read). A spread is not read.
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} holder NodePath of an `ObjectExpression` or a `JSXOpeningElement`.
+ * @returns {Map<string, string|null>} The keys.
+ */
+function stringKeysOf(env, holder) {
+  const keys = new Map();
+  const node = holder?.node;
+  const items = node?.type === 'ObjectExpression' ? 'properties' : 'attributes';
+
+  if (!node || (node.type !== 'ObjectExpression' && node.type !== 'JSXOpeningElement')) {
+    return keys;
+  }
+
+  node[items].forEach((item, index) => {
+    const name = item.type === 'JSXAttribute' ? attributeName(item) : propertyName(item);
+
+    if (typeof name === 'string' && ['ObjectProperty', 'Property', 'JSXAttribute'].includes(item.type)) {
+      keys.set(name, stringAt(env, valuePathOf(holder.get(items, index))));
+    }
+  });
+
+  return keys;
+}
+
+/**
+ * Whether an object literal or a JSX element may set a key the tool cannot name: a spread, a computed key, a method,
+ * or a getter or setter. Its keys are then not all known, so a suggestion that reads them (a culture, a locale) could
+ * be wrong.
+ *
+ * @param {object|null|undefined} node An `ObjectExpression` or a `JSXOpeningElement` node.
+ * @returns {boolean} `true` when some key cannot be read.
+ */
+function hasOpaqueKeys(node) {
+  if (node?.type === 'JSXOpeningElement') {
+    return node.attributes.some(item => item.type !== 'JSXAttribute');
+  }
+
+  if (node?.type !== 'ObjectExpression') {
+    return false;
+  }
+
+  return node.properties.some(item => !['ObjectProperty', 'Property'].includes(item.type)
+    || (item.kind !== undefined && item.kind !== 'init') || item.method === true
+    || typeof propertyName(item) !== 'string');
+}
+
+/**
+ * The calls that write keys on the object of their first argument.
+ */
+const KEY_WRITERS = new Set(['Object.assign', 'Object.defineProperty', 'Object.defineProperties', 'Reflect.set',
+  'Reflect.defineProperty', 'Reflect.deleteProperty']);
+const CALLS = new Set(['CallExpression', 'OptionalCallExpression']);
+
+/**
+ * The dotted name of a callee whose object is a plain name (`Object.assign`), else `null`.
+ *
+ * @param {object} callee The callee node.
+ * @returns {string|null} The name.
+ */
+function dottedCallee(callee) {
+  const node = unwrapNode(callee);
+
+  return MEMBERS.has(node.type) && node.object.type === 'Identifier' && memberName(node) !== null
+    ? `${node.object.name}.${memberName(node)}` : null;
+}
+
+/**
+ * Where an object literal sits under the `const` or `let` that holds it: the binding and the keys from the binding down
+ * to the object (`const c = { numericFormat: { ... } }` gives `['numericFormat']` for the inner object; an array
+ * element gives its index as text). `null` for an object no variable holds as a literal (an argument, a JSX attribute,
+ * a return value): no name then reaches it to write a key later.
+ *
+ * @param {object|null} objectPath NodePath of an `ObjectExpression`.
+ * @returns {{binding: object, keys: string[]}|null} The place.
+ */
+function heldPlaceOf(objectPath) {
+  const keys = [];
+  let current = objectPath;
+
+  while (current?.parent) {
+    const parent = current.parent;
+    const { type } = parent.node;
+
+    if (WRAPPERS.has(type)) {
+      current = parent;
+    } else if (['ObjectProperty', 'Property'].includes(type) && parent.node.value === current.node
+      && parent.parent?.node.type === 'ObjectExpression') {
+      const name = propertyName(parent.node);
+
+      if (typeof name !== 'string') {
+        return null;
+      }
+
+      keys.unshift(name);
+      current = parent.parent;
+    } else if (type === 'ArrayExpression') {
+      keys.unshift(String(parent.node.elements.indexOf(current.node)));
+      current = parent;
+    } else if (type === 'VariableDeclarator' && parent.node.init === current.node
+      && parent.node.id.type === 'Identifier') {
+      const binding = lookup(current, parent.node.id.name);
+
+      return binding ? { binding, keys } : null;
+    } else {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * The member writes through a binding: each says which object it writes a key on (`target`, the keys from the binding
+ * down, `*` for a computed key) and which key (`*` for one the tool cannot name). An assignment, an update, a
+ * `delete`, a destructuring target, and `Object.assign()` (or another call of `KEY_WRITERS`) on a member chain count.
+ * A write through another name (an alias, a loop variable, a parameter) is not seen.
+ *
+ * @param {Env} env Part state.
+ * @param {object} binding The binding.
+ * @returns {Array<{target: string[], key: string}>} The writes.
+ */
+function keyWritesOf(env, binding) {
+  return env.cached(binding.idNode, () => findReferences(env.j, env.root, binding, env.identifiers())
+    .flatMap((reference) => {
+      const keys = [];
+      let top = reference;
+
+      for (;;) {
+        const parent = top.parent;
+
+        if (WRAPPERS.has(parent?.node.type)) {
+          top = parent;
+        } else if (MEMBERS.has(parent?.node.type) && parent.node.object === top.node) {
+          keys.push(memberKey(parent.node));
+          top = parent;
+        } else {
+          break;
+        }
+      }
+
+      const holder = top.parent?.node;
+
+      if (holder && CALLS.has(holder.type) && holder.arguments[0] === top.node
+        && KEY_WRITERS.has(dottedCallee(holder.callee))) {
+        return [{ target: keys, key: '*' }];
+      }
+
+      const written = (holder?.type === 'AssignmentExpression' && holder.left === top.node)
+        || holder?.type === 'UpdateExpression'
+        || (holder?.type === 'UnaryExpression' && holder.operator === 'delete')
+        || isPatternTarget(top);
+
+      return written && keys.length > 0 ? [{ target: keys.slice(0, -1), key: keys.at(-1) }] : [];
+    }));
+}
+
+/**
+ * The key a member read names: the name, or the text of a string or number literal in brackets, else `*`.
+ *
+ * @param {object} member A `MemberExpression` node.
+ * @returns {string} The key.
+ */
+function memberKey(member) {
+  const property = unwrapNode(member.property);
+
+  if (member.computed && (typeof property.value === 'string' || typeof property.value === 'number')) {
+    return String(property.value);
+  }
+
+  const name = memberName(member);
+
+  return name === null ? '*' : String(name);
+}
+
+/**
+ * Whether two key paths may name the same object: equal length, and each key equal or `*` on either side.
+ *
+ * @param {string[]} left Keys.
+ * @param {string[]} right Keys.
+ * @returns {boolean} `true` when they may.
+ */
+function samePlace(left, right) {
+  return left.length === right.length && left.every((key, index) => key === '*' || right[index] === '*'
+    || key === right[index]);
+}
+
+/**
+ * Whether the file may change the keys of an object literal after it is written: a write through the variable that
+ * holds it sets a key on it (`col.locale = 'fr-FR'`, `c.numericFormat.culture = 'de-DE'`) or replaces it or an object
+ * above it. A write elsewhere in the same variable (`settings.data = rows`) does not count.
+ *
+ * @param {Env} env Part state.
+ * @param {object|null} objectPath NodePath of an `ObjectExpression`.
+ * @returns {boolean} `true` when a key may differ from the literal.
+ */
+function writtenLater(env, objectPath) {
+  const place = objectPath?.node.type === 'ObjectExpression' ? heldPlaceOf(objectPath) : null;
+
+  if (!place) {
+    return false;
+  }
+
+  return keyWritesOf(env, place.binding).some(({ target, key }) => samePlace(target, place.keys)
+    || (target.length < place.keys.length && samePlace([...target, key], place.keys.slice(0, target.length + 1))));
+}
+
+/**
+ * The NodePath of an object literal node, for a match that keeps the node only (an annotated object). The map of
+ * every object of the part is built once, so many matches cost one walk.
+ *
+ * @param {Env} env Part state.
+ * @param {object} node An `ObjectExpression` node.
+ * @returns {object|null} Its NodePath.
+ */
+function pathOfObject(env, node) {
+  return env.objectPaths().get(node) ?? null;
+}
+
+/**
+ * The keys of a plain object literal node, for a match that has no path (an annotated object): each string literal
+ * as it is written, `null` for any other value.
+ *
+ * @param {object} object An `ObjectExpression` node.
+ * @returns {Map<string, string|null>} The keys.
+ */
+function literalKeysOf(object) {
+  const keys = new Map();
+
+  object.properties.forEach((item) => {
+    const name = propertyName(item);
+
+    if (typeof name === 'string' && (item.type === 'ObjectProperty' || item.type === 'Property')) {
+      keys.set(name, stringValue(unwrapNode(item.value)));
+    }
+  });
+
+  return keys;
+}
+
+/**
+ * The keys of an object literal or a JSX element that this run wrote (an option an earlier rule moved there): a node
+ * the transforms built has no `loc`.
+ *
+ * @param {object|null} holder NodePath of an `ObjectExpression` or a `JSXOpeningElement`.
+ * @returns {Set<string>} The names.
+ */
+function addedKeysOf(holder) {
+  const node = holder?.node;
+  const items = node?.type === 'ObjectExpression' ? node.properties : node?.attributes ?? [];
+
+  return new Set(items.filter(item => !item.loc)
+    .map(item => (item.type === 'JSXAttribute' ? attributeName(item) : propertyName(item)))
+    .filter(name => typeof name === 'string'));
+}
+
+/**
+ * What a suggester reads about one match (`DetectInput` in `lib/suggest/index.mjs`): the string at the matched key,
+ * the keys of the object or element that holds it, the keys one level up (the column of a `numericFormat`), and
+ * where the matched key and the key that holds its object stand (an object literal or a JSX attribute), so the code
+ * is written in the syntax of the place. A match with no place in the tree (a template part, an assignment or a
+ * `setCellMeta()` call) gets `null`.
+ *
+ * @param {Env} env Part state.
+ * @param {Match} match The match.
+ * @returns {import('../lib/suggest/index.mjs').DetectInput|null} The input.
+ */
+function suggestionInputOf(env, match) {
+  if (match.object) {
+    return {
+      value: null,
+      siblings: literalKeysOf(match.object),
+      outer: new Map(),
+      opaque: new Set(hasOpaqueKeys(match.object) || writtenLater(env, pathOfObject(env, match.object))
+        ? ['siblings'] : []),
+      added: new Set(),
+      place: 'object',
+      holder: { key: null, place: 'object' },
+    };
+  }
+
+  const path = match.site;
+
+  if (!path) {
+    return null;
+  }
+
+  const holder = path.parent;
+  const above = holder?.node.type === 'ObjectExpression' ? holderOf(holder) : null;
+  let outer = null;
+
+  if (above?.node.type === 'JSXAttribute') {
+    outer = above.parent;
+  } else if (above?.parent?.node.type === 'ObjectExpression') {
+    outer = above.parent;
+  }
+
+  let holderKey = null;
+
+  if (above?.node.type === 'JSXAttribute') {
+    holderKey = attributeName(above.node);
+  } else if (above && ['ObjectProperty', 'Property'].includes(above.node.type)) {
+    holderKey = propertyName(above.node);
+  }
+
+  return {
+    value: stringAt(env, valuePathOf(path)),
+    siblings: stringKeysOf(env, holder),
+    outer: stringKeysOf(env, outer),
+    opaque: new Set([[holder, 'siblings'], [outer, 'outer']]
+      .filter(([at]) => hasOpaqueKeys(at?.node) || writtenLater(env, at)).map(([, level]) => level)),
+    added: addedKeysOf(outer),
+    place: path.node.type === 'JSXAttribute' ? 'jsx' : 'property',
+    holder: {
+      key: typeof holderKey === 'string' ? holderKey : null,
+      place: above?.node.type === 'JSXAttribute' ? 'jsx' : 'property',
+    },
+  };
+}
+
+/**
+ * The suggestion of each match of a rule that names a suggester (`suggest`), for the matches that get one.
+ *
+ * A match on a whole object that is the value of a `numericFormat` key whose `pattern` another match reads (an inline
+ * `{ pattern } as NumericFormatOptions` in a column) gets none and does not count for its line: the key match speaks
+ * for the spot, and reads the column. A line whose other matches do not all have the same code gets none at all,
+ * because the report names a suggestion by its line only (one entry stands for every match of a line, and a collapsed
+ * entry labels each suggestion with the line).
+ *
+ * @param {Env} env Part state.
+ * @param {import('../types.mjs').Rule} rule The rule.
+ * @param {Match[]} matches The matches.
+ * @returns {Map<Match, import('../types.mjs').Suggestion>} The suggestions, by match.
+ */
+function suggestionsOf(env, rule, matches) {
+  const suggestions = new Map();
+
+  if (typeof rule.suggest !== 'string' || env.ctx.fileKind !== 'js') {
+    return suggestions;
+  }
+
+  const readObjects = new Set(matches.filter((match) => {
+    const above = match.site?.parent ? holderOf(match.site.parent) : null;
+    const key = above?.node.type === 'JSXAttribute' ? attributeName(above.node) : propertyName(above?.node ?? {});
+
+    return key === 'numericFormat';
+  }).map(match => match.site.parent.node));
+  const codesByLine = new Map();
+
+  matches.forEach((match) => {
+    if (match.object && readObjects.has(match.object)) {
+      return;
+    }
+
+    const input = suggestionInputOf(env, match);
+    const code = input ? suggestFor(rule, input) : null;
+
+    if (code !== null) {
+      suggestions.set(match, { line: match.line ?? null, code });
+    }
+
+    if (match.line !== undefined) {
+      codesByLine.set(match.line, (codesByLine.get(match.line) ?? new Set()).add(code));
+    }
+  });
+
+  matches.forEach((match) => {
+    if (codesByLine.get(match.line)?.size > 1) {
+      suggestions.delete(match);
+    }
+  });
+
+  return suggestions;
+}
+
+/**
  * Apply one rule to a part: evaluate it, report the matches, and record the rule's fact.
  *
  * @param {Env} env Part state.
@@ -2736,7 +3864,9 @@ function applyRule(env, rule) {
 
   env.requires = compiled.requires;
 
-  const matches = uniqueByLine(evaluate(env, compiled.tree));
+  const found = evaluate(env, compiled.tree);
+  const suggestions = suggestionsOf(env, rule, found);
+  const matches = uniqueByLine(found);
 
   if (matches.length === 0) {
     return;
@@ -2764,6 +3894,7 @@ function applyRule(env, rule) {
       severity,
       line: match.line,
       ...(match.column !== undefined ? { markColumn: match.column } : {}),
+      ...(suggestions.has(match) ? { suggestions: [suggestions.get(match)] } : {}),
       message: messageOf(shown, match),
       ...(rule.mergeKey && match.line !== undefined
         ? { mergeKey: `${rule.mergeKey}:${match.line}`, merge: 'earliest' } : {}),
@@ -2778,6 +3909,8 @@ function applyRule(env, rule) {
     line: matches[0].line,
     lines: matches.map(match => match.line),
     ...(matches.some(match => match.column !== undefined) ? { markColumns: matches.map(match => match.column) } : {}),
+    ...(suggestions.size > 0 ? { suggestions: matches.filter(match => suggestions.has(match))
+      .map(match => suggestions.get(match)) } : {}),
     message: `${shown.variableMessage && matches.every(match => match.variable)
       ? shown.variableMessage : shown.message} `
       + `This part has ${matches.length} matches.`,

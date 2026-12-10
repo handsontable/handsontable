@@ -106,6 +106,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: '그리고',
   [C.FILTERS_LABELS_DISJUNCTION]: '또는',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: '두 번째 조건',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: '전체선택',
   [C.FILTERS_BUTTONS_CLEAR]: '전체선택 해제',
@@ -115,6 +116,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: '찾기',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: '값',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: '두번째 값',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[total]개 값 중 [shown]개 표시됨',
 
   [C.PAGINATION_SECTION]: '페이지 매김',
   [C.PAGINATION_PAGE_SIZE_SECTION]: '행 수',
@@ -249,8 +251,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '선택 항목 [count]개 사용 가능. 첫 번째: [first]',
   [C.EDITOR_VALUE_REJECTED]: '잘못된 값입니다. 수정하거나, 취소하려면 Esc 키를 누르세요.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '불완전한 날짜는 무시되었습니다. 변경된 내용이 없습니다.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: '옵션 선택',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '옵션 찾기',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '[column], [row]행 옵션 선택',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: '[column], [row] 옵션 선택',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '[column], [row]행 옵션 찾기',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: '[column], [row] 옵션 찾기',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '찾기...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '결과를 찾을 수 없습니다',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '선택 한도 [count]개에 도달했습니다. 다른 옵션을 선택하려면 옵션 하나를 선택 해제하세요.',

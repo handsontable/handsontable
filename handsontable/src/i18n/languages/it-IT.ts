@@ -106,6 +106,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'E',
   [C.FILTERS_LABELS_DISJUNCTION]: 'O',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Seconda condizione',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Seleziona tutto',
   [C.FILTERS_BUTTONS_CLEAR]: 'Deseleziona tutto',
@@ -115,6 +116,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Cerca',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Valore',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Sostituisci con',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] di [total] valori visualizzati',
 
   [C.PAGINATION_SECTION]: 'Paginazione',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Numero righe',
@@ -260,8 +262,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] scelte disponibili. Prima: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Valore non valido. Correggilo o premi Esc per annullare.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Data incompleta scartata. Non è stato modificato nulla.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Seleziona opzioni',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Cerca opzioni',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Seleziona opzioni per [column], riga [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Seleziona opzioni per [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Cerca opzioni per [column], riga [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Cerca opzioni per [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Cerca...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nessun risultato trovato',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]:

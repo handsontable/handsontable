@@ -106,6 +106,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: '且',
   [C.FILTERS_LABELS_DISJUNCTION]: '或',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: '第二個條件',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: '全選',
   [C.FILTERS_BUTTONS_CLEAR]: '取消全選',
@@ -115,6 +116,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: '搜尋',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: '值',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: '第二值',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '顯示 [shown]/[total] 個值',
 
   [C.PAGINATION_SECTION]: '分頁',
   [C.PAGINATION_PAGE_SIZE_SECTION]: '每頁行數',
@@ -249,8 +251,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '有 [count] 個選項可用。第一個：[first]',
   [C.EDITOR_VALUE_REJECTED]: '值無效。請更正，或按 Esc 鍵取消。',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '已捨棄不完整的日期。未進行任何變更。',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: '選擇選項',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜尋選項',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '選擇 [column]，第 [row] 列的選項',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: '選擇 [column]，[row] 的選項',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜尋 [column]，第 [row] 列的選項',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: '搜尋 [column]，[row] 的選項',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '搜尋...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到結果',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已達到選取上限 [count] 項。取消選取一個選項以選取其他選項。',

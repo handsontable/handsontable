@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the DOM of the pagination page size select and the sheet tabs: the select is now named by a hidden `label` inside a new `ht-field` wrapper, and each sheet tab is a native `button` element.",
+  "type": "changed",
+  "issueOrPR": 14597,
+  "breaking": true,
+  "framework": "none"
+}

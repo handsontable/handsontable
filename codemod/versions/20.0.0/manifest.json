@@ -6,19 +6,34 @@
     "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0",
     "source": "docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/migrating-from-19.0-to-20.0.md"
   },
+  "include": [
+    "rules/detect.json"
+  ],
   "rules": [],
   "notAutomated": [
     {
-      "guide": "the-list-editors-edit-in-a-single-line-input",
-      "reason": "The tool has no rule yet for a stylesheet selector or a read that treats the field of the autocomplete, dropdown, or handsontable editor as a textarea."
-    },
-    {
-      "guide": "the-multi-select-editors-search-field-has-an-id-per-grid",
-      "reason": "The tool has no rule yet for an id selector of the search field of the multiselect editor."
-    },
-    {
       "guide": "left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list",
       "reason": "It changes what two keys do in an editor, and no pattern in your code shows who relies on them."
+    },
+    {
+      "guide": "the-column-menu-opens-clear-of-its-button-when-it-opens-above-it",
+      "reason": "It moves a menu by a few pixels and changes no API, so no pattern in your code marks it, and only a screenshot or a position check shows it."
+    },
+    {
+      "guide": "a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again",
+      "reason": "It changes which windows the grid listens to, and no pattern in your code shows a page that loads the grid inside an iframe or relies on the old behavior."
+    },
+    {
+      "guide": "menus-in-a-uicontainer-open-at-their-anchor",
+      "reason": "It fixes where a menu opens, and the offset that your code or CSS adds to make up for it has no pattern the tool can read."
+    },
+    {
+      "guide": "the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll",
+      "reason": "It changes how two editors react to a scroll or a resize, and a workaround for the old behavior has no pattern the tool can read."
+    },
+    {
+      "guide": "popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows",
+      "reason": "It changes where popups open and when they move, and the offset or repositioning code that your page adds to make up for it has no pattern the tool can read."
     },
     {
       "guide": "a-validator-function-gets-this-typed-as-cellproperties",

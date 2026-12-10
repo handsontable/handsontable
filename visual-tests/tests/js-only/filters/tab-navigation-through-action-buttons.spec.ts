@@ -30,7 +30,7 @@ visualTest(__filename, {
   await tablePage.keyboard.press('Tab'); // the condition select
   await tablePage.keyboard.press('Tab'); // the search input
   await tablePage.keyboard.press('Tab');
-  await expect(menu.locator('.htUISelectAll a')).toBeFocused();
+  await expect(menu.locator('.htUISelectAll button')).toBeFocused();
 
   // the "Select all" link focused
   await tablePage.screenshot({ path: helpers.screenshotPath() });

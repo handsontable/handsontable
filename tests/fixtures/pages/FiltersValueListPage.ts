@@ -57,9 +57,9 @@ export class FiltersValueListPage {
     // and `<class>Sub_<item>`), and a closed submenu stays in the DOM, hidden, until its parent
     // closes. Leaving those containers out keeps `menu` one element while a submenu exists.
     this.menu = page.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"])');
-    this.valueList = this.menu.locator('.htUIMultipleSelect .ht_master .htCore tbody tr');
-    this.valueListHolder = this.menu.locator('.htUIMultipleSelect .ht_master .wtHolder');
-    this.valueLabels = this.menu.locator('.htUIMultipleSelect .ht_master .htCore tbody label');
+    this.valueList = this.menu.locator('.htUIMultipleSelect .ht-filters-value-list > li');
+    this.valueListHolder = this.menu.locator('.htUIMultipleSelect .ht-filters-value-list');
+    this.valueLabels = this.menu.locator('.htUIMultipleSelect .ht-filters-value-list > li label');
     this.searchInput = this.menu.locator('.htUIMultipleSelectSearch input');
     // Each of the two condition selects owns a `.htFiltersConditionsMenu` container; only the
     // opened one is rendered.
@@ -68,9 +68,9 @@ export class FiltersValueListPage {
     this.cancelButton = this.menu.locator('.htUIButtonCancel input');
     // The two links above the list, found by the plugin's class names and not by their text, which
     // follows the language and the default label.
-    this.valueActionLinks = this.menu.locator('.htUIMultipleSelect a');
-    this.selectAllLink = this.menu.locator('.htUIMultipleSelect .htUISelectAll a');
-    this.clearAllLink = this.menu.locator('.htUIMultipleSelect .htUIClearAll a');
+    this.valueActionLinks = this.menu.locator('.htUIMultipleSelect button');
+    this.selectAllLink = this.menu.locator('.htUIMultipleSelect .htUISelectAll button');
+    this.clearAllLink = this.menu.locator('.htUIMultipleSelect .htUIClearAll button');
   }
 
 
@@ -162,9 +162,9 @@ export class FiltersValueListPage {
     await expect(this.menu.locator('.htUIMultipleSelect')).toBeVisible();
   }
 
-  /** The list items that currently carry the grid's focus highlight. */
+  /** The list items that currently carry the list's highlight. */
   focusedListItems(): Locator {
-    return this.menu.locator('.htUIMultipleSelect .ht_master .htCore tbody td.current');
+    return this.menu.locator('.htUIMultipleSelect .ht-filters-value-list > li[data-ht-active]');
   }
 
   /**
@@ -206,7 +206,7 @@ export class FiltersValueListPage {
     await this.menu.locator('.htFiltersMenuCondition .htUISelect').first().click();
 
     await expect(this.conditionsMenu).toBeVisible();
-    await this.conditionsMenu.locator('td')
+    await this.conditionsMenu.locator('li')
       .filter({ hasText: new RegExp(`^${escapeRegExp(conditionLabel)}$`) })
       .click();
     await expect(this.conditionsMenu).toBeHidden();
@@ -254,122 +254,65 @@ export class FiltersValueListPage {
   }
 
   /**
-   * The width of the value list's one column next to the box that shows it, read in one evaluation.
+   * The inline size of the value list's box next to the size of what it holds, read in one evaluation.
    *
-   * @returns {Promise<object>} `column` (the `<col>` width), `box` (the list holder's client width) and
-   *   `scroll` (its scroll width), in CSS pixels.
+   * @returns {Promise<object>} `box` (the list's client width) and `scroll` (its scroll width), in CSS
+   *   pixels. The two are equal when the list has nothing to scroll sideways.
    */
-  async listWidth(): Promise<{ column: number; box: number; scroll: number }> {
-    return this.valueListHolder.evaluate(holder => ({
-      column: parseFloat((holder.querySelector('col') as HTMLElement).style.width),
-      box: holder.clientWidth,
-      scroll: holder.scrollWidth,
-    }));
+  async listWidth(): Promise<{ box: number; scroll: number }> {
+    return this.valueListHolder.evaluate(list => ({ box: list.clientWidth, scroll: list.scrollWidth }));
   }
 
   /**
-   * Scrolls the value list to its start or its end and reads how far the text of the label starting
-   * with the given prefix runs past the inline-end edge of its cell, which clips it, in pixels. Zero or
-   * less means the text fits. The text itself is measured (a range over its text node), because the
-   * label is as wide as its cell and does not wrap: a column too narrow clips the text inside the label
-   * without moving the label's edge.
+   * Scrolls the value list to its start or its end and reads how the label starting with the given
+   * prefix is drawn, in one evaluation with the list.
    *
    * @param {string} labelPrefix The start of the label to read.
-   * @param {object} options Options.
-   * @param {string} options.scrollTo Where to scroll the list first, so the label's row is rendered.
-   * @param {string} options.dir The grid's layout direction, which decides the inline-end edge.
-   * @returns {Promise<number>} The clipped width in pixels, rounded.
+   * @param {string} scrollTo Where to scroll the list first, so the label's row is in view.
+   * @returns {Promise<object>} `hidden` (how much of the text the label element cuts, in pixels; 0 when
+   *   the text fits), `title` (the label's title),
+   *   `text` (the whole label) and `outside` (how far the label element runs past either inline edge
+   *   of the list's box, in pixels, rounded; 0 when it is inside).
    */
-  async labelTextOverflow(
-    labelPrefix: string,
-    { scrollTo, dir }: { scrollTo: 'start' | 'end'; dir: 'ltr' | 'rtl' }
-  ): Promise<number> {
+  async labelClip(labelPrefix: string, scrollTo: 'start' | 'end'): Promise<{
+    hidden: number; title: string; text: string; outside: number;
+  }> {
     await this.valueListHolder.evaluate((el, edge) => {
       el.scrollTop = edge === 'end' ? el.scrollHeight : 0;
     }, scrollTo);
 
-    const handle = await this.page.waitForFunction(([el, prefix, isRtl]) => {
-      const labels = Array.from((el as HTMLElement).querySelectorAll('.htCore tbody label'));
-      const label = labels.find(node => node.textContent?.startsWith(prefix as string));
+    const handle = await this.page.waitForFunction(([el, prefix]) => {
+      const list = el as HTMLElement;
+      const label = Array.from(list.querySelectorAll<HTMLElement>(':scope > li .ht-checkbox__label'))
+        .find(node => node.textContent?.startsWith(prefix as string));
+      const row = label?.closest('li');
 
-      if (!label) {
+      if (!label || !row) {
         return null;
       }
 
-      // The text sits in a node of its own inside the label, next to the checkbox.
-      const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
-      let text: Node | null = walker.nextNode();
+      const listBox = list.getBoundingClientRect();
+      const rowBox = row.getBoundingClientRect();
 
-      while (text && !text.textContent?.startsWith(prefix as string)) {
-        text = walker.nextNode();
-      }
-
-      if (!text) {
+      // The row is drawn before the scroll reaches it (the list draws rows around its viewport).
+      if (rowBox.bottom <= listBox.top || rowBox.top >= listBox.bottom) {
         return null;
       }
 
-      const range = document.createRange();
+      const labelBox = label.getBoundingClientRect();
+      const inlineStart = listBox.left + list.clientLeft;
 
-      range.selectNodeContents(text);
+      return {
+        hidden: label.scrollWidth - label.clientWidth,
+        title: label.title,
+        text: label.textContent ?? '',
+        outside: Math.round(Math.max(0, inlineStart - labelBox.left, labelBox.right - (inlineStart + list.clientWidth))),
+      };
+    }, [await this.valueListHolder.elementHandle(), labelPrefix] as const, { polling: 50 });
 
-      const textBox = range.getBoundingClientRect();
-      const cellBox = (label.closest('td') as HTMLElement).getBoundingClientRect();
-
-      // Wrapped, because an overflow of 0 is falsy and would keep the wait polling.
-      return { overflow: Math.round(isRtl ? cellBox.left - textBox.left : textBox.right - cellBox.right) };
-    }, [await this.valueListHolder.elementHandle(), labelPrefix, dir === 'rtl'] as const, { polling: 50 });
-
-    return (await handle.jsonValue() as { overflow: number }).overflow;
-  }
-
-  /**
-   * Loads the `HtLateFont` face the width fixture's list labels ask for with `?font=late`. It is a system
-   * font drawn at twice its size (`size-adjust`), so it needs no network and the labels get much wider.
-   * Resolves once the face has loaded; the document fires `loadingdone` then. Throws when none of the
-   * local fonts exists, so a missing font fails the test instead of passing it with nothing loaded.
-   */
-  async loadLateFont(): Promise<void> {
-    await this.page.evaluate(async() => {
-      const face = new FontFace(
-        'HtLateFont',
-        'local("DejaVu Sans"), local("Liberation Sans"), local("Arial"), local("Helvetica"), local("Noto Sans")',
-        { sizeAdjust: '200%' },
-      );
-
-      document.fonts.add(face);
-      await face.load();
-    });
-  }
-
-  /**
-   * How many times the `modifyAutoColumnSizeSeed` hook ran for the value list's own cells since the
-   * page loaded. A full AutoColumnSize sweep of the list runs it once per listed value. Only the
-   * width fixture (`filters-value-list-width.html`) keeps this count.
-   *
-   * @returns {Promise<number>} The call count.
-   */
-  async listSeedCalls(): Promise<number> {
-    return this.page.evaluate(() => (window as unknown as { listSeedCalls: number }).listSeedCalls);
-  }
-
-  /**
-   * How many times the `modifyAutoColumnSizeSeed` hook ran for any other grid since the page loaded,
-   * the outer grid included. Only the width fixture keeps this count.
-   *
-   * @returns {Promise<number>} The call count.
-   */
-  async gridSeedCalls(): Promise<number> {
-    return this.page.evaluate(() => (window as unknown as { gridSeedCalls: number }).gridSeedCalls);
-  }
-
-  /**
-   * How many ghost tables were inserted into the value list since the page loaded, one per measurement
-   * of its column. Only the width fixture keeps this count.
-   *
-   * @returns {Promise<number>} The insertion count.
-   */
-  async listGhostTables(): Promise<number> {
-    return this.page.evaluate(() => (window as unknown as { listGhostTables: number }).listGhostTables);
+    return await handle.jsonValue() as {
+      hidden: number; title: string; text: string; outside: number;
+    };
   }
 
   /**
@@ -405,7 +348,7 @@ export class FiltersValueListPage {
     // from the scroll position clamping (set synchronously by the browser). Each scroll waits until the
     // rendered rows cover the whole viewport again: a repaint that has not happened yet leaves the old
     // rows scrolled out of view and a gap at the bottom.
-    const readRows = () => holder.evaluate(el => Array.from(el.querySelectorAll('.htCore tbody tr')).map((row) => {
+    const readRows = () => holder.evaluate(el => Array.from(el.querySelectorAll(':scope > li')).map((row) => {
       const checkbox = row.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
       const label = row.querySelector('label') as HTMLElement | null;
 
@@ -422,12 +365,13 @@ export class FiltersValueListPage {
         return false;
       }
 
-      const rows = el.querySelectorAll('.htCore tbody tr');
+      const rows = el.querySelectorAll(':scope > li');
       const first = rows[0]?.getBoundingClientRect();
       const last = rows[rows.length - 1]?.getBoundingClientRect();
       const box = el.getBoundingClientRect();
 
-      return !!first && !!last && first.top <= box.top + 1 && box.bottom - last.bottom < last.height;
+      // The list keeps a gap above its first value (its top border), which never scrolls away.
+      return !!first && !!last && first.top <= box.top + el.clientTop + 1 && box.bottom - last.bottom < last.height;
     }, await holder.elementHandle(), { polling: 50 });
     const scrollTo = (top: number) => holder.evaluate((el, value) => {
       el.scrollTop = value;
@@ -551,7 +495,7 @@ export class FiltersValueListPage {
    */
   async clearLinkOverflow(): Promise<number> {
     return this.menu.locator('.htUISelectionControls').evaluate((row) => {
-      const link = row.querySelector('.htUIClearAll a') as HTMLElement;
+      const link = row.querySelector('.htUIClearAll button') as HTMLElement;
 
       return Math.round(link.getBoundingClientRect().right - row.getBoundingClientRect().right);
     });

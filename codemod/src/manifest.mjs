@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { ManifestError } from './errors.mjs';
 import { leavesDirectory } from './lib/paths.mjs';
 import { REPORT_ONLY_KINDS, requiresSafe } from './lib/safety.mjs';
+import { suggestionProblems } from './lib/suggest/index.mjs';
 import { registry } from './transforms/index.mjs';
 
 /**
@@ -60,8 +61,10 @@ export const COMMON_FIELDS = {
     message: 'string',
     advice: 'string',
     twins: 'strings',
+    twinText: 'string',
     severity: 'string',
     example: 'example',
+    suggest: 'string',
   },
 };
 
@@ -133,6 +136,7 @@ export const RULE_KINDS = {
     optional: {
       to: 'object',
       removed: 'boolean',
+      except: 'strings',
       positions: 'string',
       optionKeys: 'object',
       noKeyAdvice: 'string',
@@ -176,7 +180,7 @@ export const RULE_KINDS = {
   methodRemove: { required: { methods: 'strings', receiver: 'stringOrObject' }, optional: {} },
   methodMove: {
     required: { methods: 'object', via: 'object', receiver: 'stringOrObject' },
-    optional: { properties: 'object' },
+    optional: { properties: 'object', undefinedWhen: 'string' },
   },
   callUnwrap: { required: { callee: 'string' }, optional: { arg: 'index' } },
   cssVariable: {
@@ -281,6 +285,10 @@ export function validateRule(rule, version) {
     }
   }
 
+  if (typeof rule.suggest === 'string') {
+    problems.push(...suggestionProblems(rule));
+  }
+
   const hasNullKey = FIELD_TYPES.object(rule.optionKeys) && Object.values(rule.optionKeys).includes(null);
   const uses = field => typeof rule[field] === 'string' && rule[field].includes('{optionKey}');
 
@@ -326,6 +334,14 @@ export function validateRule(rule, version) {
       problems.push('"severity" names the class of what a rule only reports, and a rule with "safe": true rewrites: '
         + 'its entries are the work it could not do, which is always "manual"');
     }
+  }
+
+  if (typeof rule.twinText === 'string' && !['latest', 'earliest'].includes(rule.twinText)) {
+    problems.push('"twinText" must be latest or earliest');
+  }
+
+  if (typeof rule.twinText === 'string' && !Array.isArray(rule.twins)) {
+    problems.push('"twinText" needs "twins"');
   }
 
   if ('minConfidence' in rule && typeof rule.minConfidence === 'string' && !CONFIDENCES.includes(rule.minConfidence)) {

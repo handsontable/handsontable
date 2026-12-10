@@ -13,7 +13,7 @@ import {
 } from '../../helpers/dom/element';
 import { isPrintableChar } from '../../helpers/unicode';
 import { localeLowerCase } from '../../helpers/string';
-import { A11Y_LABEL, A11Y_GROUP } from '../../helpers/a11y';
+import { A11Y_GROUP } from '../../helpers/a11y';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts/constants';
 import { announce, cancelAnnouncement, type AnnouncementHandle } from '../../utils/a11yAnnouncer';
 import { isControlDisabled } from '../../utils/ui/controls/state';
@@ -21,11 +21,16 @@ import {
   EDITOR_CHOICE_AVAILABLE,
   EDITOR_CHOICES_AVAILABLE,
   EDITOR_MULTISELECT_LIMIT_REACHED,
-  EDITOR_MULTISELECT_LIST_LABEL,
   EDITOR_MULTISELECT_NO_RESULTS,
-  EDITOR_MULTISELECT_SEARCH_LABEL,
   EDITOR_MULTISELECT_SEARCH_PLACEHOLDER,
 } from '../../i18n/constants';
+import {
+  getCellInputName,
+  getCellLabels,
+  MULTISELECT_LIST_PHRASES,
+  MULTISELECT_SEARCH_PHRASES,
+  setCellInputName,
+} from '../../utils/cellInputName';
 import {
   getValuesIntersection,
   parseStringifiedValue,
@@ -161,9 +166,6 @@ export class MultiSelectEditor extends BaseEditor {
     this.dropdownContainerElement = this.hot.rootDocument.createElement('div');
 
     addClass(this.dropdownContainerElement, `${DROPDOWN_ELEMENT_CSS_CLASSNAME} handsontableEditor`);
-    setAttribute(this.dropdownContainerElement, [
-      A11Y_GROUP(),
-    ]);
 
     this.#editorContainer.appendChild(this.dropdownContainerElement);
     this.hot.rootElement.appendChild(this.#editorContainer);
@@ -230,7 +232,7 @@ export class MultiSelectEditor extends BaseEditor {
     // The dropdown is built once and reused, so the search icon picks up a runtime `icons` remap or
     // theme switch here. A no-op unless the theme's icons revision moved.
     this.dropdownController!.refreshIcons();
-    this.#refreshTexts();
+    this.#refreshTexts(row, col);
 
     if (cellProperties.maxSelections !== undefined) {
       this.#selectedItems.setMaxSelectionCount(this.#getEditorSetting<number>('maxSelections'));
@@ -238,9 +240,16 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Delegates to the base finishEditing to complete saving or restoring the cell value.
+   * Delegates to the base finishEditing to complete saving or restoring the cell value. A confirm saves (or
+   * validates) the picks again, and its answer decides the edit, so the answers still to come for the checks saved
+   * before it no longer describe anything: taken after the confirm reopened the editor on a rejection, one marked
+   * and announced the same rejection a second time.
    */
   finishEditing(restoreOriginalValue: boolean, ctrlDown: boolean, callback?: Function): void {
+    if (this.state === EDITOR_STATE.EDITING && !restoreOriginalValue) {
+      this.#latestSaveValidation = null;
+    }
+
     super.finishEditing(restoreOriginalValue, ctrlDown, callback);
   }
 
@@ -299,6 +308,13 @@ export class MultiSelectEditor extends BaseEditor {
       },
       onScroll: followIfOpened,
       onResize: followIfOpened,
+      // A reflow moves the cell without a scroll or a resize event: it moves the grid's root, which is the box
+      // to watch (a cell has no stable element: the grid redraws them).
+      onAnchorMove: {
+        // Read by the `open()` that arms it, before `beginEditing()` has set `_opened`: the list shown is the gate.
+        anchor: () => (this.#editorContainer?.style.display === '' ? this.hot.rootElement : null),
+        onMove: followIfOpened,
+      },
       scrollInsideGrid: 'skip',
       frames: 'own',
     });
@@ -491,6 +507,7 @@ export class MultiSelectEditor extends BaseEditor {
    */
   destroy(): void {
     this.close();
+    this.#follower?.stop();
     this.dropdownController!.reset();
     // The editor's own DOM listeners - the document `scroll` follow this editor registers on
     // `open()`. Nothing used this event manager before that listener existed, which is why
@@ -500,16 +517,28 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Writes the dropdown's accessible name, the search input's name and placeholder, and the text shown
-   * when a search matches nothing, in the grid's current language. The elements are built once and
-   * reused, so a `language` changed with `updateSettings()` reaches them here, on the next `prepare()`.
+   * Writes the dropdown's group role and accessible name, the search input's name and placeholder, and
+   * the text shown when a search matches nothing, in the grid's current language. The group and the
+   * search input are named after the edited cell (`Select options for B, row 1`), as every other editor
+   * is. The elements are built once and reused, so a `language` changed with `updateSettings()` and the
+   * cell the editor opens on reach them here, on every `prepare()`. With `ariaTags: false` (an init-only
+   * option) the dropdown carries no role and no `aria-label`; the search input keeps its name, which its
+   * hidden `label` gives.
+   *
+   * @param {number} row The visual row index of the edited cell.
+   * @param {number} column The visual column index of the edited cell.
    */
-  #refreshTexts(): void {
-    setAttribute(this.dropdownContainerElement!, [
-      A11Y_LABEL(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_LIST_LABEL))),
-    ]);
+  #refreshTexts(row: number, column: number): void {
+    if (this.hot.getSettings().ariaTags) {
+      setAttribute(this.dropdownContainerElement!, [A11Y_GROUP()]);
+    }
+
+    const labels = getCellLabels(this.hot, row, column);
+
+    setCellInputName(this.hot, this.dropdownContainerElement!, MULTISELECT_LIST_PHRASES, row, column, labels);
+
     this.dropdownController!.setSearchInputTexts({
-      label: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_LABEL)),
+      label: getCellInputName(this.hot, MULTISELECT_SEARCH_PHRASES, row, column, labels),
       placeholder: String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_SEARCH_PLACEHOLDER)),
     });
     this.dropdownController!.setNoResultsText(String(this.hot.getTranslatedPhrase(EDITOR_MULTISELECT_NO_RESULTS)));
@@ -607,10 +636,12 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Hides the outer editor container by setting its `display` style to `'none'`.
+   * Hides the outer editor container by setting its `display` style to `'none'`, and releases the observer
+   * that watches the grid for a reflow: its anchor is the list shown, so there is nothing to follow.
    */
   #hideEditableElement(): void {
     this.#editorContainer!.style.display = 'none';
+    this.#follower?.watchAnchor();
   }
 
   /**
@@ -771,6 +802,8 @@ export class MultiSelectEditor extends BaseEditor {
       this._opened = true;
       this.#scrollHide = null;
       this.#showEditableElement();
+      // The list is back: watch the grid for a reflow again, as `open()` does (the hide released the observer).
+      this.#follower?.watchAnchor();
       this.dropdownContainerElement!.scrollTop = hidden.listScrollTop;
     }
 
@@ -837,12 +870,19 @@ export class MultiSelectEditor extends BaseEditor {
   }
 
   /**
-   * Starts following the page's or an ancestor's scroll and a resize, which move the cell without the
-   * grid's own scroll reporting it. Started on the first open, for the editor's life; the listeners are
+   * Starts following the page's or an ancestor's scroll, a resize and a move of the cell itself, which
+   * move the cell without the grid's own scroll reporting it. Started on the first open, for the editor's life; the listeners are
    * gated on the editor being open, and the event manager releases them with the editor.
    */
   #bindScrollFollow(): void {
-    this.#follower!.start();
+    const follower = this.#follower!;
+
+    // Started once, for the editor's life; each open arms the root observer again, at the box the root has now.
+    if (follower.isStarted()) {
+      follower.watchAnchor();
+    } else {
+      follower.start();
+    }
   }
 
   /**
@@ -990,9 +1030,9 @@ export class MultiSelectEditor extends BaseEditor {
    * `allowInvalid: false` the cell keeps its stored value, and the picks stay as the user left them, so a
    * validator that needs more than one pick can still be satisfied: a rejected set marks the search input and is
    * announced, an accepted one clears the mark and cancels a rejection not yet announced. Only the answer to the
-   * editor's latest save counts (`#takeLatestSaveAnswer()`), and no answer while a confirm waits for its own. That
-   * holds because this listener is added in `bindEvents()`, before the one a confirm adds, so it runs first and
-   * still sees the editor waiting.
+   * editor's latest save counts (`#takeLatestSaveAnswer()`), none to a check saved before a confirm
+   * (`finishEditing()`), and no answer while a confirm waits for its own. That holds because this listener is added
+   * in `bindEvents()`, before the one a confirm adds, so it runs first and still sees the editor waiting.
    */
   #onPostAfterValidate(isValid: boolean, value: unknown, row: number, col: number | string, source?: string): void {
     if (
@@ -1013,8 +1053,8 @@ export class MultiSelectEditor extends BaseEditor {
   /**
    * Counts an answer to the editor's latest save and tells whether it is the last one outstanding. The answer's
    * value must be the object the validator got for that save (`#saveCurrentSelection()`), so a late answer to an
-   * earlier save, or to a save made before the editor closed or a chip was removed, is ignored. Every answer for
-   * that object is counted, also while a confirm waits, so the count stays right for the answers after it.
+   * earlier save, or to a save made before the editor closed, a chip was removed, or a confirm started, is ignored.
+   * Every answer for that object is counted until then, so the count stays right for the answers after it.
    */
   #takeLatestSaveAnswer(value: unknown, row: number, col: number | string, source?: string): boolean {
     const latest = this.#latestSaveValidation;

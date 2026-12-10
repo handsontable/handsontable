@@ -1,0 +1,19 @@
+.handsontable .ht-button.ht-notification__close {
+  color: blue;
+}
+
+.ht-notification__close.ht-button {
+  color: blue;
+}
+
+.ht-notification__close-icon {
+  color: blue;
+}
+
+.ht-license-popover__close .ht-icon {
+  color: blue;
+}
+
+.ht-license-popover__close {
+  color: blue;
+}

@@ -992,7 +992,7 @@ describe('MultiSelectEditor', () => {
       });
 
       it('should toggle selection when clicking on the label', async() => {
-        const hot = handsontable({
+        handsontable({
           data: [
             [[]],
           ],
@@ -1004,15 +1004,14 @@ describe('MultiSelectEditor', () => {
           ],
         });
 
-        const instanceId = hot.guid;
-
         await selectCell(0, 0);
         await keyDownUp('enter');
         await sleep(10);
 
         const $dropdown = $('.ht-multi-select-editor');
         const $checkbox = $dropdown.find('input[type="checkbox"][data-value="yellow"]');
-        const $label = $dropdown.find(`label[for="${instanceId}-ht-multi-select-editor-item-0"]`);
+        // The option text, inside the `label` that wraps the checkbox.
+        const $label = $checkbox.closest('li').find('.ht-checkbox__label');
 
         expect($checkbox.prop('checked')).toBe(false);
         expect($dropdown.find('li.ht-multi-select-editor-item-selected').length).toBe(0);
@@ -1109,9 +1108,9 @@ describe('MultiSelectEditor', () => {
         const $dropdown = $('.ht-multi-select-editor');
         const dropdownWidth = $dropdown.outerWidth();
 
+        // The `label` wraps the box and the option text.
         const expectedWidth =
-          $dropdown.find('li:first-child label').outerWidth() +
-          $dropdown.find('li:first-child input').outerWidth() +
+          $dropdown.find('li:first-child label.ht-checkbox').outerWidth() +
           (hot().stylesHandler.getCSSVariableValue('menu-item-horizontal-padding') * 2) +
           (hot().stylesHandler.getCSSVariableValue('menu-border-width') * 2);
 
@@ -1250,7 +1249,7 @@ describe('MultiSelectEditor', () => {
 
         // Click the label of the first checkbox in instance 2's dropdown
         const $dropdown2 = $(hot2.rootElement).find('.ht-multi-select-editor');
-        const $label2 = $dropdown2.find('label').first();
+        const $label2 = $dropdown2.find('li .ht-checkbox__label').first();
 
         await simulateClick($label2);
         await sleep(10);

@@ -434,4 +434,37 @@ describe('Positioner', () => {
       expect(Number.parseFloat(container.style.left)).toBe(60 - 20);
     });
   });
+
+  describe('reading the point of an event', () => {
+    /**
+     * Opens a menu at an event dispatched on an element of the page, and reads where the positioner put it.
+     *
+     * @param {Event} event The event, not yet dispatched.
+     * @returns {{ top: number, left: number }} The menu's `style.top` and `style.left`.
+     */
+    function placeAtEvent(event: Event) {
+      const target = document.createElement('span');
+
+      document.body.appendChild(target);
+      target.dispatchEvent(event);
+      new Positioner(false).setElement(container).updatePosition(event);
+      target.remove();
+
+      return {
+        top: Number.parseFloat(container.style.top),
+        left: Number.parseFloat(container.style.left),
+      };
+    }
+
+    it('should place a menu at the page point of an event that carries no viewport point', () => {
+      layOutVertically(100, 40);
+      layOut(200, 15);
+
+      const pagePoint = Object.assign(new Event('contextmenu'), { pageX: 75, pageY: 120 });
+      const clientPoint = new MouseEvent('contextmenu', { clientX: 75 - 15, clientY: 120 - 40 });
+
+      expect(placeAtEvent(pagePoint)).toEqual(placeAtEvent(clientPoint));
+      expect(placeAtEvent(pagePoint).left).toBe(75);
+    });
+  });
 });

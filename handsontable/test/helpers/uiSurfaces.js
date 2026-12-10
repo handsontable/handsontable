@@ -183,27 +183,29 @@ export function getFilterValueLabels() {
     return null;
   }
 
-  return Array.from(panel.querySelectorAll('.htUIMultipleSelect .ht_master .htCore tbody label'))
+  return Array.from(panel.querySelectorAll('.htUIMultipleSelect .ht-filters-value-list > li label'))
     .map(label => label.textContent.trim());
 }
 
 /**
  * Returns the labels of an open condition list of the Filters panel.
  *
- * Each condition select builds its list container once, with the panel, so the DOM order is the
- * condition order.
- *
  * @param {1|2} n Which condition select: the first, or the second one under the operator.
  * @returns {string[]|null} The labels, or `null` when that list is not open.
  */
 export function getFilterConditionLabels(n) {
-  const menu = document.querySelectorAll('.htFiltersConditionsMenu')[n - 1];
+  // The popup opened last is moved to the end of its container, so the DOM order of the popups is not the
+  // order of the selects: the list is found through the n-th select's button, whose id names it.
+  const button = document.querySelectorAll('.htFiltersMenuCondition .htUISelect button')[n - 1];
+  const list = button ? document.getElementById(`${button.id}-list`) : null;
+  const menu = list ? list.closest('.htFiltersConditionsMenu') : null;
 
   if (!menu?.checkVisibility()) {
     return null;
   }
 
-  return getMenuItemLabels(menu);
+  // The list is a listbox of the shared UI layer: its options are `li` elements.
+  return Array.from(menu.querySelectorAll('.ht-listbox > li'), option => option.textContent.trim());
 }
 
 /**

@@ -1,0 +1,19 @@
+.ht-notification__close {
+  color: red;
+}
+
+.ht-notification .ht-notification__close:hover {
+  color: red;
+}
+
+.handsontable .ht-notification__close:focus-visible {
+  color: red;
+}
+
+.ht-license-popover__close::before {
+  color: red;
+}
+
+.ht-license-popover__close:after {
+  color: red;
+}

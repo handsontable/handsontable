@@ -4,7 +4,6 @@ import {
   eventTargetEl,
   getScrollbarWidth,
   hasClass,
-  hasVerticalScrollbar,
   hasHorizontalScrollbar,
   isShadowRoot,
   outerHeight,
@@ -16,6 +15,9 @@ import { deepClone, deepExtend } from '../../helpers/object';
 import { CellRange } from '../../3rdparty/walkontable/src';
 import { BasePlugin } from '../base';
 import { throwWithCause } from '../../helpers/errors';
+import { isRootInstance } from '../../utils/rootInstance';
+import { GRID_SCOPE } from '../../shortcuts/contexts/constants';
+import { isFocusScopeEnabled } from '../../focusManager/scopeManager';
 import CommentEditor from './commentEditor';
 import { CommentResize } from './commentResize';
 import DisplaySwitch from './displaySwitch';
@@ -29,6 +31,7 @@ import {
   type CommentMeta,
 } from './constants';
 import { shrinkSizeToViewport, clampPositionToViewport } from '../../utils/ui/popup/placement/rules/overflow';
+import { getViewportBox, getVisibleRangeX } from '../../utils/ui/popup/placement/geometry';
 import {
   computeCommentEditorPosition,
   computeSelectionBorderReach,
@@ -42,7 +45,8 @@ import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import { returnFocusToGrid } from '../../utils/menu/menu/utils';
 import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/coords';
 import { LICENSE } from './feature.generated';
-import { COMMENT_EDITOR_PHRASES, setCellInputName } from '../../utils/cellInputName';
+import { COMMENT_EDITOR_PHRASES, getCellInputName } from '../../utils/cellInputName';
+import { createControlId } from '../../utils/ui/controls/ids';
 
 export const PLUGIN_KEY = 'comments';
 export const PLUGIN_PRIORITY = 60;
@@ -389,7 +393,10 @@ export class Comments extends BasePlugin {
     }
 
     if (!this.#editor) {
-      this.#editor = new CommentEditor(this.hot.rootDocument, this.hot.isRtl(), this.hot.rootPortalElement);
+      this.#editor = new CommentEditor(this.hot.rootDocument, this.hot.isRtl(), this.hot.rootPortalElement, {
+        id: createControlId(this.hot, 'comment'),
+        ariaTags: Boolean(this.hot.getSettings().ariaTags),
+      });
       this.#editor?.addLocalHook('resize',
         (width: number, height: number) => this.#onEditorResize(width, height));
       this.#resize = new CommentResize(this.hot, this.#editor);
@@ -434,6 +441,12 @@ export class Comments extends BasePlugin {
       },
       onScroll: this.#onScrollOutsideGrid,
       onResize: this.#onWindowResize,
+      // A reflow moves the cell without a scroll or a resize event: it moves the grid's root, which is the box
+      // to watch (a cell has no stable element: the grid redraws them).
+      onAnchorMove: {
+        anchor: () => (this.#editor?.isVisible() ? this.hot.rootElement : null),
+        onMove: () => this.#followCell(),
+      },
     });
     // The grid refreshes its size a frame after a window resize, which moves a cell of a stretched grid again.
     this.addHook('afterRefreshDimensions', this.#onAfterRefreshDimensions);
@@ -842,11 +855,8 @@ export class Comments extends BasePlugin {
 
     this.#editor?.setValue((commentMeta ? commentMeta[META_COMMENT_VALUE] : null) ?? '');
 
-    const input = this.#editor?.getInputElement();
-
-    if (input) {
-      setCellInputName(this.hot, input, COMMENT_EDITOR_PHRASES, row, col);
-    }
+    // Through the hidden label, so the name holds with `ariaTags` off too.
+    this.#editor?.setName(getCellInputName(this.hot, COMMENT_EDITOR_PHRASES, row, col));
 
     this.#editor?.show();
 
@@ -1005,9 +1015,15 @@ export class Comments extends BasePlugin {
       height: editorHeight,
     } = this.#editor.getSize();
 
-    const { innerWidth, innerHeight } = this.hot.rootWindow;
+    const { innerHeight } = this.hot.rootWindow;
+    // The box a fixed element is laid out in leaves out a vertical scrollbar and a reserved gutter, on either
+    // side, so the editor reads its horizontal edges from it and never guesses whether a scrollbar is drawn.
+    const box = getViewportBox(this.hot.rootDocument, this.hot.rootWindow);
+    // A transformed root element is the box and moves with the page, so the edges the editor stays inside
+    // are the part of the viewport the window shows.
+    const visible = getVisibleRangeX(this.hot.rootDocument, this.hot.rootWindow, box);
+    const boxWidth = visible.right - visible.left;
     const scrollbarWidth = getScrollbarWidth(this.hot.rootDocument);
-    const verticalScrollbarWidth = hasVerticalScrollbar(this.hot.rootWindow) ? scrollbarWidth : 0;
     const horizontalScrollbarWidth = hasHorizontalScrollbar(this.hot.rootWindow) ? scrollbarWidth : 0;
     const position = computeCommentEditorPosition({
       cell: { top, left, width: cellWidth, height: cellHeight },
@@ -1016,8 +1032,14 @@ export class Comments extends BasePlugin {
       spansColumns: metaColspan > 1,
       blockHeight,
       editor: { width: editorWidth, height: editorHeight },
-      viewport: { innerWidth, innerHeight },
-      scrollbars: { vertical: verticalScrollbarWidth, horizontal: horizontalScrollbarWidth },
+      viewport: {
+        innerWidth: boxWidth,
+        innerHeight,
+        boxLeft: visible.left,
+        boxRight: visible.right,
+        originX: box.originX,
+      },
+      scrollbars: { vertical: 0, horizontal: horizontalScrollbarWidth },
       scroll: { x: rootWindow.scrollX, y: rootWindow.scrollY },
       direction: this.hot.isRtl() ? 'rtl' : 'ltr',
     });
@@ -1028,7 +1050,7 @@ export class Comments extends BasePlugin {
     // be persisted to the cell meta and overwrite the user's intent.
     const shrunk = shrinkSizeToViewport(
       { width: editorWidth, height: editorHeight },
-      { innerWidth, innerHeight, verticalScrollbarWidth, horizontalScrollbarWidth }
+      { innerWidth: boxWidth, innerHeight, verticalScrollbarWidth: 0, horizontalScrollbarWidth }
     );
 
     if (shrunk.width !== editorWidth || shrunk.height !== editorHeight) {
@@ -1038,11 +1060,12 @@ export class Comments extends BasePlugin {
     const clamped = clampPositionToViewport(
       { x: position.x, y: position.y, width: shrunk.width, height: shrunk.height },
       {
-        innerWidth,
+        innerWidth: boxWidth,
         innerHeight,
-        scrollX: rootWindow.scrollX,
+        // The visible left edge in page coordinates: the window's scroll offset on a page nothing moves.
+        scrollX: visible.left - box.originX,
         scrollY: rootWindow.scrollY,
-        verticalScrollbarWidth,
+        verticalScrollbarWidth: 0,
         horizontalScrollbarWidth,
       }
     );
@@ -1398,7 +1421,8 @@ export class Comments extends BasePlugin {
 
   /**
    * Hook observer the "focus" event from the comments editor element. The hook takes the control of
-   * the keyboard shortcuts by switching the context to plugins one.
+   * the keyboard shortcuts by switching the context to plugins one, after it gives the keyboard to the grid's
+   * focus scope (see `#giveKeyboardToGridScope()`).
    */
   #onEditorFocus() {
     const { row, col } = this.#getRangeCoords();
@@ -1410,7 +1434,33 @@ export class Comments extends BasePlugin {
 
     this.#commentValueBeforeSave = this.getComment() ?? '';
     this.hot.listen();
+    this.#giveKeyboardToGridScope();
     this.hot.getShortcutManager().setActiveContextName(SHORTCUTS_CONTEXT_NAME);
+  }
+
+  /**
+   * Gives the keyboard to the grid's focus scope before the editor takes its context.
+   *
+   * The `focusin` that follows this field's `focus` event would otherwise do it, after the editor set its
+   * context. With no scope active (with `ariaTags: false` a cell selected through the API leaves the focus on
+   * `body`), that is the grid scope's first activation: it switches the context to `grid` and records the
+   * plugin's context as the one to restore, so a later explicit deactivation (a dialog closing) puts the
+   * plugin's context back with the editor closed. With another scope active (an application's own scope
+   * around the grid), it switches the context to `grid` at once, and the arrow keys move the selection.
+   *
+   * A disabled grid scope (`navigableHeaders` with no row or column headers) is left alone: the `focusin`
+   * would deactivate it at once and unlisten the grid, and the editor would lose its keys.
+   */
+  #giveKeyboardToGridScope(): void {
+    if (!isRootInstance(this.hot) || !isFocusScopeEnabled(this.hot, GRID_SCOPE)) {
+      return;
+    }
+
+    const scopeManager = this.hot.getFocusScopeManager();
+
+    if (scopeManager.getActiveScopeId() !== GRID_SCOPE) {
+      scopeManager.activateScope(GRID_SCOPE);
+    }
   }
 
   /**

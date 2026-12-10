@@ -204,8 +204,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
       .simulate('mousedown')
       .simulate('mouseup');
 
-    const widthOfValueBoxWithoutScroll = $(byValueBoxRootElement()).find('.wtHolder')[0].scrollWidth;
-    const widthOfSingleValue = $(byValueBoxRootElement()).find('table.htCore tr:eq(0)').width();
+    const widthOfValueBoxWithoutScroll = byValueBoxRootElement().scrollWidth;
+    const widthOfSingleValue = byValueBoxRootElement().querySelector('li').offsetWidth;
 
     expect(widthOfSingleValue).toEqual(widthOfValueBoxWithoutScroll);
   });
@@ -305,7 +305,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     expect(nextWidth).toBeLessThanOrEqual(firstWidth);
   });
 
-  it('should display proper width of htUIMultipleSelectHot container #151', async() => {
+  it('should keep the value list as wide as its box when a value is long #151', async() => {
     handsontable({
       data: [
         [3, 'D'],
@@ -327,11 +327,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const $multipleSelect = $('.htUIMultipleSelectHot');
-    const wtHolderWidth = $multipleSelect.find('.wtHolder').width();
-    const wtHiderWidth = $multipleSelect.find('.wtHider').width();
+    const valueList = document.querySelector('.ht-filters-value-list');
 
-    expect(wtHiderWidth).toBeLessThan(wtHolderWidth);
+    expect(valueList.clientWidth).toBeGreaterThan(0);
+    expect(valueList.scrollWidth).toBe(valueList.clientWidth);
   });
 
   it('should not expand the drop-down menu after selecting longer value inside the conditional select', async() => {
@@ -529,8 +528,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const checkedArray = checkboxes.map(element => element.checked);
 
     expect(checkedArray).toEqual([true, false, true]);
-    expect($(conditionSelectRootElements().first).text()).toEqual('Contains');
-    expect($(conditionSelectRootElements().second).text()).toEqual('Does not contain');
+    expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('Contains');
+    expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('Does not contain');
 
     expect($(conditionSelectRootElements().first).is(':visible')).toBe(true);
     expect($(conditionSelectRootElements().second).is(':visible')).toBe(true);
@@ -580,8 +579,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const checkedArray = checkboxes.map(element => element.checked);
 
     expect(checkedArray).toEqual([true, false, true]);
-    expect($(conditionSelectRootElements().first).text()).toEqual('Contains');
-    expect($(conditionSelectRootElements().second).text()).toEqual('Does not contain');
+    expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('Contains');
+    expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('Does not contain');
 
     expect($(conditionSelectRootElements().first).is(':visible')).toBe(true);
     expect($(conditionSelectRootElements().second).is(':visible')).toBe(true);
@@ -631,8 +630,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const checkedArray = checkboxes.map(element => element.checked);
 
     expect(checkedArray).toEqual([true, false, true]);
-    expect($(conditionSelectRootElements().first).text()).toEqual('Contains');
-    expect($(conditionSelectRootElements().second).text()).toEqual('Does not contain');
+    expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('Contains');
+    expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('Does not contain');
 
     expect($(conditionSelectRootElements().first).is(':visible')).toBe(true);
     expect($(conditionSelectRootElements().second).is(':visible')).toBe(true);
@@ -681,8 +680,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const checkedArray = checkboxes.map(element => element.checked);
 
     expect(checkedArray).toEqual([true, false, true]);
-    expect($(conditionSelectRootElements().first).text()).toEqual('Contains');
-    expect($(conditionSelectRootElements().second).text()).toEqual('None');
+    expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('Contains');
+    expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('None');
 
     expect($(conditionSelectRootElements().first).is(':visible')).toBe(true);
     expect($(conditionSelectRootElements().second).is(':visible')).toBe(true);
@@ -730,8 +729,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const checkedArray = checkboxes.map(element => element.checked);
 
     expect(checkedArray).toEqual([true, false, true]);
-    expect($(conditionSelectRootElements().first).text()).toEqual('None');
-    expect($(conditionSelectRootElements().second).text()).toEqual('None');
+    expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('None');
+    expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('None');
 
     expect($(conditionSelectRootElements().first).is(':visible')).toBe(true);
     expect($(conditionSelectRootElements().second).is(':visible')).toBe(false);
@@ -785,8 +784,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     // display - the plugin warns and the value component falls back to rebuilding its list. That
     // list is not narrowed down by the column's own conditions (issue #12226), so all 3 values show.
     expect(checkedArray).toEqual([true, true, true]);
-    expect($(conditionSelectRootElements().first).text()).toEqual('Contains');
-    expect($(conditionSelectRootElements().second).text()).toEqual('Does not contain');
+    expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('Contains');
+    expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('Does not contain');
 
     expect($(conditionSelectRootElements().first).is(':visible')).toBe(true);
     expect($(conditionSelectRootElements().second).is(':visible')).toBe(true);
@@ -835,8 +834,8 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const checkedArray = checkboxes.map(element => element.checked);
 
     expect(checkedArray).toEqual([true, false, true]);
-    expect($(conditionSelectRootElements().first).text()).toEqual('None');
-    expect($(conditionSelectRootElements().second).text()).toEqual('None');
+    expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toEqual('None');
+    expect($(conditionSelectRootElements().second).find('.ht-select__value').text()).toEqual('None');
 
     expect($(conditionSelectRootElements().first).is(':visible')).toBe(true);
     expect($(conditionSelectRootElements().second).is(':visible')).toBe(false);

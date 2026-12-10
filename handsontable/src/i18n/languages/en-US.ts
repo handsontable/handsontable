@@ -106,6 +106,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'And',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Or',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Second condition',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Select all',
   [C.FILTERS_BUTTONS_CLEAR]: 'Select none',
@@ -115,6 +116,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Search',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Value',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Second value',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] of [total] values shown',
 
   [C.PAGINATION_SECTION]: 'Pagination',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Page size',
@@ -253,8 +255,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] choices available. First: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Invalid value. Correct it, or press Escape to cancel.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Incomplete date discarded. Nothing was changed.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Select options',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Search options',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Select options for [column], row [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Select options for [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Search options for [column], row [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Search options for [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Search...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'No results found',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'Selection limit of [count] reached. Uncheck an option to select another.',

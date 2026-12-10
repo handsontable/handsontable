@@ -109,6 +109,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'И',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Или',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Второе условие',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Выбрать все',
   [C.FILTERS_BUTTONS_CLEAR]: 'Отменить выбор',
@@ -118,6 +119,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Поиск',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Значение',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Второе значение',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Показано [shown] из [total] значений',
 
   [C.PAGINATION_SECTION]: 'Пагинация',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Количество строк',
@@ -259,8 +261,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Число доступных вариантов: [count]. Первый: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Недопустимое значение. Исправьте его или нажмите Escape, чтобы отменить.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Неполная дата не сохранена. Ничего не изменено.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты для [column], строка [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Выбрать варианты для [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов для [column], строка [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Поиск вариантов для [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Поиск...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Результаты не найдены',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]:

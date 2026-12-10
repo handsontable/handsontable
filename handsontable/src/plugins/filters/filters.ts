@@ -1094,7 +1094,8 @@ export class Filters extends BasePlugin {
         name: '',
         addSeparator: true,
         hiddenWhen: hiddenForColumn,
-        menuContainer
+        menuContainer,
+        selectLabel: constants.FILTERS_LABELS_SECOND_CONDITION,
       });
 
       conditionComponent.addLocalHook('afterClose', () => this.#onSelectUIClosed());
@@ -1211,8 +1212,6 @@ export class Filters extends BasePlugin {
 
       this.components.get('filter_by_value')
         ?.addLocalHook('listTabKeydown', forwardToFocusNavigation);
-      this.components.get('filter_by_condition')
-        ?.addLocalHook('selectTabKeydown', forwardToFocusNavigation);
     }
 
     this.registerShortcuts();
