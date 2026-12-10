@@ -103,7 +103,8 @@
         colHeaders: true,
         colWidths: 160,
         height: 400,
-        filters: { panel: ['byCondition', 'buttons'] },
+        // One condition and the buttons, so the page holds one condition list.
+        filters: { panel: ['byCondition', 'buttons'], conditions: 1 },
         contextMenu: true,
         dropdownMenu: ['filters'],
         licenseKey: window.htTestLicenseKey,

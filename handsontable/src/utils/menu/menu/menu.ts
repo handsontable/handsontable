@@ -1935,6 +1935,14 @@ export class Menu {
    * @param {boolean} backward `true` for Shift+Tab.
    */
   #onSectionsTab(backward: boolean) {
+    // The pointer moved over an item while the keyboard was in the sections: that item is the one the Tab past
+    // the last control returns to (#10603).
+    const hoveredRow = this.#navigator!.getCurrentPage();
+
+    if (hoveredRow >= 0) {
+      this.#lastItemRow = hoveredRow;
+    }
+
     const controls = getTabbableSectionElements(this.#mountedSections!.element);
     const focused = this.container.ownerDocument.activeElement;
     const index = controls.findIndex(control => control === focused);

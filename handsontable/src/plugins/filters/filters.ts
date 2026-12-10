@@ -2866,35 +2866,10 @@ export class Filters extends BasePlugin {
    */
   #renderPanel(element: HTMLElement): () => void {
     const components = this.#getPanelComponents();
-    const onKeyDown = (event: Event) => this.#onPanelKeyDown(event as KeyboardEvent);
 
     components.forEach(component => component.mount(element));
-    element.addEventListener('keydown', onKeyDown);
 
-    return () => {
-      element.removeEventListener('keydown', onKeyDown);
-      components.forEach(component => component.unmount());
-    };
-  }
-
-  /**
-   * Applies the filter on Enter in a text field of the panel.
-   *
-   * @param {KeyboardEvent} event The keydown event.
-   */
-  #onPanelKeyDown(event: KeyboardEvent) {
-    const target = event.target as HTMLElement | null;
-
-    if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || target?.tagName !== 'INPUT') {
-      return;
-    }
-
-    if (['checkbox', 'radio', 'button', 'submit'].includes((target as HTMLInputElement).type)) {
-      return;
-    }
-
-    event.preventDefault();
-    this.#onActionBarSubmit('accept');
+    return () => components.forEach(component => component.unmount());
   }
 
   /**

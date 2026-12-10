@@ -393,17 +393,19 @@ export class DropdownMenu extends BasePlugin {
     // out, so the items factory gets items only.
     const pluginSections = new Map<string, DropdownMenuSection>();
 
-    predefinedItems.items = predefinedItems.items.filter((entry) => {
-      if (!this.#isSectionEntry(entry)) {
-        return true;
-      }
+    // Taken out in place: a listener may add an item as a named property of this array (`items.myItem = {}`),
+    // which a copy would lose.
+    for (let index = predefinedItems.items.length - 1; index >= 0; index--) {
+      const entry = predefinedItems.items[index];
 
-      if (this.#isValidSection(entry)) {
-        pluginSections.set(entry.key, entry);
-      }
+      if (this.#isSectionEntry(entry)) {
+        predefinedItems.items.splice(index, 1);
 
-      return false;
-    });
+        if (this.#isValidSection(entry)) {
+          pluginSections.set(entry.key, entry);
+        }
+      }
+    }
 
     const { itemsPattern, sections } = this.#resolveList(settings, list, pluginSections, column);
 

@@ -41,10 +41,10 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await grid.chooseConditionWithKeyboard('Contains');
     await expect(grid.conditionInput(0)).toBeFocused();
 
+    // The And/Or choice is one Tab stop, on its checked button, as a group of radio buttons is in the browser;
+    // the arrow keys move inside it.
     await page.keyboard.press('Tab');
     await expect(grid.operatorRadio('And')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(grid.operatorRadio('Or')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(grid.conditionSelect(1)).toBeFocused();
 
@@ -199,10 +199,6 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.menu).toBeVisible();
 
     // Enter is left to the radio itself, and a radio ignores it: "And" stays checked.
-    await page.keyboard.press('Tab');
-    await expect(grid.operatorRadio('Or')).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(grid.menu).toBeVisible();
     await expect(grid.operatorRadio('And')).toBeChecked();
 
     // The second select, then the search input.
@@ -234,8 +230,8 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.conditionInput(0)).toBeFocused();
     await page.keyboard.type('li');
 
-    // "And", "Or", the second select, the search input, "Select all", "Select none", then "OK".
-    await grid.pressTab(7);
+    // The And/Or choice (one stop), the second select, the search input, "Select all", "Select none", then "OK".
+    await grid.pressTab(6);
     await expect(grid.okButton).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(grid.menu).toBeHidden();

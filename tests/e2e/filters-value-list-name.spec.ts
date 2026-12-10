@@ -29,12 +29,12 @@ test.describe('Filters — "Filter by value" accessible names', () => {
     await expect(section).toBeVisible();
     await expect(section.getByText(HEADING, { exact: true })).toBeVisible();
 
-    const row = grid.menu.locator('td.htFiltersMenuValue');
+    const part = grid.menu.locator('.htFiltersMenuValue');
 
-    await expect(row).toHaveAttribute('role', 'menuitem');
-    await expect(row).not.toHaveAttribute('aria-label');
-    await expect(row).not.toHaveAttribute('aria-labelledby');
-    await expect(row.getByRole('group', { name: HEADING, exact: true })).toHaveCount(1);
+    // The part is the group itself, in the Filters panel beside the menu's items: no menu item wraps it.
+    await expect(part).toHaveAttribute('role', 'group');
+    await expect(part).not.toHaveAttribute('aria-label');
+    await expect(grid.menu.locator('[role="menu"] .htFiltersMenuValue')).toHaveCount(0);
 
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
@@ -62,12 +62,13 @@ test.describe('Filters — "Filter by value" accessible names', () => {
     await grid.goto('aria=off');
     await grid.openMenuWithKeyboard(0, 0);
 
-    const row = grid.menu.locator('td.htFiltersMenuValue');
+    const part = grid.menu.locator('.htFiltersMenuValue');
 
-    await expect(row).toBeVisible();
-    await expect(row).not.toHaveAttribute('role');
-    await expect(row.locator('[role="group"]')).toHaveCount(0);
-    await expect(row.locator('[aria-labelledby]')).toHaveCount(0);
-    await expect(row.locator('.htFiltersMenuLabel')).not.toHaveAttribute('id');
+    await expect(part).toBeVisible();
+    await expect(part).not.toHaveAttribute('role');
+    await expect(part).not.toHaveAttribute('aria-labelledby');
+    await expect(part.locator('[role="group"]')).toHaveCount(0);
+    await expect(part.locator('[aria-labelledby]')).toHaveCount(0);
+    await expect(part.locator('.htFiltersMenuLabel')).not.toHaveAttribute('id');
   });
 });
