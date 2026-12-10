@@ -47,7 +47,7 @@
 &nbsp;&nbsp;✅&nbsp; [Keyboard shortcuts](https://handsontable.com/docs/react-data-grid/keyboard-shortcuts/) <br>
 &nbsp;&nbsp;✅&nbsp; [Sorting data](https://handsontable.com/docs/react-data-grid/rows-sorting/) <br>
 &nbsp;&nbsp;✅&nbsp; [Filtering data](https://handsontable.com/docs/react-data-grid/column-filter/) <br>
-&nbsp;&nbsp;✅&nbsp; [400+ built-in formulas](https://handsontable.com/docs/react-data-grid/formula-calculation/) <br>
+&nbsp;&nbsp;✅&nbsp; [450+ built-in formulas](https://handsontable.com/docs/react-data-grid/formula-calculation/) <br>
 &nbsp;&nbsp;✅&nbsp; [Formula bar and builder](https://handsontable.com/docs/react-data-grid/formula-builder/) <br>
 &nbsp;&nbsp;✅&nbsp; [Multiple sheets](https://handsontable.com/docs/react-data-grid/sheets-bar/) <br>
 &nbsp;&nbsp;✅&nbsp; [Configurable selection](https://handsontable.com/docs/react-data-grid/selection/) <br>
@@ -200,7 +200,7 @@ Handsontable DataGrid is a data grid component written in JavaScript, not a spre
 ### Spreadsheet-like features in Handsontable:
 
 - Keyboard shortcuts compliant with either Google Sheets or Excel
-- 400+ spreadsheet formulas via native integration with [HyperFormula](https://github.com/handsontable/hyperformula)
+- 450+ spreadsheet formulas via native integration with [HyperFormula](https://github.com/handsontable/hyperformula)
 - Keyboard navigation across headers that can be disabled, making only cells navigable
 - TAB navigation across cells that can be disabled
 - Built-in undo-redo functionality
