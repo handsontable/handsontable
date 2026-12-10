@@ -16,7 +16,6 @@
 
 import { Badge } from '@astrojs/starlight/components';
 import { formatAddedIn } from '../lib/added-in.mjs';
-import { shouldShowNewerVersionBanner } from '../lib/newer-version-banner.mjs';
 
 // ── Library version ───────────────────────────────────────────────────────────
 // Injected at config-file scope (astro.config.mjs) via vite.define, not
@@ -25,31 +24,12 @@ import { shouldShowNewerVersionBanner } from '../lib/newer-version-banner.mjs';
 // path. See docs/src/lib/hot-version.mjs.
 const hotVersion = import.meta.env.PUBLIC_HOT_VERSION ?? '';
 
-// ── Version comparison (newer-version banner) ────────────────────────────────
+// ── Newer-version popup ───────────────────────────────────────────────────────
+// Major.minor of this build. Whether the popup opens is decided in the browser
+// (see the script below), never at build time.
 const currentMinor = hotVersion
   ? hotVersion.split('.').slice(0, 2).join('.')
   : '';
-
-interface DocsData {
-  latestVersion: string;
-  versionsWithPatches: [string, string[]][];
-}
-
-let latestVersion = '';
-
-try {
-  const res = await fetch('https://handsontable.com/docs/data/common.json');
-
-  if (res.ok) {
-    const docsData: DocsData = await res.json();
-
-    latestVersion = docsData.latestVersion ?? '';
-  }
-} catch {
-  // Network unavailable — banner will be hidden (graceful degradation).
-}
-
-const showNewerBanner = shouldShowNewerVersionBanner(currentMinor, latestVersion);
 
 // ── Framework labels ──────────────────────────────────────────────────────────
 const FRAMEWORK_LABELS: Record<string, string> = {
@@ -79,6 +59,11 @@ const frameworkLabel = FRAMEWORK_LABELS[prefix];
 const homeLabel      = hotVersion ? `${hotVersion} ${frameworkLabel}` : frameworkLabel;
 const homeHref       = `/docs/${prefix}/`;
 const pageHref       = pathname;
+
+// Newer-version popup links. Both point at production, because the page may
+// be an old, frozen version. The script fills in the versions at page load.
+const latestDocsHref = `https://handsontable.com/docs/${prefix}/`;
+const compareHref    = `https://handsontable.com/docs/${prefix}/changes-between-versions/`;
 ---
 
 <div class="hot-page-header">
@@ -105,18 +90,50 @@ const pageHref       = pathname;
 
 </div>
 
-<div
-  id="hot-newer-version-banner"
-  role="note"
-  class="starlight-aside starlight-aside--tip hot-newer-version-banner"
+<!-- Newer-version popup. Opened by the script below on an older docs version,
+     once per version pair. The version numbers are filled in at page load. -->
+<dialog
+  id="hot-newer-version-dialog"
+  class="hot-newer-version-dialog"
+  aria-labelledby="hot-newer-version-dialog-title"
   data-current-minor={currentMinor}
-  hidden={!showNewerBanner}
+  data-framework-prefix={prefix}
 >
-  <p class="starlight-aside__content">
-    There is a newer version of Handsontable available.
-    <a id="hot-newer-version-link" href={`https://handsontable.com/docs/`}>Switch to the latest version &rarr;</a>
-  </p>
-</div>
+  <header class="hot-nv__header">
+    <h2 id="hot-newer-version-dialog-title">You're viewing old docs</h2>
+    <form method="dialog">
+      <button type="submit" class="hot-nv__close" aria-label="Close">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </form>
+  </header>
+  <div class="hot-nv__body">
+    <p>
+      This page documents Handsontable <span data-banner-current></span>.
+      The latest version is <span data-banner-latest></span>.
+    </p>
+    <div class="hot-nv__grid hot-nv__versions" aria-hidden="true">
+      <div class="hot-nv__version">
+        <span class="hot-nv__caption">This page</span>
+        <span class="hot-nv__number" data-banner-current></span>
+      </div>
+      <div class="hot-nv__version hot-nv__version--latest">
+        <span class="hot-nv__caption">Latest</span>
+        <span class="hot-nv__number" data-banner-latest></span>
+      </div>
+      <svg class="hot-nv__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </div>
+  </div>
+  <footer class="hot-nv__footer">
+    <div class="hot-nv__grid">
+      <a class="hot-nv__button" data-banner-compare href={compareHref}>See what changed</a>
+      <a class="hot-nv__button hot-nv__button--primary" data-banner-switch href={latestDocsHref}>Switch to <span data-banner-latest></span></a>
+    </div>
+    <form method="dialog">
+      <button type="submit" class="hot-nv__stay">Stay on version <span data-banner-current></span></button>
+    </form>
+  </footer>
+</dialog>
 
 <div class="hot-title-row">
   <h1 id="_top">{pageTitle}</h1>
@@ -126,31 +143,85 @@ const pageHref       = pathname;
 <script>
   import { shouldShowNewerVersionBanner } from '../lib/newer-version-banner.mjs';
 
-  // The banner above reflects this page's own build-time snapshot of
-  // "latest version", which goes stale on old, frozen doc versions once a
-  // newer version ships (that old branch is never rebuilt just because
-  // production moved on). Re-check against the always-current production
-  // data at page load.
-  const banner = document.getElementById('hot-newer-version-banner') as HTMLElement | null;
-  const link = document.getElementById('hot-newer-version-link') as HTMLAnchorElement | null;
+  // Decided at page load against the always-current production data, because
+  // an old, frozen docs version is never rebuilt when a newer version ships.
+  //
+  // The popup opens once per version pair (this page's version and the latest
+  // one). Closing it in any way (the X, "Stay on version", Esc, a click on the
+  // backdrop) is remembered until another version ships. Storage can be
+  // missing or throw (private mode); the popup then opens on every page.
+  const DISMISS_KEY = 'hot-newer-version-dismissed';
 
-  if (banner && link) {
-    const currentMinor = banner.dataset.currentMinor ?? '';
+  function readDismissed(): string | null {
+    try {
+      return window.localStorage.getItem(DISMISS_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  function writeDismissed(value: string) {
+    try {
+      window.localStorage.setItem(DISMISS_KEY, value);
+    } catch {
+      // Ignore: see above.
+    }
+  }
+
+  function openNewerVersionDialog(dialog: HTMLDialogElement, current: string, latest: string, prefix: string) {
+    const params = new URLSearchParams({ from: current, to: latest });
+
+    dialog.querySelectorAll('[data-banner-current]').forEach((el) => {
+      el.textContent = current;
+    });
+    dialog.querySelectorAll('[data-banner-latest]').forEach((el) => {
+      el.textContent = latest;
+    });
+    const compareLink = dialog.querySelector('[data-banner-compare]') as HTMLAnchorElement;
+
+    compareLink.href = `https://handsontable.com/docs/${prefix}/changes-between-versions/?${params}`;
+    // The visible label is short; the versions sit right above it.
+    compareLink.setAttribute('aria-label', `See what changed between ${current} and ${latest}`);
+
+    dialog.addEventListener('close', () => writeDismissed(`${current}->${latest}`), { once: true });
+    // A click on the backdrop lands on the dialog element, outside its box.
+    dialog.addEventListener('click', (event) => {
+      const box = dialog.getBoundingClientRect();
+      const outside = event.clientX < box.left || event.clientX > box.right
+        || event.clientY < box.top || event.clientY > box.bottom;
+
+      if (event.target === dialog && outside) dialog.close();
+    });
+    dialog.showModal();
+    // Start on the main action rather than the X, which comes first in the DOM.
+    (dialog.querySelector('[data-banner-switch]') as HTMLAnchorElement).focus();
+  }
+
+  const dialog = document.getElementById('hot-newer-version-dialog') as HTMLDialogElement | null;
+
+  if (dialog && typeof dialog.showModal === 'function') {
+    // Dev-only preview: `?preview-banner-version=12.0` opens the popup as if
+    // this page were built for that version, ignoring an earlier dismissal.
+    // Locally, this build's version usually equals production's latest.
+    const preview = import.meta.env.DEV
+      ? new URLSearchParams(window.location.search).get('preview-banner-version') ?? ''
+      : '';
+    const isPreview = /^\d+\.\d+$/.test(preview);
+    const currentMinor = isPreview ? preview : (dialog.dataset.currentMinor ?? '');
+    const prefix = dialog.dataset.frameworkPrefix ?? 'javascript-data-grid';
 
     fetch('https://handsontable.com/docs/data/common.json')
       .then((res) => (res.ok ? res.json() : null))
       .then((docsData) => {
-        if (!docsData?.latestVersion) return;
+        const latest = docsData?.latestVersion;
 
-        const show = shouldShowNewerVersionBanner(currentMinor, docsData.latestVersion);
+        if (!latest || !shouldShowNewerVersionBanner(currentMinor, latest)) return;
+        if (!isPreview && readDismissed() === `${currentMinor}->${latest}`) return;
 
-        banner.hidden = !show;
-        if (show) {
-          link.href = `https://handsontable.com/docs/${docsData.latestVersion}/`;
-        }
+        openNewerVersionDialog(dialog, currentMinor, latest, prefix);
       })
       .catch(() => {
-        // Offline / network unavailable — keep the build-time rendered state.
+        // Offline: no popup.
       });
   }
 </script>
@@ -251,22 +322,201 @@ const pageHref       = pathname;
     }
   }
 
-  /* ── Newer-version banner ─────────────────────────────────────────────────── */
-  .hot-newer-version-banner {
-    margin-block: 0.75rem 0.25rem;
+  /* ── Newer-version popup ───────────────────────────────────────────────────
+     Follows the docs chrome: square corners, 1px gray-5 rules, the header's
+     bordered buttons, and the version dropdown's "latest" tag. */
+  .hot-newer-version-dialog {
+    position: fixed;
+    width: min(34rem, calc(100vw - 2rem));
+    margin: auto;
     padding: 0;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-text);
+    font-size: var(--sl-text-sm);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+  }
+
+  .hot-newer-version-dialog::backdrop {
+    background: var(--sl-color-backdrop-overlay);
+  }
+
+  /* One rhythm for the whole popup: 1.5rem side padding in every section,
+     2.5rem tall controls, and a two-column grid shared by the version cards
+     and the buttons, so each button sits under the version it leads to. */
+  .hot-newer-version-dialog {
+    --hot-nv-pad: 1.5rem;
+    --hot-nv-gap: 1.5rem;
+    --hot-nv-control: 2.5rem;
+  }
+
+  .hot-nv__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    height: 3.5rem;
+    padding-inline: var(--hot-nv-pad) calc(var(--hot-nv-pad) - 0.5rem);
+    border-bottom: 1px solid var(--sl-color-gray-5);
+  }
+
+  .hot-nv__header h2 {
+    margin: 0;
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-base);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .hot-nv__close {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+    transition: color 0.15s, background-color 0.15s;
+  }
+
+  .hot-nv__close:hover {
+    color: var(--sl-color-white);
+    background: var(--sl-color-hover-bg, var(--sl-color-gray-6));
+  }
+
+  .hot-nv__body {
+    padding: var(--hot-nv-pad);
+  }
+
+  /* The body and the footer share one centered axis with the button labels. */
+  .hot-nv__body p {
+    margin: 0;
+    padding: 0;
+    line-height: 1.6;
+    text-align: center;
+  }
+
+  .hot-nv__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem var(--hot-nv-gap);
+  }
+
+  .hot-nv__versions {
+    position: relative;
+    margin-top: 1.25rem;
+  }
+
+  /* Read as information, not controls: no frame, a caption over a large
+     number. Each sits in the same column as the button it leads to. */
+  .hot-nv__version {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+  }
+
+  .hot-nv__caption {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    letter-spacing: 0.02em;
+  }
+
+  .hot-nv__number {
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hot-nv__version--latest .hot-nv__number {
+    color: var(--sl-color-text-accent);
+  }
+
+  /* Centered in the column gap, on the line of the numbers. */
+  .hot-nv__arrow {
+    position: absolute;
+    bottom: 0.45rem;
+    left: 50%;
+    transform: translateX(-50%);
     color: var(--sl-color-gray-3);
   }
 
-  .hot-newer-version-banner a {
-    color: var(--sl-color-accent);
-    font-weight: 500;
-    text-decoration: none;
-    white-space: nowrap;
+  .hot-nv__footer {
+    padding: var(--hot-nv-pad);
+    border-top: 1px solid var(--sl-color-gray-5);
+    background: var(--sl-color-bg-nav);
+    text-align: center;
   }
 
-  .hot-newer-version-banner a:hover {
+  /* The header's bordered button; the main action takes the accent fill. */
+  /* Block, not flex or grid: those split the label and its version span into
+     separate items. 1px border + 0.6875rem padding + 1.125rem line = 2.5rem. */
+  .hot-nv__button {
+    display: block;
+    padding: calc((var(--hot-nv-control) - 1.125rem - 2px) / 2) 0.875rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-1);
+    font-weight: 600;
+    line-height: 1.125rem;
+    text-align: center;
+    text-decoration: none;
+    transition: color 0.15s, background-color 0.15s, filter 0.15s;
+  }
+
+  .hot-nv__button:hover {
+    color: var(--sl-color-white);
+    background: var(--sl-color-hover-bg, var(--sl-color-gray-6));
+  }
+
+  .hot-nv__button--primary,
+  .hot-nv__button--primary:hover {
+    border-color: var(--sl-color-accent);
+    background: var(--sl-color-accent);
+    color: #fff;
+  }
+
+  .hot-nv__button--primary:hover {
+    filter: brightness(0.85);
+  }
+
+  .hot-nv__stay {
+    margin-top: 1rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sl-color-gray-3);
+    font: inherit;
     text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+  }
+
+  .hot-nv__stay:hover {
+    color: var(--sl-color-white);
+  }
+
+  /* Narrow screens: one column, the main action first. */
+  @media (max-width: 30rem) {
+    .hot-nv__footer .hot-nv__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .hot-nv__button--primary {
+      order: -1;
+    }
+  }
+
+  .hot-newer-version-dialog :is(a, button):focus-visible {
+    outline: 2px solid var(--sl-color-focus-ring);
+    outline-offset: 2px;
   }
 
 </style>
