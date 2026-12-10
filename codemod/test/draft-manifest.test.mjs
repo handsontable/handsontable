@@ -209,7 +209,7 @@ describe('a draft manifest with no guide yet', () => {
       const withRule = await loadManifest(await writeVersion(join(root, 'b'), '20.0.0', {
         ...draft,
         rules: [rule, { ...rule, id: '20.0.0/b', inGuide: false }],
-        notAutomated: [{ title: 'A change the page will describe', reason: 'No pattern shows it.' }],
+        notAutomated: [{ title: 'A change the page will describe', kind: 'behavior', reason: 'No pattern shows it.' }],
       }));
 
       assert.equal(empty.guide, null);
@@ -245,7 +245,7 @@ describe('a draft manifest with no guide yet', () => {
       const ruleDir = await writeVersion(root, '20.0.0', { ...draft, rules: [{ ...rule, guide: 'some-section' }] });
       const itemDir = await writeVersion(join(root, 'b'), '20.0.0', {
         ...draft,
-        notAutomated: [{ guide: 'some-section', reason: 'It is a behavior change.' }],
+        notAutomated: [{ guide: 'some-section', kind: 'behavior', reason: 'It is a behavior change.' }],
       });
 
       await assert.rejects(loadManifest(ruleDir),
@@ -501,8 +501,8 @@ describe('notAutomated', () => {
         from: '18.1',
         status: 'draft',
         rules: [{ id: '19.0.0/a', kind: 'optionRemove', name: 'a', safe: true }],
-        notAutomated: [{ guide: 'some-section', reason: 'It is a behavior change.' },
-          { title: 'A row of the deprecation table', reason: 'The guide has no section for it.' }],
+        notAutomated: [{ guide: 'some-section', kind: 'behavior', reason: 'It is a behavior change.' },
+          { title: 'A row of the deprecation table', kind: 'deprecation', reason: 'The guide has no section for it.' }],
       });
 
       const manifests = await loadManifests(root);
@@ -511,15 +511,24 @@ describe('notAutomated', () => {
       assert.equal(manifests[1].notAutomated.length, 2);
       assert.deepEqual(manifests[0].notAutomated, []);
       assert.deepEqual(plan.notAutomated.map(item => item.version), ['19.0.0', '19.0.0']);
+      assert.deepEqual(plan.notAutomated.map(item => item.kind), ['behavior', 'deprecation']);
     });
   });
 
-  it('is rejected when an item has no reason, no name, both names, or repeats a name', async() => {
+  it('is rejected when an item has no reason, no name, both names, no known kind, a misplaced heading or partial, or repeats a name', async() => {
     const bad = [
-      [{ guide: 'a' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
-      [{ reason: 'Why.' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
-      [{ guide: 'a', title: 'b', reason: 'Why.' }, /exactly one of the string fields "guide" and "title"/],
-      [[{ guide: 'a', reason: 'Why.' }, { guide: 'a', reason: 'Why.' }], /repeats "a"/],
+      [{ guide: 'a', kind: 'behavior' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
+      [{ kind: 'behavior', reason: 'Why.' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
+      [{ guide: 'a', title: 'b', kind: 'behavior', reason: 'Why.' },
+        /exactly one of the string fields "guide" and "title"/],
+      [{ guide: 'a', reason: 'Why.' }, /"notAutomated\[0\]" must have a "kind": one of behavior, compiler, default/],
+      [{ guide: 'a', kind: 'bug-fix', reason: 'Why.' }, /"notAutomated\[0\]" must have a "kind"/],
+      [{ title: 'b', heading: 'B', kind: 'behavior', reason: 'Why.' }, /a string "heading" only next to "guide"/],
+      [{ guide: 'a', heading: 1, kind: 'behavior', reason: 'Why.' }, /a string "heading" only next to "guide"/],
+      [{ title: 'b', partial: true, kind: 'behavior', reason: 'Why.' }, /"partial": true only next to "guide"/],
+      [{ guide: 'a', partial: false, kind: 'behavior', reason: 'Why.' }, /"partial": true only next to "guide"/],
+      [[{ guide: 'a', kind: 'behavior', reason: 'Why.' }, { guide: 'a', kind: 'behavior', reason: 'Why.' }],
+        /repeats "a"/],
       [[], /"notAutomated" must be a non-empty array/],
     ];
 
@@ -621,12 +630,31 @@ describe('notAutomated', () => {
             const listed = entries.map(item => item.guide).filter(Boolean);
             const titled = entries.filter(item => !item.guide).map(item => item.title);
 
-            assert.deepEqual(listed.filter(anchor => withRule.has(anchor)), []);
+            // A partial entry lists the part of a section that its rule cannot see, so it names a section with a rule.
+            const partial = entries.filter(item => item.partial === true).map(item => item.guide);
+
+            assert.deepEqual(listed.filter(anchor => withRule.has(anchor) && !partial.includes(anchor)), []);
+            assert.deepEqual(partial.filter(anchor => !withRule.has(anchor)), [], 'a partial entry names a section no '
+              + 'rule covers');
             assert.equal(new Set(listed).size, listed.length, 'a section is listed twice');
             assert.equal(new Set(titled).size, titled.length, 'a change without a section is listed twice');
             assert.equal(entries.every(item => Boolean(item.guide) !== Boolean(item.title)), true,
               'an entry names a guide section or a title, not both and not neither');
             assert.ok(entries.every(item => item.reason.endsWith('.') && !/[\u2013\u2014]/.test(item.reason)));
+          });
+
+          it('names each section entry by the text of its heading in the snapshot', async() => {
+            const { manifest } = await mapOf(version);
+            const snapshot = JSON.parse(await readFile(new URL(`./helpers/site-anchors/${
+              manifest.guide.url.split('/').at(-1)}.json`, import.meta.url), 'utf8'));
+            const plain = markdown => markdown.replace(/^\d+\.\s+/, '').replace(/<\/?kbd>/g, '')
+              .replaceAll('**', '').replaceAll('`', '');
+
+            (manifest.notAutomated ?? []).filter(item => item.guide).forEach((item) => {
+              const heading = snapshot.headings.find(entry => entry.id === item.guide);
+
+              assert.equal(item.heading, plain(heading.markdown), item.guide);
+            });
           });
 
           it('says, as a diagnostic, how far the guide file has moved from the snapshot', async(context) => {

@@ -13,34 +13,50 @@
   "notAutomated": [
     {
       "guide": "left-and-right-arrow-keys-move-across-the-columns-of-the-handsontable-editor-list",
+      "heading": "Left and right arrow keys move across the columns of the handsontable editor list",
+      "kind": "behavior",
       "reason": "It changes what two keys do in an editor, and no pattern in your code shows who relies on them."
     },
     {
       "guide": "the-column-menu-opens-clear-of-its-button-when-it-opens-above-it",
+      "heading": "The column menu opens clear of its button when it opens above it",
+      "kind": "behavior",
       "reason": "It moves a menu by a few pixels and changes no API, so no pattern in your code marks it, and only a screenshot or a position check shows it."
     },
     {
       "guide": "a-grid-loaded-inside-an-iframe-listens-to-its-parent-page-again",
+      "heading": "A grid loaded inside an iframe listens to its parent page again",
+      "kind": "behavior",
       "reason": "It changes which windows the grid listens to, and no pattern in your code shows a page that loads the grid inside an iframe or relies on the old behavior."
     },
     {
       "guide": "menus-in-a-uicontainer-open-at-their-anchor",
+      "heading": "Menus in a uiContainer open at their anchor",
+      "kind": "behavior",
       "reason": "It fixes where a menu opens, and the offset that your code or CSS adds to make up for it has no pattern the tool can read."
     },
     {
       "guide": "the-comment-editor-follows-its-cell-and-the-multi-select-list-comes-back-after-a-scroll",
+      "heading": "The comment editor follows its cell, and the multi-select list comes back after a scroll",
+      "kind": "behavior",
       "reason": "It changes how two editors react to a scroll or a resize, and a workaround for the old behavior has no pattern the tool can read."
     },
     {
       "guide": "popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows",
+      "heading": "Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows",
+      "kind": "behavior",
       "reason": "It changes where popups open and when they move, and the offset or repositioning code that your page adds to make up for it has no pattern the tool can read."
     },
     {
       "guide": "a-validator-function-gets-this-typed-as-cellproperties",
+      "heading": "A validator function gets this typed as CellProperties",
+      "kind": "compiler",
       "reason": "It only changes a type, so the TypeScript compiler reports it where it matters, and no pattern in your code marks it."
     },
     {
       "guide": "a-cells-or-source-function-gets-this-typed-as-cellproperties",
+      "heading": "A cells or source function gets this typed as CellProperties",
+      "kind": "compiler",
       "reason": "It only changes a type, so the TypeScript compiler reports it where it matters, and no pattern in your code marks it."
     }
   ]

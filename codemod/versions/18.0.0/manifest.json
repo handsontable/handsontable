@@ -12,6 +12,7 @@
   "notAutomated": [
     {
       "title": "Handsontable.version is typed string | undefined",
+      "kind": "compiler",
       "reason": "It fails to compile only where a TypeScript build dereferences the value, and no matcher can tell a typed read from the same read in a plain JavaScript file."
     }
   ]

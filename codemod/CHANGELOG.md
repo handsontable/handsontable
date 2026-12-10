@@ -128,7 +128,7 @@ How versions are chosen:
 - A rule can name the rules of earlier migrations that report the same spot (`twins`). In a run that holds both, the
   earliest reports the spot once and leaves the one marker, and a later migration leaves no second marker on code the
   earlier one marked. The 19.0 `resize-state-methods`, `helper-sanitize`, and `export-column-headers` use it.
-- The 18.1 to 19.0 migration (`versions/19.0.0/`, 44 rules: 8 rewrite and 36 report). It follows the released
+- The 18.1 to 19.0 migration (`versions/19.0.0/`, 45 rules: 8 rewrite and 37 report). It follows the released
   Handsontable 19.0.0 and its migration guide, and a default run reaches it with no flag.
 - A `notAutomated` list in a manifest for the changes that have no rule. `--list` prints how many there are.
 - Detect rules read the quoted values of a part (`regex` with `in: "strings"`), code without comments (`regex` with
@@ -146,6 +146,18 @@ How versions are chosen:
   `Handsontable.version` as `string | undefined` under `notAutomated`. The reason of `18.0.0/type-dataprovider-options`
   names why the type is renamed. The 17.1 to 18.0 guide has a section on importing
   the theme functions from `handsontable/themes`, which the two theme registry rules link.
+
+- The console report counts the changes of the migration guides that no rule covers, above the summary line, and the
+  `--report` file lists each one in a closing section "Changes with no rule", by the heading of its guide section, with
+  the guide link, the kind of change, and the reason; a run with `--only` leaves both out. Every `notAutomated` entry has
+  a required `kind` (`behavior`, `compiler`, `default`, `deprecation`, or `not-breaking`), a section entry has its
+  `heading`, and an entry for the part of a section that a rule cannot see says `partial: true`, in the manifests and
+  in `--json`.
+- `--json` gives each entry `lineAfter` and `linesAfter`, its lines in the file as the run wrote it. `line` and `lines`
+  stay lines of the file before the run.
+- The 18.1 to 19.0 migration reports an `afterChange` or `beforeChangeRender` listener whose own parameters name
+  `CellChange` (`19.0.0/cell-change-listener`): an `addHook()` listener annotated with it still compiles, and its row
+  can be `null` in 19.0.
 
 ### Changed
 
@@ -594,6 +606,10 @@ How versions are chosen:
   `<style lang="less">` block is listed under "Skipped files", and a plain `<style>` block with only such a selector is
   read.
 - The README says that `--report` is the one file the tool writes outside the project, if you point it there.
+- A TODO on a property of its own line no longer moves the line comment after the property to the line above, so an
+  `eslint-disable-line` directive still covers the code. This holds when the run changes nothing else in the object:
+  when it deletes an option, every line comment that trails a property of that object still moves to the line above.
+- The `--json` entry of a deleted option has `marker: true`, because the run writes its `Deleted <option> here.` comment.
 
 ## [0.1.0] – not published
 
