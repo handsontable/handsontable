@@ -1065,7 +1065,10 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   descendants, not children, for the same reason: an exact row moves the cell's nodes into `.htCellClip`
   after the paint.
 - **The `.htPendingValue` / `.htPendingNew` box.** With `showPrevious` the old and new values sit in one
-  flex box (`span.htPendingValue > del.htPendingPrevious + span.htPendingNew > <the renderer's nodes>`).
+  flex box (`span.htPendingValue > span.htPendingNew > <the renderer's nodes> + del.htPendingPrevious`).
+  The new value is first in the DOM, the order a screen reader meets; the stylesheet's `order: -1` puts the
+  `<del>` before it in a cell aligned to its end (`htRight` in LTR, `htLeft` in RTL), so the new value keeps the
+  cell's alignment edge.
   It exists because, laid out inline, `wordWrap` (`pre-wrap`) broke the line between the old and the new
   value, and an exact-height row then clipped the new value on its second line. The `<del>` is the one
   item that shrinks (ellipsis, at most half the cell); the new value keeps its width. The box is
@@ -1198,10 +1201,11 @@ The rules:
 - **`affected` order**: by physical row, then by visual column (`#collectAffected()`), whatever order the
   values were kept in.
 - **Drawing** (`decorateImpactCell()`): `htPendingImpact`, the marker with `htPendingMarkerImpact` (a dotted
-  border, drawn in forced colors only), no background. A text-like renderer gets the difference BEFORE the value
-  (`span.htPendingImpactDelta`, first in the box, so the value keeps the cell's alignment edge and lines up with
-  the unchanged cells of its column; Marek, 2026-12-09; the DOM order, not CSS `order`, so a reader meets them
-  in the order they are seen; `htPendingImpactUp` / `htPendingImpactDown`, `aria-hidden`, formatted by the
+  border, drawn in forced colors only), no background. A text-like renderer gets the difference on the value's
+  inner side (`span.htPendingImpactDelta`, after the value in the DOM, so a reader meets the value first; the
+  stylesheet's `order: -1` draws it before the value in a cell aligned to its end, so the value keeps the cell's
+  alignment edge and lines up with the unchanged cells of its column; Marek, 2026-12-09;
+  `htPendingImpactUp` / `htPendingImpactDown`, `aria-hidden`, formatted by the
   cell's own formatter through `formatCellValue()`) or, for anything that is not two finite numbers, the
   committed value crossed out (the `showPrevious` box), which a difference that the cell's format rounds to
   zero ("↑ $0.00") falls back to as well. The per-cell text is on the name channel
@@ -1240,8 +1244,8 @@ The rules:
 
 ## Before release
 
-- **Figma.** The four tokens (`pendingCellBackgroundColor`, `pendingCellForegroundColor`,
-  `pendingCellMarkerColor`, `pendingRemovedForegroundColor`) were added in code only (Marek's decision,
+- **Figma.** The five tokens (`pendingCellBackgroundColor`, `pendingCellForegroundColor`,
+  `pendingCellMarkerColor`, `pendingRemovedForegroundColor`, `pendingImpactForegroundColor`) were added in code only (Marek's decision,
   2026-12-08). There is no `tokens.json` in the repo: the generated files came from a script that reuses
   the generator's own write functions. Before release, add `component/pending-changes/*` to the
   Handsontable Design System in Figma (file `LGHQ25fTQMJouoO4qSdZJV`, `themes` collection), export a real

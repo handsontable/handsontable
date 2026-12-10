@@ -105,27 +105,8 @@ interface GroupMerge {
  * @returns {JournalOp[]}
  */
 function stripEarlierOverlayChanges(journal: JournalOp[], merge: GroupMerge): JournalOp[] {
-  const stripped: JournalOp[] = [];
-
-  journal.forEach((op) => {
-    if (op.type !== 'cells' || !merge.earlierEntries.has(op)) {
-      stripped.push(op);
-
-      return;
-    }
-
-    const earlierChanges = op === merge.lastEarlierEntry ? merge.lastEarlierChanges : op.changes.length;
-    const changes = op.changes.filter((delta, index) => index >= earlierChanges || delta.overlay === undefined);
-
-    if (changes.length === op.changes.length) {
-      stripped.push(op);
-
-    } else if (changes.length > 0) {
-      stripped.push({ ...op, changes });
-    }
-  });
-
-  return stripped;
+  return stripOverlayChanges(journal, (op, delta, index) => !merge.earlierEntries.has(op) ||
+    index >= (op === merge.lastEarlierEntry ? merge.lastEarlierChanges : op.changes.length));
 }
 
 /**

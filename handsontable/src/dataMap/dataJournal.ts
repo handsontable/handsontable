@@ -463,9 +463,14 @@ export function recordRemovedColumns(hot: HotInstance, dataSource: unknown[], ph
  * is dropped. The input is never changed.
  *
  * @param {JournalOp[]} journal The journal.
+ * @param {Function} [isKept] Narrows which overlay changes are taken out: called with the entry, an overlay change
+ *   and its index in the entry, it keeps the change when it returns `true`. Every overlay change goes by default.
  * @returns {JournalOp[]}
  */
-export function stripOverlayChanges(journal: JournalOp[]): JournalOp[] {
+export function stripOverlayChanges(
+  journal: JournalOp[],
+  isKept: (op: CellsJournalOp, delta: CellDelta, index: number) => boolean = () => false,
+): JournalOp[] {
   const stripped: JournalOp[] = [];
 
   journal.forEach((op) => {
@@ -475,7 +480,7 @@ export function stripOverlayChanges(journal: JournalOp[]): JournalOp[] {
       return;
     }
 
-    const changes = op.changes.filter(delta => delta.overlay === undefined);
+    const changes = op.changes.filter((delta, index) => delta.overlay === undefined || isKept(op, delta, index));
 
     if (changes.length === op.changes.length) {
       stripped.push(op);

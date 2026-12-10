@@ -246,8 +246,8 @@ function showPrevious(host: HTMLElement, previousText: string): void {
  * Decorates a cell element that holds a pending value: the class, the marker, the description part,
  * and, when `previousText` is a non-empty string, the old value crossed out and its hidden message.
  *
- * With an old value the host's content becomes `span.htPendingValue > span.htPendingNew + del.htPendingPrevious +
- * span.htPendingNew > <the renderer's nodes>`. The `<del>` holds only the old text, so the stylesheet cuts
+ * With an old value the host's content becomes `span.htPendingValue > span.htPendingNew > <the renderer's nodes> +
+ * del.htPendingPrevious`. The `<del>` holds only the old text, so the stylesheet cuts
  * it with an ellipsis and lets it shrink into the room the new value leaves; the line never breaks between
  * the two, also with `wordWrap`.
  *
