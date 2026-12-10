@@ -30,23 +30,30 @@ Major releases occur once every 6 months. Even-numbered releases (`16.0.0`, `18.
 
 Each LTS release line begins as the **Current** release for the first 6 months to allow for stabilization. After 6 months, when the next major version ships, it transitions to **Active LTS** status. This ensures thoroughly tested code enters long-term support, providing enterprise users with maximum stability.
 
-::: note
-
-Dates below are offered as general guidance and are subject to change.
-
-:::
+The diagram below shows the order of the release lines and the relative length of each support phase. It doesn't show dates. For the dates of past releases, see [Release dates](#release-dates).
 
 <span class="img-light">
 
-![LTS release schedule](/img/lts-light.svg)
+![LTS release schedule: the order of release lines and the length of their support phases](/img/lts-light.svg)
 
 </span>
 
 <span class="img-dark">
 
-![LTS release schedule](/img/lts-dark.svg)
+![LTS release schedule: the order of release lines and the length of their support phases](/img/lts-dark.svg)
 
 </span>
+
+### Release dates
+
+| Release line | Release type | Released           |
+| ------------ | ------------ | ------------------ |
+| `16.0.0`     | LTS          | July 9, 2025       |
+| `17.0.0`     | Current-only | March 9, 2026      |
+| `18.0.0`     | LTS          | June 30, 2026      |
+| `19.0.0`     | Current-only | November 26, 2026  |
+
+For every release, including minor and patch releases, see the [changelog](@/guides/upgrade-and-migration/changelog/changelog.md).
 
 ## Support phases
 
