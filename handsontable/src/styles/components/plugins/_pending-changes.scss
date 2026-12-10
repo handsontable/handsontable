@@ -120,6 +120,17 @@
       }
     }
 
+    // The decoration appends its nodes (the marker, the strike line, the hidden messages) after the
+    // renderer's own. A checkbox without a label is the renderer's only node and takes its inline-start gap
+    // from `.htCheckboxRendererBox:last-child`, which no longer matched once a node followed it: the box
+    // moved toward the cell edge while the cell was pending or its row was marked. The rule counts the
+    // renderer's nodes only (`:has()` is not allowed here).
+    td[data-ht-pending] > .htCheckboxRendererBox:nth-last-child(
+      1 of :not(.htPendingMarker, .htPendingStrike, .htPendingPreviousMessage, .htPendingImpactMessage)
+    ) {
+      margin-inline-start: var(--ht-gap-size);
+    }
+
     // The old value and the new one sit side by side in one flex box, so the line never breaks
     // between them: an inline block followed by text could break there whenever the host (the cell, the
     // `.htCellClip` or the `.htLineClamp` wrapper) is `pre-wrap`, which `wordWrap` makes it, and the new

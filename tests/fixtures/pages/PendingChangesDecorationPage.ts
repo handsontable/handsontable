@@ -1,4 +1,4 @@
-import { type Locator } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt } from '../bundle';
 import { PendingChangesPage } from './PendingChangesPage';
 
@@ -86,6 +86,59 @@ export class PendingChangesDecorationPage extends PendingChangesPage {
    */
   newValue(row: number, col: number): Locator {
     return this.cell(row, col).locator('.htPendingNew');
+  }
+
+  /**
+   * Appends a checkbox column (`shipped`, the fourth column) to the fixture's grid, before any edit, so a
+   * test can press a real checkbox. The column takes no label, so the renderer's box is the cell's only
+   * child, the case a node the decoration appends after it can move.
+   */
+  async addCheckboxColumn(): Promise<void> {
+    await this.page.evaluate(() => {
+      const { hot, appData } = window as unknown as {
+        hot: {
+          getSettings(): { columns: object[] };
+          updateSettings(settings: object): void;
+        };
+        appData: Record<string, unknown>[];
+      };
+
+      // A committed `false`, so unchecking a checked box gives the committed value back.
+      appData.forEach((record) => {
+        record.shipped = false;
+      });
+      hot.updateSettings({
+        columns: [...hot.getSettings().columns, { data: 'shipped', type: 'checkbox' }],
+        colHeaders: ['Name', 'Qty', 'Price', 'Shipped'],
+        colWidths: [120, 80, 130, 90],
+      });
+    });
+    await expect(this.checkbox(0, 3)).toBeVisible();
+  }
+
+  /**
+   * The checkbox input the checkbox renderer draws in a cell.
+   */
+  checkbox(row: number, col: number): Locator {
+    return this.cell(row, col).locator('input.htCheckboxRendererInput');
+  }
+
+  /**
+   * How far the checkbox box of each listed row starts from its cell's inline-start edge, read in one
+   * evaluation (Walkontable recycles cells between two reads), so a test compares a decorated cell with a
+   * plain one of the same column.
+   */
+  async checkboxInsets(rows: number[], col: number): Promise<number[]> {
+    return this.page.evaluate(([rowList, c]) => {
+      const hot = (window as unknown as { hot: { getCell(row: number, col: number): HTMLElement } }).hot;
+
+      return rowList.map((r) => {
+        const td = hot.getCell(r, c);
+        const box = td.querySelector('.htCheckboxRendererBox') as HTMLElement;
+
+        return Math.round((box.getBoundingClientRect().left - td.getBoundingClientRect().left) * 100) / 100;
+      });
+    }, [rows, col] as const);
   }
 
   /**

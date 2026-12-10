@@ -206,4 +206,27 @@ test.describe('pending changes decoration', { tag: THEMES_TAG }, () => {
       await page.emulateMedia({ forcedColors: null });
     }
   });
+  test('a checkbox keeps its place while its cell is pending and while its row is marked', async() => {
+    await grid.gotoWith();
+    await grid.addCheckboxColumn();
+
+    const [plain] = await grid.checkboxInsets([0], 3);
+
+    // The checkbox renderer's box is the cell's only child, and its inline-start gap comes from
+    // `:last-child`: a marker appended after it took the gap away and moved the box toward the cell edge.
+    await grid.checkbox(0, 3).click();
+    await expect(grid.cell(0, 3)).toHaveClass(/\bhtPendingCell\b/);
+    await expect.poll(() => grid.checkboxInsets([0, 2], 3)).toEqual([plain, plain]);
+
+    // Unchecked again, the cell holds its committed value and is drawn plain.
+    await grid.checkbox(0, 3).click();
+    await expect(grid.cell(0, 3)).not.toHaveClass(/\bhtPendingCell\b/);
+    await expect.poll(() => grid.checkboxInsets([0], 3)).toEqual([plain]);
+
+    // A row marked for removal appends its strike line and its marker after the box too.
+    await grid.page.evaluate(() => (window as unknown as { hot: { alter(action: string, index: number): void } })
+      .hot.alter('remove_row', 1));
+    await expect(grid.cell(1, 3)).toHaveClass(/\bhtPendingRemoved\b/);
+    await expect.poll(() => grid.checkboxInsets([1, 2], 3)).toEqual([plain, plain]);
+  });
 });
