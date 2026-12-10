@@ -177,6 +177,150 @@ test.describe('selection of a merged cell across the frozen panes', { tag: THEME
 });
 
 /**
+ * A merged cell whose edge lies on a freeze line has that edge drawn by the frozen overlay, over
+ * the pane. A selected merged cell reaches the selection border as its first cell only, so that
+ * edge used to be one row tall (a column freeze line) or one column wide (a row freeze line), and
+ * the rest of the block's side had no selection edge at all.
+ */
+test.describe('selection of a merged cell with an edge on a freeze line', { tag: THEMES_TAG }, () => {
+  let grid: SelectionFeaturesPage;
+
+  const tallData = () => Array.from({ length: 15 }, (_, row) =>
+    Array.from({ length: 10 }, (__, col) => `R${row + 1}C${col + 1}`));
+
+  /**
+   * Asserts the block's outline on every track of every side, with no edge inside the block.
+   *
+   * @param {number} row The block's root row.
+   * @param {number} col The block's root column.
+   * @param {object} span The block's `rowspan` and `colspan`.
+   */
+  async function expectFullOutline(
+    row: number,
+    col: number,
+    span: { rowspan: number, colspan: number },
+  ): Promise<void> {
+    await expect.poll(async () => (await grid.mergedBlockSelection(row, col)).outline)
+      .toEqual(fullOutline(span.rowspan, span.colspan));
+    expect((await grid.mergedBlockSelection(row, col)).edgesInside).toEqual([]);
+  }
+
+  test.beforeEach(async ({ page, theme, bundle }) => {
+    grid = new SelectionFeaturesPage(page, theme, bundle);
+    await grid.goto();
+  });
+
+  for (const virtualized of [false, true]) {
+    test.describe(`virtualized ${virtualized}`, () => {
+      test('draws the start edge on the fixedColumnsStart line along every row of the block', async () => {
+        const block = { row: 3, col: 1, rowspan: 3, colspan: 1 };
+
+        await grid.initGrid({ fixedColumnsStart: 1, mergeCells: { virtualized, cells: [block] } });
+        await grid.selectCells(block.row, block.col, block.row, block.col);
+
+        await expectFullOutline(block.row, block.col, block);
+      });
+
+      test('draws the top edge on the fixedRowsTop line along every column of the block', async () => {
+        const block = { row: 1, col: 1, rowspan: 1, colspan: 3 };
+
+        await grid.initGrid({ fixedRowsTop: 1, mergeCells: { virtualized, cells: [block] } });
+        await grid.selectCells(block.row, block.col, block.row, block.col);
+
+        await expectFullOutline(block.row, block.col, block);
+        // The master's edge reaches the line too, so the outline alone passes with the top overlay's
+        // edge one column wide: measure that edge.
+        expect(await grid.hasHorizontalEdgeAcrossBlockIn('ht_clone_top', block.row, block.col)).toBe(true);
+      });
+
+      test('draws the bottom edge on the fixedRowsBottom line along every column of the block', async () => {
+        // The block ends on the last scrollable row, so its bottom edge is the freeze line.
+        const block = { row: 10, col: 1, rowspan: 3, colspan: 3 };
+
+        await grid.initGrid({ data: tallData(), fixedRowsBottom: 2, mergeCells: { virtualized, cells: [block] } });
+        await grid.scrollRowToBottom(12);
+        await grid.selectCells(block.row, block.col, block.row, block.col);
+
+        await expectFullOutline(block.row, block.col, block);
+      });
+
+      test('draws the end edge on the fixedColumnsEnd line along every row of the block', async () => {
+        // Scrolled to the end, the block's column is lined up with the end band, so its end edge is
+        // the freeze line.
+        const block = { row: 3, col: 7, rowspan: 3, colspan: 1 };
+
+        await grid.initGrid({ width: 300, fixedColumnsEnd: 2, mergeCells: { virtualized, cells: [block] } });
+        await grid.scrollHolderToInlineEnd();
+        await expect.poll(() => grid.lastFullyVisibleColumn()).toBe(block.col);
+        await grid.selectCells(block.row, block.col, block.row, block.col);
+
+        await expectFullOutline(block.row, block.col, block);
+      });
+    });
+  }
+
+  test('draws the start edge on the fixedColumnsStart line along every row of the block in a right-to-left grid', async () => {
+    const block = { row: 3, col: 1, rowspan: 3, colspan: 1 };
+
+    await grid.initGrid({ layoutDirection: 'rtl', fixedColumnsStart: 1, mergeCells: [block] });
+    await grid.selectCells(block.row, block.col, block.row, block.col);
+
+    await expectFullOutline(block.row, block.col, block);
+  });
+
+  test('draws the start edge on the fixedColumnsStart line along every row of a block that crosses the fixedRowsTop line', async () => {
+    // The start edge is split between the top start corner (the frozen row) and the inline-start clone
+    // (the rows below it), and each part ends where the block ends.
+    const block = { row: 1, col: 1, rowspan: 3, colspan: 2 };
+
+    await grid.initGrid({ fixedRowsTop: 2, fixedColumnsStart: 1, mergeCells: [block] });
+    await grid.selectCells(block.row, block.col, block.row, block.col);
+
+    await expectFullOutline(block.row, block.col, block);
+  });
+
+  test('draws both halves of the top edge on the fixedRowsTop line for a block that starts in a frozen column', async () => {
+    // The block starts in the frozen column and runs into the scrollable ones, so it is not all in
+    // frozen columns: the master keeps the half of the edge below the line, as for an unmerged range.
+    const block = { row: 1, col: 0, rowspan: 1, colspan: 3 };
+
+    await grid.initGrid({ fixedRowsTop: 1, fixedColumnsStart: 1, mergeCells: [block] });
+    await grid.selectCells(block.row, block.col, block.row, block.col);
+
+    await expectFullOutline(block.row, block.col, block);
+    expect(await grid.isSelectionEdgeBelowFrozenRowsLine(1)).toBe(true);
+    expect(await grid.isSelectionEdgeBelowFrozenRowsLine(2)).toBe(true);
+  });
+
+  test('draws the bottom edge on the fixedRowsBottom line for a block that starts in a frozen column', async () => {
+    const block = { row: 10, col: 0, rowspan: 3, colspan: 3 };
+
+    await grid.initGrid({ data: tallData(), fixedRowsBottom: 2, fixedColumnsStart: 1, mergeCells: [block] });
+    await grid.scrollRowToBottom(12, 4);
+    await grid.selectCells(block.row, block.col, block.row, block.col);
+
+    await expectFullOutline(block.row, block.col, block);
+    // The bottom start corner draws the frozen column's part of the edge. The inline-start overlay
+    // hides its copy, as it does for a cell on the block's last row.
+    expect(await grid.horizontalEdgesOnRowBottomIn('ht_clone_inline_start', 12)).toBe(0);
+  });
+
+  test('draws no edge on the fixedRowsBottom line when only the block\'s first row lines up with it', async () => {
+    // The block's first row ends on the freeze line and the rest of the block is scrolled below the
+    // viewport. The freeze line runs through the block here, so the bottom overlay draws no edge.
+    const block = { row: 10, col: 1, rowspan: 3, colspan: 3 };
+
+    await grid.initGrid({ data: tallData(), fixedRowsBottom: 2, mergeCells: [block] });
+    await grid.scrollRowToBottom(10);
+    await grid.selectCells(block.row, block.col, block.row, block.col);
+
+    // The block's start edge proves the selection is drawn before the absence is checked.
+    await expect.poll(() => grid.isSelectionEdgeAtColumnStart(block.row, block.col)).toBe(true);
+    expect(await grid.displayedSelectionEdgesIn('ht_clone_bottom')).toBe(0);
+  });
+});
+
+/**
  * A block anchored in the scrolling columns that reaches into `fixedColumnsEnd` is drawn in the
  * inline-end clone from the clone's first column on. The clone resolves the block to its first
  * rendered column, so it fills and outlines its part like the master does.
