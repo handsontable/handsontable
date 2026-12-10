@@ -1229,7 +1229,13 @@ before and is reprinted. A sentinel that is missing or stands twice throws, and 
 comment lines go above that line, at its indentation, so the element keeps the comments it had; anything else before
 the sentinel keeps the older placement. The second run finds the marker because the parser attaches both comments to
 the element. A property keeps its children's text when it is printed again, so its comment never moves anything and
-takes no carrier.
+takes no carrier, with one exception: recast prints a trailing line comment of a node it prints again in front of the
+node, so a property on a line of its own with a line comment after it (`rowHeights: 28, // eslint-disable-line x`) lost
+that comment to the line above, and the directive no longer covered the code. Such a property (`isTrailedProperty()`:
+a plain `key: value`, not computed, shorthand, a method, or an accessor, whose comments hold a trailing `//` comment
+of the file) takes the statement carrier below: `scanTree()` collects it, `statementText()` accepts it, and
+`swapSite()` swaps its key. Any other property keeps its TODO in the tree. `statement-carriers.test.mjs` pins it (the
+last block).
 
 **A statement takes its comment as text too, through the tree first.** A comment on the `if` statement of a kept call
 that is the whole body of a statement without braces (`if (c) call();`, from `ctx.todo()` in `methods.mjs`) made recast

@@ -147,6 +147,16 @@ How versions are chosen:
   names why the type is renamed. The 17.1 to 18.0 guide has a section on importing
   the theme functions from `handsontable/themes`, which the two theme registry rules link.
 
+- The console report counts the changes of the migration guides that no rule covers, above the summary line, and the
+  `--report` file lists each one in a closing section "Changes with no rule", with the guide link, the kind of change,
+  and the reason. Every `notAutomated` entry has a required `kind` (`behavior`, `compiler`, `default`, `deprecation`,
+  or `not-breaking`), in the manifests and in `--json`.
+- `--json` gives each entry `lineAfter` and `linesAfter`, its lines in the file as the run wrote it. `line` and `lines`
+  stay lines of the file before the run, and the README says so.
+- The 18.1 to 19.0 migration reports an `afterChange` or `beforeChangeRender` listener in a file that names
+  `CellChange` (`19.0.0/cell-change-listener`): an `addHook()` listener annotated with it still compiles, and its row
+  can be `null` in 19.0.
+
 ### Changed
 
 - `19.0.0/col-widths-null` changes `colWidths: null` to `colWidths: 50`, the width 18.1 drew for `null`, in a grid settings
@@ -594,6 +604,9 @@ How versions are chosen:
   `<style lang="less">` block is listed under "Skipped files", and a plain `<style>` block with only such a selector is
   read.
 - The README says that `--report` is the one file the tool writes outside the project, if you point it there.
+- A TODO on a property of its own line no longer moves the line comment after the property to the line above, so an
+  `eslint-disable-line` directive still covers the code.
+- The `--json` entry of a deleted option has `marker: true`, because the run writes its `Deleted <option> here.` comment.
 
 ## [0.1.0] – not published
 

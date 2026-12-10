@@ -856,7 +856,8 @@ the tool reads the version from `package.json`, which the run raised, and answer
 - A TODO on a statement that stands on one line, that the run did not change, and that starts its line
   (`if (ready) plugin.saveManualColumnWidths();`, a `for`, a `while`, a label, a declaration, an `export`) goes on the line
   above, and the statement stays as it was, byte for byte. So does a TODO on an array element or a property of a
-  one-line object. The printer still lays out three kinds of statement when they get a TODO: one that shares its line
+  one-line object, and on a property of its own line that a line comment trails (`rowHeights: 28, // eslint-disable-line`):
+  the comment stays on the line of the property, so a directive for that line still covers it. The printer still lays out three kinds of statement when they get a TODO: one that shares its line
   with other code (`{ call(); }`, `function f() { call(); }`, `a(); call();`), a brace-less `if` with an `else`, or a label,
   that spans lines (`if (a) b();` then `else c();` is printed on four lines), and a statement that a rule changed. Run
   your formatter, or add the braces first.
