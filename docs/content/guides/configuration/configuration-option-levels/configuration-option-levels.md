@@ -289,6 +289,8 @@ Search for an option by name, or filter the list down to a single level.
 | <span data-option="type" data-levels="grid columns cells cell"></span>[`type`](@/api/options.md#type) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="uncheckedTemplate" data-levels="grid columns cells cell"></span>[`uncheckedTemplate`](@/api/options.md#uncheckedtemplate) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="undo" data-levels="grid"></span>[`undo`](@/api/options.md#undo) | Yes | No | No | No | UndoRedo |  |
+| <span data-option="validationMessage" data-levels="grid columns cells cell"></span>[`validationMessage`](@/api/options.md#validationmessage) | Yes | Yes | Yes | Yes | Core |  |
+| <span data-option="validationMessages" data-levels="grid"></span>[`validationMessages`](@/api/options.md#validationmessages) | Yes | No | No | No | Core |  |
 | <span data-option="validator" data-levels="grid columns cells cell"></span>[`validator`](@/api/options.md#validator) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="valueFormatter" data-levels="grid columns cells cell"></span>[`valueFormatter`](@/api/options.md#valueformatter) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="valueGetter" data-levels="grid columns cells cell"></span>[`valueGetter`](@/api/options.md#valuegetter) | Yes | Yes | Yes | Yes | Core |  |
