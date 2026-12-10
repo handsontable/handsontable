@@ -119,6 +119,25 @@ export class ValidationMessagesPage {
   }
 
   /**
+   * Resolves a CSS color value in the popup's container, where the theme class applies, and returns its
+   * computed `rgb()` form.
+   */
+  async resolvePopupColor(value: string): Promise<string> {
+    return this.popup().evaluate((popup, color) => {
+      const probe = popup.ownerDocument.createElement('span');
+
+      probe.style.color = color;
+      popup.parentElement!.appendChild(probe);
+
+      const resolved = getComputedStyle(probe).color;
+
+      probe.remove();
+
+      return resolved;
+    }, value);
+  }
+
+  /**
    * The popup's message.
    */
   popupMessage(): Locator {

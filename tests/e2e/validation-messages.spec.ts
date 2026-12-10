@@ -70,6 +70,17 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       await expect(grid.popupMessage()).toHaveText('Use three letters');
     });
 
+    test('draws the title, the accent, the message, and the surface in the formula error popup colors', async({ page }) => {
+      await grid.cell(0, COLUMN.code).hover();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+      await expect(grid.popup()).toBeVisible();
+
+      await expect(grid.popupTitle()).toHaveCSS('color', 'rgb(250, 77, 86)');
+      await expect(grid.popup()).toHaveCSS('border-inline-start-color', 'rgb(250, 77, 86)');
+      await expect(grid.popupMessage()).toHaveCSS('color', await grid.resolvePopupColor('var(--ht-foreground-secondary-color)'));
+      await expect(grid.popup()).toHaveCSS('background-color', await grid.resolvePopupColor('var(--ht-cell-editor-background-color)'));
+    });
+
     test('opens nothing over a valid cell', async({ page }) => {
       await grid.cell(0, COLUMN.qty).hover();
       await page.clock.runFor(HOVER_DELAY_MS + 10);

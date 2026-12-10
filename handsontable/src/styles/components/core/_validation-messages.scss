@@ -1,8 +1,10 @@
 /*
  * The popup that shows why a cell's value is invalid (`validationMessages`). It renders in the
  * grid's portal, which carries the theme class but no `handsontable` class, so the rules stand
- * on their own class. The look follows the formula error popup: a title over the message, on the
- * menu surface. It uses existing tokens only.
+ * on their own class. The colors are the Formula Builder error popup's (hyperformula-ui
+ * `src/styles/error.scss`, as `_formula-builder.scss` maps its tokens): the title and the accent
+ * in hyperformula-ui's `--hfe-color-error`, which no theme token holds, the message in the
+ * secondary text color, and the cell editor's background. Nothing here adds a color value.
  */
 @use "../../utils/mixins";
 
@@ -18,9 +20,9 @@
     overflow: auto;
     padding: var(--ht-menu-vertical-padding, 4px) var(--ht-menu-horizontal-padding, 8px);
     border: var(--ht-menu-border-width, 1px) solid var(--ht-menu-border-color, #e7e7e9);
-    border-inline-start: 3px solid var(--ht-notification-error-accent, #fa4d32);
+    border-inline-start: 3px solid var(--hfe-color-error, #fa4d56);
     border-radius: var(--ht-menu-border-radius, 4px);
-    background-color: var(--ht-background-color, #fff);
+    background-color: var(--ht-cell-editor-background-color, #fff);
     color: var(--ht-foreground-color, #222);
     box-shadow: var(--ht-menu-shadow-x, 0) var(--ht-menu-shadow-y, 8px)
       var(--ht-menu-shadow-blur, 16px)
@@ -42,7 +44,7 @@
 
   .htValidationMessage__title {
     font-weight: 600;
-    color: var(--ht-foreground-color, #222);
+    color: var(--hfe-color-error, #fa4d56);
   }
 
   .htValidationMessageText {
@@ -54,7 +56,7 @@
   }
 
   .htValidationMessage__message {
-    color: var(--ht-foreground-color, #222);
+    color: var(--ht-foreground-secondary-color, #4e4f52);
     font-size: var(--ht-font-size-small, 12px);
     line-height: var(--ht-line-height-small, 18px);
   }
