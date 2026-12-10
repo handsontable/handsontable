@@ -228,6 +228,20 @@ export class SideLayoutSlotsPage {
   }
 
   /**
+   * Waits until the grid's width follows its table and the grid has drawn the table's last column.
+   * The draw that turns `ht-grid-width-follows-content` on widens the root after the engine
+   * measured its columns, so the grid draws once more, a task later
+   * (`TableView#updateGridWidthFollowsContent`). Between the two draws the master still holds only
+   * the columns the window shows, so the table ends short of the root and of an end panel docked
+   * after it. Only the second draw renders the last column, so the column is the probe: the class
+   * alone resolves on the first draw.
+   */
+  async waitForWidthToFollowContent(lastColumn: number): Promise<void> {
+    await expect.poll(async () => (await this.geometry()).wrapperClasses).toContain('ht-grid-width-follows-content');
+    await expect(this.cell(1, lastColumn)).toBeVisible();
+  }
+
+  /**
    * Scrolls the window to the inline end of the page and waits until the grid's last column is
    * rendered. Under an RTL document the inline end is a negative `scrollX`.
    */
