@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed popups around the grid (the comment editor, the editor lists, and the context and column menus) not following a scroll of an element inside the shadow root that holds the grid. A context menu opened at a point now also closes when such a grid scrolls its own rows, as it does in light DOM.",
+  "type": "fixed",
+  "issueOrPR": 14621,
+  "breaking": false,
+  "framework": "none"
+}
