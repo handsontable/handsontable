@@ -106,6 +106,18 @@ describe('CSS Variables utilities', () => {
       expect(result).toContain('--ht-tokens-padding: var(--ht-sizing-base);');
     });
 
+    it('should convert camelCase segments of a variable reference to kebab-case', () => {
+      const input = {
+        cellColor: 'tokens.mainForeground',
+        cellBackground: 'colors.primaryDark.500',
+      };
+
+      const result = flattenCssVariables(input, 'tokens');
+
+      expect(result).toContain('--ht-tokens-cell-color: var(--ht-main-foreground);');
+      expect(result).toContain('--ht-tokens-cell-background: var(--ht-colors-primary-dark-500);');
+    });
+
     it('should handle density. prefix references', () => {
       const input = {
         cellPadding: 'density.default.padding',
