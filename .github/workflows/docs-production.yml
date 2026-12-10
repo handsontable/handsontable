@@ -222,6 +222,8 @@ jobs:
       # let an older branch's scripts publish.
       - name: Verify this ref is the latest docs branch
         if: ${{ !inputs.dry-run }}
+        # Runs before the checkout, when the workflow's default ./docs/ does not exist yet.
+        working-directory: .
         env:
           LATEST_BRANCH: ${{ needs.resolve.outputs.latest }}
         run: |

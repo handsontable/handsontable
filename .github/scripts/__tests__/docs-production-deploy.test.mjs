@@ -166,6 +166,28 @@ test('deploy fails closed before it assembles anything', () => {
   assert.match(guard, /exit 1/);
 });
 
+test('every step that runs before a checkout leaves the workflow default directory', () => {
+  // The workflow runs `run` steps in ./docs/ by default, which does not exist before
+  // actions/checkout: such a step fails with "No such file or directory" on every run.
+  for (const id of jobIds(workflow)) {
+    const body = jobBody(id);
+    const jobOverride = /^ {4}defaults:\n {6}run:\n {8}working-directory: \.$/m.test(body);
+
+    for (const step of steps(body)) {
+      if (/uses: actions\/checkout@/.test(step)) {
+        break;
+      }
+
+      if (/^ {8}run: /m.test(step) || /^- run: /.test(step)) {
+        assert.ok(
+          jobOverride || /^ {8}working-directory: /m.test(step),
+          `${id}: a run step before the checkout needs its own working-directory:\n${step}`,
+        );
+      }
+    }
+  }
+});
+
 test('deploy also stops when the assembly resolves another latest version than the branch', () => {
   const check = stepNamed('deploy', 'Verify the assembled latest version matches this branch');
   const names = steps(jobBody('deploy')).map(step => /name: (.*)$/m.exec(step)?.[1] ?? '');
