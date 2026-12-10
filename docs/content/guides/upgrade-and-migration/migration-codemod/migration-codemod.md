@@ -192,12 +192,12 @@ For the 18.0 to 18.1 migration, the codemod reports:
 - Loading markup.
 - Pikaday styles that are left in a theme, a stylesheet, or an HTML page.
 
-For the 18.1 to 19.0 migration, the codemod reports 36 rules. They fall into these groups:
+For the 18.1 to 19.0 migration, the codemod reports 37 rules. They fall into these groups:
 
 - The license key. 19.0 rejects the `non-commercial-and-evaluation` key. The codemod reports it and never inserts or changes a key.
 - Sizes. This covers CSS keywords in `width` and `height`, `height: 'auto'`, a `colWidths: null` that the codemod does not change, exact `rowHeights`, arrays or functions that size columns and rows by physical index, and the `useHeaders` key of `autoRowSize`.
 - Editors, the clipboard, and shortcuts. This covers `editor: false`, the `setValue()` method of a custom editor, the result of `getCopyableData()` and `getCopyableSourceData()`, and shortcuts that your code removes by their keys.
-- Settings and hooks. This covers a hook set to `null`, a `beforeInit` callback, `updateSettings()` calls that pass `data`, `pagination`, `columns`, or another key that 19.0 reads on a grid with a `dataProvider`, or that pass a `dataSchema`, a `dataSchema` with no `columns`, a `rowId` with a dot in it, and `undo: false`.
+- Settings and hooks. This covers a hook set to `null`, an `afterChange` or `beforeChangeRender` listener whose parameters are typed `CellChange`, a `beforeInit` callback, `updateSettings()` calls that pass `data`, `pagination`, `columns`, or another key that 19.0 reads on a grid with a `dataProvider`, or that pass a `dataSchema`, a `dataSchema` with no `columns`, a `rowId` with a dot in it, and `undo: false`.
 - Deprecated and removed APIs. This covers `spliceCol()` and `spliceRow()`, the methods of the merged cells collection, the `sr-SP` language code, the `iconsMap()` helper, icon pseudo-element selectors, `colToProp()` and `propToCol()` results that can be `null`, and `Handsontable.helper.sanitize()` calls.
 - Other behavior changes. This covers a `Loading` plugin without the `Dialog` plugin that the codemod does not fix, the frozen column drag and unfreeze hooks, a `checked` menu item property, the color of custom borders, and the `handsontable` and `getValue` props of the Vue 3 wrapper.
 - Browser targets. The codemod compares the Browserslist configuration of your project with the minimum versions of 19.0: Chrome 130, Edge 130, Firefox 132, Safari 18.2, and iOS Safari 18.2. It reads the `browserslist` key of `package.json` and the `.browserslistrc` and `browserslist` files, from the package up to the directory you run it in, the way Browserslist finds them. A query below the minimum is a spot to review, not a manual step, only when a later `not` query in the same environment takes out every version below the minimum, such as `not chrome < 130`. After any other `not`, the query stays a manual step.
