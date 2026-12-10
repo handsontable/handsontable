@@ -80,11 +80,12 @@ async function stubCookiebot(page: Page, hasResponse: boolean): Promise<void> {
  *
  * @param page The page.
  * @param baseURL The docs base URL.
+ * @param path The page's path under the docs base URL.
  */
-async function openPage(page: Page, baseURL: string | undefined): Promise<void> {
+async function openPage(page: Page, baseURL: string | undefined, path = PAGE): Promise<void> {
   const answered = page.waitForResponse(COMMON_JSON);
 
-  await page.goto(`${baseURL}${PAGE}`);
+  await page.goto(`${baseURL}${path}`);
   await answered;
 }
 
@@ -118,14 +119,28 @@ async function readStored(page: Page): Promise<Record<string, number> | null> {
  * @param page The page.
  * @param pairs The expected `current->latest` pairs.
  * @param since The time in ms before which no pair may have been closed.
+ * @param fresh The pairs that must carry a new time. The others keep the time they were seeded with.
  */
-async function expectStoredPairs(page: Page, pairs: string[], since: number): Promise<void> {
-  await expect.poll(async() => Object.keys(await readStored(page) ?? {}).sort()).toEqual([...pairs].sort());
+async function expectStoredPairs(page: Page, pairs: string[], since: number, fresh: string[] = pairs): Promise<void> {
+  // A seeded key already exists before the close writes, so the poll waits for the written time
+  // itself, not only for the key.
+  await expect.poll(async() => {
+    let stored: Record<string, number>;
+
+    try {
+      stored = await readStored(page) ?? {};
+    } catch {
+      // A seeded value that is not JSON is still in place: the close has not written yet.
+      return false;
+    }
+
+    return Object.keys(stored).sort().join('|') === [...pairs].sort().join('|')
+      && fresh.every(pair => typeof stored[pair] === 'number' && stored[pair] >= since);
+  }).toBe(true);
 
   const stored = await readStored(page) as Record<string, number>;
 
-  for (const pair of pairs) {
-    expect(stored[pair]).toBeGreaterThanOrEqual(since);
+  for (const pair of fresh) {
     expect(stored[pair]).toBeLessThanOrEqual(Date.now());
   }
 }
@@ -152,18 +167,21 @@ async function currentMinor(page: Page): Promise<string> {
  *
  * @param page The page.
  * @param current This build's minor.
+ * @param prefix The framework prefix the links must use.
  */
-async function expectBanner(page: Page, current: string): Promise<void> {
+async function expectBanner(page: Page, current: string, prefix = 'javascript-data-grid'): Promise<void> {
   const note = page.getByRole('note').and(page.locator(BANNER));
 
   await expect(note).toBeVisible();
   await expect(note).toContainText(`This page documents Handsontable ${current}. The latest version is ${LATEST}.`);
   await expect(note.getByRole('link', { name: `Switch to ${LATEST}` }))
-    .toHaveAttribute('href', 'https://handsontable.com/docs/javascript-data-grid/');
+    .toHaveAttribute('href', `https://handsontable.com/docs/${prefix}/`);
 
   const compareLink = note.getByRole('link', { name: `See what changed between ${current} and ${LATEST}` });
   const compareHref = new URL(await compareLink.getAttribute('href') as string);
 
+  expect(compareHref.origin + compareHref.pathname)
+    .toBe(`https://handsontable.com/docs/${prefix}/changes-between-versions/`);
   expect(compareHref.searchParams.get('from')).toBe(current);
   expect(compareHref.searchParams.get('to')).toBe(LATEST);
 }
@@ -245,10 +263,11 @@ test.describe('Newer-version popup', () => {
    *
    * @param page The page.
    * @param baseURL The docs base URL.
+   * @param path The page's path under the docs base URL.
    * @returns This build's minor.
    */
-  async function openDialog(page: Page, baseURL: string | undefined): Promise<string> {
-    await openPage(page, baseURL);
+  async function openDialog(page: Page, baseURL: string | undefined, path = PAGE): Promise<string> {
+    await openPage(page, baseURL, path);
     await expect(page.getByRole('dialog', { name: DIALOG_NAME })).toBeVisible();
 
     return currentMinor(page);
@@ -369,6 +388,103 @@ test.describe('Newer-version popup', () => {
     });
   }
 
+  test('keeps the page from scrolling behind it, and lets it scroll again once closed', async({ page, baseURL }) => {
+    await openDialog(page, baseURL);
+
+    const html = page.locator('html');
+
+    await expect(html).toHaveClass(/hot-nv-scroll-lock/);
+
+    // A wheel over the backdrop is outside the dialog's box, where showModal() alone scrolls the page.
+    await page.mouse.move(2, 2);
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: DIALOG_NAME })).toBeHidden();
+    await expect(html).not.toHaveClass(/hot-nv-scroll-lock/);
+
+    await page.mouse.wheel(0, 600);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+
+  test('draws its backdrop with the docs overlay color in both themes', async({ page, baseURL }) => {
+    await openDialog(page, baseURL);
+
+    // Starlight sets the overlay variable on `::backdrop` itself, so the docs value has to be set there too.
+    const backdropColor = () => page.evaluate(() => {
+      const dialog = document.querySelector('dialog[open]') as HTMLElement;
+      const probe = document.createElement('div');
+
+      probe.style.background = getComputedStyle(dialog, '::backdrop').backgroundColor;
+      document.body.append(probe);
+
+      const resolved = getComputedStyle(probe).backgroundColor;
+
+      probe.remove();
+
+      return resolved;
+    });
+    const expected = (token: string) => page.evaluate((value) => {
+      const probe = document.createElement('div');
+
+      probe.style.background = value;
+      document.body.append(probe);
+
+      const resolved = getComputedStyle(probe).backgroundColor;
+
+      probe.remove();
+
+      return resolved;
+    }, token);
+
+    for (const [theme, token] of [['dark', 'oklch(24% 0 0 / 0.7)'], ['light', 'oklch(84% 0 0 / 0.7)']]) {
+      await page.evaluate(value => document.documentElement.setAttribute('data-theme', value), theme);
+      expect(await backdropColor()).toBe(await expected(token));
+    }
+  });
+
+  test('keeps the same visual order and Tab order of its actions on a narrow screen', async({ page, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+
+    const current = await openDialog(page, baseURL);
+    const dialog = page.getByRole('dialog', { name: DIALOG_NAME });
+    const compareLink = dialog.getByRole('link', { name: `See what changed between ${current} and ${LATEST}` });
+    const switchLink = dialog.getByRole('link', { name: `Switch to ${LATEST}` });
+    const stay = dialog.getByRole('button', { name: `Stay on version ${current}`, exact: true });
+
+    const [compareBox, switchBox, stayBox] = await Promise.all([compareLink, switchLink, stay].map(el => el.boundingBox()));
+
+    // The actions are in one column, and each is drawn below the one before it in the DOM.
+    expect(compareBox!.y).toBeLessThan(switchBox!.y);
+    expect(switchBox!.y).toBeLessThan(stayBox!.y);
+
+    await expect(switchLink).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(stay).toBeFocused();
+  });
+
+  for (const prefix of ['react-data-grid', 'angular-data-grid', 'vue-data-grid']) {
+    test(`links to the ${prefix} docs from the banner and the popup`, async({ page, baseURL }) => {
+      const current = await openDialog(page, baseURL, `/${prefix}/`);
+      const dialog = page.getByRole('dialog', { name: DIALOG_NAME });
+
+      await expectBanner(page, current, prefix);
+      await expect(dialog.getByRole('link', { name: `Switch to ${LATEST}` }))
+        .toHaveAttribute('href', `https://handsontable.com/docs/${prefix}/`);
+
+      const compareHref = new URL(await dialog
+        .getByRole('link', { name: `See what changed between ${current} and ${LATEST}` })
+        .getAttribute('href') as string);
+
+      expect(compareHref.origin + compareHref.pathname)
+        .toBe(`https://handsontable.com/docs/${prefix}/changes-between-versions/`);
+      expect(compareHref.searchParams.get('from')).toBe(current);
+      expect(compareHref.searchParams.get('to')).toBe(LATEST);
+    });
+  }
+
   test('a dismissal of another version pair does not suppress it, and expired or replaced ones are dropped', async({ page, baseURL }) => {
     const now = Date.now();
 
@@ -381,14 +497,16 @@ test.describe('Newer-version popup', () => {
       '2.0->99.0': now - 8 * DAY_MS,
     });
 
+    // Seeds the top frame only: the script also runs in the page's same-origin iframes, and one that
+    // loads after the popup closed would overwrite the stored close with the seed.
     await page.addInitScript(([key, value]) => {
-      window.localStorage.setItem(key, value);
+      if (window === window.top) window.localStorage.setItem(key, value);
     }, [DISMISS_KEY, seeded]);
 
     const current = await openDialog(page, baseURL);
 
     await page.keyboard.press('Escape');
-    await expectStoredPairs(page, ['1.0->99.0', `${current}->${LATEST}`], now - DAY_MS);
+    await expectStoredPairs(page, ['1.0->99.0', `${current}->${LATEST}`], now, [`${current}->${LATEST}`]);
 
     // The earlier pair keeps its own time, and this one is new.
     const stored = await readStored(page) as Record<string, number>;

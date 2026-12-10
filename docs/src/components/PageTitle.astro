@@ -301,6 +301,9 @@ const bannerCompareLabel = latestVersion
     compareLink.setAttribute('aria-label', `See what changed between ${current} and ${latest}`);
   }
 
+  // Set on <html> while the popup is open, so the page behind it cannot scroll.
+  const SCROLL_LOCK_CLASS = 'hot-nv-scroll-lock';
+
   function openNewerVersionDialog(
     template: HTMLTemplateElement,
     current: string,
@@ -341,11 +344,13 @@ const bannerCompareLabel = latestVersion
       pressBeganOnBackdrop = false;
     });
     dialog.addEventListener('close', () => {
+      document.documentElement.classList.remove(SCROLL_LOCK_CLASS);
       writeDismissed(pair, latest);
       dialog.remove();
     }, { once: true });
 
     document.body.append(dialog);
+    document.documentElement.classList.add(SCROLL_LOCK_CLASS);
     dialog.showModal();
     // Start on the main action rather than the X, which comes first in the DOM.
     (dialog.querySelector('[data-banner-switch]') as HTMLAnchorElement).focus();
@@ -737,15 +742,20 @@ const bannerCompareLabel = latestVersion
     color: var(--sl-color-white);
   }
 
-  /* Narrow screens: one column, the main action first. */
+  /* Narrow screens: one column. The order stays the DOM order, because a
+     reordered layout would make Tab skip over a control drawn between two
+     others (WCAG 2.4.3). */
   @media (max-width: 30rem) {
     .hot-nv__footer .hot-nv__grid {
       grid-template-columns: 1fr;
     }
+  }
 
-    .hot-nv__button--primary {
-      order: -1;
-    }
+  /* showModal() does not stop the page from scrolling behind the backdrop.
+     The gutter keeps the layout from shifting when the scrollbar goes away. */
+  :global(html.hot-nv-scroll-lock) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
   }
 
   .hot-newer-version-banner a:focus-visible,

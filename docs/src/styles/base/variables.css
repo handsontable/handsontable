@@ -55,7 +55,6 @@
   --sl-color-bg-inline-code: var(--sl-color-gray-7);
 
   /* Rapide UI variables — neutralize hue-base tint */
-  --sl-color-backdrop-overlay: oklch(24% 0 0 / 0.7);
   --sl-rapide-ui-header-bg-color: oklch(11% 0 0 / 0.8);
   --sl-rapide-ui-border-color: oklch(28% 0 0);
   --sl-rapide-ec-marker-bg-color: oklch(27% 0 0);
@@ -90,7 +89,6 @@
   --sl-color-black: oklch(98% 0 0);
 
   /* Rapide UI variables — neutralize hue-base tint */
-  --sl-color-backdrop-overlay: oklch(84% 0 0 / 0.7);
   --sl-rapide-ui-header-bg-color: oklch(98% 0 0 / 0.7);
   --sl-rapide-ui-border-color: oklch(88% 0 0);
   --sl-rapide-ec-marker-bg-color: oklch(93% 0 0);
@@ -109,8 +107,31 @@
   --sl-color-focus-ring: var(--sl-color-accent);
 }
 
+/* The dim behind a modal dialog. Starlight sets this variable on `::backdrop`
+ * itself (a backdrop does not read the page's `:root` value), so the override
+ * needs the same selectors Starlight uses for each theme. */
+:root,
+::backdrop {
+  --sl-color-backdrop-overlay: oklch(24% 0 0 / 0.7);
+}
+
+:root[data-theme='light'],
+[data-theme='light'] ::backdrop {
+  --sl-color-backdrop-overlay: oklch(84% 0 0 / 0.7);
+}
+
 /* Hex fallbacks when oklch is unsupported (Safari / iOS before 15.4). */
 @supports not (color: oklch(0% 0 0)) {
+  :root,
+  ::backdrop {
+    --sl-color-backdrop-overlay: rgba(28, 28, 28, 0.7);
+  }
+
+  :root[data-theme='light'],
+  [data-theme='light'] ::backdrop {
+    --sl-color-backdrop-overlay: rgba(214, 214, 214, 0.7);
+  }
+
   :root {
     --sl-color-white: #e6e6e6;
     --sl-color-gray-1: #cccccc;
@@ -124,7 +145,6 @@
     --sl-color-gray-9: #242424;
     --sl-color-black: #1c1c1c;
     --sl-color-hover-bg: #3b3b3b;
-    --sl-color-backdrop-overlay: rgba(28, 28, 28, 0.7);
     --sl-rapide-ui-header-bg-color: rgba(28, 28, 28, 0.8);
     --sl-rapide-ui-border-color: #474747;
     --sl-rapide-ec-marker-bg-color: #454545;
@@ -144,7 +164,6 @@
     --sl-color-gray-7: #f5f5f5;
     --sl-color-black: #fafafa;
     --sl-color-hover-bg: #f5f5f5;
-    --sl-color-backdrop-overlay: rgba(214, 214, 214, 0.7);
     --sl-rapide-ui-header-bg-color: rgba(250, 250, 250, 0.7);
     --sl-rapide-ui-border-color: #e0e0e0;
     --sl-rapide-ec-marker-bg-color: #ededed;
