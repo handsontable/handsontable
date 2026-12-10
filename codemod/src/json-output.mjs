@@ -128,6 +128,8 @@ function notAutomatedOf(item) {
     version: item.version,
     guide: item.guide ?? null,
     title: item.title ?? null,
+    heading: item.heading ?? null,
+    partial: item.partial === true,
     guideUrl: item.guideUrl ?? null,
     kind: item.kind,
     reason: item.reason,

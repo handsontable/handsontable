@@ -428,6 +428,32 @@ describe('the changes with no rule', () => {
       for (const item of listed) {
         assert.ok(text.includes(`\n  Guide: ${item.guideUrl}\n`), item.guide);
       }
+
+      // A section is named by its heading, not by the words of its anchor.
+      assert.ok(text.includes('- [ ] Cmd/Ctrl + click on a selected cell moves the highlight (behavior change): '),
+        text);
+      assert.ok(listed.some(item => item.partial === true && item.heading !== null));
+    });
+  });
+
+  it('names a section by its heading when the entry has one', () => {
+    const items = [{ ...ITEMS[1], heading: 'The filters option is type-checked' }];
+    const text = renderMarkdown(new Report(), { notAutomated: items });
+
+    assert.ok(text.includes('- [ ] The filters option is type-checked (the TypeScript compiler reports it): '), text);
+  });
+
+  it('leaves them out of the console and the report file of a run with --only, and --json still lists them', async() => {
+    await inPlainProject({ 'package.json': '{ "dependencies": { "handsontable": "^18.1.0" } }\n' }, async(dir) => {
+      const only = ['--only', '19.0.0/dependencies'];
+      const run = await migrate(dir, ['--from', '18.1', '--dry-run', ...only, '--report', 'r.md']);
+      const text = await readFile(join(dir, 'r.md'), 'utf8');
+      const { stdout } = await migrate(dir, ['--from', '18.1', '--dry-run', ...only, '--json']);
+
+      assert.equal(run.status, 0, run.stderr);
+      assert.doesNotMatch(run.stdout, /Changes with no rule/);
+      assert.doesNotMatch(text, /Changes with no rule/);
+      assert.ok(JSON.parse(stdout).notAutomated.length > 0);
     });
   });
 });

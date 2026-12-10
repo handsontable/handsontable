@@ -2,6 +2,8 @@
   "exact": true,
   "entries": [
     { "ruleId": "19.0.0/cell-change-listener", "severity": "review", "line": 6 },
-    { "ruleId": "19.0.0/cell-change-listener", "severity": "review", "line": 10 }
+    { "ruleId": "19.0.0/cell-change-listener", "severity": "review", "line": 10 },
+    { "ruleId": "19.0.0/cell-change-listener", "severity": "review", "line": 18 },
+    { "ruleId": "19.0.0/cell-change-listener", "severity": "review", "line": 21 }
   ]
 }

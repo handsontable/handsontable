@@ -58,8 +58,14 @@ describe('createLineMap()', () => {
 
   it('maps a deleted line to the line that stands in its place, and keeps the order of a block', () => {
     assert.deepEqual(mapped('a\nremoved();\nb\n', 'a\nb\n'), [1, 2, 2]);
-    // Two lines for two lines pair in order, whatever their words.
-    assert.deepEqual(mapped('a\nfoo(1);\nbar(2);\nz\n', 'a\nbar(2, 3);\nfoo(1, 3);\nz\n'), [1, 2, 3, 4]);
+    // Two lines that swapped keep the order of the block: one pairs by its words, the other stays in the block.
+    assert.deepEqual(mapped('a\nfoo(1);\nbar(2);\nz\n', 'a\nbar(2, 3);\nfoo(1, 3);\nz\n'), [1, 3, 3, 4]);
+    // Lines for as many lines pair by words, not by place.
+    assert.deepEqual(mapped('a\nx.save();\ny.save();\nconst g = make({ k: 1, data: [] });\nz\n',
+      'a\nconst g = make({\n  data: [],\n});\nz\n'), [1, 2, 2, 2, 5]);
+    // A deleted line that shares a word with the next one does not push it a line down.
+    assert.deepEqual(mapped('a\nrows.save();\nconst r = make(rows, { k: 1, data: [] });\nz\n',
+      'a\nconst r = make(rows, {\n  data: [],\n});\nz\n'), [1, 2, 2, 5]);
   });
 
   it('never maps a line onto a blank line, a comment line, or a TODO of the tool, and maps a deletion past them', () => {
@@ -73,7 +79,11 @@ describe('createLineMap()', () => {
     const after = 'o = {\n\n  // eslint-disable-line no-restricted-syntax\n  // TODO(handsontable-codemod a/b): x\n'
       + '  dateFormat: \'DD\'\n};\n';
 
-    assert.deepEqual(mapped(before, after), [1, 5, 5, 6]);
+    // The deleted last property maps to the line after it.
+    assert.deepEqual(mapped(before, after), [1, 5, 6, 6]);
+    // A line of a stylesheet that starts with `*` is code, not the inside of a block comment.
+    assert.deepEqual(mapped('a {}\n* { x: var(--old); }\n.b {}\n', '/* TODO(handsontable-codemod a/b): x */\na {}\n'
+      + '* { x: var(--new); }\n.b {}\n'), [2, 3, 4]);
   });
 
   it('gives two equal lines that the run rewrote two lines, not one', () => {
@@ -90,12 +100,17 @@ describe('createLineMap()', () => {
     assert.deepEqual([1, 2, 3].map(map), [2, 3, 4]);
   });
 
-  it('answers null for every line when the two texts differ too much to diff', () => {
+  it('gives no map when the two texts differ too much to diff', () => {
     const before = Array.from({ length: 3000 }, (_, i) => `x${i}();`).join('\n');
-    const map = createLineMap(before, before.replace(/x/g, 'y'));
 
-    assert.equal(map(1), null);
-    assert.equal(map(3000), null);
+    assert.equal(createLineMap(before, before.replace(/x/g, 'y')), null);
+  });
+
+  it('counts U+2028 and U+2029 as line breaks, as the parser does', () => {
+    const [line, paragraph] = [String.fromCharCode(0x2028), String.fromCharCode(0x2029)];
+    const map = createLineMap(`// a${line}b\nc();\n`, `// a${paragraph}b\nd();\n`);
+
+    assert.deepEqual([1, 2, 3].map(map), [1, 2, 3]);
   });
 
   it('reads CRLF text as lines, and answers null for a line that is not a positive integer', () => {

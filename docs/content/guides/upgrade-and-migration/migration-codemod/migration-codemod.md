@@ -115,6 +115,8 @@ The console report groups the entries by rule and lists each location as `file:l
 - **Read once.** Notes that hold for every file appear one time, with the files they apply to. A note says what a rewrite changed. It is counted apart from the spots to review and never causes exit code `3`.
 - **Skipped files.** Files and blocks the codemod did not analyze, such as Less, Stylus, Sass, PostCSS, Svelte, Astro, and MDX files, and files with a very long line. Check them by hand.
 
+Above the last line, the console counts the changes of the migration guides that no rule covers, per version. The file from `--report` lists each of them in its last section, "Changes with no rule", with the heading and link of its guide section, the kind of change, and the reason the codemod has no rule for it. A run with `--only` leaves them out.
+
 The file from `--report` is a Markdown checklist with one checkbox per entry. The spots to review are in their own section, "To review".
 
 Where a rule cannot rewrite your code, its group can show a short example: the code before the change and the code after it. The console and the report file print the example once per rule, next to the guide link. In the `--json` document, every entry of the rule carries it as `example`. It shows the shape to aim for, so adapt it to your code.
@@ -204,7 +206,7 @@ The codemod reports the `sr-SP` language code and never rewrites it. The registr
 
 Most of these reports are manual steps, for example a CSS keyword in `width` or a `Loading` plugin without `Dialog` in a place the codemod cannot edit. The others are spots to review, for example a `colWidths: null` that can come from a variable, or the result of `getCopyableData()`.
 
-The guide lists 29 more changes that no pattern in your code shows, so the codemod has no rule for them. `migrate --list` prints how many there are. The `--json` document lists each one with the reason it has no rule and a link to its guide section. Read the guide for these changes.
+The guide lists 29 more changes that no pattern in your code shows, so the codemod has no rule for them. `migrate --list` and the console report print how many there are. The `--report` file and the `--json` document list each one with the reason it has no rule and a link to its guide section. Read the guide for these changes.
 
 To list every rule that applies to your migration, run `migrate --list` with the same `--from` and `--to`. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) explains how the rules work.
 

@@ -242,7 +242,15 @@ function withLinesAfter(entries, file, before, after) {
       return entry;
     }
 
-    lineAfter ??= createLineMap(before, after);
+    if (lineAfter === null) {
+      lineAfter = createLineMap(before, after) ?? (() => null);
+      lineAfter.unknown = lineAfter(1) === null;
+    }
+
+    // Two texts too far apart to compare give no line after the run: `null` and an empty list.
+    if (lineAfter.unknown) {
+      return { ...entry, lineAfter: null, linesAfter: [] };
+    }
 
     return {
       ...entry,

@@ -454,6 +454,9 @@ export async function main(argv, {
     }
 
     const summary = { filesChanged: result.changedFiles.length, dryRun };
+    // A run of chosen rules says nothing of the changes with no rule: they belong to no rule it chose. `--json` still
+    // lists them, as it lists the plan.
+    const noRule = (values.only ?? []).length > 0 ? [] : result.notAutomated;
     // Why the `--report` file is missing, for the `error` of the document.
     let reportError = null;
 
@@ -461,7 +464,7 @@ export async function main(argv, {
       stdout(renderConsole(result.report, {
         ...summary,
         reportFile: values.report,
-        notAutomated: result.notAutomated,
+        notAutomated: noRule,
       }));
     }
 
@@ -474,7 +477,7 @@ export async function main(argv, {
           from: result.from,
           to: result.to,
           date,
-          notAutomated: result.notAutomated,
+          notAutomated: noRule,
         }));
         (json ? stderr : stdout)(`Report written to ${values.report}.\n`);
       } catch (error) {

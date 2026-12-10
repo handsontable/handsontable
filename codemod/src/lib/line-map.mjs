@@ -6,13 +6,13 @@ import { diffLines } from 'diff';
 const TOOL_COMMENT = /TODO\(handsontable-codemod /;
 
 /**
- * A line that holds only a comment, or the inside of a block comment. A line of code never maps onto one.
+ * A word of code: a name, a number, or a keyword.
  */
-const COMMENT_ONLY = /^\s*(?:\/\/|\/\*|\*)/;
+const WORD = /[\p{L}\p{N}_$]+/gu;
 
 /**
  * The most lines the diff of one file may add and remove together before it gives up. A run that rewrites most of a
- * large file would otherwise cost the square of its size; the lines after the run are then unknown (`null`).
+ * large file would otherwise cost the square of its size; the lines after the run are then unknown.
  */
 const MAX_EDIT_LENGTH = 4000;
 
@@ -23,15 +23,62 @@ const MAX_EDIT_LENGTH = 4000;
 const MAX_PAIRS = 250000;
 
 /**
- * The words of the code of a line: names, numbers, and keywords, without the text of a comment on it.
+ * The code of each line of a text, without its `//` and `/* *\/` comments (a block comment is followed across lines).
+ * A `//` inside a string cuts the rest of the line too, which only drops words: a line keeps the code before it.
  *
- * @param {string} line A line of text.
+ * @param {string[]} lines The lines.
+ * @returns {string[]} The code of each line.
+ */
+function codeOfLines(lines) {
+  let inBlock = false;
+
+  return lines.map((line) => {
+    let code = '';
+    let at = 0;
+
+    while (at < line.length) {
+      if (inBlock) {
+        const end = line.indexOf('*/', at);
+
+        if (end === -1) {
+          break;
+        }
+
+        inBlock = false;
+        at = end + 2;
+        continue;
+      }
+
+      const block = line.indexOf('/*', at);
+      const rest = line.indexOf('//', at);
+
+      if (rest !== -1 && (block === -1 || rest < block)) {
+        code += line.slice(at, rest);
+        break;
+      }
+
+      if (block === -1) {
+        code += line.slice(at);
+        break;
+      }
+
+      code += `${line.slice(at, block)} `;
+      inBlock = true;
+      at = block + 2;
+    }
+
+    return code;
+  });
+}
+
+/**
+ * The words of the code of a line.
+ *
+ * @param {string} code The code of a line, without comments.
  * @returns {Set<string>} The words.
  */
-function wordsOf(line) {
-  const code = line.replace(/\/\*.*?\*\//g, ' ').replace(/\/\/.*$/, '');
-
-  return new Set(code.match(/[\p{L}\p{N}_$]+/gu) ?? []);
+function wordsOf(code) {
+  return new Set(code.match(WORD) ?? []);
 }
 
 /**
@@ -56,101 +103,147 @@ function likeness(a, b) {
 }
 
 /**
- * Where the removed lines of a replaced block went, in the order of the block, onto lines of code only: never a blank
- * line, a comment line, or a TODO comment of the tool. When the block has as many such lines as removed lines, they
- * pair in order. Otherwise each removed line takes, among the lines at or after the one the previous line took, the one
- * with the most words in common (the nearest to its own place on a tie), and a line with no word in common takes the
- * next one by place. A block with no line of code gives `null` for each line, and the caller maps it past the block.
+ * Pair the removed lines of a replaced block with its added lines of code, in order: the pairing, among all that keep
+ * the order of both lists, with the most words in common (each pair counts its likeness; a line may stay unpaired). A
+ * removed line that pairs with nothing takes the next line that a later removed line paired with, so a deleted line
+ * maps to the code that took its place; after the last pair it takes the next added line of code, or, when it shares
+ * words with the block (it swapped places with a line), the last pair. A block too big to compare maps by position.
  *
- * @param {string[]} removed The removed lines.
- * @param {string[]} added The added lines.
- * @returns {Array<number|null>} For each removed line, the zero-based index of an added line, or `null`.
+ * @param {Array<Set<string>>} removed The words of the removed lines.
+ * @param {Array<{index: number, words: Set<string>}>} candidates The added lines of code, with their index in the
+ * block.
+ * @returns {Array<number|null>} For each removed line, the index in the block of an added line, or `null` when no
+ * line of code follows it in the block.
  */
-function matchBlock(removed, added) {
-  const candidates = [];
+function matchBlock(removed, candidates) {
+  const rows = removed.length;
+  const columns = candidates.length;
 
-  added.forEach((line, index) => {
-    if (line.trim() !== '' && !TOOL_COMMENT.test(line) && !COMMENT_ONLY.test(line)) {
-      candidates.push({ index, words: wordsOf(line) });
-    }
-  });
-
-  if (candidates.length === 0) {
+  if (columns === 0) {
     return removed.map(() => null);
   }
 
-  if (removed.length === candidates.length) {
-    return candidates.map(({ index }) => index);
-  }
+  if (rows * columns > MAX_PAIRS) {
+    let cursor = 0;
 
-  // The first candidate at or after a position, found with a pointer that only moves forward, so it stays linear.
-  let cursor = 0;
-  const atOrAfter = (position) => {
-    while (cursor < candidates.length - 1 && candidates[cursor].index < position) {
-      cursor += 1;
-    }
-
-    return cursor;
-  };
-
-  if (removed.length * candidates.length > MAX_PAIRS) {
-    return removed.map((line, count) => candidates[atOrAfter(count)].index);
-  }
-
-  let floor = 0;
-
-  return removed.map((line, count) => {
-    const words = wordsOf(line);
-    let best = -1;
-    let bestScore = 0;
-
-    for (let at = floor; at < candidates.length; at += 1) {
-      const score = likeness(words, candidates[at].words);
-      const nearer = score > 0 && score === bestScore
-        && Math.abs(candidates[at].index - count) < Math.abs(candidates[best].index - count);
-
-      if (score > bestScore || nearer) {
-        best = at;
-        bestScore = score;
+    return removed.map((words, count) => {
+      while (cursor < columns - 1 && candidates[cursor].index < count) {
+        cursor += 1;
       }
+
+      return candidates[cursor].index;
+    });
+  }
+
+  // best[r][c]: the most likeness of a pairing of the first r removed lines with the first c candidates.
+  const width = columns + 1;
+  const best = new Float64Array((rows + 1) * width);
+  const score = (row, column) => likeness(removed[row], candidates[column].words);
+
+  for (let row = 1; row <= rows; row += 1) {
+    for (let column = 1; column <= columns; column += 1) {
+      const paired = score(row - 1, column - 1);
+
+      best[(row * width) + column] = Math.max(
+        best[((row - 1) * width) + column],
+        best[(row * width) + column - 1],
+        paired > 0 ? best[((row - 1) * width) + column - 1] + paired : 0,
+      );
+    }
+  }
+
+  const pairedWith = new Array(rows).fill(null);
+
+  for (let row = rows, column = columns; row > 0 && column > 0;) {
+    const here = best[(row * width) + column];
+    const paired = score(row - 1, column - 1);
+
+    if (paired > 0 && here === best[((row - 1) * width) + column - 1] + paired) {
+      pairedWith[row - 1] = column - 1;
+      row -= 1;
+      column -= 1;
+    } else if (here === best[((row - 1) * width) + column]) {
+      row -= 1;
+    } else {
+      column -= 1;
+    }
+  }
+
+  // An unpaired line takes the next paired one, and the lines after the last pair take the next candidate in order.
+  let next = null;
+  const result = new Array(rows);
+
+  for (let row = rows - 1; row >= 0; row -= 1) {
+    if (pairedWith[row] !== null) {
+      next = pairedWith[row];
     }
 
-    const chosen = best === -1 ? Math.max(atOrAfter(count), floor) : best;
-    // The next line starts after this one while a candidate is left for each line that follows.
-    const left = candidates.length - chosen - 1;
+    result[row] = next;
+  }
 
-    floor = left >= removed.length - count - 1 ? chosen + 1 : chosen;
-    floor = Math.min(floor, candidates.length - 1);
+  let last = -1;
 
-    return candidates[chosen].index;
+  return result.map((column, row) => {
+    if (pairedWith[row] !== null) {
+      last = pairedWith[row];
+    }
+
+    if (column !== null) {
+      return candidates[column].index;
+    }
+
+    // No pair follows: the candidate after the last pair, by place. A line that shares words with the block but could
+    // not keep its order (two lines that swapped) stays at the last pair; a line with none was deleted.
+    const after = candidates.findIndex(({ index }, at) => at > last && index >= row);
+
+    if (after !== -1) {
+      return candidates[after].index;
+    }
+
+    return last !== -1 && candidates.some((candidate, at) => score(row, at) > 0) ? candidates[last].index : null;
   });
 }
 
 /**
  * Map the lines of a file before a run to its lines after the run. A line that the run left as it was maps to the line
  * it stands on now, below the TODO comments and the reprinted code above it. A line of a block that the run rewrote
- * maps to a line of code of the new block (see `matchBlock()`: a reprinted object maps to its first line, a moved call
- * to its new form), and a line that the run deleted with no code in its place maps to the line after the block. A lone
- * CR counts as a line break, as the parser counts it.
+ * maps to a line of code of the new block (see `matchBlock()`), never to a blank line, a line that holds only a
+ * comment, or a TODO comment of the tool, and a line that the run deleted maps to the next line of code. A lone CR and
+ * U+2028 and U+2029 count as line breaks, as the parser counts them.
  *
  * @param {string} before The text the run read.
  * @param {string} after The text the run wrote, or would write.
- * @returns {(line: number|null|undefined) => number|null} One-based line before, to one-based line after. `null` for
- * a line that is not a positive integer, and for every line when the two texts differ too much to diff.
+ * @returns {((line: number|null|undefined) => number|null)|null} One-based line before, to one-based line after (`null`
+ * for a line that is not a positive integer), or `null` when the two texts differ too much to diff.
  */
 export function createLineMap(before, after) {
-  const lone = /\r(?!\n)/g;
-  const read = before.replace(lone, '\n');
-  const written = after.replace(lone, '\n');
+  const breaks = /\r(?!\n)|[\u2028\u2029]/g;
+  const read = before.replace(breaks, '\n');
+  const written = after.replace(breaks, '\n');
   const changes = diffLines(read, written, { maxEditLength: MAX_EDIT_LENGTH });
 
   if (!changes) {
-    return () => null;
+    return null;
   }
 
+  const readCode = codeOfLines(read.split('\n'));
+  const writtenLines = written.split('\n');
+  const writtenCode = codeOfLines(writtenLines);
+  // A line of code holds a word outside its comments and is no TODO comment of the tool (a JSX comment has braces).
+  const isCode = writtenLines.map((line, index) => !TOOL_COMMENT.test(line)
+    && /[\p{L}\p{N}_$]/u.test(writtenCode[index]));
+  const total = Math.max(1, writtenLines.length - (written.endsWith('\n') ? 1 : 0));
+  const nextCode = (line) => {
+    for (let at = line; at <= total; at += 1) {
+      if (isCode[at - 1]) {
+        return at;
+      }
+    }
+
+    return Math.min(line, total);
+  };
   // `map[n]` is the line after the run of line `n + 1` before it.
   const map = [];
-  const total = Math.max(1, written.split('\n').length - (written.endsWith('\n') ? 1 : 0));
   let next = 1;
 
   for (let index = 0; index < changes.length;) {
@@ -167,21 +260,33 @@ export function createLineMap(before, after) {
     }
 
     // A run of removed and added lines, in either order, is one replaced block.
-    const removed = [];
-    const added = [];
+    let removed = 0;
+    let added = 0;
 
     while (index < changes.length && (changes[index].added || changes[index].removed)) {
-      const lines = changes[index].value.split('\n').slice(0, changes[index].count);
+      if (changes[index].removed) {
+        removed += changes[index].count;
+      } else {
+        added += changes[index].count;
+      }
 
-      (changes[index].removed ? removed : added).push(...lines);
       index += 1;
     }
 
     const start = next;
-    const past = Math.min(start + added.length, total);
+    const words = readCode.slice(map.length, map.length + removed).map(wordsOf);
+    const candidates = [];
 
-    matchBlock(removed, added).forEach(offset => map.push(offset === null ? past : start + offset));
-    next += added.length;
+    for (let offset = 0; offset < added; offset += 1) {
+      if (isCode[start + offset - 1]) {
+        candidates.push({ index: offset, words: wordsOf(writtenCode[start + offset - 1]) });
+      }
+    }
+
+    matchBlock(words, candidates).forEach((offset) => {
+      map.push(offset === null ? nextCode(start + added) : start + offset);
+    });
+    next += added;
   }
 
   return (line) => {

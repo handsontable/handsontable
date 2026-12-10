@@ -372,7 +372,8 @@ export const NOT_AUTOMATED_KINDS = Object.freeze(['behavior', 'compiler', 'defau
  */
 function validateNotAutomated(list) {
   if (!Array.isArray(list) || list.length === 0) {
-    return ['"notAutomated" must be a non-empty array of { "guide" or "title", "kind", "reason" } objects'];
+    return ['"notAutomated" must be a non-empty array of { "guide" or "title", "kind", "reason" } objects '
+      + '(a "guide" item may add "heading" and "partial")'];
   }
 
   const problems = [];
@@ -391,6 +392,14 @@ function validateNotAutomated(list) {
 
     if (!NOT_AUTOMATED_KINDS.includes(item.kind)) {
       problems.push(`"notAutomated[${index}]" must have a "kind": one of ${NOT_AUTOMATED_KINDS.join(', ')}`);
+    }
+
+    if ('heading' in item && (!('guide' in item) || !FIELD_TYPES.string(item.heading))) {
+      problems.push(`"notAutomated[${index}]" may have a string "heading" only next to "guide"`);
+    }
+
+    if ('partial' in item && (!('guide' in item) || item.partial !== true)) {
+      problems.push(`"notAutomated[${index}]" may have "partial": true only next to "guide"`);
     }
 
     if (seen.has(name)) {

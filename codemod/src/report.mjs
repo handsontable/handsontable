@@ -298,14 +298,15 @@ export function noRuleLine(notAutomated) {
 }
 
 /**
- * A readable name for a change with no rule: its `title`, or the words of its guide anchor.
+ * A readable name for a change with no rule: its `heading` (the text of the guide heading) or `title`, else the words of
+ * its guide anchor.
  *
- * @param {{guide?: string, title?: string}} item An item of `plan.notAutomated`.
+ * @param {{guide?: string, title?: string, heading?: string}} item An item of `plan.notAutomated`.
  * @returns {string} The name.
  */
 function noRuleName(item) {
-  if (item.title) {
-    return item.title;
+  if (item.heading || item.title) {
+    return item.heading ?? item.title;
   }
 
   const words = item.guide.replace(/-+/g, ' ').trim();

@@ -148,12 +148,14 @@ How versions are chosen:
   the theme functions from `handsontable/themes`, which the two theme registry rules link.
 
 - The console report counts the changes of the migration guides that no rule covers, above the summary line, and the
-  `--report` file lists each one in a closing section "Changes with no rule", with the guide link, the kind of change,
-  and the reason. Every `notAutomated` entry has a required `kind` (`behavior`, `compiler`, `default`, `deprecation`,
-  or `not-breaking`), in the manifests and in `--json`.
+  `--report` file lists each one in a closing section "Changes with no rule", by the heading of its guide section, with
+  the guide link, the kind of change, and the reason; a run with `--only` leaves both out. Every `notAutomated` entry has
+  a required `kind` (`behavior`, `compiler`, `default`, `deprecation`, or `not-breaking`), a section entry has its
+  `heading`, and an entry for the part of a section that a rule cannot see says `partial: true`, in the manifests and
+  in `--json`.
 - `--json` gives each entry `lineAfter` and `linesAfter`, its lines in the file as the run wrote it. `line` and `lines`
   stay lines of the file before the run.
-- The 18.1 to 19.0 migration reports an `afterChange` or `beforeChangeRender` listener in a file that names
+- The 18.1 to 19.0 migration reports an `afterChange` or `beforeChangeRender` listener whose own parameters name
   `CellChange` (`19.0.0/cell-change-listener`): an `addHook()` listener annotated with it still compiles, and its row
   can be `null` in 19.0.
 

@@ -500,7 +500,7 @@ of its earliest kind in `KIND_ORDER`.
 | `derived(key, compute)` | What a transform reads from the tree, kept for the next transform and the next version until `markChanged()` ran: it returns `compute()` for a key, and calls it again only after an edit. `compute()` must be a pure function of the tree, and the caller must not change the value (see Traps). |
 | `markChanged()` | Call after every edit of `root`. An untouched part is never printed, so the file keeps its exact bytes. |
 
-Report line numbers are one-based and relative to the part's own source, as the run read it (the runner adds the offset of the part, so a stored `line` is a line of the file before the run). For a file the run changes, `run({ linesAfter: true })` adds `lineAfter` and `linesAfter`, the same spots in the written text (`withLinesAfter()` with `createLineMap()` in `src/lib/line-map.mjs`: a line diff of the two texts, bounded by `MAX_EDIT_LENGTH`, after which every line is `null`, and for a rewritten block a line of code in block order (`matchBlock()`: never a TODO comment of the tool, a comment line, or a blank line; a block with no code maps past itself)). Only `--json` prints them, so only `main()` with `--json` turns the map on: it costs a diff per changed file. They equal `line` and `lines` in a file left alone, and a note for the whole run (`scope: 'run'`) gets none. `test/line-map.test.mjs` pins the map, `json-output.test.mjs` the field against the written file. The `todo` entry is reported on every
+Report line numbers are one-based and relative to the part's own source, as the run read it (the runner adds the offset of the part, so a stored `line` is a line of the file before the run). For a file the run changes, `run({ linesAfter: true })` adds `lineAfter` and `linesAfter`, the same spots in the written text (`withLinesAfter()` with `createLineMap()` in `src/lib/line-map.mjs`: a line diff of the two texts, bounded by `MAX_EDIT_LENGTH`, after which `createLineMap()` returns `null` and every entry gets `lineAfter: null` and `linesAfter: []`, and for a rewritten block the order-keeping pairing of its lines with the most words in common (`matchBlock()`, a dynamic programme bounded by `MAX_PAIRS`; a line of code holds a word outside its comments, read with `codeOfLines()`, and is no TODO of the tool; an unpaired line takes the next pair, and a deleted line with none after it the next line of code)). A lone CR, U+2028, and U+2029 count as breaks, as the parser counts them. Only `--json` prints them, so only `main()` with `--json` turns the map on: it costs a diff per changed file. They equal `line` and `lines` in a file left alone, and a note for the whole run (`scope: 'run'`) gets none. `test/line-map.test.mjs` pins the map, `json-output.test.mjs` the field against the written file. The `todo` entry is reported on every
 run, while the comment is inserted only once: idempotency means zero changed files, not zero entries. A line number that a
 **message** names (`(line N)`, "It is on line N") is the line of the file: add `ctx.lineOffset`, as the runner does for
 `line` (a Vue `<script>` block starts below line 1). `test/shared-objects.test.mjs` pins it for the held object, the spread,
@@ -616,15 +616,19 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
      `to: '18.1'` and `--to 18.1` cases in `test/`). A draft mechanic that those tests covered stays covered by a
      temporary manifest (`draft-manifest.test.mjs`), also the empty draft, which no shipped manifest is any more.
    - A changelog entry.
-   `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, kind, reason }`, or
-   `{ title, kind, reason }` for a change the guide has no section for (a row of the deprecation table). `kind` is
+   `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, heading, kind, reason }`,
+   or `{ title, kind, reason }` for a change the guide has no section for (a row of the deprecation table). `heading` is
+   the guide heading as plain text (no number, code span, bold, or tag), the name the Markdown report prints;
+   `draft-manifest.test.mjs` holds it to the snapshot in `test/helpers/site-anchors/`. `partial: true` (with `guide`
+   only) says a rule covers part of the section and the entry lists the rest. `kind` is
    required, one of `NOT_AUTOMATED_KINDS` in `manifest.mjs` (`behavior`, `compiler`, `default`, `deprecation`,
    `not-breaking`), mirrored in the schema enum (`manifest.test.mjs` holds the two together): pick the one a reader
    would act on, a bug fix is `not-breaking`, something that still works with a warning is `deprecation`. It changes
    no file. `--list` prints how many there are, on the line before the counts, so the last line is always the counts
    (`noRuleLine()` in `report.mjs`); the console report prints the same line above the summary line, the Markdown
    report lists every entry in a closing section "Changes with no rule" (by version, then by `kind`), and `--json`
-   lists them in `notAutomated`. All three read `result.notAutomated`, so they agree. Write one sentence of reason per
+   lists them in `notAutomated`. All three read `result.notAutomated`, so they agree; a run with `--only` leaves the
+   console line and the Markdown section out (`main()` passes an empty list), and `--json` keeps them. Write one sentence of reason per
    entry, and drop an entry when a rule starts to cover its section.
 7. Run the package tests, the lint, and the smoke test. `manifest.test.mjs` checks that every manifest loads, ids
    are unique and prefixed, `from` is valid, and the guide source file and anchors exist.
@@ -906,15 +910,15 @@ Traps of this migration:
   stay. `applyValueRules()` reads a part that names any option of the `match` (`matchedOptions()`), not only `colWidths`,
   so a file with `width: null` and no `colWidths` is read. The first sentence of `message` is the text of every TODO:
   keep it when you reword the rest.
-- `19.0.0/cell-change-listener` (`review`) is `allOf` a `hook` of `afterChange` or `beforeChangeRender` and a `regex`
-  `\bCellChange\b` with `code: true`, so a file that names the old type in code (not in a comment) reports each listener.
-  The guide says typed grid settings stop compiling while an `addHook()` listener with the old annotation still compiles;
-  the `hook` matcher cannot tell the two apart, so an option key in such a file is reported too. The rule anchors the
-  section "A change that waits for its validator stays on its record", so that section has no `guide` entry under
-  `notAutomated` any more (`draft-manifest.test.mjs` forbids both). A `title` entry keeps what the rule cannot see in the
-  list of changes with no rule: a listener in plain JavaScript, or typed some other way, that reads the row, and the sort
-  and move race. One file at a time: an
-  alias of `CellChange` declared in another file stays silent.
+- `19.0.0/cell-change-listener` (`review`) is one `regex` with `code: true`: the name `afterChange` or
+  `beforeChangeRender` (a key, a method, a JSX prop, or the quoted name of `addHook()` and `hooks.add()`), then the
+  parameter list of the listener written right there (an arrow, a `function`, a method), which must name `CellChange`.
+  So a helper typed `CellChange`, an untyped listener, and a `beforeChange` listener (which still gets `CellChange[]`) in
+  the same file stay silent, and the fixed listener is silent on the next run. Not seen, by design: a listener passed by
+  name, typed in another file or through an alias, or bound in a template (`@after-change`). The rule anchors the
+  section "A change that waits for its validator stays on its record", and its `notAutomated` entry says `partial: true`
+  and lists what the rule cannot see and the sort and move race (`draft-manifest.test.mjs` allows a section with a rule
+  only for a partial entry, and a partial entry only for a section with a rule).
 - `19.0.0/helper-sanitize` has no `namespaceType` rule for `Handsontable.helper.sanitize`. `type-rules.test.mjs`
   counts a `callUnwrap` rule whose `callee` equals the removed member as its cover.
 

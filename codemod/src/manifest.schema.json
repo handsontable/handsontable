@@ -55,6 +55,8 @@
           },
           "guide": { "type": "string", "description": "Anchor of a section of the guide that no rule covers." },
           "title": { "type": "string", "description": "Short title of a change that the guide has no section for, such as a row of the deprecation table." },
+          "heading": { "type": "string", "description": "The text of the guide heading that `guide` points at, as plain text, for the report. Only with `guide`." },
+          "partial": { "const": true, "description": "A rule covers part of the section that `guide` points at, and this entry lists the rest. Only with `guide`." },
           "reason": { "type": "string", "description": "One sentence that says why the tool cannot detect or rewrite it." }
         }
       },

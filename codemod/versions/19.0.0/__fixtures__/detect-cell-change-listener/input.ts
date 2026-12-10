@@ -12,3 +12,13 @@ Handsontable.hooks.add('beforeChangeRender', (changes: CellChange[]) => {
 }, hot);
 
 hot.addHook('afterSelection', () => {});
+
+new Handsontable(document.querySelector('#other')!, {
+  data: [[1]],
+  afterChange(changes: CellChange[] | null) {
+    log(changes);
+  },
+  beforeChangeRender: (
+    changes: CellChange[],
+  ) => render(changes),
+});
