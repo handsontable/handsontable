@@ -156,9 +156,68 @@ describe('CSS Variables utilities', () => {
       const result = flattenCssVariables(input, 'mixed');
 
       expect(result).toContain('--ht-mixed-simple: value;');
-      expect(result).toContain('--ht-mixed-nested-deep: deep-value;');
+      expect(result).toContain('--ht-mixed-nested-deep: deepValue;');
       expect(result).toContain('--ht-mixed-array: light-dark(light, dark);');
       expect(result).toContain('--ht-mixed-reference: var(--ht-colors-primary);');
+    });
+
+    describe('plain values', () => {
+      it('should keep a camelCase CSS variable reference as written', () => {
+        const input = {
+          backgroundColor: 'var(--colorNeutralBackground1)',
+        };
+
+        const result = flattenCssVariables(input, 'tokens');
+
+        expect(result).toBe('--ht-tokens-background-color: var(--colorNeutralBackground1);\n');
+      });
+
+      it('should keep an uppercase hex color as written', () => {
+        const input = {
+          accentColor: '#0F6CBD',
+        };
+
+        const result = flattenCssVariables(input, 'tokens');
+
+        expect(result).toBe('--ht-tokens-accent-color: #0F6CBD;\n');
+      });
+
+      it('should keep CSS keywords and underscores in a value as written', () => {
+        const input = {
+          iconColor: 'currentColor',
+          shadowColor: 'var(--brand_shadow)',
+        };
+
+        const result = flattenCssVariables(input, 'tokens');
+
+        expect(result).toContain('--ht-tokens-icon-color: currentColor;');
+        expect(result).toContain('--ht-tokens-shadow-color: var(--brand_shadow);');
+      });
+
+      it('should keep both branches of a light/dark pair as written', () => {
+        const input = {
+          borderColor: ['#0F6CBD', 'var(--colorNeutralStroke1)'],
+        };
+
+        expect(flattenCssVariables(input, 'tokens'))
+          .toBe('--ht-tokens-border-color: light-dark(#0F6CBD, var(--colorNeutralStroke1));\n');
+        expect(flattenCssVariables(input, 'tokens', '', { resolveScheme: 'light' }))
+          .toBe('--ht-tokens-border-color: #0F6CBD;\n');
+        expect(flattenCssVariables(input, 'tokens', '', { resolveScheme: 'dark' }))
+          .toBe('--ht-tokens-border-color: var(--colorNeutralStroke1);\n');
+      });
+
+      it('should keep font names as written under any key', () => {
+        const input = {
+          fontFamily: '"Segoe UI", Inter, sans-serif',
+          codeFontFamily: '"JetBrains Mono", monospace',
+        };
+
+        const result = flattenCssVariables(input, '');
+
+        expect(result).toContain('--ht-font-family: "Segoe UI", Inter, sans-serif;');
+        expect(result).toContain('--ht-code-font-family: "JetBrains Mono", monospace;');
+      });
     });
 
     describe('resolveScheme option', () => {
@@ -171,7 +230,7 @@ describe('CSS Variables utilities', () => {
       it('should resolve light/dark pairs to the light branch', () => {
         const result = flattenCssVariables(input, '', '', { resolveScheme: 'light' });
 
-        expect(result).toContain('--ht-pair: light-value;');
+        expect(result).toContain('--ht-pair: lightValue;');
         expect(result).toContain('--ht-reference: var(--ht-colors-white);');
         expect(result).not.toContain('light-dark(');
       });
@@ -179,7 +238,7 @@ describe('CSS Variables utilities', () => {
       it('should resolve light/dark pairs to the dark branch', () => {
         const result = flattenCssVariables(input, '', '', { resolveScheme: 'dark' });
 
-        expect(result).toContain('--ht-pair: dark-value;');
+        expect(result).toContain('--ht-pair: darkValue;');
         expect(result).toContain('--ht-reference: var(--ht-colors-palette-950);');
         expect(result).not.toContain('light-dark(');
       });
@@ -187,7 +246,7 @@ describe('CSS Variables utilities', () => {
       it('should still emit light-dark() when no scheme is requested', () => {
         const result = flattenCssVariables(input, '');
 
-        expect(result).toContain('--ht-pair: light-dark(light-value, dark-value);');
+        expect(result).toContain('--ht-pair: light-dark(lightValue, darkValue);');
       });
     });
 
@@ -204,7 +263,7 @@ describe('CSS Variables utilities', () => {
 
         const result = flattenCssVariables(input, '', '', { lightDarkOnly: true, resolveScheme: 'dark' });
 
-        expect(result).toContain('--ht-pair: dark-value;');
+        expect(result).toContain('--ht-pair: darkValue;');
         expect(result).toContain('--ht-nested-inner-pair: b;');
         expect(result).not.toContain('--ht-single:');
         expect(result).not.toContain('--ht-nested-inner-single:');

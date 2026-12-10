@@ -169,6 +169,8 @@ myTheme.params({
 });
 ```
 
+A `tokens.`, `colors.`, `sizing.`, or `density.` path, such as `colors.primary.500`, points to another theme variable. A color value reaches the stylesheet as you write it: you can use an uppercase hex color like `#0F6CBD`, or reference your own CSS variable with `var()` in any casing, like `var(--colorNeutralBackground1)`.
+
 ### Theme API example
 
 The following example demonstrates using the Theme API to register a theme with a custom purple accent color:

@@ -9,13 +9,6 @@ import { toHyphen } from '../../../helpers/string';
 const VAR_PREFIX = '--ht-';
 
 /**
- * List of keys that should not be converted to CSS variable references.
- *
- * @type {string[]}
- */
-const CSS_KEY_EXCEPTIONS = ['font-family'];
-
-/**
  * List of prefixes that indicate a value should be converted to a CSS variable reference.
  *
  * @type {string[]}
@@ -90,14 +83,15 @@ function isLightDarkValue(value: unknown): boolean {
 
 /**
  * Converts a value to a CSS variable value.
- * Handles variable references, light/dark values, and single values.
+ * Handles variable references, light/dark values, and single values. Any other value is
+ * written as given, so a camelCase CSS variable (`var(--colorNeutralBackground1)`) or an
+ * uppercase hex color keeps its casing.
  *
  * @param {string|object} value - The value to convert.
- * @param {string} [key] - The CSS key name (used for exceptions like font-family).
  * @param {object} [options] - The flattening options.
  * @returns {string} - The CSS value.
  */
-function toCssValue(value: unknown, key?: string, options: FlattenOptions = {}): string {
+function toCssValue(value: unknown, options: FlattenOptions = {}): string {
   if (typeof value === 'string' && isVarReference(value)) {
     return toVarReference(value);
   }
@@ -108,35 +102,31 @@ function toCssValue(value: unknown, key?: string, options: FlattenOptions = {}):
 
       if (typeof light === 'string' && typeof dark === 'string') {
         if (options.resolveScheme === 'light') {
-          return toCssValue(light, key, options);
+          return toCssValue(light, options);
         }
 
         if (options.resolveScheme === 'dark') {
-          return toCssValue(dark, key, options);
+          return toCssValue(dark, options);
         }
 
-        return `light-dark(${toCssValue(light, key, options)}, ${toCssValue(dark, key, options)})`;
+        return `light-dark(${toCssValue(light, options)}, ${toCssValue(dark, options)})`;
       }
 
       if (typeof light === 'string') {
-        return toCssValue(light, key, options);
+        return toCssValue(light, options);
       }
 
       if (typeof dark === 'string') {
-        return toCssValue(dark, key, options);
+        return toCssValue(dark, options);
       }
 
       return '';
     }
 
-    return toCssValue(value[0], key, options);
+    return toCssValue(value[0], options);
   }
 
-  if (key && CSS_KEY_EXCEPTIONS.includes(key)) {
-    return String(value);
-  }
-
-  return toHyphen(String(value));
+  return String(value);
 }
 
 /**
@@ -149,7 +139,7 @@ function toCssValue(value: unknown, key?: string, options: FlattenOptions = {}):
  * @returns {string} - The CSS variable line.
  */
 function toCssLine(prefix: string, key: string, value: unknown, options: FlattenOptions = {}): string {
-  return `${toCssKey(prefix, key)}: ${toCssValue(value, key, options)};`;
+  return `${toCssKey(prefix, key)}: ${toCssValue(value, options)};`;
 }
 
 /**
