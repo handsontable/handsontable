@@ -411,7 +411,7 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 | 16.1 to 17.0 | 55 | 2 | 53 |
 | 17.x to 18.0 | 106 | 41 | 65 |
 | 18.0 to 18.1 | 8 | 1 | 7 |
-| 18.1 to 19.0 | 44 | 8 | 36 |
+| 18.1 to 19.0 | 45 | 8 | 37 |
 
 `npm run test --prefix codemod` fails when these numbers differ from the output of `--list`. A rule is a `rewrite`
 rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
@@ -431,7 +431,7 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 1 | 47 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 52 | Code that needs a decision. It only reports. |
+| `detect` | 0 | 53 | Code that needs a decision. It only reports. |
 | `dependency` | 5 | 5 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
 | `custom` | 1 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` rewrites where the change is certain and reports the rest. The two sanitizer rules of 18.1 only report. |
 
@@ -589,7 +589,7 @@ It reports the rest: sizes that 19.0 reads differently, the deprecated `sr-SP` l
 `srSP` dictionary, `language: 'sr-SP'`, and the `<script src>` and `language` attribute of a page or a template; the
 tool never rewrites it, because the registration and the selection of a language can sit in different files, a
 configuration, or a template, and a half-moved project shows English with no error), deprecated
-methods, a hook set to `null`, the frozen column drag and the unfreeze hooks, `updateSettings()` calls that pass `data`, `dataProvider`, `pagination`, `columnSorting`, `filters`, or `columns` in a file
+methods, a hook set to `null`, an `afterChange` or `beforeChangeRender` listener in a file that names `CellChange` (an `addHook()` listener annotated `CellChange[]` still compiles, and its row can be `null` in 19.0), the frozen column drag and the unfreeze hooks, `updateSettings()` calls that pass `data`, `dataProvider`, `pagination`, `columnSorting`, `filters`, or `columns` in a file
 with a `dataProvider` (and the calls that pass `dataSchema` in a file with one), or that pass an argument the tool cannot
 read (a name, a call result, a spread), a `sanitize` helper call, the `non-commercial-and-evaluation` license key that 19.0 rejects (the tool never
 inserts or changes a license key), and the other changes that have a pattern in your code. The changes of the guide

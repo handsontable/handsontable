@@ -905,6 +905,13 @@ Traps of this migration:
   stay. `applyValueRules()` reads a part that names any option of the `match` (`matchedOptions()`), not only `colWidths`,
   so a file with `width: null` and no `colWidths` is read. The first sentence of `message` is the text of every TODO:
   keep it when you reword the rest.
+- `19.0.0/cell-change-listener` (`review`) is `allOf` a `hook` of `afterChange` or `beforeChangeRender` and a `regex`
+  `\bCellChange\b` with `code: true`, so a file that names the old type in code (not in a comment) reports each listener.
+  The guide says typed grid settings stop compiling while an `addHook()` listener with the old annotation still compiles;
+  the `hook` matcher cannot tell the two apart, so an option key in such a file is reported too. The rule anchors the
+  section "A change that waits for its validator stays on its record", so that section has no `notAutomated` entry any
+  more (`draft-manifest.test.mjs` forbids both), although its sort and move race has no pattern. One file at a time: an
+  alias of `CellChange` declared in another file stays silent.
 - `19.0.0/helper-sanitize` has no `namespaceType` rule for `Handsontable.helper.sanitize`. `type-rules.test.mjs`
   counts a `callUnwrap` rule whose `callee` equals the removed member as its cover.
 

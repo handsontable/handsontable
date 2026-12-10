@@ -46,6 +46,7 @@ const REVIEW = [
   '19.0.0/data-schema-without-columns',
   '19.0.0/editor-set-value',
   '19.0.0/after-render-engine-write',
+  '19.0.0/cell-change-listener',
   '19.0.0/hook-set-to-null',
   '19.0.0/frozen-columns-drag-and-unfreeze-hooks',
   '19.0.0/update-settings-data-provider',

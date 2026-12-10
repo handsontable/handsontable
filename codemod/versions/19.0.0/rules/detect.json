@@ -433,6 +433,26 @@
       "message": "Check that no afterRender hook calls this on every render. Handsontable 19.0 repaints the grids that use the HyperFormula engine after every engine write, so an afterRender hook that writes each time repaints until the call stack overflows. Write only when the value differs, for example when engine.getCellValue(address) is not the new value. Wrapping the write in engine.batch() does not stop the loop."
     },
     {
+      "id": "19.0.0/cell-change-listener",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "a-change-that-waits-for-its-validator-stays-on-its-record",
+      "match": {
+        "allOf": [
+          { "hook": ["afterChange", "beforeChangeRender"] },
+          { "regex": "\\bCellChange\\b", "code": true }
+        ]
+      },
+      "message": "Check that this listener handles a change whose row is null. Handsontable 19.0 passes AppliedCellChange[] to afterChange and beforeChangeRender: a change that waited for its validator reports the row its record has when the value lands, and its row or column can be null. Type the parameter with AppliedCellChange, and when the row is null, pass the change to getPhysicalRowOfChange() while the hook runs. An addHook() listener annotated with CellChange[] still compiles, so the compiler does not flag it.",
+      "example": {
+        "before": "hot.addHook('afterChange', (changes: CellChange[] | null) => {\n  changes?.forEach(([row]) => saveRow(hot.getSourceDataAtRow(hot.toPhysicalRow(row))));\n});",
+        "after": "hot.addHook('afterChange', (changes: AppliedCellChange[] | null) => {\n  changes?.forEach((change) => {\n    const physicalRow = hot.getPhysicalRowOfChange(change);\n\n    if (physicalRow !== null) {\n      saveRow(hot.getSourceDataAtRow(physicalRow));\n    }\n  });\n});"
+      }
+    },
+    {
       "id": "19.0.0/hook-set-to-null",
       "kind": "detect",
       "safe": false,
