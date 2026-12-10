@@ -12,7 +12,7 @@
       "id": "move-to-invalid",
       "action": {"press": "ArrowUp"},
       "expect": [["500"]],
-      "note": "ArrowUp moves the selection from row 2 to the Qty cell of row 1, which holds 500 and is invalid. The popup opens at once next to the cell, the focus stays on the cell, and the cell gets `aria-errormessage` pointing at the popup, beside its `aria-invalid`. The popup announces nothing. Whether a reader also reads the message (`Qty must be 1 to 100`) through `aria-errormessage` is what this step records: the transcript is the evidence for that reader."
+      "note": "ArrowUp moves the selection from row 2 to the Qty cell of row 1, which holds 500 and is invalid. The popup opens at once next to the cell, the focus stays on the cell, and the cell gets `aria-errormessage` pointing at the popup, beside its `aria-invalid`. The popup announces nothing. Whether a reader also reads the message (`Error. Qty must be 1 to 100`, the title as its own sentence) through `aria-errormessage` and `aria-describedby` is what this step records: the transcript is the evidence for that reader."
     },
     {
       "id": "hide-with-escape",

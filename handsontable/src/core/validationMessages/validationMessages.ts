@@ -17,7 +17,7 @@ import {
 } from '../../utils/ui/popup/follower';
 import { computeCellPopupPosition } from '../../utils/ui/popup/placement/cellPopup';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
-import { readInvalidReason, type InvalidReason } from './message';
+import { formatReaderText, readInvalidReason, type InvalidReason } from './message';
 
 /**
  * The grid option that turns the popup on.
@@ -612,7 +612,7 @@ export class ValidationMessages {
 
     this.#description.hidden = false;
 
-    const text = `${this.#popupTitle!.textContent ?? ''} ${this.#popupMessage!.textContent ?? ''}`.trim();
+    const text = formatReaderText(this.#popupTitle!.textContent ?? '', this.#popupMessage!.textContent ?? '');
 
     if (this.#description.textContent !== text) {
       this.#description.textContent = text;

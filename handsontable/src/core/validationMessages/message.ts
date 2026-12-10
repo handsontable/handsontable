@@ -93,3 +93,28 @@ export function readInvalidReason(cellMeta: object): InvalidReason | undefined {
 
   return readValidationMessage({ title, description });
 }
+
+/**
+ * The punctuation that already closes a title as a sentence, so no period is added after it.
+ */
+const SENTENCE_END = /[.!?…:;。！？]$/u;
+
+/**
+ * Builds the text a screen reader reads for a validation message: the title as its own sentence, then the message
+ * (`Error. Qty must be 1 to 100`). A title that already ends with punctuation gets no second period, and an empty
+ * title leaves the message alone.
+ *
+ * @param {string} title The title.
+ * @param {string} description The message.
+ * @returns {string}
+ */
+export function formatReaderText(title: string, description: string): string {
+  const trimmedTitle = title.trim();
+
+  if (trimmedTitle === '') {
+    return description;
+  }
+
+  return `${SENTENCE_END.test(trimmedTitle) ? trimmedTitle : `${trimmedTitle}.`} ${description}`;
+}
+

@@ -20,6 +20,7 @@ import {
  * row 1 holds 500.
  */
 const QTY_MESSAGE = 'Qty must be 1 to 100';
+const QTY_READER_TEXT = /Error\. Qty must be 1 to 100$/;
 const REJECTED = 'Invalid value. Correct it, or press Escape to cancel.';
 const HOVER_DELAY_MS = 250;
 const TOUCH = 2;
@@ -167,7 +168,7 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       expect(await grid.errorMessageTextOf(grid.cell(0, COLUMN.qty))).toContain(QTY_MESSAGE);
       expect((await grid.describedByTextsOf(grid.cell(0, COLUMN.qty))).at(-1)).toContain(QTY_MESSAGE);
       expect(await grid.isErrorMessageElementHidden(grid.cell(0, COLUMN.qty))).toBe(false);
-      await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+      await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
 
       await page.keyboard.press('ArrowDown');
 
@@ -345,7 +346,7 @@ test.describe('Validation message popup, grid in a shadow root', { tag: THEMES_T
     expect(described).not.toContain(null);
     expect(described.at(-1)).toContain(QTY_MESSAGE);
     expect(await grid.isErrorMessageElementHidden(grid.cell(0, COLUMN.qty))).toBe(false);
-    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
 
     await page.keyboard.press('ArrowDown');
 
@@ -366,7 +367,7 @@ test.describe('Validation message popup, frozen first column', { tag: THEMES_TAG
 
     await expect(grid.frozenCell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
     expect(await grid.errorMessageTextOf(grid.frozenCell(0, COLUMN.qty))).toContain(QTY_MESSAGE);
-    await expect(grid.frozenCell(0, COLUMN.qty)).toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+    await expect(grid.frozenCell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
     await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
 
     await page.keyboard.press('ArrowDown');

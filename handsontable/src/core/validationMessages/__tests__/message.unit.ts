@@ -1,4 +1,5 @@
 import {
+  formatReaderText,
   readInvalidReason,
   readValidationMessage,
   resolveValidationMessage,
@@ -100,6 +101,25 @@ describe('validation message', () => {
 
       expect(meta).toEqual({ valid: false });
       expect(readInvalidReason(meta)).toBeUndefined();
+    });
+  });
+
+  describe('formatReaderText', () => {
+    it('reads the title as its own sentence before the message', () => {
+      expect(formatReaderText('Error', 'Qty must be 1 to 100')).toBe('Error. Qty must be 1 to 100');
+    });
+
+    it('adds no second period when the title already ends with punctuation', () => {
+      expect(formatReaderText('Error.', 'Qty')).toBe('Error. Qty');
+      expect(formatReaderText('Check this!', 'Qty')).toBe('Check this! Qty');
+      expect(formatReaderText('Why?', 'Qty')).toBe('Why? Qty');
+      expect(formatReaderText('Note:', 'Qty')).toBe('Note: Qty');
+      expect(formatReaderText('エラー。', 'Qty')).toBe('エラー。 Qty');
+    });
+
+    it('reads the message alone when the title is empty', () => {
+      expect(formatReaderText('', 'Qty must be 1 to 100')).toBe('Qty must be 1 to 100');
+      expect(formatReaderText('  ', 'Qty must be 1 to 100')).toBe('Qty must be 1 to 100');
     });
   });
 });
