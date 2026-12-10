@@ -156,6 +156,42 @@ describe('--json on a run', () => {
     });
   });
 
+  it('marks the changed entry of a deleted option, whose TODO comment the run writes, and not with --no-todo', async() => {
+    const files = {
+      'package.json': '{ "dependencies": { "handsontable": "^17.1.0" } }\n',
+      'src/grid.js': [
+        'import Handsontable from \'handsontable\';',
+        '',
+        'new Handsontable(document.querySelector(\'#grid\'), {',
+        '  data: [],',
+        '  correctFormat: true,',
+        '});',
+        '',
+      ].join('\n'),
+    };
+    const only = ['--only', '18.0.0/correct-format-removed'];
+
+    await inPlainProject(files, async(dir) => {
+      const marked = documentOf((await migrate(dir, [...RANGE, ...only, '--dry-run', '--json'])).stdout);
+      const [removal] = marked.entries;
+
+      assert.equal(marked.entries.length, 1);
+      assert.equal(removal.ruleId, '18.0.0/correct-format-removed');
+      assert.equal(removal.severity, 'changed');
+      assert.equal(removal.line, 5);
+      assert.match(marked.changes[0].diff,
+        /^\+ *\/\/ TODO\(handsontable-codemod 18\.0\.0\/correct-format-removed\): Deleted correctFormat here\./m);
+      assert.equal(removal.marker, true);
+      // `counts.marked` counts the manual entries only.
+      assert.equal(marked.counts.marked, 0);
+
+      const plain = documentOf((await migrate(dir, [...RANGE, ...only, '--dry-run', '--json', '--no-todo'])).stdout);
+
+      assert.doesNotMatch(plain.changes[0].diff, /TODO\(handsontable-codemod/);
+      assert.equal(plain.entries[0].marker, false);
+    });
+  });
+
   it('writes the files without a diff, and a second run changes nothing', async() => {
     await inPlainProject(PROJECT, async(dir) => {
       const first = documentOf((await migrate(dir, [...RANGE, '--json'])).stdout);

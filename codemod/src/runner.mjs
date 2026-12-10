@@ -520,7 +520,13 @@ function createContext({
   };
 
   const report = (entry) => {
-    store(entry, { mark: true });
+    const stored = store(entry, { mark: true });
+
+    // The rule wrote the comment of this entry itself with `comment()` (a removal: one `changed` entry carries the
+    // advice that the comment repeats), so the code has it, as for `todo()`.
+    if (entry.commented === true && annotatable && options.todo !== false) {
+      stored.marked = true;
+    }
   };
 
   const markChanged = () => {

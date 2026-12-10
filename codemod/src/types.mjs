@@ -90,6 +90,8 @@
  * @property {boolean} [todo] `false` keeps a `manual` entry out of the code: no marker is left for it. Without it a
  * `manual` entry in a js or css part gets a `TODO(handsontable-codemod <ruleId>)` comment at its line, unless the
  * rule says `todo: false`.
+ * @property {boolean} [commented] `true` when the rule wrote the comment for this entry itself with `ctx.comment()`
+ * (a removal), so the entry counts as marked in the code, as one of `ctx.todo()` does.
  * @property {'earliest'|'latest'} [merge] Which entry owns a merged spot. `latest` (the default) lets the later entry
  * replace the earlier one: the net change, as a dependency range bump reports it. `earliest` keeps the first entry,
  * so the rule of the earliest migration keeps its id, message, and guide link: a `detect` rule with a `mergeKey` uses it.
