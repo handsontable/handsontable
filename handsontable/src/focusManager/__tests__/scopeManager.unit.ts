@@ -805,3 +805,171 @@ describe('FocusScopeManager click outside every scope', () => {
     other.manager.destroy();
   });
 });
+
+describe('FocusScopeManager with the grid scope disabled and an application scope active', () => {
+  let made: ReturnType<typeof makeManager>;
+  let toolbar: HTMLElement;
+  let appField: HTMLInputElement;
+
+  /**
+   * Appends an element to a parent and moves the focus to it.
+   *
+   * @param {HTMLElement} element The element to focus.
+   * @param {HTMLElement} parent The element to append it to.
+   * @returns {HTMLElement}
+   */
+  const focusIn = <T extends HTMLElement>(element: T, parent: HTMLElement): T => {
+    element.tabIndex = -1;
+    parent.appendChild(element);
+    element.focus();
+
+    return element;
+  };
+
+  /**
+   * Registers an application's toolbar scope next to the grid (it holds neither the grid nor its portal), and
+   * gives it the keyboard through its field.
+   *
+   * @param {object} [options] The scope's options.
+   */
+  const activateAppScope = (options: { shortcutsContextName?: string } = {}) => {
+    made.manager.registerScope('app', toolbar, options);
+    appField.focus();
+    made.hot.listen();
+    (made.hot.unlisten as jest.Mock).mockClear();
+  };
+
+  beforeEach(() => {
+    made = makeManager();
+    toolbar = document.createElement('div');
+    appField = document.createElement('input');
+    toolbar.appendChild(appField);
+    document.body.appendChild(toolbar);
+
+    // With `navigableHeaders` and no row or column headers the grid's scope is always disabled.
+    made.manager.registerScope('grid', made.container, {
+      runOnlyIf: () => false,
+      contains: (target: HTMLElement) => isInGridScope(made.container, made.portal, target),
+    });
+  });
+
+  afterEach(() => {
+    made.manager.destroy();
+    document.body.replaceChildren();
+  });
+
+  it('should keep the grid listening when the focus moves to a field in the grid\'s portal', () => {
+    activateAppScope();
+
+    expect(made.manager.getActiveScopeId()).toBe('app');
+
+    // The comment editor sets its own context on its field's `focus` event, before the `focusin`.
+    made.setActiveContextName('plugin:comments');
+    focusIn(document.createElement('textarea'), made.portal);
+
+    expect(made.manager.getActiveScopeId()).toBeNull();
+    expect(made.hot.unlisten).not.toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(true);
+    expect(made.getActiveContextName()).toBe('plugin:comments');
+  });
+
+  it('should keep the grid listening when a cell of the grid is clicked', () => {
+    const cell = document.createElement('td');
+
+    activateAppScope();
+    made.container.appendChild(cell);
+    cell.click();
+
+    expect(made.manager.getActiveScopeId()).toBeNull();
+    expect(made.hot.unlisten).not.toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(true);
+  });
+
+  it('should unlisten when the focus moves to a menu in the grid\'s portal (control)', () => {
+    const menu = document.createElement('div');
+
+    activateAppScope();
+    menu.className = 'htMenu';
+    made.portal.appendChild(menu);
+    focusIn(document.createElement('div'), menu);
+
+    expect(made.manager.getActiveScopeId()).toBeNull();
+    expect(made.hot.unlisten).toHaveBeenCalled();
+  });
+
+  it('should unlisten when the focus moves to a page field outside every scope (control)', () => {
+    activateAppScope();
+    focusIn(document.createElement('input'), document.body);
+
+    expect(made.manager.getActiveScopeId()).toBeNull();
+    expect(made.hot.unlisten).toHaveBeenCalled();
+  });
+
+  it('should give the grid its shortcuts context back when a cell is clicked after a scope with its own context', () => {
+    const cell = document.createElement('td');
+
+    activateAppScope({ shortcutsContextName: 'app' });
+    expect(made.getActiveContextName()).toBe('app');
+
+    made.container.appendChild(cell);
+    cell.click();
+
+    expect(made.hot.isListening()).toBe(true);
+    expect(made.getActiveContextName()).toBe('grid');
+  });
+
+  it('should keep the comment editor\'s context when its field takes the focus from a scope with its own context', () => {
+    activateAppScope({ shortcutsContextName: 'app' });
+
+    made.setActiveContextName('plugin:comments');
+    focusIn(document.createElement('textarea'), made.portal);
+
+    expect(made.hot.isListening()).toBe(true);
+    expect(made.getActiveContextName()).toBe('plugin:comments');
+  });
+
+  it('should unlisten when the focus moves to a page field after a cell click left no scope active', () => {
+    const cell = document.createElement('td');
+
+    activateAppScope();
+    made.container.appendChild(cell);
+    cell.click();
+    expect(made.manager.getActiveScopeId()).toBeNull();
+
+    focusIn(document.createElement('input'), document.body);
+
+    expect(made.hot.unlisten).toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(false);
+  });
+
+  it('should unlisten when the focus leaves the grid that no scope ever held', () => {
+    made.hot.listen();
+    focusIn(document.createElement('input'), document.body);
+
+    expect(made.hot.unlisten).toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(false);
+  });
+
+  it('should keep the grid listening when the focus moves to a cell with no scope active', () => {
+    made.hot.listen();
+    focusIn(document.createElement('td'), made.container);
+
+    expect(made.hot.unlisten).not.toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(true);
+  });
+
+  it('should leave a click on a page element to the grid\'s outside-click handling', () => {
+    const cell = document.createElement('td');
+    const button = document.createElement('button');
+
+    activateAppScope();
+    made.container.appendChild(cell);
+    cell.click();
+    document.body.appendChild(button);
+    // A click whose handler selects a cell keeps the grid listening; `TableView` decides that.
+    button.click();
+
+    expect(made.hot.unlisten).not.toHaveBeenCalled();
+    expect(made.hot.isListening()).toBe(true);
+  });
+});

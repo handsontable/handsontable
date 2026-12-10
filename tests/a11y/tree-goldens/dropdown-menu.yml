@@ -1,34 +1,43 @@
 # grid
-- treegrid
-  - rowgroup
-    - row "Name Color"
+- treegrid:
+  - rowgroup:
+    - row "Alice Red":
+      - gridcell "Alice"
+      - gridcell "Red" [selected]
+    - row "Bob Green":
+      - gridcell "Bob"
+      - gridcell "Green" [selected]
+    - row "Charlie Blue":
+      - gridcell "Charlie"
+      - gridcell "Blue" [selected]
+    - row "Dave Green":
+      - gridcell "Dave"
+      - gridcell "Green" [selected]
+    - row "Eve Red":
+      - gridcell "Eve"
+      - gridcell "Red" [selected]
+  - rowgroup:
+    - row "Name Color":
       - gridcell
       - columnheader "Name"
       - columnheader "Color"
-  - rowgroup
-    - row "1 Alice Red"
+  - rowgroup:
+    - row "1":
       - rowheader "1"
-      - gridcell "Alice"
-      - gridcell "Red" [selected]
-    - row "2 Bob Green"
+    - row "2":
       - rowheader "2"
-      - gridcell "Bob"
-      - gridcell "Green" [selected]
-    - row "3 Charlie Blue"
+    - row "3":
       - rowheader "3"
-      - gridcell "Charlie"
-      - gridcell "Blue" [selected]
-    - row "4 Dave Green"
+    - row "4":
       - rowheader "4"
-      - gridcell "Dave"
-      - gridcell "Green" [selected]
-    - row "5 Eve Red"
+    - row "5":
       - rowheader "5"
-      - gridcell "Eve"
-      - gridcell "Red" [selected]
+  - rowgroup:
+    - row:
+      - gridcell
   - textbox "Color, row 1"
 # portal
-- menu "Column menu"
+- menu "Column menu":
   - menuitem "Insert column left"
   - menuitem "Insert column right"
   - separator
@@ -38,29 +47,30 @@
   - separator
   - menuitemcheckbox "Read only"
   - separator
-  - menuitem "Alignment" [expanded=false]
+  - menuitem "Alignment"
   - separator
-  - menuitem "Filter by condition:"
-    - listbox
-      - text: "None"
-  - menuitem "Filter by value:"
-    - group "Filter by value:"
-      - search
-        - textbox "Filter by value:"
-          - /placeholder: "Search"
+  - menuitem "Filter by condition:":
+    - text: Filter by condition
+    - combobox "Filter by condition": None
+  - menuitem "Filter by value:":
+    - group "Filter by value:":
+      - text: "Filter by value:"
+      - search:
+        - textbox "Filter by value:":
+          - /placeholder: Search
       - button "Select all"
       - button "Select none"
-      - list
-        - listitem [level=1]
-          - LabelText
-            - checkbox "Blue" [checked]
-        - listitem [level=1]
-          - LabelText
-            - checkbox "Green" [checked]
-        - listitem [level=1]
-          - LabelText
-            - checkbox "Red" [checked]
-  - menuitem "Action bar"
+      - list:
+        - listitem:
+          - checkbox "Blue" [checked]
+          - text: Blue
+        - listitem:
+          - checkbox "Green" [checked]
+          - text: Green
+        - listitem:
+          - checkbox "Red" [checked]
+          - text: Red
+  - menuitem "Action bar":
     - button "OK"
     - button "Cancel"
 - status

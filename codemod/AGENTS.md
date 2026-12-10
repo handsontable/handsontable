@@ -196,6 +196,17 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   `test/helpers/literals.mjs`, a plain parser walk that does not use `src/lib/literals.mjs`.
 - `test/indirect-sites.test.mjs` pins the code that holds options without showing it: the one-hop resolver, the custom renderer and file-read guards of `numericFormat.culture`, references and spreads as the value, the unrecognized-holder reports, wrapped selectors, indirect column-move hooks, dates from variables, and the marker of an entry inside a template literal.
 - A rule for a change that the migration guide does not describe sets `"inGuide": false`. Its entries and TODO comments then carry no guide link (`18.0.0/core-undo-methods`, `18.0.0/export-column-headers`). A rule with neither `guide` nor `inGuide: false` links the guide page without an anchor. A rule that sets both is a manifest error (`validateRule()`).
+- `test/suggest.test.mjs` pins each suggester of `src/lib/suggest/` by table (the exact code per input, and `null` for
+  every input outside the table), the registry, and `suggestionProblems()`. Its last block parses every suggestion in
+  the place it is meant for (between two keys of an object, between two JSX attributes with the tsx parser, as an object
+  alone, CSS with postcss), checks that `Intl` resolves each option as written, and prints only the numeric dates, whose
+  order and separators every ICU version writes the same way; any other formatted output differs between Node versions
+  and platforms, so no test reads it. `test/report-suggestion.test.mjs` pins the `suggestions` of an entry in the console and
+  Markdown reports, in `--json`, through the command line and the real executable, that a suggestion never reaches the
+  file, the `suggest` field of a rule (unknown name, a suggester of another kind, a rule that rewrites, the schema enum
+  against `SUGGESTERS`), and the list of shipped rules that carry one. The `suggest-*` fixtures of 18.0.0 match
+  `suggestions` in `report.json` (`fieldMatches()` in `test/helpers/fixtures.mjs` compares a list by content, and
+  `"suggestions": []` says that a spot gets none).
 - `test/rule-example.test.mjs` pins the `example` field of a rule: `exampleProblems()` (valid, wrong type, empty, missing
   `after`, unknown key, and the parity with the schema), the runner passing it to every entry of the rule, the console and
   Markdown reports (once per group, also when the group is cut at the limit, a fence that no line of the example can close,
@@ -240,7 +251,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/manifest.mjs`, `src/manifest.schema.json` | Manifest loading and validation, `RULE_KINDS`. `loadManifests()` also fails for a directory of the versions directory that is not named for a full semver version (a dot-directory is ignored) and for a `twins` id that is no rule of any manifest. |
 | `src/types.mjs` | JSDoc typedefs for the contracts below. No runtime code. |
 | `src/transforms/index.mjs` | The registry: `KIND_ORDER`, `PHASE_TWO_KINDS`, the module list. |
-| `src/adapters/*.mjs` | File type to parts and back (`css.mjs` also exports `CSS_PRECHECK` and `COMMON_NAME_PRECHECK`). `js.mjs` also gives a read-only `template` part to each inline Angular template (see Traps). `template.mjs` gives an `.html` or `.htm` file one read-only `template` part. `vue.mjs` splits a `.vue` file (see Traps). |
+| `src/adapters/*.mjs` | File type to parts and back (`css.mjs` also exports `CSS_PRECHECK` and `COMMON_NAME_PRECHECK`). `js.mjs` also gives a read-only `template` part to each inline Angular template (see Traps). `template.mjs` gives an `.html` or `.htm` file one read-only `template` part. `vue.mjs` splits a `.vue` file (see Traps; a script block of a Handsontable component, `hotComponent`, is always parsed and marked `setup` for `<script setup>`, see "A template binds the columns of the script"). |
 | `src/transforms/detect.mjs` | The `detect` kind: report-only matchers (vocabulary in Traps). `validateDetectRule()` checks a rule. |
 | `versions/18.1.0/custom/sanitizer-source.mjs` | Two `custom` rules for the `sanitizer` option, picked by the rule's `mode` (see Traps). |
 | `src/transforms/css-variables.mjs`, `theme-tokens.mjs` | `cssVariable` (css, js strings, template report) and `themeToken` kinds. |
@@ -279,6 +290,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/discover.mjs`, `git.mjs`, `diff.mjs` | Support modules. `git.mjs` resolves git once per `PATH` through `gitExecutable()`, lists the dirty paths with `--untracked-files=all`, and answers `isIgnored()`. |
 | `src/lib/find-executable.mjs` | `findExecutable(name, { env, platform, isFile })`: the first match in the absolute entries of `PATH` (an empty or relative entry and the current directory are never searched; on Windows only `.exe` and `.com`, `Path` in any case). |
 | `src/lib/safe-write.mjs` | `writeFileSafely(path, expected, output)`: temporary file, a last read of the target against `expected`, `rename`, the mode kept. `StaleFileError`. `writeReportFile(path, output)` writes the `--report` file the same way (a new file through a temporary file and a `rename`, an existing one through `writeFileSafely()`). |
+| `src/lib/suggest/*.mjs` | The suggesters behind the `suggest` field of a rule: pure functions from plain values (no AST) to a code string or `null`. `index.mjs` holds the registry (`SUGGESTERS`, each with the rule kinds it serves), `suggestionProblems()` (the check of `validateRule()`), and `suggestFor()`; `numbro.mjs`, `moment.mjs`, and `wrapper-border.mjs` hold the tables, `format.mjs` prints the code for its place (`printSuggestion()`: object keys, JSX attributes, or a bare object). |
 | `src/lib/markdown.mjs` | `codeSpan()` (a fence that fits the text), `codeBlock()` (a fenced block for the `example` of a rule: at least three backticks and one more than the longest run in the text, so no line can close it), `collapseBlankLines()` (the one blank line of the Markdown report, cut as CommonMark reads fences: nothing inside a fenced block changes), `markdownText(text, quoted)` (the message of an entry as Markdown that renders as text), and `plainText()` / `plainName()` (every Cc, Cf, Zl, and Zp character, and a lone CR, as `\x1b`, `\u202e`, or `\u{e0041}`: one rule for every output; `plainName()` also spells the line feed and the tab). A user-typed value that a message quotes (a path argument, an option, a command, a `--report` path, an unknown rule id, a version) goes through `plainName()` first, so a line break in it never reaches a message raw. |
 | `src/lib/line-endings.mjs` | `restoreLineEndings(source, printed, working)`, `dominantBreak()`, `splitLines()`: the line endings of a printed js part (see Traps). |
 | `src/lib/leading-trivia.mjs` | `splitBom()`, `maskShebang()` and `unmaskShebang()`, and `assertLeadingTrivia()`: what stands before the first statement of a printed js part (see Traps). |
@@ -468,13 +480,14 @@ of its earliest kind in `KIND_ORDER`.
 | `parser` | `ts`, `tsx`, or `babylon` for a `js` part, `null` for any other kind. |
 | `j` | jscodeshift API bound to the right parser. `null` unless `fileKind` is `js`. |
 | `root` | Parsed form, edited in place. `js`: a jscodeshift Collection. `css`: a postcss Root. `json`: the parsed value. |
-| `report(entry)` | Add `{ ruleId, severity: 'changed' or 'manual' or 'review' or 'warning', line?, message, lines?, scope?, mergeKey?, file?, quoted? }`. `manual` entries of a rule whose manifest says `severity: "review"` become `review` in the runner (see Traps, "Two classes of work left to the user"); a transform can also say `review` for one entry of a rule that reports both (the browser check). `file` names a file other than the part's (the `.browserslistrc` of a `package.json`); the runner adds `lineOffset` to `line` as before. `quoted` is kept on the entry, for the Markdown report. The runner fills `file`, `guideUrl`, and adds the part's `lineOffset` to `line` and `lines`. Identical entries collapse. `lines` lists every match of a collapsed group, and the renderers print them. `scope: 'run'` marks a note that is the same in every file (a rule's `note`): the `Report` keeps it once with the list of files, under "Read once", and counts it as a note (`counts().notes`), never as `manual` or `review`. A later entry with the same `mergeKey` in the same part replaces the earlier one, so two migration steps that touch one spot report the net result once. `merge: 'earliest'` keeps the first entry instead: two merge policies exist. `latest` (the default, used by `dependency` bumps) reports the net change with the latest target. `earliest` (used by `detect` rules that share a `mergeKey`) lets the rule of the earliest migration own the id, the message, and the guide link. `todo: false` keeps one `manual` entry out of the code. `markLine` is the line the generic marker is placed from when `line` names a spot inside a literal that cannot hold a comment (a line of a multi-line template literal, a key of a Sass map): the report keeps `line`. |
-| `todo(target, ruleId, text, comment?)` | Leave `TODO(handsontable-codemod <ruleId>): <first sentence of text> See <guide link>` before a js node or path or a postcss node, once, and add a `manual` entry with the whole `text`. `comment` replaces `text` as the source of the comment when the caller has a better short form. The link is added only for a rule with a `guide` anchor. Returns whether a comment was inserted. It calls `markChanged()` itself. `json` gets the entry only. A NodePath of a `JSXElement` or `JSXOpeningElement` gets a JSX comment `{/* ... */}` before the element (or before the expression that holds it) when the element is a child of another element, else a `//` comment on the enclosing statement when it starts at most 3 lines above, else on the element's first attribute. |
+| `report(entry)` | Add `{ ruleId, severity: 'changed' or 'manual' or 'review' or 'warning', line?, message, lines?, scope?, mergeKey?, file?, quoted?, suggestions? }`. `suggestions` is a list of `{ line, code }` (see "Add a suggestion to a report rule"): the runner adds `lineOffset` to each `line`, and a `line` of `null` stays `null`. `manual` entries of a rule whose manifest says `severity: "review"` become `review` in the runner (see Traps, "Two classes of work left to the user"); a transform can also say `review` for one entry of a rule that reports both (the browser check). `file` names a file other than the part's (the `.browserslistrc` of a `package.json`); the runner adds `lineOffset` to `line` as before. `quoted` is kept on the entry, for the Markdown report. The runner fills `file`, `guideUrl`, and adds the part's `lineOffset` to `line` and `lines`. Identical entries collapse. `lines` lists every match of a collapsed group, and the renderers print them. `scope: 'run'` marks a note that is the same in every file (a rule's `note`): the `Report` keeps it once with the list of files, under "Read once", and counts it as a note (`counts().notes`), never as `manual` or `review`. A later entry with the same `mergeKey` in the same part replaces the earlier one, so two migration steps that touch one spot report the net result once. `merge: 'earliest'` keeps the first entry instead: two merge policies exist. `latest` (the default, used by `dependency` bumps) reports the net change with the latest target. `earliest` (used by `detect` rules that share a `mergeKey`) lets the rule of the earliest migration own the id, the message, and the guide link. `todo: false` keeps one `manual` entry out of the code. `markLine` is the line the generic marker is placed from when `line` names a spot inside a literal that cannot hold a comment (a line of a multi-line template literal, a key of a Sass map): the report keeps `line`. |
+| `todo(target, ruleId, text, comment?, extra?)` | Leave `TODO(handsontable-codemod <ruleId>): <first sentence of text> See <guide link>` before a js node or path or a postcss node, once, and add a `manual` entry with the whole `text`. `comment` replaces `text` as the source of the comment when the caller has a better short form. The link is added only for a rule with a `guide` anchor. Returns whether a comment was inserted. It calls `markChanged()` itself. `json` gets the entry only. A NodePath of a `JSXElement` or `JSXOpeningElement` gets a JSX comment `{/* ... */}` before the element (or before the expression that holds it) when the element is a child of another element, else a `//` comment on the enclosing statement when it starts at most 3 lines above, else on the element's first attribute. `extra` is `{ suggestions }`: they go on the entry, never in the comment. |
 | `comment(target, ruleId, text)` | The comment half of `todo()`: the same TODO comment, no report entry. A removal uses it, so its one `changed` entry carries the advice. |
 | `removeStatement(path)` | Remove the expression statement, or the import declaration that `removeNamedImport()` emptied (its `cut` option), at a NodePath of a statement list, and return `true`. The statement is cut out of the printed text, so the statements around it keep their layout (see "TODO comments"). It returns `false` and does nothing for a statement that is not an expression statement of the parsed text, that a rule gave a comment, or that is not an item of a list: the caller then removes it from the tree and moves its comments. `false` for a part that is not `js`. |
 | `json` | For a `json` part, the `JsonDocument` that edits the text by offset: `setString(section, name, value)` and `addMember(section, name, value)` return `false` and change nothing when the scan of the text and the parsed file disagree, and the transform then reports `manual`. `null` for every other kind. A transform never prints a `package.json` with `JSON.stringify`. |
 | `css` | For a `css` part (a stylesheet or a Vue `<style>` block), the `CssDocument` that edits the text by offset and keeps `root` in step. A transform reads the postcss `root` and edits only through `replaceInDeclaration(declaration, pattern, replacement)`, `replaceInAtRule()`, and `todo()`/`comment()`. Each replace returns `null` (no match), `true`, or `false` (the text at the node's offsets is not what the model says, or the value holds a comment): on `false` the transform reports `manual` and edits nothing. A transform never assigns `decl.prop`, `decl.value`, or `params` itself and never stringifies `root`. `null` for every other kind. |
 | `fileSource` | The text of the whole file. A part of a Vue file shares its names with the other blocks and the template, and a rule that adds a name reads them here. |
+| `componentTemplates` | For a `js` part, the templates of the same file as `{ source, owner, scriptSetup }` (`ComponentTemplate` in `types.mjs`): the `<template>` of a Vue file (`owner: null`, the whole script is the component; `scriptSetup` says whether the file has a `<script setup>`) and each inline template of an Angular component (`owner` is the class its `@Component` decorates; a template whose decorator decorates no class is left out). Empty for every other part. `analyzeOptionObjects()` reads it (see Traps, "A template binds the columns of the script"). |
 | `hotComponent` | `true` for every part of a Vue file whose `<template>` uses a wrapper element or whose `<script>` names `handsontable`, else `false`: every `<style>` block of such a file is a Handsontable stylesheet for a rule with `unmarked`. |
 | `projectUsesHandsontable` | For an HTML page, in phase 1 of a plan with a rule that has `unmarked`: `true` when a `package.json` in the page's directory or above it (among the ones the run found) declares `handsontable` or `@handsontable/*`, `false` when they all do not, `null` when none is known or one cannot be read. A page with no mark of its own gets the `unmarked` report only when it is not `false`. |
 | `cssScope`, `lineOffset`, `fromText` | `'scoped'`, `'module'`, or `null` for the Vue `<style>` block of a `css` part; the part's zero-based line offset (add it by hand when a line is stored outside `report()`); the run's `--from` as text. |
@@ -503,7 +516,7 @@ Rules for transforms:
 ## Rule kinds and manifest fields
 
 `RULE_KINDS` in `src/manifest.mjs` is the validator's table: required and optional fields per kind, on top of
-the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `twinText`, `severity`, `example`). `safe` is
+the common fields (`id`, `kind`, optional `guide`, `safe`, `minConfidence`, `message`, `advice`, `twins`, `twinText`, `severity`, `example`, `suggest`). `safe` is
 required for every kind except `detect` and `exportRemoved` (see "The `safe` contract"). The field sets
 are provisional. The author of a kind's transform owns its row: add the fields the transform reads and mirror the
 change in `src/manifest.schema.json`. Extra properties on a rule are allowed. `test/manifest.test.mjs` pins the
@@ -893,10 +906,10 @@ Traps of this migration:
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, nine numbered changes under "Changes in
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, seventeen numbered changes under "Changes in
 specific features" and two under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
-`include` (four `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (seven, each
-with the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
+`include` (eleven `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
+the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
 `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
 outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
 rendered page once the guide is published, and cover each new section with a rule or an entry
@@ -938,13 +951,16 @@ The rules:
   needs a round in the codemod QA repository. The two fixtures of the rule are `detect-editor-shortcut-context` and
   `detect-editor-shortcut-context-negative`.
 
-`20.0.0/page-size-select-field` and `20.0.0/sheets-bar-tab-button` report a selector that stops matching after a DOM
-change. Both are `selector` matchers over
-stylesheets, js strings, and templates, with `severity: "manual"`. Both say `requires: "none"` with a `precheck` of the
-class root (`ht-page-size-section`, `ht-sheets-bar__tab`), as `19.0.0/non-commercial-license-key` does, because the
+`20.0.0/page-size-select-field`, `20.0.0/sheets-bar-tab-button`, `20.0.0/filters-value-list-checkboxes`,
+`20.0.0/multi-select-editor-shared-controls`, and `20.0.0/comment-textarea-field` report a selector that stops matching
+after a DOM change. All five are `selector` matchers over stylesheets, js strings, and templates, with
+`severity: "manual"`. All five say `requires: "none"` with a `precheck` of the class root (`ht-page-size-section`,
+`ht-sheets-bar__tab`, `htUI`, `ht-multi-select-editor`, `htComment`), as
+`19.0.0/non-commercial-license-key` does, because the
 guide's "Affects" line names tests, and a spec or a selectors module of a project often never names `handsontable`: the
-`hot-file` gate and the js precheck would skip it. The class names are `ht-` names, so the gate adds no safety, and a
-stylesheet needs no `unmarked` (`CSS_PRECHECK` counts an `ht-` name as a mark of the grid).
+`hot-file` gate and the js precheck would skip it. The class names are Handsontable's own (`ht-` names, and `htComment`),
+so the gate adds no safety, and a stylesheet needs no `unmarked` (`CSS_PRECHECK` counts an `ht-` or `ht[A-Z]` name as a
+mark of the grid).
 
 - `20.0.0/page-size-select-field` (guide section 10) reports a child combinator from `.ht-page-size-section` to
   `.ht-page-size-section__select-wrapper`, and a `select[aria-label]` selector that follows the section or its box in the
@@ -953,18 +969,46 @@ stylesheet needs no `unmarked` (`CSS_PRECHECK` counts an `ht-` name as a mark of
   because they still match (the aria-label branch reads no quote, comma, brace, or semicolon between the section and
   the `select`, so it never joins two strings of an inline script). A read of `getAttribute('aria-label')` has no
   pattern of its own, so the rule covers selectors only.
+- `20.0.0/overlay-close-shared-button` (guide section 16) reads stylesheets only. It reports `.ht-notification__close`
+  in a compound without `.ht-button` (the ghost button's rules outweigh it: a selector of the class alone, under
+  `.ht-notification`, or under `.handsontable`), and `::before` or `::after` (or the one-colon form) of
+  `.ht-license-popover__close`, which draws its glyph as an `.ht-icon` element now. `.ht-button.ht-notification__close`
+  in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`, and the license class alone stay
+  silent. A js selector for either button still finds it, so the rule leaves js alone.
+- `20.0.0/filters-condition-select-list` (the guide section on the Filter by condition select) reports the
+  `.htUISelectCaption`, `.htUISelectCaptionLabel`, and `.htUISelectDropdown` classes, `.htMenu` in the compound of
+  `.htFiltersConditionsMenu`, and a `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.htItemWrapper`
+  below `.htFiltersConditionsMenu` in the same selector. `requires: "none"` with a `precheck` of the three class roots.
+  `.htUISelect` and `.htFiltersConditionsMenu` alone stay silent (both survive), and so does a selector list whose `td`
+  belongs to another item (the branch reads no comma, brace, or quote between the class and the element).
 - `20.0.0/sheets-bar-tab-button` (guide section 11) reports `div.ht-sheets-bar__tab` (a `div` compound with the class,
   also with attributes or other classes between), `[role="button"]` in the compound of `.ht-sheets-bar__tab` on either
   side, the quoted, unquoted, and single-quoted `role` forms, and the same with a state modifier of the class
   (`--active`, `--dragging`). The class alone, `button.ht-sheets-bar__tab`, a modifier alone, `div.ht-sheets-bar__tab-label`,
   `div.ht-sheets-bar__tabs`, and a `[role="button"]` of another element stay silent.
+- `20.0.0/filters-value-list-checkboxes` (guide section 12) reports `.htUIMultipleSelectHot`, an `a` under
+  `.htUISelectAll` or `.htUIClearAll` (descendant or child), and, in a selector that starts at `.htUIMultipleSelect`,
+  `.htCheckboxRendererLabel`, `.htCheckboxRendererInput`, or a `table`, `tbody`, `tr`, or `td` element. The 20.0
+  classes (`.ht-filters-value-list__item`, `.htUISelectAll button`), `.htUIMultipleSelectSearch`, and the renderer's
+  classes outside the list (a checkbox cell keeps them) stay silent. The selector may wrap over lines between the two parts.
+- `20.0.0/multi-select-editor-shared-controls` (guide section 14) reports a `div` or a `label` in an `li` that follows
+  `.ht-multi-select-editor` in the same selector (`li div input`, `li > div > input`, `li label`, `li label[for]`), and
+  `[aria-label]` in the compound of `.ht-multi-select-editor-search-input` on either side. `li label` still matches in
+  20.0, but it now wraps the whole option, so it is reported too. `li .ht-checkbox__input`, `li .ht-checkbox__label`,
+  `li label.ht-checkbox`, a `div` of the search wrapper, the search input class alone, `[aria-labelledby]`, the same shapes under another
+  list, and two strings of an array (`'.ht-multi-select-editor'`, `'li label'`) stay silent. The `textbox` role of a
+  test's locator has no pattern of its own.
+- `20.0.0/comment-textarea-field` (guide section 15) reports a child combinator from `.htComments` to `textarea` or to
+  `.htCommentTextArea`, and `[aria-label]` in the compound of `.htCommentTextArea` on either side. A descendant selector,
+  `.htCommentsContainer > .htComments`, `.htComments > .ht-field`, `.htCommentCell`, `[aria-labelledby]`, and an unrelated `[aria-label]`
+  stay silent. A read of `parentNode` has no pattern, so the rule covers selectors only.
 
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the six rules, the line "Changes with no rule, to read in the guide: 7 in
-20.0.0." and `6 rules: 0 rewrite, 6 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the eleven rules, the line "Changes with no rule, to read in the guide: 8 in
+20.0.0." and `11 rules: 0 rewrite, 11 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error
@@ -1005,6 +1049,62 @@ holds a short snippet, do not repeat a long one in the example.
   three backticks. Keep the example short anyway: it is advice a reader copies.
 - **Only on a rule that reports.** An example shows a target shape the tool did not write. A rule with `safe: true` has
   nothing to show.
+
+### Add a suggestion to a report rule
+
+Where the replacement depends on the value at the spot (a Numbro pattern, a Moment format, the width and color of a
+removed variable), a rule that only reports can compute it per spot. Name a suggester in the rule's `suggest` field
+(`SUGGESTERS` in `src/lib/suggest/index.mjs`, mirrored in the `enum` of `manifest.schema.json`). `validateRule()` rejects
+an unknown name, a suggester that does not serve the rule's kind, and a rule that rewrites.
+
+- **A suggester is a table, not a parser.** It takes plain values and returns the code, or `null` for anything outside a
+  finite table it can prove: `numbro.mjs` accepts one restricted grammar, `moment.mjs` only exact formats whose order
+  and separators a known locale writes (checked with the ICU of Node 22), and the currency of a culture comes from the
+  language files of Numbro 2.5, keyed by its full tag, minus the four cultures whose Numbro currency is not the one of
+  their region. Return `null` rather than a guess, because a reader copies the code. `test/suggest.test.mjs` pins the
+  exact output of every grammar branch and every date and time format, a sample of the culture currency table, and the
+  out-of-table inputs with `null`; a new grammar branch or format adds its row there. Check a new row against the old
+  library itself, the versions 17.1.0 shipped (numbro 2.5.0, which the root `pnpm-lock.yaml` also holds, and moment
+  2.30.1, where the lockfile holds 2.31.0: install both from npm in a scratch directory): the digits must be equal for
+  random values, ties and negative values included, and only what the locale decides (spaces, the side of a sign) may
+  differ. The comparison is a one-off script, not a test, because the suite does not install either library.
+- **What it reads.** `detect` (`suggestionInputOf()` in `transforms/detect.mjs`): `value` (the string at the matched
+  key, a literal or a `const` one hop away), `siblings` (the string keys of the object or JSX element that holds it),
+  and `outer` (the keys one level up, the column of a `numericFormat`), `opaque` (the levels whose object has a spread,
+  a computed key, a method, or an accessor, or that a write through the variable holding it may change
+  (`writtenLater()`: `col.locale = 'fr-FR'`, `Object.assign(col.numericFormat, ...)`, or a replacement of the object or
+  one above it; a write elsewhere in the variable, `settings.data = rows`, does not count, and a write through another
+  name is not seen), so a key may be set where the tool cannot see it: the numbro and date suggesters then give none
+  where they read that level), `added` (the keys of `outer` this run wrote: a node with no `loc`, as `optionMove`
+  builds), `place` (`property` or `jsx`), and `holder` (the key that holds the object of the match, and its place), so
+  the code is printed for the spot by `printSuggestion()` in `format.mjs`. An `annotatedObject` match passes its
+  object's literal keys and the place `object`. A template part and a dynamic site (an assignment, `setCellMeta()`) have
+  no path, so they get no suggestion. `cssVariable` (`suggestionFor()` in `css-variables.mjs`): the selector and the
+  custom properties of a rule at the top of the stylesheet, the names of the custom properties other rules set
+  (`elsewhere`), the names other rules with the same selector set to another value (`sameSelector`; another `<style>`
+  block of a Vue file counts as one, because the tool does not read its selectors; a selector list counts when it shares
+  one member with this rule's list, in any order), and `scoped` for a Vue `<style scoped>` or `module`, an Angular
+  component stylesheet, and a CSS Modules stylesheet (`*.module.css`; only for the suggestion, the `scopedAdvice` of the
+  rule does not change). `themeToken` (`handle()` in `theme-tokens.mjs`): the theme name of `registerTheme()` and the
+  values of the `tokens` object (`null`, so no suggestion, for one with a spread, a computed key, a method, or an
+  accessor).
+- **Order matters.** `optionMove` runs before `detect` (`KIND_ORDER`), so in a default run `18.0.0/numeric-format-culture`
+  has already moved `culture` to the column's `locale` when `18.0.0/numbro-pattern` reads it. The suggester reads both,
+  and trusts the outer `locale` for the currency of `$` only when this run wrote it (`added`) or it is `en-US`: Numbro
+  ignored the `locale` of 17.x, so a `locale` the code already had says nothing about what `$` showed.
+- **Where it goes.** The entry gets `suggestions: [{ line, code }]` (only when non-empty), and a collapsed entry gets
+  one per match that has one; the renderers print one block per distinct code with every line that has it
+  (`suggestionGroups()` in `report.mjs`), and `--json` lists each match and writes every line break as `\n`. `ctx.todo()` takes it as `{ suggestions }` in its fifth argument. `store()` in
+  `runner.mjs` adds the part's `lineOffset` to each `line`, as for `line` and `lines`. The console and Markdown reports
+  print it under its location, through `plainText()`; `--json` puts it on the entry. It never reaches the TODO comment
+  or the file, and the `Report` dedupe key leaves it out. The report names a suggestion by its line (one entry stands
+  for every match of a line, and a collapsed entry labels each suggestion with the line), so the matches of one line
+  keep their suggestion only when they all have the same code (`suggestionsOf()` in `detect.mjs`, which also gives no
+  suggestion to an `annotatedObject` match whose object another match reads, and `Report.add()`, which drops the
+  suggestion of a merged entry whose code differs). An entry that
+  a twin takes over (`ctx.todo()` returns early for the twin) drops its suggestion with it.
+- **One spot, one suggestion.** Where two rules report one block (`css-wrapper-border-width` and `-color`), only one
+  carries the suggester, or the reader sees the same code twice.
 
 ## How to add a rule kind or a transform
 
@@ -1915,6 +2015,54 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   exact-words check: a spot added later under a statement that already carries a comment of the rule gets none, and stays
   in the report. The 18.0 rule says nothing
   about 19.0 where the 19.0 twin says it (`helper-sanitize`).
+- **A template binds the columns of the script.** A Vue or Angular component keeps `columns` or `settings` in its
+  script and binds it in the template (`:columns="columns"`, `[settings]="settings"`), and the js part never reads the
+  template. So the runner hands every `js` part the templates of its file (`ctx.componentTemplates`: the Vue
+  `<template>`, and each inline Angular template with `owner`, the class its `@Component` decorates), and
+  `analyzeOptionObjects()` reads them: the template goes through `blankHtmlComments()` (a tag in a comment binds
+  nothing), `boundOptionSites()` (`option-sites.mjs`) lists the `settings`, `columns`, `cell`, and `cells` bindings of a
+  `<hot-table>` or `<HotTable>` to one plain name (also the Vue shorthand `:columns` with no value), and
+  `createComponentReader()` (`option-objects.mjs`, built once per part, so a template of many grids costs no extra walk:
+  `scan-complexity.test.mjs` counts it) finds what the name holds. A `settings` binding makes the objects grid objects
+  (origin `settings-binding`); the others make them objects of their level.
+  - **What a name is.** An Angular template reads the members of its own class (`memberValues()` of
+    `hot-bindings.mjs`, `own` values only). A Vue template reads the key of what `data()` or `setup()` of the exported
+    component returns (`export default { ... }`, `export default defineComponent({ ... })`, or a name of the script that
+    holds one of them; an inline child component is not the one), and, only when the file has a `<script setup>`
+    (`scriptSetup`, from the `setup` flag the Vue adapter sets on the part), a `const`, `let`, `var`, or function
+    declaration at the top of the script (also inside `ref()`, `shallowRef()`, `reactive()`, or `shallowReactive()` of
+    `vue`, at the top or in a `setup()` return). A plain `<script>` alone exposes only what the component returns, so its
+    top-level names are not read.
+  - **When it is `high`.** `options.mjs` rewrites in a `high` object only, so an object is `high` only when the name
+    holds that one value for its whole life: the history of `valuesOf()` and `memberValues()`, no `<name>.value = ...`
+    for a holder, and for a key of `data()` or `setup()` (a member of the instance) no member write of that name
+    anywhere in the part (an assignment, a destructuring, an update, a `for` head), and nothing that writes a key the
+    tool cannot name (`this[key] =`, `$set()`, `Vue.set(this)`, `$data`, `Object.assign(this)`,
+    `Object.defineProperty(this)`). An Angular input is `medium` (the parent sets it: `@Input()` or the `inputs` list of
+    `@Component`), and so is a binding on a tag that also has a bare `v-bind="object"`, which may override it. A name
+    the template writes (`templateWrittenNames()`: an assignment or a destructuring in an event binding, `v-model` with
+    any argument or modifier, `[(x)]`, a Vue 2 `.sync`) is `medium`, and a name the template declares
+    (`templateDeclaredNames()`: `v-for`, a slot, `let-`, `let`, `as`, `@for`, an Angular `#ref`) hides the script name
+    and is not read. `correct-format-vue-bound-columns` and its `-reassigned`, `-template-write`,
+    `-plain-script-top-level`, and `-commented-tag` neighbors pin the line.
+  - **The level above.** Each bound object of a lower level carries `boundBy`, the tags that bind it (`BoundTag`: the
+    attributes, and the objects of a `settings` binding the reader resolved). The `above` modifier reads those tags
+    (`tagValues()` in `detect.mjs`: a plain value or a bound string literal is the string, the resolved `settings`
+    objects give their values, an object literal in the attribute its key, any other `settings` or `v-bind` value is
+    unknown; for a cell, the columns of the same tag too) and adds what the script shows (`scriptValuesAbove()`, so an
+    `updateSettings()` of the instance still counts), leaving out the objects of other grids (the `settings` other tags
+    bind, `new Handsontable()`, JSX wrappers).
+  - A script block of a Vue file with a Handsontable component (`hotComponent`) is parsed even when it never says
+    Handsontable (a wrapper registered for the whole app), as its style blocks are; such a block that does not parse is
+    skipped quietly, as before.
+  - Not read: a `templateUrl` template (another file, and the tool reads one file at a time), a member or an expression
+    as the bound value (`state.columns`), `v-bind="object"`, a name a `computed()` or getter returns, and a `props` value.
+    In a file with two Angular components, a member of the same name in the other class makes both `medium`.
+  - Known gaps that can still give a wrong `high` (each needs more than one part or an alias analysis): a write from
+    the other script block of a file with both `<script>` and `<script setup>` (each block is its own part), a
+    `.value =` write through an alias of a `ref()` or a function parameter, a reassigned `export default` name, and a
+    spread after `data()` in the component object. A wrong `high` there is still a column of the grid, so the harm is a
+    rewrite of an object the grid may not keep.
 - **An inline Angular template is a `template` part.** `adapters/js.mjs` (`inlineTemplateParts()`) adds one read-only
   part for the `template` property of the object passed to `Component(...)` (a decorator or a call), when the file
   names `@angular/core`, as a string or a template literal (an expression `${}` becomes a space plus the line breaks it spans, so the lines

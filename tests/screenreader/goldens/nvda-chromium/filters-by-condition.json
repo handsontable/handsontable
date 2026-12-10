@@ -6,21 +6,21 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T07:57:18.933Z"
+    "at": "2026-12-09T08:58:31.703Z"
   },
   "steps": {
     "open-menu": "clear column 4 of 9",
-    "tab-to-condition": "list",
-    "open-conditions": "none 1 of 10",
-    "arrow-down-is-empty": "is empty 2 of 10",
-    "arrow-down-is-not-empty": "is not empty 3 of 10",
-    "arrow-down-is-equal-to": "is equal to 4 of 10",
-    "choose-condition": "list value edit blank",
+    "tab-to-condition": "filter by condition combo box none collapsed opens list",
+    "open-conditions": "expanded none 1 of 10 filter by condition list none 1 of 10",
+    "arrow-down-is-empty": "is empty not selected 2 of 10",
+    "arrow-down-is-not-empty": "is not empty not selected 3 of 10",
+    "arrow-down-is-equal-to": "is equal to not selected 4 of 10",
+    "choose-condition": "handsontable e 2e fixture filters available conditions document value edit blank",
     "type-value": "",
-    "shift-tab-to-select": "list",
+    "shift-tab-to-select": "filter by condition combo box is equal to collapsed opens list",
     "shift-tab-to-menu": "clear column 4 of 11",
     "shift-tab-to-cancel": "cancel button",
     "shift-tab-to-ok": "ok button",
-    "apply-filter": "table 1890 price 1 row 2 price column 4"
+    "apply-filter": "table 1890 price row 2 category column 4"
   }
 }

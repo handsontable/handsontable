@@ -1,5 +1,5 @@
 import { A11Y_DISABLED } from '../../../helpers/a11y';
-import { createIcon } from '../../../themes/engine/icons';
+import { createIcon, stampIconRevision } from '../../../themes/engine/icons';
 import type { IconOptions } from '../../../themes/engine/icons';
 import type { IconKey } from '../../../themes/types';
 import type { UiContext } from '../types';
@@ -109,6 +109,11 @@ export function createControlIcon(
   context: Pick<UiContext, 'rootDocument' | 'iconHost'>, name: IconKey, iconOptions?: IconOptions
 ): HTMLElement {
   const host = context.iconHost ?? { rootDocument: context.rootDocument, themeManager: null };
+  const icon = createIcon(host, name, iconOptions);
 
-  return createIcon(host, name, iconOptions);
+  // A surface that keeps its icons with `syncIcon()` would otherwise apply the theme's mapping to
+  // this element a second time on its first refresh.
+  stampIconRevision(host, icon);
+
+  return icon;
 }

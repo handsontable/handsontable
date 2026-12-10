@@ -6,15 +6,15 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T07:58:28.931Z"
+    "at": "2026-12-09T09:55:50.955Z"
   },
   "steps": {
-    "open-editor": "select options grouping search options edit has auto complete search blank",
+    "open-editor": "select options for a row 1 grouping search options for a row 1 edit search blank",
     "arrow-down-first": "list alpha check box checked",
     "arrow-down-second": "alfa check box not checked",
     "space-check": "checked",
     "arrow-down-third": "alto check box not checked",
-    "commit-selection": "alpha selected a row 3 column 2",
-    "back-to-committed": "alpha alfa selected a row 2 column 2"
+    "commit-selection": "alpha a row 3 column 2",
+    "back-to-committed": "alpha alfa a row 2 column 2"
   }
 }

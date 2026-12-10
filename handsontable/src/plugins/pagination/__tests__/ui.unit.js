@@ -1,12 +1,74 @@
 import { PaginationUI } from '../ui';
 import * as C from '../../../i18n/constants';
 import { syncIcon } from '../../../themes/engine/icons';
-import { createTestContext } from '../../../utils/ui/__tests__/testContext';
+import { getIconClassName } from '../../../themes/engine/utils/icons';
+import EventManager from '../../../eventManager';
+import { countListeners, createTestContext } from '../../../utils/ui/__tests__/testContext';
 
 // No `themeManager` on the stub `hot` - `syncIcon()` falls back to plain glyph classes, exactly
 // like a grid built without a `theme` config object (the common case).
 const stubSyncIcon = (container, slotClass, name, options) =>
   syncIcon({ rootDocument: document, themeManager: undefined }, container, slotClass, name, options);
+
+/**
+ * A `syncIcon()` bound to a stub theme manager that rewrites an icon's classes the way the real
+ * one does (`ThemeManager#applyIcon()`), with an icons revision the test can move.
+ *
+ * @returns {{ syncIcon: Function, moveRevision: Function, iconHost: object, applyIcon: Function }}
+ */
+function createThemedSyncIcon() {
+  let revision = 1;
+  const writeClasses = (element, name, options = {}) => {
+    element.className = [
+      'ht-icon',
+      getIconClassName(name),
+      options.flipInRtl ? 'ht-icon--flip-rtl' : '',
+      options.className ?? '',
+    ].filter(Boolean).join(' ');
+  };
+  const themeManager = {
+    getIconsRevision: () => revision,
+    applyIcon: jest.fn(writeClasses),
+    createIcon: (name, options) => {
+      const element = document.createElement('i');
+
+      writeClasses(element, name, options);
+
+      return element;
+    },
+  };
+  const iconHost = { rootDocument: document, themeManager };
+
+  return {
+    syncIcon: (container, slotClass, name, options) =>
+      syncIcon(iconHost, container, slotClass, name, options),
+    moveRevision: () => {
+      revision += 1;
+    },
+    iconHost,
+    applyIcon: themeManager.applyIcon,
+  };
+}
+
+/**
+ * A pagination state on the given page of the given number of pages, ten rows to a page.
+ *
+ * @param {number} currentPage The page.
+ * @param {number} totalPages The number of pages.
+ * @returns {object}
+ */
+function stateOn(currentPage, totalPages) {
+  return {
+    currentPage,
+    totalPages,
+    firstVisibleRowIndex: (currentPage - 1) * 10,
+    lastVisibleRowIndex: (currentPage * 10) - 1,
+    totalRenderedRows: totalPages * 10,
+    pageSizeList: [10],
+    pageSize: 10,
+    autoPageSize: false,
+  };
+}
 
 describe('PaginationUI', () => {
   let rootElement;
@@ -74,12 +136,19 @@ describe('PaginationUI', () => {
     );
 
     expect(buttons.map(button => button.tagName)).toEqual(['BUTTON', 'BUTTON', 'BUTTON', 'BUTTON']);
-    expect(buttons.map(button => Array.from(button.classList).join(' '))).toEqual([
-      'ht-page-navigation-section__button ht-page-first',
-      'ht-page-navigation-section__button ht-page-prev',
-      'ht-page-navigation-section__button ht-page-next',
-      'ht-page-navigation-section__button ht-page-last',
+    expect(buttons.map(button => button.type)).toEqual(['button', 'button', 'button', 'button']);
+    // The buttons are ghost icon-only buttons of the shared UI layer, and keep the classes the
+    // 19.x markup had, so a selector written against those still matches.
+    expect(buttons.map(button => Array.from(button.classList).sort().join(' '))).toEqual([
+      'ht-button ht-button--ghost ht-button--icon-only ht-page-first ht-page-navigation-section__button',
+      'ht-button ht-button--ghost ht-button--icon-only ht-page-navigation-section__button ht-page-prev',
+      'ht-button ht-button--ghost ht-button--icon-only ht-page-navigation-section__button ht-page-next',
+      'ht-button ht-button--ghost ht-button--icon-only ht-page-last ht-page-navigation-section__button',
     ]);
+    // The label sits between the previous and the next button, as before.
+    expect(Array.from(uiContainer.querySelector('nav.ht-page-navigation-section').children)
+      .map(child => (child.classList.contains('ht-page-navigation-section__label') ? 'label' : child.tagName)))
+      .toEqual(['BUTTON', 'BUTTON', 'label', 'BUTTON', 'BUTTON']);
 
     // Each button carries exactly one directional icon, and it mirrors under RTL. `ht-page-icon`
     // is the `syncIcon()` slot class a theme refresh finds the icon by.
@@ -88,11 +157,87 @@ describe('PaginationUI', () => {
 
       return icon ? Array.from(icon.classList).sort().join(' ') : null;
     })).toEqual([
-      'ht-icon ht-icon--flip-rtl ht-icon-arrow-left-with-bar ht-page-icon',
-      'ht-icon ht-icon--flip-rtl ht-icon-arrow-left ht-page-icon',
-      'ht-icon ht-icon--flip-rtl ht-icon-arrow-right ht-page-icon',
-      'ht-icon ht-icon--flip-rtl ht-icon-arrow-right-with-bar ht-page-icon',
+      'ht-button__icon ht-icon ht-icon--flip-rtl ht-icon-arrow-left-with-bar ht-page-icon',
+      'ht-button__icon ht-icon ht-icon--flip-rtl ht-icon-arrow-left ht-page-icon',
+      'ht-button__icon ht-icon ht-icon--flip-rtl ht-icon-arrow-right ht-page-icon',
+      'ht-button__icon ht-icon ht-icon--flip-rtl ht-icon-arrow-right-with-bar ht-page-icon',
     ]);
+  });
+
+  it('should name the navigation buttons after the translated phrases, with ariaTags off too', () => {
+    const plain = new PaginationUI({
+      rootElement,
+      uiContainer,
+      isRtl: false,
+      themeName: 'ht-theme-main',
+      phraseTranslator: key => `${key}-text`,
+      a11yAnnouncer: () => {},
+      syncIcon: stubSyncIcon,
+      uiContext: createTestContext({ ariaTags: false }),
+      pageSizeSelectId: 'page-size-2',
+    });
+    const container = plain.getContainer();
+
+    plain.setNavigationSectionVisibility(true);
+    plain.updateState(stateOn(2, 3));
+
+    expect(container.querySelector('.ht-page-first').getAttribute('aria-label'))
+      .toBe(`${C.PAGINATION_FIRST_PAGE}-text`);
+    expect(container.querySelector('.ht-page-prev').getAttribute('aria-label'))
+      .toBe(`${C.PAGINATION_PREV_PAGE}-text`);
+    expect(container.querySelector('.ht-page-next').getAttribute('aria-label'))
+      .toBe(`${C.PAGINATION_NEXT_PAGE}-text`);
+    expect(container.querySelector('.ht-page-last').getAttribute('aria-label'))
+      .toBe(`${C.PAGINATION_LAST_PAGE}-text`);
+
+    plain.destroy();
+  });
+
+  it('should run the navigation hooks on a click of an enabled button only', () => {
+    const hooks = {
+      firstPageClick: jest.fn(),
+      prevPageClick: jest.fn(),
+      nextPageClick: jest.fn(),
+      lastPageClick: jest.fn(),
+    };
+
+    Object.entries(hooks).forEach(([name, listener]) => ui.addLocalHook(name, listener));
+    ui.setNavigationSectionVisibility(true);
+    ui.updateState(stateOn(1, 3));
+
+    // `click()` on a natively disabled button dispatches nothing, so the event is dispatched
+    // directly: the listener itself must skip a disabled button.
+    ['first', 'prev', 'next', 'last'].forEach((name) => {
+      uiContainer.querySelector(`.ht-page-${name}`).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    // First and previous are disabled on the first page.
+    expect(hooks.firstPageClick).not.toHaveBeenCalled();
+    expect(hooks.prevPageClick).not.toHaveBeenCalled();
+    expect(hooks.nextPageClick).toHaveBeenCalledTimes(1);
+    expect(hooks.lastPageClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('should remove the navigation button listeners from the event manager on destroy', () => {
+    const eventManager = new EventManager({});
+    const own = new PaginationUI({
+      rootElement,
+      uiContainer,
+      isRtl: false,
+      themeName: 'ht-theme-main',
+      phraseTranslator: key => String(key),
+      a11yAnnouncer: () => {},
+      syncIcon: stubSyncIcon,
+      uiContext: createTestContext({ eventManager }),
+      pageSizeSelectId: 'page-size-3',
+    });
+    const buttons = Array.from(own.getContainer().querySelectorAll('.ht-page-navigation-section button'));
+
+    expect(buttons.map(button => countListeners(eventManager, button))).toEqual([1, 1, 1, 1]);
+
+    own.destroy();
+
+    expect(buttons.map(button => countListeners(eventManager, button))).toEqual([0, 0, 0, 0]);
   });
 
   it('should build the page-size select through the shared UI layer, named by a hidden label', () => {
@@ -229,6 +374,9 @@ describe('PaginationUI', () => {
     const buttons = Array.from(uiContainer.querySelectorAll('.ht-page-navigation-section button'));
 
     expect(buttons.map(button => button.querySelectorAll('.ht-icon').length)).toEqual([1, 1, 1, 1]);
+    // A rebuilt icon keeps the class the shared button centers it by.
+    expect(buttons.map(button => button.querySelector('.ht-icon').classList.contains('ht-button__icon')))
+      .toEqual([true, true, true, true]);
 
     const wrapper = uiContainer.querySelector('.ht-page-size-section__select-wrapper');
     const icons = wrapper.querySelectorAll('.ht-icon');
@@ -385,5 +533,69 @@ describe('PaginationUI#updateState() announcements', () => {
 
     expect(announcer).not.toHaveBeenCalled();
     expect(uiContainer.querySelector('.ht-page-navigation-section__label').textContent).toMatch(/ 2\/5$/);
+  });
+  it('should keep the shared button icon class on the icons a theme rewrites', () => {
+    const themed = createThemedSyncIcon();
+    const own = new PaginationUI({
+      rootElement,
+      uiContainer: document.createElement('div'),
+      isRtl: false,
+      themeName: 'ht-theme-main',
+      phraseTranslator: key => String(key),
+      a11yAnnouncer: () => {},
+      syncIcon: themed.syncIcon,
+      uiContext: createTestContext(),
+      pageSizeSelectId: 'page-size-themed',
+    });
+    const iconClasses = () => ['first', 'prev', 'next', 'last'].map(name => Array.from(
+      own.getContainer().querySelector(`.ht-page-${name} .ht-icon`).classList
+    ).sort().join(' '));
+    const expected = [
+      'ht-button__icon ht-icon ht-icon--flip-rtl ht-icon-arrow-left-with-bar ht-page-icon',
+      'ht-button__icon ht-icon ht-icon--flip-rtl ht-icon-arrow-left ht-page-icon',
+      'ht-button__icon ht-icon ht-icon--flip-rtl ht-icon-arrow-right ht-page-icon',
+      'ht-button__icon ht-icon ht-icon--flip-rtl ht-icon-arrow-right-with-bar ht-page-icon',
+    ];
+
+    // The first install already goes through the theme manager, which rewrites every class.
+    expect(iconClasses()).toEqual(expected);
+
+    themed.moveRevision();
+    own.refreshIcons();
+
+    expect(iconClasses()).toEqual(expected);
+
+    own.destroy();
+  });
+
+  it('should not apply the theme a second time to the button icons it drew on the build', () => {
+    const themed = createThemedSyncIcon();
+    const own = new PaginationUI({
+      rootElement,
+      uiContainer: document.createElement('div'),
+      isRtl: false,
+      themeName: 'ht-theme-main',
+      phraseTranslator: key => String(key),
+      a11yAnnouncer: () => {},
+      syncIcon: themed.syncIcon,
+      uiContext: createTestContext({ iconHost: themed.iconHost }),
+      pageSizeSelectId: 'page-size-themed-once',
+    });
+    const buttonIcons = () => ['first', 'prev', 'next', 'last'].map(name =>
+      own.getContainer().querySelector(`.ht-page-${name} .ht-icon`));
+    const appliedTo = () => themed.applyIcon.mock.calls.map(([element]) => element);
+    const icons = buttonIcons();
+
+    own.refreshIcons();
+
+    expect(appliedTo()).toEqual([]);
+    expect(buttonIcons()).toEqual(icons);
+
+    themed.moveRevision();
+    own.refreshIcons();
+
+    expect(appliedTo()).toEqual(expect.arrayContaining(icons));
+
+    own.destroy();
   });
 });

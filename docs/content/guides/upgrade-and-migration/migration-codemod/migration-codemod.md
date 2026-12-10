@@ -47,7 +47,7 @@ The codemod has no type information. It reports a spot it cannot confirm instead
 - It never inserts a sanitizer. Handsontable 18.0 stopped sanitizing HTML. The codemod reports the grids that pass markup to a surface that used to be sanitized, and you choose the sanitizer.
 - It never inserts or invents a license key. It reports a grid that sets none.
 - It does not rewrite templates or inline scripts. Vue, Angular, and HTML templates, and the inline `<script>` elements of an HTML page, are report-only. The codemod also reads the inline `template` of an Angular `@Component` and reports it, but edits nothing in it.
-- It does not convert Numbro.js patterns or Moment.js date formats. It reports each pattern that no longer works, because the replacement depends on what the pattern meant.
+- It does not rewrite Numbro.js patterns or Moment.js date and time formats. It reports each one that no longer works, because the replacement depends on what the pattern meant. For a common pattern or format, the report suggests the replacement code, which you copy yourself.
 - It does not format code or install packages. Run your formatter and your package manager afterward.
 
 ### What the codemod does on your machine
@@ -118,6 +118,8 @@ The console report groups the entries by rule and lists each location as `file:l
 The file from `--report` is a Markdown checklist with one checkbox per entry. The spots to review are in their own section, "To review".
 
 Where a rule cannot rewrite your code, its group can show a short example: the code before the change and the code after it. The console and the report file print the example once per rule, next to the guide link. In the `--json` document, every entry of the rule carries it as `example`. It shows the shape to aim for, so adapt it to your code.
+
+For a few rules, the report also computes the replacement from the value it found at each spot: the `Intl.NumberFormat` options for a Numbro.js pattern, the `Intl.DateTimeFormat` options for a Moment.js format, and the `box-shadow` rule for a wrapper border width. The console and the report file print it under the location, labeled `Suggested:`. In the `--json` document, the entry carries it as `suggestions`. The codemod never writes a suggestion into your file, and a spot gets one only when the codemod reads its value with certainty. Check the code before you paste it.
 
 ### Use the codemod in a script
 

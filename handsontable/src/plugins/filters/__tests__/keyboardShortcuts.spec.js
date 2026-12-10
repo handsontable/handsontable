@@ -147,14 +147,15 @@ describe('Filters keyboard shortcut', () => {
       await dropdownMenu(1);
       const initialSelectionState = getSelectedRange();
 
-      $(dropdownMenuRootElement().querySelector('.htUISelect')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUISelect button')).simulate('click');
 
       await waitForNextAnimationFrames(1);
 
       await keyDownUp(['Control/Meta', 'A']);
 
       expect(getPlugin('dropdownMenu').menu.isOpened()).toBe(true);
-      expect(getPlugin('filters').components.get('filter_by_condition').elements[0].getMenu().isOpened()).toBe(true);
+      expect(getPlugin('filters').components.get('filter_by_condition').elements[0].element
+        .querySelector('button').getAttribute('aria-expanded')).toBe('true');
       expect(getSelectedRange()).toEqual(initialSelectionState);
       expect(isListening()).toBe(false);
     });

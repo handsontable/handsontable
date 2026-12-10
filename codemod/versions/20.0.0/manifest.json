@@ -32,6 +32,10 @@
       "reason": "It changes how two editors react to a scroll or a resize, and a workaround for the old behavior has no pattern the tool can read."
     },
     {
+      "guide": "popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows",
+      "reason": "It changes where popups open and when they move, and the offset or repositioning code that your page adds to make up for it has no pattern the tool can read."
+    },
+    {
       "guide": "a-validator-function-gets-this-typed-as-cellproperties",
       "reason": "It only changes a type, so the TypeScript compiler reports it where it matters, and no pattern in your code marks it."
     },

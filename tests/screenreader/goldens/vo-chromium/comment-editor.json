@@ -6,18 +6,18 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:59:43.648Z"
+    "at": "2026-12-08T16:19:38.329Z"
   },
   "steps": {
-    "arrow-right-plain-cell": "b b1 column 3 row 1 a1 b1 c1 d1 e1 f1",
-    "arrow-down-commented-cell": "b b2 column 3 row 2 a2 b2 c2 d2 e2 f2",
+    "arrow-right-plain-cell": "b b1 column 2 row a1 b1 c1 d1 e1 f1",
+    "arrow-down-commented-cell": "b b2 column 2 row a2 b2 c2 d2 e2 f2",
     "open-comment-editor": "comment for b row 2 text entry area check the totals before friday insertion at end of text",
     "type-in-comment": "",
-    "save-with-control-enter": "b b2 column 3 row 2 a2 b2 c2 d2 e2 f2 tree grid 7 columns 10 rows",
+    "save-with-control-enter": "b b2 column 2 row a2 b2 c2 d2 e2 f2 tree grid 7 columns 21 rows",
     "reopen-saved-comment": "comment for b row 2 text entry area check the totals before friday call ana insertion at end of text",
-    "close-with-escape": "b b2 column 3 row 2 a2 b2 c2 d2 e2 f2 tree grid 7 columns 10 rows",
-    "arrow-down-after-close": "b b3 column 3 row 3 a3 b3 c3 d3 e3 f3",
-    "arrow-down-again": "b b4 column 3 row 4 a4 b4 c4 d4 e4 f4",
-    "arrow-left-second-comment": "a a4 column 2 row 4 a4 b4 c4 d4 e4 f4"
+    "close-with-escape": "b b2 column 2 row a2 b2 c2 d2 e2 f2 tree grid 7 columns 21 rows",
+    "arrow-down-after-close": "b b3 column 2 row a3 b3 c3 d3 e3 f3",
+    "arrow-down-again": "b b4 column 2 row a4 b4 c4 d4 e4 f4",
+    "arrow-left-second-comment": "a a4 column 1 row a4 b4 c4 d4 e4 f4"
   }
 }

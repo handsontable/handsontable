@@ -135,6 +135,19 @@ describe('createTextInput', () => {
     expect(control.labels![0].textContent).toBe('Value');
   });
 
+  it('returns the label and the control box, for a surface that renames the control on every open', async() => {
+    const input = createTextInput({ ...createTestContext(), id: 't4', label: '', hideLabel: true });
+
+    expect(input.label).toBe(input.control.labels![0]);
+    expect(input.label.className).toBe('ht-field__label ht-field__label--hidden');
+    expect(input.controlBox).toBe(input.control.parentElement);
+    expect(input.controlBox.className).toBe('ht-field__control');
+
+    input.label.textContent = 'Header name';
+
+    expect(input.control.labels![0].textContent).toBe('Header name');
+  });
+
   it('applies the type, value, placeholder, autocomplete, and class name options', async() => {
     const { control } = createTextInput({
       ...createTestContext(),
@@ -210,5 +223,7 @@ describe('createTextarea', () => {
     textarea.setValue('y');
 
     expect(textarea.control.value).toBe('y');
+    expect(textarea.label).toBe(textarea.control.labels![0]);
+    expect(textarea.controlBox).toBe(textarea.control.parentElement);
   });
 });

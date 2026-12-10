@@ -11,6 +11,7 @@ import { warnOnce } from '../../helpers/console';
 import { stringify } from '../../helpers/mixed';
 import { announce } from '../../utils/a11yAnnouncer';
 import { registerMenuEntries } from '../../utils/menu/menuEntries';
+import { createControlId } from '../../utils/ui/controls/ids';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts';
 import {
   EDITABLE_HEADERS_INPUT_LABEL,
@@ -279,6 +280,8 @@ export class EditableHeaders extends BasePlugin {
     this.#editor ??= new HeaderEditor({
       rootDocument: this.hot.rootDocument,
       container: this.hot.rootElement,
+      ariaTags: Boolean(this.hot.getSettings().ariaTags),
+      id: createControlId(this.hot, 'header-name'),
       onBlur: this.#onEditorBlur,
     });
 

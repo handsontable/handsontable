@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { ManifestError } from './errors.mjs';
 import { leavesDirectory } from './lib/paths.mjs';
 import { REPORT_ONLY_KINDS, requiresSafe } from './lib/safety.mjs';
+import { suggestionProblems } from './lib/suggest/index.mjs';
 import { registry } from './transforms/index.mjs';
 
 /**
@@ -63,6 +64,7 @@ export const COMMON_FIELDS = {
     twinText: 'string',
     severity: 'string',
     example: 'example',
+    suggest: 'string',
   },
 };
 
@@ -281,6 +283,10 @@ export function validateRule(rule, version) {
     } else if (field in rule && !FIELD_TYPES[type](rule[field])) {
       problems.push(`field "${field}" must be of type ${type}`);
     }
+  }
+
+  if (typeof rule.suggest === 'string') {
+    problems.push(...suggestionProblems(rule));
   }
 
   const hasNullKey = FIELD_TYPES.object(rule.optionKeys) && Object.values(rule.optionKeys).includes(null);

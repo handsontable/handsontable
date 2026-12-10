@@ -137,6 +137,19 @@ export class EditorRejectionPage {
   }
 
   /**
+   * Whether the active editor waits for the validator to answer a confirm.
+   */
+  async isEditorWaiting(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const { hot } = window as unknown as {
+        hot: { getActiveEditor(): { isWaiting(): boolean } | undefined };
+      };
+
+      return hot.getActiveEditor()?.isWaiting() ?? false;
+    });
+  }
+
+  /**
    * The source value of a cell.
    */
   async sourceAt(row: number, col: number): Promise<unknown> {
@@ -262,7 +275,24 @@ export class EditorRejectionPage {
    * @param contextName The scope's shortcuts context, or none to keep the default `grid` one.
    */
   async addAppScopeAroundGrid(contextName?: string): Promise<Locator> {
-    await this.page.evaluate((name) => {
+    return this.addAppScope('around-grid', contextName);
+  }
+
+  /**
+   * Registers an application's focus scope with a field of its own on the page. Where the scope sits decides
+   * what it holds:
+   * - `around-grid`: its toolbar and the grid's element, not the grid's portal (the comment editor's field);
+   * - `toolbar`: its toolbar alone, next to the grid;
+   * - `body`: `document.body`, so the grid and its portal too. It installs no focus catchers, which would land
+   *   outside `body`.
+   *
+   * With a context name, the scope switches to that context, which counts the Enter presses it gets.
+   *
+   * @param placement Where the scope sits.
+   * @param contextName The scope's shortcuts context, or none to keep the default `grid` one.
+   */
+  async addAppScope(placement: 'around-grid' | 'toolbar' | 'body', contextName?: string): Promise<Locator> {
+    await this.page.evaluate(([where, name]) => {
       const { hot } = window;
       const toolbar = document.createElement('div');
       const field = document.createElement('input');
@@ -285,13 +315,58 @@ export class EditorRejectionPage {
         });
       }
 
-      hot.getFocusScopeManager().registerScope('app', toolbar, {
-        ...(name ? { shortcutsContextName: name } : {}),
-        contains: (target: HTMLElement) => toolbar.contains(target) || gridElement.contains(target),
-      });
-    }, contextName);
+      const contextOption = name ? { shortcutsContextName: name } : {};
+
+      if (where === 'body') {
+        hot.getFocusScopeManager().registerScope('app', document.body, { ...contextOption, enableFocusCatchers: false });
+      } else {
+        hot.getFocusScopeManager().registerScope('app', toolbar, {
+          ...contextOption,
+          contains: (target: HTMLElement) => toolbar.contains(target) ||
+            (where === 'around-grid' && gridElement.contains(target)),
+        });
+      }
+    }, [placement, contextName] as const);
 
     return this.page.getByTestId('app-field');
+  }
+
+  /**
+   * Adds a field to the page outside every focus scope.
+   */
+  async addPageField(): Promise<Locator> {
+    await this.page.evaluate(() => {
+      const field = document.createElement('input');
+
+      field.type = 'text';
+      field.setAttribute('aria-label', 'Notes');
+      field.setAttribute('data-testid', 'page-field');
+      document.body.appendChild(field);
+    });
+
+    return this.page.getByTestId('page-field');
+  }
+
+  /**
+   * Loads an empty data set. With no cells drawn and `navigableHeaders` off, the grid's focus scope is
+   * disabled while the column headers stay on screen.
+   */
+  async loadNoRows(): Promise<void> {
+    await this.page.evaluate(() => window.hot.updateSettings({ data: [] }));
+  }
+
+  /**
+   * A column header of the master's top overlay, by its text.
+   */
+  columnHeader(name: string): Locator {
+    return this.page.locator('.ht_clone_top').getByRole('columnheader', { name, exact: true });
+  }
+
+  /**
+   * The id of the focus scope that holds the keyboard, or `null`.
+   */
+  async activeScopeId(): Promise<string | null> {
+    return this.page.evaluate(() => window.hot.getFocusScopeManager().getActiveScopeId());
   }
 
   /**

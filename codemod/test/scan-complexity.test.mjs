@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import templateAdapter from '../src/adapters/template.mjs';
 import { addFact, factSite } from '../src/lib/facts.mjs';
 import { createLineCounter, scanScripts, scanStyles } from '../src/lib/inline-script.mjs';
-import { templateOptionSites } from '../src/lib/option-sites.mjs';
+import { templateDeclaredNames, templateOptionSites, templateWrittenNames } from '../src/lib/option-sites.mjs';
 import { blankToolComments } from '../src/lib/tool-comments.mjs';
 import { buildPlan, VERSIONS_DIR, loadManifests } from '../src/manifest.mjs';
 import { transformFile } from '../src/runner.mjs';
@@ -530,6 +530,125 @@ describe('a js part is walked a fixed number of times, whatever the number of ru
 
     assert.ok(many <= few + 2, `${few} walks for 10 grids, ${many} for 80`);
   });
+
+  it('a suggestion for each annotated object reads the objects of the file once', async() => {
+    const manifests = await loadManifests(VERSIONS_DIR);
+    const plan = buildPlan(manifests, ['18.0.0/numbro-pattern']);
+    const constant = index => `const f${index}: NumericFormatOptions = { pattern: '0,0.00' };\n`;
+    const sourceOf = count => `import Handsontable from 'handsontable';\n${
+      Array.from({ length: count }, (_, index) => constant(index)).join('')}`;
+    const walks = count => countTraversals(async() => {
+      const { entries } = await transformFile({ filePath: 'a.ts', source: sourceOf(count), plan });
+      const suggested = entries.flatMap(entry => entry.suggestions ?? []);
+
+      // Every constant must get its suggestion, or the count would say nothing about the path that finds it.
+      assert.equal(suggested.length, count);
+    });
+    const few = await walks(2);
+    const many = await walks(20);
+
+    assert.ok(many <= few + 2, `${few} walks for 2 annotated objects, ${many} for 20`);
+  });
+
+  it('a template that binds the columns of many grids reads the script once', async() => {
+    const manifests = await loadManifests(VERSIONS_DIR);
+    const plan = buildPlan(manifests, ['19.0.0/col-widths-null']);
+    const sourceOf = count => `<template>\n${
+      Array.from({ length: count }, (_, index) => `  <hot-table :columns="c${index}" />\n`).join('')}</template>\n\n`
+      + `<script setup>\nimport { HotTable } from '@handsontable/vue3';\n\n${
+        Array.from({ length: count }, (_, index) => `const c${index} = [{ width: null }];\n`).join('')}</script>\n`;
+    const walks = count => countTraversals(async() => {
+      const { entries } = await transformFile({ filePath: 'a.vue', source: sourceOf(count), plan });
+
+      // Every bound column must be found, or the count would say nothing about the path that finds it.
+      assert.equal(entries.reduce((total, entry) => total + (entry.lines?.length ?? 1), 0), count);
+    });
+    const few = await walks(2);
+    const many = await walks(20);
+
+    assert.ok(many <= few + 2, `${few} walks for 2 bound grids, ${many} for 20`);
+  });
+
+  for (const [name, { filePath, sourceOf }] of Object.entries({
+    'data() keys of a Vue component': {
+      filePath: 'a.vue',
+      sourceOf: count => `<template>\n${
+        Array.from({ length: count }, (_, index) => `  <hot-table :columns="c${index}" />\n`).join('')}</template>\n\n`
+        + `<script>\nexport default {\n  data() {\n    return {\n${
+          Array.from({ length: count }, (_, index) => `      c${index}: [{ width: null }],\n`).join('')
+        }    };\n  },\n};\n</script>\n`,
+    },
+    'settings of a Vue script setup': {
+      filePath: 'a.vue',
+      sourceOf: count => `<template>\n${
+        Array.from({ length: count }, (_, index) => `  <hot-table :settings="s${index}" />\n`).join('')}</template>\n\n`
+        + `<script setup>\nimport { HotTable } from '@handsontable/vue3';\n\n${
+          Array.from({ length: count }, (_, index) => `const s${index} = { columns: [{ width: null }] };\n`).join('')
+        }</script>\n`,
+    },
+    'members of an Angular component': {
+      filePath: 'a.component.ts',
+      sourceOf: (count) => {
+        const tags = Array.from({ length: count }, (_, index) => `    <hot-table [columns]="c${index}"></hot-table>\n`);
+        const members = Array.from({ length: count }, (_, index) => `  c${index} = [{ width: null }];\n`);
+
+        return `import { Component } from '@angular/core';\n\n@Component({\n  template: \`\n${tags.join('')}  \`,\n})\n`
+          + `export class Grid {\n${members.join('')}}\n`;
+      },
+    },
+  })) {
+    it(`a template that binds the ${name} of many grids reads the script once`, async() => {
+      const manifests = await loadManifests(VERSIONS_DIR);
+      const plan = buildPlan(manifests, ['19.0.0/col-widths-null']);
+      const walks = count => countTraversals(async() => {
+        const { entries } = await transformFile({ filePath, source: sourceOf(count), plan });
+
+        assert.equal(entries.reduce((total, entry) => total + (entry.lines?.length ?? 1), 0), count);
+      });
+      const few = await walks(2);
+      const many = await walks(20);
+
+      assert.ok(many <= few + 2, `${few} walks for 2 bound grids, ${many} for 20`);
+    });
+  }
+});
+
+describe('the template name scanners read a template once', () => {
+  for (const [name, input] of Object.entries({
+    'an unclosed v-for over many in': bytes => `<li v-for="${'a in '.repeat(Math.ceil(bytes / 5))}`,
+    'many unclosed v-for values': bytes => '<li v-for="a '.repeat(Math.ceil(bytes / 13)),
+    'many unclosed slot values': bytes => '<X #row="a '.repeat(Math.ceil(bytes / 11)),
+    'many v-for attributes': bytes => '<li v-for="a in b"></li>'.repeat(Math.ceil(bytes / 24)),
+    'an unclosed slot value': bytes => `<X v-slot="${'{ a } '.repeat(Math.ceil(bytes / 6))}`,
+    'many let words': bytes => 'let a '.repeat(Math.ceil(bytes / 6)),
+  })) {
+    it(`templateDeclaredNames(), ${name}: four times the text is four times the work`, async() => {
+      await measureGrowth({
+        input,
+        run: async(source) => {
+          templateDeclaredNames(source);
+        },
+        size: MIB / 256,
+      });
+    });
+  }
+
+  for (const [name, input] of Object.entries({
+    'an unclosed event value': bytes => ` @click="${'a = 1; '.repeat(Math.ceil(bytes / 7))}`,
+    'many unclosed event values': bytes => ' @click="a '.repeat(Math.ceil(bytes / 11)),
+    'many event attributes': bytes => '<b @click="a = 1"></b>'.repeat(Math.ceil(bytes / 22)),
+    'many v-model attributes': bytes => '<i v-model="a"></i>'.repeat(Math.ceil(bytes / 19)),
+  })) {
+    it(`templateWrittenNames(), ${name}: four times the text is four times the work`, async() => {
+      await measureGrowth({
+        input,
+        run: async(source) => {
+          templateWrittenNames(source);
+        },
+        size: MIB / 256,
+      });
+    });
+  }
 });
 
 describe('scanStyles() reads the style elements of a page once', () => {

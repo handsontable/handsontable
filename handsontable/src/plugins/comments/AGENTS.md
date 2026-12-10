@@ -289,14 +289,16 @@ activates the grid scope, which switches the context to `grid` at once. `#giveKe
 therefore activates the grid scope first whenever another scope (or none) holds the keyboard, so the
 `focusin` finds it active and changes nothing. A disabled grid scope (`isFocusScopeEnabled()` in
 `focusManager/scopeManager.ts`; with `navigableHeaders` and no row or column headers the scope is always
-disabled) is not activated: `activateScope()` does not ask `runOnlyIf`, and the `focusin` that finds no
-enabled scope holding the field deactivates the active one and unlistens the grid, so Escape and Ctrl+Enter
-did nothing and the note was lost. **Known limit:** with the grid scope disabled and an application's own
-scope active, that `focusin` still unlistens the grid when the application scope does not contain the
-field (the editor lives in `rootPortalElement`), so the editor gets no keys. Deactivating the application
-scope first is not a fix: a scope that does contain the field (one on `document.body`) is then activated
-again by the `focusin`, as a first activation that takes the context from the editor, where it used to be
-a re-activation that changed nothing.
+disabled) is not activated: `activateScope()` does not ask `runOnlyIf`, so the `focusin` that finds no
+enabled scope holding the field would deactivate it at once. With the grid scope disabled and an
+application's own scope active that does not contain the field (the editor lives in `rootPortalElement`),
+the `focusin` deactivates the application scope, and the scope manager keeps the grid listening because the
+field is inside the disabled grid scope's area (`isInDisabledGridScope()` in `focusManager/scopeManager.ts`).
+Its rollback of the application scope's context leaves `plugin:comments` alone, since the context already
+moved off the scope's own, so Escape and Ctrl+Enter still reach the editor. Do not move this into the plugin
+by deactivating the application scope first: a scope that does contain the field (one on `document.body`) is
+then activated again by the `focusin`, as a first activation that takes the context from the editor, where it
+is a re-activation that changes nothing.
 A cell editor gets the same protection in the scope manager
 instead (`isOpenEditorContextIn()` in `focusManager/scopeManager.ts`), because it sets its context and then
 focuses its field, in that order, from many editors. Pinned by `tests/e2e/editor-shortcuts-aria-tags-off.spec.ts`.
@@ -328,6 +330,23 @@ The shortcut context is a third case: `ShortcutManager` can create a context but
 - `disablePlugin()` also checks `getActiveContextName()` and hands the keyboard back to `grid`. Disabling
   the plugin while its editor had the focus otherwise leaves the emptied plugin context active, and the
   grid ignores the keyboard until the next click.
+
+## The textarea is a field of the UI layer, named by a hidden label
+
+`CommentEditor` builds the textarea with `createTextarea()` (`utils/ui/controls/`):
+`div.htCommentsContainer > div.htComments > div.ht-field > label.ht-field__label--hidden + div.ht-field__control >
+textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
+
+- **The name is the label's text, rewritten on every `show()`** from `getCellInputName()` (`utils/cellInputName.ts`,
+  "Comment for <column>, row <n>"). It holds with `ariaTags: false`, and no `aria-label` is written. An `aria-label` the
+  application set on the textarea still wins over the label, as ARIA does.
+- **The container has no `handsontable` class, on purpose.** `.handsontable` sets `position: relative` and the grid's
+  font (`base/_base.scss`), which would move the containing block of the absolute `.htComments`. So none of the layer's
+  rules, all scoped under `.handsontable`, reaches the portal: `_comments.scss` hides the label (`visually-hidden`) and
+  lays out `.ht-field` and `.ht-field__control` as plain blocks, and the textarea keeps the look it had.
+- **The textarea's `parentNode` is the control box, not `.htComments`.** Code that walks up from the textarea uses
+  `closest('.htComments')`; a child combinator `.htComments > .htCommentTextArea` matches nothing. The inline width and
+  height and the native resize grip stay on the textarea (`commentResize` reads them there).
 
 ## Editor positioning
 

@@ -78,7 +78,7 @@ export class FiltersMenuKeyboardPage extends FiltersValueListPage {
    * @returns {Locator} The select's root, which is what the plugin focuses.
    */
   conditionSelect(index: number): Locator {
-    return this.menu.locator('.htFiltersMenuCondition .htUISelect').nth(index);
+    return this.menu.locator('.htFiltersMenuCondition .htUISelect .ht-select').nth(index);
   }
 
   /**

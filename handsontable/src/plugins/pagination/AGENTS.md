@@ -296,6 +296,20 @@ button flex. The sheets bar buttons have the same floor (`_sheets-bar.scss`). Pi
 `tests/e2e/bar-button-target-size.spec.ts`: first and previous are disabled on page 1, so the spec pages
 forward first, as axe skips disabled buttons.
 
+## The navigation buttons are shared ghost buttons with the bar's own look
+
+First, previous, next, and last are built by `createButton()` (`../../utils/ui/controls/button.ts`) as ghost
+icon-only buttons (`NAVIGATION_BUTTONS` in `ui.ts`), with the legacy `ht-page-navigation-section__button` and
+`ht-page-<name>` classes passed as `className` and the slot class as `iconClassName`. Clicks go through the handle's
+`onActivate()`, which skips a disabled button, so `updateState()` sets the native disabled flag with `setDisabled()`
+and still writes the `--disabled` class and `aria-disabled` itself. The look stays the bar's: the
+`&__button` rules in `_pagination.scss` set the colors, border, padding, and radius, which size the box (the ghost
+icon-only rule sets no size of its own), and `:focus` sets `outline: none !important`, the one thing the ghost
+button imposes with no other rule to override it (the ghost focus outline is `!important`; the pager marks the
+focus with its border). Drop the reset and the buttons draw a second focus ring. `refreshIcons()` passes
+`BUTTON_ICON_CLASS` as the icon's `className`, because a re-sync rewrites the icon's classes. Pinned by
+`tests/e2e/bar-icon-buttons-shared-control.spec.ts` and `__tests__/ui.unit.js`.
+
 ## Styling: the label spans declare their own text metrics
 
 `ht-page-size-section__label` and `ht-page-navigation-section__label` are `<span>`s. They declare

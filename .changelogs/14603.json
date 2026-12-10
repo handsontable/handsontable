@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the Filter by condition select of the column menu from a caption with a nested menu grid to a button with a list of options: both selects have a name for screen readers, the arrow keys open the list, and a typed character moves to the next matching condition.",
+  "type": "changed",
+  "issueOrPR": 14603,
+  "breaking": true,
+  "framework": "none"
+}

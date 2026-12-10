@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:09:52.876Z"
+    "at": "2026-12-08T16:23:58.500Z"
   },
   "steps": {
-    "arrow-up-to-header": "price menu pop up column 3 row name price stock",
+    "arrow-up-to-header": "",
     "f2-open-field": "price contents selected header name edit text",
     "type-name": "",
     "enter-save": "cost menu pop up column 3 row name cost stock header renamed to cost",

@@ -340,6 +340,7 @@ export interface HotInstance {
   _getOperationScope(): OperationScope;
   _hasPendingValidation(): boolean;
   _isAnsweringStaleValidation(): boolean;
+  _getValidationCallId(): number | null;
   _applySettingsAndData(
     settings: Partial<GridSettings>, data: unknown[], source: string, cellOptionMetas?: CellOptionMetaEntry[] | null,
     keptCellMetas?: KeptCellMetas | null

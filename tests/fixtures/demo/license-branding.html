@@ -18,8 +18,14 @@
     if (!window.htTheme) {
       throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
     }
+    // `?noIcons=1` swaps in the `-no-icons` stylesheet variant, which ships no `--ht-icon-*`
+    // variables and no glyph rules: the popover's close must still draw its glyph there.
+    window.htNoIcons = htParams.get('noIcons') === '1';
     // Written into <head> so the themed stylesheet is present before first render.
-    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    document.write(
+      '<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme +
+      (window.htNoIcons ? '-no-icons' : '') + '.min.css">'
+    );
     // 1:1 with the Puppeteer legs (umd = handsontable.js, full-min =
     // handsontable.full.min.js, the exact file `test:production` loads).
     window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];

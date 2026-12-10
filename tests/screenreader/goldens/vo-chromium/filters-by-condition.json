@@ -6,21 +6,21 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:06:40.712Z"
+    "at": "2026-12-09T09:13:26.431Z"
   },
   "steps": {
     "open-menu": "",
-    "tab-to-condition": "list box column menu menu",
-    "open-conditions": "none menu item group",
-    "arrow-down-is-empty": "is empty menu item group",
-    "arrow-down-is-not-empty": "is not empty menu item group",
-    "arrow-down-is-equal-to": "is equal to menu item group",
-    "choose-condition": "value edit text blank column menu menu",
-    "type-value": "",
-    "shift-tab-to-select": "list box",
+    "tab-to-condition": "none filter by condition list box pop up collapsed combo box column menu menu",
+    "open-conditions": "none menu item 1 of 10",
+    "arrow-down-is-empty": "is empty not selected menu item 2 of 10",
+    "arrow-down-is-not-empty": "is not empty not selected menu item 3 of 10",
+    "arrow-down-is-equal-to": "is equal to not selected menu item 4 of 10",
+    "choose-condition": "handsontable e2e fixture filters availableconditions web content value edit text blank column menu menu",
+    "type-value": "90 18",
+    "shift-tab-to-select": "is equal to filter by condition list box pop up collapsed combo box",
     "shift-tab-to-menu": "clear column menu item group",
     "shift-tab-to-cancel": "cancel button",
     "shift-tab-to-ok": "ok button",
-    "apply-filter": "price 1890 column 4 row 1 mountain frame frames 1890 4 tree grid 5 columns 2 rows"
+    "apply-filter": "price 1890 column 3 row mountain frame frames 1890 4 tree grid 5 columns 5 rows"
   }
 }

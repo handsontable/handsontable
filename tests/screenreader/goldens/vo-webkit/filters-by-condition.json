@@ -6,21 +6,21 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:14:07.918Z"
+    "at": "2026-12-09T09:06:12.433Z"
   },
   "steps": {
-    "open-menu": "clear column menu item group 4 of 9 menu column menu 9 items",
-    "tab-to-condition": "none list item",
-    "open-conditions": "none menu item group 1 of 10 menu 10 items",
-    "arrow-down-is-empty": "is empty menu item group 2 of 10",
-    "arrow-down-is-not-empty": "is not empty menu item group 3 of 10",
-    "arrow-down-is-equal-to": "is equal to menu item group 4 of 10",
+    "open-menu": "",
+    "tab-to-condition": "n filter by condition list box pop up collapsed combo box menu column menu 9 items",
+    "open-conditions": "",
+    "arrow-down-is-empty": "is empty 2 of 10",
+    "arrow-down-is-not-empty": "is not empty 3 of 10",
+    "arrow-down-is-equal-to": "is equal to 4 of 10",
     "choose-condition": "value edit text",
     "type-value": "0 1890 value",
-    "shift-tab-to-select": "is equal to list item value",
+    "shift-tab-to-select": "is equal filter by condition list box pop up collapsed combo box",
     "shift-tab-to-menu": "clear column menu item group 4 of 11",
     "shift-tab-to-cancel": "cancel button",
     "shift-tab-to-ok": "ok button",
-    "apply-filter": "1890 table 5 columns"
+    "apply-filter": "price 1890 table 5 columns"
   }
 }

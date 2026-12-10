@@ -113,6 +113,22 @@ export function createIcon(
 }
 
 /**
+ * Marks an icon element with the revision of the theme's icon mapping it was built with, so a later
+ * `syncIcon()` on the same slot keeps it until the mapping moves. Does nothing when the instance has
+ * no theme manager: a plain glyph carries no stamp.
+ *
+ * @param {object} hot The Handsontable instance the icon was built for.
+ * @param {HTMLElement} icon The icon element `createIcon()` returned.
+ */
+export function stampIconRevision(hot: IconHost, icon: HTMLElement): void {
+  const themeManager = resolveThemeManager(hot);
+
+  if (themeManager) {
+    icon.dataset.htIconsRevision = String(themeManager.getIconsRevision());
+  }
+}
+
+/**
  * Keeps exactly one icon in a slot of a container that is re-rendered by hooks: creates the
  * element when missing, keeps it when the name is unchanged, replaces it when the name
  * changed, removes it when `name` is `null`.
@@ -180,11 +196,7 @@ export function syncIcon(
     className: [options.className, slotClass].filter(Boolean).join(' '),
   });
 
-  const themeManager = resolveThemeManager(hot);
-
-  if (themeManager) {
-    icon.dataset.htIconsRevision = String(themeManager.getIconsRevision());
-  }
+  stampIconRevision(hot, icon);
 
   if (existing) {
     existing.replaceWith(icon);

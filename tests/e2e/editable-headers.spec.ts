@@ -51,6 +51,22 @@ test.describe('Editable headers', { tag: THEMES_TAG }, () => {
     expect(await grid.headerChanges()).toEqual([]);
   });
 
+  test('draws a focus ring on the header input in forced colors', async({ page, theme, bundle }) => {
+    const grid = new EditableHeadersPage(page, theme, bundle);
+
+    await grid.goto();
+    await grid.cell(0, 2).click();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('F2');
+    await expect(grid.headerInput()).toBeFocused();
+
+    // Without forced colors the input draws no outline: the positive control that the read below sees
+    // a ring the forced colors add.
+    expect(await grid.headerInputOutline()).toMatchObject({ outlineStyle: 'none' });
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect(await grid.headerInputOutline()).toMatchObject({ outlineStyle: 'solid' });
+  });
+
   test('opens with F2 and Enter on a header focused with the keyboard', async({ page, theme, bundle }) => {
     const grid = new EditableHeadersPage(page, theme, bundle);
 
@@ -274,6 +290,32 @@ test.describe('Editable headers', { tag: THEMES_TAG }, () => {
     await page.keyboard.press('Enter');
 
     await expect(grid.columnHeader(2)).toHaveText('Qty');
+  });
+
+  test('names the input by its label with ariaTags off, and lays it over the whole header', async({
+    page, theme, bundle,
+  }) => {
+    const grid = new EditableHeadersPage(page, theme, bundle);
+
+    await grid.goto('plain', { ariaTags: false });
+    await grid.columnHeader(1).dblclick();
+
+    // The name comes from the field's hidden `label`, not from an ARIA attribute.
+    await expect(grid.headerInput()).toBeFocused();
+    await expect(grid.headerInput()).not.toHaveAttribute('aria-label');
+    await expect(grid.headerInput()).toHaveAccessibleName('Header name');
+
+    const [inputBox, headerBox] = await Promise.all([
+      grid.headerInput().boundingBox(),
+      grid.columnHeader(1).boundingBox(),
+    ]);
+
+    expect(inputBox).not.toBeNull();
+    expect(headerBox).not.toBeNull();
+    expect(Math.abs(inputBox!.x - headerBox!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(inputBox!.y - headerBox!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(inputBox!.width - headerBox!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(inputBox!.height - headerBox!.height)).toBeLessThanOrEqual(1);
   });
 
   test.describe('with column sorting', () => {
