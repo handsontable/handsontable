@@ -42,6 +42,18 @@ function isFlaggedInvalid(meta: CellProperties): boolean {
 }
 
 /**
+ * A cell whose last validation failed, captured for replay across a cache reset: its physical
+ * coordinates and the message (`invalidReason`) and title (`invalidReasonTitle`) the validation flow
+ * wrote next to `valid: false`, when it wrote them.
+ */
+export interface InvalidCellMetaEntry {
+  physicalRow: number;
+  physicalColumn: number;
+  invalidReason?: string;
+  invalidReasonTitle?: string;
+}
+
+/**
  * One cell meta property captured for replay across a cache reset, located by physical coordinates.
  */
 export interface CellMetaSnapshotEntry {
@@ -858,17 +870,28 @@ export default class CellMeta {
    * `isFlaggedInvalid()` for why, and for the own-property and `false`-only rules this shares with
    * `evictRow()`. Used together with `restoreInvalidMetas()` to keep the invalid-cell highlight
    * across the cache clear that `updateSettings` performs when its payload carries `cell`, `cells`
-   * or `columns`.
+   * or `columns`. The validation flow writes the message and its title (`invalidReason`,
+   * `invalidReasonTitle`) directly as well, so each entry carries them when the cell has them.
    *
-   * @returns {{physicalRow: number, physicalColumn: number}[]}
+   * @returns {InvalidCellMetaEntry[]}
    */
-  getInvalidMetas(): { physicalRow: number, physicalColumn: number }[] {
-    const result: { physicalRow: number, physicalColumn: number }[] = [];
+  getInvalidMetas(): InvalidCellMetaEntry[] {
+    const result: InvalidCellMetaEntry[] = [];
 
     for (const [physicalRow, rowMap] of this.metas) {
       for (const [physicalColumn, meta] of rowMap) {
         if (isFlaggedInvalid(meta)) {
-          result.push({ physicalRow, physicalColumn });
+          const entry: InvalidCellMetaEntry = { physicalRow, physicalColumn };
+
+          if (hasOwnProperty(meta, 'invalidReason')) {
+            entry.invalidReason = meta.invalidReason;
+          }
+
+          if (hasOwnProperty(meta, 'invalidReasonTitle')) {
+            entry.invalidReasonTitle = meta.invalidReasonTitle;
+          }
+
+          result.push(entry);
         }
       }
     }
@@ -881,14 +904,24 @@ export default class CellMeta {
    * property assignment, matching how the validation flow itself records the result. It deliberately
    * does not go through `setMeta`: that would record `valid` as a user-defined property, and every
    * later cache clear would then replay a stale `false` onto a cell that has since been corrected.
+   * The message and its title go back the same way, for the same reason.
    *
-   * @param {{physicalRow: number, physicalColumn: number}[]} invalidMetas Coordinates to flag as invalid.
+   * @param {InvalidCellMetaEntry[]} invalidMetas The cells to flag as invalid.
    */
-  restoreInvalidMetas(invalidMetas: { physicalRow: number, physicalColumn: number }[]) {
-    invalidMetas.forEach(({ physicalRow, physicalColumn }) => {
+  restoreInvalidMetas(invalidMetas: InvalidCellMetaEntry[]) {
+    invalidMetas.forEach(({ physicalRow, physicalColumn, invalidReason, invalidReasonTitle }) => {
       const cellMeta = this.getMeta(physicalRow, physicalColumn);
 
       cellMeta.valid = false;
+
+      if (invalidReason !== undefined) {
+        cellMeta.invalidReason = invalidReason;
+      }
+
+      if (invalidReasonTitle !== undefined) {
+        cellMeta.invalidReasonTitle = invalidReasonTitle;
+      }
+
       markCellMetaChanged(cellMeta);
     });
   }

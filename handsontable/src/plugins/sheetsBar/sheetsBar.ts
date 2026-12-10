@@ -199,9 +199,10 @@ interface TabMotion {
  * MergeCells' own bookkeeping, not options: the switch restores the merges, which writes them again, and a
  * kept copy would stay on the cells of a stored merge that no longer fits and is dropped. `valid` is read
  * from core's own list of the cells whose meta holds `valid: false` instead, whatever wrote it, so only a
- * `valid: false` is kept and a `valid: true` is dropped.
+ * `valid: false` is kept and a `valid: true` is dropped. `invalidReason` and `invalidReasonTitle` come from
+ * that list too, so they are kept only on a cell that stays invalid.
  */
-const UNKEPT_META_KEYS = new Set(['valid', 'hidden', 'spanned']);
+const UNKEPT_META_KEYS = new Set(['valid', 'invalidReason', 'invalidReasonTitle', 'hidden', 'spanned']);
 
 /**
  * The undo step types (and operation names) that insert, remove or move rows, columns or cells: the
@@ -7090,7 +7091,8 @@ export class SheetsBar extends BasePlugin {
    * leave: every key set through `setCellMeta()` (or put back by an undo of one), and a `valid: false` entry
    * for each cell whose last validation failed. The keys MergeCells keeps for itself (`hidden`, `spanned`) are
    * left out, because the switch restores the merges. `valid` comes only from core's list of the cells whose
-   * meta holds `valid: false`, so a `valid: true` is dropped.
+   * meta holds `valid: false`, so a `valid: true` is dropped. The validation message and its title
+   * (`invalidReason`, `invalidReasonTitle`) come from the same list and go back with the invalid mark.
    *
    * @returns {object[]}
    */
@@ -7103,8 +7105,16 @@ export class SheetsBar extends BasePlugin {
         entries.push({ row: physicalRow, col: physicalColumn, key, value });
       }
     });
-    metaManager.getInvalidCellMetas().forEach(({ physicalRow, physicalColumn }) => {
+    metaManager.getInvalidCellMetas().forEach(({ physicalRow, physicalColumn, invalidReason, invalidReasonTitle }) => {
       entries.push({ row: physicalRow, col: physicalColumn, key: 'valid', value: false });
+
+      if (invalidReason !== undefined) {
+        entries.push({ row: physicalRow, col: physicalColumn, key: 'invalidReason', value: invalidReason });
+      }
+
+      if (invalidReasonTitle !== undefined) {
+        entries.push({ row: physicalRow, col: physicalColumn, key: 'invalidReasonTitle', value: invalidReasonTitle });
+      }
     });
 
     return entries;
@@ -7112,21 +7122,38 @@ export class SheetsBar extends BasePlugin {
 
   /**
    * Splits a sheet's kept cell meta into what core puts back after the sheet's rows load: the keys the user
-   * set, and the cells to mark invalid.
+   * set, and the cells to mark invalid, each with the validation message and title it had.
    *
    * @param {object[]} entries The entries `#captureCellMeta` returned.
    * @returns {object}
    */
   static #toKeptCellMetas(entries: TrackedCellMeta[]): KeptCellMetas {
     const kept: KeptCellMetas = { userDefined: [], invalid: [] };
+    const reasons = new Map<string, { invalidReason?: string, invalidReasonTitle?: string }>();
+    const reasonOf = (row: number, col: number) => {
+      const cellKey = `${row},${col}`;
+      let reason = reasons.get(cellKey);
+
+      if (reason === undefined) {
+        reason = {};
+        reasons.set(cellKey, reason);
+      }
+
+      return reason;
+    };
 
     entries.forEach(({ row, col, key, value }) => {
-      if (key === 'valid') {
-        if (value === false) {
-          kept.invalid.push({ physicalRow: row, physicalColumn: col });
+      if (key === 'invalidReason' || key === 'invalidReasonTitle') {
+        if (typeof value === 'string') {
+          reasonOf(row, col)[key] = value;
         }
-      } else {
+      } else if (key !== 'valid') {
         kept.userDefined.push({ physicalRow: row, physicalColumn: col, key, value });
+      }
+    });
+    entries.forEach(({ row, col, key, value }) => {
+      if (key === 'valid' && value === false) {
+        kept.invalid.push({ physicalRow: row, physicalColumn: col, ...reasons.get(`${row},${col}`) });
       }
     });
 

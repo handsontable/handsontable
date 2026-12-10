@@ -328,5 +328,40 @@ describe('the validation message on the cell meta', () => {
     expect(postAfterValidate.mock.calls[0][0]).toBe(false);
     expect(postAfterValidate.mock.calls[0][5]).toEqual({ title: 'Quantity', description: 'Qty must be 1 to 100' });
   });
-});
 
+  it('keeps the message and the title when `updateSettings` restates `columns`', async() => {
+    build({ columns: [{ validator: titledQtyValidator }, {}] });
+
+    hot.setDataAtCell(0, 0, 500);
+    await flush();
+    hot.updateSettings({ columns: [{ validator: titledQtyValidator }, {}] });
+
+    expect(hot.getCellMeta(0, 0).valid).toBe(false);
+    expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
+    expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
+  });
+
+  it('keeps no message on a cell that was invalid without one when `updateSettings` restates `columns`', async() => {
+    build({ columns: [{ validator: silentValidator }, {}] });
+
+    hot.setDataAtCell(0, 0, 500);
+    await flush();
+    hot.updateSettings({ columns: [{ validator: silentValidator }, {}] });
+
+    expect(hot.getCellMeta(0, 0).valid).toBe(false);
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReason');
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+  });
+
+  it('keeps the message and the title when the meta cache resets', async() => {
+    build({ columns: [{ validator: titledQtyValidator }, {}] });
+
+    hot.setDataAtCell(0, 0, 500);
+    await flush();
+    hot.updateSettings({ type: 'numeric' });
+
+    expect(hot.getCellMeta(0, 0).valid).toBe(false);
+    expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
+    expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
+  });
+});
