@@ -128,7 +128,7 @@ How versions are chosen:
 - A rule can name the rules of earlier migrations that report the same spot (`twins`). In a run that holds both, the
   earliest reports the spot once and leaves the one marker, and a later migration leaves no second marker on code the
   earlier one marked. The 19.0 `resize-state-methods`, `helper-sanitize`, and `export-column-headers` use it.
-- The 18.1 to 19.0 migration (`versions/19.0.0/`, 44 rules: 8 rewrite and 36 report). It follows the released
+- The 18.1 to 19.0 migration (`versions/19.0.0/`, 45 rules: 8 rewrite and 37 report). It follows the released
   Handsontable 19.0.0 and its migration guide, and a default run reaches it with no flag.
 - A `notAutomated` list in a manifest for the changes that have no rule. `--list` prints how many there are.
 - Detect rules read the quoted values of a part (`regex` with `in: "strings"`), code without comments (`regex` with

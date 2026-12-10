@@ -31,7 +31,7 @@ function outsideCodeSpans(markdown) {
 function markupLeft(markdown) {
   return outsideCodeSpans(markdown).split('\n')
     .map(line => line.replace(/^- \[[ x]\] /, '').replace(/\\[\\`*_[\]<>&|~]/g, '').replace(/&(?:amp|lt|gt);/g, ''))
-    .filter(line => /[<>*_[\]|~]|&/.test(line) && !/^Guide: https?:\/\//.test(line));
+    .filter(line => /[<>*_[\]|~]|&/.test(line) && !/^\s*Guide: https?:\/\//.test(line));
 }
 
 describe('collapseBlankLines()', () => {
@@ -379,18 +379,20 @@ describe('the changes with no rule', () => {
 
     assert.equal(section.split('\n').filter(line => line.startsWith('- [ ] ')).length, 4);
     assert.ok(section.indexOf('### 18.1.0') < section.indexOf('### 19.0.0'));
-    assert.ok(section.includes('- [ ] [Expect expired key notices to reappear]'
-      + '(https://example.com/g18#expect-expired-key-notices-to-reappear) (behavior change): No pattern.\n'));
+    assert.ok(section.includes('- [ ] Expect expired key notices to reappear (behavior change): No pattern.\n'
+      + '  Guide: https://example.com/g18#expect-expired-key-notices-to-reappear\n'));
 
     const v19 = section.slice(section.indexOf('### 19.0.0')).split('\n').filter(line => line.startsWith('- [ ] '));
 
     assert.deepEqual(v19.map(line => /\) \(([^()]+)\): /.exec(line)?.[1] ?? /\(([^()]+)\): /.exec(line)[1]),
       ['behavior change', 'the TypeScript compiler reports it', 'deprecation, still works']);
-    assert.match(v19[0], /^- \[ \] \[Cmdctrl click moves it\]\(/);
+    assert.match(v19[0], /^- \[ \] Cmdctrl click moves it \(/);
     // The tags of a reason render as code, as in every message of the tool.
     assert.match(v19[0], /: A `click` `<b>`\.$/);
-    // A change with no guide link is named, not linked, and its title renders as text.
+    // A change with no guide link has no Guide line, and its title renders as text.
     assert.equal(v19[2], '- [ ] A row of the \\*deprecation\\* table (deprecation, still works): Still works.');
+    assert.ok(section.endsWith('Still works.\n'));
+    assert.deepEqual(markupLeft(section.replace('- [ ] A row of the \\*deprecation\\* table', '')), []);
   });
 
   it('adds no section when every change has a rule', () => {
@@ -421,8 +423,10 @@ describe('the changes with no rule', () => {
       assert.ok(run.stdout.includes(`\nChanges with no rule, to read in the guide: ${listed.length} in 19.0.0. `
         + 'They are listed in r.md.\n'), run.stdout);
 
+      assert.deepEqual(markupLeft(text), []);
+
       for (const item of listed) {
-        assert.ok(text.includes(`](${item.guideUrl})`), item.guide);
+        assert.ok(text.includes(`\n  Guide: ${item.guideUrl}\n`), item.guide);
       }
     });
   });

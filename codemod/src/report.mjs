@@ -314,7 +314,8 @@ function noRuleName(item) {
 }
 
 /**
- * The "Changes with no rule" section of the Markdown report: one checkbox per change, by version, then by kind.
+ * The "Changes with no rule" section of the Markdown report: one checkbox per change, by version, then by kind, with
+ * its guide link on a `Guide:` line, as a rule group has it.
  *
  * @param {object[]} notAutomated The `notAutomated` items of the plan.
  * @returns {string[]} The lines, none when the list is empty.
@@ -335,10 +336,8 @@ function markdownNoRule(notAutomated) {
       .map((item, index) => ({ item, index }))
       .sort((a, b) => (order.indexOf(a.item.kind) - order.indexOf(b.item.kind)) || (a.index - b.index))
       .forEach(({ item }) => {
-        const name = markdownText(noRuleName(item));
-        const label = item.guideUrl ? `[${name}](${item.guideUrl})` : name;
-
-        lines.push(`- [ ] ${label} (${NO_RULE_KINDS[item.kind] ?? item.kind}): ${markdownText(item.reason)}`);
+        lines.push(`- [ ] ${markdownText(noRuleName(item))} (${NO_RULE_KINDS[item.kind] ?? item.kind}): `
+          + `${markdownText(item.reason)}`, ...(item.guideUrl ? [`  Guide: ${item.guideUrl}`] : []));
       });
     lines.push('');
   });
