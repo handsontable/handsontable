@@ -805,7 +805,9 @@ class Border {
 
     // Mirror of the row lift below on the inline axis: the `inline_end` clone owns the band past the
     // `fixedColumnsEnd` line that the handle would otherwise hang into, so pull it inside the cell.
-    const isBottomHandleUnderInlineEndClone = this.isBottomHandleOccludedByInlineEndClone(toCol);
+    // The bottom handle sits on a merged block's corner, so both tests read the block's last row and column.
+    const [handleRow, handleColumn] = this.getBlockEndCorner(toRow, toCol);
+    const isBottomHandleUnderInlineEndClone = this.isBottomHandleOccludedByInlineEndClone(handleColumn);
     const bottomHandlerInline = Math.min(
       parseInt(String(isBottomHandleUnderInlineEndClone ? left + width - handleSize - 1 : left + width), 10),
       totalTableWidth - handleSize - (handleBorderSize * 2),
@@ -822,7 +824,7 @@ class Border {
 
     // Mirror of the top handle: the `bottom` clone owns the band below the `fixedRowsBottom` line
     // that the handle would otherwise hang into, so pull it fully inside the scrollable pane.
-    const isBottomHandleUnderBottomClone = this.isBottomHandleOccludedByClone(toRow);
+    const isBottomHandleUnderBottomClone = this.isBottomHandleOccludedByClone(handleRow);
 
     const bottomHandlerTop = Math.min(
       parseInt(String(isBottomHandleUnderBottomClone ? top + height - handleSize - 1 : top + height), 10),
@@ -2714,10 +2716,13 @@ class Border {
       const cornerHalfWidth = Math.ceil(parseInt(String(this.cornerDefaultStyle.width), 10) / 2);
       const cornerHalfHeight = Math.ceil(parseInt(String(this.cornerDefaultStyle.height), 10) / 2);
       const fillHandleAnchor = this.getFillHandleAnchor(toTDEl, toOffset, trimToWindow);
+      // A selected merged cell arrives as its first cell, while the handle sits on the block's corner: the
+      // freeze-line and last-track tests below read the block's last row and column.
+      const [cornerRow, cornerColumn] = this.getBlockEndCorner(toRow, toColumn);
 
-      const inlineEndShift = this.getCornerScrollbarShift(toColumn, 'vertical', toTDEl, isRtl);
+      const inlineEndShift = this.getCornerScrollbarShift(cornerColumn, 'vertical', toTDEl, isRtl);
       const liftsAtInlineEnd = inlineEndShift !== null || this.isCornerLiftedAtInlineEnd(
-        toColumn, fillHandleAnchor.left, toTDEl, trimmingContainer, isRtl
+        cornerColumn, fillHandleAnchor.left, toTDEl, trimmingContainer, isRtl
       );
 
       if (liftsAtInlineEnd) {
@@ -2736,9 +2741,9 @@ class Border {
         removeClass(this.corner!, 'wtCornerInlineEndEdge');
       }
 
-      const blockEndShift = this.getCornerScrollbarShift(toRow, 'horizontal', toTDEl, isRtl);
+      const blockEndShift = this.getCornerScrollbarShift(cornerRow, 'horizontal', toTDEl, isRtl);
       const liftsAtBlockEnd = blockEndShift !== null || this.isCornerLiftedAtBlockEnd(
-        toRow, fillHandleAnchor.top, toTDEl, trimmingContainer
+        cornerRow, fillHandleAnchor.top, toTDEl, trimmingContainer
       );
 
       if (liftsAtBlockEnd) {

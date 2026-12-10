@@ -305,6 +305,46 @@ test.describe('selection of a merged cell with an edge on a freeze line', { tag:
     expect(await grid.horizontalEdgesOnRowBottomIn('ht_clone_inline_start', 12)).toBe(0);
   });
 
+  /**
+   * Waits for the one fill handle a user can grab, and returns how far its center lies inside the
+   * block's bottom-end corner.
+   *
+   * @param {number} row The block's root row.
+   * @param {number} col The block's root column.
+   * @returns {Promise<{ dx: number, dy: number }>}
+   */
+  async function grabbableFillHandle(row: number, col: number): Promise<{ dx: number, dy: number }> {
+    await expect.poll(async () => (await grid.mergedBlockSelection(row, col)).fillHandles.length).toBe(1);
+
+    const [{ dx, dy }] = (await grid.mergedBlockSelection(row, col)).fillHandles;
+
+    return { dx, dy };
+  }
+
+  test('lifts the fill handle off the fixedRowsBottom line for a block that ends on it', async () => {
+    // Unlifted, the bottom clone covers the handle's lower half, its center included.
+    const block = { row: 10, col: 1, rowspan: 3, colspan: 3 };
+
+    await grid.initGrid({ data: tallData(), fixedRowsBottom: 2, mergeCells: [block] });
+    await grid.scrollRowToBottom(12, 4);
+    await grid.selectCells(block.row, block.col, block.row, block.col, false);
+
+    expect((await grabbableFillHandle(block.row, block.col)).dy).toBeLessThan(-1);
+  });
+
+  test('pulls the fill handle off the fixedColumnsEnd line for a block that ends on it', async () => {
+    // The block spans two columns and its last one is lined up with the end band, so the root
+    // column is not the one on the line.
+    const block = { row: 3, col: 6, rowspan: 3, colspan: 2 };
+
+    await grid.initGrid({ width: 300, fixedColumnsEnd: 2, mergeCells: [block] });
+    await grid.scrollHolderToInlineEnd();
+    await expect.poll(() => grid.lastFullyVisibleColumn()).toBe(7);
+    await grid.selectCells(block.row, block.col, block.row, block.col, false);
+
+    expect((await grabbableFillHandle(block.row, block.col)).dx).toBeLessThan(-1);
+  });
+
   test('draws no edge on the fixedRowsBottom line when only the block\'s first row lines up with it', async () => {
     // The block's first row ends on the freeze line and the rest of the block is scrolled below the
     // viewport. The freeze line runs through the block here, so the bottom overlay draws no edge.

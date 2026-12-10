@@ -219,7 +219,12 @@ the end-line test always did. The lookup is one `onModifyGetCellCoords` call (a 
 translations, no layout), made only once an edge lies on a line or the overlay is a bottom or end one, so a
 header clone with nothing on a line pays nothing for it. A custom border keeps its own row (no frozen overlay
 draws a copy of it, so a bottom-line rule read for the block's last row would hide an edge nothing redraws);
-its column follows the block, as the end-line test always read it. Pinned by the
+its column follows the block, as the end-line test always read it. The fill handle and the mobile bottom
+handle ask the same corner: `paint()` lifts the handle off the bottom or end line (`isCornerLiftedAtBlockEnd`,
+`isCornerLiftedAtInlineEnd`, `getCornerScrollbarShift`) and `updateMultipleSelectionHandlesPosition` pulls the
+mobile handle inside (`isBottomHandleOccludedByClone`, `isBottomHandleOccludedByInlineEndClone`) for the
+block's last row and column. Read from the first cell, a block ending on the line kept its handle half under
+the frozen pane, its center the clone's, and so did a block ending on the grid's last row. Pinned by the
 "selection of a merged cell with an edge on a freeze line" block of
 `tests/e2e/merge-cells-frozen-selection.spec.ts`. The outline hit test cannot see the `fixedRowsTop` case,
 because the master's own copy reaches the line, so that case measures the top overlay's edge
