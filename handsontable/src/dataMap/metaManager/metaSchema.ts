@@ -1940,7 +1940,7 @@ export default (): Record<string, unknown> => {
      * @memberof Options#
      * @type {boolean}
      * @default false
-     * @since 19.1.0
+     * @since 20.0.0
      * @category Core
      * @configScope grid
      *
@@ -9430,7 +9430,7 @@ export default (): Record<string, unknown> => {
      * @memberof Options#
      * @type {string|object|Function}
      * @default undefined
-     * @since 19.1.0
+     * @since 20.0.0
      * @category Core
      * @configScope grid columns cells cell
      *
