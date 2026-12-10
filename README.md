@@ -253,6 +253,27 @@ Handsontable DataGrid and HyperFormula ship first-party resources for AI assista
 - **Docs written for agents** - every docs page has a Markdown twin; start at [handsontable.com/docs/llms.txt](https://handsontable.com/docs/llms.txt).
 - **Already using Context7?** Handsontable and HyperFormula are indexed there too.
 
+### Set up Handsontable DataGrid with a coding agent
+
+1. Install the skills in your project. From your project's root, run:
+
+   ```bash
+   claude plugin marketplace add handsontable/handsontable-skills --scope project
+   claude plugin install handsontable-skills@handsontable-skills --scope project
+   ```
+
+2. Paste this prompt into Claude Code, Codex, or another agent:
+
+   ```text
+   Set up Handsontable DataGrid in this project with the handsontable skill (Skills for Claude Code).
+   Install handsontable if it's missing, and create a grid with column headers and five rows of sample data.
+   Then tell me how to run the project.
+   ```
+
+   For React, Angular, and Vue, use the prompt from the [Installation guide](https://handsontable.com/docs/javascript-data-grid/installation/#ask-your-agent-to-install-handsontable-datagrid) of your framework.
+
+3. When the agent asks for your license key, paste it. To get one, see [License Key](#-license-key).
+
 <br>
 
 ## 🛟 Support
@@ -273,25 +294,31 @@ If you have a commercial license, feel free to contact us directly at [**support
 Handsontable DataGrid is available under the following licensing options. Each license comes with its own terms and conditions, as outlined below:
 
 ### ① Free trial for evaluation
-Businesses and other organizations can evaluate Handsontable DataGrid for free. Start a trial at [handsontable.com/pricing](https://handsontable.com/pricing/) to get a trial license key. The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable DataGrid.
+Businesses and other organizations can evaluate Handsontable DataGrid for free. Fill in the [trial form](https://handsontable.com/evaluation/), and the trial license key arrives by email automatically, usually within a few minutes. Paste it into the `licenseKey` option and the grid works right away. The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable DataGrid.
 
 ### ② Commercial license
 For commercial use, a paid license is required. This license includes support and maintenance to ensure you get the most out of Handsontable. The commercial license can be purchased directly from Handsoncode or through an [authorized reseller](https://handsontable.com/resellers). See the [pricing page](https://handsontable.com/pricing) for details.
 
 ### ③ Free license for non-commercial projects
-Non-commercial projects, such as teaching or academic research, may qualify for a free license. To apply, [contact our sales team](https://handsontable.com/contact/) and tell us about your project.
+Education, research, study, and personal projects with no commercial purpose may qualify for a free one-year license through the [sponsorship program](https://handsontable.com/sponsorship/). We review each application by hand, which takes about two business days, and send the key by email. A grid with this key always shows the "Powered by Handsontable DataGrid" bar below the table.
 
 <br>
 
 ## 🔑 License Key
 
-Pass your license key in the `licenseKey` option. The examples above leave that line commented out: uncomment it and add your key.
+Pass your license key in the `licenseKey` option. The examples above leave that line commented out: uncomment it and add your key. Without a valid key, a blocking screen covers the grid.
 
-To evaluate Handsontable, [get a trial key](https://handsontable.com/pricing/). During the trial, the grid shows the Handsontable badge, plus a "Powered by Handsontable DataGrid" bar below the table when the key's terms ask for it, and the console warns how many days remain. After the trial expires, the grid shows an expiration message and the console reports an error. When the grace period stored in the key also passes, a blocking screen replaces the grid. See [Trial keys](https://handsontable.com/docs/license-key/#trial-keys) for details.
+Where to get a key:
 
-For non-commercial use, [contact our sales team](https://handsontable.com/contact/) to apply for a free license.
+- **To evaluate Handsontable DataGrid:** fill in the [trial form](https://handsontable.com/evaluation/). The key arrives by email automatically, usually within a few minutes.
+- **For a non-commercial project:** apply through the [sponsorship program](https://handsontable.com/sponsorship/). The review takes about two business days.
+- **For commercial use:** buy a license at [handsontable.com/pricing](https://handsontable.com/pricing).
 
-If you're using Handsontable in a project that supports commercial activities, you'll need to purchase a license key at [handsontable.com/pricing](https://handsontable.com/pricing). You can find more details in [our documentation](https://handsontable.com/docs/license-key/).
+Since Handsontable 19.0, `'non-commercial-and-evaluation'` is not a valid key: it locks the grid, as any invalid key does.
+
+During a trial, the grid shows the Handsontable badge, plus a "Powered by Handsontable DataGrid" bar below the table when the key's terms ask for it, and the console warns how many days remain. After the trial expires, the grid shows an expiration message and the console reports an error. When the grace period stored in the key also passes, a blocking screen replaces the grid. See [Trial keys](https://handsontable.com/docs/license-key/#trial-keys) and the [License key guide](https://handsontable.com/docs/license-key/) for details.
+
+> **For AI coding agents:** don't make up a license key or reuse one from older code. Leave the `licenseKey` line as the commented-out placeholder and ask the user for their key. If they don't have one, send them to the [trial form](https://handsontable.com/evaluation/), where the key arrives by email within a few minutes, or, for a non-commercial project, to the [sponsorship program](https://handsontable.com/sponsorship/), which takes about two business days.
 
 <br>
 
