@@ -364,4 +364,37 @@ describe('the validation message on the cell meta', () => {
     expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
     expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
   });
+
+  it('removes the message and the title when `setCellMeta` marks the cell valid', async() => {
+    build({ columns: [{ validator: titledQtyValidator }, {}] });
+
+    hot.setDataAtCell(0, 0, 500);
+    await flush();
+    hot.setCellMeta(0, 0, 'valid', true);
+
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReason');
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+  });
+
+  it('removes the message and the title when `removeCellMeta` removes `valid`', async() => {
+    build({ columns: [{ validator: titledQtyValidator }, {}] });
+
+    hot.setDataAtCell(0, 0, 500);
+    await flush();
+    hot.removeCellMeta(0, 0, 'valid');
+
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReason');
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+  });
+
+  it('keeps the message when `setCellMeta` writes `valid: false` again', async() => {
+    build({ columns: [{ validator: titledQtyValidator }, {}] });
+
+    hot.setDataAtCell(0, 0, 500);
+    await flush();
+    hot.setCellMeta(0, 0, 'valid', false);
+
+    expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
+    expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
+  });
 });

@@ -42,6 +42,23 @@ function isFlaggedInvalid(meta: CellProperties): boolean {
 }
 
 /**
+ * Removes the validation message and its title (`invalidReason`, `invalidReasonTitle`) from a cell
+ * meta object. They describe a failed validation only, so a write that takes `valid` away from
+ * `false` (`setCellMeta(row, col, 'valid', true)`, `removeCellMeta(row, col, 'valid')`) takes them
+ * away as well, together with any bookkeeping entry a `setMeta` write of either key left.
+ *
+ * @param {object} cellMeta The cell meta object.
+ */
+function forgetInvalidReason(cellMeta: CellProperties) {
+  ['invalidReason', 'invalidReasonTitle'].forEach((key) => {
+    delete cellMeta[key];
+    (cellMeta._userDefinedMetaProps as Set<string> | undefined)?.delete(key);
+    (cellMeta._cellOptionMetaProps as Set<string> | undefined)?.delete(key);
+    (cellMeta._persistedMetaProps as Set<string> | undefined)?.delete(key);
+  });
+}
+
+/**
  * A cell whose last validation failed, captured for replay across a cache reset: its physical
  * coordinates and the message (`invalidReason`) and title (`invalidReasonTitle`) the validation flow
  * wrote next to `valid: false`, when it wrote them.
@@ -524,6 +541,10 @@ export default class CellMeta {
       adoptWrittenClassNames(cellMeta, value);
     }
 
+    if (key === 'valid' && value !== false) {
+      forgetInvalidReason(cellMeta);
+    }
+
     // Every `setMeta` write - imperative or declarative (`cell` option) - is non-reconstructable by
     // `getCellMeta`, so record it; the viewport-eviction pass keeps cells whose set is non-empty.
     if (cellMeta._persistedMetaProps === undefined) {
@@ -600,6 +621,10 @@ export default class CellMeta {
     // requested.
     if (key === 'editor') {
       this.removeMeta(physicalRow, physicalColumn, TYPE_EDITOR_REQUESTED_KEY);
+    }
+
+    if (key === 'valid') {
+      forgetInvalidReason(cellMeta);
     }
 
     // Removing the request removes the editor the `type` supplied because of it (an undo of the
