@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T10:26:36.127Z",
+  "generatedAt": "2026-12-10T10:27:23.199Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2487
+    "entries": 2488
   },
   "rows": [
     {
@@ -287,11 +287,11 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 26,
-      "count30": 54,
-      "countAll": 54,
-      "runs30": 45,
-      "flakyRuns30": 45,
+      "count7": 27,
+      "count30": 55,
+      "countAll": 55,
+      "runs30": 46,
+      "flakyRuns30": 46,
       "branches30": 32,
       "nightlyRuns30": 0,
       "openBranches30": 32,
@@ -304,8 +304,8 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-10T09:15:38Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48502904301/attempts/2",
+        "seenAt": "2026-12-10T10:26:09Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48515954076",
         "branch": "feature/DEV-4375_Theme-API-keep-color-values",
         "leg": "e2e-webkit",
         "status": "flaky",
