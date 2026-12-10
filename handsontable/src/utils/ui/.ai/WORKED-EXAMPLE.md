@@ -2,11 +2,11 @@
 
 How one surface left its nested grid for the shared UI layer, step by step, in the order of "Building a surface on the layer" (`../AGENTS.md`). The surface is the condition select of the Filters panel in the column menu (pull request #14603, 20.0). Read it next to the code: every step names the files it changed.
 
-Size, for planning: 126 files, +2653 / −944. Of that, the surface itself is two files (`plugins/filters/ui/select.ts`, `component/condition.ts`), the shared code it fixed is about ten, and the rest is tests, fixtures, 22 language files, goldens, docs, and the codemod.
+Size, for planning: 126 files, +2653 / −944. Of that, the surface itself is three files (`plugins/filters/ui/select.ts`, `component/condition.ts`, `menu/focusController.ts`), the shared code it fixed is about ten, and the rest is tests, fixtures, 22 language files, goldens, docs, and the codemod.
 
 ## Before
 
-The select was a caption (`.htUISelectCaption`) that opened a second Handsontable instance, a one-column menu grid (`.htUISelectDropdown`, `.htFiltersConditionsMenu`), exposed as menu items under a `listbox`. The first select had no name a reader announced, and the second had none at all. Opening the list scrolled the window.
+The select was a caption (`.htUISelectCaption`) that opened a second Handsontable instance, a one-column menu grid (`.htFiltersConditionsMenu`), exposed as menu items under a `listbox`. The first select had no name a reader announced, and the second had none at all. Opening the list scrolled the window.
 
 ## 1. The accessibility plan
 
@@ -77,13 +77,13 @@ Unit tests:
 - `utils/ui/listbox/__tests__/listbox.unit.ts`: the separated option.
 - `utils/menu/menu/__tests__/popupFromMenu.unit.ts`: an anchor from another document, a press on the document itself.
 
-Playwright: `tests/e2e/filters-condition-select.spec.ts` (new, every theme and engine: names and roles, the second select's name, keys with the current option polled, Escape, arrows that do not reach the grid, the menu command case and a customer's input in a menu row, a second choice of the chosen condition, `ariaTags: false`). Four other specs and twelve page objects changed selectors; `FilterPanelPage` now finds a list by its open state, because six `ui-hosts` cases went red when it read the DOM order.
+Playwright: `tests/e2e/filters-condition-select.spec.ts` (new, every theme and engine: names and roles, the second select's name, keys with the current option polled, Escape, arrows that do not reach the grid, the menu command case and a customer's input in a menu row, a second choice of the chosen condition, `ariaTags: false`). Four other specs, eleven page objects, and the `filtersMenuKeyboard.ts` helper changed selectors; `FilterPanelPage` now finds a list by its open state, because six `ui-hosts` cases went red when it read the DOM order.
 
-The frozen Jasmine specs of `filters` were edited in place (five files, through `__tests__/helpers/utils.js` and `test/helpers/uiSurfaces.js`). The full Jasmine run of the Filters and menu folders, not only the pattern, found a press dispatched on the document itself (`isInsidePopupAnchoredIn()` threw).
+The frozen Jasmine specs of `filters` were edited in place (five spec files, and three helpers: `__tests__/helpers/utils.js`, `test/helpers/common.js`, and `test/helpers/uiSurfaces.js`). The full Jasmine run of the Filters and menu folders, not only the pattern, found a press dispatched on the document itself (`isInsidePopupAnchoredIn()` threw).
 
 Accessibility: 18 entries left `tests/a11y/axe-baseline.json`; three tree goldens changed. Nine `label-content-name-mismatch` entries remain on the menu row and belong to the row.
 
-Screen readers: the `filters-by-condition` and `filters-by-value` scenarios were updated (`tests/screenreader/scenarios/`) and their goldens recorded on the four pairs. NVDA with Chromium and Firefox read "Filter by condition, combo box, None", and on Enter "expanded" and the option. VoiceOver read nothing for the option until the button named it 50 ms after the open (`ACTIVE_OPTION_DELAY`). VoiceOver with WebKit still says nothing on Enter (DEV-4376); the affected steps are `moderate` in the scenario.
+Screen readers: the `filters-by-condition` and `filters-by-value` scenarios were updated (`tests/screenreader/scenarios/`) and their goldens recorded on the four pairs. NVDA with Chromium and Firefox read "Filter by condition, combo box, None", and on Enter "expanded" and the option. VoiceOver read nothing for the option until the button named it 50 ms after the open (`ACTIVE_OPTION_DELAY`). VoiceOver with WebKit still says nothing on Enter (DEV-4376). The scenario's notes record that as a finding, and the group stays serious on every pair.
 
 Visual: the selectors in `visual-tests/src/page-helpers.ts` and two specs; no baseline changed.
 

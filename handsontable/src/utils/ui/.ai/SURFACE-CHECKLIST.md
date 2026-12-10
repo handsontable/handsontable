@@ -47,7 +47,7 @@ Keys and focus:
 
 Public names and docs:
 
-- [ ] Old class names work (`className`, legacy), or a 20.0 migration step says what changed, with a before and after.
+- [ ] Old class names stay in the DOM and keep working (legacy, `.ai/BREAKING-CHANGES.md`). Removing one is the exception and a breaking change: say so in bold in the description, set `breaking: true` in the changelog entry, and add a 20.0 migration step with a before and after.
 - [ ] The step sits at the end of "Changes in specific features"; its number is checked again just before the merge.
 - [ ] A `detect` rule of the codemod for the old selectors, with a positive fixture per file type (five matches at most) and a negative one; `draft-manifest.test.mjs`, the site anchors, and the rule counts updated.
 - [ ] The surface's `AGENTS.md` and the status table of `../AGENTS.md` updated.
@@ -62,7 +62,7 @@ Styles:
 Tests run before the pull request:
 
 - [ ] Unit tests of the surface and of every layer module it touched, with `ariaTags` on and off.
-- [ ] The surface's Playwright spec on every theme, and in the WebKit project for its keys.
+- [ ] The surface's Playwright spec on every theme (`THEMES_TAG`). Its key tests carry `CROSS_BROWSER_TAG` (`@cross-browser`), so the `e2e-webkit` project of `tests/playwright-engines.config.ts` runs them.
 - [ ] `tests/e2e/ui-hosts.spec.ts`.
 - [ ] The whole Jasmine folder of the surface's plugin and of `utils/menu`, not only the pattern.
 - [ ] The specs of the popups it sits in or opens: `menu-scroll`, `popup-follow-reflow`, `popup-placement`.
