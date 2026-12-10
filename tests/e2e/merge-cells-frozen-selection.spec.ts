@@ -412,6 +412,20 @@ test.describe('selection of a merged cell with an edge on a freeze line', { tag:
     await expect.poll(() => grid.horizontalEdgesOnRowBottomIn('ht_clone_bottom', 12, 'area')).toBeGreaterThan(0);
   });
 
+  test('draws the bottom edge on the fixedRowsBottom line for a row selection that starts on a cut block\'s first cell', async () => {
+    // Without row headers the row selection starts on column 0, the first cell of the block it cuts.
+    await grid.initGrid({
+      data: tallData(),
+      rowHeaders: false,
+      fixedRowsBottom: 2,
+      mergeCells: [{ row: 12, col: 0, rowspan: 2, colspan: 10 }],
+    });
+    await grid.scrollRowToBottom(12);
+    await grid.selectRows(12, 12);
+
+    await expect.poll(() => grid.horizontalEdgesOnBottomFreezeLine('area')).toBeGreaterThan(0);
+  });
+
   test('draws the end edge on the fixedColumnsEnd line for a column selection that cuts a block', async () => {
     // The column twin: the block in the last row runs into the frozen end columns.
     await grid.initGrid({

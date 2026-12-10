@@ -864,7 +864,9 @@ export class SelectionFeaturesPage {
       const master = document.querySelector('[data-testid="grid"] .ht_master .wtHolder');
       const rowHeaders = document.querySelector('[data-testid="grid"] .ht_clone_inline_start .wtHolder');
 
-      return !master || !rowHeaders || master.scrollTop === rowHeaders.scrollTop;
+      // Without row headers or frozen columns the clone renders nothing and has no scroll range to sync.
+      return !master || !rowHeaders || rowHeaders.scrollHeight <= rowHeaders.clientHeight ||
+        master.scrollTop === rowHeaders.scrollTop;
     })).toBe(true);
   }
 
@@ -2417,6 +2419,26 @@ export class SelectionFeaturesPage {
         .map(edge => edge.getBoundingClientRect())
         .filter(rect => rect.width > rect.height && Math.abs(rect.bottom - boundary) <= 2).length;
     }, [overlay, row, layer] as const);
+  }
+
+  /**
+   * The number of horizontal selection edges of the given layer the bottom clone displays on the
+   * `fixedRowsBottom` line, measured from the clone table's top edge, so it needs no row header.
+   *
+   * @param {string} [layer] The selection layer's class: `current` (the focus cell) or `area` (a range).
+   * @returns {Promise<number>}
+   */
+  async horizontalEdgesOnBottomFreezeLine(layer = 'current'): Promise<number> {
+    return this.page.evaluate((layerClass) => {
+      const clone = document.querySelector('[data-testid="grid"] .ht_clone_bottom .htCore')!;
+      const line = clone.getBoundingClientRect().top;
+
+      return Array.from(clone.closest('.ht_clone_bottom')!.querySelectorAll(`.wtBorder.${layerClass}`))
+        .filter(edge => !edge.classList.contains('corner') && !edge.className.includes('Handle') &&
+          getComputedStyle(edge).display !== 'none')
+        .map(edge => edge.getBoundingClientRect())
+        .filter(rect => rect.width > rect.height && Math.abs(rect.top - line) <= 2).length;
+    }, layer);
   }
 
   /**

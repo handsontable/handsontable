@@ -214,8 +214,10 @@ a block ending on it and drawn through the block for one whose first row ends on
 `fixedColumnsEnd` line. The hides in `paint()` read the same corner: a block that starts in a frozen column
 and runs past `fixedColumnsStart` is not "all in frozen columns", so the master keeps its half of the top
 edge on the `fixedRowsTop` line, and the bottom-line hide tests the block's last row. The corner is extended
-only when the border starts on the block's first cell, which is how a merged cell arrives. A cell range is
-already grown over whole merges, and a header selection is never grown (it can cut a merge, MergeCells R4):
+only for a box of one coordinate, which is how a merged cell arrives (the call sites read it from the
+unclamped corners). A cell range is already grown over whole merges, and a header selection is never grown
+(it can cut a merge, MergeCells R4, also one rooted on its own first cell, as a row selection with no row
+headers starts on column 0):
 extending its bottom-end cell's block moved `selectRows()` past the `fixedRowsBottom` line, and the bottom clone
 stopped drawing its edge there. The end-line test read the block for any range before, so a `selectColumns()`
 cut by a block running into the end band drew no edge on the `fixedColumnsEnd` line either; it does now. The

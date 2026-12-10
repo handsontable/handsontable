@@ -33,11 +33,12 @@ function createBorder(hookAnswer: (row: number, column: number, source: unknown)
   return Object.assign(Object.create(Border.prototype), { wot, settings: { selectionType } }) as BorderStub;
 }
 
-type CornerFn = (fromRow: number, fromColumn: number, toRow: number, toColumn: number) => [number, number];
+type CornerFn = (isSingleCell: boolean, toRow: number, toColumn: number) => [number, number];
 
+// The border's unclamped box, as `measure()` gets it: the extension applies to a box of one coordinate only.
 const rangeCorner = (border: BorderStub, from: [number, number], to: [number, number]): [number, number] =>
   (Border.prototype as unknown as { getBlockEndCorner: CornerFn })
-    .getBlockEndCorner.call(border, from[0], from[1], to[0], to[1]);
+    .getBlockEndCorner.call(border, from[0] === to[0] && from[1] === to[1], to[0], to[1]);
 
 // A selected merged cell reaches the border as one coordinate, its first cell.
 const corner = (border: BorderStub, row: number, column: number): [number, number] =>
@@ -76,6 +77,26 @@ describe('Border#getBlockEndCorner', () => {
 
     expect(rangeCorner(border, [12, -1], [12, 9])).toEqual([12, 9]);
     expect(rangeCorner(border, [12, 0], [12, 9])).toEqual([12, 9]);
+  });
+
+  it('should keep the corner of a header selection that starts on the block\'s first cell', () => {
+    // A row selection with no row headers starts on column 0, the first cell of a block that spans the row.
+    const border = createBorder(() => [12, 0, 13, 9]);
+
+    expect(rangeCorner(border, [12, 0], [12, 9])).toEqual([12, 9]);
+  });
+
+  it('should not ask for the block of a range of several cells', () => {
+    let asked = 0;
+    const border = createBorder(() => {
+      asked += 1;
+
+      return [3, 1, 5, 2];
+    });
+
+    rangeCorner(border, [3, 1], [5, 2]);
+
+    expect(asked).toBe(0);
   });
 
   it('should keep the corner of a range that ends inside a block it does not start on', () => {
@@ -126,7 +147,7 @@ function createHandleBorder({ block, overlay = 'master', lastRendered = [99, 99]
 
 const handleCorner = (border: object, row: number, column: number): [number, number] =>
   (Border.prototype as unknown as { getRenderedBlockEndCorner: CornerFn })
-    .getRenderedBlockEndCorner.call(border, row, column, row, column);
+    .getRenderedBlockEndCorner.call(border, true, row, column);
 
 describe('Border#getRenderedBlockEndCorner', () => {
   it('should read the block\'s corner when the overlay shows it', () => {
