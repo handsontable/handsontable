@@ -3856,25 +3856,32 @@ export default function Core(
    * @param {object} cellMeta The cell meta the validators wrote on.
    * @param {boolean} valid The validity of the write that lands on the cell.
    * @param {number} structureVersion The structure version captured when validation started.
+   * @param {object} [reason] The validation message of the write that lands on the cell, when it is invalid.
    */
-  function restoreValidity(cellMeta: LedgerCellMeta, valid: boolean, structureVersion: number) {
+  function restoreValidity(
+    cellMeta: LedgerCellMeta, valid: boolean, structureVersion: number, reason?: InvalidReason,
+  ) {
     const answerMeta = readAnswerMeta(
       cellMeta as Parameters<typeof persistValidationResult>[0], displacedMetas.get(cellMeta) ?? null,
     );
+    const landingReason = valid ? undefined : reason;
 
     if (answerMeta === cellMeta) {
-      if (cellMeta.valid === valid) {
+      const currentReason = readInvalidReason(cellMeta);
+
+      if (
+        cellMeta.valid === valid &&
+        currentReason?.description === landingReason?.description &&
+        currentReason?.title === landingReason?.title
+      ) {
         return;
       }
 
       cellMeta.valid = valid;
-
-      if (valid) {
-        writeInvalidReason(cellMeta, undefined);
-      }
+      writeInvalidReason(cellMeta, landingReason);
     }
 
-    persistValidationResult(answerMeta, valid, structureVersion, valid ? undefined : readInvalidReason(cellMeta));
+    persistValidationResult(answerMeta, valid, structureVersion, landingReason);
   }
 
   /**
@@ -4222,7 +4229,7 @@ export default function Core(
                 );
               }
 
-              ledger?.answered(change, result);
+              ledger?.answered(change, result, result ? undefined : readInvalidReason(cellPropertiesReference));
               waitingForValidator.removeValidatorFormQueue();
             };
           }(i, cellProperties, changes[i])), source);

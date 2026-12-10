@@ -1,4 +1,5 @@
 import type { CellChange } from '../settings';
+import type { InvalidReason } from './validationMessages/message';
 
 /**
  * Tells whether a change source marks a correction a validator writes through a nested `setDataAtCell()`. Such a
@@ -27,19 +28,22 @@ export interface WriteLedgerCall {
    */
   register: (change: CellChange, key: string, cellMeta: LedgerCellMeta, structureVersion: number) => void;
   /**
-   * Records the validity a validator answered for a change. The cell meta is shared by every write to
-   * the cell, so it holds only what the last validator to answer wrote.
+   * Records the validity a validator answered for a change, and the validation message it gave for an
+   * invalid answer. The cell meta is shared by every write to the cell, so it holds only what the last
+   * validator to answer wrote.
    */
-  answered: (change: CellChange, valid: boolean) => void;
+  answered: (change: CellChange, valid: boolean, reason?: InvalidReason) => void;
   /**
    * Takes out the changes a newer write to the same cell has overtaken, and gives the cell the
-   * validity of the write that lands on it. `restoreValidity` receives that validity for every registered
-   * change, because a validator that answered later wrote its own on the shared cell meta; it leaves a cell
-   * that already holds it alone.
+   * validity of the write that lands on it. `restoreValidity` receives that validity, and the validation
+   * message of that write, for every registered change, because a validator that answered later wrote its
+   * own on the shared cell meta; it leaves a cell that already holds it alone.
    */
   claim: (
     changes: CellChange[],
-    restoreValidity: (cellMeta: LedgerCellMeta, valid: boolean, structureVersion: number) => void,
+    restoreValidity: (
+      cellMeta: LedgerCellMeta, valid: boolean, structureVersion: number, reason?: InvalidReason,
+    ) => void,
   ) => void;
   /**
    * Marks the cells of the changes that were applied as written by this call.
@@ -55,6 +59,7 @@ interface CellEntry {
   applied: number;
   inflight: number;
   valid?: boolean;
+  reason?: InvalidReason;
 }
 
 const accessorIds = new WeakMap<object, number>();
@@ -115,6 +120,7 @@ export function createWriteLedger() {
       cellMeta: LedgerCellMeta,
       structureVersion: number,
       valid?: boolean,
+      reason?: InvalidReason,
     }>();
 
     return {
@@ -135,11 +141,12 @@ export function createWriteLedger() {
           cells.set(key, { applied: 0, inflight: 1 });
         }
       },
-      answered(change, valid) {
+      answered(change, valid, reason) {
         const registered = changeKeys.get(change);
 
         if (registered) {
           registered.valid = valid;
+          registered.reason = valid ? undefined : reason;
         }
       },
       claim(changes, restoreValidity) {
@@ -153,13 +160,14 @@ export function createWriteLedger() {
 
           const isOvertaken = entry.applied > callSequence;
           const valid = isOvertaken ? entry.valid : registered.valid;
+          const reason = isOvertaken ? entry.reason : registered.reason;
 
           if (isOvertaken) {
             changes.splice(i, 1);
           }
 
           if (typeof valid === 'boolean') {
-            restoreValidity(registered.cellMeta, valid, registered.structureVersion);
+            restoreValidity(registered.cellMeta, valid, registered.structureVersion, reason);
           }
         }
       },
@@ -170,7 +178,11 @@ export function createWriteLedger() {
 
           if (registered && entry && entry.applied < callSequence) {
             entry.applied = callSequence;
-            entry.valid = registered.valid ?? entry.valid;
+
+            if (registered.valid !== undefined) {
+              entry.valid = registered.valid;
+              entry.reason = registered.reason;
+            }
           }
         });
       },

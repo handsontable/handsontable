@@ -1,5 +1,6 @@
 import Handsontable from '../../../index';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+import { waitUntil } from '../../../../test/helpers/common';
 
 /**
  * Lets the validator microtasks, and what their answers queue, run.
@@ -394,6 +395,30 @@ describe('the validation message on the cell meta', () => {
     await flush();
     hot.setCellMeta(0, 0, 'valid', false);
 
+    expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
+    expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
+  });
+
+  it('keeps the message of the write that lands when an older write answers valid later', async() => {
+    let answerOlderWrite;
+    const heldValidValidator = (value, callback) => {
+      if (Number(value) === 50) {
+        answerOlderWrite = () => callback(true);
+      } else {
+        callback(false, { title: 'Quantity', description: 'Qty must be 1 to 100' });
+      }
+    };
+
+    build({ columns: [{ validator: heldValidValidator }, {}] });
+
+    hot.setDataAtCell(0, 0, 50);
+    hot.setDataAtCell(0, 0, 500);
+    await waitUntil(() => hot.getDataAtCell(0, 0) === 500);
+    answerOlderWrite();
+    await flush();
+
+    expect(hot.getDataAtCell(0, 0)).toBe(500);
+    expect(hot.getCellMeta(0, 0).valid).toBe(false);
     expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
     expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
   });
