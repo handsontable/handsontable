@@ -280,7 +280,7 @@ Conformance levels used in this report:
     <tr>
       <td><strong>3.3.1 Error Identification</strong></td>
       <td>Partially Supports</td>
-      <td>Some input errors are not identified programmatically. Issues are related to labelling failures described under 3.3.2.</td>
+      <td>Some input errors are not identified programmatically. Issues are related to labelling failures described under 3.3.2. An invalid cell carries <code>aria-invalid</code>. With the <code>validationMessages</code> option on, the cell the selection moves to also points at the message popup with <code>aria-errormessage</code> and <code>aria-describedby</code>, so the message is part of the cell's accessible description; the option is off by default.</td>
     </tr>
     <tr>
       <td><strong>3.3.2 Labels or Instructions</strong></td>

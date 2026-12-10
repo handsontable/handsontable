@@ -51,6 +51,7 @@ export const SR_PAGE_COVERAGE = {
   'dropdown-menu': { scenarios: ['dropdown-menu', 'filters-by-value', 'column-menu-trigger'] },
   'filters-conditions': { scenarios: ['filters-by-condition'] },
   'text-editor': { scenarios: ['grid-core', 'grid-core-horizon', 'editor-rejection'] },
+  'validation-message': { scenarios: ['validation-message'] },
   'formula-builder': { scenarios: ['formula-builder', 'formula-bar'] },
   'formula-builder-suggestions': { scenarios: ['formula-builder', 'formula-suggestions'] },
   'formula-builder-function-help': { scenarios: ['formula-builder', 'formula-function-help'] },

@@ -238,6 +238,9 @@
     {"page":"text-editor","theme":"classic","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
     {"page":"time-editor","theme":"main","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
     {"page":"time-editor","theme":"horizon","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
-    {"page":"time-editor","theme":"classic","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"}
+    {"page":"time-editor","theme":"classic","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
+    {"page":"validation-message","theme":"main","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
+    {"page":"validation-message","theme":"horizon","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
+    {"page":"validation-message","theme":"classic","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"}
   ]
 }

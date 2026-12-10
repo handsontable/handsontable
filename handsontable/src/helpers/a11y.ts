@@ -39,6 +39,7 @@ export const A11Y_PRESSED = (val: boolean | string): [string, boolean | string] 
 export const A11Y_SORT = (val: string): [string, string] => ['aria-sort', val];
 export const A11Y_READONLY = (): [string, string] => ['aria-readonly', 'true'];
 export const A11Y_INVALID = (): [string, string] => ['aria-invalid', 'true'];
+export const A11Y_ERRORMESSAGE = (val: string): [string, string] => ['aria-errormessage', val];
 export const A11Y_CHECKED = (val: boolean | string): [string, boolean | string] => ['aria-checked', val];
 export const A11Y_SELECTED = (): [string, string] => ['aria-selected', 'true'];
 export const A11Y_AUTOCOMPLETE = (): [string, string] => ['aria-autocomplete', 'list'];

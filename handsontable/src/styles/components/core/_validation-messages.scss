@@ -1,0 +1,58 @@
+/*
+ * The popup that shows why a cell's value is invalid (`validationMessages`). It renders in the
+ * grid's portal, which carries the theme class but no `handsontable` class, so the rules stand
+ * on their own class. The look follows the formula error popup: a title over the message, on the
+ * menu surface. It uses existing tokens only.
+ */
+
+@mixin output {
+  .htValidationMessage {
+    position: fixed;
+    z-index: 1059;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ht-gap-size, 4px);
+    max-width: 280px;
+    overflow: auto;
+    padding: var(--ht-menu-vertical-padding, 4px) var(--ht-menu-horizontal-padding, 8px);
+    border: var(--ht-menu-border-width, 1px) solid var(--ht-menu-border-color, #e7e7e9);
+    border-inline-start: 3px solid var(--ht-notification-error-accent, #fa4d32);
+    border-radius: var(--ht-menu-border-radius, 4px);
+    background-color: var(--ht-background-color, #fff);
+    color: var(--ht-foreground-color, #222);
+    box-shadow: var(--ht-menu-shadow-x, 0) var(--ht-menu-shadow-y, 8px)
+      var(--ht-menu-shadow-blur, 16px)
+      color-mix(
+        in srgb,
+        var(--ht-menu-shadow-color, #000) var(--ht-menu-shadow-opacity, 8%),
+        transparent
+      );
+    font-family: var(--ht-font-family, inherit);
+    font-size: var(--ht-font-size, 14px);
+    line-height: var(--ht-line-height, 20px);
+    overflow-wrap: anywhere;
+    text-align: start;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .htValidationMessage__title {
+    font-weight: 600;
+    color: var(--ht-foreground-color, #222);
+  }
+
+  .htValidationMessage__message {
+    color: var(--ht-foreground-color, #222);
+    font-size: var(--ht-font-size-small, 12px);
+    line-height: var(--ht-line-height-small, 18px);
+  }
+
+  @media (forced-colors: active) {
+    .htValidationMessage {
+      border-color: CanvasText;
+    }
+  }
+}

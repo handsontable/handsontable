@@ -74,6 +74,8 @@ export type {
   SanitizerContext,
   TextExtractorContext,
   PasteClipboardData,
+  ValidationMessage,
+  ValidationMessageObject,
 } from './core/settings';
 
 /**
@@ -167,6 +169,8 @@ export interface CellMeta extends Omit<RemoveIndexSignature<ColumnSettings>, 'fi
   className?: string | string[];
   readOnly?: boolean;
   valid?: boolean;
+  invalidReason?: string;
+  invalidReasonTitle?: string;
   comment?: CommentObject;
   asyncState?: 'pending' | 'error' | null;
   asyncError?: string | null;

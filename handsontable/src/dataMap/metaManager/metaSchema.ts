@@ -1925,6 +1925,34 @@ export default (): Record<string, unknown> => {
 
     /**
      * @description
+     * The `validationMessages` option shows the message of an invalid cell in a popup next to the cell.
+     * The message comes from the validator's callback or from the
+     * [`validationMessage`](#validationmessage) option. The popup's title is the message's own `title`
+     * when it has one, and "Error" otherwise.
+     *
+     * You can set the `validationMessages` option to one of the following:
+     *
+     * | Setting   | Description           |
+     * | --------- | --------------------- |
+     * | `false`   | Do not show the popup |
+     * | `true`    | Show the popup        |
+     *
+     * @memberof Options#
+     * @type {boolean}
+     * @default false
+     * @since 19.1.0
+     * @category Core
+     * @configScope grid
+     *
+     * @example
+     * ```js
+     * validationMessages: true,
+     * ```
+     */
+    validationMessages: false,
+
+    /**
+     * @description
      * The `contextMenu` option configures the [`ContextMenu`](@/api/contextMenu.md) plugin.
      *
      * You can set the `contextMenu` option to one of the following:
@@ -9375,6 +9403,62 @@ export default (): Record<string, unknown> => {
      * ```
      */
     validator: undefined,
+
+    /**
+     * @description
+     * The `validationMessage` option sets the text that tells why a cell's value is invalid.
+     *
+     * A validator can pass its own message as the second argument of its callback
+     * (`callback(false, 'Enter a number from 1 to 100')`). That message wins over this option.
+     * The message is kept on the cell meta as `invalidReason` while the cell is invalid, and removed
+     * when the cell becomes valid. The [`validationMessages`](#validationmessages) option shows it in a popup.
+     *
+     * You can set the `validationMessage` option to one of the following:
+     *
+     * | Setting    | Description                                                                        |
+     * | ---------- | ---------------------------------------------------------------------------------- |
+     * | A string   | The message                                                                        |
+     * | An object  | `{ title?: string, description: string }`: the message and the title of its popup  |
+     * | A function | Gets the value and the cell meta, and returns a string or an object                |
+     *
+     * The validator's callback takes the same string or object.
+     *
+     * The object's `description` is the message. Its `title` replaces the "Error" title of the popup, and is
+     * kept on the cell meta as `invalidReasonTitle` while the cell is invalid. Without a `title`, the popup
+     * shows "Error". An object with an empty or missing `description` counts as no message.
+     *
+     * @memberof Options#
+     * @type {string|object|Function}
+     * @default undefined
+     * @since 19.1.0
+     * @category Core
+     * @configScope grid columns cells cell
+     *
+     * @example
+     * ```js
+     * columns: [
+     *   {
+     *     validator: 'numeric',
+     *     validationMessage: 'Enter a number',
+     *   },
+     *   {
+     *     validator(value, callback) {
+     *       callback(value >= 1 && value <= 100, 'Enter a number from 1 to 100');
+     *     },
+     *   },
+     *   {
+     *     validator: 'numeric',
+     *     validationMessage: { title: 'Quantity', description: 'Enter a whole number' },
+     *   },
+     *   {
+     *     validator(value, callback) {
+     *       callback(value >= 1 && value <= 100, { title: 'Quantity', description: 'Qty must be 1 to 100' });
+     *     },
+     *   },
+     * ],
+     * ```
+     */
+    validationMessage: undefined,
 
     /**
      * @description

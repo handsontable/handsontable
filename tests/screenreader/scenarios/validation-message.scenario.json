@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "id": "validation-message",
+  "group": "editors",
+  "surface": "The validation message popup reached with the keyboard only: the selection moves to an invalid cell, the popup opens next to it, the cell points at it with aria-errormessage, and the focus stays on the cell; Escape hides the popup.",
+  "fixture": "validation-messages.html",
+  "catalogPages": ["validation-message"],
+  "criteria": ["3.3.1", "4.1.2", "1.4.13"],
+  "setup": [{"selectCell": [1, 0]}],
+  "steps": [
+    {
+      "id": "move-to-invalid",
+      "action": {"press": "ArrowUp"},
+      "expect": [["500"]],
+      "note": "ArrowUp moves the selection from row 2 to the Qty cell of row 1, which holds 500 and is invalid. The popup opens at once next to the cell, the focus stays on the cell, and the cell gets `aria-errormessage` pointing at the popup, beside its `aria-invalid`. The popup announces nothing. Whether a reader also reads the message (`Qty must be 1 to 100`) through `aria-errormessage` is what this step records: the transcript is the evidence for that reader."
+    },
+    {
+      "id": "hide-with-escape",
+      "action": {"press": "Escape"},
+      "expect": [],
+      "note": "Escape hides the popup and leaves the focus on the cell. The cell drops `aria-errormessage`. The key is not consumed, so the page still receives it."
+    },
+    {
+      "id": "move-to-valid",
+      "action": {"press": "ArrowDown"},
+      "expect": [["2"]],
+      "note": "ArrowDown moves to the Qty cell of row 2, which holds 2 and is valid. No popup opens."
+    },
+    {
+      "id": "move-back-to-invalid",
+      "action": {"press": "ArrowUp"},
+      "expect": [["500"]],
+      "note": "Back on the invalid cell, the popup opens again, because the selection left the cell after Escape."
+    }
+  ]
+}

@@ -257,6 +257,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'عدد الخيارات المتاحة: [count]. الأول: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'قيمة غير صالحة. صححها، أو اضغط Escape للإلغاء.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'تم تجاهل التاريخ غير المكتمل. لم يتم تغيير أي شيء.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'خطأ',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'اختر الخيارات: [column]، الصف [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'اختر الخيارات: [column]، [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'البحث في الخيارات: [column]، الصف [row]',

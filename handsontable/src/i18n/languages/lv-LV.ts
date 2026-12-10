@@ -259,6 +259,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Pieejamo izvēļu skaits: [count]. Pirmā: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Nederīga vērtība. Izlabojiet to vai nospiediet Escape, lai atceltu.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepilnīgs datums atmests. Nekas netika mainīts.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Kļūda',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Atlasīt opcijas: [column], [row]. rinda',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Atlasīt opcijas: [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Meklēt opcijas: [column], [row]. rinda',

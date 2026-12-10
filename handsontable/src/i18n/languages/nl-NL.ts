@@ -262,6 +262,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] keuzes beschikbaar. Eerste: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Ongeldige waarde. Corrigeer deze of druk op Escape om te annuleren.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Onvolledige datum genegeerd. Er is niets gewijzigd.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Fout',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Opties selecteren voor [column], rij [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Opties selecteren voor [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Opties zoeken voor [column], rij [row]',

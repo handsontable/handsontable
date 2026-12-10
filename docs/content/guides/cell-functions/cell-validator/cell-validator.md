@@ -260,6 +260,53 @@ const hot = new Handsontable(container, {
 
 :::
 
+## Show why a value is invalid
+
+A validator can say why a value is invalid. Pass the message as the second argument of the validator's callback:
+
+```js
+const quantityValidator = (value, callback) => {
+  const number = Number(value);
+
+  callback(number >= 1 && number <= 100, 'Enter a number from 1 to 100');
+};
+```
+
+When a validator gives no message, Handsontable reads the [`validationMessage`](@/api/options.md#validationmessage) option of the cell. Set it on the whole grid, a column, or a single cell. It can be:
+
+- A string: the message.
+- An object `{ title, description }`: the message, with a title of its own.
+- A function `(value, cellProperties)` that returns one of the two above.
+
+The validator's message wins over the option. While the cell is invalid, its cell meta holds the message in `invalidReason`, and the title in `invalidReasonTitle`. Both properties go away once the cell is valid.
+
+To show the message, turn on the [`validationMessages`](@/api/options.md#validationmessages) option. It is off by default.
+
+```js
+const hot = new Handsontable(container, {
+  validationMessages: true,
+  columns: [
+    { validator: quantityValidator },
+    {
+      validator: /^[a-z]{3}$/i,
+      validationMessage: { title: 'Code', description: 'Use three letters' },
+    },
+  ],
+});
+```
+
+With the option on, Handsontable shows the message in a popup next to an invalid cell:
+
+- The popup opens 250 ms after the pointer rests on the cell, and at once when the selection moves to the cell.
+- With [`allowInvalid`](@/api/options.md#allowinvalid) set to `false`, the popup shows next to the open editor of a rejected value.
+- The popup opens on the inline end of the cell, aligned with its top. When there is no room, it opens on the inline start. It stays inside the grid.
+- The popup's title is the message's own `title`, or a translated "Error".
+- You can move the pointer onto the popup, and it stays open.
+- <kbd>Escape</kbd> hides the popup until the pointer and the selection leave the cell. The key still reaches your page. In an open editor, <kbd>Escape</kbd> cancels the edit, as before.
+- A popup the pointer opened closes when the grid scrolls. A popup the keyboard or an edit opened follows its cell, and closes once the cell leaves the view.
+
+The focus stays in the grid. While the popup is shown, the cell points at it with `aria-errormessage` and `aria-describedby`, so a screen reader reads the message with the cell. The popup makes no announcement of its own.
+
 ## Validate decimal numbers with dot or comma separators
 
 Use a custom validator when a column must accept decimal values with either `.` or `,` as the decimal separator. The following example validates campaign conversion rates. It accepts values such as `3.4` and `8,1`, and rejects values that do not match the decimal format.

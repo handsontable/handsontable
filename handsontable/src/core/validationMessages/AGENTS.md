@@ -1,0 +1,32 @@
+# Validation message popup (`validationMessages`)
+
+Core, not a plugin. `installValidationMessages()` runs once per root instance (in `core.ts`, after the selection announcer), and `syncWithSettings()` turns the popup on and off with the `validationMessages` option on every `updateSettings()`. The option defaults to `false`; with it off nothing is built and no hook or listener is added.
+
+## Files
+
+| File | Holds |
+|---|---|
+| `message.ts` | Pure: reads a message (`string`, `{ title, description }`, or a function option), resolves the validator's message against the `validationMessage` option, and reads and writes `invalidReason` / `invalidReasonTitle` on the cell meta |
+| `validationMessages.ts` | The controller: the popup element, its sources (pointer, selection, rejected edit), Escape, the scroll rule, and the ARIA link |
+| `index.ts` | Re-exports for `core.ts` |
+
+## The message lives in the cell meta
+
+`core.ts` writes `invalidReason` (and `invalidReasonTitle` when the message has a title) beside `valid: false`, and removes both on every path that clears `valid`: a valid answer, a cell with no validator, the `allowInvalid: false` cancel, pending row metas, and the `validateCells()` write-through. The meta properties are written whether the popup is on or off, so an application can read them. `postAfterValidate` carries the resolved message as its sixth argument, because a value an `allowInvalid: false` validator rejected never reaches the meta (the cell keeps its valid value): the controller keeps that message as `#rejected` for as long as the editor stays open on the cell.
+
+## Traps
+
+- **A repaint clears the cell's ARIA attributes.** The link (`aria-errormessage` and the popup's id at the end of `aria-describedby`) is written again in `afterRender`. `aria-describedby` keeps the column header reference and the cell description (`utils/cellDescription/`), which in turn keeps tokens it does not own, so the order is header, description, message.
+- **`aria-errormessage` alone fails axe** (`aria-valid-attr-value`): axe 4.14 asks that the referenced message also reach a reader through a technique that announces it. The `aria-describedby` token is that technique, and the `validation-message` page of `tests/a11y/pages.mjs` pins it.
+- **Escape is not consumed.** The listener is a window capture `keydown` that never calls `preventDefault()` or `stopPropagation()`; the page still receives the key, and the grid still runs its own Escape. It does nothing while an editor is open or a rejected edit is shown, so Escape keeps cancelling the edit.
+- **A hidden popup keeps no hover grace.** `mouseout` drops the pointer source at once while the popup is hidden, so an Escape suppression ends when the pointer leaves the cell, not 250 ms later.
+- **Timers go through `hot._registerTimeout()`** and are cleared with `rootWindow.clearTimeout()`.
+- **The scroll rule is the follower's**, not the controller's: `createPopupFollower({ cellPopup })` in `utils/ui/popup/follower.ts` closes a hover-opened popup on the grid's own scroll and makes a keyboard- or edit-opened one follow its cell until the cell leaves the view (`decideCellPopupScroll()`).
+- **The placement is `computeCellPopupPosition()`** (`utils/ui/popup/placement/cellPopup.ts`): inline end of the cell, top aligned, flipped to the inline start, kept inside the grid's box cut to the viewport. The popup is `position: fixed`, so the written offsets subtract `getFixedContainingBlockRect()`.
+- **No theme token of its own.** The stylesheet (`styles/components/core/_validation-messages.scss`) reuses the menu and notification tokens. The error accent (`--ht-notification-error-accent`) is only the inline-start border, because as text it is below 4.5:1 on the light themes.
+
+## Tests
+
+- Unit: `__tests__/message.unit.ts`, `__tests__/cellMeta.unit.js`; the follower rule in `utils/ui/popup/__tests__/follower.unit.ts`; the placement in `utils/ui/popup/placement/__tests__/cellPopup.unit.ts`; the sources in `utils/ui/popup/__tests__/cellSources.unit.ts`.
+- E2E: `tests/e2e/validation-messages.spec.ts` (fixture `tests/fixtures/demo/validation-messages.html`, page object `ValidationMessagesPage.ts`), `THEMES_TAG`.
+- A11y: the `validation-message` page of the axe catalog, and the `validation-message` screen reader scenario.
