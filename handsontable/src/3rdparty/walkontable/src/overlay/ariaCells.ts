@@ -1,4 +1,5 @@
 import { A11Y_HIDDEN, A11Y_OWNS } from '../../../../helpers/a11y';
+import { isFirefox } from '../../../../helpers/browser';
 import {
   CLONE_BOTTOM,
   CLONE_BOTTOM_INLINE_END_CORNER,
@@ -722,7 +723,9 @@ function isOwnedListCurrent(row: Element, others: Element[][]): boolean {
 function writeOwned(row: Element, others: Element[][], guid: string): void {
   const cells = others.flat();
 
-  if (cells.length === 0) {
+  // Firefox places only a row's own children in its table model and ignores the cells a row owns, while
+  // relocating the row's own cells costs NVDA the cell's selected state. The list gives it nothing.
+  if (cells.length === 0 || isFirefox()) {
     dropOwned(row);
 
     return;
