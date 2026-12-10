@@ -18,6 +18,7 @@ export const COLUMN = {
 interface ValidationMessagesWindow {
   htValidated?: boolean;
   htPageKeys: Array<{ key: string, defaultPrevented: boolean }>;
+  hot2: { selectCell(row: number, col: number): void };
   hot: {
     selectCell(row: number, col: number): void;
     deselectCell(): void;
@@ -49,12 +50,22 @@ export class ValidationMessagesPage {
    * Navigate to the fixture and wait until its cells are validated.
    *
    * @param options.direction `rtl` builds a right-to-left grid.
-   * @param options.messages `off` leaves `validationMessages` at its default.
+   * @param options.messages `off` passes `validationMessages: false`, `default` leaves the option out.
+   * @param options.shadow `on` renders the grid inside an open shadow root.
+   * @param options.fixedStart `1` freezes the first column.
+   * @param options.second `on` adds a second grid below the first.
    */
-  async goto(options: { direction?: 'ltr' | 'rtl', messages?: 'on' | 'off' } = {}): Promise<void> {
+  async goto(options: {
+    direction?: 'ltr' | 'rtl',
+    messages?: 'on' | 'off' | 'default',
+    shadow?: 'on' | 'off',
+    fixedStart?: 0 | 1,
+    second?: 'on' | 'off',
+  } = {}): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/validation-messages.html?theme=${this.theme}&bundle=${this.bundle}` +
-      `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}`);
+      `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}` +
+      `&shadow=${options.shadow ?? 'off'}&fixedStart=${options.fixedStart ?? 0}&second=${options.second ?? 'off'}`);
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await this.page.waitForFunction(
@@ -69,7 +80,21 @@ export class ValidationMessagesPage {
    * A data cell of the master table, by visual row and column.
    */
   cell(row: number, col: number): Locator {
-    return this.page.locator('.ht_master').getByTestId(`cell-${row}-${col}`);
+    return this.page.getByTestId('grid').locator('.ht_master').getByTestId(`cell-${row}-${col}`);
+  }
+
+  /**
+   * A data cell of the frozen start columns, by visual row and column: the cell drawn over the master one.
+   */
+  frozenCell(row: number, col: number): Locator {
+    return this.page.getByTestId('grid').locator('.ht_clone_inline_start').getByTestId(`cell-${row}-${col}`);
+  }
+
+  /**
+   * A data cell of the second grid's master table, by visual row and column.
+   */
+  secondGridCell(row: number, col: number): Locator {
+    return this.page.getByTestId('grid-2').locator('.ht_master').getByTestId(`cell-${row}-${col}`);
   }
 
   /**
@@ -77,6 +102,13 @@ export class ValidationMessagesPage {
    */
   popup(): Locator {
     return this.page.locator('.htValidationMessage');
+  }
+
+  /**
+   * The validation message popups that are shown, of every grid on the page.
+   */
+  shownPopups(): Locator {
+    return this.page.locator('.htValidationMessage:not([hidden])');
   }
 
   /**
@@ -113,6 +145,15 @@ export class ValidationMessagesPage {
   async selectCell(row: number, col: number): Promise<void> {
     await this.page.evaluate(([r, c]) => {
       (window as unknown as ValidationMessagesWindow).hot.selectCell(r, c);
+    }, [row, col]);
+  }
+
+  /**
+   * Selects a cell of the second grid through the API, which hands that grid the keyboard.
+   */
+  async selectSecondGridCell(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => {
+      (window as unknown as ValidationMessagesWindow).hot2.selectCell(r, c);
     }, [row, col]);
   }
 
@@ -162,14 +203,41 @@ export class ValidationMessagesPage {
   }
 
   /**
-   * The text of the element a cell's `aria-errormessage` names, or `null` when it names none.
+   * The text of the element a cell's `aria-errormessage` names, looked up in the tree the cell is in (its
+   * document, or its shadow root), or `null` when it names none or the id does not resolve there.
    */
-  async errorMessageTextOf(row: number, col: number): Promise<string | null> {
-    return this.cell(row, col).evaluate((td) => {
+  async errorMessageTextOf(cell: Locator): Promise<string | null> {
+    return cell.evaluate((td) => {
       const id = td.getAttribute('aria-errormessage');
+      const root = td.getRootNode() as Document | ShadowRoot;
 
-      return id ? (td.ownerDocument.getElementById(id)?.textContent ?? null) : null;
+      return id ? (root.getElementById(id)?.textContent ?? null) : null;
     });
+  }
+
+  /**
+   * The texts of the elements a cell's `aria-describedby` names, looked up in the tree the cell is in; a token
+   * that does not resolve there reads `null`.
+   */
+  async describedByTextsOf(cell: Locator): Promise<Array<string | null>> {
+    return cell.evaluate((td) => {
+      const root = td.getRootNode() as Document | ShadowRoot;
+
+      return (td.getAttribute('aria-describedby') ?? '').split(' ').filter(id => id !== '')
+        .map(id => root.getElementById(id)?.textContent ?? null);
+    });
+  }
+
+  /**
+   * Scrolls the window by a number of pixels and waits for the scroll.
+   */
+  async scrollWindowBy(pixels: number): Promise<void> {
+    const before = await this.page.evaluate(() => window.scrollY);
+
+    await this.page.evaluate((px) => {
+      window.scrollBy(0, px);
+    }, pixels);
+    await expect.poll(() => this.page.evaluate(() => window.scrollY)).toBe(before + pixels);
   }
 
   /**

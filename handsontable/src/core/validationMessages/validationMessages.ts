@@ -68,6 +68,32 @@ function isIndexInView(
 }
 
 /**
+ * Removes a cell's link to the hidden copy of the popup's text: `aria-errormessage` when it names the copy, and the
+ * copy's id from `aria-describedby`, keeping every other token.
+ *
+ * @param {HTMLTableCellElement} TD The cell element.
+ * @param {string} id The id of the copy.
+ */
+function unlinkCell(TD: HTMLTableCellElement, id: string): void {
+  if (TD.getAttribute(ERROR_MESSAGE_ATTRIBUTE) === id) {
+    removeAttribute(TD, ERROR_MESSAGE_ATTRIBUTE);
+  }
+
+  const describedBy = (TD.getAttribute(DESCRIBED_BY_ATTRIBUTE) ?? '').split(' ').filter(token => token !== '');
+  const otherDescriptions = describedBy.filter(token => token !== id);
+
+  if (otherDescriptions.length === describedBy.length) {
+    return;
+  }
+
+  if (otherDescriptions.length === 0) {
+    removeAttribute(TD, DESCRIBED_BY_ATTRIBUTE);
+  } else {
+    setAttribute(TD, [A11Y_DESCRIBED_BY(otherDescriptions.join(' '))]);
+  }
+}
+
+/**
  * Shows why a cell's value is invalid, in a read-only popup next to the cell, while the `validationMessages`
  * option is on. Core creates one per root instance (`installValidationMessages()`) and turns it on and off with
  * the option. The message comes from the cell meta (`invalidReason` and `invalidReasonTitle`), or, for an edit an
@@ -79,9 +105,10 @@ function isIndexInView(
  * the pointer and the selection have left the cell; the key is not consumed, so the page still receives it. An
  * open editor keeps its own Escape. On a scroll it follows the shared rule of `utils/ui/popup/follower.ts`.
  *
- * The focus never moves into the popup. While the popup is shown, the cell points at it through
- * `aria-errormessage` and `aria-describedby` (the cell already carries `aria-invalid`), and the popup makes no
- * announcement.
+ * The focus never moves into the popup. While the popup is shown, the cell points through `aria-errormessage` and
+ * `aria-describedby` (the cell already carries `aria-invalid`) at a hidden copy of its text inside the grid's root
+ * element, and the popup makes no announcement. The copy lives in the root, not in the portal, because an id has to
+ * resolve in the tree the cell is in (a grid inside a shadow root).
  */
 export class ValidationMessages {
   /**
@@ -112,6 +139,14 @@ export class ValidationMessages {
    * The element of the popup that holds the message.
    */
   #popupMessage: HTMLElement | null = null;
+  /**
+   * The hidden element in the grid's root element that holds the popup's text for the cell's ARIA link.
+   */
+  #description: HTMLElement | null = null;
+  /**
+   * The cell element the ARIA link was written on, while it holds it.
+   */
+  #linkedCell: HTMLTableCellElement | null = null;
   /**
    * The timer that opens the popup for the cell under the pointer.
    */
@@ -236,6 +271,8 @@ export class ValidationMessages {
     this.#popup = null;
     this.#popupTitle = null;
     this.#popupMessage = null;
+    this.#description?.remove();
+    this.#description = null;
   }
 
   /**
@@ -279,8 +316,7 @@ export class ValidationMessages {
   }
 
   /**
-   * Builds the popup element: a title over the message, with an id the shown cell points at through
-   * `aria-errormessage`.
+   * Builds the popup element: a title over the message.
    */
   #createPopup(): void {
     const { rootDocument } = this.hot;
@@ -289,7 +325,6 @@ export class ValidationMessages {
     const message = rootDocument.createElement('div');
 
     popup.className = POPUP_CLASS_NAME;
-    popup.id = `${this.hot.guid}-validation-message`;
     popup.setAttribute('dir', this.hot.isRtl() ? 'rtl' : 'ltr');
     popup.hidden = true;
 
@@ -506,49 +541,75 @@ export class ValidationMessages {
   }
 
   /**
-   * Adds or removes the link from the shown cell to the popup: `aria-errormessage`, and the popup's id at the end
-   * of the cell's `aria-describedby`, after the column header and the cell description. Only some screen readers
-   * read `aria-errormessage`, and an error message must also reach a reader through a technique that announces
-   * it, so the description carries it too. A repaint clears the cell's ARIA attributes, so the link is written
-   * again after each render. Nothing is written while `ariaTags` is off.
+   * Adds or removes the link from the shown cell to the hidden copy of the popup's text: `aria-errormessage`, and
+   * the copy's id at the end of the cell's `aria-describedby`, after the column header and the cell description.
+   * Only some screen readers read `aria-errormessage`, and an error message must also reach a reader through a
+   * technique that announces it, so the description carries it too. The link goes on the cell element drawn on
+   * top (a frozen column's clone, not the master cell under it), the one the focus moves to. A repaint clears the
+   * cell's ARIA attributes, so the link is written again after each render. Nothing is written while `ariaTags`
+   * is off.
    *
    * @param {boolean} linked Whether the cell points at the popup.
    */
   #link(linked: boolean): void {
     const cell = this.#activeCell;
-    const TD = cell ? this.hot.getCell(cell.row, cell.col) : null;
+    const rendered = cell ? this.hot.getCell(cell.row, cell.col, true) : null;
+    const TD = linked && this.#popup && this.hot.getSettings().ariaTags ? rendered : null;
 
-    if (!TD || !this.#popup) {
+    if (this.#linkedCell && this.#linkedCell !== TD) {
+      unlinkCell(this.#linkedCell, this.#descriptionId());
+      this.#linkedCell = null;
+    }
+
+    if (!TD) {
       return;
     }
 
-    const { id } = this.#popup;
+    const id = this.#writeDescription();
     const describedBy = (TD.getAttribute(DESCRIBED_BY_ATTRIBUTE) ?? '').split(' ').filter(token => token !== '');
-    const otherDescriptions = describedBy.filter(token => token !== id);
 
-    if (linked && this.hot.getSettings().ariaTags) {
-      setAttribute(TD, [A11Y_ERRORMESSAGE(id)]);
+    setAttribute(TD, [A11Y_ERRORMESSAGE(id)]);
 
-      if (describedBy[describedBy.length - 1] !== id) {
-        setAttribute(TD, [A11Y_DESCRIBED_BY([...otherDescriptions, id].join(' '))]);
-      }
-
-      return;
+    if (describedBy[describedBy.length - 1] !== id) {
+      setAttribute(TD, [A11Y_DESCRIBED_BY([...describedBy.filter(token => token !== id), id].join(' '))]);
     }
 
-    if (TD.getAttribute(ERROR_MESSAGE_ATTRIBUTE) === id) {
-      removeAttribute(TD, ERROR_MESSAGE_ATTRIBUTE);
+    this.#linkedCell = TD;
+  }
+
+  /**
+   * Returns the id of the hidden copy of the popup's text.
+   *
+   * @returns {string}
+   */
+  #descriptionId(): string {
+    return `${this.hot.guid}-validation-message`;
+  }
+
+  /**
+   * Writes the popup's text into its hidden copy in the grid's root element, making the copy the first time and
+   * again when something took it out of the root, and returns its id.
+   *
+   * @returns {string}
+   */
+  #writeDescription(): string {
+    const { rootElement, rootDocument } = this.hot;
+    const id = this.#descriptionId();
+
+    if (this.#description === null || this.#description.parentNode !== rootElement) {
+      this.#description = rootDocument.createElement('span');
+      this.#description.id = id;
+      this.#description.hidden = true;
+      rootElement.appendChild(this.#description);
     }
 
-    if (otherDescriptions.length === describedBy.length) {
-      return;
+    const text = `${this.#popupTitle!.textContent ?? ''} ${this.#popupMessage!.textContent ?? ''}`.trim();
+
+    if (this.#description.textContent !== text) {
+      this.#description.textContent = text;
     }
 
-    if (otherDescriptions.length === 0) {
-      removeAttribute(TD, DESCRIBED_BY_ATTRIBUTE);
-    } else {
-      setAttribute(TD, [A11Y_DESCRIBED_BY(otherDescriptions.join(' '))]);
-    }
+    return id;
   }
 
   /**

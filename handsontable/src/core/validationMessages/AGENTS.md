@@ -16,7 +16,9 @@ Core, not a plugin. `installValidationMessages()` runs once per root instance (i
 
 ## Traps
 
-- **A repaint clears the cell's ARIA attributes.** The link (`aria-errormessage` and the popup's id at the end of `aria-describedby`) is written again in `afterRender`. `aria-describedby` keeps the column header reference and the cell description (`utils/cellDescription/`), which in turn keeps tokens it does not own, so the order is header, description, message.
+- **The ARIA link names a hidden copy in the grid root, never the popup.** The popup sits in `rootPortalElement` on `document.body`, so its id does not resolve from a cell inside a shadow root. The cell points at a hidden `span` in `hot.rootElement` (`<guid>-validation-message`, the `utils/cellDescription/` pattern) that holds the popup's title and message; the visual popup stays in the portal and carries no id. The id must not start with the cell description prefix, or `applyCellDescription()` drops it on the next paint.
+- **The link goes on the topmost cell** (`getCell(row, col, true)`): with a frozen column the master cell sits hidden under the clone, and the focus moves to the clone. The controller keeps the element it linked and unlinks that one, since the cell drawn on top can change between two renders.
+- **A repaint clears the cell's ARIA attributes.** The link (`aria-errormessage` and the copy's id at the end of `aria-describedby`) is written again in `afterRender`. `aria-describedby` keeps the column header reference and the cell description (`utils/cellDescription/`), which in turn keeps tokens it does not own, so the order is header, description, message.
 - **`aria-errormessage` alone fails axe** (`aria-valid-attr-value`): axe 4.14 asks that the referenced message also reach a reader through a technique that announces it. The `aria-describedby` token is that technique, and the `validation-message` page of `tests/a11y/pages.mjs` pins it.
 - **Escape is not consumed.** The listener is a window capture `keydown` that never calls `preventDefault()` or `stopPropagation()`; the page still receives the key, and the grid still runs its own Escape. It does nothing while an editor is open or a rejected edit is shown, so Escape keeps cancelling the edit.
 - **A hidden popup keeps no hover grace.** `mouseout` drops the pointer source at once while the popup is hidden, so an Escape suppression ends when the pointer leaves the cell, not 250 ms later.
@@ -27,6 +29,6 @@ Core, not a plugin. `installValidationMessages()` runs once per root instance (i
 
 ## Tests
 
-- Unit: `__tests__/message.unit.ts`, `__tests__/cellMeta.unit.js`; the follower rule in `utils/ui/popup/__tests__/follower.unit.ts`; the placement in `utils/ui/popup/placement/__tests__/cellPopup.unit.ts`; the sources in `utils/ui/popup/__tests__/cellSources.unit.ts`.
-- E2E: `tests/e2e/validation-messages.spec.ts` (fixture `tests/fixtures/demo/validation-messages.html`, page object `ValidationMessagesPage.ts`), `THEMES_TAG`.
+- Unit: `__tests__/message.unit.ts`, `__tests__/cellMeta.unit.js`, `__tests__/controller.unit.js` (turning the option off, destroy, the editor finish listener); the follower rule in `utils/ui/popup/__tests__/follower.unit.ts`; the placement in `utils/ui/popup/placement/__tests__/cellPopup.unit.ts`; the sources in `utils/ui/popup/__tests__/cellSources.unit.ts`.
+- E2E: `tests/e2e/validation-messages.spec.ts` (fixture `tests/fixtures/demo/validation-messages.html` with `?messages=on|off|default`, `?shadow=on`, `?fixedStart=1`, `?second=on`; page object `ValidationMessagesPage.ts`), `THEMES_TAG`.
 - A11y: the `validation-message` page of the axe catalog, and the `validation-message` screen reader scenario.

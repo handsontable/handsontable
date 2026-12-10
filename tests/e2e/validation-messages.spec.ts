@@ -96,6 +96,24 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       await expect(grid.popup()).toBeHidden();
     });
 
+    test('follows its cell when the window scrolls, while the cell stays in view', async({ page }) => {
+      await grid.cell(0, COLUMN.qty).hover();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+      await expect(grid.popup()).toBeVisible();
+
+      const before = await boxes(grid, 0, COLUMN.qty);
+
+      await grid.scrollWindowBy(30);
+
+      await expect(grid.popup()).toBeVisible();
+      await expect.poll(async() => {
+        const { popup, cell } = await boxes(grid, 0, COLUMN.qty);
+
+        return Math.abs(popup.y - cell.y);
+      }).toBeLessThanOrEqual(TOUCH);
+      expect((await boxes(grid, 0, COLUMN.qty)).cell.y).toBeLessThan(before.cell.y - 20);
+    });
+
     test('closes a popup opened by the pointer when the grid scrolls', async({ page }) => {
       await grid.cell(0, COLUMN.qty).hover();
       await page.clock.runFor(HOVER_DELAY_MS + 10);
@@ -145,11 +163,9 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       await page.keyboard.press('ArrowUp');
       await expect(grid.popup()).toBeVisible();
 
-      const id = await grid.popup().getAttribute('id');
-
-      expect(id).toBeTruthy();
-      await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage', id ?? '');
-      expect(await grid.errorMessageTextOf(0, COLUMN.qty)).toContain(QTY_MESSAGE);
+      await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+      expect(await grid.errorMessageTextOf(grid.cell(0, COLUMN.qty))).toContain(QTY_MESSAGE);
+      expect((await grid.describedByTextsOf(grid.cell(0, COLUMN.qty))).at(-1)).toContain(QTY_MESSAGE);
       await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
 
       await page.keyboard.press('ArrowDown');
@@ -289,19 +305,101 @@ test.describe('Validation message popup, right to left', { tag: THEMES_TAG }, ()
 });
 
 test.describe('Validation message popup, option off', { tag: THEMES_TAG }, () => {
-  test('opens no popup by default, and the cell meta still holds the message', async({ page, theme, bundle }) => {
-    await recordAnnouncements(page);
+  ([
+    ['left out', 'default'],
+    ['set to `false`', 'off'],
+  ] as const).forEach(([label, messages]) => {
+    test(`opens no popup with the option ${label}, and the cell meta still holds the message`, async({ page, theme, bundle }) => {
+      await recordAnnouncements(page);
 
+      const grid = new ValidationMessagesPage(page, theme, bundle);
+
+      await grid.goto({ messages });
+      await grid.selectCell(1, COLUMN.qty);
+      await page.keyboard.press('ArrowUp');
+      await grid.cell(0, COLUMN.qty).hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.popup()).toHaveCount(0);
+      await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+      expect(await grid.invalidReason(0, COLUMN.qty)).toEqual({ reason: QTY_MESSAGE, title: undefined });
+    });
+  });
+});
+
+test.describe('Validation message popup, grid in a shadow root', { tag: THEMES_TAG }, () => {
+  test('links the cell to an element its own tree resolves, and drops the link when the popup closes', async({ page, theme, bundle }) => {
     const grid = new ValidationMessagesPage(page, theme, bundle);
 
-    await grid.goto({ messages: 'off' });
+    await grid.goto({ shadow: 'on' });
     await grid.selectCell(1, COLUMN.qty);
     await page.keyboard.press('ArrowUp');
-    await grid.cell(0, COLUMN.qty).hover();
-    await page.clock.runFor(HOVER_DELAY_MS * 2);
+    await expect(grid.popup()).toBeVisible();
 
-    await expect(grid.popup()).toHaveCount(0);
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+    expect(await grid.errorMessageTextOf(grid.cell(0, COLUMN.qty))).toContain(QTY_MESSAGE);
+
+    const described = await grid.describedByTextsOf(grid.cell(0, COLUMN.qty));
+
+    expect(described).not.toContain(null);
+    expect(described.at(-1)).toContain(QTY_MESSAGE);
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+
+    await page.keyboard.press('ArrowDown');
+
+    await expect(grid.popup()).toBeHidden();
     await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
-    expect(await grid.invalidReason(0, COLUMN.qty)).toEqual({ reason: QTY_MESSAGE, title: undefined });
+    await expect(grid.cell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+  });
+});
+
+test.describe('Validation message popup, frozen first column', { tag: THEMES_TAG }, () => {
+  test('links the frozen cell drawn over the master one', async({ page, theme, bundle }) => {
+    const grid = new ValidationMessagesPage(page, theme, bundle);
+
+    await grid.goto({ fixedStart: 1 });
+    await grid.selectCell(1, COLUMN.qty);
+    await page.keyboard.press('ArrowUp');
+    await expect(grid.popup()).toBeVisible();
+
+    await expect(grid.frozenCell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+    expect(await grid.errorMessageTextOf(grid.frozenCell(0, COLUMN.qty))).toContain(QTY_MESSAGE);
+    await expect(grid.frozenCell(0, COLUMN.qty)).toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+    await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+
+    await page.keyboard.press('ArrowDown');
+
+    await expect(grid.popup()).toBeHidden();
+    await expect(grid.frozenCell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+  });
+});
+
+test.describe('Validation message popup, two grids on one page', { tag: THEMES_TAG }, () => {
+  test('Escape in the second grid hides its popup and leaves the first grid\'s popup working', async({ page, theme, bundle }) => {
+    const grid = new ValidationMessagesPage(page, theme, bundle);
+
+    await grid.goto({ second: 'on' });
+    await grid.selectSecondGridCell(1, COLUMN.qty);
+    await page.keyboard.press('ArrowUp');
+
+    await expect(grid.shownPopups()).toHaveCount(1);
+    await expect(grid.secondGridCell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+
+    await page.keyboard.press('Escape');
+
+    await expect(grid.shownPopups()).toHaveCount(0);
+    await expect(grid.secondGridCell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+
+    await grid.selectCell(1, COLUMN.qty);
+    await page.keyboard.press('ArrowUp');
+
+    await expect(grid.shownPopups()).toHaveCount(1);
+    await expect(grid.shownPopups()).toContainText(QTY_MESSAGE);
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+    await expect(grid.secondGridCell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+
+    await page.keyboard.press('Escape');
+
+    await expect(grid.shownPopups()).toHaveCount(0);
   });
 });

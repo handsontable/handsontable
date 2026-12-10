@@ -20,9 +20,21 @@
     if (!window.htDirection) {
       throw new Error('Unknown ?direction= value: ' + JSON.stringify(htParams.get('direction')));
     }
-    window.htMessages = ({ on: true, off: false })[htParams.get('messages') ?? 'on'];
+    window.htMessages = ({ on: true, off: false, default: 'default' })[htParams.get('messages') ?? 'on'];
     if (window.htMessages === undefined) {
       throw new Error('Unknown ?messages= value: ' + JSON.stringify(htParams.get('messages')));
+    }
+    window.htShadow = ({ off: false, on: true })[htParams.get('shadow') ?? 'off'];
+    if (window.htShadow === undefined) {
+      throw new Error('Unknown ?shadow= value: ' + JSON.stringify(htParams.get('shadow')));
+    }
+    window.htFixedStart = ({ 0: 0, 1: 1 })[htParams.get('fixedStart') ?? '0'];
+    if (window.htFixedStart === undefined) {
+      throw new Error('Unknown ?fixedStart= value: ' + JSON.stringify(htParams.get('fixedStart')));
+    }
+    window.htSecondGrid = ({ off: false, on: true })[htParams.get('second') ?? 'off'];
+    if (window.htSecondGrid === undefined) {
+      throw new Error('Unknown ?second= value: ' + JSON.stringify(htParams.get('second')));
     }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
@@ -30,8 +42,10 @@
 </head>
 <body>
   <!--
-    A grid of 40 rows and 5 columns, 520 by 220 pixels, with `validationMessages` on (`?messages=off` leaves it at
-    its default). Validated on load:
+    A grid of 40 rows and 5 columns, 520 by 220 pixels, with `validationMessages` on (`?messages=off` passes
+    `false`, `?messages=default` leaves the option out). `?shadow=on` renders the grid inside an open shadow root,
+    `?fixedStart=1` freezes the first column, and `?second=on` adds a second grid with the same columns
+    (`data-testid="grid-2"`, `window.hot2`) below the first. Validated on load:
     - Qty (column 0): a number from 1 to 100. The validator passes 'Qty must be 1 to 100'. Rows 0 and 3 hold 500.
     - Code (column 1): three letters. The validator passes no message; the column's `validationMessage` option is
       `{ title: 'Code', description: 'Use three letters' }`. Row 0 holds 'x'.
@@ -40,7 +54,8 @@
     - Last (column 4): a number from 1 to 100, the same validator as Qty. Row 1 holds 500.
     The page records every `keydown` that reaches its document in `window.htPageKeys`.
   -->
-  <div id="grid" data-testid="grid"></div>
+  <div data-testid="grid-host"></div>
+  <div data-testid="grid-2"></div>
   <input data-testid="outside-field" aria-label="Outside field">
   <div data-testid="outside" style="height: 600px;"></div>
 
@@ -53,9 +68,26 @@
       window.htPageKeys.push({ key: event.key, defaultPrevented: event.defaultPrevented });
     });
 
-    const container = document.querySelector('[data-testid="grid"]');
+    const host = document.querySelector('[data-testid="grid-host"]');
+    let gridParent = host;
 
+    if (window.htShadow) {
+      gridParent = host.attachShadow({ mode: 'open' });
+      ['/handsontable/styles/handsontable.min.css', `/handsontable/styles/ht-theme-${window.htTheme}.min.css`]
+        .forEach((href) => {
+          const link = document.createElement('link');
+
+          link.rel = 'stylesheet';
+          link.href = href;
+          gridParent.appendChild(link);
+        });
+    }
+
+    const container = document.createElement('div');
+
+    container.setAttribute('data-testid', 'grid');
     container.className = `ht-theme-${window.htTheme}`;
+    gridParent.appendChild(container);
 
     const qty = (value, callback) => {
       const number = Number(value);
@@ -69,35 +101,49 @@
     data[0][1] = 'x';
     data[1][4] = 500;
 
-    try {
-      window.hot = new Handsontable(container, {
-        data,
-        rowHeaders: true,
-        colHeaders: ['Qty', 'Code', 'Note', 'Answer', 'Last'],
-        width: 520,
-        height: 220,
-        colWidths: 90,
-        layoutDirection: window.htDirection,
-        validationMessages: window.htMessages,
-        columns: [
-          { validator: qty },
-          {
-            validator: (value, callback) => callback(/^[a-z]{3}$/.test(String(value))),
-            validationMessage: { title: 'Code', description: 'Use three letters' },
-          },
-          {},
-          {
-            validator: (value, callback) => callback(value === 'yes' || value === 'no', 'Enter yes or no'),
-            allowInvalid: false,
-          },
-          { validator: qty },
-        ],
-        afterRenderer: (td, row, col) => {
-          td.setAttribute('data-testid', `cell-${row}-${col}`);
+    const buildSettings = rows => ({
+      data: rows,
+      rowHeaders: true,
+      colHeaders: ['Qty', 'Code', 'Note', 'Answer', 'Last'],
+      width: 520,
+      height: 220,
+      colWidths: 90,
+      fixedColumnsStart: window.htFixedStart,
+      layoutDirection: window.htDirection,
+      ...(window.htMessages === 'default' ? {} : { validationMessages: window.htMessages }),
+      columns: [
+        { validator: qty },
+        {
+          validator: (value, callback) => callback(/^[a-z]{3}$/.test(String(value))),
+          validationMessage: { title: 'Code', description: 'Use three letters' },
         },
-        licenseKey: window.htTestLicenseKey,
-      });
-      window.hot.validateCells(() => {
+        {},
+        {
+          validator: (value, callback) => callback(value === 'yes' || value === 'no', 'Enter yes or no'),
+          allowInvalid: false,
+        },
+        { validator: qty },
+      ],
+      afterRenderer: (td, row, col) => {
+        td.setAttribute('data-testid', `cell-${row}-${col}`);
+      },
+      licenseKey: window.htTestLicenseKey,
+    });
+
+    try {
+      window.hot = new Handsontable(container, buildSettings(data));
+
+      const validated = [new Promise(resolve => window.hot.validateCells(resolve))];
+
+      if (window.htSecondGrid) {
+        const secondContainer = document.querySelector('[data-testid="grid-2"]');
+
+        secondContainer.className = `ht-theme-${window.htTheme}`;
+        window.hot2 = new Handsontable(secondContainer, buildSettings(data.map(row => [...row])));
+        validated.push(new Promise(resolve => window.hot2.validateCells(resolve)));
+      }
+
+      Promise.all(validated).then(() => {
         window.htValidated = true;
       });
     } catch (error) {
