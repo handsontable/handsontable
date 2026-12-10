@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T13:31:51.615Z",
+  "generatedAt": "2026-12-10T13:43:12.178Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -1279,41 +1279,6 @@
         "leg": "e2e-horizon-min",
         "status": "flaky",
         "error": "Error: expect(locator).toBeInViewport() failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/editors/autocompleteEditor/__tests__/autocompleteEditor.spec.js|AutocompleteEditor disallow html mode should strip html from strings provided in source (sync mode)",
-      "tier": "jasmine",
-      "file": "handsontable/src/editors/autocompleteEditor/__tests__/autocompleteEditor.spec.js",
-      "line": null,
-      "title": "AutocompleteEditor disallow html mode should strip html from strings provided in source (sync mode)",
-      "count7": 0,
-      "count30": 2,
-      "countAll": 2,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "UMD (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "passes alone"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-10T13:58:36Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/42814476859/attempts/2",
-        "branch": "feature/DEV-508_rowHeights-physical-row-index",
-        "leg": "UMD (theme: main)",
-        "status": "failed",
-        "error": "Expected $.length = 3 to equal 2.",
         "source": "ci"
       },
       "needsTicket": false
@@ -2614,6 +2579,41 @@
         "leg": "cross-browser/webkit",
         "status": "failed",
         "error": "differs from base/develop (full tier); render sha256 e6bc06fa9f3c",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/editors/autocompleteEditor/__tests__/autocompleteEditor.spec.js|AutocompleteEditor disallow html mode should strip html from strings provided in source (sync mode)",
+      "tier": "jasmine",
+      "file": "handsontable/src/editors/autocompleteEditor/__tests__/autocompleteEditor.spec.js",
+      "line": null,
+      "title": "AutocompleteEditor disallow html mode should strip html from strings provided in source (sync mode)",
+      "count7": 0,
+      "count30": 1,
+      "countAll": 2,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "passes alone"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-10T13:58:36Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/42814476859/attempts/2",
+        "branch": "feature/DEV-508_rowHeights-physical-row-index",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected $.length = 3 to equal 2.",
         "source": "ci"
       },
       "needsTicket": false
