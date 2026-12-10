@@ -78,7 +78,7 @@ export function AppRoot() {
 
 Handsontable's Theme API expects the `palette`, `primary`, `white`, `black`, and `transparent` structure. The `palette` runs from the lightest color (`50`) to the darkest (`950`).
 
-Read the values from the Fluent theme object, not from Fluent's CSS variables. Fluent names its variables in camelCase (for example, `--colorNeutralBackground1`), and the Theme API converts color values to kebab case, so `var(--colorNeutralBackground1)` would point to a variable that doesn't exist.
+Read the values from the Fluent theme object (`webLightTheme`). They are plain colors, so they also reach the grid's menus, which render outside the `FluentProvider` element that defines Fluent's CSS variables.
 
 **File: `src/theme/colorsFluent.ts`**
 
