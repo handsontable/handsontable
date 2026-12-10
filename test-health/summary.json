@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T15:13:48.086Z",
+  "generatedAt": "2026-12-10T16:04:01.325Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -287,7 +287,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 21,
+      "count7": 20,
       "count30": 55,
       "countAll": 55,
       "runs30": 46,
@@ -1120,7 +1120,7 @@
       "file": "e2e/ui-hosts.spec.ts",
       "line": 55,
       "title": "menus and lists in the iframe host › the context menu runs an item from the keyboard",
-      "count7": 2,
+      "count7": 0,
       "count30": 2,
       "countAll": 2,
       "runs30": 1,
