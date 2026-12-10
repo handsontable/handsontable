@@ -1,14 +1,19 @@
 /*
  * Cookiebot consent banner (`#CybotCookiebotDialog`, appended to <body> by Cookiebot's uc.js).
  *
- * Cookiebot draws the banner from one light template and has no dark variant, so the dark theme
- * repaints it here with the docs tokens, which also restyles an open banner when the reader
- * switches theme. The light theme keeps the template as it is.
+ * The Cookiebot admin sets one fixed theme per configuration (the docs use the white one), and
+ * nothing in Cookiebot follows the page's theme switch. So the dark theme repaints the banner
+ * here with the docs tokens, which also restyles an open banner when the reader switches theme.
+ * The light theme keeps the template as it is.
  *
  * Cookiebot attaches its CSS through `document.adoptedStyleSheets`, which come after every
- * document stylesheet in the cascade, so a rule here wins only with a higher specificity. Each
- * rule is Cookiebot's own selector behind `:root[data-theme='dark']`, which adds (0,2,0) to it.
- * Keep that prefix on every rule, and copy the selector of the Cookiebot rule you override.
+ * document stylesheet in the cascade, so a rule here wins only with a higher specificity:
+ * - Keep this file unlayered (no `@layer`, no `layer()` on its import). A layered rule loses to
+ *   Cookiebot's unlayered sheet at any specificity.
+ * - Each rule is the selector of the Cookiebot rule it overrides behind `:root[data-theme='dark']`,
+ *   which adds (0,2,0). That beats the copied rule, not every rule: copy each Cookiebot rule that
+ *   sets the property, also the one with more IDs (the right-to-left divider below is one).
+ * `src/lib/__tests__/cookiebot-dark-theme.test.mjs` checks the prefix on every selector.
  */
 :root[data-theme='dark'] #CybotCookiebotDialog {
   --cybot-fader-color: var(--sl-color-gray-6);
@@ -44,6 +49,7 @@
 :root[data-theme='dark'] #CybotCookiebotDialog.CybotEdge.CybotMultilevel .CybotCookiebotDialogBodyBottomWrapper,
 :root[data-theme='dark'] #CybotCookiebotDialogBodyLevelButtonsSelectPane,
 :root[data-theme='dark'] #CybotCookiebotDialogBodyLevelButtonsSelectPane .CybotCookiebotDialogBodyLevelButtonWrapper,
+:root[data-theme='dark'] #CybotCookiebotDialog[dir='rtl'] #CybotCookiebotDialogBodyLevelButtonsSelectPane .CybotCookiebotDialogBodyLevelButtonWrapper:not(:last-of-type),
 :root[data-theme='dark'] #CybotCookiebotDialogDetailBulkConsent,
 :root[data-theme='dark'] #CybotCookiebotDialogDetailBulkConsent::before,
 :root[data-theme='dark'] #CybotCookiebotDialogDetailBulkConsentListWrapper > span,
@@ -100,6 +106,22 @@
   border-color: var(--sl-color-white);
 }
 
+/*
+ * Links in running text. Cookiebot underlines them only on hover. The dark link color stands
+ * about 2.2:1 from the text around it, under the 3:1 that lets color alone mark a link
+ * (WCAG 1.4.1), so the dark theme underlines them.
+ */
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogBodyContentText a,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogBodyLevelButtonIABHeaderViewPartnersLink,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailBulkConsentList dt a,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailFooter a,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonIABDescription a,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogDetailBodyContentCookieLink,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogDsrFormUrlDiv a,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentTextAbout a {
+  text-decoration-line: underline;
+}
+
 /* Links and the accent: Cookiebot's blues stand under 3:1 on a dark background. */
 :root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogBodyContentText a,
 :root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogBodyLevelButtonIABHeaderViewPartnersLink,
@@ -152,17 +174,20 @@
   color: #fff;
 }
 
-/* Toggles and checkboxes. */
+/*
+ * Toggles and checkboxes. A track stands 3:1 from the banner and the white knob 3:1 from the
+ * track (WCAG 1.4.11): `gray-3` off, the focus ring blue on (the accent stands 2.9:1 there).
+ */
 :root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonSlider {
-  background-color: var(--sl-color-gray-4);
+  background-color: var(--sl-color-gray-3);
 }
 
 :root[data-theme='dark'] #CybotCookiebotDialog input:checked + .CybotCookiebotDialogBodyLevelButtonSlider {
-  background-color: var(--sl-color-accent);
+  background-color: var(--sl-color-focus-ring, #3b82f6);
 }
 
-:root[data-theme='dark'] #CybotCookiebotDialog form input[type='checkbox'][disabled]:checked + .CybotCookiebotDialogBodyLevelButtonSlider {
-  background-color: var(--sl-color-gray-5);
+:root[data-theme='dark'] #CybotCookiebotDialogTabContent input:focus + .CybotCookiebotDialogBodyLevelButtonSlider {
+  box-shadow: 0 0 1px var(--sl-color-focus-ring, #3b82f6);
 }
 
 :root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailBodyContentIABv2Tabs input[type='checkbox'] {
@@ -175,7 +200,7 @@
 }
 
 :root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailBodyContentIABv2Tabs input[type='checkbox']:checked {
-  background-color: var(--sl-color-accent);
+  background-color: var(--sl-color-focus-ring, #3b82f6);
   border-color: var(--sl-color-accent-high);
 }
 

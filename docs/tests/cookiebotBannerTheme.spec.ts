@@ -17,6 +17,8 @@ import { test, expect, type Page } from '@playwright/test';
  */
 const PAGE_PATH = '/docs/javascript-data-grid/';
 const WHITE = 'rgb(255, 255, 255)';
+const TEMPLATE_LINK = 'rgb(42, 78, 239)';
+const TEMPLATE_BLUE = 'rgb(16, 50, 207)';
 
 const COOKIEBOT_TEMPLATE_CSS = `
 #CybotCookiebotDialog * { background: transparent; color: inherit; outline: 0; }
@@ -25,7 +27,7 @@ const COOKIEBOT_TEMPLATE_CSS = `
 #CybotCookiebotDialogPoweredbyCybot svg { fill: #141414; }
 #CybotCookiebotDialog #CybotCookiebotBannerCloseButtonE2E,
 #CybotCookiebotDialog .CybotCookiebotBannerCloseButton { fill: #141414; }
-#CybotCookiebotDialog #CybotCookiebotDialogBodyContentText a { color: #2a4eef; }
+#CybotCookiebotDialog #CybotCookiebotDialogBodyContentText a { color: #2a4eef; text-decoration: none; }
 #CybotCookiebotDialog.CybotEdge #CybotCookiebotDialogBodyEdgeMoreDetails a { color: #1032cf; }
 #CybotCookiebotDialogFooter .CybotCookiebotDialogBodyButton {
   background-color: transparent; border: 2px solid #1032cf; color: #141414;
@@ -34,6 +36,13 @@ const COOKIEBOT_TEMPLATE_CSS = `
   background-color: #1032cf; border-color: #1032cf; color: #fff;
 }
 #CybotCookiebotDialog :focus-visible { outline: 2px solid #1032cf; outline-offset: 2px; }
+#CybotCookiebotDialogNav .CybotCookiebotDialogNavItemLink { border-bottom: 1px solid #fff; color: #141414; }
+#CybotCookiebotDialogNav .CybotCookiebotDialogNavItemLink.CybotCookiebotDialogActive {
+  border-bottom-color: #1032cf; color: #1032cf;
+}
+#CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonSlider { background-color: #141414; }
+#CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonSlider::before { background-color: #fff; content: ""; }
+#CybotCookiebotDialog input:checked + .CybotCookiebotDialogBodyLevelButtonSlider { background-color: #1032cf; }
 `;
 
 const COOKIEBOT_STUB = `
@@ -55,6 +64,14 @@ const COOKIEBOT_STUB = `
       '<div id="CybotCookiebotDialogBodyContentText">We use cookies. <a href="#">Privacy policy</a></div>',
       '<div id="CybotCookiebotDialogBodyEdgeMoreDetails">',
       '<a id="CybotCookiebotDialogBodyEdgeMoreDetailsLink" href="#">Show details</a></div>',
+      '<div id="CybotCookiebotDialogNav">',
+      '<a id="cb-tab-consent" class="CybotCookiebotDialogNavItemLink CybotCookiebotDialogActive" href="#">Consent</a>',
+      '<a id="cb-tab-details" class="CybotCookiebotDialogNavItemLink" href="#">Details</a></div>',
+      '<div id="CybotCookiebotDialogTabContent">',
+      '<input id="cb-toggle-on" type="checkbox" checked aria-label="Statistics">',
+      '<span id="cb-slider-on" class="CybotCookiebotDialogBodyLevelButtonSlider"></span>',
+      '<input id="cb-toggle-off" type="checkbox" aria-label="Marketing">',
+      '<span id="cb-slider-off" class="CybotCookiebotDialogBodyLevelButtonSlider"></span></div>',
       '<div id="CybotCookiebotDialogFooter">',
       '<button id="CybotCookiebotDialogBodyButtonDecline" class="CybotCookiebotDialogBodyButton">',
       'Allow necessary cookies only</button>',
@@ -121,6 +138,17 @@ async function openWithBanner(page: Page, theme: 'light' | 'dark') {
 interface BannerColors {
   background: string;
   backgroundLuminance: number;
+  linkColor: string;
+  linkUnderlined: boolean;
+  acceptFill: string;
+  focusVisible: boolean;
+  focusOutlineStyle: string;
+  activeTab: number;
+  tab: number;
+  trackOn: number;
+  trackOff: number;
+  knobOnTrackOn: number;
+  knobOnTrackOff: number;
   title: number;
   text: number;
   link: number;
@@ -140,8 +168,10 @@ interface BannerColors {
  * @param page The page.
  */
 async function readBannerColors(page: Page): Promise<BannerColors> {
-  // Focus a control by keyboard so `:focus-visible` matches and the ring color is the one in use.
-  await page.locator('#CybotCookiebotDialogBodyButtonDecline').focus();
+  // Reach Allow necessary cookies only by keyboard, so `:focus-visible` matches and the ring
+  // color read below is the one a keyboard user sees.
+  await page.locator('#CybotCookiebotDialogBodyButtonAccept').focus();
+  await page.keyboard.press('Shift+Tab');
 
   return page.evaluate(() => {
     const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -159,7 +189,7 @@ async function readBannerColors(page: Page): Promise<BannerColors> {
       const [r, g, b] = toRgb(color).map((channel) => {
         const value = channel / 255;
 
-        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
       });
 
       return (0.2126 * r) + (0.7152 * g) + (0.0722 * b);
@@ -172,12 +202,29 @@ async function readBannerColors(page: Page): Promise<BannerColors> {
     const style = (selector: string) => getComputedStyle(document.querySelector(selector)!);
 
     const background = style('#CybotCookiebotDialog').backgroundColor;
-    const decline = style('#CybotCookiebotDialogBodyButtonDecline');
+    const declineButton = document.querySelector('#CybotCookiebotDialogBodyButtonDecline')!;
+    const decline = getComputedStyle(declineButton);
     const accept = style('#CybotCookiebotDialogBodyButtonAccept');
+    const link = style('#CybotCookiebotDialogBodyContentText a');
+    const trackOn = style('#cb-slider-on').backgroundColor;
+    const trackOff = style('#cb-slider-off').backgroundColor;
+    const knob = getComputedStyle(document.querySelector('#cb-slider-on')!, '::before').backgroundColor;
+    const asRgb = (color: string) => `rgb(${toRgb(color).join(', ')})`;
 
     return {
-      background: `rgb(${toRgb(background).join(', ')})`,
+      background: asRgb(background),
       backgroundLuminance: luminance(background),
+      linkColor: asRgb(link.color),
+      linkUnderlined: link.textDecorationLine.includes('underline'),
+      acceptFill: asRgb(accept.backgroundColor),
+      focusVisible: declineButton.matches(':focus-visible'),
+      focusOutlineStyle: decline.outlineStyle,
+      activeTab: ratio(style('#cb-tab-consent').color, background),
+      tab: ratio(style('#cb-tab-details').color, background),
+      trackOn: ratio(trackOn, background),
+      trackOff: ratio(trackOff, background),
+      knobOnTrackOn: ratio(knob, trackOn),
+      knobOnTrackOff: ratio(knob, trackOff),
       title: ratio(style('#CybotCookiebotDialogBodyContentTitle').color, background),
       text: ratio(style('#CybotCookiebotDialogBodyContentText').color, background),
       link: ratio(style('#CybotCookiebotDialogBodyContentText a').color, background),
@@ -193,8 +240,9 @@ async function readBannerColors(page: Page): Promise<BannerColors> {
 }
 
 /**
- * Asserts the banner is dark and every part of it meets WCAG 2.2 AA contrast:
- * 4.5:1 for text (1.4.3), 3:1 for control edges, icons, and the focus ring (1.4.11).
+ * Asserts the banner is dark and every part of it meets WCAG 2.2 AA contrast: 4.5:1 for text
+ * (1.4.3), 3:1 for control edges, icons, toggle tracks and knobs, and the focus ring (1.4.11). A
+ * link in running text is underlined, because its color stands under 3:1 from the text (1.4.1).
  *
  * @param colors The banner colors.
  */
@@ -203,12 +251,31 @@ function expectDarkBanner(colors: BannerColors) {
   expect(colors.title).toBeGreaterThanOrEqual(4.5);
   expect(colors.text).toBeGreaterThanOrEqual(4.5);
   expect(colors.link).toBeGreaterThanOrEqual(4.5);
+  expect(colors.linkUnderlined).toBe(true);
+  expect(colors.activeTab).toBeGreaterThanOrEqual(4.5);
+  expect(colors.tab).toBeGreaterThanOrEqual(4.5);
   expect(colors.moreDetails).toBeGreaterThanOrEqual(4.5);
   expect(colors.declineText).toBeGreaterThanOrEqual(4.5);
   expect(colors.acceptText).toBeGreaterThanOrEqual(4.5);
   expect(colors.declineBorder).toBeGreaterThanOrEqual(3);
   expect(colors.logo).toBeGreaterThanOrEqual(3);
   expect(colors.close).toBeGreaterThanOrEqual(3);
+  expect(colors.trackOn).toBeGreaterThanOrEqual(3);
+  expect(colors.trackOff).toBeGreaterThanOrEqual(3);
+  expect(colors.knobOnTrackOn).toBeGreaterThanOrEqual(3);
+  expect(colors.knobOnTrackOff).toBeGreaterThanOrEqual(3);
+  expectVisibleFocusRing(colors);
+}
+
+/**
+ * Asserts that the focused button draws a ring, and that the ring stands 3:1 from the banner.
+ * Without the first two checks, a ring that is not drawn reads as the button's text color.
+ *
+ * @param colors The banner colors.
+ */
+function expectVisibleFocusRing(colors: BannerColors) {
+  expect(colors.focusVisible).toBe(true);
+  expect(colors.focusOutlineStyle).not.toBe('none');
   expect(colors.focusRing).toBeGreaterThanOrEqual(3);
 }
 
@@ -225,7 +292,9 @@ test.describe('Cookiebot banner theme', () => {
     const colors = await readBannerColors(page);
 
     expect(colors.background).toBe(WHITE);
-    expect(colors.text).toBeGreaterThanOrEqual(4.5);
+    expect(colors.linkColor).toBe(TEMPLATE_LINK);
+    expect(colors.acceptFill).toBe(TEMPLATE_BLUE);
+    expect(colors.linkUnderlined).toBe(false);
   });
 
   test('an open banner turns dark when the reader switches to the dark theme', async ({ page }) => {
