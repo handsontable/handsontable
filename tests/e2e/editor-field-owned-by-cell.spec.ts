@@ -184,4 +184,55 @@ test.describe('the edited cell owns the field of the open editor', () => {
     await expect(grid.headerInput()).toBeHidden();
     expect((await grid.ownedFieldState()).owners).toEqual([]);
   });
+
+  test('Escape gives the focus back to the cell after the cell stopped owning the field', async() => {
+    await grid.goto();
+    await grid.selectCell(1, 1);
+    await grid.page.keyboard.press('Enter');
+    await expect.poll(async() => (await grid.ownedFieldState()).owners.length).toBe(1);
+    await grid.recordFocusOutsideField();
+
+    await grid.page.keyboard.press('Escape');
+
+    await expect(grid.cell(1, 1)).toBeFocused();
+    expect(await grid.focusRecords()).toEqual([{ tag: 'TD', testId: 'cell-1-1', fieldOwned: false }]);
+  });
+
+  test('a commit with Enter moves the focus to the next cell after the cell stopped owning the field', async() => {
+    await grid.goto();
+    await grid.selectCell(1, 1);
+    await grid.page.keyboard.press('Enter');
+    await expect.poll(async() => (await grid.ownedFieldState()).owners.length).toBe(1);
+    await grid.recordFocusOutsideField();
+
+    await grid.page.keyboard.type('x');
+    await grid.page.keyboard.press('Enter');
+
+    await expect(grid.cell(2, 1)).toBeFocused();
+    await expect(grid.cell(1, 1)).toHaveText('R1C1x');
+
+    const records = await grid.focusRecords();
+
+    expect(records.at(-1)).toEqual({ tag: 'TD', testId: 'cell-2-1', fieldOwned: false });
+    expect(records.filter(record => record.fieldOwned)).toEqual([]);
+  });
+
+  test('Escape in a header input gives the focus back to the header after it stopped owning the input', async() => {
+    await grid.goto();
+    await grid.selectCell(-1, 1);
+    await grid.page.keyboard.press('F2');
+    await expect(grid.headerInput()).toBeFocused();
+    await expect.poll(async() => (await grid.ownedFieldState()).owners.length).toBe(1);
+    await grid.recordFocusOutsideField();
+
+    await grid.page.keyboard.press('Escape');
+
+    await expect(grid.headerInput()).toBeHidden();
+    await expect(grid.columnHeader(1)).toBeFocused();
+
+    const records = await grid.focusRecords();
+
+    expect(records.at(-1)).toEqual({ tag: 'TH', testId: 'col-header-1', fieldOwned: false });
+    expect(records.filter(record => record.fieldOwned)).toEqual([]);
+  });
 });

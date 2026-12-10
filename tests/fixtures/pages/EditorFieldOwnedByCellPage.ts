@@ -14,6 +14,17 @@ interface FixtureWindow {
     scrollViewportTo(options: { row: number; col: number; verticalSnap: string }): boolean;
     view: { getFirstRenderedVisibleRow(): number | null };
   };
+  focusRecords?: FocusRecord[];
+}
+
+/**
+ * One focus event on an element other than the editor's field: the element that took the focus, and whether
+ * any cell or header still owned the field at that moment.
+ */
+export interface FocusRecord {
+  tag: string;
+  testId: string | null;
+  fieldOwned: boolean;
 }
 
 /**
@@ -152,6 +163,48 @@ export class EditorFieldOwnedByCellPage {
         },
       };
     });
+  }
+
+  /**
+   * Starts recording every focus event of the grid root whose target is not the focused field of the open
+   * editor. Each record tells whether an element of the root still listed that field in `aria-owns` when the
+   * focus arrived. The listener runs in the capture phase, before any handler of the grid.
+   */
+  async recordFocusOutsideField(): Promise<void> {
+    await this.page.evaluate(() => {
+      const fixture = window as unknown as FixtureWindow;
+      const root = fixture.hot.rootElement;
+      const field = document.activeElement;
+      const fieldId = field?.id ?? '';
+      const records: FocusRecord[] = [];
+
+      if (field === null || fieldId === '' || !root.contains(field)) {
+        throw new Error('The focused element is not an editor field with an id inside the grid root.');
+      }
+
+      fixture.focusRecords = records;
+      root.addEventListener('focusin', (event) => {
+        const target = event.target as HTMLElement;
+
+        if (target === field) {
+          return;
+        }
+
+        records.push({
+          tag: target.tagName,
+          testId: target.getAttribute('data-testid'),
+          fieldOwned: Array.from(root.querySelectorAll('[aria-owns]'))
+            .some(element => (element.getAttribute('aria-owns') ?? '').split(/\s+/).includes(fieldId)),
+        });
+      }, true);
+    });
+  }
+
+  /**
+   * Returns the focus events recorded since `recordFocusOutsideField()`.
+   */
+  async focusRecords(): Promise<FocusRecord[]> {
+    return this.page.evaluate(() => (window as unknown as FixtureWindow).focusRecords ?? []);
   }
 
   /**
