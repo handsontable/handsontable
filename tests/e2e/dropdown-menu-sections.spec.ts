@@ -138,19 +138,34 @@ test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, 
     expect(await grid.sectionLog()).toEqual(['save 3 from pointer', 'cleanup 3']);
   });
 
-  test('moving the pointer from a submenu parent onto the section closes the submenu', async({ page }) => {
+  test('moving the pointer from a submenu parent onto the section closes the submenu', async() => {
     await grid.goto();
     await grid.openWithKeyboard(1);
-    await grid.item('Alignment').hover();
 
-    const submenu = page.locator('.htDropdownMenu[class*="htDropdownMenuSub_"]').filter({ visible: true });
-
-    await expect(submenu).toBeVisible();
+    const submenu = await grid.menu.hoverItem('Alignment');
 
     await grid.saveButton.hover();
 
-    await expect(submenu).toBeHidden();
+    await submenu.expectClosed();
     await expect(grid.popup).toBeVisible();
+  });
+
+  test('a press on an item gives the keys back to the items after the keyboard was in the section', async({ page }) => {
+    await grid.goto();
+    await grid.openWithKeyboard(1);
+    await grid.noteField.click();
+
+    await expect(grid.noteField).toBeFocused();
+
+    // "Alignment" opens its submenu on a press and keeps the menu open.
+    await grid.item('Alignment').click();
+    await page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => grid.highlightedItem()).toBe('Clear column');
+
+    await page.keyboard.press('ArrowUp');
+
+    await expect.poll(() => grid.highlightedItem()).toBe('Alignment');
   });
 
   test('leaves the section out for a column the list function skips it for, and keeps the plain menu', async({ page }) => {
@@ -237,6 +252,29 @@ test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, 
     expect(await grid.countCols()).toBe(5);
   });
 
+  test('a press back in the section takes the keys again after a Filters control had them', async({ page }) => {
+    await grid.goto({ filters: true });
+    await grid.openWithKeyboard(1);
+    await grid.noteField.click();
+    // The search field of the Filters panel takes the focus and the panel's own Tab handling.
+    await grid.filterPanel.searchValues('A');
+    await grid.noteField.click();
+    await page.keyboard.press('Tab');
+
+    await expect(grid.saveButton).toBeFocused();
+  });
+
+  test('Shift+Tab still goes back to the Filters panel after the column menu was rebuilt by a settings update', async({ page }) => {
+    await grid.goto({ filters: true });
+    await grid.restateDropdownMenu();
+    await grid.openWithKeyboard(1);
+    await grid.noteField.click();
+    await page.keyboard.press('Shift+Tab');
+
+    await expect(page.getByRole('group', { name: 'Column menu', exact: true })
+      .getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  });
+
   test('keeps the native group and its legend with ariaTags off', async({ page }) => {
     await grid.goto({ ariaTags: false });
     await grid.openWithKeyboard(1);
@@ -248,5 +286,18 @@ test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, 
     await page.keyboard.press('Tab');
 
     await expect(grid.noteField).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+
+    // The items answer the keys again, and they cannot take the focus here: no control of the section keeps it.
+    await expect(grid.saveButton).not.toBeFocused();
+    await expect.poll(() => grid.highlightedItem()).toBe('Insert column left');
+
+    await page.keyboard.press('Enter');
+
+    await expect(grid.popup).toBeHidden();
+    expect(await grid.countCols()).toBe(6);
+    expect(await grid.sectionLog()).toEqual(['cleanup 1']);
   });
 });

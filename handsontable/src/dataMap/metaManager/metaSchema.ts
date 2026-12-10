@@ -3227,7 +3227,7 @@ export default (): Record<string, unknown> => {
      * | Key      | Description                                                                                                                                              |
      * | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
      * | `key`    | A string that identifies the section. Required.                                                                                                          |
-     * | `title`  | The section's title (a string, or a function returning one), drawn as the `legend` that names the group.                                                 |
+     * | `title`  | The section's title (a string, or a function returning one), drawn as the `legend` that names the group. Required.                                       |
      * | `render` | A function `(element, { hot, column, close })` that draws the section's controls into `element` on each open. A function it returns runs on close. Required. |
      *
      * The object form takes these keys:
@@ -3297,11 +3297,13 @@ export default (): Record<string, unknown> => {
      *     key: 'renameColumn',
      *     title: 'Rename column',
      *     render(element, { hot, column, close }) {
+     *       const label = element.ownerDocument.createElement('label');
      *       const input = element.ownerDocument.createElement('input');
      *
      *       input.value = String(hot.getColHeader(column));
      *       input.addEventListener('change', close);
-     *       element.append(input);
+     *       label.append('Header', input);
+     *       element.append(label);
      *     },
      *   },
      * ],

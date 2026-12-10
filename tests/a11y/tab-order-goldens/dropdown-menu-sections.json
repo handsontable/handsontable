@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "page": "dropdown-menu-sections",
+  "theme": "main",
+  "walks": {
+    "popup": [
+      {
+        "region": "portal",
+        "role": "menuitem",
+        "name": "Insert column left"
+      },
+      {
+        "region": "portal",
+        "role": "textbox",
+        "name": "Note"
+      },
+      {
+        "region": "portal",
+        "role": "button",
+        "name": "Save"
+      },
+      {
+        "region": "portal",
+        "role": "menuitem",
+        "name": "Insert column left"
+      }
+    ]
+  }
+}

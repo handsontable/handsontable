@@ -383,6 +383,10 @@ export class Filters extends BasePlugin {
    */
   #menuFocusNavigator: ReturnType<typeof createMenuFocusController> | undefined;
   /**
+   * The index, in the focus navigator's list, of the stand-in for the column menu's sections.
+   */
+  #sectionsItemIndex = -1;
+  /**
    * Traces the new menu instances to apply the focus navigation to the latest one.
    *
    * @type {WeakSet<Menu>}
@@ -1196,20 +1200,8 @@ export class Filters extends BasePlugin {
       this.#menuFocusNavigator = createMenuFocusController(
         this.dropdownMenuPlugin.menu!, focusableItems);
 
-      // Shift+Tab on the first control of the sections goes back to the last filter control, not to the items.
-      this.dropdownMenuPlugin.menu!.setSectionsExitHandler((backward) => {
-        const navigator = this.#menuFocusNavigator;
-
-        if (!backward || !navigator) {
-          return false;
-        }
-
-        navigator.listenWithoutFocus();
-        navigator.setPageCursorAt(sectionsItemIndex);
-        navigator.toPreviousItem();
-
-        return true;
-      });
+      this.#sectionsItemIndex = sectionsItemIndex;
+      this.#bindSectionsExit(this.dropdownMenuPlugin.menu!);
 
       const forwardToFocusNavigation = (event: KeyboardEvent) => {
         this.#menuFocusNavigator?.listen();
@@ -2795,6 +2787,29 @@ export class Filters extends BasePlugin {
   };
 
   /**
+   * Makes Shift+Tab on the first control of the column menu's sections go back to the last filter control, not to
+   * the menu items. Set on every menu the plugin binds: the one built with the plugin, and the one a later
+   * `dropdownMenu` update builds.
+   *
+   * @param {Menu} menu The column menu.
+   */
+  #bindSectionsExit(menu: Menu) {
+    menu.setSectionsExitHandler((backward) => {
+      const navigator = this.#menuFocusNavigator;
+
+      if (!backward || !navigator) {
+        return false;
+      }
+
+      navigator.listenWithoutFocus();
+      navigator.setPageCursorAt(this.#sectionsItemIndex);
+      navigator.toPreviousItem();
+
+      return true;
+    });
+  }
+
+  /**
    * Hooks applies the new dropdown menu instance to the focus navigator.
    */
   #onBeforeDropdownMenuShow = () => {
@@ -2806,6 +2821,8 @@ export class Filters extends BasePlugin {
 
     if (!this.#dropdownMenuTraces.has(mainMenu)) {
       this.#menuFocusNavigator?.setMenu(mainMenu);
+      // A `dropdownMenu` update alone builds a new menu, which has no exit handler yet.
+      this.#bindSectionsExit(mainMenu);
     }
 
     this.#dropdownMenuTraces.add(mainMenu);

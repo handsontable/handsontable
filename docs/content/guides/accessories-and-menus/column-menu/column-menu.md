@@ -157,7 +157,7 @@ A menu item runs one command. To put a form in the column menu -- a field, a sel
 | Property | Type | Description |
 | --- | --- | --- |
 | `key` | `string` | Identifies the section. Written to the section's element as `data-key`. Required. |
-| `title` | `string` or a function returning a string | The section's title, shown as its `legend` and announced as the group's name. A function is called each time the menu opens, so the title can follow the language. |
+| `title` | `string` or a function returning a string | The section's title, shown as its `legend` and announced as the group's name. A function is called each time the menu is built, so the title can follow the language. Required: a section with no title is left out, with a console warning. |
 | `render` | `(element, context) => void` or a function returning a cleanup function | Draws the section's controls into `element`. Called each time the menu opens. A function it returns runs when the menu closes. Required. |
 
 The `context` argument of `render` holds `hot` (the Handsontable instance), `column` (the visual index of the column the menu opened for), and `close()`, which closes the menu and returns the focus to the grid. Build the controls with `element.ownerDocument`, so they belong to the document the menu renders in, also when you set the menu's `uiContainer` to an element of another document.
@@ -213,7 +213,7 @@ A key or a click inside a section never runs a menu item. A list that holds sect
 
 ## Build the column menu for each column
 
-To change the menu from column to column, set [`dropdownMenu`](@/api/options.md#dropdownmenu) to a function. Handsontable calls it each time it builds the menu, with `hot` (the Handsontable instance) and `column` (the visual index of the column the menu opens for), and uses the list it returns. The function is also called once when the plugin is enabled, with `column` set to `-1`.
+To change the menu from column to column, set [`dropdownMenu`](@/api/options.md#dropdownmenu) to a function. Handsontable calls it each time it builds the menu, with `hot` (the Handsontable instance) and `column` (the visual index of the column the menu opens for), and uses the list it returns. When the menu is built with no column selected -- for example, by a command you run with `executeCommand()` -- `column` is `-1`. Handsontable does not call the function while the grid is being created.
 
 ```js
 dropdownMenu: ({ column }) => [

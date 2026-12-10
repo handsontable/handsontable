@@ -79,14 +79,16 @@ export function mountMenuSections(parent: HTMLElement, sections: MenuSection[], 
 }
 
 /**
- * Tells whether an element takes part in the Tab order: not disabled, not taken out with a negative
- * `tabindex`, and not hidden by an ancestor's `hidden` attribute or a `display: none` / `visibility: hidden` style.
+ * Tells whether an element takes part in the Tab order: not disabled (by itself or by a disabled `fieldset`),
+ * not taken out with a negative `tabindex`, not inside an `inert` element, and not hidden by an ancestor's `hidden`
+ * attribute or a `display: none` / `visibility: hidden` style.
  *
  * @param {HTMLElement} element The element to test.
  * @returns {boolean}
  */
 function isTabbable(element: HTMLElement): boolean {
-  if ((element as HTMLInputElement).disabled || element.tabIndex < 0 || element.closest('[hidden]')) {
+  if ((element as HTMLInputElement).disabled || element.tabIndex < 0 ||
+      element.closest('[hidden], [inert], fieldset[disabled]')) {
     return false;
   }
 

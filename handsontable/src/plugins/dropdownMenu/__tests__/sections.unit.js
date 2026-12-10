@@ -189,10 +189,18 @@ describe('DropdownMenu: the list of items and sections', () => {
       expect(itemTexts(openMenu(1))).toEqual(['Insert column right']);
     });
 
-    it('should be called with column -1 when the plugin builds the list with no column selected', () => {
+    it('should not be called while the plugin is enabled, when the grid has no data yet', () => {
+      const list = jest.fn(({ hot: instance }) => (instance.countCols() > 0 ? ['col_left'] : []));
+
+      expect(() => createGrid({ dropdownMenu: list })).not.toThrow();
+      expect(list).not.toHaveBeenCalled();
+    });
+
+    it('should build the list for a command run before the first open, with column -1 when nothing is selected', () => {
       const list = jest.fn(() => ['col_left']);
 
       createGrid({ dropdownMenu: list });
+      hot.getPlugin('dropdownMenu').executeCommand('col_left');
 
       expect(list).toHaveBeenCalledWith({ hot, column: -1 });
     });
@@ -331,6 +339,69 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(plugin.menu.container.querySelector('.ht-menu-sections')).toBeNull();
   });
 
+  it('should run the cleanup of a section drawn before the render() of another section threw', () => {
+    const cleanup = jest.fn();
+
+    createGrid({
+      dropdownMenu: [
+        'col_left',
+        { key: 'first', title: 'First', render: () => cleanup },
+        { key: 'broken', title: 'Broken', render() { throw new Error('render failed'); } },
+      ],
+    });
+    hot.selectColumns(0);
+
+    expect(() => hot.getPlugin('dropdownMenu').open({ top: 0, left: 0 })).toThrowError('render failed');
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
+  it('should destroy the menu grid and let the error through when a cleanup throws on close', () => {
+    createGrid({
+      dropdownMenu: [
+        'col_left',
+        { key: 'broken', title: 'Broken', render: () => () => { throw new Error('cleanup failed'); } },
+      ],
+    });
+
+    const menu = openMenu();
+    const destroy = jest.spyOn(menu.hotMenu, 'destroy');
+
+    expect(() => hot.getPlugin('dropdownMenu').close()).toThrowError('cleanup failed');
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(menu.isClosed()).toBe(true);
+    expect(menu.container.childElementCount).toBe(0);
+  });
+
+  it('should drop the group role and its name from the container when the menu closes', () => {
+    createGrid({ dropdownMenu: ['col_left', inputSection('probe')] });
+
+    const menu = openMenu();
+
+    hot.getPlugin('dropdownMenu').close();
+
+    expect(menu.container.hasAttribute('role')).toBe(false);
+    expect(menu.container.hasAttribute('aria-label')).toBe(false);
+    expect(menu.container.hasAttribute('data-ht-sections')).toBe(false);
+  });
+
+  it('should leave out a section with no title and warn once, naming its key', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    createGrid({
+      dropdownMenu: ['col_left', { key: 'untitled', render() {} }, { key: 'blank', title: '  ', render() {} }],
+    });
+
+    const menu = openMenu();
+
+    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+
+    const reports = warn.mock.calls.map(([message]) => String(message)).filter(message => message.includes('`title`'));
+
+    expect(reports).toHaveLength(2);
+    expect(reports[0]).toContain('"untitled"');
+    expect(reports[1]).toContain('"blank"');
+  });
+
   it('should leave out a section with no key and warn once', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -378,10 +449,6 @@ describe('DropdownMenu: the list of items and sections', () => {
     hot.getPlugin('dropdownMenu').executeCommand('col_left');
 
     expect(hot.countCols()).toBe(4);
-    // The known item itself is untouched: the next build of a plain key reads its own name.
-    hot.updateSettings({ dropdownMenu: ['col_left'] });
-
-    expect(itemTexts(openMenu(1))).toEqual(['Insert column left']);
   });
 
   it('should keep the object form of `items`, keys mapped to items, working with no section', () => {

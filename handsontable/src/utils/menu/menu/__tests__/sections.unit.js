@@ -49,6 +49,16 @@ describe('menu sections', () => {
       expect(getTabbableSectionElements(panel).map(el => el.dataset.id)).toEqual(['kept']);
     });
 
+    it('should leave out the controls of a disabled fieldset and of an inert element', () => {
+      buildPanel(`
+        <fieldset disabled><input data-id="inDisabledFieldset"></fieldset>
+        <div inert><button data-id="inInert">X</button></div>
+        <button data-id="kept">Kept</button>
+      `);
+
+      expect(getTabbableSectionElements(panel).map(el => el.dataset.id)).toEqual(['kept']);
+    });
+
     it('should count a named radio group as one stop on its checked button', () => {
       buildPanel(`
         <input type="radio" name="size" value="s" data-id="s">

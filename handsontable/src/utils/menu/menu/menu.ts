@@ -752,6 +752,12 @@ export class Menu {
           preventScrolling.value = true;
         }
 
+        // A press on an item while the keyboard was in the sections: the items answer the keys again.
+        if (this.#keyboardInSections) {
+          this.#keyboardInSections = false;
+          this.#shortcutsCtrl?.listen();
+        }
+
         this.runLocalHooks('afterSelectionChange', this.getSelectedItem());
       },
       beforeOnCellMouseUp: (event: MouseEvent) => {
@@ -886,14 +892,21 @@ export class Menu {
    */
   #rollbackFailedOpen() {
     const menuGrid = this.hotMenu;
+    // Taken before the reset, which forgets them: the sections drawn before the open failed still have their
+    // cleanups to run, and the panel has its listeners to remove.
+    const mountedSections = this.#mountedSections;
 
     // First, and it must stay throw-free: the menu is back to `closed` before anything else is
     // tried, and a throw here would skip the release below and escape as the caller's error.
     this.#resetToClosed();
 
     try {
-      this.#unmountSections();
-      menuGrid?.destroy();
+      try {
+        this.#unmountSections(mountedSections);
+      } finally {
+        menuGrid?.destroy();
+      }
+
       this.runLocalHooks('afterClose');
     } catch {
       // Dropped on purpose. `open()` rethrows the error that started this rollback, and that one is
@@ -925,8 +938,13 @@ export class Menu {
         // Safe because `isOpened()` passed: `opened` is set only after the navigator exists.
         this.#navigator!.clear();
         this.closeAllSubMenus();
-        this.#unmountSections();
-        this.hotMenu!.destroy();
+
+        try {
+          this.#unmountSections();
+        } finally {
+          // A cleanup that throws must not leave the menu grid, and its document listeners, behind.
+          this.hotMenu!.destroy();
+        }
       } finally {
         // The menu's own state returns to `closed` whatever happened above, so it can never be
         // stranded mid-transition - that is the DEV-41 fix. Every line in the `try` runs
@@ -964,7 +982,15 @@ export class Menu {
     this.#mountedSections = null;
     this.#keyboardInSections = false;
     this.#lastItemRow = -1;
-    this.container.removeAttribute(SECTIONS_ATTRIBUTE);
+
+    // The group role and its name are the sections' own. A menu with no section writes its role again on the
+    // next open, and one that is named by its owner on the container keeps that name.
+    if (this.container.hasAttribute(SECTIONS_ATTRIBUTE)) {
+      this.container.removeAttribute(SECTIONS_ATTRIBUTE);
+      this.container.removeAttribute('role');
+      this.container.removeAttribute('aria-label');
+    }
+
     this.#follower.stop();
     OPEN_MENUS_ANCHORED_IN_MENUS.get(this.hot)?.delete(this);
 
@@ -1213,6 +1239,15 @@ export class Menu {
     itemsElement.focus({
       preventScroll: true,
     });
+
+    // With `ariaTags` off the items element has no `tabindex`, so it cannot take the focus. A control of the
+    // sections must not keep it while the items answer the keys: Enter would then look like a press on that control.
+    const focused = this.container.ownerDocument.activeElement;
+
+    if (focused && this.#mountedSections?.element.contains(focused)) {
+      (focused as HTMLElement).blur();
+    }
+
     this.getKeyboardShortcutsCtrl()!.listen();
     this.hotMenu!.listen();
   }
@@ -1775,6 +1810,9 @@ export class Menu {
     mounted.cleanups.push(
       this.eventManager.addEventListener(mounted.element, 'focusin', () => this.#onSectionsFocusIn()),
       this.eventManager.addEventListener(mounted.element, 'mouseenter', () => this.#onSectionsPointerEnter()),
+      // The container scrolls only while it is capped to the viewport. Its items then move under an open
+      // sub-menu, which would stay where it was, as a scroll of a capped holder does in a menu with no section.
+      this.eventManager.addEventListener(this.container, 'scroll', () => this.closeAllSubMenus()),
     );
 
     this.#shortcutsCtrl!.getContext(SECTIONS_SHORTCUTS_CONTEXT).addShortcuts([{
@@ -1802,10 +1840,11 @@ export class Menu {
   /**
    * Runs the cleanups the sections' `render()` returned. Every one runs, and the first error is rethrown after
    * the last, so one failing cleanup does not leave the others' listeners behind.
+   *
+   * @param {MountedMenuSections|null} [mounted] The sections to unmount. A failed open passes the ones it took
+   * before the menu's state was reset.
    */
-  #unmountSections() {
-    const mounted = this.#mountedSections;
-
+  #unmountSections(mounted: MountedMenuSections | null = this.#mountedSections) {
     this.#mountedSections = null;
     this.#keyboardInSections = false;
 
@@ -1942,7 +1981,9 @@ export class Menu {
    * items' keys stop answering and Escape and Tab are the sections'.
    */
   #onSectionsFocusIn() {
-    if (this.#keyboardInSections || !this.isOpened()) {
+    // Not skipped while the keyboard is already there: another owner of the menu's keys (the Filters panel) may
+    // have taken the shortcut context since, and a press back in a section has to take it again.
+    if (!this.isOpened()) {
       return;
     }
 

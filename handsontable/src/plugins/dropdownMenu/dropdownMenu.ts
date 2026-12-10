@@ -72,8 +72,8 @@ export interface DropdownMenuContext {
    */
   hot: HotInstance;
   /**
-   * The visual index of the column the menu is built for, or `-1` when no column is selected (the list is also
-   * built once when the plugin is enabled, before any column is selected).
+   * The visual index of the column the menu is built for, or `-1` when no column is selected (a menu opened
+   * through the API, or a command run with `executeCommand()`, with nothing selected).
    */
   column: number;
 }
@@ -380,7 +380,7 @@ export class DropdownMenu extends BasePlugin {
 
     this.itemsFactory = new ItemsFactory(this.hot, DropdownMenu.DEFAULT_ITEMS, PLUGIN_KEY);
 
-    const { itemsPattern, sections } = this.#resolveList();
+    const { itemsPattern, sections } = this.#resolveList(reportUnresolvedKeys);
     const predefinedItems = {
       items: this.itemsFactory.getItems(itemsPattern)
     };
@@ -676,13 +676,22 @@ export class DropdownMenu extends BasePlugin {
    * takes it, and its sections. A list given as a function is called here, with the column the menu is built for.
    * The object form of `items` (keys mapped to items) holds no sections and is passed on as it is.
    *
+   * @param {boolean} callsListFunction `false` for the build made while the plugin is enabled, which reads a list
+   * given as a function as empty.
    * @returns {{ itemsPattern: unknown, sections: MenuSection[] }}
    */
-  #resolveList(): { itemsPattern: unknown; sections: MenuSection[] } {
+  #resolveList(callsListFunction: boolean): { itemsPattern: unknown; sections: MenuSection[] } {
     const settings = this.hot.getSettings()[PLUGIN_KEY] as unknown;
     const column = this.hot.getSelectedRangeLast()?.highlight.col ?? -1;
     const declared = this.#readDeclaredList(settings);
-    const list = typeof declared === 'function' ? this.#callListFunction(declared, column) : declared;
+    let list = declared;
+
+    if (typeof declared === 'function') {
+      // The build made while the plugin is enabled runs before the grid has its data, so a function that reads
+      // the instance (`hot.countCols()`) would throw from the constructor. That build registers no item of such a
+      // list; the first open, or the first `executeCommand()`, builds it.
+      list = callsListFunction ? this.#callListFunction(declared, column) : [];
+    }
 
     if (!Array.isArray(list)) {
       return { itemsPattern: settings, sections: [] };
@@ -763,19 +772,25 @@ export class DropdownMenu extends BasePlugin {
   }
 
   /**
-   * Tells whether a section can be drawn: it needs a non-empty string `key`. A section that cannot is left out
-   * with a warning, once per grid.
+   * Tells whether a section can be drawn: it needs a non-empty string `key` and a `title`, which names its group.
+   * A section that cannot is left out with a warning, once per grid and key.
    *
    * @param {DropdownMenuSection} section The section.
    * @returns {boolean}
    */
   #isValidSection(section: DropdownMenuSection): boolean {
-    if (typeof section.key === 'string' && section.key !== '') {
+    const hasKey = typeof section.key === 'string' && section.key !== '';
+    const hasTitle = typeof section.title === 'function' ||
+      (typeof section.title === 'string' && section.title.trim() !== '');
+
+    if (hasKey && hasTitle) {
       return true;
     }
 
-    warnOnce(this.hot, 'dropdownMenu.section:no-key',
-      'A section of the `dropdownMenu` list needs a non-empty string `key`. It is left out of the column menu.');
+    warnOnce(this.hot, `dropdownMenu.section:${hasKey ? `no-title:${section.key}` : 'no-key'}`,
+      'A section of the `dropdownMenu` list needs a non-empty string `key` and a `title` (a non-empty string, or ' +
+      'a function that returns one): the title names the group for assistive technology. ' +
+      `The section is left out of the column menu${hasKey ? ` (key: "${section.key}")` : ''}.`);
 
     return false;
   }

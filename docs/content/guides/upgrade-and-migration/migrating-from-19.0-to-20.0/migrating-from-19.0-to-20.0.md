@@ -846,7 +846,7 @@ In 19.x, such an entry replaced the item. An object with only a `key` and a `nam
 dropdownMenu: [{ key: 'col_left', name: 'Add a column before' }, 'col_right'],
 ```
 
-**Do this:** if an entry reuses a predefined key for an item of your own, give that item a key of its own. Otherwise it now inherits the predefined item's properties you don't set, for example the submenu of `alignment`.
+**Do this:** if an entry reuses a predefined key for an item of your own, give that item a key of its own. Otherwise it now inherits the predefined item's properties you don't set: its `hidden` and `disabled` rules, and, for `alignment`, its submenu.
 
 ```js
 // Before: an unrelated item under the predefined `alignment` key

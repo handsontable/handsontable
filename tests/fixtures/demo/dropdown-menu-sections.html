@@ -112,6 +112,20 @@
         container.setAttribute('data-init-error', String(error && error.message));
       }
     };
+
+    // `?build=` builds the grid on load, for a page that is opened without a page object (the axe scan). The value
+    // maps through a fixed allowlist, and an unknown one throws, like `?theme=` and `?bundle=`.
+    const requestedBuild = new URLSearchParams(location.search).get('build');
+
+    if (requestedBuild !== null) {
+      const buildOptions = ({ sections: {}, 'sections-filters': { filters: true } })[requestedBuild];
+
+      if (!buildOptions) {
+        throw new Error(`Unknown ?build= value: ${requestedBuild}`);
+      }
+
+      window.buildGrid(buildOptions);
+    }
   </script>
 </body>
 </html>

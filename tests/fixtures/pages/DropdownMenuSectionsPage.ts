@@ -1,6 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, type Bundle } from '../bundle';
-import { MenuPage } from './MenuPage';
+import { MenuPage, menuRootSelector } from './MenuPage';
 import { FilterPanelPage } from './FilterPanelPage';
 
 /**
@@ -107,7 +107,7 @@ export class DropdownMenuSectionsPage {
    * @returns {Locator}
    */
   get popup(): Locator {
-    return this.page.locator('.htDropdownMenu:not(.htGhostTable)').first();
+    return this.page.locator(`${menuRootSelector('dropdown')}:not(.htGhostTable)`).first();
   }
 
   /**
@@ -213,6 +213,20 @@ export class DropdownMenuSectionsPage {
         clientHeight: popup.clientHeight,
         overflowY: getComputedStyle(popup).overflowY,
       };
+    });
+  }
+
+  /**
+   * Passes the grid its own `dropdownMenu` setting again, which makes the plugin build a new menu, as a settings
+   * update of an application does.
+   */
+  async restateDropdownMenu(): Promise<void> {
+    await this.page.evaluate(() => {
+      const hot = (window as unknown as { hot: {
+        getSettings(): { dropdownMenu: unknown }; updateSettings(settings: object): void;
+      } }).hot;
+
+      hot.updateSettings({ dropdownMenu: hot.getSettings().dropdownMenu });
     });
   }
 
