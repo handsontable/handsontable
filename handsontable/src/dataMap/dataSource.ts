@@ -1,5 +1,5 @@
 import type { HotInstance } from '../core/types';
-import type { CellProp } from './valueOverlay';
+import { holdsNoCell, type CellProp } from './valueOverlay';
 import {
   createObjectPropListener,
   getProperty,
@@ -148,9 +148,10 @@ class DataSource {
       return this.data;
     }
 
-    // A registered value overlay is asked per cell, which the fast path, cloning the rows, never does.
+    // A registered value overlay is asked per cell, which the fast path, cloning the rows, never does. An
+    // overlay that holds no cell changes no value, so the rows are cloned as they are with none registered.
     if (!toArray
-        && this.hot!._getValueOverlay() === null
+        && holdsNoCell(this.hot!._getValueOverlay())
         && !this.hot!.hasHook('modifySourceData')
         && !this.hot!.hasHook('modifyRowData')) {
       return this.data.map(cloneRow);

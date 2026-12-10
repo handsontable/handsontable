@@ -258,16 +258,8 @@ export class ColumnSummary extends BasePlugin {
     // endpoint cells and records an offset that only the `after` hook puts right, and a vetoed removal fires no
     // `after` hook: run earlier, a function endpoint stayed empty and moved on the next structural change. The
     // PendingChanges plugin vetoes every removal of a session, one order before this.
-    this.addHook('beforeRemoveRow', (index: number | false, amount: number) => {
-      if (index !== false) {
-        this.endpoints!.resetSetupBeforeStructureAlteration('remove_row', index, amount);
-      }
-    }, Number.MAX_SAFE_INTEGER);
-    this.addHook('beforeRemoveCol', (index: number | false, amount: number) => {
-      if (index !== false) {
-        this.endpoints!.resetSetupBeforeStructureAlteration('remove_col', index, amount);
-      }
-    }, Number.MAX_SAFE_INTEGER);
+    this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, Number.MAX_SAFE_INTEGER);
+    this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, Number.MAX_SAFE_INTEGER);
 
     this.addHook('afterCreateRow', (index: number, amount: number, source: string) => {
       this.endpoints!.resetSetupAfterStructureAlteration('insert_row', index, amount, null, source);
@@ -787,6 +779,32 @@ export class ColumnSummary extends BasePlugin {
 
     return { value: endpoints.resolveDependencyResult(destinationEndpoint) };
   }
+
+  /**
+   * Resets the endpoints before rows are removed. Skipped after a veto, when the hook hands `false` as the
+   * index: a vetoed removal fires no `afterRemoveRow`, which is the only hook that puts the reset right.
+   *
+   * @param {number|false} index The visual index of the first removed row, or `false` after a veto.
+   * @param {number} amount The number of removed rows.
+   */
+  #onBeforeRemoveRow = (index: number | false, amount: number) => {
+    if (index !== false) {
+      this.endpoints!.resetSetupBeforeStructureAlteration('remove_row', index, amount);
+    }
+  };
+
+  /**
+   * Resets the endpoints before columns are removed. Skipped after a veto, when the hook hands `false` as the
+   * index: a vetoed removal fires no `afterRemoveCol`, which is the only hook that puts the reset right.
+   *
+   * @param {number|false} index The visual index of the first removed column, or `false` after a veto.
+   * @param {number} amount The number of removed columns.
+   */
+  #onBeforeRemoveCol = (index: number | false, amount: number) => {
+    if (index !== false) {
+      this.endpoints!.resetSetupBeforeStructureAlteration('remove_col', index, amount);
+    }
+  };
 
   /**
    * `beforeSetCellMeta` hook callback. Vetoes any public write to the `readOnly` key of a locked

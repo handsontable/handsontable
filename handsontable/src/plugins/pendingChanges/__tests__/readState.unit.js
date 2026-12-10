@@ -134,4 +134,26 @@ describe('PendingChanges read state', () => {
     expect(plugin.hasChanges()).toBe(false);
     expect(hot.getDataAtCell(0, 1)).toBe('Annie');
   });
+  it('getSourceData() returns the rows as a grid without the plugin does while nothing is pending', () => {
+    const data = [{ 'a.b': 1, name: 'Ann' }];
+    const other = new Handsontable(document.createElement('div'), {
+      data,
+      pendingChanges: true,
+      licenseKey: TEST_LICENSE_KEY,
+    });
+    const plugin = other.getPlugin('pendingChanges');
+
+    // A literal dotted key survives only when the rows are cloned as they are.
+    expect(other.getSourceData()).toEqual([{ 'a.b': 1, name: 'Ann' }]);
+
+    other.setDataAtRowProp(0, 'name', 'Anna');
+
+    expect(other.getSourceData()[0].name).toBe('Anna');
+
+    plugin.discard();
+
+    expect(other.getSourceData()).toEqual([{ 'a.b': 1, name: 'Ann' }]);
+
+    other.destroy();
+  });
 });

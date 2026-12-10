@@ -8,9 +8,11 @@
  * @param {boolean} [options.holdChanges=false] Whether the overlay holds `afterChange` back.
  * @param {Function} [options.readsCommitted] Answers `readsCommitted(purpose)`. Defaults to `true` for every
  * purpose.
+ * @param {boolean} [options.reportsEmpty=false] Whether the overlay implements `isEmpty()`. Left out by default,
+ * so an overlay counts as holding cells and the bulk reads ask it per cell.
  * @returns {object}
  */
-export function createMapOverlay({ holdChanges = false, readsCommitted = () => true } = {}) {
+export function createMapOverlay({ holdChanges = false, readsCommitted = () => true, reportsEmpty = false } = {}) {
   const rows = new Map();
   const held = [];
   const writes = [];
@@ -26,7 +28,7 @@ export function createMapOverlay({ holdChanges = false, readsCommitted = () => t
     rows.get(physicalRow)?.delete(prop);
   };
 
-  return {
+  const overlay = {
     held,
     writes,
     sources,
@@ -57,4 +59,10 @@ export function createMapOverlay({ holdChanges = false, readsCommitted = () => t
     },
     readsCommitted: jest.fn(readsCommitted),
   };
+
+  if (reportsEmpty) {
+    overlay.isEmpty = () => [...rows.values()].every(props => props.size === 0);
+  }
+
+  return overlay;
 }

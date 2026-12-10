@@ -810,6 +810,9 @@ export class PendingChanges extends BasePlugin {
     // The rows inserted during the session have no committed values, so a sort would drop them to the end and
     // a filter would hide them. Both leave them where the user put them; the commit sorts and filters them.
     rowsKeptInPlace: () => (this.#isActive ? this.#readStructure().keptRows : null),
+    // `has()` answers `false` for every cell then, so the bulk reads keep their fast paths and
+    // `getSourceData()` returns the rows exactly as a grid without the plugin does.
+    isEmpty: () => !this.#isActive || this.#store.size === 0,
   };
 
   /**

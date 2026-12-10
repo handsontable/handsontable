@@ -4266,6 +4266,7 @@ export default function Core(
    * @param {ReversedCellRun} run The `writeChangesToData()` call the write belongs to.
    * @param {number} [recordRow] The physical row of the record a change that waited for its validator was
    *   resolved to. The write goes to that row, whatever visual row (or none, for a trimmed record) it has.
+   * @param {string} [source] The change source, handed to the value overlay.
    */
   function writeChange(
     visualRow: number, prop: string | number, value: unknown, run: ReversedCellRun, recordRow?: number,

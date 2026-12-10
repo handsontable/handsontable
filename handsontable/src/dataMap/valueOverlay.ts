@@ -33,7 +33,10 @@ export type KeptInPlacePurpose = 'sort' | 'filter';
  * Known gaps, where a read still shows the source's value while the grid shows the pending one:
  * - `DataSource#getAtRow()` for an object row read whole (`getSourceDataAtRow(row)`, and
  *   `getSourceData()` without a range) walks the row's own top-level keys, so it misses a pending value under a dotted property, under an accessor column,
- *   and under a key the row object does not own yet.
+ *   and under a key the row object does not own yet. While the overlay holds a cell, that walk also reads
+ *   and writes every own key through `dataDotNotation`, so a literal dotted key (`{ 'a.b': 1 }`) comes back
+ *   as a path (`{ a: {} }`), as it does under a `modifyRowData` hook. An overlay that holds no cell
+ *   (`isEmpty()`) leaves `getSourceData()` on its fast path, which clones the rows as they are.
  * - A column declared `{ data: null }` has no property, so its cells never reach the overlay: their
  *   writes go to the source, and the `afterChange` call they are part of is still offered to `holdChanges()`.
  * - With `dataDotNotation: false`, `setSourceDataAtCell(row, 'a.b', value)` and `setDataAtCell()` of
@@ -127,4 +130,24 @@ export interface CellValueOverlay {
    * @returns {Set<number>|null} Physical rows, or `null`.
    */
   rowsKeptInPlace?(purpose: KeptInPlacePurpose): ReadonlySet<number> | null;
+
+  /**
+   * Tells whether the overlay holds no cell, so that `has()` answers `false` for every address. The bulk
+   * reads (`DataSource#getData()`, `DataMap#getAtColumnForRows()`) take their fast paths then, and return
+   * exactly what they return with no overlay registered. An overlay that leaves it out counts as holding
+   * cells, and those reads ask it per cell.
+   *
+   * @returns {boolean}
+   */
+  isEmpty?(): boolean;
+}
+
+/**
+ * Tells whether a read can skip the value overlay: none is registered, or the registered one holds no cell.
+ *
+ * @param {CellValueOverlay|null} overlay The registered overlay (`Core#_getValueOverlay()`).
+ * @returns {boolean}
+ */
+export function holdsNoCell(overlay: CellValueOverlay | null): boolean {
+  return overlay === null || overlay.isEmpty?.() === true;
 }

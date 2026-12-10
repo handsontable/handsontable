@@ -372,6 +372,36 @@ describe('Core value overlay', () => {
 
     hot.destroy();
   });
+
+  it('returns the rows of getSourceData() as they are while the overlay reports that it holds no cell', () => {
+    // A literal dotted key is what the per-cell path cannot return: with `dataDotNotation` on it reads and
+    // writes the key as a path. With nothing held, the rows are cloned as they are with no overlay.
+    const data = [{ 'a.b': 1, c: 2 }];
+    const hot = new Handsontable(container, { data, licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay({ reportsEmpty: true });
+
+    hot._setValueOverlay(overlay);
+
+    const rows = hot.getSourceData();
+
+    expect(rows).toEqual([{ 'a.b': 1, c: 2 }]);
+    expect(rows[0]).not.toBe(data[0]);
+
+    hot.destroy();
+  });
+
+  it('reads through the overlay in getSourceData() once it holds a cell, also when it reports emptiness', () => {
+    const hot = new Handsontable(container, { data: [{ c: 2 }], licenseKey: TEST_LICENSE_KEY });
+    const overlay = createMapOverlay({ reportsEmpty: true });
+
+    hot._setValueOverlay(overlay);
+    hot.setDataAtCell(0, 0, 9);
+
+    expect(hot.getSourceData()).toEqual([{ c: 9 }]);
+    expect(hot._getDataAtColumnForRows(0, [0])).toEqual([9]);
+
+    hot.destroy();
+  });
 });
 
 describe('Core#_runOnCommittedValues', () => {

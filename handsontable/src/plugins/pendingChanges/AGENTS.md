@@ -21,9 +21,13 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 - It does not own reading or writing: core asks the overlay at the raw primitives (`DataMap#readCell`,
   `DataMap#setAtPhysicalRow`, `DataSource#getAtPhysicalCell`, `DataSource#getRawAtCellByProp`,
   `DataSource#setAtCell`), turns off the fast paths of `DataMap#getAtColumnForRows` and
-  `DataSource#getData` while an overlay is registered, and normalises every prop with `toOverlayProp()`.
+  `DataSource#getData` while the overlay holds a cell, and normalises every prop with `toOverlayProp()`.
   A new raw read or write path in core must ask it too, or that path sees committed values while the
-  grid shows pending ones.
+  grid shows pending ones. **The overlay answers `isEmpty()`** (no session, or an empty store), and
+  `holdsNoCell()` keeps those fast paths on then: with the per-cell path a grid that only enabled the
+  plugin returned other rows from `getSourceData()` (a literal dotted key `{ 'a.b': 1 }` came back as
+  `{ a: {} }`). A new bulk read takes the same test, never `_getValueOverlay() === null`
+  (`readState.unit.js`, the `getSourceData()` case).
 
 ## The traps
 

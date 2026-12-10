@@ -1,7 +1,7 @@
 import type { HotInstance } from '../core/types';
 import type { default as MetaManager } from './metaManager';
 import { toOverlayProp, type DataAccessorFn } from './dataSource';
-import type { CellProp } from './valueOverlay';
+import { holdsNoCell, type CellProp } from './valueOverlay';
 import type { CellProperties } from '../settings';
 import { stringify } from '../3rdparty/SheetClip';
 import {
@@ -1294,15 +1294,19 @@ class DataMap {
   #readRawValue(physicalRow: number, prop: string | number | DataAccessorFn | null): unknown {
     const overlay = this.hot!._getValueOverlay();
 
-    if (overlay !== null && prop !== null && isUnsignedNumber(physicalRow)) {
-      const overlayProp = typeof prop === 'string' ? toOverlayProp(prop, this.#readDataRow(physicalRow)) : prop;
-
-      if (overlay.has(physicalRow, overlayProp)) {
-        return overlay.get(physicalRow, overlayProp);
-      }
+    if (holdsNoCell(overlay) || prop === null || !isUnsignedNumber(physicalRow)) {
+      return this.#readSourceValue(physicalRow, prop);
     }
 
-    return this.#readSourceValue(physicalRow, prop);
+    // The row is read once, through the `modifyRowData` hook, for the overlay's address and for the source.
+    const dataRow = this.#readDataRow(physicalRow);
+    const overlayProp = typeof prop === 'string' ? toOverlayProp(prop, dataRow) : prop;
+
+    if (overlay!.has(physicalRow, overlayProp)) {
+      return overlay!.get(physicalRow, overlayProp);
+    }
+
+    return this.#readSourceValue(physicalRow, prop, dataRow);
   }
 
   /**
@@ -1331,10 +1335,14 @@ class DataMap {
    *
    * @param {number} physicalRow The physical row index.
    * @param {number|string|Function|null} prop The column property.
+   * @param {Array|object} [dataRow] The row, when the caller already read it through `#readDataRow()`.
    * @returns {*}
    */
-  #readSourceValue(physicalRow: number, prop: string | number | DataAccessorFn | null): unknown {
-    const dataRow = this.#readDataRow(physicalRow);
+  #readSourceValue(
+    physicalRow: number,
+    prop: string | number | DataAccessorFn | null,
+    dataRow: Record<string | number, unknown> = this.#readDataRow(physicalRow),
+  ): unknown {
     const { dataDotNotation } = this.hot!.getSettings();
     let value: unknown = null;
 
@@ -1506,9 +1514,9 @@ class DataMap {
     // it resolves exactly what `getCellMetaUncached()` would resolve for an unstored cell - without
     // allocating one object per row to find that out.
     // A registered value overlay is asked per cell by `get()`, so the fast loop, which reads the rows
-    // directly, does not run while one is registered.
+    // directly, does not run while one holds a cell.
     const isBulkReadable = typeof prop !== 'function'
-      && this.hot!._getValueOverlay() === null
+      && holdsNoCell(this.hot!._getValueOverlay())
       && !(dataDotNotation && typeof prop === 'string' && prop.indexOf('.') > -1)
       && !this.hot!.hasHook('modifyRowData')
       && !this.hot!.hasHook('modifyData')
