@@ -1,0 +1,227 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="240" viewBox="0 0 680 240" role="img" aria-labelledby="t d">
+<title id="t">Handsontable DataGrid with the formula bar</title>
+<desc id="d">A range B1 to B4 is selected. B1 is edited from 1250 to 1500, and the totals recalculate. Then the Total cell E1 opens in the editor, and the formula SUM of B1 to D1 is typed, with its reference highlighted in the grid and in the formula bar.</desc>
+<style>
+  text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; fill: #222222; }
+  .hd { fill: #222222; }
+  .hdhi { fill: #050506; }
+  .b { font-weight: 400; }
+  .ed { fill: #050506; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  .ref { fill: #007bff; }
+  .fxi { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 16px; fill: #222222; }
+  .fxs { font-size: 11px; fill: #222222; }
+  * { animation-duration: 14s; animation-iteration-count: infinite; }
+  .stage { animation-name: stage; }
+  @keyframes stage { 0%, 94% { opacity: 1 } 97%, 99% { opacity: 0 } 100% { opacity: 1 } }
+  @keyframes flash { 0%, 36% { opacity: 0 } 37% { opacity: 1 } 44%, 100% { opacity: 0 } }
+.k0 { animation-name: k0; animation-timing-function: step-end; opacity: 0; }
+@keyframes k0 { 0% { opacity: 1 } 6% { opacity: 0 } 20% { opacity: 1 } 24% { opacity: 1 } 36% { opacity: 0 } 100% { opacity: 0 } }
+.k1 { animation-name: k1; animation-timing-function: step-end; opacity: 0; }
+@keyframes k1 { 0% { opacity: 0 } 6% { opacity: 1 } 9% { opacity: 0 } 100% { opacity: 0 } }
+.k2 { animation-name: k2; animation-timing-function: step-end; opacity: 0; }
+@keyframes k2 { 0% { opacity: 0 } 9% { opacity: 1 } 12% { opacity: 0 } 100% { opacity: 0 } }
+.k3 { animation-name: k3; animation-timing-function: step-end; opacity: 0; }
+@keyframes k3 { 0% { opacity: 0 } 12% { opacity: 1 } 20% { opacity: 0 } 100% { opacity: 0 } }
+.k4 { animation-name: k4; animation-timing-function: step-end; opacity: 0; }
+@keyframes k4 { 0% { opacity: 0 } 36% { opacity: 1 } 52% { opacity: 0 } 100% { opacity: 0 } }
+.k5 { animation-name: k5; animation-timing-function: step-end; opacity: 0; }
+@keyframes k5 { 0% { opacity: 0 } 52% { opacity: 1 } 56% { opacity: 1 } 89% { opacity: 1 } 94% { opacity: 0 } 100% { opacity: 0 } }
+.k6 { animation-name: k6; animation-timing-function: step-end; opacity: 0; }
+@keyframes k6 { 0% { opacity: 1 } 6% { opacity: 1 } 24% { opacity: 0 } 100% { opacity: 0 } }
+.k7 { animation-name: k7; animation-timing-function: step-end; opacity: 0; }
+@keyframes k7 { 0% { opacity: 0 } 26% { opacity: 1 } 28% { opacity: 0 } 100% { opacity: 0 } }
+.k8 { animation-name: k8; animation-timing-function: step-end; opacity: 0; }
+@keyframes k8 { 0% { opacity: 0 } 28% { opacity: 1 } 30% { opacity: 0 } 100% { opacity: 0 } }
+.k9 { animation-name: k9; animation-timing-function: step-end; opacity: 0; }
+@keyframes k9 { 0% { opacity: 0 } 30% { opacity: 1 } 32% { opacity: 0 } 100% { opacity: 0 } }
+.k10 { animation-name: k10; animation-timing-function: step-end; opacity: 0; }
+@keyframes k10 { 0% { opacity: 0 } 32% { opacity: 1 } 36% { opacity: 0 } 100% { opacity: 0 } }
+.k11 { animation-name: k11; animation-timing-function: step-end; opacity: 0; }
+@keyframes k11 { 0% { opacity: 0 } 36% { opacity: 1 } 52% { opacity: 0 } 100% { opacity: 0 } }
+.k12 { animation-name: k12; animation-timing-function: step-end; opacity: 0; }
+@keyframes k12 { 0% { opacity: 0 } 52% { opacity: 1 } 56% { opacity: 0 } 89% { opacity: 1 } 94% { opacity: 0 } 100% { opacity: 0 } }
+.k13 { animation-name: k13; animation-timing-function: step-end; opacity: 0; }
+@keyframes k13 { 0% { opacity: 0 } 57% { opacity: 1 } 59% { opacity: 0 } 100% { opacity: 0 } }
+.k14 { animation-name: k14; animation-timing-function: step-end; opacity: 0; }
+@keyframes k14 { 0% { opacity: 0 } 59% { opacity: 1 } 62% { opacity: 0 } 100% { opacity: 0 } }
+.k15 { animation-name: k15; animation-timing-function: step-end; opacity: 0; }
+@keyframes k15 { 0% { opacity: 0 } 62% { opacity: 1 } 65% { opacity: 0 } 100% { opacity: 0 } }
+.k16 { animation-name: k16; animation-timing-function: step-end; opacity: 0; }
+@keyframes k16 { 0% { opacity: 0 } 65% { opacity: 1 } 89% { opacity: 0 } 100% { opacity: 0 } }
+.k17 { animation-name: k17; animation-timing-function: step-end; opacity: 0; }
+@keyframes k17 { 0% { opacity: 1 } 52% { opacity: 0 } 100% { opacity: 0 } }
+.k18 { animation-name: k18; animation-timing-function: step-end; opacity: 0; }
+@keyframes k18 { 0% { opacity: 0 } 52% { opacity: 1 } 94% { opacity: 0 } 100% { opacity: 0 } }
+.k19 { animation-name: k19; animation-timing-function: step-end; opacity: 0; }
+@keyframes k19 { 0% { opacity: 1 } 36% { opacity: 0 } 52% { opacity: 1 } 94% { opacity: 0 } 100% { opacity: 0 } }
+.k20 { animation-name: k20; animation-timing-function: step-end; opacity: 0; }
+@keyframes k20 { 0% { opacity: 0 } 6% { opacity: 1 } 20% { opacity: 0 } 36% { opacity: 1 } 52% { opacity: 0 } 100% { opacity: 0 } }
+.k21 { animation-name: k21; animation-timing-function: step-end; opacity: 0; }
+@keyframes k21 { 0% { opacity: 0 } 9% { opacity: 1 } 20% { opacity: 0 } 100% { opacity: 0 } }
+.k22 { animation-name: k22; animation-timing-function: step-end; opacity: 0; }
+@keyframes k22 { 0% { opacity: 0 } 12% { opacity: 1 } 20% { opacity: 0 } 100% { opacity: 0 } }
+.k23 { animation-name: k23; animation-timing-function: step-end; opacity: 0; }
+@keyframes k23 { 0% { opacity: 0 } 6% { opacity: 1 } 9% { opacity: 0 } 100% { opacity: 0 } }
+.k24 { animation-name: k24; animation-timing-function: step-end; opacity: 0; }
+@keyframes k24 { 0% { opacity: 0 } 9% { opacity: 1 } 12% { opacity: 0 } 100% { opacity: 0 } }
+.k25 { animation-name: k25; animation-timing-function: step-end; opacity: 0; }
+@keyframes k25 { 0% { opacity: 0 } 12% { opacity: 1 } 20% { opacity: 0 } 100% { opacity: 0 } }
+.fl50 { animation-name: flash; opacity: 0; }
+.fl24 { animation-name: flash; opacity: 0; }
+.fl54 { animation-name: flash; opacity: 0; }
+.k26 { animation-name: k26; animation-timing-function: step-end; opacity: 0; }
+@keyframes k26 { 0% { opacity: 1 } 24% { opacity: 0 } 100% { opacity: 0 } }
+.k27 { animation-name: k27; animation-timing-function: step-end; opacity: 0; }
+@keyframes k27 { 0% { opacity: 0 } 36% { opacity: 1 } 94% { opacity: 0 } 100% { opacity: 0 } }
+.k28 { animation-name: k28; animation-timing-function: step-end; opacity: 0; }
+@keyframes k28 { 0% { opacity: 1 } 36% { opacity: 0 } 100% { opacity: 0 } }
+.k29 { animation-name: k29; animation-timing-function: step-end; opacity: 0; }
+@keyframes k29 { 0% { opacity: 0 } 36% { opacity: 1 } 56% { opacity: 0 } 89% { opacity: 1 } 94% { opacity: 0 } 100% { opacity: 0 } }
+.k30 { animation-name: k30; animation-timing-function: step-end; opacity: 0; }
+@keyframes k30 { 0% { opacity: 0 } 36% { opacity: 1 } 94% { opacity: 0 } 100% { opacity: 0 } }
+.k31 { animation-name: k31; animation-timing-function: step-end; opacity: 0; }
+@keyframes k31 { 0% { opacity: 1 } 6% { opacity: 0 } 20% { opacity: 1 } 24% { opacity: 0 } 100% { opacity: 0 } }
+.k32 { animation-name: k32; animation-timing-function: step-end; opacity: 0; }
+@keyframes k32 { 0% { opacity: 0 } 6% { opacity: 1 } 9% { opacity: 0 } 100% { opacity: 0 } }
+.k33 { animation-name: k33; animation-timing-function: step-end; opacity: 0; }
+@keyframes k33 { 0% { opacity: 0 } 9% { opacity: 1 } 12% { opacity: 0 } 100% { opacity: 0 } }
+.k34 { animation-name: k34; animation-timing-function: step-end; opacity: 0; }
+@keyframes k34 { 0% { opacity: 0 } 12% { opacity: 1 } 20% { opacity: 0 } 100% { opacity: 0 } }
+.k35 { animation-name: k35; animation-timing-function: step-end; opacity: 0; }
+@keyframes k35 { 0% { opacity: 0 } 36% { opacity: 1 } 52% { opacity: 0 } 100% { opacity: 0 } }
+.k36 { animation-name: k36; animation-timing-function: step-end; opacity: 0; }
+@keyframes k36 { 0% { opacity: 0 } 52% { opacity: 1 } 56% { opacity: 0 } 89% { opacity: 1 } 94% { opacity: 0 } 100% { opacity: 0 } }
+.k37 { animation-name: k37; animation-timing-function: step-end; opacity: 0; }
+@keyframes k37 { 0% { opacity: 0 } 24% { opacity: 1 } 36% { opacity: 0 } 100% { opacity: 0 } }
+.k38 { animation-name: k38; animation-timing-function: step-end; opacity: 0; }
+@keyframes k38 { 0% { opacity: 0 } 24% { opacity: 1 } 26% { opacity: 0 } 100% { opacity: 0 } }
+.k39 { animation-name: k39; animation-timing-function: step-end; opacity: 0; }
+@keyframes k39 { 0% { opacity: 0 } 26% { opacity: 1 } 28% { opacity: 0 } 100% { opacity: 0 } }
+.k40 { animation-name: k40; animation-timing-function: step-end; opacity: 0; }
+@keyframes k40 { 0% { opacity: 0 } 28% { opacity: 1 } 30% { opacity: 0 } 100% { opacity: 0 } }
+.k41 { animation-name: k41; animation-timing-function: step-end; opacity: 0; }
+@keyframes k41 { 0% { opacity: 0 } 30% { opacity: 1 } 32% { opacity: 0 } 100% { opacity: 0 } }
+.k42 { animation-name: k42; animation-timing-function: step-end; opacity: 0; }
+@keyframes k42 { 0% { opacity: 0 } 32% { opacity: 1 } 36% { opacity: 0 } 100% { opacity: 0 } }
+.caret { animation-name: caret; animation-timing-function: step-end; opacity: 0; }
+.k43 { animation-name: k43; animation-timing-function: step-end; opacity: 0; }
+@keyframes k43 { 0% { opacity: 0 } 62% { opacity: 1 } 65% { opacity: 1 } 89% { opacity: 0 } 100% { opacity: 0 } }
+.k44 { animation-name: k44; animation-timing-function: step-end; opacity: 0; }
+@keyframes k44 { 0% { opacity: 0 } 56% { opacity: 1 } 89% { opacity: 0 } 100% { opacity: 0 } }
+.k45 { animation-name: k45; animation-timing-function: step-end; opacity: 0; }
+@keyframes k45 { 0% { opacity: 0 } 57% { opacity: 1 } 59% { opacity: 0 } 100% { opacity: 0 } }
+.k46 { animation-name: k46; animation-timing-function: step-end; opacity: 0; }
+@keyframes k46 { 0% { opacity: 0 } 59% { opacity: 1 } 62% { opacity: 0 } 100% { opacity: 0 } }
+.k47 { animation-name: k47; animation-timing-function: step-end; opacity: 0; }
+@keyframes k47 { 0% { opacity: 0 } 62% { opacity: 1 } 65% { opacity: 0 } 100% { opacity: 0 } }
+.k48 { animation-name: k48; animation-timing-function: step-end; opacity: 0; }
+@keyframes k48 { 0% { opacity: 0 } 65% { opacity: 1 } 89% { opacity: 0 } 100% { opacity: 0 } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<g class="stage">
+<rect x="30.5" y="20.5" width="615" height="209" rx="4" fill="#ffffff" stroke="#e7e7e9"/>
+<line x1="30" y1="50.5" x2="646" y2="50.5" stroke="#e7e7e9"/>
+<line x1="150.5" y1="20" x2="150.5" y2="50" stroke="#e7e7e9"/>
+<text x="166" y="40" class="fxi">𝑓</text><text x="174" y="40" class="fxs">x</text>
+<text x="40" y="40" class="k0">B1</text>
+<text x="40" y="40" class="k1">B1:B2</text>
+<text x="40" y="40" class="k2">B1:B3</text>
+<text x="40" y="40" class="k3">B1:B4</text>
+<text x="40" y="40" class="k4">B2</text>
+<text x="40" y="40" class="k5">E1</text>
+<text x="194" y="40" class="k6">1250</text>
+<text x="194" y="40" class="k7">1</text>
+<text x="194" y="40" class="k8">15</text>
+<text x="194" y="40" class="k9">150</text>
+<text x="194" y="40" class="k10">1500</text>
+<text x="194" y="40" class="k11">890</text>
+<text x="194" y="40" class="k12">=SUM(<tspan class="ref">B1:D1</tspan>)</text>
+<text x="194" y="40" class="k13">=</text>
+<text x="194" y="40" class="k14">=SUM(</text>
+<text x="194" y="40" class="k15">=SUM(<tspan class="ref">B1:D1</tspan></text>
+<text x="194" y="40" class="k16">=SUM(<tspan class="ref">B1:D1</tspan>)</text>
+<rect x="31" y="51" width="614" height="29" fill="#f7f7f9"/>
+<text x="161" y="70" text-anchor="middle" class="hd">Company</text>
+<text x="296" y="70" text-anchor="middle" class="hd">Q1 2025</text>
+<text x="396" y="70" text-anchor="middle" class="hd">Q2 2025</text>
+<text x="496" y="70" text-anchor="middle" class="hd">Q3 2025</text>
+<text x="596" y="70" text-anchor="middle" class="hd">Total</text>
+<g class="k17"><rect x="246" y="51" width="100" height="29" fill="#e7e7e9"/><text x="296" y="70" text-anchor="middle" class="hdhi">Q1 2025</text></g>
+<g class="k18"><rect x="546" y="51" width="100" height="29" fill="#e7e7e9"/><text x="596" y="70" text-anchor="middle" class="hdhi">Total</text></g>
+<rect x="31" y="80" width="45" height="30" fill="#f7f7f9"/>
+<text x="53" y="100" text-anchor="middle" class="hd">1</text>
+<line x1="30" y1="110.5" x2="646" y2="110.5" stroke="#e7e7e9"/>
+<rect x="31" y="110" width="45" height="30" fill="#f7f7f9"/>
+<text x="53" y="130" text-anchor="middle" class="hd">2</text>
+<line x1="30" y1="140.5" x2="646" y2="140.5" stroke="#e7e7e9"/>
+<rect x="31" y="140" width="45" height="30" fill="#f7f7f9"/>
+<text x="53" y="160" text-anchor="middle" class="hd">3</text>
+<line x1="30" y1="170.5" x2="646" y2="170.5" stroke="#e7e7e9"/>
+<rect x="31" y="170" width="45" height="30" fill="#f7f7f9"/>
+<text x="53" y="190" text-anchor="middle" class="hd">4</text>
+<line x1="30" y1="200.5" x2="646" y2="200.5" stroke="#e7e7e9"/>
+<rect x="31" y="200" width="45" height="30" fill="#f7f7f9"/>
+<text x="53" y="220" text-anchor="middle" class="hd">5</text>
+<line x1="30" y1="230.5" x2="646" y2="230.5" stroke="#e7e7e9"/>
+<g class="k19"><rect x="31" y="80" width="45" height="30" fill="#e7e7e9"/><text x="53" y="100" text-anchor="middle" class="hdhi">1</text></g>
+<g class="k20"><rect x="31" y="110" width="45" height="30" fill="#e7e7e9"/><text x="53" y="130" text-anchor="middle" class="hdhi">2</text></g>
+<g class="k21"><rect x="31" y="140" width="45" height="30" fill="#e7e7e9"/><text x="53" y="160" text-anchor="middle" class="hdhi">3</text></g>
+<g class="k22"><rect x="31" y="170" width="45" height="30" fill="#e7e7e9"/><text x="53" y="190" text-anchor="middle" class="hdhi">4</text></g>
+<line x1="76.5" y1="50" x2="76.5" y2="230" stroke="#e7e7e9"/>
+<line x1="246.5" y1="50" x2="246.5" y2="230" stroke="#e7e7e9"/>
+<line x1="346.5" y1="50" x2="346.5" y2="230" stroke="#e7e7e9"/>
+<line x1="446.5" y1="50" x2="446.5" y2="230" stroke="#e7e7e9"/>
+<line x1="546.5" y1="50" x2="546.5" y2="230" stroke="#e7e7e9"/>
+<rect class="k23" x="246" y="80" width="100" height="60" fill="rgba(46,86,252,0.10)"/>
+<rect class="k24" x="246" y="80" width="100" height="90" fill="rgba(46,86,252,0.10)"/>
+<rect class="k25" x="246" y="80" width="100" height="120" fill="rgba(46,86,252,0.10)"/>
+<text x="84" y="100" text-anchor="start" class="">Acme Corp</text>
+<text x="438" y="100" text-anchor="end" class="">1480</text>
+<text x="538" y="100" text-anchor="end" class="">1310</text>
+<text x="84" y="130" text-anchor="start" class="">Vertex Industries</text>
+<text x="338" y="130" text-anchor="end" class="">890</text>
+<text x="438" y="130" text-anchor="end" class="">940</text>
+<text x="538" y="130" text-anchor="end" class="">1020</text>
+<text x="638" y="130" text-anchor="end" class="">2850</text>
+<text x="84" y="160" text-anchor="start" class="">Harbor Goods</text>
+<text x="338" y="160" text-anchor="end" class="">640</text>
+<text x="438" y="160" text-anchor="end" class="">580</text>
+<text x="538" y="160" text-anchor="end" class="">710</text>
+<text x="638" y="160" text-anchor="end" class="">1930</text>
+<text x="84" y="190" text-anchor="start" class="">Alpine Supply Co.</text>
+<text x="338" y="190" text-anchor="end" class="">1120</text>
+<text x="438" y="190" text-anchor="end" class="">1060</text>
+<text x="538" y="190" text-anchor="end" class="">990</text>
+<text x="638" y="190" text-anchor="end" class="">3170</text>
+<text x="84" y="220" text-anchor="start" class="b">All companies</text>
+<text x="438" y="220" text-anchor="end" class="b">4060</text>
+<text x="538" y="220" text-anchor="end" class="b">4030</text>
+<rect class="fl50" x="547" y="81" width="98" height="28" fill="rgba(26,66,232,0.16)"/>
+<rect class="fl24" x="247" y="201" width="98" height="28" fill="rgba(26,66,232,0.16)"/>
+<rect class="fl54" x="547" y="201" width="98" height="28" fill="rgba(26,66,232,0.16)"/>
+<g class="k26"><text x="338" y="100" text-anchor="end" class="">1250</text></g>
+<g class="k27"><text x="338" y="100" text-anchor="end" class="">1500</text></g>
+<g class="k28"><text x="638" y="100" text-anchor="end" class="">4040</text><text x="338" y="220" text-anchor="end" class="b">3900</text><text x="638" y="220" text-anchor="end" class="b">11990</text></g>
+<g class="k29"><text x="638" y="100" text-anchor="end" class="">4290</text></g>
+<g class="k30"><text x="338" y="220" text-anchor="end" class="b">4150</text><text x="638" y="220" text-anchor="end" class="b">12240</text></g>
+<g class="k31"><rect x="246.5" y="80.5" width="99" height="29" fill="none" stroke="#1a42e8" stroke-width="1"/><circle cx="345" cy="109" r="4" fill="#1a42e8" stroke="#ffffff" stroke-width="1.5"/></g>
+<g class="k32"><rect x="246.5" y="80.5" width="99" height="59" fill="none" stroke="#1a42e8" stroke-width="1"/><circle cx="345" cy="139" r="4" fill="#1a42e8" stroke="#ffffff" stroke-width="1.5"/></g>
+<g class="k33"><rect x="246.5" y="80.5" width="99" height="89" fill="none" stroke="#1a42e8" stroke-width="1"/><circle cx="345" cy="169" r="4" fill="#1a42e8" stroke="#ffffff" stroke-width="1.5"/></g>
+<g class="k34"><rect x="246.5" y="80.5" width="99" height="119" fill="none" stroke="#1a42e8" stroke-width="1"/><circle cx="345" cy="199" r="4" fill="#1a42e8" stroke="#ffffff" stroke-width="1.5"/></g>
+<g class="k35"><rect x="246.5" y="110.5" width="99" height="29" fill="none" stroke="#1a42e8" stroke-width="1"/><circle cx="345" cy="139" r="4" fill="#1a42e8" stroke="#ffffff" stroke-width="1.5"/></g>
+<g class="k36"><rect x="546.5" y="80.5" width="99" height="29" fill="none" stroke="#1a42e8" stroke-width="1"/><circle cx="645" cy="109" r="4" fill="#1a42e8" stroke="#ffffff" stroke-width="1.5"/></g>
+<g class="k37"><rect x="246" y="80" width="100" height="30" fill="#ffffff" stroke="#1a42e8" stroke-width="2"/></g>
+<text x="254" y="100" class="ed k38">1250</text>
+<text x="254" y="100" class="ed k39">1</text>
+<text x="254" y="100" class="ed k40">15</text>
+<text x="254" y="100" class="ed k41">150</text>
+<text x="254" y="100" class="ed k42">1500</text>
+<g class="k43"><rect x="247" y="81" width="298" height="28" fill="none" stroke="#222222" stroke-width="1" stroke-dasharray="3 2"/></g>
+<g class="k44"><rect x="546" y="80" width="100" height="30" fill="#ffffff" stroke="#1a42e8" stroke-width="2"/></g>
+<text x="554" y="100" class="ed mono k45">=</text>
+<text x="554" y="100" class="ed mono k46">=SUM(</text>
+<text x="554" y="100" class="ed mono k47">=SUM(<tspan class="ref">B1:D1</tspan></text>
+<text x="554" y="100" class="ed mono k48">=SUM(<tspan class="ref">B1:D1</tspan>)</text>
+</g>
+</svg>
