@@ -647,7 +647,7 @@ describe('notAutomated', () => {
             const { manifest } = await mapOf(version);
             const snapshot = JSON.parse(await readFile(new URL(`./helpers/site-anchors/${
               manifest.guide.url.split('/').at(-1)}.json`, import.meta.url), 'utf8'));
-            const plain = markdown => markdown.replace(/^\d+\.\s+/, '').replace(/<[^>]+>/g, '')
+            const plain = markdown => markdown.replace(/^\d+\.\s+/, '').replace(/<\/?kbd>/g, '')
               .replaceAll('**', '').replaceAll('`', '');
 
             (manifest.notAutomated ?? []).filter(item => item.guide).forEach((item) => {
