@@ -106,9 +106,10 @@ export function soldPluginLicenses(): PluginLicenseEntry[] {
  * a build is past it is decided by the release date the build inlined, never by the clock.
  *
  * @param {string} releaseUntil The last covered release day, `YYYY-MM-DD`.
+ * @param {string[]} [flags] The key's product flags, for example `['attribution-bar', 'no-ui-warns']`.
  * @returns {string}
  */
-export function releaseKeyUntil(releaseUntil: string): string {
+export function releaseKeyUntil(releaseUntil: string, flags: readonly string[] = []): string {
   return buildTestKey({
     products: {
       handsontable: {
@@ -116,7 +117,7 @@ export function releaseKeyUntil(releaseUntil: string): string {
         release_until: releaseUntil,
         notice: 60,
         grace: 90,
-        flags: [],
+        flags: [...flags],
       },
     },
   });
