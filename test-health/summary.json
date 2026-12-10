@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T09:00:00.791Z",
+  "generatedAt": "2026-12-10T09:16:35.742Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2486
+    "entries": 2488
   },
   "rows": [
     {
@@ -53,9 +53,9 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 11,
-      "count30": 11,
-      "countAll": 11,
+      "count7": 12,
+      "count30": 12,
+      "countAll": 12,
       "runs30": 8,
       "flakyRuns30": 8,
       "branches30": 6,
@@ -71,8 +71,8 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-10T08:59:15Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48502904301",
+        "seenAt": "2026-12-10T09:15:38Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48502904301/attempts/2",
         "branch": "feature/DEV-4375_Theme-API-keep-color-values",
         "leg": "e2e-main",
         "status": "flaky",
@@ -287,9 +287,9 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 25,
-      "count30": 53,
-      "countAll": 53,
+      "count7": 26,
+      "count30": 54,
+      "countAll": 54,
       "runs30": 45,
       "flakyRuns30": 45,
       "branches30": 32,
@@ -304,8 +304,8 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-10T08:59:15Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48502904301",
+        "seenAt": "2026-12-10T09:15:38Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48502904301/attempts/2",
         "branch": "feature/DEV-4375_Theme-API-keep-color-values",
         "leg": "e2e-webkit",
         "status": "flaky",
