@@ -289,14 +289,16 @@ activates the grid scope, which switches the context to `grid` at once. `#giveKe
 therefore activates the grid scope first whenever another scope (or none) holds the keyboard, so the
 `focusin` finds it active and changes nothing. A disabled grid scope (`isFocusScopeEnabled()` in
 `focusManager/scopeManager.ts`; with `navigableHeaders` and no row or column headers the scope is always
-disabled) is not activated: `activateScope()` does not ask `runOnlyIf`, and the `focusin` that finds no
-enabled scope holding the field deactivates the active one and unlistens the grid, so Escape and Ctrl+Enter
-did nothing and the note was lost. **Known limit:** with the grid scope disabled and an application's own
-scope active, that `focusin` still unlistens the grid when the application scope does not contain the
-field (the editor lives in `rootPortalElement`), so the editor gets no keys. Deactivating the application
-scope first is not a fix: a scope that does contain the field (one on `document.body`) is then activated
-again by the `focusin`, as a first activation that takes the context from the editor, where it used to be
-a re-activation that changed nothing.
+disabled) is not activated: `activateScope()` does not ask `runOnlyIf`, so the `focusin` that finds no
+enabled scope holding the field would deactivate it at once. With the grid scope disabled and an
+application's own scope active that does not contain the field (the editor lives in `rootPortalElement`),
+the `focusin` deactivates the application scope, and the scope manager keeps the grid listening because the
+field is inside the disabled grid scope's area (`isInDisabledGridScope()` in `focusManager/scopeManager.ts`).
+Its rollback of the application scope's context leaves `plugin:comments` alone, since the context already
+moved off the scope's own, so Escape and Ctrl+Enter still reach the editor. Do not move this into the plugin
+by deactivating the application scope first: a scope that does contain the field (one on `document.body`) is
+then activated again by the `focusin`, as a first activation that takes the context from the editor, where it
+is a re-activation that changes nothing.
 A cell editor gets the same protection in the scope manager
 instead (`isOpenEditorContextIn()` in `focusManager/scopeManager.ts`), because it sets its context and then
 focuses its field, in that order, from many editors. Pinned by `tests/e2e/editor-shortcuts-aria-tags-off.spec.ts`.

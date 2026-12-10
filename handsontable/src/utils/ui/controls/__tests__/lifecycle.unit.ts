@@ -16,6 +16,19 @@ describe('the icons of the controls', () => {
 
     expect(createIcon.mock.calls.map(([name]) => name)).toEqual(['search', 'search', 'checkbox', 'radio']);
   });
+
+  it('carry the icons revision of the theme that drew them, so a later `syncIcon()` keeps them', async() => {
+    const { iconHost } = createIconHostStub();
+    const button = createButton({ ...createTestContext({ iconHost }), label: 'Export', icon: 'search' });
+
+    expect(button.element.querySelector('i')?.dataset.htIconsRevision).toBe('1');
+  });
+
+  it('carry no icons revision when no theme drew them', async() => {
+    const button = createButton({ ...createTestContext(), label: 'Export', icon: 'search' });
+
+    expect(button.element.querySelector('i')?.dataset.htIconsRevision).toBeUndefined();
+  });
 });
 
 describe('destroy()', () => {
