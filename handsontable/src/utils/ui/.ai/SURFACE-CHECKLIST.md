@@ -15,11 +15,11 @@ The accessibility plan of the `handsontable-a11y` skill, with the lines the laye
 - Keyboard: <the keys, the shortcuts context they register in, how a keyboard user enters and leaves>
 - Focus: <the focus scope, where focus lands on open, where it returns on close>
 - Announcements: <what changes without a focus move, and the message, polite or assertive>
-- Theme: <tokens for color and size it touches; contrast and target size in all three themes>
+- Theme: <tokens for color and size it touches; contrast and target size in `main` and `horizon`>
 - Placement: <the profile, built from popup/placement/; the pixels it must keep; fixtures to re-record, and why>
 - Follows: <the follower sources: grid scroll, outside scroll, resize, anchor move>
 - Public names: <class names a customer may target; kept through className, or the migration step>
-- Proof: <unit files, Playwright spec, scan page, screen reader scenario, placement fixtures>
+- Proof: <the E2E flow, the scan page in tests/a11y/pages.mjs, the coverage entry; and the layer's own: unit files, screen reader scenario, placement fixtures>
 ```
 
 ## The pull request
@@ -40,7 +40,7 @@ Placement and follow:
 
 Keys and focus:
 
-- [ ] Keys are in the surface's shortcuts context; no `keydown` listener of the surface's own.
+- [ ] Keys are in the surface's shortcuts context; no `keydown` listener of the surface's own, except the two the layer's `AGENTS.md` names (a control's own keys, and a list inside a surface whose context it does not own).
 - [ ] A control inside a menu row carries `data-hot-input`: a press on it with the menu opened by the keyboard runs no menu command.
 - [ ] A choice of the option already chosen does what the 19.x surface did on it (`onChoose`, not `onChange`, when it acted).
 - [ ] An attribute written after the open is polled in tests, not read once.
