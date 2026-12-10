@@ -46,21 +46,21 @@ describe('Row-related a11y config', () => {
         ).length;
       };
 
-      // A grid row is a `row` in one table only: the one that holds the row's first cells (its row header).
-      // The other tables' cells of the row are joined to it (`aria-owns`).
-      expect(countElementsWithAriaRow(getMaster())).toEqual(0);
-
-      expect(countElementsWithAriaRow(getTopClone())).toEqual(0);
-
-      expect(countElementsWithAriaRow(getBottomClone())).toEqual(0);
-
+      // A grid row is a `row` in one table only: the one that draws the columns between the frozen ones. The
+      // other tables' cells of the row (its row header, the frozen columns) are joined to it (`aria-owns`).
       // The rows between the frozen top and bottom rows.
-      expect(countElementsWithAriaRow(getInlineStartClone())).toEqual(46);
+      expect(countElementsWithAriaRow(getMaster())).toEqual(46);
 
       // The head row and the two frozen top rows.
-      expect(countElementsWithAriaRow(getTopInlineStartClone())).toEqual(3);
+      expect(countElementsWithAriaRow(getTopClone())).toEqual(3);
 
-      expect(countElementsWithAriaRow(getBottomInlineStartClone())).toEqual(2);
+      expect(countElementsWithAriaRow(getBottomClone())).toEqual(2);
+
+      expect(countElementsWithAriaRow(getInlineStartClone())).toEqual(0);
+
+      expect(countElementsWithAriaRow(getTopInlineStartClone())).toEqual(0);
+
+      expect(countElementsWithAriaRow(getBottomInlineStartClone())).toEqual(0);
 
       // 51 grid rows, each a `row` once.
       expect(countElementsWithAriaRow(spec().$container)).toEqual(51);
@@ -92,31 +92,31 @@ describe('Row-related a11y config', () => {
       const withoutIndex = length => Array.from({ length }, () => null);
 
       // The row index is carried by the table row that stands for the grid row (see the test above): the
-      // rows of the master and of the top and bottom clones carry none.
+      // rows of the row header clone and its corners carry none.
       gatherIndexes(getMaster().get(0), indexes);
 
-      expect(indexes).toEqual(withoutIndex(51));
+      // Its head row and its copies of the frozen top and bottom rows belong to the top and bottom clones.
+      expect(indexes).toEqual([...withoutIndex(3), ...consecutiveNumbers.slice(3, 49), ...withoutIndex(2)]);
 
       gatherIndexes(getTopClone().get(0), indexes);
 
-      expect(indexes).toEqual(withoutIndex(3));
+      expect(indexes).toEqual(consecutiveNumbers.slice(0, 3));
 
       gatherIndexes(getBottomClone().get(0), indexes);
 
-      expect(indexes).toEqual(withoutIndex(2));
+      expect(indexes).toEqual(consecutiveNumbers.slice(49, 51));
 
       gatherIndexes(getInlineStartClone().get(0), indexes);
 
-      // Its head row and its copies of the frozen top and bottom rows belong to the corners.
-      expect(indexes).toEqual([...withoutIndex(3), ...consecutiveNumbers.slice(3, 49), ...withoutIndex(2)]);
+      expect(indexes).toEqual(withoutIndex(51));
 
       gatherIndexes(getTopInlineStartClone().get(0), indexes);
 
-      expect(indexes).toEqual(consecutiveNumbers.slice(0, 3));
+      expect(indexes).toEqual(withoutIndex(3));
 
       gatherIndexes(getBottomInlineStartClone().get(0), indexes);
 
-      expect(indexes).toEqual(consecutiveNumbers.slice(49, 51));
+      expect(indexes).toEqual(withoutIndex(2));
     });
   });
 });
