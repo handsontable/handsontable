@@ -72,6 +72,8 @@ const COOKIEBOT_STUB = `
       '<span id="cb-slider-on" class="CybotCookiebotDialogBodyLevelButtonSlider"></span>',
       '<input id="cb-toggle-off" type="checkbox" aria-label="Marketing">',
       '<span id="cb-slider-off" class="CybotCookiebotDialogBodyLevelButtonSlider"></span></div>',
+      '<div class="CybotCookiebotScrollContainer"><div id="cb-scroll" style="height: 2em; overflow-y: auto">',
+      '<p>Necessary</p><p>Preferences</p><p>Statistics</p><p>Marketing</p></div></div>',
       '<div id="CybotCookiebotDialogFooter">',
       '<button id="CybotCookiebotDialogBodyButtonDecline" class="CybotCookiebotDialogBodyButton">',
       'Allow necessary cookies only</button>',
@@ -149,6 +151,8 @@ interface BannerColors {
   trackOff: number;
   knobOnTrackOn: number;
   knobOnTrackOff: number;
+  scrollbarColor: string;
+  scrollbarThumb: number;
   title: number;
   text: number;
   link: number;
@@ -210,6 +214,10 @@ async function readBannerColors(page: Page): Promise<BannerColors> {
     const trackOff = style('#cb-slider-off').backgroundColor;
     const knob = getComputedStyle(document.querySelector('#cb-slider-on')!, '::before').backgroundColor;
     const asRgb = (color: string) => `rgb(${toRgb(color).join(', ')})`;
+    // `scrollbar-color` is `auto` or `<thumb> <track>`; a transparent track shows the banner.
+    const scrollbarColor = style('#cb-scroll').scrollbarColor;
+    const [thumb, track] = scrollbarColor.match(/[a-z]+\([^)]*\)|#[0-9a-f]+/gi) ?? [];
+    const trackOrBackground = !track || /^rgba\(.*,\s*0\)$|^transparent$/.test(track) ? background : track;
 
     return {
       background: asRgb(background),
@@ -225,6 +233,8 @@ async function readBannerColors(page: Page): Promise<BannerColors> {
       trackOff: ratio(trackOff, background),
       knobOnTrackOn: ratio(knob, trackOn),
       knobOnTrackOff: ratio(knob, trackOff),
+      scrollbarColor,
+      scrollbarThumb: thumb ? Math.min(ratio(thumb, trackOrBackground), ratio(thumb, background)) : 0,
       title: ratio(style('#CybotCookiebotDialogBodyContentTitle').color, background),
       text: ratio(style('#CybotCookiebotDialogBodyContentText').color, background),
       link: ratio(style('#CybotCookiebotDialogBodyContentText a').color, background),
@@ -241,7 +251,8 @@ async function readBannerColors(page: Page): Promise<BannerColors> {
 
 /**
  * Asserts the banner is dark and every part of it meets WCAG 2.2 AA contrast: 4.5:1 for text
- * (1.4.3), 3:1 for control edges, icons, toggle tracks and knobs, and the focus ring (1.4.11). A
+ * (1.4.3), 3:1 for control edges, icons, toggle tracks and knobs, the scrollbar thumb, and the
+ * focus ring (1.4.11). A
  * link in running text is underlined, because its color stands under 3:1 from the text (1.4.1).
  *
  * @param colors The banner colors.
@@ -264,6 +275,7 @@ function expectDarkBanner(colors: BannerColors) {
   expect(colors.trackOff).toBeGreaterThanOrEqual(3);
   expect(colors.knobOnTrackOn).toBeGreaterThanOrEqual(3);
   expect(colors.knobOnTrackOff).toBeGreaterThanOrEqual(3);
+  expect(colors.scrollbarThumb, `scrollbar-color ${colors.scrollbarColor}`).toBeGreaterThanOrEqual(3);
   expectVisibleFocusRing(colors);
 }
 

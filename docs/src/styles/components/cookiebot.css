@@ -108,7 +108,7 @@
 
 /*
  * Links in running text. Cookiebot underlines them only on hover. The dark link color stands
- * about 2.2:1 from the text around it, under the 3:1 that lets color alone mark a link
+ * about 1.3:1 from the text around it, under the 3:1 that lets color alone mark a link
  * (WCAG 1.4.1), so the dark theme underlines them.
  */
 :root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogBodyContentText a,
@@ -186,6 +186,10 @@
   background-color: var(--sl-color-focus-ring, #3b82f6);
 }
 
+:root[data-theme='dark'] #CybotCookiebotDialog form input[type='checkbox'][disabled]:checked + .CybotCookiebotDialogBodyLevelButtonSlider {
+  background-color: var(--sl-color-gray-4);
+}
+
 :root[data-theme='dark'] #CybotCookiebotDialogTabContent input:focus + .CybotCookiebotDialogBodyLevelButtonSlider {
   box-shadow: 0 0 1px var(--sl-color-focus-ring, #3b82f6);
 }
@@ -204,7 +208,23 @@
   border-color: var(--sl-color-accent-high);
 }
 
-/* Scrollbars. */
+/*
+ * Scrollbars. Where `scrollbar-color` is set, Chrome ignores the `::-webkit-scrollbar-*` rules
+ * below, and `base/scrollbars.css` sets it on every element (`gray-5` on a transparent track,
+ * 1.2:1 on the banner). So the dark theme sets it here too, from the reset selector Cookiebot
+ * uses for the whole banner, plus the focus rule Cookiebot gives the scroll areas. Browsers
+ * without `scrollbar-color` read the `::-webkit-scrollbar-*` rules.
+ */
+:root[data-theme='dark'] #CybotCookiebotDialog * {
+  scrollbar-color: var(--sl-color-gray-3) var(--sl-color-gray-7);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotScrollContainer > div:first-of-type:focus,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCookiebotDialogZoomedLg #CybotCookiebotDialogFooter > div:first-of-type:focus,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCookiebotDialogZoomedXl #CybotCookiebotDialogFooter > div:first-of-type:focus {
+  scrollbar-color: var(--sl-color-focus-ring, #3b82f6) var(--sl-color-gray-7);
+}
+
 :root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotScrollContainer .CybotCookiebotScrollbarContainer,
 :root[data-theme='dark'] #CybotCookiebotDialog.CybotCompact #CybotCookiebotDialogBody::after {
   background-color: var(--sl-color-gray-6);
