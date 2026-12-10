@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T16:04:01.325Z",
+  "generatedAt": "2026-12-10T17:20:11.620Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 504,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2487
+    "entries": 2486
   },
   "rows": [
     {
@@ -154,7 +154,7 @@
       "file": "e2e/comments-editor-resize-alternatives.spec.ts",
       "line": 80,
       "title": "Comment editor resizing without a drag › the size is saved to the comment like the size of a drag",
-      "count7": 2,
+      "count7": 1,
       "count30": 4,
       "countAll": 4,
       "runs30": 2,
@@ -7758,7 +7758,7 @@
       "title": "AutocompleteEditor choices should not sort the choices list, when the `sortByRelevance` option is set to `true`",
       "count7": 0,
       "count30": 0,
-      "countAll": 9,
+      "countAll": 8,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
