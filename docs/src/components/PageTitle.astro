@@ -25,28 +25,28 @@ import { shouldShowNewerVersionBanner } from '../lib/newer-version-banner.mjs';
 // path. See docs/src/lib/hot-version.mjs.
 const hotVersion = import.meta.env.PUBLIC_HOT_VERSION ?? '';
 
-// ── Version comparison (newer-version banner) ────────────────────────────────
+// ── Newer-version banner and popup ────────────────────────────────────────────
+// Major.minor of this build.
 const currentMinor = hotVersion
   ? hotVersion.split('.').slice(0, 2).join('.')
   : '';
 
-interface DocsData {
-  latestVersion: string;
-  versionsWithPatches: [string, string[]][];
-}
-
+// The banner is rendered from the production data of the moment this page is
+// built, so the static HTML of a rebuilt old version already carries the note
+// for readers and crawlers that run no script. The script below re-checks it
+// against the live data. The popup is decided in the browser only.
 let latestVersion = '';
 
 try {
   const res = await fetch('https://handsontable.com/docs/data/common.json');
 
   if (res.ok) {
-    const docsData: DocsData = await res.json();
+    const docsData: { latestVersion?: string } = await res.json();
 
     latestVersion = docsData.latestVersion ?? '';
   }
 } catch {
-  // Network unavailable — banner will be hidden (graceful degradation).
+  // Network unavailable: the banner stays hidden until the script decides.
 }
 
 const showNewerBanner = shouldShowNewerVersionBanner(currentMinor, latestVersion);
@@ -79,6 +79,18 @@ const frameworkLabel = FRAMEWORK_LABELS[prefix];
 const homeLabel      = hotVersion ? `${hotVersion} ${frameworkLabel}` : frameworkLabel;
 const homeHref       = `/docs/${prefix}/`;
 const pageHref       = pathname;
+
+// Newer-version banner and popup links. Both point at production, because the
+// page may be an old, frozen version. The script fills in the versions at page
+// load.
+const latestDocsHref = `https://handsontable.com/docs/${prefix}/`;
+const compareHref    = `https://handsontable.com/docs/${prefix}/changes-between-versions/`;
+const bannerCompareHref = latestVersion
+  ? `${compareHref}?${new URLSearchParams({ from: currentMinor, to: latestVersion })}`
+  : compareHref;
+const bannerCompareLabel = latestVersion
+  ? `See what changed between ${currentMinor} and ${latestVersion}`
+  : undefined;
 ---
 
 <div class="hot-page-header">
@@ -105,17 +117,76 @@ const pageHref       = pathname;
 
 </div>
 
-<aside
+<!-- Newer-version banner. Shown whenever this page is older than the latest
+     version, whatever the reader did with the popup below. A note, never an
+     aside landmark. Its buttons are the popup's. -->
+<div
   id="hot-newer-version-banner"
-  class="starlight-aside starlight-aside--tip hot-newer-version-banner"
+  role="note"
+  class="hot-newer-version-banner"
   data-current-minor={currentMinor}
+  data-framework-prefix={prefix}
   hidden={!showNewerBanner}
 >
-  <p class="starlight-aside__content">
-    There is a newer version of Handsontable available.
-    <a id="hot-newer-version-link" href={`https://handsontable.com/docs/`}>Switch to the latest version &rarr;</a>
-  </p>
-</aside>
+  <div class="hot-newer-version-banner__message">
+    <svg class="hot-newer-version-banner__icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+    <p>
+      This page documents Handsontable <span data-banner-current>{currentMinor}</span>.
+      The latest version is <span data-banner-latest>{latestVersion}</span>.
+    </p>
+  </div>
+  <div class="hot-newer-version-banner__actions">
+    <a class="hot-nv__button" data-banner-compare href={bannerCompareHref} aria-label={bannerCompareLabel}>See what changed</a>
+    <a class="hot-nv__button hot-nv__button--primary" data-banner-switch href={latestDocsHref}>Switch to <span data-banner-latest>{latestVersion}</span></a>
+  </div>
+</div>
+
+<!-- Newer-version popup. It lives in a template so that the text of a page that
+     is not older never carries it: the script clones it into the body when it
+     opens. The version numbers are filled in at that moment. -->
+<template id="hot-newer-version-dialog-template">
+  <dialog
+    id="hot-newer-version-dialog"
+    class="hot-newer-version-dialog"
+    aria-labelledby="hot-newer-version-dialog-title"
+    aria-describedby="hot-newer-version-dialog-description"
+  >
+    <header class="hot-nv__header">
+      <h2 id="hot-newer-version-dialog-title">You're viewing old docs</h2>
+      <form method="dialog">
+        <button type="submit" class="hot-nv__close" aria-label="Close">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </form>
+    </header>
+    <div class="hot-nv__body">
+      <p id="hot-newer-version-dialog-description">
+        This page documents Handsontable <span data-banner-current></span>.
+        The latest version is <span data-banner-latest></span>.
+      </p>
+      <div class="hot-nv__grid hot-nv__versions" aria-hidden="true">
+        <div class="hot-nv__version">
+          <span class="hot-nv__caption">This page</span>
+          <span class="hot-nv__number" data-banner-current></span>
+        </div>
+        <div class="hot-nv__version hot-nv__version--latest">
+          <span class="hot-nv__caption">Latest</span>
+          <span class="hot-nv__number" data-banner-latest></span>
+        </div>
+        <svg class="hot-nv__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </div>
+    </div>
+    <footer class="hot-nv__footer">
+      <div class="hot-nv__grid">
+        <a class="hot-nv__button" data-banner-compare href={compareHref}>See what changed</a>
+        <a class="hot-nv__button hot-nv__button--primary" data-banner-switch href={latestDocsHref}>Switch to <span data-banner-latest></span></a>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="hot-nv__stay">Stay on version <span data-banner-current></span></button>
+      </form>
+    </footer>
+  </dialog>
+</template>
 
 <div class="hot-title-row">
   <h1 id="_top">{pageTitle}</h1>
@@ -125,31 +196,222 @@ const pageHref       = pathname;
 <script>
   import { shouldShowNewerVersionBanner } from '../lib/newer-version-banner.mjs';
 
-  // The banner above reflects this page's own build-time snapshot of
-  // "latest version", which goes stale on old, frozen doc versions once a
-  // newer version ships (that old branch is never rebuilt just because
-  // production moved on). Re-check against the always-current production
-  // data at page load.
-  const banner = document.getElementById('hot-newer-version-banner') as HTMLElement | null;
-  const link = document.getElementById('hot-newer-version-link') as HTMLAnchorElement | null;
+  // Decided at page load against the always-current production data, because
+  // an old, frozen docs version is never rebuilt when a newer version ships.
+  //
+  // The popup opens once per version pair (this page's version and the latest
+  // one). Closing it in any way (the X, "Stay on version", Esc, a click on the
+  // backdrop) or using one of its two actions is remembered for that pair for
+  // DISMISS_DAYS, so visiting another old version and coming back does not
+  // reopen it, and neither does Back after an action. Storage can be missing
+  // or throw (private mode); the popup then opens on every page.
+  const DISMISS_KEY = 'hot-newer-version-dismissed';
+  const DISMISS_DAYS = 7;
+  const DISMISS_MS = DISMISS_DAYS * 24 * 60 * 60 * 1000;
 
-  if (banner && link) {
-    const currentMinor = banner.dataset.currentMinor ?? '';
+  // The stored value is a JSON object that maps "current->latest" to the time
+  // (ms since the epoch) the reader closed the popup for that pair. Anything
+  // else, and any entry that is not a finite number, counts as empty.
+  function readDismissed(): Record<string, number> {
+    try {
+      const parsed: unknown = JSON.parse(window.localStorage.getItem(DISMISS_KEY) ?? '');
+
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+
+      const pairs: Record<string, number> = {};
+
+      Object.entries(parsed).forEach(([pair, closedAt]) => {
+        if (typeof closedAt === 'number' && Number.isFinite(closedAt)) pairs[pair] = closedAt;
+      });
+
+      return pairs;
+    } catch {
+      return {};
+    }
+  }
+
+  function isRecent(closedAt: number) {
+    const age = Date.now() - closedAt;
+
+    return age >= 0 && age < DISMISS_MS;
+  }
+
+  function isDismissed(pair: string) {
+    const closedAt = readDismissed()[pair];
+
+    return closedAt !== undefined && isRecent(closedAt);
+  }
+
+  function writeDismissed(pair: string, latest: string) {
+    try {
+      // A pair that expired, or one for an older "latest", can never match
+      // again; drop it to keep the value small.
+      const pairs: Record<string, number> = {};
+
+      Object.entries(readDismissed()).forEach(([stored, closedAt]) => {
+        if (stored.endsWith(`->${latest}`) && isRecent(closedAt)) pairs[stored] = closedAt;
+      });
+      pairs[pair] = Date.now();
+
+      window.localStorage.setItem(DISMISS_KEY, JSON.stringify(pairs));
+    } catch {
+      // Ignore: see above.
+    }
+  }
+
+  // The visitor has not answered the consent banner yet. Cookiebot (implied
+  // consent) records the answer during the visitor's first click on a link or
+  // a button, and a modal opened then covers that click. Skip this page load
+  // and record nothing: a later page opens it. Waiting for the answer is not
+  // an option for the same reason.
+  // Cookiebot reports `hasResponse: false` for about two seconds after it
+  // loads, also for a visitor who answered on an earlier visit, so its stored
+  // answer (the `CookieConsent` cookie) is read first.
+  function isConsentPending() {
+    const cookiebot = (window as unknown as { Cookiebot?: { hasResponse?: boolean } }).Cookiebot;
+
+    if (!cookiebot || /(?:^|;\s*)CookieConsent=/.test(document.cookie)) return false;
+
+    return cookiebot.hasResponse === false;
+  }
+
+  // showModal() makes the rest of the page inert and moves the focus, which
+  // would cut off a reader who is typing in the search or in an example. Open
+  // only when the focus is on nothing; otherwise skip this page load without
+  // recording a dismissal, so a later page can open it.
+  function isFocusIdle() {
+    return !document.activeElement || document.activeElement === document.body;
+  }
+
+  // Writes the versions into the banner or the popup. They share one markup
+  // for the versions and the two actions.
+  function fillVersions(root: HTMLElement, current: string, latest: string, prefix: string) {
+    const params = new URLSearchParams({ from: current, to: latest });
+
+    root.querySelectorAll('[data-banner-current]').forEach((el) => {
+      el.textContent = current;
+    });
+    root.querySelectorAll('[data-banner-latest]').forEach((el) => {
+      el.textContent = latest;
+    });
+    const compareLink = root.querySelector('[data-banner-compare]') as HTMLAnchorElement;
+
+    compareLink.href = `https://handsontable.com/docs/${prefix}/changes-between-versions/?${params}`;
+    // The visible label is short; the versions sit right above or before it.
+    compareLink.setAttribute('aria-label', `See what changed between ${current} and ${latest}`);
+  }
+
+  // Set on <html> while the popup is open, so the page behind it cannot scroll.
+  const SCROLL_LOCK_CLASS = 'hot-nv-scroll-lock';
+  // Added with it only when the page shows a classic scrollbar, so the layout
+  // keeps the scrollbar's width instead of shifting when it goes away. A page
+  // with no scrollbar (or overlay scrollbars) gets no gutter, so nothing moves.
+  const SCROLL_GUTTER_CLASS = 'hot-nv-scroll-lock--gutter';
+
+  function openNewerVersionDialog(
+    template: HTMLTemplateElement,
+    current: string,
+    latest: string,
+    prefix: string,
+  ) {
+    const dialog = (template.content.firstElementChild as HTMLDialogElement).cloneNode(true) as HTMLDialogElement;
+    const pair = `${current}->${latest}`;
+
+    fillVersions(dialog, current, latest, prefix);
+
+    // A click on the backdrop lands on the dialog element, outside its box.
+    const isOnBackdrop = (event: MouseEvent) => {
+      const box = dialog.getBoundingClientRect();
+
+      return event.target === dialog && (event.clientX < box.left || event.clientX > box.right
+        || event.clientY < box.top || event.clientY > box.bottom);
+    };
+    // Releasing the mouse over the backdrop after a drag that began inside the
+    // box (selecting text) also yields a click on the dialog. Close only when
+    // the press began on the backdrop too.
+    let pressBeganOnBackdrop = false;
+
+    dialog.addEventListener('pointerdown', (event) => {
+      pressBeganOnBackdrop = isOnBackdrop(event);
+    });
+    dialog.addEventListener('click', (event) => {
+      // The reader acted on the popup. The page may stay open (a new tab), or
+      // Back may return to it, so this counts as closing it.
+      if ((event.target as Element).closest('[data-banner-switch], [data-banner-compare]')) {
+        writeDismissed(pair, latest);
+
+        return;
+      }
+
+      if (pressBeganOnBackdrop && isOnBackdrop(event)) dialog.close();
+
+      pressBeganOnBackdrop = false;
+    });
+    dialog.addEventListener('close', () => {
+      document.documentElement.classList.remove(SCROLL_LOCK_CLASS, SCROLL_GUTTER_CLASS);
+      writeDismissed(pair, latest);
+      dialog.remove();
+    }, { once: true });
+
+    document.body.append(dialog);
+    const root = document.documentElement;
+    if (window.innerWidth > root.clientWidth) {
+      root.classList.add(SCROLL_GUTTER_CLASS);
+    }
+    root.classList.add(SCROLL_LOCK_CLASS);
+    dialog.showModal();
+    // Start on the main action rather than the X, which comes first in the DOM.
+    (dialog.querySelector('[data-banner-switch]') as HTMLAnchorElement).focus();
+  }
+
+  const banner = document.getElementById('hot-newer-version-banner') as HTMLElement | null;
+  const template = document.getElementById('hot-newer-version-dialog-template') as HTMLTemplateElement | null;
+
+  if (banner) {
+    // Dev-only preview: `?preview-banner-version=12.0` shows the banner and
+    // opens the popup as if this page were built for that version, ignoring an
+    // earlier dismissal. Locally, this build's version usually equals
+    // production's latest.
+    const preview = import.meta.env.DEV
+      ? new URLSearchParams(window.location.search).get('preview-banner-version') ?? ''
+      : '';
+    const isPreview = /^\d+\.\d+$/.test(preview);
+    const currentMinor = isPreview ? preview : (banner.dataset.currentMinor ?? '');
+    const prefix = banner.dataset.frameworkPrefix ?? 'javascript-data-grid';
 
     fetch('https://handsontable.com/docs/data/common.json')
       .then((res) => (res.ok ? res.json() : null))
       .then((docsData) => {
-        if (!docsData?.latestVersion) return;
+        const latest = docsData?.latestVersion;
 
-        const show = shouldShowNewerVersionBanner(currentMinor, docsData.latestVersion);
+        // Offline or an unexpected answer: keep the build-time state.
+        if (!latest) return;
 
-        banner.hidden = !show;
-        if (show) {
-          link.href = `https://handsontable.com/docs/${docsData.latestVersion}/`;
-        }
+        const isOlder = shouldShowNewerVersionBanner(currentMinor, latest);
+
+        // The build-time banner can be stale on an old, frozen version, so the
+        // live data overwrites it. It shows whenever the page is older.
+        banner.hidden = !isOlder;
+        if (isOlder) fillVersions(banner, currentMinor, latest, prefix);
+
+        // Records what the live check saw, also when it shows nothing. A test
+        // waits for it before it asserts that the popup stayed closed.
+        banner.dataset.liveLatest = latest;
+
+        if (!template || !isOlder || typeof window.HTMLDialogElement?.prototype?.showModal !== 'function') return;
+
+        // Test suites and headless fetchers would get a modal that makes every
+        // page inert. The banner is their signal.
+        if (navigator.webdriver) return;
+
+        if (isConsentPending()) return;
+        if (!isPreview && isDismissed(`${currentMinor}->${latest}`)) return;
+        if (!isFocusIdle()) return;
+
+        openNewerVersionDialog(template, currentMinor, latest, prefix);
       })
       .catch(() => {
-        // Offline / network unavailable — keep the build-time rendered state.
+        // Offline: no popup, and the banner keeps its build-time state.
       });
   }
 </script>
@@ -244,21 +506,267 @@ const pageHref       = pathname;
   }
 
   /* ── Newer-version banner ─────────────────────────────────────────────────── */
+  /* A bar in the popup's style: an icon and the sentence on the left, the
+     popup's two buttons on the right. The accent border and tint keep it
+     noticeable among the page's plain content. The buttons drop under the
+     sentence when the line is too narrow for both. */
   .hot-newer-version-banner {
-    margin-block: 0.75rem 0.25rem;
+    --hot-nv-control: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-block: 0.75rem 0.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--sl-color-accent);
+    background: color-mix(in srgb, var(--sl-color-accent) 8%, var(--sl-color-bg));
+    color: var(--sl-color-gray-1);
+    font-size: var(--sl-text-sm);
+  }
+
+  .hot-newer-version-banner[hidden] {
+    display: none;
+  }
+
+  .hot-newer-version-banner__message {
+    display: flex;
+    flex: 1 1 18rem;
+    align-items: flex-start;
+    gap: 0.625rem;
+  }
+
+  .hot-newer-version-banner__icon {
+    flex: none;
+    /* Centers the icon on the first line of the sentence (1.5 line height). */
+    margin-top: 0.1875rem;
+    color: var(--sl-color-text-accent);
+  }
+
+  .hot-newer-version-banner p {
+    margin: 0;
     padding: 0;
+    line-height: 1.5;
+  }
+
+  .hot-newer-version-banner__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  /* The popup's gray edge is 1.1:1 to 1.4:1 against the banner's tint, so the
+     secondary button takes the accent edge here (3:1 or more, WCAG 1.4.11). */
+  .hot-newer-version-banner .hot-nv__button:not(.hot-nv__button--primary) {
+    border-color: var(--sl-color-accent);
+  }
+
+  /* ── Newer-version popup ───────────────────────────────────────────────────
+     Follows the docs chrome: square corners, 1px gray-5 rules, the header's
+     bordered buttons, and the version dropdown's "latest" tag. */
+  .hot-newer-version-dialog {
+    position: fixed;
+    width: min(34rem, calc(100vw - 2rem));
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-text);
+    font-size: var(--sl-text-sm);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+  }
+
+  .hot-newer-version-dialog::backdrop {
+    background: var(--sl-color-backdrop-overlay);
+  }
+
+  /* One rhythm for the whole popup: 1.5rem side padding in every section,
+     2.5rem tall controls, and a two-column grid shared by the version cards
+     and the buttons, so each button sits under the version it leads to. */
+  .hot-newer-version-dialog {
+    --hot-nv-pad: 1.5rem;
+    --hot-nv-gap: 1.5rem;
+    --hot-nv-control: 2.5rem;
+  }
+
+  .hot-nv__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+    padding-block: 0.5rem;
+    padding-inline: var(--hot-nv-pad) calc(var(--hot-nv-pad) - 0.5rem);
+    border-bottom: 1px solid var(--sl-color-gray-5);
+  }
+
+  .hot-nv__header h2 {
+    margin: 0;
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-base);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .hot-nv__close {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+    transition: color 0.15s, background-color 0.15s;
+  }
+
+  .hot-nv__close:hover {
+    color: var(--sl-color-white);
+    background: var(--sl-color-hover-bg, var(--sl-color-gray-6));
+  }
+
+  .hot-nv__body {
+    padding: var(--hot-nv-pad);
+  }
+
+  /* The body and the footer share one centered axis with the button labels. */
+  .hot-nv__body p {
+    margin: 0;
+    padding: 0;
+    line-height: 1.6;
+    text-align: center;
+  }
+
+  .hot-nv__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem var(--hot-nv-gap);
+  }
+
+  .hot-nv__versions {
+    position: relative;
+    margin-top: 1.25rem;
+  }
+
+  /* Read as information, not controls: no frame, a caption over a large
+     number. Each sits in the same column as the button it leads to. */
+  .hot-nv__version {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+  }
+
+  .hot-nv__caption {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    letter-spacing: 0.02em;
+  }
+
+  .hot-nv__number {
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hot-nv__version--latest .hot-nv__number {
+    color: var(--sl-color-text-accent);
+  }
+
+  /* Centered in the column gap, on the line of the numbers. */
+  .hot-nv__arrow {
+    position: absolute;
+    bottom: 0.45rem;
+    left: 50%;
+    transform: translateX(-50%);
     color: var(--sl-color-gray-3);
   }
 
-  .hot-newer-version-banner a {
-    color: var(--sl-color-accent);
-    font-weight: 500;
-    text-decoration: none;
-    white-space: nowrap;
+  .hot-nv__footer {
+    padding: var(--hot-nv-pad);
+    border-top: 1px solid var(--sl-color-gray-5);
+    background: var(--sl-color-bg-nav);
+    text-align: center;
   }
 
-  .hot-newer-version-banner a:hover {
+  /* The header's bordered button; the main action takes the accent fill. */
+  /* Block, not flex or grid: those split the label and its version span into
+     separate items. 1px border + 0.6875rem padding + 1.125rem line = 2.5rem. */
+  .hot-nv__button {
+    display: block;
+    padding: calc((var(--hot-nv-control) - 1.125rem - 2px) / 2) 0.875rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-1);
+    font-weight: 600;
+    line-height: 1.125rem;
+    text-align: center;
+    text-decoration: none;
+    transition: color 0.15s, background-color 0.15s, filter 0.15s;
+  }
+
+  .hot-nv__button:hover {
+    color: var(--sl-color-white);
+    background: var(--sl-color-hover-bg, var(--sl-color-gray-6));
+  }
+
+  .hot-nv__button--primary,
+  .hot-nv__button--primary:hover {
+    border-color: var(--sl-color-accent);
+    background: var(--sl-color-accent);
+    color: #fff;
+  }
+
+  .hot-nv__button--primary:hover {
+    filter: brightness(0.85);
+  }
+
+  .hot-nv__stay {
+    margin-top: 1rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sl-color-gray-3);
+    font: inherit;
     text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+  }
+
+  .hot-nv__stay:hover {
+    color: var(--sl-color-white);
+  }
+
+  /* Narrow screens: one column. The order stays the DOM order, because a
+     reordered layout would make Tab skip over a control drawn between two
+     others (WCAG 2.4.3). */
+  @media (max-width: 30rem) {
+    .hot-nv__footer .hot-nv__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* showModal() does not stop the page from scrolling behind the backdrop. */
+  :global(html.hot-nv-scroll-lock) {
+    overflow: hidden;
+  }
+
+  /* Only when a classic scrollbar was showing: keep its width, so the layout
+     does not shift when it goes away. */
+  :global(html.hot-nv-scroll-lock--gutter) {
+    scrollbar-gutter: stable;
+  }
+
+  .hot-newer-version-banner a:focus-visible,
+  .hot-newer-version-dialog :is(a, button):focus-visible {
+    outline: 2px solid var(--sl-color-focus-ring);
+    outline-offset: 2px;
   }
 
 </style>
