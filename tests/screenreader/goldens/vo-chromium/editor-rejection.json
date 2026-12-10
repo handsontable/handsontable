@@ -6,18 +6,18 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:11:01.774Z"
+    "at": "2026-12-10T11:26:30.478Z"
   },
   "steps": {
-    "open-editor": "code row 1 text entry area ab insertion at end of text",
+    "open-editor": "",
     "type-too-long": "",
     "confirm-rejected": "abc code row 1 text entry area invalid data invalid value correct it or press escape to cancel",
     "confirm-rejected-again": "invalid value correct it or press escape to cancel",
-    "cancel": "code ab column 2 row 1 ab 6 10 24 open ab ab ab red red 1",
-    "move-next-row": "code cd column 2 row 2 cd 1 5 24 closed cd cd cd green green 2",
+    "cancel": "code ab column 2 row 1 ab 6 10 24 open ab ab ab red red 1 red red",
+    "move-next-row": "code cd column 2 row 2 cd 1 5 24 closed cd cd cd green green 2 green green",
     "open-next-editor": "code row 2 text entry area cd insertion at end of text",
     "type-next-too-long": "",
     "confirm-rejected-next-cell": "cdc code row 2 text entry area invalid data invalid value correct it or press escape to cancel",
-    "cancel-next": "code cd column 2 row 2 cd 1 5 24 closed cd cd cd green green 2"
+    "cancel-next": "code cd column 2 row 2 cd 1 5 24 closed cd cd cd green green 2 green green"
   }
 }

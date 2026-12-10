@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:33:55.593Z"
+    "at": "2026-12-10T11:54:21.202Z"
   },
   "steps": {
     "tab-add-sheet": "add sheet button",
@@ -15,12 +15,12 @@
     "arrow-right-sheet": "beta button group",
     "enter-switch-sheet": "sheet beta activated",
     "enter-sheet-menu": "rename menu item group sheet actions beta menu",
-    "enter-rename": "beta beta contents selected sheet name current item edit text sheets group",
-    "type-name": "et budg",
+    "enter-rename": "beta contents selected sheet name current item edit text sheets group",
+    "type-name": "",
     "enter-commit-rename": "budget menu pop up collapsed current item button",
     "enter-sheet-menu-again": "rename menu item group sheet actions budget menu",
-    "enter-rename-again": "budget budget contents selected sheet name current item edit text sheets group",
-    "type-taken-name": "a alpha",
+    "enter-rename-again": "budget contents selected sheet name current item edit text sheets group",
+    "type-taken-name": "",
     "enter-refused-rename": "budget menu pop up collapsed current item button sheet name not changed alpha is already in use",
     "shift-tab-all-sheets": "all sheets menu pop up collapsed button",
     "shift-tab-add-sheet": "add sheet button",

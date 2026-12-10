@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T07:59:03.731Z"
+    "at": "2026-12-10T10:14:58.529Z"
   },
   "steps": {
     "tab-add-sheet": "add sheet button",
@@ -16,7 +16,7 @@
     "down-gamma": "gamma radio menu item not checked 3 of 3",
     "close-all-sheets": "all sheets button collapsed sub menu",
     "tab-active-sheet": "sheets grouping alpha button collapsed sub menu current",
-    "open-sheet-menu": "rename 1 of 5",
+    "open-sheet-menu": "rename 1 of 5 sheet actions alpha menu",
     "down-duplicate": "duplicate 2 of 5",
     "down-delete": "delete 3 of 5",
     "down-move-right": "move right 5 of 5",

@@ -6,17 +6,17 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T07:54:49.881Z"
+    "at": "2026-12-10T10:10:51.226Z"
   },
   "steps": {
     "dialog-opens": "confirm dialog this is a confirm cancel button confirm dialog this is a confirm button cancel",
     "tab-ok": "ok button",
     "tab-past-ok": "cancel button",
     "shift-tab-ok": "ok button",
-    "escape-closes": "table country 1 selected country row 3 column 3",
-    "arrow-down-after-close": "country 2 selected country row 4 column 3",
+    "escape-closes": "table country 1 country row 3 country column 3",
+    "arrow-down-after-close": "country 2 country row 4 country column 3",
     "dialog-opens-again": "confirm dialog this is a confirm cancel button confirm dialog this is a confirm button cancel",
     "tab-ok-again": "ok button",
-    "enter-ok": "table country 2 selected country row 4 column 3"
+    "enter-ok": "table country 2 country row 4 country column 3"
   }
 }

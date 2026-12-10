@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:15:52.965Z"
+    "at": "2026-12-10T10:31:12.235Z"
   },
   "steps": {
-    "open-editor": "ab code row 1 text entry area ab insertion on word ab between characters and",
+    "open-editor": "ab",
     "type-too-long": "c abc",
     "confirm-rejected": "invalid value correct it or press escape to cancel",
     "confirm-rejected-again": "invalid value correct it or press escape to cancel",

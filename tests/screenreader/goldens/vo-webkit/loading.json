@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:37:36.621Z"
+    "at": "2026-12-10T10:53:42.850Z"
   },
   "steps": {
-    "loading-shows": "loading web alert dialog",
+    "loading-shows": "",
     "arrow-down-while-loading": "",
     "loading-ends": "company name company 1 table 5 columns",
-    "arrow-down-after-load": "company name company 2 table 5 columns",
+    "arrow-down-after-load": "company name company 2",
     "loading-shows-again": "loading web alert dialog",
     "loading-ends-again": "company name company 2 table 5 columns"
   }

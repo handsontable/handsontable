@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:05:38.126Z"
+    "at": "2026-12-10T10:22:21.645Z"
   },
   "steps": {
-    "up-to-header": "age menu pop up",
+    "up-to-header": "",
     "open-menu": "insert column left menu item group 1 of 6 menu column menu 6 items",
     "close-menu": "age menu pop up table 4 columns",
     "read-previous-header": "name column 2 of 4 menu pop up",

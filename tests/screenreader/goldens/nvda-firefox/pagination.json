@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T07:57:38.766Z"
+    "at": "2026-12-10T10:13:51.208Z"
   },
   "steps": {
     "tab-page-size": "page size combo box 10 collapsed",
@@ -18,6 +18,6 @@
     "shift-tab-first-page": "go to first page button",
     "enter-first-page": "go to next page button page 1 of 10",
     "shift-tab-page-size": "page size combo box 10 collapsed",
-    "shift-tab-grid": "table united kingdom selected country row 2 column 10"
+    "shift-tab-grid": "table united kingdom country row 2 country column 10"
   }
 }

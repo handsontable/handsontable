@@ -6,14 +6,14 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T07:55:45.405Z"
+    "at": "2026-12-10T10:11:35.196Z"
   },
   "steps": {
-    "arrow-right-read-only": "b 1 selected b read only row 2 column 3",
-    "enter-on-read-only": "b 2 selected b read only row 3 column 3",
+    "arrow-right-read-only": "b 1 b read only row 2 b column 3",
+    "enter-on-read-only": "b 2 b read only row 3 b column 3",
     "type-on-read-only": "",
     "delete-on-read-only": "",
-    "arrow-down-read-only": "b 3 selected b read only row 4 column 3",
-    "arrow-up-unchanged": "b 2 selected b read only row 3 column 3"
+    "arrow-down-read-only": "b 3 b read only row 4 b column 3",
+    "arrow-up-unchanged": "b 2 b read only row 3 b column 3"
   }
 }

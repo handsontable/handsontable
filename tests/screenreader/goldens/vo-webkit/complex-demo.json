@@ -6,11 +6,11 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:29:30.887Z"
+    "at": "2026-12-10T10:45:12.079Z"
   },
   "steps": {
     "down-past-hidden-row": "name level 1 4 of 38 emily wilson",
-    "up-past-hidden-row": "name jane smith",
+    "up-past-hidden-row": "name level 1 2 of 38 jane smith",
     "up-to-frozen-row": "name level 1 1 of 38 john doe",
     "up-to-header": "name menu pop up",
     "up-to-group-i": "i expanded",

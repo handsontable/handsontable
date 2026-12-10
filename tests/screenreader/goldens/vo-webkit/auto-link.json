@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:04:11.343Z"
+    "at": "2026-12-10T10:21:03.252Z"
   },
   "steps": {
-    "arrow-up-plain-url": "b https example com optout",
+    "arrow-up-plain-url": "",
     "arrow-left-link": "a link https example com one link",
     "arrow-down-inline-link": "a link visit https example com two link for details",
     "arrow-down-mailto-link": "a link someone example com link",

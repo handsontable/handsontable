@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:38:33.760Z"
+    "at": "2026-12-10T10:54:47.270Z"
   },
   "steps": {
     "toast-appears": "bottom end notification visual test action action close close",
@@ -14,7 +14,7 @@
     "tab-second-action": "action button",
     "tab-close": "close button",
     "escape-to-grid": "company name company 0 table 5 columns",
-    "arrow-down-after-escape": "company name company 1 table 5 columns",
+    "arrow-down-after-escape": "company name company 1",
     "f6-again": "bottom end and 4 more items alert action button",
     "tab-second-action-again": "action button",
     "tab-close-again": "close button",

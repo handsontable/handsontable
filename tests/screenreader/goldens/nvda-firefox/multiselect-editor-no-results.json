@@ -6,12 +6,12 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T09:55:33.443Z"
+    "at": "2026-12-10T10:14:01.516Z"
   },
   "steps": {
     "open-editor": "select options for a row 1 grouping search options for a row 1 edit search blank",
     "search-narrow": "1 choice available alto",
     "search-no-match": "no results found",
-    "close-search": "alpha a row 2 column 2"
+    "close-search": "alpha a row 2 a column 2"
   }
 }

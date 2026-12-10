@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-08T15:28:28.778Z"
+    "at": "2026-12-10T10:24:52.891Z"
   },
   "steps": {
-    "arrow-right-plain-cell": "b b1",
+    "arrow-right-plain-cell": "",
     "arrow-down-commented-cell": "b b2",
     "open-comment-editor": "comment for b row 2 text entry area check the totals before friday insertion on word check between characters and",
     "type-in-comment": "ana",

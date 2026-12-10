@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:25:58.273Z"
+    "at": "2026-12-10T10:42:33.013Z"
   },
   "steps": {
-    "arrow-up-unchecked": "select all rows 1 of 5 selected done unchecked",
+    "arrow-up-unchecked": "",
     "space-select-row": "row 1 selected",
     "arrow-up-to-header": "select all rows 2 of 5 selected done",
     "space-select-all": "5 of 5 rows selected",

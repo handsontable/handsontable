@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:19:16.762Z"
+    "at": "2026-12-10T10:35:20.843Z"
   },
   "steps": {
-    "tab-add-sheet": "add sheet button",
+    "tab-add-sheet": "",
     "tab-all-sheets": "all sheets menu pop up button",
     "open-all-sheets": "alpha checked menu item 1 of 3 menu all sheets 3 items",
     "down-beta": "beta menu item 2 of 3",

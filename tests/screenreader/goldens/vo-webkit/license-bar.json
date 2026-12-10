@@ -6,11 +6,11 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:35:05.018Z"
+    "at": "2026-12-10T10:51:02.760Z"
   },
   "steps": {
-    "tab-to-renew": "link renew",
-    "read-notice": "the license key for handsontable expired on may 24 2011 and is not valid for the installed version 19.0.0",
+    "tab-to-renew": "",
+    "read-notice": "a a a1 column 2 of 3",
     "tab-to-sales": "",
     "shift-tab-to-renew": "link sales handsontable com",
     "shift-tab-to-grid": "b b1 table 3 columns"

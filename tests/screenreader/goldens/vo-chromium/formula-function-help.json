@@ -6,12 +6,12 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:37:02.430Z"
+    "at": "2026-12-10T11:56:48.725Z"
   },
   "steps": {
     "open-editor": "formula editor list box pop up collapsed text entry area a1 b1 insertion at end of text",
     "select-all": "",
-    "type-sum": "u formula editor sum function help list box pop up collapsed text entry area sum insertion on word sum between characters and tree grid 4 columns 6 rows su",
+    "type-sum": "sum",
     "type-range": "3 a3",
     "type-comma": "",
     "type-close": "1 b1",

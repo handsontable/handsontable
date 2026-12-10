@@ -6,15 +6,15 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T10:00:20.005Z"
+    "at": "2026-12-10T10:35:15.697Z"
   },
   "steps": {
-    "open-editor": "search options for a row 1 search search text field select options for a row 1 group",
+    "open-editor": "",
     "arrow-down-checked": "alpha checked checkbox select options for a row 1 group",
     "arrow-down-blocked": "alfa dimmed unchecked checkbox select options for a row 1 group",
     "space-on-blocked": "dimmed unchecked alfa checkbox",
     "arrow-up-checked": "alpha checked checkbox select options for a row 1 group",
     "space-uncheck": "unchecked alpha checkbox",
-    "space-check-limit": "checked alpha checkbox selection limit of 1 reached uncheck an option to select another"
+    "space-check-limit": "selection limit of 1 reached uncheck an option to select another"
   }
 }

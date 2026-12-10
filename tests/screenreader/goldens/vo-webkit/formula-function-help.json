@@ -3,19 +3,19 @@
   "scenario": "formula-function-help",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:40:34.201Z"
+    "at": "2026-12-10T10:58:41.207Z"
   },
   "steps": {
-    "open-editor": "a1 b1 formula editor list box pop up collapsed combo box table 4 columns",
-    "select-all": "a1 b1 selected",
+    "open-editor": "",
+    "select-all": "",
     "type-sum": "collapsed sum sum",
     "type-range": "3 a3",
     "type-comma": "",
-    "type-close": "b1",
-    "commit-formula": "c 7 formula a2 b2 table 4 columns",
-    "back-to-committed": "c 11 formula sum a1 a3 b1 table 4 columns"
+    "type-close": "1 b1",
+    "commit-formula": "c 7 formula a2 b2",
+    "back-to-committed": "c 11 formula sum a1 a3 b1"
   }
 }

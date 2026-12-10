@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:45:34.273Z"
+    "at": "2026-12-10T11:03:05.366Z"
   },
   "steps": {
     "arrow-right": "",
@@ -23,7 +23,7 @@
     "menu-arrow-down": "insert row below menu item group",
     "menu-arrow-down-again": "insert column left menu item group",
     "close-context-menu": "name alice column 2 row 1 alice 34 oslo tree grid 4 columns 6 rows",
-    "reselect-cell": "",
+    "reselect-cell": "alice",
     "extend-range": "selection from column name row 1 to column age row 1",
     "extend-range-again": "row 1 selected",
     "up-to-header-for-sort": "name column 2 row name age city",

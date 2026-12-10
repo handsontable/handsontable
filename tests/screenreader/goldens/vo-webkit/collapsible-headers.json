@@ -6,12 +6,12 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:28:09.263Z"
+    "at": "2026-12-10T10:43:57.867Z"
   },
   "steps": {
     "arrow-up-to-lower-header": "",
     "arrow-up-to-group": "b expanded",
-    "enter-collapse": "b collapsed collapsed column group b",
+    "enter-collapse": "collapsed column group b",
     "arrow-right-after-collapse": "f",
     "arrow-left-back": "b collapsed",
     "enter-expand": "expanded column group b",
