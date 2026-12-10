@@ -31,7 +31,10 @@
  * working, throws, is removed, or is deprecated), `review` for a spot where the behavior changed and the code may
  * already be right, `warning` for a tool problem or a doubtful spot.
  * @property {string} file Project-relative path with forward slashes.
- * @property {number|null} line One-based line in the file, or `null`.
+ * @property {number|null} line One-based line in the file as the run read it, or `null`.
+ * @property {number} [lineAfter] `line` in the text the run wrote, or would write. Set by `run()` for a file it
+ * changed (`createLineMap()`); absent elsewhere, where it equals `line`.
+ * @property {number[]} [linesAfter] `lines` in the text the run wrote, or would write, the same way.
  * @property {string} message What happened or what to do.
  * @property {string|null} guideUrl Link to the migration guide section, or `null`.
  * @property {number[]} [lines] For an entry that stands for several matches in one part: every matching line.
@@ -90,6 +93,8 @@
  * @property {boolean} [todo] `false` keeps a `manual` entry out of the code: no marker is left for it. Without it a
  * `manual` entry in a js or css part gets a `TODO(handsontable-codemod <ruleId>)` comment at its line, unless the
  * rule says `todo: false`.
+ * @property {boolean} [commented] `true` when the rule wrote the comment for this entry itself with `ctx.comment()`
+ * (a removal), so the entry counts as marked in the code, as one of `ctx.todo()` does.
  * @property {'earliest'|'latest'} [merge] Which entry owns a merged spot. `latest` (the default) lets the later entry
  * replace the earlier one: the net change, as a dependency range bump reports it. `earliest` keeps the first entry,
  * so the rule of the earliest migration keeps its id, message, and guide link: a `detect` rule with a `mergeKey` uses it.

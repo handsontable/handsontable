@@ -402,6 +402,46 @@ describe('the `attributionBar` facet of the license state (DEV-3413)', () => {
     expect(attributionBar).toBe(true);
   });
 
+  // The flag is read from the key, whatever lifecycle state the key is in, so a license that has run out
+  // keeps the bar. Every other test of a lapsed license uses a key without the flag.
+  describe('on a license that has run out', () => {
+    // PERPETUAL_ATTRIBUTION_BAR_KEY covers the builds released on or before 2099-12-31.
+    const BUILD_PAST_PERPETUAL_ATTRIBUTION_BAR = '01/01/2100';
+    // SPONSORED_ATTRIBUTION_BAR_KEY runs to 2027-11-04, and its 90-day grace period ends on 2028-02-02.
+    const SPONSORED_ATTRIBUTION_BAR_PAST_GRACE = Date.parse('2028-03-01T00:00:00Z');
+
+    it('should keep `attributionBar` on a perpetual key read by a build released after its maintenance date', () => {
+      const { attributionBar, channels, lifecycle } = _getLicenseState(
+        PERPETUAL_ATTRIBUTION_BAR_KEY,
+        BUILD_PAST_PERPETUAL_ATTRIBUTION_BAR,
+      );
+
+      expect(lifecycle.state).toBe('release_expired');
+      expect(channels.ui).toBe(true);
+      expect(attributionBar).toBe(true);
+    });
+
+    it('should keep `attributionBar` on that key with `no-ui-warns`, which closes the UI channel', () => {
+      const { attributionBar, channels, lifecycle } = _getLicenseState(
+        PERPETUAL_ATTRIBUTION_BAR_NO_UI_WARNS_KEY,
+        BUILD_PAST_PERPETUAL_ATTRIBUTION_BAR,
+      );
+
+      expect(lifecycle.state).toBe('release_expired');
+      expect(channels.ui).toBe(false);
+      expect(attributionBar).toBe(true);
+    });
+
+    it('should keep `attributionBar` on a sponsored key past its grace period', () => {
+      spyOn(Date, 'now').and.returnValue(SPONSORED_ATTRIBUTION_BAR_PAST_GRACE);
+
+      const { attributionBar, lifecycle } = _getLicenseState(SPONSORED_ATTRIBUTION_BAR_KEY);
+
+      expect(lifecycle.state).toBe('usage_hard_stop');
+      expect(attributionBar).toBe(true);
+    });
+  });
+
   it.each([
     ['a sponsored key without the flag', SPONSORED_NO_ATTRIBUTION_BAR_KEY],
     ['a sponsored key with the retired `badge` flag (DEV-4153), an unknown flag now', SPONSORED_RETIRED_BADGE_FLAG_KEY],

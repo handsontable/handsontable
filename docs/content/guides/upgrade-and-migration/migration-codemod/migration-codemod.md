@@ -115,6 +115,8 @@ The console report groups the entries by rule and lists each location as `file:l
 - **Read once.** Notes that hold for every file appear one time, with the files they apply to. A note says what a rewrite changed. It is counted apart from the spots to review and never causes exit code `3`.
 - **Skipped files.** Files and blocks the codemod did not analyze, such as Less, Stylus, Sass, PostCSS, Svelte, Astro, and MDX files, and files with a very long line. Check them by hand.
 
+Above the last line, the console counts the changes of the migration guides that no rule covers, per version. The file from `--report` lists each of them in its last section, "Changes with no rule", with the heading and link of its guide section, the kind of change, and the reason the codemod has no rule for it. A run with `--only` leaves them out.
+
 The file from `--report` is a Markdown checklist with one checkbox per entry. The spots to review are in their own section, "To review".
 
 Where a rule cannot rewrite your code, its group can show a short example: the code before the change and the code after it. The console and the report file print the example once per rule, next to the guide link. In the `--json` document, every entry of the rule carries it as `example`. It shows the shape to aim for, so adapt it to your code.
@@ -190,12 +192,12 @@ For the 18.0 to 18.1 migration, the codemod reports:
 - Loading markup.
 - Pikaday styles that are left in a theme, a stylesheet, or an HTML page.
 
-For the 18.1 to 19.0 migration, the codemod reports 36 rules. They fall into these groups:
+For the 18.1 to 19.0 migration, the codemod reports 37 rules. They fall into these groups:
 
 - The license key. 19.0 rejects the `non-commercial-and-evaluation` key. The codemod reports it and never inserts or changes a key.
 - Sizes. This covers CSS keywords in `width` and `height`, `height: 'auto'`, a `colWidths: null` that the codemod does not change, exact `rowHeights`, arrays or functions that size columns and rows by physical index, and the `useHeaders` key of `autoRowSize`.
 - Editors, the clipboard, and shortcuts. This covers `editor: false`, the `setValue()` method of a custom editor, the result of `getCopyableData()` and `getCopyableSourceData()`, and shortcuts that your code removes by their keys.
-- Settings and hooks. This covers a hook set to `null`, a `beforeInit` callback, `updateSettings()` calls that pass `data`, `pagination`, `columns`, or another key that 19.0 reads on a grid with a `dataProvider`, or that pass a `dataSchema`, a `dataSchema` with no `columns`, a `rowId` with a dot in it, and `undo: false`.
+- Settings and hooks. This covers a hook set to `null`, an `afterChange` or `beforeChangeRender` listener whose parameters are typed `CellChange`, a `beforeInit` callback, `updateSettings()` calls that pass `data`, `pagination`, `columns`, or another key that 19.0 reads on a grid with a `dataProvider`, or that pass a `dataSchema`, a `dataSchema` with no `columns`, a `rowId` with a dot in it, and `undo: false`.
 - Deprecated and removed APIs. This covers `spliceCol()` and `spliceRow()`, the methods of the merged cells collection, the `sr-SP` language code, the `iconsMap()` helper, icon pseudo-element selectors, `colToProp()` and `propToCol()` results that can be `null`, and `Handsontable.helper.sanitize()` calls.
 - Other behavior changes. This covers a `Loading` plugin without the `Dialog` plugin that the codemod does not fix, the frozen column drag and unfreeze hooks, a `checked` menu item property, the color of custom borders, and the `handsontable` and `getValue` props of the Vue 3 wrapper.
 - Browser targets. The codemod compares the Browserslist configuration of your project with the minimum versions of 19.0: Chrome 130, Edge 130, Firefox 132, Safari 18.2, and iOS Safari 18.2. It reads the `browserslist` key of `package.json` and the `.browserslistrc` and `browserslist` files, from the package up to the directory you run it in, the way Browserslist finds them. A query below the minimum is a spot to review, not a manual step, only when a later `not` query in the same environment takes out every version below the minimum, such as `not chrome < 130`. After any other `not`, the query stays a manual step.
@@ -204,7 +206,7 @@ The codemod reports the `sr-SP` language code and never rewrites it. The registr
 
 Most of these reports are manual steps, for example a CSS keyword in `width` or a `Loading` plugin without `Dialog` in a place the codemod cannot edit. The others are spots to review, for example a `colWidths: null` that can come from a variable, or the result of `getCopyableData()`.
 
-The guide lists 29 more changes that no pattern in your code shows, so the codemod has no rule for them. `migrate --list` prints how many there are. The `--json` document lists each one with the reason it has no rule and a link to its guide section. Read the guide for these changes.
+The guide lists 29 more changes that no pattern in your code shows, so the codemod has no rule for them. `migrate --list` and the console report print how many there are. The `--report` file and the `--json` document list each one with the reason it has no rule and a link to its guide section. Read the guide for these changes.
 
 To list every rule that applies to your migration, run `migrate --list` with the same `--from` and `--to`. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) explains how the rules work.
 

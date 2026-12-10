@@ -3,6 +3,7 @@ import { chmod, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { main } from '../src/cli.mjs';
+import { NOT_AUTOMATED_KINDS } from '../src/manifest.mjs';
 import { SCHEMA_VERSION, cleanDeep, serialize, wantsJson, wantsList } from '../src/json-output.mjs';
 import { inPlainProject, migrate, migrateBin } from './helpers/plain-project.mjs';
 
@@ -155,6 +156,117 @@ describe('--json on a run', () => {
     });
   });
 
+  it('gives the line of each entry in the file the run wrote as lineAfter, the same in a dry run', async() => {
+    const files = {
+      'package.json': '{ "dependencies": { "handsontable": "^17.1.0" } }\n',
+      'src/grid.js': [
+        'import Handsontable from \'handsontable\';',
+        '',
+        'const hot = new Handsontable(el, { data: [], correctFormat: true, numericFormat: { pattern: \'0,0.00\' } });',
+        '',
+        'hot.undo();',
+        'const settings = {',
+        '  type: \'date\',',
+        '  dateFormat: \'DD/MM/YYYY\',',
+        '};',
+        'new Handsontable(el2, settings);',
+        'hot.undo();',
+        'hot.undo();',
+        'new Handsontable(el3, {',
+        '  correctFormat: true,',
+        '  data: [],',
+        '});',
+        '',
+      ].join('\n'),
+      'src/types.ts': 'import { CellValue } from \'handsontable/common\';\n\nexport type Value = CellValue;\n',
+    };
+
+    await inPlainProject(files, async(dir) => {
+      const preview = documentOf((await migrate(dir, [...RANGE, '--dry-run', '--json'])).stdout);
+      const applied = documentOf((await migrate(dir, [...RANGE, '--json'])).stdout);
+      const written = (await readFile(join(dir, 'src/grid.js'), 'utf8')).split('\n');
+      const entry = (document, ruleId) => document.entries.find(item => item.ruleId === ruleId);
+      const undo = entry(applied, '18.0.0/core-undo-methods');
+      const date = entry(applied, '18.0.0/moment-date-format');
+
+      assert.equal(undo.line, 5);
+      assert.equal(written[undo.lineAfter - 1], 'hot.getPlugin(\'undoRedo\').undo();');
+      assert.equal(date.line, 8);
+      assert.equal(written[date.lineAfter - 1], '  dateFormat: \'DD/MM/YYYY\',');
+      assert.ok(date.lineAfter > date.line, 'a TODO comment stands above it now');
+
+      assert.equal(applied.entries.length, preview.entries.length);
+      applied.entries.forEach((item, index) => {
+        const { line, lineAfter, linesAfter } = preview.entries[index];
+
+        assert.deepEqual([item.line, item.lineAfter, item.linesAfter], [line, lineAfter, linesAfter], item.ruleId);
+
+        if (item.file === 'src/grid.js') {
+          assert.doesNotMatch(written[item.lineAfter - 1], /TODO\(handsontable-codemod|^\s*$/, item.ruleId);
+        }
+      });
+
+      // The range bump names no line, so it has none after the run either.
+      assert.equal(applied.entries.find(item => item.file === 'package.json').lineAfter, null);
+
+      // Two equal calls on two lines keep two lines, and a deleted property of its own line maps past its TODO.
+      const undoLines = applied.entries.filter(item => item.ruleId === '18.0.0/core-undo-methods' && item.line > 5);
+
+      assert.deepEqual(undoLines.map(item => item.line), [11, 12]);
+      assert.deepEqual(undoLines.map(item => written[item.lineAfter - 1]), ['hot.getPlugin(\'undoRedo\').undo();',
+        'hot.getPlugin(\'undoRedo\').undo();']);
+      assert.notEqual(undoLines[0].lineAfter, undoLines[1].lineAfter);
+
+      const removed = applied.entries.find(item => item.ruleId === '18.0.0/correct-format-removed' && item.line === 14);
+
+      assert.match(written[removed.lineAfter - 1], /^ {2}data: \[\],?$/);
+
+      // A note for the whole run names no line of one file.
+      const notes = applied.entries.filter(item => item.scope === 'run');
+
+      assert.ok(notes.length > 0, 'the type import leaves a note');
+      notes.forEach((item) => {
+        assert.deepEqual([item.line, item.lineAfter, item.linesAfter], [null, null, []], item.ruleId);
+      });
+    });
+  });
+
+  it('marks the changed entry of a deleted option, whose TODO comment the run writes, and not with --no-todo', async() => {
+    const files = {
+      'package.json': '{ "dependencies": { "handsontable": "^17.1.0" } }\n',
+      'src/grid.js': [
+        'import Handsontable from \'handsontable\';',
+        '',
+        'new Handsontable(document.querySelector(\'#grid\'), {',
+        '  data: [],',
+        '  correctFormat: true,',
+        '});',
+        '',
+      ].join('\n'),
+    };
+    const only = ['--only', '18.0.0/correct-format-removed'];
+
+    await inPlainProject(files, async(dir) => {
+      const marked = documentOf((await migrate(dir, [...RANGE, ...only, '--dry-run', '--json'])).stdout);
+      const [removal] = marked.entries;
+
+      assert.equal(marked.entries.length, 1);
+      assert.equal(removal.ruleId, '18.0.0/correct-format-removed');
+      assert.equal(removal.severity, 'changed');
+      assert.equal(removal.line, 5);
+      assert.match(marked.changes[0].diff,
+        /^\+ *\/\/ TODO\(handsontable-codemod 18\.0\.0\/correct-format-removed\): Deleted correctFormat here\./m);
+      assert.equal(removal.marker, true);
+      // `counts.marked` counts the manual entries only.
+      assert.equal(marked.counts.marked, 0);
+
+      const plain = documentOf((await migrate(dir, [...RANGE, ...only, '--dry-run', '--json', '--no-todo'])).stdout);
+
+      assert.doesNotMatch(plain.changes[0].diff, /TODO\(handsontable-codemod/);
+      assert.equal(plain.entries[0].marker, false);
+    });
+  });
+
   it('writes the files without a diff, and a second run changes nothing', async() => {
     await inPlainProject(PROJECT, async(dir) => {
       const first = documentOf((await migrate(dir, [...RANGE, '--json'])).stdout);
@@ -192,7 +304,9 @@ describe('--json on a run', () => {
       assert.equal(item.version, '19.0.0');
       assert.equal(item.title, null);
       assert.match(item.guideUrl, /migration-from-18\.1-to-19\.0#license-keys-are-checked-more-strictly$/);
+      assert.equal(item.kind, 'behavior');
       assert.ok(item.reason.length > 0);
+      assert.ok(document.notAutomated.every(entry => NOT_AUTOMATED_KINDS.includes(entry.kind)));
     });
   });
 

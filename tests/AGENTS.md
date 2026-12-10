@@ -1178,6 +1178,14 @@ frequent flake). Neither the fill nor the flag can stand in for the settle: poll
 the scroll range against the rows (`UnlaidOutInitPage.expectScrollRangeOfRows()`),
 with the lower bound in the polled value.
 
+**`ht-grid-width-follows-content` appears one draw before the columns it makes
+room for.** The draw that adds the class (a side panel beside a table wider than
+the window) widens the root after the engine measured its columns, so `TableView`
+queues one more draw on a timer. Until it runs, the master holds only the columns
+the window shows, and the table ends short of the root and of the end panel. Never
+read geometry on the class alone: wait for something only the second draw makes,
+such as the last column (`SideLayoutSlotsPage.waitForWidthToFollowContent()`).
+
 **A geometry read is two round trips, and the grid recycles its rows.**
 `locator.boundingBox()` and `locator.evaluate()` resolve the node in one round
 trip and act on it in another (`innerText()` and `getAttribute()` do both in one
