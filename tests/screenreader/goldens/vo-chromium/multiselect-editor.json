@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:52:19.844Z"
+    "at": "2026-12-10T20:18:26.015Z"
   },
   "steps": {
-    "open-editor": "search options search edit text select options group",
+    "open-editor": "search options search",
     "arrow-down-first": "alpha checked checkbox list 3 items",
     "arrow-down-second": "alfa unchecked checkbox list 3 items",
     "space-check": "checked alfa checkbox",

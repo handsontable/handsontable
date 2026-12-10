@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T13:19:46.512Z"
+    "at": "2026-12-10T18:39:30.560Z"
   },
   "steps": {
     "arrow-left-row-checkbox": "select row 1 row header selected row 2 column 2",

@@ -6,18 +6,18 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:35:55.262Z"
+    "at": "2026-12-10T19:00:11.293Z"
   },
   "steps": {
     "open-editor": "ab",
     "type-too-long": "c abc",
     "confirm-rejected": "invalid value correct it or press escape to cancel",
     "confirm-rejected-again": "invalid value correct it or press escape to cancel",
-    "cancel": "code ab",
+    "cancel": "",
     "move-next-row": "code cd",
     "open-next-editor": "code row 2 text entry area cd insertion on word cd between characters and",
     "type-next-too-long": "",
     "confirm-rejected-next-cell": "invalid value correct it or press escape to cancel",
-    "cancel-next": "code cd"
+    "cancel-next": ""
   }
 }

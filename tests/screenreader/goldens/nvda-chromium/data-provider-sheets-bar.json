@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T13:20:19.283Z"
+    "at": "2026-12-10T18:40:16.618Z"
   },
   "steps": {
     "tab-loading-overlay": "loading data please wait grouping busy",

@@ -6,15 +6,15 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:37:17.765Z"
+    "at": "2026-12-10T20:03:56.030Z"
   },
   "steps": {
     "open-editor": "al a row 1 list box pop up collapsed combo box expanded list box a row 1 3 items",
     "arrow-down-first": "alpha menu item group 1 of 3",
-    "arrow-down-second": "alfa menu item group 2 of 3 al strong fa 2 of 3",
+    "arrow-down-second": "al strong fa 2 of 3",
     "arrow-down-third": "al strong to 3 of 3",
-    "type-narrow": "f 1 choice available alfa",
-    "arrow-down-narrowed": "menu item 1 of 1 alfa menu item group 1 of 1",
+    "type-narrow": "alf al a row 1 list box pop up expanded combo box 1 choice available alfa",
+    "arrow-down-narrowed": "alfa menu item group 1 of 1",
     "commit-choice": "a al column 2 row 2 al al",
     "back-to-committed": "a alfa column 2 row 1 alfa al"
   }

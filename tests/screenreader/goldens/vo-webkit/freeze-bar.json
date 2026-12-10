@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:58:55.531Z"
+    "at": "2026-12-10T19:23:52.119Z"
   },
   "steps": {
     "f6-to-first-bar": "vertical splitter 2 frozen columns at the start",

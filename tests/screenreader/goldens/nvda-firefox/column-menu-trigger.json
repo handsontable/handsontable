@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T13:19:25.263Z"
+    "at": "2026-12-10T18:40:12.121Z"
   },
   "steps": {
     "up-to-header": "age column header selected sub menu row 1 column 3",

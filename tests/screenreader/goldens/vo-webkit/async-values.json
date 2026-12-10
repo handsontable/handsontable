@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:56:53.212Z"
+    "at": "2026-12-10T19:25:43.322Z"
   },
   "steps": {
     "arrow-right-pending": "name loading old a website cell busy",
     "value-resolves": "name new a",
     "arrow-down-pending": "name loading old b website cell busy",
-    "request-fails": "price service unavailable name old b price service unavailable invalid data price service unavailable",
+    "request-fails": "price service unavailable",
     "arrow-up-resolved": "name new a",
     "arrow-down-failed": "price service unavailable name old b price service unavailable invalid data"
   }

@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T15:04:35.405Z"
+    "at": "2026-12-10T20:35:29.058Z"
   },
   "steps": {
     "tab-last-header": "qty menu pop up column 8 row company name country name sell date order id in stock qty",

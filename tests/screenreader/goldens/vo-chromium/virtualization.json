@@ -3,10 +3,10 @@
   "scenario": "virtualization",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:22:45.056Z"
+    "at": "2026-12-10T19:54:07.405Z"
   },
   "steps": {
     "page-down": "alpha a4 column 2 row 4 a4 b4 c4",

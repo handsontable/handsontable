@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:48:09.130Z"
+    "at": "2026-12-10T19:13:32.191Z"
   },
   "steps": {
     "open-editor": "9 hour stepper",
@@ -14,6 +14,6 @@
     "commit-time": "time 10 15 am",
     "back-to-committed": "time 12 30 am",
     "reopen-editor": "12 hour stepper",
-    "cancel-edit": "time 12 30 am"
+    "cancel-edit": ""
   }
 }

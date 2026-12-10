@@ -3,10 +3,10 @@
   "scenario": "nested-rows",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:19:35.303Z"
+    "at": "2026-12-10T19:50:18.071Z"
   },
   "steps": {
     "collapse-parent": "1 collapsed column 1 row 1 root a root a collapsed row 1",

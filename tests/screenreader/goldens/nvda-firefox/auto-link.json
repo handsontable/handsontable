@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T13:19:01.599Z"
+    "at": "2026-12-10T18:39:49.790Z"
   },
   "steps": {
     "arrow-up-plain-url": "https slash slash example dot com slash optout b row 2 b column 3",

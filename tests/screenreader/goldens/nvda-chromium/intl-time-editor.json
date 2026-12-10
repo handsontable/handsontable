@@ -6,11 +6,11 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T13:22:24.432Z"
+    "at": "2026-12-10T18:43:06.016Z"
   },
   "steps": {
     "arrive-on-time": "09 30 am row 1 column 3 c row 1 grouping hours c row 1 spin button 09",
-    "open-editor": "hours c row 1 spin button 09",
+    "open-editor": "09 30 am c row 1 row 1 column 3 c row 1 grouping hours c row 1 spin button 09",
     "type-time": "11 am slash pm c row 1 spin button am",
     "commit-time": "10 15 am row 2 column 3 c row 2 grouping hours c row 2 spin button 10",
     "back-to-committed": "11 45 am row 1 column 3 c row 1 grouping hours c row 1 spin button 11"

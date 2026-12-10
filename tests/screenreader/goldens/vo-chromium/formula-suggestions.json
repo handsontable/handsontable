@@ -3,10 +3,10 @@
   "scenario": "formula-suggestions",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T15:17:11.019Z"
+    "at": "2026-12-10T20:44:17.109Z"
   },
   "steps": {
     "open-editor": "formula editor list box pop up collapsed text entry area a1 b1 insertion at end of text",

@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:20:18.016Z"
+    "at": "2026-12-10T18:41:16.744Z"
   },
   "steps": {
     "arrow-right": "age 34",
@@ -18,7 +18,7 @@
     "into-row-header": "1",
     "back-from-row-header": "name alice",
     "open-editor": "alice",
-    "close-editor": "name alice",
+    "close-editor": "",
     "open-context-menu": "insert row above menu item group 1 of 12 menu context menu 12 items",
     "menu-arrow-down": "insert row below menu item group 2 of 12",
     "menu-arrow-down-again": "insert column left menu item group 3 of 12",
