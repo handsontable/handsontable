@@ -422,4 +422,30 @@ describe('the validation message on the cell meta', () => {
     expect(hot.getCellMeta(0, 0).invalidReason).toBe('Qty must be 1 to 100');
     expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Quantity');
   });
+
+  it('leaves no message on the cell when `setCellMeta(valid, true)` is undone, as undo does not restore `valid: false`', async() => {
+    build({ columns: [{ validator: titledQtyValidator }, {}], undo: true });
+
+    hot.setDataAtCell(0, 0, 500);
+    await flush();
+    hot.setCellMeta(0, 0, 'valid', true);
+    hot.getPlugin('undoRedo').undo();
+
+    expect(hot.getCellMeta(0, 0).valid).not.toBe(false);
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReason');
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+  });
+
+  it('leaves no message on the cell when `removeCellMeta(valid)` is undone, as undo does not restore `valid: false`', async() => {
+    build({ columns: [{ validator: titledQtyValidator }, {}], undo: true });
+
+    hot.setDataAtCell(0, 0, 500);
+    await flush();
+    hot.removeCellMeta(0, 0, 'valid');
+    hot.getPlugin('undoRedo').undo();
+
+    expect(hot.getCellMeta(0, 0).valid).not.toBe(false);
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReason');
+    expect(hot.getCellMeta(0, 0)).not.toHaveProperty('invalidReasonTitle');
+  });
 });
