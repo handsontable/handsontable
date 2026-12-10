@@ -42,6 +42,18 @@
     {
       "guide": "a-cells-or-source-function-gets-this-typed-as-cellproperties",
       "reason": "It only changes a type, so the TypeScript compiler reports it where it matters, and no pattern in your code marks it."
+    },
+    {
+      "guide": "the-pagination-and-sheets-bar-buttons-are-shared-buttons",
+      "reason": "It changes which CSS reaches the pagination and sheets bar buttons, and a page-wide rule on `.ht-button` or on `button` has no pattern that tells it apart from one written for other buttons."
+    },
+    {
+      "guide": "a-menu-item-object-with-a-predefined-key-keeps-that-items-action",
+      "reason": "It changes what a menu item object with a predefined key means, and the tool cannot tell an item you meant to change from an unrelated item that reuses the key."
+    },
+    {
+      "guide": "the-dropdownmenu-option-type-includes-the-list-forms",
+      "reason": "It only changes a type, so the TypeScript compiler reports it where it matters, and no pattern in your code marks it."
     }
   ]
 }

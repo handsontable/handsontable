@@ -305,7 +305,7 @@ describe('a draft manifest with no guide yet', () => {
     ]);
     assert.ok(manifest.rules.every(item => item.kind === 'detect'));
     // Every change of the guide that no rule covers is listed (the map test below checks it against the snapshot).
-    assert.equal(manifest.notAutomated.length, 8);
+    assert.equal(manifest.notAutomated.length, 11);
   });
 
   it('stays out of a default run, and a draft with no rules is never the end of a run', async() => {
@@ -365,7 +365,7 @@ describe('a draft manifest with no guide yet', () => {
     assert.match(listed.out, /^20\.0\.0\/overlay-close-shared-button +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/filters-condition-select-list +detect +report$/m);
     assert.ok(listed.out.endsWith(
-      'Changes with no rule, to read in the guide: 8 in 20.0.0.\n\n11 rules: 0 rewrite, 11 report.\n'), listed.out);
+      'Changes with no rule, to read in the guide: 11 in 20.0.0.\n\n11 rules: 0 rewrite, 11 report.\n'), listed.out);
     assert.doesNotMatch(listed.err, /has no rules yet/);
   });
 
