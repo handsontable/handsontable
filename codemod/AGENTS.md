@@ -1242,8 +1242,8 @@ a plain `key: value`, not computed, shorthand, a method, or an accessor, whose c
 of the file, on its line or, for the last property, on the line below) takes the statement carrier below: `scanTree()` collects it, `statementText()` accepts it, and
 `swapSite()` swaps its key. Any other property keeps its TODO in the tree. `statement-carriers.test.mjs` pins it (the
 last block). Known gap: `removeProperty()` in `options.mjs` splices the list of properties, so recast prints the whole
-object again, and the neighbor that takes the `Deleted <name> here.` comment loses its trailing comment to the line
-above, carrier or not; cutting the removed property out of the text, as `removeStatement()` cuts a statement, would
+object again, and every line comment that trails a property of that object moves to the line above, carrier or not
+(also with `--no-todo`, so it is not about the `Deleted <name> here.` comment); cutting the removed property out of the text, as `removeStatement()` cuts a statement, would
 close it.
 
 **A statement takes its comment as text too, through the tree first.** A comment on the `if` statement of a kept call

@@ -607,8 +607,8 @@ How versions are chosen:
   read.
 - The README says that `--report` is the one file the tool writes outside the project, if you point it there.
 - A TODO on a property of its own line no longer moves the line comment after the property to the line above, so an
-  `eslint-disable-line` directive still covers the code. This holds when the run changes nothing else in the object: a
-  property that takes the comment of a deleted neighbor is still printed again, with its comment above it.
+  `eslint-disable-line` directive still covers the code. This holds when the run changes nothing else in the object:
+  when it deletes an option, every line comment that trails a property of that object still moves to the line above.
 - The `--json` entry of a deleted option has `marker: true`, because the run writes its `Deleted <option> here.` comment.
 
 ## [0.1.0] – not published

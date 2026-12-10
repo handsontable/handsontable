@@ -385,7 +385,7 @@ describe('the changes with no rule', () => {
     const v19 = section.slice(section.indexOf('### 19.0.0')).split('\n').filter(line => line.startsWith('- [ ] '));
 
     assert.deepEqual(v19.map(line => /\) \(([^()]+)\): /.exec(line)?.[1] ?? /\(([^()]+)\): /.exec(line)[1]),
-      ['behavior change', 'the TypeScript compiler reports it', 'deprecation, still works']);
+      ['behavior change', 'compiler error', 'deprecation, still works']);
     assert.match(v19[0], /^- \[ \] Cmdctrl click moves it \(/);
     // The tags of a reason render as code, as in every message of the tool.
     assert.match(v19[0], /: A `click` `<b>`\.$/);
@@ -440,7 +440,7 @@ describe('the changes with no rule', () => {
     const items = [{ ...ITEMS[1], heading: 'The filters option is type-checked' }];
     const text = renderMarkdown(new Report(), { notAutomated: items });
 
-    assert.ok(text.includes('- [ ] The filters option is type-checked (the TypeScript compiler reports it): '), text);
+    assert.ok(text.includes('- [ ] The filters option is type-checked (compiler error): '), text);
   });
 
   it('leaves them out of the console and the report file of a run with --only, and --json still lists them', async() => {

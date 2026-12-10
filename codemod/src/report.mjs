@@ -272,7 +272,7 @@ export const CONSOLE_LIMIT = 10;
  */
 const NO_RULE_KINDS = {
   behavior: 'behavior change',
-  compiler: 'the TypeScript compiler reports it',
+  compiler: 'compiler error',
   default: 'changed default',
   deprecation: 'deprecation, still works',
   'not-breaking': 'not breaking',

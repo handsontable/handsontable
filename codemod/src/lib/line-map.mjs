@@ -1,11 +1,6 @@
 import { diffLines } from 'diff';
 
 /**
- * The text of a TODO comment that the tool writes. A line of the old text never maps onto one.
- */
-const TOOL_COMMENT = /TODO\(handsontable-codemod /;
-
-/**
  * A word of code: a name, a number, or a keyword.
  */
 const WORD = /[\p{L}\p{N}_$]+/gu;
@@ -229,9 +224,9 @@ export function createLineMap(before, after) {
   const readCode = codeOfLines(read.split('\n'));
   const writtenLines = written.split('\n');
   const writtenCode = codeOfLines(writtenLines);
-  // A line of code holds a word outside its comments and is no TODO comment of the tool (a JSX comment has braces).
-  const isCode = writtenLines.map((line, index) => !TOOL_COMMENT.test(line)
-    && /[\p{L}\p{N}_$]/u.test(writtenCode[index]));
+  // A line of code holds a word outside its comments. A TODO of the tool is a comment, so its line holds none (a JSX
+  // comment leaves its braces, which are no word).
+  const isCode = writtenCode.map(code => /[\p{L}\p{N}_$]/u.test(code));
   const total = Math.max(1, writtenLines.length - (written.endsWith('\n') ? 1 : 0));
   const nextCode = (line) => {
     for (let at = line; at <= total; at += 1) {
