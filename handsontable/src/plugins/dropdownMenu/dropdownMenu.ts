@@ -24,7 +24,9 @@ import {
 
 import { A11Y_HASPOPUP, A11Y_HIDDEN, A11Y_LABEL } from '../../helpers/a11y';
 import { syncIcon } from '../../themes/engine/icons';
-import { DROPDOWNMENU_LABEL } from '../../i18n/constants';
+import { DROPDOWNMENU_ITEMS_LABEL, DROPDOWNMENU_LABEL } from '../../i18n/constants';
+import { warnOnce } from '../../helpers/console';
+import type { MenuSection } from '../../utils/menu/menu/sections';
 import { LICENSE, PLUGIN_DEPS } from './feature.generated';
 
 Hooks.getSingleton().register('afterDropdownMenuDefaultOptions');
@@ -69,6 +71,49 @@ export interface DropdownMenuSettings {
   callback?: Function | null;
   uiContainer?: HTMLElement | null;
   items?: Array<string | Record<string, unknown>> | Record<string, unknown> | null;
+  sections?: DropdownMenuSection[] | null;
+}
+
+/**
+ * What a section's `render()` receives besides its element.
+ */
+export interface DropdownMenuSectionContext {
+  /**
+   * The Handsontable instance.
+   */
+  hot: HotInstance;
+  /**
+   * The visual index of the column the menu was opened for, or `-1` when no column is selected.
+   */
+  column: number;
+  /**
+   * Closes the column menu.
+   */
+  close: () => void;
+}
+
+/**
+ * A group of controls drawn beside the items of the column menu, in the same popup, as a `fieldset` named by
+ * its title. The column menu's own `role="menu"` holds the items only, so a form control belongs in a section.
+ */
+export interface DropdownMenuSection {
+  /**
+   * The section's key, written as `data-key` on its `fieldset`.
+   */
+  key: string;
+  /**
+   * The section's title, drawn as its `legend`, or a function that returns it (called on each open).
+   */
+  title: string | (() => string);
+  /**
+   * Returns `true` to leave the section out of the menu opened for the given visual column.
+   */
+  hidden?: (column: number) => boolean;
+  /**
+   * Draws the section's content into its `fieldset`, after the `legend`. A function it returns runs when the menu
+   * closes.
+   */
+  render: (element: HTMLElement, context: DropdownMenuSectionContext) => void | (() => void);
 }
 
 /**
@@ -271,6 +316,8 @@ export class DropdownMenu extends BasePlugin {
         className: 'htDropdownMenu',
         // Resolved on each open, so the name follows a language changed after the plugin was enabled.
         ariaLabel: () => this.hot.getTranslatedPhrase(DROPDOWNMENU_LABEL),
+        itemsAriaLabel: () => this.hot.getTranslatedPhrase(DROPDOWNMENU_ITEMS_LABEL),
+        sections: () => this.#resolveSections(),
         keepInViewport: true,
         container: (typeof settings === 'object' ? settingsObj.uiContainer : null) ||
           this.hot.rootPortalElement,
@@ -599,6 +646,56 @@ export class DropdownMenu extends BasePlugin {
    */
   close(): void {
     this.menu?.close();
+  }
+
+  /**
+   * Resolves the `sections` of the settings for one open: the valid ones the column does not leave out, with
+   * their titles read and their `render()` bound to the column the menu opened for.
+   *
+   * @returns {MenuSection[]}
+   */
+  #resolveSections(): MenuSection[] {
+    const settings = this.hot.getSettings()[PLUGIN_KEY];
+    const declared = typeof settings === 'object' && settings !== null
+      ? (settings as DropdownMenuSettings).sections
+      : null;
+
+    if (!Array.isArray(declared) || declared.length === 0) {
+      return [];
+    }
+
+    const column = this.hot.getSelectedRangeLast()?.highlight.col ?? -1;
+    const context: DropdownMenuSectionContext = { hot: this.hot, column, close: () => this.close() };
+
+    return declared
+      .filter(section => this.#isValidSection(section) && !section.hidden?.(column))
+      .map(section => ({
+        key: section.key,
+        title: String((typeof section.title === 'function' ? section.title() : section.title) ?? ''),
+        render: (element: HTMLElement) => section.render(element, context),
+      }));
+  }
+
+  /**
+   * Tells whether a declared section can be drawn: a non-empty string `key` and a `render` function. A section
+   * that cannot is left out with a warning, once per grid and key.
+   *
+   * @param {unknown} section The declared section.
+   * @returns {boolean}
+   */
+  #isValidSection(section: unknown): section is DropdownMenuSection {
+    const candidate = (typeof section === 'object' && section !== null ? section : {}) as Record<string, unknown>;
+    const hasKey = typeof candidate.key === 'string' && candidate.key !== '';
+
+    if (hasKey && typeof candidate.render === 'function') {
+      return true;
+    }
+
+    warnOnce(this.hot, `dropdownMenu.sections:${hasKey ? candidate.key : 'no-key'}`,
+      'A `dropdownMenu.sections` entry needs a non-empty string `key` and a `render` function. ' +
+      `It is left out of the column menu${hasKey ? ` (key: "${candidate.key}")` : ''}.`);
+
+    return false;
   }
 
   /**

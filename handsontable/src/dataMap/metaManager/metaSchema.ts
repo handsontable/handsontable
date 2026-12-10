@@ -3213,11 +3213,30 @@ export default (): Record<string, unknown> => {
      * | An array  | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Modify [individual context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-specific-options) |
      * | An object | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Apply a custom dropdown menu configuration                                                                                  |
      *
+     * The object form takes these keys:
+     *
+     * | Key           | Description                                                                                         |
+     * | ------------- | --------------------------------------------------------------------------------------------------- |
+     * | `items`       | The menu items, in the array or the object form                                                     |
+     * | `callback`    | A function called after any menu item runs                                                          |
+     * | `uiContainer` | The element the menu renders in                                                                     |
+     * | `sections`    | Groups of your own controls, drawn below the items in the same popup (see the table below)          |
+     *
+     * Each entry of `sections` takes these keys:
+     *
+     * | Key      | Description                                                                                                                                              |
+     * | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+     * | `key`    | A string that identifies the section. Required.                                                                                                          |
+     * | `title`  | The section's title (a string, or a function returning one), drawn as the `legend` that names the group.                                                 |
+     * | `hidden` | Optional. A function that gets the visual column index and returns `true` to leave the section out for that column.                                     |
+     * | `render` | A function `(element, { hot, column, close })` that draws the section's controls into `element` on each open. A function it returns runs on close. Required. |
+     *
      * This option can only be set at the [grid level](@/guides/configuration/configuration-options/configuration-options.md#set-grid-options).
      * It is not possible to show or hide the dropdown menu icon for individual columns using this option.
      *
      * Read more:
      * - [Context menu](@/guides/accessories-and-menus/context-menu/context-menu.md)
+     * - [Column menu: Add your own controls to the column menu](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu)
      * - [Plugins: `DropdownMenu`](@/api/dropdownMenu.md)
      *
      * @memberof Options#
@@ -3259,6 +3278,23 @@ export default (): Record<string, unknown> => {
      *       }
      *     }
      *   }
+     * },
+     *
+     * // enable the `DropdownMenu` plugin
+     * // and add a section of your own controls below the items
+     * dropdownMenu: {
+     *   items: ['make_read_only', '---------', 'alignment'],
+     *   sections: [{
+     *     key: 'renameColumn',
+     *     title: 'Rename column',
+     *     render(element, { hot, column, close }) {
+     *       const input = element.ownerDocument.createElement('input');
+     *
+     *       input.value = String(hot.getColHeader(column));
+     *       input.addEventListener('change', close);
+     *       element.append(input);
+     *     },
+     *   }],
      * },
      * ```
      */

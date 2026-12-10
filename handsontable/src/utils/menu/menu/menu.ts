@@ -43,6 +43,8 @@ import { isDefined } from '../../../helpers/mixed';
 import { mixin } from '../../../helpers/object';
 import localHooks from '../../../mixins/localHooks';
 import { createMenuItemRenderer } from './menuItemRenderer';
+import { getTabbableSectionElements, mountMenuSections } from './sections';
+import type { MenuSection, MountedMenuSections } from './sections';
 import { markOwnTablesAsPresentational, removeOwnHoldersTabIndex } from '../../a11yNestedGrid';
 import {
   A11Y_EXPANDED,
@@ -64,6 +66,14 @@ const SUB_MENU_HOVER_DELAY = 300;
  * leaves that tap's mouse events to the browser.
  */
 const TAP_ACTIVATED_CONTROLS = 'a[href], button, input, select, textarea, label';
+/**
+ * The shortcuts context of the sections, under the menu's own (`menu:sections`).
+ */
+const SECTIONS_SHORTCUTS_CONTEXT = 'sections';
+/**
+ * Marks the container of a menu that shows sections, for the stylesheet.
+ */
+const SECTIONS_ATTRIBUTE = 'data-ht-sections';
 
 /**
  * Type guard that checks whether the provided value has a readable `name` property.
@@ -111,6 +121,8 @@ interface MenuOptions {
   anchoredInMenu: boolean;
   minWidth: number;
   container: HTMLElement;
+  sections: (() => MenuSection[]) | null;
+  itemsAriaLabel: string | (() => string) | null;
 }
 
 /**
@@ -132,6 +144,12 @@ interface MenuOptions {
  * it after moving itself.
  * @property {number} [minWidth=MIN_WIDTH] The minimum width.
  * @property {HTMLElement} [container] The container.
+ * @property {Function} [sections=null] Returns the sections to draw beside the items for one open (`MenuSection` in
+ * `sections.ts`). Called on each open, after the items are filtered. While a section shows, the menu grid is built
+ * in an element of its own inside the container, the container is a `group` named by `ariaLabel`, and the items'
+ * `menu` is named by `itemsAriaLabel`.
+ * @property {string|Function} [itemsAriaLabel=null] The accessible name of the items while a section shows, or a
+ * function that returns it.
  */
 
 /**
@@ -311,6 +329,31 @@ export class Menu {
    */
   #delayedOpenSubMenu: (((...args: unknown[]) => unknown) & { cancel: () => void }) | null = null;
   /**
+   * The sections resolved for the current open. Empty while the menu shows its items only.
+   *
+   * @type {MenuSection[]}
+   */
+  #sections: MenuSection[] = [];
+  /**
+   * The panel of the sections drawn for the current open, and the cleanups their `render()` returned.
+   *
+   * @type {MountedMenuSections|null}
+   */
+  #mountedSections: MountedMenuSections | null = null;
+  /**
+   * Whether the keyboard is in the sections (their shortcuts context is active), not in the items.
+   *
+   * @type {boolean}
+   */
+  #keyboardInSections = false;
+  /**
+   * The item row that was highlighted when the focus went to the sections, so a Tab back to the items
+   * highlights it again. `-1` for none.
+   *
+   * @type {number}
+   */
+  #lastItemRow = -1;
+  /**
    * The follower that keeps the menu at its anchor while a document scrolls. Its listeners
    * are added in `open()` (not in the constructor) so that they
    * fire in menu OPEN order: a menu whose anchor lives inside another menu's container
@@ -355,6 +398,8 @@ export class Menu {
       anchoredInMenu: false,
       minWidth: MIN_WIDTH,
       container: this.hot.rootPortalElement,
+      sections: null,
+      itemsAriaLabel: null,
       ...options,
     };
     this.container = this.createContainer(this.options.name);
@@ -578,11 +623,14 @@ export class Menu {
 
       return isItemHidden(item, this.hot);
     });
+    // Resolving the sections runs the owner's code (which to show, their titles), like the item filter above.
+    const sections = this.options.sections?.() ?? [];
 
-    if (filteredItems.length < 1 && !noItemsDefined) {
+    // A menu that shows a section is not empty with no items: it shows the sections alone.
+    if (filteredItems.length < 1 && !noItemsDefined && sections.length === 0) {
       filteredItems.push(predefinedItems()[NO_ITEMS]);
 
-    } else if (filteredItems.length === 0) {
+    } else if (filteredItems.length === 0 && sections.length === 0) {
       return;
     }
 
@@ -595,6 +643,7 @@ export class Menu {
     }
 
     filteredItems = filterSeparators(filteredItems);
+    this.#sections = sections;
 
     let shouldAutoCloseMenu = false;
 
@@ -783,6 +832,7 @@ export class Menu {
       this.#navigator = createMenuNavigator(this.hotMenu as unknown as Record<string, Function>);
       this.#shortcutsCtrl = createKeyboardShortcutsCtrl(this);
       this.#shortcutsCtrl.listen();
+      this.#mountSections();
     } catch (error) {
       this.#rollbackFailedOpen();
 
@@ -837,6 +887,7 @@ export class Menu {
     this.#resetToClosed();
 
     try {
+      this.#unmountSections();
       menuGrid?.destroy();
       this.runLocalHooks('afterClose');
     } catch {
@@ -869,6 +920,7 @@ export class Menu {
         // Safe because `isOpened()` passed: `opened` is set only after the navigator exists.
         this.#navigator!.clear();
         this.closeAllSubMenus();
+        this.#unmountSections();
         this.hotMenu!.destroy();
       } finally {
         // The menu's own state returns to `closed` whatever happened above, so it can never be
@@ -903,6 +955,11 @@ export class Menu {
     this.#lastPosition = null;
     this.#cappedHolderHeight = null;
     this.#scrollFollowBaseline = null;
+    this.#sections = [];
+    this.#mountedSections = null;
+    this.#keyboardInSections = false;
+    this.#lastItemRow = -1;
+    this.container.removeAttribute(SECTIONS_ATTRIBUTE);
     this.#follower.stop();
     OPEN_MENUS_ANCHORED_IN_MENUS.get(this.hot)?.delete(this);
 
@@ -1136,13 +1193,23 @@ export class Menu {
    * Focus the menu so all keyboard shortcuts become active.
    */
   focus() {
-    if (this.isOpened()) {
-      this.hotMenu!.rootElement.focus({
-        preventScroll: true,
-      });
-      this.getKeyboardShortcutsCtrl()!.listen();
-      this.hotMenu!.listen();
+    if (!this.isOpened()) {
+      return;
     }
+
+    // A menu that shows its sections alone (no items) gives the focus to the first control of the sections.
+    const itemsElement = this.#getItemsElement();
+
+    if (itemsElement.hidden && this.enterSections(false)) {
+      return;
+    }
+
+    this.#keyboardInSections = false;
+    itemsElement.focus({
+      preventScroll: true,
+    });
+    this.getKeyboardShortcutsCtrl()!.listen();
+    this.hotMenu!.listen();
   }
 
   /**
@@ -1390,6 +1457,7 @@ export class Menu {
       holderStyle.overflowX = 'visible';
       holderStyle.overflowY = 'visible';
       holderStyle.overscrollBehavior = '';
+      this.#releaseContainerCap();
     }
 
     hiderStyle.height = holderStyle.height;
@@ -1478,6 +1546,10 @@ export class Menu {
       return null;
     }
 
+    if (this.#mountedSections) {
+      return this.#capContainerToViewport();
+    }
+
     const { holder } = this.hotMenu!.view._wt.wtTable;
     const holderStyle = holder.style;
     const viewportHeight = this.container.ownerDocument.documentElement.clientHeight;
@@ -1507,6 +1579,54 @@ export class Menu {
     holderStyle.width = `${parseInt(holderStyle.width, 10) + (holder.offsetWidth - holder.clientWidth)}px`;
 
     return maxHolderHeight;
+  }
+
+  /**
+   * Caps a menu that shows sections as a whole: the items and the sections scroll together in the container, so
+   * neither is cut off and neither runs past the viewport. Capping the grid's holder alone, as a menu without
+   * sections is capped, would count the sections as the menu's frame and leave them unscrollable.
+   *
+   * @returns {number|null} The height given to the container, or `null` when the menu fits and is not capped.
+   */
+  #capContainerToViewport(): number | null {
+    const viewportHeight = this.container.ownerDocument.documentElement.clientHeight;
+    const menuHeight = this.container.offsetHeight;
+
+    if (viewportHeight <= 0 || menuHeight <= viewportHeight) {
+      return null;
+    }
+
+    const containerStyle = this.container.style;
+    const computed = this.container.ownerDocument.defaultView!.getComputedStyle(this.container);
+    // `max-height` sizes the content box of a `content-box` container, so its padding and border are taken from
+    // the viewport first, or they hang past the viewport's bottom edge. They are theme tokens, so they are read.
+    const chromeHeight = computed.boxSizing === 'border-box' ? 0 : [
+      computed.paddingTop, computed.paddingBottom, computed.borderTopWidth, computed.borderBottomWidth,
+    ].reduce((sum, value) => sum + (Number.parseFloat(value) || 0), 0);
+    const maxHeight = viewportHeight - chromeHeight;
+
+    if (maxHeight <= 0) {
+      return null;
+    }
+
+    containerStyle.maxHeight = `${maxHeight}px`;
+    containerStyle.overflowY = 'auto';
+    containerStyle.overflowX = 'hidden';
+    containerStyle.overscrollBehavior = 'contain';
+
+    return maxHeight;
+  }
+
+  /**
+   * Drops the cap `#capContainerToViewport()` set, so a menu that fits again carries no cap style.
+   */
+  #releaseContainerCap() {
+    const containerStyle = this.container.style;
+
+    containerStyle.maxHeight = '';
+    containerStyle.overflowY = '';
+    containerStyle.overflowX = '';
+    containerStyle.overscrollBehavior = '';
   }
 
   /**
@@ -1553,10 +1673,23 @@ export class Menu {
     this.updateMenuDimensions();
 
     // Replace the default accessibility tags with the context menu's
-    if (this.hot.getSettings().ariaTags) {
-      const ariaLabel = this.#resolveAriaLabel();
+    const itemsElement = this.#getItemsElement();
 
-      setAttribute(this.hotMenu!.rootElement, [
+    // A menu that shows its sections alone has no items: the items' box stays out of the page and the tree.
+    if (this.#sections.length > 0 && this.hotMenu!.countRows() === 0) {
+      itemsElement.hidden = true;
+
+      return;
+    }
+
+    if (this.hot.getSettings().ariaTags) {
+      // While a section shows, the container is the group named by `ariaLabel` (`#mountSections()`), and the
+      // `menu` role moves to the box of the items, with a name of its own, so the sections sit beside it.
+      const ariaLabel = this.#sections.length > 0
+        ? this.#resolveLabel(this.options.itemsAriaLabel)
+        : this.#resolveAriaLabel();
+
+      setAttribute(itemsElement, [
         A11Y_MENU(),
         A11Y_TABINDEX(-1),
         // Written only when the menu was given a name: a caller may label the container itself.
@@ -1573,10 +1706,239 @@ export class Menu {
    * @returns {string|null} The name, or `null` when the menu has none.
    */
   #resolveAriaLabel(): string | null {
-    const { ariaLabel } = this.options;
-    const resolved: unknown = typeof ariaLabel === 'function' ? ariaLabel() : ariaLabel;
+    return this.#resolveLabel(this.options.ariaLabel);
+  }
+
+  /**
+   * Resolves a name given as a string or as a function that returns one.
+   *
+   * @param {string|Function|null} label The name, or a function that returns it.
+   * @returns {string|null} The name, or `null` for none.
+   */
+  #resolveLabel(label: string | (() => string) | null): string | null {
+    const resolved: unknown = typeof label === 'function' ? label() : label;
 
     return typeof resolved === 'string' && resolved !== '' ? resolved : null;
+  }
+
+  /**
+   * Returns the element that holds the menu's items: the grid's root, as it always was, or, while a section shows,
+   * the master table's box inside it, so the sections drawn next to that box sit beside the `menu` role and not
+   * inside it. The overlay clones of a menu grid hold no cells.
+   *
+   * @returns {HTMLElement}
+   */
+  #getItemsElement(): HTMLElement {
+    const root = this.hotMenu!.rootElement;
+
+    if (this.#sections.length === 0) {
+      return root;
+    }
+
+    return root.querySelector<HTMLElement>(':scope > .ht_master') ?? root;
+  }
+
+  /**
+   * Draws the sections resolved for this open after the menu grid, names the container as a group, and wires the
+   * keyboard, the focus and the pointer of the sections. Runs inside `#open()`'s guard, so a `render()` that throws
+   * rolls the open back.
+   */
+  #mountSections() {
+    if (this.#sections.length === 0) {
+      return;
+    }
+
+    const doc = this.container.ownerDocument;
+    const mounted: MountedMenuSections = { element: doc.createElement('div'), cleanups: [] };
+
+    this.#mountedSections = mounted;
+    // The state the stylesheet reads: the menu's box moves from the grid to the container, around the sections too.
+    this.container.setAttribute(SECTIONS_ATTRIBUTE, '');
+
+    if (this.hot.getSettings().ariaTags) {
+      const ariaLabel = this.#resolveAriaLabel();
+
+      this.container.setAttribute('role', 'group');
+
+      if (ariaLabel) {
+        this.container.setAttribute('aria-label', ariaLabel);
+      } else {
+        this.container.removeAttribute('aria-label');
+      }
+    }
+
+    mounted.cleanups.push(
+      this.eventManager.addEventListener(mounted.element, 'focusin', () => this.#onSectionsFocusIn()),
+      this.eventManager.addEventListener(mounted.element, 'mouseenter', () => this.#onSectionsPointerEnter()),
+    );
+
+    this.#shortcutsCtrl!.getContext(SECTIONS_SHORTCUTS_CONTEXT).addShortcuts([{
+      keys: [['Escape']],
+      callback: () => this.close(),
+    }, {
+      keys: [['Tab'], ['Shift', 'Tab']],
+      // The menu moves the focus itself, never the browser: Safari's default Tab skips buttons and links, so a
+      // browser Tab from a field before a button left the menu for the page behind it.
+      callback: (event: KeyboardEvent, keys?: string[]) => this.#onSectionsTab(!!keys?.includes('shift')),
+    }], { group: SECTIONS_SHORTCUTS_CONTEXT });
+
+    mountMenuSections(this.container, this.#sections, mounted);
+
+    // The sections take the width of the items, so a control never makes the menu wider than its items do.
+    const gridWidth = Number.parseInt(this.hotMenu!.view._wt.wtTable.hider.style.width, 10);
+    const minWidth = Number(this.options.minWidth) || MIN_WIDTH;
+
+    mounted.element.style.width = `${Number.isFinite(gridWidth) && gridWidth > 0 ? gridWidth : minWidth}px`;
+
+    // Measured again with the sections in place: the cap of a touch device counts them.
+    this.updateMenuDimensions();
+  }
+
+  /**
+   * Runs the cleanups the sections' `render()` returned. Every one runs, and the first error is rethrown after
+   * the last, so one failing cleanup does not leave the others' listeners behind.
+   */
+  #unmountSections() {
+    const mounted = this.#mountedSections;
+
+    this.#mountedSections = null;
+    this.#keyboardInSections = false;
+
+    if (!mounted) {
+      return;
+    }
+
+    let firstError: unknown = null;
+
+    mounted.cleanups.forEach((cleanup) => {
+      try {
+        cleanup();
+      } catch (error) {
+        firstError ??= error;
+      }
+    });
+
+    if (firstError !== null) {
+      throw firstError;
+    }
+  }
+
+  /**
+   * Moves the keyboard from the items to the sections: the first control of the sections, or the last one for a
+   * Shift+Tab. The highlighted item is remembered, so a Tab back to the items highlights it again.
+   *
+   * @param {boolean} backward `true` for Shift+Tab.
+   * @returns {boolean} `true` when the focus moved, `false` when no section shows or none has a control to focus.
+   */
+  enterSections(backward: boolean): boolean {
+    if (!this.#mountedSections) {
+      return false;
+    }
+
+    const controls = getTabbableSectionElements(this.#mountedSections.element);
+
+    if (controls.length === 0) {
+      return false;
+    }
+
+    this.#rememberHighlightedItem();
+    this.#keyboardInSections = true;
+    this.#shortcutsCtrl!.listen(SECTIONS_SHORTCUTS_CONTEXT);
+    this.hotMenu!.listen();
+    controls[backward ? controls.length - 1 : 0].focus({ preventScroll: true });
+
+    return true;
+  }
+
+  /**
+   * Remembers the highlighted item and takes the highlight off, as the keyboard leaves the items.
+   */
+  #rememberHighlightedItem() {
+    const active = this.hotMenu!.getSelectedActive();
+
+    if (active) {
+      this.#lastItemRow = active[0];
+    }
+
+    this.#navigator!.clear();
+  }
+
+  /**
+   * Answers Tab and Shift+Tab inside the sections, in every engine the same way: the focus moves to the next or
+   * the previous control of the sections, in document order. A Tab past the last control, or a Shift+Tab before
+   * the first one, goes back to the items, or around the sections when the menu shows no items.
+   *
+   * @param {boolean} backward `true` for Shift+Tab.
+   */
+  #onSectionsTab(backward: boolean) {
+    const controls = getTabbableSectionElements(this.#mountedSections!.element);
+    const focused = this.container.ownerDocument.activeElement;
+    const index = controls.findIndex(control => control === focused);
+    let next: number;
+
+    if (index === -1) {
+      next = backward ? controls.length - 1 : 0;
+    } else {
+      next = backward ? index - 1 : index + 1;
+    }
+
+    if (next >= 0 && next < controls.length) {
+      controls[next].focus({ preventScroll: true });
+
+      return;
+    }
+
+    if (this.#getItemsElement().hidden) {
+      controls[backward ? controls.length - 1 : 0]?.focus({ preventScroll: true });
+
+      return;
+    }
+
+    const row = this.#lastItemRow;
+
+    this.focus();
+
+    if (row >= 0) {
+      this.#navigator!.setCurrentPage(row);
+    } else {
+      this.#navigator!.toFirstItem();
+    }
+  }
+
+  /**
+   * A control of the sections took the focus (a press, or a script): the keyboard follows it there, so the
+   * items' keys stop answering and Escape and Tab are the sections'.
+   */
+  #onSectionsFocusIn() {
+    if (this.#keyboardInSections || !this.isOpened()) {
+      return;
+    }
+
+    this.#rememberHighlightedItem();
+    this.#keyboardInSections = true;
+    this.#shortcutsCtrl!.listen(SECTIONS_SHORTCUTS_CONTEXT);
+    this.hotMenu!.listen();
+  }
+
+  /**
+   * The pointer moved from the items onto the sections. An open sub-menu closes after the hover delay, as it
+   * does when the pointer rests on an item with no sub-menu, and a pending open is dropped.
+   */
+  #onSectionsPointerEnter() {
+    if (this.#suppressHoverSubMenuToggle) {
+      return;
+    }
+
+    this.#clearHoverSubMenuTimers();
+
+    if (this.isAllSubMenusClosed()) {
+      return;
+    }
+
+    this.#subMenuSwitchTimer = this.hot._registerTimeout(() => {
+      this.#subMenuSwitchTimer = null;
+      this.closeAllSubMenus();
+    }, SUB_MENU_HOVER_DELAY) as ReturnType<typeof setTimeout>;
   }
 
   /**

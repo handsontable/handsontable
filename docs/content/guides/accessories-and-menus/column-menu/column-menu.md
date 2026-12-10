@@ -150,6 +150,66 @@ The menu builds its item list every time it opens, so entries follow the current
 
 :::
 
+## Add your own controls to the column menu
+
+A menu item runs one command. To put a form in the column menu -- a field, a select, a button -- add a section with the `sections` option of [`dropdownMenu`](@/api/options.md#dropdownmenu). The menu draws each section below its items, in the same popup, as a named group: a `fieldset` whose `legend` is the section's title. Screen readers announce the items as the "Column actions" menu and each section as a group with its title.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `key` | `string` | Identifies the section. Written to the section's element as `data-key`. Required. |
+| `title` | `string` or a function returning a string | The section's title, shown as its `legend` and announced as the group's name. A function is called each time the menu opens, so the title can follow the language. |
+| `hidden` | `(column) => boolean` | Optional. Return `true` to leave the section out for that column. Gets the visual index of the column the menu opened for. |
+| `render` | `(element, context) => void` or a function returning a cleanup function | Draws the section's controls into `element`. Called each time the menu opens. A function it returns runs when the menu closes. Required. |
+
+The `context` argument of `render` holds `hot` (the Handsontable instance), `column` (the visual index of the column the menu opened for), and `close()`, which closes the menu and returns the focus to the grid. Build the controls with `element.ownerDocument`, so they belong to the document the menu renders in, also when you set the menu's `uiContainer` to an element of another document.
+
+The example below adds a **Rename column** section. Open the column menu, change the header, and click **Apply**.
+
+::: only-for javascript
+
+::: example #example3 --js 1 --ts 2
+
+@[code](@/content/guides/accessories-and-menus/column-menu/javascript/example3.js)
+@[code](@/content/guides/accessories-and-menus/column-menu/javascript/example3.ts)
+
+:::
+
+:::
+
+::: only-for react
+
+::: example #example3 :react --js 1 --ts 2
+
+@[code](@/content/guides/accessories-and-menus/column-menu/react/example3.jsx)
+@[code](@/content/guides/accessories-and-menus/column-menu/react/example3.tsx)
+
+:::
+
+:::
+
+::: only-for angular
+
+::: example #example3 :angular --ts 1 --html 2
+
+@[code](@/content/guides/accessories-and-menus/column-menu/angular/example3.ts)
+@[code](@/content/guides/accessories-and-menus/column-menu/angular/example3.html)
+
+:::
+
+:::
+
+::: only-for vue
+
+::: example #example3 :vue3
+
+@[code](@/content/guides/accessories-and-menus/column-menu/vue/example3.vue)
+
+:::
+
+:::
+
+A key or a click inside a section never runs a menu item. With `items` set to an empty array, the menu shows the sections alone, and opening it moves the focus to the first control of the first section.
+
 ## Filter menu items
 
 When the [`Filters`](@/api/filters.md) plugin is enabled, it adds the following items to the
@@ -179,6 +239,12 @@ Use keyboard shortcuts to navigate the column menu after you open it:
 - Press **Page Up** and **Page Down** to move by one visible menu page.
 - Press **Enter** or **Space** to run the selected menu item or open its submenu.
 - Press **Escape** to close the column menu or active submenu.
+
+When the column menu has [sections](#add-your-own-controls-to-the-column-menu):
+
+- Press **Tab** to move from the menu items to the first control of the sections, and on through the controls. **Tab** on the last control returns to the menu item you left.
+- Press **Shift**+**Tab** to move the same way backward.
+- Press **Escape** in a section to close the column menu.
 
 Filter controls inside the column menu use additional navigation rules. For filter-menu keyboard and pointer behavior, see [Navigate the filter menu](@/guides/columns/column-filter/column-filter.md#navigate-the-filter-menu).
 

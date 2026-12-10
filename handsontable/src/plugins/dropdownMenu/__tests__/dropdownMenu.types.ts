@@ -1,4 +1,9 @@
 import Handsontable from 'handsontable';
+import type {
+  DropdownMenuSection,
+  DropdownMenuSectionContext,
+  DropdownMenuSettings,
+} from 'handsontable/plugins/dropdownMenu';
 
 const hot = new Handsontable(document.createElement('div'), {
   dropdownMenu: true,
@@ -89,6 +94,44 @@ new Handsontable(document.createElement('div'), {
       }
     }
   }
+});
+
+const noteSection: DropdownMenuSection = {
+  key: 'note',
+  title: 'Column note',
+  hidden(column) {
+    return column === 0;
+  },
+  render(element, { hot: instance, column, close }) {
+    const input = element.ownerDocument.createElement('input');
+
+    input.value = String(instance.getColHeader(column));
+    element.append(input);
+    close();
+  },
+};
+const cleanupSection: DropdownMenuSection = {
+  key: 'withCleanup',
+  title: () => 'Translated title',
+  render(element) {
+    const onClick = () => {};
+
+    element.addEventListener('click', onClick);
+
+    return () => element.removeEventListener('click', onClick);
+  },
+};
+const sectionContext: DropdownMenuSectionContext = { hot, column: 1, close() {} };
+const sectionsSettings: DropdownMenuSettings = { items: [], sections: [noteSection, cleanupSection] };
+
+cleanupSection.render(document.createElement('fieldset'), sectionContext);
+
+new Handsontable(document.createElement('div'), {
+  dropdownMenu: sectionsSettings,
+});
+
+new Handsontable(document.createElement('div'), {
+  dropdownMenu: { sections: null },
 });
 
 const dropdownMenu = hot.getPlugin('dropdownMenu');

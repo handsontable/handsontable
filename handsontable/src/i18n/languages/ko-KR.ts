@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: '사용 가능한 옵션이 없습니다',
   [C.CONTEXTMENU_LABEL]: '컨텍스트 메뉴',
   [C.DROPDOWNMENU_LABEL]: '열 메뉴',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: '열 작업',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: '위쪽에 행 삽입',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: '아래쪽에 행 삽입',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: '왼쪽에 열 삽입',

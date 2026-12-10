@@ -13,6 +13,7 @@ const CM_ALIAS = CONTEXT_MENU_ITEMS_NAMESPACE;
 
 export const CONTEXTMENU_LABEL = 'ContextMenu:label';
 export const DROPDOWNMENU_LABEL = 'DropdownMenu:label';
+export const DROPDOWNMENU_ITEMS_LABEL = 'DropdownMenu:itemsLabel';
 
 export const CONTEXTMENU_ITEMS_NO_ITEMS = `${CM_ALIAS}.noItems`;
 export const CONTEXTMENU_ITEMS_ROW_ABOVE = `${CM_ALIAS}.insertRowAbove`;

@@ -117,3 +117,7 @@ the `dropdownMenu` object, and reports any other key as `unknownOption`. The plu
 `uiContainer` reads in `enablePlugin()` with it. `ItemsFactory` reads `items` untyped. A key the plugin starts to read
 must be added there in the same change, with a type that accepts every value the plugin tolerates, or a valid
 configuration is flagged.
+
+## `sections` is resolved per open and validated per section
+
+`dropdownMenu.sections` (DEV-4275) reaches `Menu` through its `sections` option, resolved by `#resolveSections()` on every open: the column is `getSelectedRangeLast()?.highlight.col ?? -1`, a section whose `hidden(column)` answers `true` is left out, a function `title` is called then, and `render(element)` is wrapped to pass `{ hot, column, close }`. A section without a string `key` or a `render` function is skipped with one `warnOnce()` per key. `DropdownMenuSettings` lists `sections`, so `validateSettings()` accepts it; the public `dropdownMenu` option type stays `boolean | object | string[]` (the settings schema generator requires a bare `object` for a closed option), so examples and users type a section with the exported `DropdownMenuSection`. The item rules, the roles, the keyboard and the cap are the menu library's: `../../utils/menu/AGENTS.md`, "Sections".

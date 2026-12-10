@@ -1,0 +1,196 @@
+import { test, expect, THEMES_TAG, CROSS_BROWSER_TAG } from '../fixtures/test';
+import { DropdownMenuSectionsPage } from '../fixtures/pages/DropdownMenuSectionsPage';
+
+/**
+ * Column menu sections (`dropdownMenu.sections`). A section is a `fieldset` named by its `legend`, drawn beside
+ * the menu's items in the same popup and never inside `role="menu"`. Its controls are native Tab stops: Tab
+ * from the items enters the sections, Tab past the last control returns to the item the keyboard left, Escape
+ * closes the menu, and a key or a press in a section runs no menu command.
+ */
+test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
+  let grid: DropdownMenuSectionsPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    grid = new DropdownMenuSectionsPage(page, theme, bundle);
+  });
+
+  test('exposes the items as a named menu and the section as a named group in one named popup', async({ page }) => {
+    await grid.goto();
+    await grid.openWithKeyboard(1);
+
+    const popup = page.getByRole('group', { name: 'Column menu', exact: true });
+
+    await expect(popup).toBeVisible();
+    await expect(popup.getByRole('menu', { name: 'Column actions', exact: true })).toBeVisible();
+    await expect(grid.item('Insert column right')).toBeVisible();
+    await expect(popup.getByRole('group', { name: 'Column note', exact: true })).toBeVisible();
+    await expect(grid.noteField).toBeVisible();
+    await expect(grid.saveButton).toBeVisible();
+    // The section's controls are not inside the menu.
+    await expect(grid.items.getByRole('textbox')).toHaveCount(0);
+    await expect(grid.items.getByRole('button')).toHaveCount(0);
+  });
+
+  test('Tab walks from the highlighted item into the section and back to the same item', async({ page }) => {
+    await grid.goto();
+    await grid.openWithKeyboard(1);
+    await page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => grid.highlightedItem()).toBe('Insert column right');
+
+    await page.keyboard.press('Tab');
+
+    await expect(grid.noteField).toBeFocused();
+    await expect.poll(() => grid.highlightedItem()).toBeNull();
+
+    await page.keyboard.type('abc');
+
+    await expect(grid.noteField).toHaveValue('abc');
+    await expect(grid.cell(0, 1)).toHaveText('B1');
+
+    await page.keyboard.press('Tab');
+
+    await expect(grid.saveButton).toBeFocused();
+
+    await page.keyboard.press('Tab');
+
+    await expect.poll(() => grid.menu.hasFocus()).toBe(true);
+    await expect.poll(() => grid.highlightedItem()).toBe('Insert column right');
+
+    await page.keyboard.press('Shift+Tab');
+
+    await expect(grid.saveButton).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+
+    await expect(grid.noteField).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+
+    await expect.poll(() => grid.menu.hasFocus()).toBe(true);
+    await expect.poll(() => grid.highlightedItem()).toBe('Insert column right');
+    expect(await grid.countCols()).toBe(5);
+  });
+
+  test('Escape in the section closes the menu and returns the focus to the column', async({ page }) => {
+    await grid.goto();
+    await grid.openWithKeyboard(1);
+    await page.keyboard.press('Tab');
+
+    await expect(grid.noteField).toBeFocused();
+
+    await page.keyboard.press('Escape');
+
+    await expect(grid.popup).toBeHidden();
+    await expect(grid.cell(0, 1)).toBeFocused();
+    expect(await grid.isListening()).toBe(true);
+    expect(await grid.sectionLog()).toEqual(['cleanup 1']);
+  });
+
+  test('Enter on the section button runs the section action, not the highlighted item', async({ page }) => {
+    await grid.goto();
+    await grid.openWithKeyboard(2);
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('note');
+    await page.keyboard.press('Enter');
+
+    // Enter in the field runs nothing: the menu stays open and no column is inserted.
+    await expect(grid.noteField).toBeFocused();
+    expect(await grid.countCols()).toBe(5);
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+
+    await expect(grid.popup).toBeHidden();
+    expect(await grid.sectionLog()).toEqual(['save 2 note', 'cleanup 2']);
+    expect(await grid.countCols()).toBe(5);
+  });
+
+  test('pointer presses in the section run no menu command', async({ page }) => {
+    await grid.goto();
+    await grid.openWithKeyboard(1);
+    await page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => grid.highlightedItem()).toBe('Insert column right');
+
+    await grid.noteField.click();
+    await page.keyboard.type('xy');
+
+    await expect(grid.noteField).toHaveValue('xy');
+    await expect(grid.popup).toBeVisible();
+    expect(await grid.countCols()).toBe(5);
+
+    await grid.saveButton.click();
+
+    await expect(grid.popup).toBeHidden();
+    expect(await grid.sectionLog()).toEqual(['save 1 xy', 'cleanup 1']);
+    expect(await grid.countCols()).toBe(5);
+  });
+
+  test('a menu opened with the header button takes presses in its section', async() => {
+    await grid.goto();
+    await grid.openWithPointer(3);
+    await grid.noteField.fill('from pointer');
+    await grid.saveButton.click();
+
+    await expect(grid.popup).toBeHidden();
+    expect(await grid.sectionLog()).toEqual(['save 3 from pointer', 'cleanup 3']);
+  });
+
+  test('moving the pointer from a submenu parent onto the section closes the submenu', async({ page }) => {
+    await grid.goto();
+    await grid.openWithKeyboard(1);
+    await grid.item('Alignment').hover();
+
+    const submenu = page.locator('.htDropdownMenu[class*="htDropdownMenuSub_"]').filter({ visible: true });
+
+    await expect(submenu).toBeVisible();
+
+    await grid.saveButton.hover();
+
+    await expect(submenu).toBeHidden();
+    await expect(grid.popup).toBeVisible();
+  });
+
+  test('leaves the section out for a column its hidden() names and keeps the plain menu', async({ page }) => {
+    await grid.goto();
+    await grid.openWithKeyboard(4);
+
+    await expect(page.getByRole('menu', { name: 'Column menu', exact: true })).toBeVisible();
+    await expect(grid.section).toHaveCount(0);
+  });
+
+  test('shows the section alone, with focus on its first control, when the menu lists no item', async({ page }) => {
+    await grid.goto({ noItems: true });
+    await grid.openWithKeyboard(1);
+
+    await expect(grid.noteField).toBeFocused();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    await page.keyboard.press('Tab');
+
+    await expect(grid.saveButton).toBeFocused();
+
+    await page.keyboard.press('Tab');
+
+    await expect(grid.noteField).toBeFocused();
+
+    await page.keyboard.press('Escape');
+
+    await expect(grid.popup).toBeHidden();
+    await expect(grid.cell(0, 1)).toBeFocused();
+  });
+
+  test('keeps the native group and its legend with ariaTags off', async({ page }) => {
+    await grid.goto({ ariaTags: false });
+    await grid.openWithKeyboard(1);
+
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(grid.section).toBeVisible();
+    await expect(grid.noteField).toBeVisible();
+
+    await page.keyboard.press('Tab');
+
+    await expect(grid.noteField).toBeFocused();
+  });
+});

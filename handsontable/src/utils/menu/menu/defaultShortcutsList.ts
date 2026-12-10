@@ -20,6 +20,11 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
   }, {
     keys: [['Tab'], ['Shift', 'Tab']],
     callback: (event: KeyboardEvent, keys?: string[]) => {
+      // A menu with sections keeps the Tab inside its popup: from the items to the sections and back.
+      if (menu.enterSections(!!keys?.includes('shift'))) {
+        return;
+      }
+
       const settings = hot.getSettings();
       const tabMoves = typeof settings.tabMoves === 'function'
         ? settings.tabMoves(event as KeyboardEvent)

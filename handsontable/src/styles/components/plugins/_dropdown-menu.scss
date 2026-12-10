@@ -134,6 +134,62 @@
         z-index: 1060;
       }
 
+      // A menu that shows sections (`Menu`'s `sections` option, the column menu's `dropdownMenu.sections`)
+      // draws its box on the container, around the items and the sections together, in place of the box
+      // above, which holds the items only.
+      &[data-ht-sections] {
+        @include mixins.menu-box-shadow;
+
+        border: var(--ht-menu-border-width, 1px) solid
+          var(--ht-menu-border-color, #e5e5e9);
+        border-radius: var(--ht-menu-border-radius);
+        overflow: hidden;
+        padding: var(--ht-menu-vertical-padding, 8px)
+          var(--ht-menu-horizontal-padding, 0);
+        background-color: var(--ht-background-color, #ffffff);
+        white-space: normal;
+
+        // The box of the items takes the focus the grid's root took without sections, so it draws no outline
+        // either: the highlighted item marks the focus.
+        & > .ht_master {
+          box-shadow: none;
+          border: 0;
+          border-radius: 0;
+          padding: 0;
+          outline: 0;
+        }
+
+        .ht-menu-sections {
+          box-sizing: border-box;
+        }
+
+        // The sections start under a separator, as the item rows of a menu do.
+        & > .ht_master:not([hidden]) ~ .ht-menu-sections {
+          border-top: 1px solid var(--ht-border-color);
+        }
+
+        // Each section has the metrics of a menu item row: its padding and the inset of the item's text.
+        .ht-menu-section {
+          box-sizing: border-box;
+          min-inline-size: 0;
+          margin: 0;
+          border: 0;
+          // A `legend` is drawn on the top edge of its `fieldset`, before the padding, so the room above the
+          // title is the title's own padding and the `fieldset` has none at the top.
+          padding-block: 0 var(--ht-menu-item-vertical-padding, 4px);
+          padding-inline: var(--ht-menu-item-horizontal-padding, 8px);
+        }
+
+        .ht-menu-section__title {
+          padding: calc(var(--ht-gap-size, 2px) * 3) 0 0;
+          margin-bottom: calc(var(--ht-gap-size, 2px) * 2);
+          font-size: var(--ht-font-size-small);
+          line-height: var(--ht-line-height-small);
+          font-weight: var(--ht-font-weight);
+          color: var(--ht-foreground-color);
+        }
+      }
+
       .ht_clone_top,
       .ht_clone_bottom,
       .ht_clone_inline_start,

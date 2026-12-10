@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: '没有可用选项',
   [C.CONTEXTMENU_LABEL]: '上下文菜单',
   [C.DROPDOWNMENU_LABEL]: '列菜单',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: '列操作',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: '上方插入行',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: '下方插入行',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: '左方插入列',
