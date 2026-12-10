@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the Theme API changing the casing of plain theme values, which broke uppercase hex colors and camelCase CSS variables referenced with `var()`.",
+  "type": "fixed",
+  "issueOrPR": 14620,
+  "breaking": false,
+  "framework": "none"
+}
