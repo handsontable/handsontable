@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T09:16:35.742Z",
+  "generatedAt": "2026-12-10T09:23:56.790Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2488
+    "entries": 2487
   },
   "rows": [
     {
@@ -4844,7 +4844,7 @@
       "title": "cross-realm width-only grid: the engine must agree with itself about the owner › keeps the top clone aligned while an arrow key scrolls the holder",
       "count7": 0,
       "count30": 0,
-      "countAll": 14,
+      "countAll": 13,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -4852,7 +4852,6 @@
       "openBranches30": 0,
       "legs": [
         "e2e-classic",
-        "e2e-classic-min",
         "e2e-horizon",
         "e2e-horizon-min",
         "e2e-main-min"
