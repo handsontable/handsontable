@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T07:25:57.732Z",
+  "generatedAt": "2026-12-10T09:00:00.791Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 503,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2484
+    "entries": 2486
   },
   "rows": [
     {
@@ -53,14 +53,14 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 10,
-      "count30": 10,
-      "countAll": 10,
-      "runs30": 7,
-      "flakyRuns30": 7,
-      "branches30": 5,
+      "count7": 11,
+      "count30": 11,
+      "countAll": 11,
+      "runs30": 8,
+      "flakyRuns30": 8,
+      "branches30": 6,
       "nightlyRuns30": 0,
-      "openBranches30": 5,
+      "openBranches30": 6,
       "legs": [
         "e2e-classic",
         "e2e-main"
@@ -71,10 +71,10 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-10T04:17:07Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48466526819",
-        "branch": "develop",
-        "leg": "e2e-classic",
+        "seenAt": "2026-12-10T08:59:15Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48502904301",
+        "branch": "feature/DEV-4375_Theme-API-keep-color-values",
+        "leg": "e2e-main",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
@@ -287,14 +287,14 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 24,
-      "count30": 52,
-      "countAll": 52,
-      "runs30": 44,
-      "flakyRuns30": 44,
-      "branches30": 31,
+      "count7": 25,
+      "count30": 53,
+      "countAll": 53,
+      "runs30": 45,
+      "flakyRuns30": 45,
+      "branches30": 32,
       "nightlyRuns30": 0,
-      "openBranches30": 31,
+      "openBranches30": 32,
       "legs": [
         "e2e-webkit"
       ],
@@ -304,9 +304,9 @@
       "isolation": [],
       "quarantine": "DEV-4110 until 2026-12-18 — read before the scroll settles",
       "lastSeen": {
-        "seenAt": "2026-12-09T17:14:55Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48347880781",
-        "branch": "feature/DEV-4366_Bar-Icon-Buttons-On-Shared-Button",
+        "seenAt": "2026-12-10T08:59:15Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48502904301",
+        "branch": "feature/DEV-4375_Theme-API-keep-color-values",
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
