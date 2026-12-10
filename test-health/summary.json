@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-10T12:19:25.925Z",
+  "generatedAt": "2026-12-10T12:32:51.450Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 505,
     "needsTicket": 8,
     "quarantined": 1,
-    "entries": 2489
+    "entries": 2488
   },
   "rows": [
     {
@@ -18373,7 +18373,7 @@
       "title": "walkontable exact row heights › in the `exact` mode › keeps the scroll range stable and the row-height cache settled",
       "count7": 0,
       "count30": 0,
-      "countAll": 2,
+      "countAll": 1,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
