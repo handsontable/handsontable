@@ -262,6 +262,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Liczba dostępnych opcji: [count]. Pierwsza: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Nieprawidłowa wartość. Popraw ją lub naciśnij Escape, aby anulować.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Odrzucono niepełną datę. Nic nie zostało zmienione.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Błąd',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Wybierz opcje dla [column], wiersz [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Wybierz opcje dla [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Szukaj opcji dla [column], wiersz [row]',

@@ -265,6 +265,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] opções disponíveis. Primeira: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Valor inválido. Corrija-o ou pressione Escape para cancelar.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Data incompleta descartada. Nada foi alterado.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Erro',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Selecionar opções de [column], linha [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Selecionar opções de [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Localizar opções de [column], linha [row]',

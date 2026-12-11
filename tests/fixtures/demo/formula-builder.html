@@ -49,6 +49,7 @@
       hyperlink: 'hyperlink',
       'theme-engine': 'theme-engine',
       'design-colors': 'design-colors',
+      'validation-messages': 'validation-messages',
     })[htParams.get('variant') ?? 'default'];
     if (!window.htVariant) {
       throw new Error('Unknown ?variant= value: ' + JSON.stringify(htParams.get('variant')));
@@ -209,6 +210,28 @@
             ['', '', ''],
             ['=UNKNOWN()', '', ''],
           ],
+        },
+      },
+      /**
+       * The validator error popup beside the Formula Builder error popup: `validationMessages` is on, A1
+       * holds -1, which its validator refuses, and C4 holds a formula with an unknown function name.
+       */
+      'validation-messages': {
+        settings: {
+          validationMessages: true,
+          data: [
+            [-1, 2, '=A1+B1'],
+            [3, 4, '=A2+B2'],
+            [5, 6, '=SUM(C1:C2)'],
+            ['', '', '=FOO(1)'],
+            ['', '', ''],
+          ],
+          cell: [{
+            row: 0,
+            col: 0,
+            validator: (value, callback) => callback(value >= 0),
+            validationMessage: { title: 'Value', description: 'Use a number of 0 or more' },
+          }],
         },
       },
     };

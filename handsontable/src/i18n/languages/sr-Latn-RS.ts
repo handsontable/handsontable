@@ -257,6 +257,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Broj dostupnih izbora: [count]. Prvi: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Nevažeća vrednost. Ispravite je ili pritisnite Escape da otkažete.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepotpun datum je odbačen. Ništa nije promenjeno.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Greška',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Izaberi opcije za [column], red [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Izaberi opcije za [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraga opcija za [column], red [row]',

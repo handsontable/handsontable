@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "id": "validation-message",
+  "group": "editors",
+  "surface": "The validation message popup reached with the keyboard only: the selection moves to an invalid cell, the popup opens next to it, the cell describes it through aria-describedby, and the focus stays on the cell; Escape hides the popup.",
+  "fixture": "validation-messages.html",
+  "catalogPages": ["validation-message"],
+  "criteria": ["3.3.1", "4.1.2", "1.4.13"],
+  "setup": [{"selectCell": [1, 0]}],
+  "steps": [
+    {
+      "id": "move-to-invalid",
+      "action": {"press": "ArrowUp"},
+      "expect": [["500"]],
+      "note": "ArrowUp moves the selection from row 2 to the Qty cell of row 1, which holds 500 and is invalid. The popup opens at once next to the cell, the focus stays on the cell, and the cell gets the copy of the message at the end of its `aria-describedby`, beside its `aria-invalid`, before the focus reaches it. The popup announces nothing. Whether a reader reads the message once (`Error. Qty must be 1 to 100`, the title as its own sentence) with the cell is what this step records: the transcript is the evidence for that reader. VoiceOver said nothing on this first key, with WebKit and with Chromium, as on the first key of other scenarios; it reads the message once on `move-back-to-invalid`."
+    },
+    {
+      "id": "hide-with-escape",
+      "action": {"press": "Escape"},
+      "expect": [],
+      "note": "Escape hides the popup and leaves the focus on the cell. The cell drops the message from its `aria-describedby`. The key is not consumed, so the page still receives it."
+    },
+    {
+      "id": "move-to-valid",
+      "action": {"press": "ArrowDown"},
+      "expect": [["2"]],
+      "note": "ArrowDown moves to the Qty cell of row 2, which holds 2 and is valid. No popup opens."
+    },
+    {
+      "id": "move-back-to-invalid",
+      "action": {"press": "ArrowUp"},
+      "expect": [["500"]],
+      "note": "Back on the invalid cell, the popup opens again, because the selection left the cell after Escape."
+    }
+  ]
+}

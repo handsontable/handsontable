@@ -1,0 +1,84 @@
+@use "../../utils/mixins";
+
+/*
+ * The popup that shows why a cell's value is invalid (`validationMessages`). It renders in the
+ * grid's portal, which carries the theme class but no `handsontable` class, so the rules stand
+ * on their own class. It is styled the way the Formula Builder error popup is styled in
+ * Handsontable: hyperformula-ui's `.hfe-error` rules (`src/styles/error.scss`) with the
+ * `--hfe-*` values `_formula-builder.scss` sets, so each value below has the source of the
+ * matching `--hfe-*` value. `validation-message-formula-popup-match.spec.ts` compares the two
+ * popups property by property in each theme.
+ */
+
+@mixin output {
+  .htValidationMessage {
+    /*
+     * TEMPORARY: the --ht-validation-message-* variables below take the sources of the Formula
+     * Builder error popup. They may change before merge, when the Handsontable Figma design of
+     * this popup lands, and then move to theme tokens with the same names.
+     *
+     * Raw values, where the Formula Builder has no Handsontable token:
+     * - #fa4d56: hyperformula-ui `--hfe-color-error` (src/styles/tokens.scss, light and dark).
+     * - 0: hyperformula-ui `--hfe-error-border-radius` (src/styles/tokens.scss).
+     * - 12px and 16px: the `.hfe-error__message` font size and line height (src/styles/error.scss).
+     * - 280px: the `.hfe-error` max width (src/styles/error.scss).
+     */
+    --ht-validation-message-error-color: #fa4d56;
+    --ht-validation-message-accent-width: var(--ht-cell-editor-border-width);
+    --ht-validation-message-text-color: var(--ht-foreground-secondary-color);
+    --ht-validation-message-background-color: var(--ht-cell-editor-background-color);
+    --ht-validation-message-border-radius: 0;
+    --ht-validation-message-padding-vertical: var(--ht-comments-textarea-vertical-padding);
+    --ht-validation-message-padding-horizontal: var(--ht-comments-textarea-horizontal-padding);
+    --ht-validation-message-gap: var(--ht-gap-size);
+    --ht-validation-message-max-width: 280px;
+    --ht-validation-message-font-family: #{mixins.$font-family-stack};
+    --ht-validation-message-title-font-size: var(--ht-font-size);
+    --ht-validation-message-text-font-size: 12px;
+    --ht-validation-message-text-line-height: 16px;
+    --ht-validation-message-shadow: var(--ht-menu-shadow-x) var(--ht-menu-shadow-y)
+      var(--ht-menu-shadow-blur)
+      color-mix(in srgb, var(--ht-menu-shadow-color) var(--ht-menu-shadow-opacity), transparent);
+
+    position: fixed;
+    z-index: 1059;
+    box-sizing: border-box;
+    max-width: var(--ht-validation-message-max-width);
+    overflow: auto;
+    padding: var(--ht-validation-message-padding-vertical) var(--ht-validation-message-padding-horizontal);
+    border-inline-start: var(--ht-validation-message-accent-width) solid var(--ht-validation-message-error-color);
+    border-radius: var(--ht-validation-message-border-radius);
+    background-color: var(--ht-validation-message-background-color);
+    box-shadow: var(--ht-validation-message-shadow);
+    overflow-wrap: anywhere;
+    text-align: start;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .htValidationMessage__title {
+    color: var(--ht-validation-message-error-color);
+    font-family: var(--ht-validation-message-font-family);
+    font-size: var(--ht-validation-message-title-font-size);
+  }
+
+  .htValidationMessageText {
+    display: none;
+  }
+
+  .htValidationMessage__message {
+    margin-top: var(--ht-validation-message-gap);
+    color: var(--ht-validation-message-text-color);
+    font-family: var(--ht-validation-message-font-family);
+    font-size: var(--ht-validation-message-text-font-size);
+    line-height: var(--ht-validation-message-text-line-height);
+  }
+
+  @media (forced-colors: active) {
+    .htValidationMessage {
+      border: 1px solid CanvasText;
+    }
+  }
+}

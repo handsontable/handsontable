@@ -252,6 +252,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '有 [count] 個選項可用。第一個：[first]',
   [C.EDITOR_VALUE_REJECTED]: '值無效。請更正，或按 Esc 鍵取消。',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '已捨棄不完整的日期。未進行任何變更。',
+  [C.VALIDATION_MESSAGES_TITLE]: '錯誤',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '選擇 [column]，第 [row] 列的選項',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: '選擇 [column]，[row] 的選項',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜尋 [column]，第 [row] 列的選項',

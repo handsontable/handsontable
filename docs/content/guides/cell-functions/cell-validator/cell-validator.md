@@ -260,6 +260,48 @@ const hot = new Handsontable(container, {
 
 :::
 
+## Show why a value is invalid
+
+A validator can say why a value is invalid. Pass the message as the second argument of the validator's callback:
+
+```js
+const quantityValidator = (value, callback) => {
+  const number = Number(value);
+
+  callback(number >= 1 && number <= 100, 'Enter a number from 1 to 100');
+};
+```
+
+When a validator gives no message, Handsontable reads the [`validationMessage`](@/api/options.md#validationmessage) option of the cell. Set it on the whole grid, a column, or a single cell. It can be:
+
+- A string: the message.
+- An object `{ title, description }`: the message, with a title of its own.
+- A function `(value, cellProperties)` that returns one of the two above.
+
+The validator's message wins over the option. To read the current message of a cell, use its cell meta: `invalidReason` holds the message, and `invalidReasonTitle` holds the title.
+
+To show the message, turn on the [`validationMessages`](@/api/options.md#validationmessages) option. It is off by default.
+
+```js
+const hot = new Handsontable(container, {
+  validationMessages: true,
+  columns: [
+    { validator: quantityValidator },
+    {
+      validator: /^[a-z]{3}$/i,
+      validationMessage: { title: 'Code', description: 'Use three letters' },
+    },
+  ],
+});
+```
+
+With the option on, Handsontable shows the message in a popup:
+
+- Next to an invalid cell, when the user hovers over the cell or selects it.
+- Next to the editor, when [`allowInvalid`](@/api/options.md#allowinvalid) is `false` and Handsontable rejects the value.
+
+The popup's title is the message's own `title`, or a translated "Error". <kbd>Escape</kbd> hides the popup. A screen reader reads the message together with the invalid cell.
+
 ## Validate decimal numbers with dot or comma separators
 
 Use a custom validator when a column must accept decimal values with either `.` or `,` as the decimal separator. The following example validates campaign conversion rates. It accepts values such as `3.4` and `8,1`, and rejects values that do not match the decimal format.

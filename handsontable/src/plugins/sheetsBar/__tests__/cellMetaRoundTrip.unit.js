@@ -164,6 +164,22 @@ describe('SheetsBar cell meta round trip', () => {
     expect(hot.getCellMeta(0, 1).valid).not.toBe(false);
   });
 
+  it('keeps the validation message and its title of an invalid cell after a round trip', async() => {
+    const bar = build({
+      validator: (value, callback) => callback(value !== 'bad', { title: 'Code', description: 'Not bad' }),
+    });
+
+    hot.setDataAtCell(0, 0, 'bad');
+    await new Promise(resolve => hot.addHookOnce('afterValidate', () => resolve()));
+
+    roundTrip(bar);
+
+    expect(hot.getCellMeta(0, 0).valid).toBe(false);
+    expect(hot.getCellMeta(0, 0).invalidReason).toBe('Not bad');
+    expect(hot.getCellMeta(0, 0).invalidReasonTitle).toBe('Code');
+    expect(hot.getCellMeta(0, 1)).not.toHaveProperty('invalidReason');
+  });
+
   it('gives a duplicate of the shown sheet the cell meta of its original', () => {
     const bar = build();
 
