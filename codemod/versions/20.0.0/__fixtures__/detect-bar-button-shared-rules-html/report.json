@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/bar-button-shared-rules",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "20.0.0/bar-button-shared-rules",
+      "severity": "review",
+      "line": 9
+    }
+  ]
+}

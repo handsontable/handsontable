@@ -1046,9 +1046,11 @@ Both say `requires: "none"` with a `precheck`, like the selector rules above. A 
   `.handsontable` or an id (`.handsontable > .ht-button`, `#grid > .ht-button`: each bar button sits two levels below
   its bar's `.handsontable` element and further below the container), `.ht-button__icon`, the modifiers alone, and
   `classList.contains('ht-button')`. None of the 20.0 modifier classes exists in 19.0.
-- `20.0.0/bar-button-shared-rules` (stylesheets only, as the step 16 rule: a js query of a 19.0 class still finds the
-  button) reads the ten 19.0 class names (`ht-page-navigation-section__button`, `ht-page-first`, `-prev`, `-next`,
-  `-last`, `ht-sheets-bar__button`, `__add`, `__all`, `__page-prev`, `__page-next`; the fixtures
+- `20.0.0/bar-button-shared-rules` (stylesheets and the `<style>` of a template, not js: a js query of a 19.0 class still
+  finds the button; its anchored items stay silent on the raw text of a template, so an attribute or an inline script
+  query is not reported, `detect-bar-button-shared-rules-html`) reads the ten 19.0 class names
+  (`ht-page-navigation-section__button`, `ht-page-first`, `-prev`, `-next`, `-last`, `ht-sheets-bar__button`, `__add`,
+  `__all`, `__page-prev`, `__page-next`; the fixtures
   `detect-bar-button-shared-rules` and `detect-bar-button-shared-rules-names` hold five each). It reports a selector item
   that is one of them alone (an optional `button` tag and simple pseudo-classes, without parentheses), whose font, line
   height, `box-sizing`, and `transition` `.handsontable .ht-button` now sets with more weight (with one pseudo-class,

@@ -261,7 +261,7 @@
       "kind": "detect",
       "safe": false,
       "severity": "review",
-      "files": ["css"],
+      "files": ["css", "template"],
       "requires": "none",
       "precheck": "ht-page-|ht-sheets-bar__",
       "guide": "the-pagination-and-sheets-bar-buttons-are-shared-buttons",
