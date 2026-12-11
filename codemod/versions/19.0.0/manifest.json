@@ -28,6 +28,20 @@
       "reason": "19.0.0/cell-change-listener reports a listener whose own parameters name CellChange; a listener in plain JavaScript, typed in another file or through a name, or bound in a template (a Vue @after-change handler) has no pattern, and neither has the race with a sort or a move."
     },
     {
+      "guide": "undo-and-redo-restore-a-recorded-state",
+      "heading": "Undo and redo restore a recorded state",
+      "partial": true,
+      "kind": "behavior",
+      "reason": "19.0.0/undo-false reports undo: false only; every grid with the UndoRedo plugin on changes too, for example: the first undo reverts your setup calls, beforeChange, a valueSetter, and an action's own hooks such as beforeColumnSort do not run during an undo, a batch() call is one step, a done() call for a grid change adds a second step, HyperFormula's own undo() and redo() are no longer called, and steps are plain objects. No rule reports those."
+    },
+    {
+      "guide": "the-minimum-browser-versions-are-higher",
+      "heading": "The minimum browser versions are higher",
+      "partial": true,
+      "kind": "behavior",
+      "reason": "19.0.0/browserslist-targets reads a Browserslist configuration only; a project with no Browserslist configuration, or with its targets set only in a bundler (target in a Vite or webpack configuration), gets no entry from it, and no file of yours shows which browsers your users run."
+    },
+    {
       "guide": "date-cells-reach-the-formula-engine-the-same-way-on-every-data-path",
       "heading": "date cells reach the formula engine the same way on every data path",
       "kind": "behavior",

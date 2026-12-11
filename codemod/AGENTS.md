@@ -721,9 +721,10 @@ The 19.0 scope is frozen, so a new change in the guide is a fix and not new scop
   because the helper returned its input unchanged. In a chained run from 17.x the 18.0 rule has already left the
   call, because 17.x sanitized, and a rewriting 19.0 rule would delete it.
 - **`notAutomated`:** the sections with no pattern (a behavior change, a compiler error, a default). A reason says what
-  is true of the tool. Drop an entry when a rule starts to cover its section: `19.0.0/browserslist-targets` covers the
-  minimum browsers (the tool still reads no bundler target), and `19.0.0/sizes-physical-index` covers the physical-index
-  sizes.
+  is true of the tool. Drop an entry when a rule starts to cover its whole section (`19.0.0/sizes-physical-index` covers
+  the physical-index sizes), and keep it with `partial: true` when the rule covers one case of it and the entry lists
+  the rest: `19.0.0/browserslist-targets` reads a Browserslist configuration, so its entry lists a project with none and
+  a bundler target, and `19.0.0/undo-false` reports `undo: false`, so its entry lists every grid with `UndoRedo` on.
 
 Traps of this migration:
 
