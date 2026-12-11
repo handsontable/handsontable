@@ -95,9 +95,10 @@ function parseNameStatus(out) {
  * The draft manifests at a commit: every `codemod/versions/<version>/manifest.json` with `"status": "draft"`.
  *
  * @param {string} commit The commit.
+ * @param {string} where The commit's name in a warning ("the head", "the merge-base").
  * @returns {{dir: string, version: string, guideSource?: string}[]} The drafts.
  */
-function readDrafts(commit) {
+function readDrafts(commit, where) {
   const listed = tryGit(['ls-tree', '-r', '--name-only', commit, '--', 'codemod/versions']) ?? '';
 
   return listed.split('\n')
@@ -111,7 +112,7 @@ function readDrafts(commit) {
           ? [{ dir: path.replace(/\/manifest\.json$/, ''), version: manifest.version, guideSource }]
           : [];
       } catch (error) {
-        console.error(`${inActions ? '::warning::' : ''}codemod-rule-gate: could not parse ${path} at the head `
+        console.error(`${inActions ? '::warning::' : ''}codemod-rule-gate: could not parse ${path} at ${where} `
           + `(${error.message}); it is not read as a draft.`);
 
         return [];
@@ -238,7 +239,7 @@ if (!mergeBase) {
 const changes = parseNameStatus(git(['diff', '-z', '--name-status', '-M', `${base}...${head}`]));
 // A draft at the merge-base still counts when the head deletes it, breaks its JSON, or marks it released: the
 // pull request must not switch the gate off for itself.
-const drafts = [...new Map([...readDrafts(mergeBase), ...readDrafts(headCommit)]
+const drafts = [...new Map([...readDrafts(mergeBase, 'the merge-base'), ...readDrafts(headCommit, 'the head')]
   .map(draft => [draft.dir, draft])).values()]
   .map((draft) => {
     const before = draftItems(mergeBase, draft.dir);

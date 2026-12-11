@@ -330,5 +330,5 @@ test('a guide prose edit is judged against the merge-base, not a base that gaine
 test('a draft manifest that does not parse at the head warns', () => {
   const result = run({ files: { ...BREAKING, [MANIFEST]: '{ not json' } });
 
-  assert.match(result.stderr, /::warning::codemod-rule-gate: could not parse codemod\/versions\/20\.0\.0\/manifest\.json/);
+  assert.match(result.stderr, /::warning::codemod-rule-gate: could not parse codemod\/versions\/20\.0\.0\/manifest\.json at the head/);
 });
