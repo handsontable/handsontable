@@ -44,13 +44,8 @@
   white-space: pre-wrap;
 }
 
-/* A message the console prints as an error (the live preview knows the level). */
+/* A message the console prints as an error. The label names the level too (WCAG 1.4.1). */
 .hot-license-message--error > :not(.hot-license-message__label) {
   border-inline-start: 3px solid #d93025;
   background: color-mix(in srgb, #d93025 8%, transparent);
-}
-
-.hot-license-message--warn > :not(.hot-license-message__label) {
-  border-inline-start: 3px solid #e5a000;
-  background: color-mix(in srgb, #e5a000 10%, transparent);
 }

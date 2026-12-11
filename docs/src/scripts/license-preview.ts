@@ -15,7 +15,7 @@
  *
  * The imports below are internal core modules, not public API. They live here, outside the guide's
  * examples, so they never reach a code tab, Copy Markdown, or `llms-full.txt`.
- * `src/lib/__tests__/license-preview.test.mjs` fails when one of them changes shape.
+ * `src/scripts/__tests__/license-preview.test.mjs` fails when one of them changes shape.
  */
 import Handsontable from 'handsontable/base';
 import { registerAllModules } from 'handsontable/registry';
@@ -49,21 +49,21 @@ const SAMPLE_DATA = [
 ];
 
 /**
- * Prints a console message into the preview, styled like the browser console.
+ * Prints a console error into the preview, styled like the browser console. The label names the
+ * level, so the red border is not the only cue.
  *
  * @param {HTMLElement} preview The preview element.
- * @param {string} level The console level the grid uses for this message.
  * @param {string} text The message, as core builds it.
  */
-function renderConsole(preview: HTMLElement, level: 'error' | 'warn', text: string): void {
+function renderConsoleError(preview: HTMLElement, text: string): void {
   const box = document.createElement('div');
   const label = document.createElement('p');
   const line = document.createElement('p');
 
   // The same box the guide uses for the console messages it lists as text.
-  box.className = `hot-license-message hot-license-message--console hot-license-message--${level}`;
+  box.className = 'hot-license-message hot-license-message--console hot-license-message--error';
   label.className = 'hot-license-message__label';
-  label.textContent = 'Console';
+  label.textContent = 'Console error';
   line.textContent = text;
   box.append(label, line);
   preview.appendChild(box);
@@ -145,7 +145,8 @@ function renderPreview(preview: HTMLElement): void {
   });
 
   if (state === 'missing-feature') {
-    renderConsole(preview, 'error', _buildMissingFeaturesMessage(SAMPLE_MISSING_FEATURES).text);
+    // Core prints this message with `error()` (`utils/licenseNotification.ts`).
+    renderConsoleError(preview, _buildMissingFeaturesMessage(SAMPLE_MISSING_FEATURES).text);
   }
 }
 

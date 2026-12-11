@@ -489,15 +489,8 @@ The messages are as follows:
 
 ### Missing license key
 
-<div class="hot-license-message">
-<p class="hot-license-message__label">Blocking modal</p>
-
-The license key for Handsontable is missing. Use your purchased key to activate the product. Read more about it in the documentation, or contact us at `[email]`.
-
-</div>
-
 <div class="hot-license-message hot-license-message--console">
-<p class="hot-license-message__label">Console</p>
+<p class="hot-license-message__label">Console warning</p>
 
 The license key for Handsontable is missing. Use your purchased key to activate the product. If you need any help, contact us at `[email]`.
 
@@ -507,15 +500,8 @@ The license key for Handsontable is missing. Use your purchased key to activate 
 
 ### Invalid license key
 
-<div class="hot-license-message">
-<p class="hot-license-message__label">Blocking modal</p>
-
-The license key for Handsontable is invalid. Read more in the documentation on how to install it properly, or contact us at `[email]`.
-
-</div>
-
 <div class="hot-license-message hot-license-message--console">
-<p class="hot-license-message__label">Console</p>
+<p class="hot-license-message__label">Console warning</p>
 
 The license key for Handsontable is invalid. If you need any help, contact us at `[email]`.
 
@@ -552,7 +538,7 @@ A trial key shows its own message next to the badge and below the grid, and the 
 A lapsed subscription prints this error in the console only:
 
 <div class="hot-license-message hot-license-message--console">
-<p class="hot-license-message__label">Console</p>
+<p class="hot-license-message__label">Console error</p>
 
 Your Handsontable subscription license expired on `[expiration_date]` (UTC). To continue using the software, contact sales@handsontable.com to purchase a valid license key.
 
