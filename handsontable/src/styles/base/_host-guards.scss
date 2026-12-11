@@ -22,7 +22,9 @@
     input:where(.ht-input),
     :where(.htUIInput) > input:where([type="text"], [type="date"], [type="datetime-local"], [type="time"], [type="button"]),
     :where(.htUIRadio) > input:where([type="radio"]),
-    :where(.htItemWrapper) > span:where(.selected, .htMixed) {
+    :where(.htItemWrapper) > span:where(.selected, .htMixed),
+    fieldset:where(.ht-menu-section),
+    legend:where(.ht-menu-section__title) {
       @include mixins.revert-host-element;
     }
   }

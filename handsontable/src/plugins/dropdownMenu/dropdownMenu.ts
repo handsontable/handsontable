@@ -72,8 +72,11 @@ export interface DropdownMenuContext {
    */
   hot: HotInstance;
   /**
-   * The visual index of the column the menu is built for, or `-1` when no column is selected (a menu opened
-   * through the API, or a command run with `executeCommand()`, with nothing selected).
+   * The visual index of the column the menu is built for, or `-1` when nothing is selected (a menu opened
+   * through the API, or a command run with `executeCommand()`, with no selection). It is the column of the
+   * highlighted cell of the last selection: the column whose header button opened the menu. For a selection of
+   * several columns it is the column the selection started at, which can differ from the first column of the
+   * range that an item such as `col_left` works on. For rows selected by their headers it is the first column.
    */
   column: number;
 }
@@ -127,7 +130,10 @@ export type DropdownMenuList = DropdownMenuEntry[] | ((context: DropdownMenuCont
 export interface DropdownMenuSettings {
   callback?: Function | null;
   uiContainer?: HTMLElement | null;
-  items?: DropdownMenuList | Record<string, unknown> | null;
+  // The object form of `items` maps a key to an item. Its values are `any` on purpose: an item method written
+  // inline (`renderer() { this.key }`) then keeps the `this` it had while the option was typed as `object`.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  items?: DropdownMenuList | Record<string, any> | null;
 }
 
 /**
@@ -265,6 +271,11 @@ export class DropdownMenu extends BasePlugin {
    * The sections of the list the menu was last built from.
    */
   #sections: MenuSection[] = [];
+  /**
+   * `true` when the list the menu was last built from is a function. Such a list can differ per column, so the
+   * commands of one build must not outlive it.
+   */
+  #isListFunction = false;
   /**
    * Instance of {@link Menu}.
    *
@@ -416,6 +427,12 @@ export class DropdownMenu extends BasePlugin {
     this.hot.runHooks('beforeDropdownMenuSetItems', menuItems);
 
     this.menu!.setMenuItems(menuItems);
+
+    if (this.#isListFunction) {
+      // A list given as a function can differ per column: a command of the list built for another column would
+      // still run for this one.
+      this.commandExecutor.commands = {};
+    }
 
     // Register all commands. Predefined and added by user or by plugins
     arrayEach(menuItems, (command) => {
@@ -708,6 +725,8 @@ export class DropdownMenu extends BasePlugin {
     const declared = this.#readDeclaredList(settings);
     let list = declared;
 
+    this.#isListFunction = typeof declared === 'function';
+
     if (typeof declared === 'function') {
       // The build made while the plugin is enabled runs before the grid has its data, so a function that reads
       // the instance (`hot.countCols()`) would throw from the constructor. That build registers no item of such a
@@ -790,21 +809,11 @@ export class DropdownMenu extends BasePlugin {
       }
     }
 
-    const context: DropdownMenuSectionContext = { hot: this.hot, column, close: () => this.close() };
-
     return {
       itemsPattern,
-      sections: sections.map((section) => {
-        const { isTitleHidden, className } = section as DropdownMenuSection & MenuSection;
-
-        return {
-          key: section.key,
-          title: String((typeof section.title === 'function' ? section.title() : section.title) ?? ''),
-          render: (element: HTMLElement) => section.render(element, context),
-          // Read only for a section a plugin added: the public section has neither.
-          ...(pluginSections.get(section.key) === section ? { isTitleHidden, className } : {}),
-        };
-      }),
+      // The build made while the plugin is enabled draws nothing, so it resolves no title: a `title` function
+      // that reads the instance would throw from the constructor, as a list function would.
+      sections: reportsOrder ? this.#resolveSections(sections, column, pluginSections) : [],
     };
   }
 
@@ -820,6 +829,47 @@ export class DropdownMenu extends BasePlugin {
 
     return typeof items === 'object' && items !== null && !Array.isArray(items)
       ? items as Record<string, unknown> : null;
+  }
+
+  /**
+   * Resolves the sections for one open of the menu: calls a `title` given as a function and binds `render` to
+   * its context. A section whose title resolves to an empty text is left out with a warning, once per grid and
+   * key: the title names the group, and an empty `legend` names nothing.
+   *
+   * @param {DropdownMenuSection[]} sections The sections of the list.
+   * @param {number} column The visual column the menu is built for.
+   * @param {Map<string, DropdownMenuSection>} pluginSections The sections the plugins added, by key.
+   * @returns {MenuSection[]}
+   */
+  #resolveSections(
+    sections: DropdownMenuSection[], column: number, pluginSections: Map<string, DropdownMenuSection>,
+  ): MenuSection[] {
+    const context: DropdownMenuSectionContext = { hot: this.hot, column, close: () => this.close() };
+    const resolved: MenuSection[] = [];
+
+    sections.forEach((section) => {
+      const title = String((typeof section.title === 'function' ? section.title() : section.title) ?? '');
+
+      if (title.trim() === '') {
+        warnOnce(this.hot, `dropdownMenu.section:empty-title:${section.key}`,
+          'The `title` function of a section of the `dropdownMenu` list returned an empty text. The title names ' +
+          `the group for assistive technology, so the section is left out of the column menu (key: "${section.key}").`);
+
+        return;
+      }
+
+      const { isTitleHidden, className } = section as DropdownMenuSection & MenuSection;
+
+      resolved.push({
+        key: section.key,
+        title,
+        render: (element: HTMLElement) => section.render(element, context),
+        // Read only for a section a plugin added: the public section has neither.
+        ...(pluginSections.get(section.key) === section ? { isTitleHidden, className } : {}),
+      });
+    });
+
+    return resolved;
   }
 
   /**
@@ -948,7 +998,11 @@ export class DropdownMenu extends BasePlugin {
     // applies, and asking it keeps the two from drifting apart. Testing only the primary name
     // would rebuild the list on every colon-keyed command, which is exactly the per-call hook
     // noise this check exists to avoid.
-    if (!this.commandExecutor.hasCommand(commandName) && (!this.menu || this.menu.isClosed())) {
+    // A list given as a function is the exception: it is built again for the column selected now, so a command
+    // it registered for another column runs only when the list for this one still holds it.
+    const isBuildStale = this.#isListFunction || !this.commandExecutor.hasCommand(commandName);
+
+    if (isBuildStale && (!this.menu || this.menu.isClosed())) {
       this.prepareMenuItems();
     }
 

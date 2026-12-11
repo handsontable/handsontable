@@ -217,6 +217,18 @@ Define the list, its sections, and a list function outside your component, or me
 
 :::
 
+::: only-for vue
+
+The wrapper compares the old and the new `dropdownMenu` value as text, and that text leaves out the functions inside a list. A change to only a section's `render` function, or to a `title` given as a function, is not sent to the grid. To apply such a change, call `updateSettings()` on the Handsontable instance.
+
+:::
+
+::: only-for angular
+
+A section's `render` function and the listeners it adds run outside the Angular zone. After a listener writes to state that a template reads, call `markForCheck()` on an injected `ChangeDetectorRef`.
+
+:::
+
 ## Build the column menu for each column
 
 To change the menu from column to column, set [`dropdownMenu`](@/api/options.md#dropdownmenu) to a function. Handsontable calls it each time it builds the menu, with `hot` (the Handsontable instance) and `column` (the visual index of the column the menu opens for), and uses the list it returns. When the menu is built with no column selected -- for example, by a command you run with `executeCommand()` -- `column` is `-1`. Handsontable does not call the function while the grid is being created.
@@ -288,8 +300,8 @@ Use keyboard shortcuts to navigate the column menu after you open it:
 
 When the column menu has [sections](#add-your-own-controls-to-the-column-menu):
 
-- Press **Tab** to move from the menu items to the first control of the sections, and on through the controls. **Tab** on the last control returns to the menu item you left.
-- Press **Shift**+**Tab** to move the same way backward.
+- Press **Tab** to move from the menu items to the first control of the sections, and on through the controls. **Tab** on the last control closes the menu and moves the selection to the next column.
+- Press **Shift**+**Tab** to move backward through the controls. **Shift**+**Tab** on the first control returns to the menu item you left.
 - Press **Escape** in a section to close the column menu.
 
 Filter controls inside the column menu use additional navigation rules. For filter-menu keyboard and pointer behavior, see [Navigate the filter menu](@/guides/columns/column-filter/column-filter.md#navigate-the-filter-menu).

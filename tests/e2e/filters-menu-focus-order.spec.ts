@@ -26,9 +26,9 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await grid.goto();
   });
 
-  test('Tab walks every component in order, and the loop restores the menu item it left', async({ page }) => {
+  test('Tab walks every component in order and leaves the menu after the last one', async({ page }) => {
     await grid.openMenuWithKeyboard(0, 0);
-    // A non-first item, so the restore at the end of the loop is told apart from "back to the top".
+    // A non-first item, so the restore on the way back is told apart from "back to the top".
     await grid.highlightItem('Clear column');
 
     // Entering the components clears the menu highlight: the arrow keys now belong to the component.
@@ -59,11 +59,24 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
       await expect(stop).toBeFocused();
     }
 
-    // Past "Cancel" the focus returns to the menu itself, with the item the loop started from
-    // highlighted again (#10603)...
+    // Past "Cancel" the Tab leaves the menu: it closes, and the selection moves as Tab moves it in the grid.
+    // Tab can leave every surface it can enter.
     await page.keyboard.press('Tab');
+    await expect(grid.menu).toBeHidden();
+    expect(await grid.selectedCell()).toEqual([0, 1]);
+  });
+
+  test('Shift+Tab before the first component restores the menu item the keyboard left', async({ page }) => {
+    await grid.openMenuWithKeyboard(0, 0);
+    await grid.highlightItem('Clear column');
+    await grid.pressTab(2);
+    await expect(grid.searchInput).toBeFocused();
+
+    // Back before the first component the focus returns to the menu itself, with the item the keyboard left
+    // highlighted again (#10603)...
+    await grid.pressTab(2, true);
     await expect(grid.highlightedItem).toHaveText('Clear column');
-    await expect(grid.cancelButton).not.toBeFocused();
+    await expect(grid.conditionSelect(0)).not.toBeFocused();
 
     // ...and the arrow keys are the menu's again. The highlight is one half of the restore and the
     // shortcut context the other, and only a key press tells the two apart.
@@ -72,9 +85,9 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await page.keyboard.press('ArrowUp');
     await expect(grid.highlightedItem).toHaveText('Clear column');
 
-    // And the order starts over.
-    await page.keyboard.press('Tab');
-    await expect(grid.conditionSelect(0)).toBeFocused();
+    // Shift+Tab on an item enters the components from their end.
+    await page.keyboard.press('Shift+Tab');
+    await expect(grid.cancelButton).toBeFocused();
     await expect(grid.highlightedItem).toHaveCount(0);
   });
 
@@ -207,9 +220,10 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.menu).toBeHidden();
     expect(await grid.selectedRanges(), 'after Escape from the value list').toEqual(columnSelection);
 
-    // And once the loop has handed the focus back to the menu, Escape is the menu's own shortcut.
+    // And once Shift+Tab has handed the focus back to the menu, Escape is the menu's own shortcut.
     await grid.openMenuWithKeyboard(0, 0);
-    await grid.pressTab(7);
+    await grid.pressTab(1);
+    await grid.pressTab(1, true);
     await expect(grid.highlightedItem).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(grid.menu).toBeHidden();
@@ -357,8 +371,8 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     // (`beforeOnCellMouseOver` in `handsontable/src/utils/menu/menu/menu.ts`); it never moves
     // the highlight, which follows the keyboard only (a mouseover selects a cell only while the button
     // is down). So the focused component and the next Tab stop stay where they were. The cursor shows
-    // once: the next Tab records it as the item the loop restores (#10603), so the loop ends on the
-    // hovered row instead of the first item, and the control below pins that difference.
+    // once: the next Tab records it as the item a Shift+Tab before the first component restores (#10603), so
+    // the way back ends on the hovered row instead of the first item, and the control below pins that difference.
     //
     // A hover used to select the row, which reset the Tab order to the first component: #11669 (June
     // 2025) stopped that for the themes and #11950 (February 2026) for the classic delivery path. The
@@ -366,9 +380,10 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     // name after its goldens were re-approved on the new behavior, and was retired by #13647.
     await grid.openMenu('Name');
 
-    // A menu opened with the pointer highlights nothing, so without a hover the loop ends on the
+    // A menu opened with the pointer highlights nothing, so without a hover the way back ends on the
     // first item.
-    await grid.pressTab(7);
+    await grid.pressTab(1);
+    await grid.pressTab(1, true);
     await expect(grid.highlightedItem).toHaveText('Insert column left');
     await grid.escapeMenu();
 
@@ -384,8 +399,8 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.clearLink).toBeFocused();
     await expect(grid.highlightedItem).toHaveCount(0);
 
-    // "OK", "Cancel", then the menu: the loop returns to the hovered row.
-    await grid.pressTab(3);
+    // Back through "Select all", the search input and the select, then the menu: the hovered row.
+    await grid.pressTab(4, true);
     await expect(grid.highlightedItem).toHaveText('Clear column');
   });
 

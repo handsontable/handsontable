@@ -1877,6 +1877,7 @@ At the moment, filtering comes with the following limitations:
 Use keyboard and pointer interactions together to control the filtering UI:
 
 - Press <kbd>**Tab**</kbd> and <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to move between filtering components, such as the search input, **Select all**, **Select none**, condition controls, and action bar controls.
+- Press <kbd>**Tab**</kbd> on the last control to close the column menu and move the selection to the next column. Press <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> on the first filtering component to return to the menu item you left.
 - When the search input is focused, press <kbd>**Arrow up**</kbd> and <kbd>**Arrow down**</kbd> to move through the **Filter by value** list.
 - When **Select all** or **Select none** is focused, press <kbd>**Enter**</kbd> or <kbd>**Space**</kbd> to run the action.
 - If you hover a non-filter menu item (for example, **Clear column**), the filter-components focus order resets. The next <kbd>**Tab**</kbd> focuses the first filter component.

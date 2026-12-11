@@ -368,7 +368,7 @@ export class Menu {
    */
   #lastItemRow = -1;
   /**
-   * Asked before a Tab past either end of the sections returns to the items. A handler that moves the focus
+   * Asked before a Tab past either end of the sections leaves them. A handler that moves the focus
    * itself returns `true`. The Filters panel uses it to keep its own controls in the Tab order.
    */
   #sectionsExitHandler: ((backward: boolean) => boolean) | null = null;
@@ -961,6 +961,8 @@ export class Menu {
       // re-entered from one of them finds a menu neither open nor closed, and does nothing.
       this.#lifecycle = 'closing';
 
+      let sectionsCleanupError: { error: unknown } | null = null;
+
       try {
         // Safe because `isOpened()` passed: `opened` is set only after the navigator exists.
         this.#navigator!.clear();
@@ -968,10 +970,14 @@ export class Menu {
 
         try {
           this.#unmountSections();
-        } finally {
-          // A cleanup that throws must not leave the menu grid, and its document listeners, behind.
-          this.hotMenu!.destroy();
+        } catch (error) {
+          // A cleanup that throws must not leave the menu grid and its document listeners behind, nor skip
+          // what follows the teardown: `afterClose` hands the keyboard back to the grid and runs the owner's
+          // hide hook. The error is thrown again once all of it has run.
+          sectionsCleanupError = { error };
         }
+
+        this.hotMenu!.destroy();
       } finally {
         // The menu's own state returns to `closed` whatever happened above, so it can never be
         // stranded mid-transition - that is the DEV-41 fix. Every line in the `try` runs
@@ -986,6 +992,10 @@ export class Menu {
 
       if (!this.hot.isDestroyed) {
         refreshFocusCatchers(this.hot);
+      }
+
+      if (sectionsCleanupError) {
+        throw sectionsCleanupError.error;
       }
     }
   }
@@ -1274,7 +1284,8 @@ export class Menu {
 
     // With `ariaTags` off the items element has no `tabindex`, so it cannot take the focus. A control of the
     // sections must not keep it while the items answer the keys: Enter would then look like a press on that control.
-    const focused = this.container.ownerDocument.activeElement;
+    // The deep one: with the menu in a shadow root, the document reports the shadow host.
+    const focused = getDeepActiveElement(this.container.ownerDocument);
 
     if (focused && this.#mountedSections?.element.contains(focused)) {
       (focused as HTMLElement).blur();
@@ -1871,7 +1882,7 @@ export class Menu {
       keys: [['Tab'], ['Shift', 'Tab']],
       // The menu moves the focus itself, never the browser: Safari's default Tab skips buttons and links, so a
       // browser Tab from a field before a button left the menu for the page behind it.
-      callback: (event: KeyboardEvent, keys?: string[]) => this.#onSectionsTab(!!keys?.includes('shift')),
+      callback: (event: KeyboardEvent, keys?: string[]) => this.#onSectionsTab(event, !!keys?.includes('shift')),
     }], { group: SECTIONS_SHORTCUTS_CONTEXT });
 
     mountMenuSections(this.container, this.#sections, mounted);
@@ -1926,7 +1937,34 @@ export class Menu {
   }
 
   /**
-   * Sets the function asked before a Tab past either end of the sections returns to the items. It gets `true` for
+   * Closes the menu for a Tab that leaves it, with its parent menus, and moves the grid's selection by `tabMoves`
+   * (backward for Shift+Tab), as Tab does in the grid.
+   *
+   * @private
+   * @param {KeyboardEvent} event The key event, passed to a `tabMoves` function.
+   * @param {boolean} backward `true` for Shift+Tab.
+   */
+  closeByTab(event: KeyboardEvent, backward: boolean) {
+    const settings = this.hot.getSettings();
+    const tabMoves = typeof settings.tabMoves === 'function' ? settings.tabMoves(event) : settings.tabMoves;
+
+    if (tabMoves) {
+      const direction = backward ? -1 : 1;
+
+      // This moves the grid's own selection, so flag it as Tab navigation for the same reason the grid's Tab
+      // commands do: mergeCells must keep the entry row rather than snap to the merge's top row (it reads
+      // `isDuringTabNavigation()`). `markEndSource()` clears the flag after the transform; the next command's
+      // `markSource()` is the leak fence if this path throws.
+      this.hot.selection.markTabNavigation();
+      this.hot.selection.transformStart(direction * tabMoves.row, direction * tabMoves.col);
+      this.hot.selection.markEndSource();
+    }
+
+    this.close(true);
+  }
+
+  /**
+   * Sets the function asked before a Tab past either end of the sections leaves them. It gets `true` for
    * Shift+Tab and returns `true` when it moved the focus itself. `null` removes it.
    *
    * @private
@@ -1959,9 +1997,38 @@ export class Menu {
     this.#keyboardInSections = true;
     this.#shortcutsCtrl!.listen(SECTIONS_SHORTCUTS_CONTEXT);
     this.hotMenu!.listen();
-    controls[backward ? controls.length - 1 : 0].focus({ preventScroll: true });
+    this.#focusSectionControl(controls[backward ? controls.length - 1 : 0]);
 
     return true;
+  }
+
+  /**
+   * Gives the focus to a control of the sections and brings it into view. The focus itself scrolls nothing, so
+   * the page and the grid stay where they are. The menu does scroll: a menu taller than the window, or than its
+   * cap on a touch device, scrolls inside its container, and a control below the fold would take the focus unseen.
+   *
+   * @param {HTMLElement} control The control to focus.
+   */
+  #focusSectionControl(control: HTMLElement) {
+    control.focus({ preventScroll: true });
+
+    for (let node = control.parentElement; node; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight) {
+        const top = node.getBoundingClientRect().top + node.clientTop;
+        const { top: controlTop, bottom: controlBottom } = control.getBoundingClientRect();
+
+        if (controlTop < top) {
+          node.scrollTop -= top - controlTop;
+
+        } else if (controlBottom > top + node.clientHeight) {
+          node.scrollTop += controlBottom - top - node.clientHeight;
+        }
+      }
+
+      if (node === this.container) {
+        break;
+      }
+    }
   }
 
   /**
@@ -1979,21 +2046,26 @@ export class Menu {
 
   /**
    * Answers Tab and Shift+Tab inside the sections, in every engine the same way: the focus moves to the next or
-   * the previous control of the sections, in document order. A Tab past the last control, or a Shift+Tab before
-   * the first one, goes back to the items, or around the sections when the menu shows no items.
+   * the previous control of the sections, in document order. A Tab past the last control leaves the menu, as a
+   * Tab on an item does in a menu without sections: the menu closes and the selection moves by `tabMoves`. Tab
+   * can leave every surface it can enter. A Shift+Tab before the first control goes back to the items, or to the
+   * last control when the menu shows no items.
    *
+   * @param {KeyboardEvent} event The key event.
    * @param {boolean} backward `true` for Shift+Tab.
    */
-  #onSectionsTab(backward: boolean) {
-    // The pointer moved over an item while the keyboard was in the sections: that item is the one the Tab past
-    // the last control returns to (#10603).
+  #onSectionsTab(event: KeyboardEvent, backward: boolean) {
+    // The pointer moved over an item while the keyboard was in the sections: that item is the one the Shift+Tab
+    // before the first control returns to (#10603).
     if (this.#hoveredRowInSections >= 0) {
       this.#lastItemRow = this.#hoveredRowInSections;
       this.#hoveredRowInSections = -1;
     }
 
     const controls = getTabbableSectionElements(this.#mountedSections!.element);
-    const focused = this.container.ownerDocument.activeElement;
+    // The deep one: with the menu in a shadow root, the document reports the shadow host, no control would
+    // match it, and every Tab would land on the first control again.
+    const focused = getDeepActiveElement(this.container.ownerDocument);
     const index = controls.findIndex(control => control === focused);
     let next: number;
 
@@ -2014,7 +2086,7 @@ export class Menu {
     }
 
     if (next >= 0 && next < controls.length) {
-      controls[next].focus({ preventScroll: true });
+      this.#focusSectionControl(controls[next]);
 
       return;
     }
@@ -2026,8 +2098,18 @@ export class Menu {
       return;
     }
 
+    if (!backward) {
+      this.closeByTab(event, false);
+
+      return;
+    }
+
     if (this.#getItemsElement().hidden) {
-      controls[backward ? controls.length - 1 : 0]?.focus({ preventScroll: true });
+      const control = controls[controls.length - 1];
+
+      if (control) {
+        this.#focusSectionControl(control);
+      }
 
       return;
     }

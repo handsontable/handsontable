@@ -137,6 +137,33 @@ const listFunction: DropdownMenuList = ({ hot: instance, column }) => [
 ];
 const objectSettings: DropdownMenuSettings = { items: listFunction, uiContainer: document.createElement('div') };
 
+// The object form typed inline: the list function and an inline section read their parameter types from the option.
+new Handsontable(document.createElement('div'), {
+  dropdownMenu: {
+    items: ({ hot: instance, column }) => [
+      'col_left',
+      ...(column === 0 || instance.countCols() === 1 ? [] : ['remove_col']),
+      {
+        key: 'inline',
+        title: 'Inline section',
+        render(element, context) {
+          const shownColumn: number = context.column;
+
+          element.append(String(shownColumn));
+          context.close();
+          // @ts-expect-error The context is typed: it has no such member.
+          context.missing();
+        },
+      },
+    ],
+  },
+});
+
+// The object form still takes a value typed as a plain object, as it did before the list forms.
+const looseSettings: object = { items: ['col_left'] };
+
+new Handsontable(document.createElement('div'), { dropdownMenu: looseSettings });
+
 cleanupSection.render(document.createElement('fieldset'), sectionContext);
 (listFunction as (context: DropdownMenuContext) => DropdownMenuEntry[])(listContext);
 

@@ -22,7 +22,7 @@ import type { ThemeBuilder } from '../themes/engine/builder';
 import type { RowSelectionSettings, RowSelectionSource } from '../plugins/rowSelection';
 import type { HeaderCheckboxSettings } from '../plugins/checkboxHeader';
 import type { EditableHeadersSettings, HeaderAxis } from '../plugins/editableHeaders';
-import type { DropdownMenuList } from '../plugins/dropdownMenu';
+import type { DropdownMenuList, DropdownMenuSettings } from '../plugins/dropdownMenu';
 import type { SheetsBarSettings, SheetsBarViewState } from '../plugins/sheetsBar';
 import type { ManualColumnFreezeSettings } from '../plugins/manualColumnFreeze';
 import type { FreezeBarSettings, FreezeEdge, FreezeSource } from '../plugins/freezeBar';
@@ -345,7 +345,7 @@ export interface GridSettings {
   dialog?: boolean | object;
   dataProvider?: DataProviderConfig | null;
   dragToScroll?: boolean | { interval?: { min?: number; max?: number }; rampDistance?: number };
-  dropdownMenu?: boolean | object | string[] | DropdownMenuList;
+  dropdownMenu?: boolean | object | string[] | DropdownMenuList | DropdownMenuSettings;
   editableHeaders?: boolean | EditableHeadersSettings;
   emptyDataState?: boolean | object;
   filters?: boolean | FiltersSettings;
