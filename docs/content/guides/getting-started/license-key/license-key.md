@@ -479,7 +479,7 @@ If your license key is missing, invalid, or expired, Handsontable displays a not
 
 A **missing or invalid key** blocks the grid. Handsontable covers it with a modal that cannot be closed, and prints a message in the console. Create the instance with a valid key to remove it. The grid is not usable until you do.
 
-The modal covers only the grid. The rest of your page keeps working. This site never locks its own grids, so the grids in the sections below show each notice through the same code Handsontable runs for it.
+The modal covers only the grid. The rest of your page keeps working. This site never locks its own grids, so the grids on this page show each notice through the same code Handsontable runs for it.
 
 An **expired key** does not block the grid, and every feature keeps working, with one exception: a trial key blocks the grid once its grace period passes. See [Trial keys](#trial-keys). A perpetual key and a key in the 25-character format show a message below the table and in the console. A lapsed subscription shows its message in the console only.
 
@@ -564,7 +564,7 @@ The grid below shows both for a key without the `Filters` plugin:
 
 - **Evaluation:** start a free trial. Get a trial key at [handsontable.com/pricing](https://handsontable.com/pricing/). The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable.
 - **Commercial use:** buy a commercial license. Contact our [Sales Team](https://handsontable.com/get-a-quote).
-- **Non-commercial projects:** education, research, study, and personal projects with no commercial purpose may qualify for a free license through the [sponsorship program](https://handsontable.com/sponsorship/). The key is valid for one year and you can renew it while the project stays non-commercial. A grid with this key always shows the [Powered by Handsontable DataGrid bar](#powered-by-handsontable-datagrid-bar).
+- **Non-commercial projects:** education, research, study, and personal projects with no commercial purpose may qualify for a free license. Apply through the [sponsorship program](https://handsontable.com/sponsorship/). The key is valid for one year and you can renew it while the project stays non-commercial. A grid with this key always shows the [Powered by Handsontable DataGrid bar](#powered-by-handsontable-datagrid-bar).
 
 ## FAQ
 

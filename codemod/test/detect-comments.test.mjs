@@ -177,7 +177,9 @@ describe('19.0.0/non-commercial-license-key', () => {
     const { message } = manifest.rules.find(rule => rule.id === LICENSE);
     const guide = guidePath(manifest);
 
-    assert.match(message, /you may qualify for a free license: apply through the sponsorship program\./);
+    assert.match(message, /you may qualify for a free license: apply through the sponsorship program at /);
+    assert.ok(message.includes('program at https://handsontable.com/sponsorship/.'), 'the message links the program');
+    assert.doesNotMatch(message, /sales team/);
     assert.match(message, /The codemod never inserts or changes a license key\.$/);
 
     if (!skipWithoutFile(context, guide, 'The 18.1 to 19.0 migration guide')) {

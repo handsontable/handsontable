@@ -119,13 +119,17 @@ test('the lock still finishes its mount on afterInit, after the init hook the sc
   const lock = readFileSync(join(coreSrc, 'utils', 'licenseBranding', 'lockScreen.ts'), 'utf8');
   const core = readFileSync(join(coreSrc, 'core.ts'), 'utf8');
 
+  const licenseSetupAt = core.indexOf('initLicenseBranding(instance)');
   const initAt = core.indexOf("runHooks('init')");
   const afterInitAt = core.indexOf("runHooks('afterInit')");
 
   assert.match(lock, /addHookOnce\('afterInit'/);
   assert.match(script, /\binit\(\)\s*\{/);
+  assert.ok(licenseSetupAt >= 0, 'core.ts no longer runs initLicenseBranding(instance)');
   assert.ok(initAt >= 0, "core.ts no longer runs runHooks('init')");
   assert.ok(afterInitAt >= 0, "core.ts no longer runs runHooks('afterInit')");
+  // The script mounts its notice in `init`, after core's own license setup has run.
+  assert.ok(licenseSetupAt < initAt, 'core must set up its license notices before the init hook');
   assert.ok(initAt < afterInitAt, 'core must run the init hook before afterInit');
 });
 

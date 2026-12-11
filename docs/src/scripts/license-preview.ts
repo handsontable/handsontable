@@ -38,6 +38,14 @@ type PreviewState = 'missing' | 'invalid' | 'missing-feature' | 'powered-by';
 
 const STATES: PreviewState[] = ['missing', 'invalid', 'missing-feature', 'powered-by'];
 
+// Names each preview, so a screen reader says which state the grid and its notice show.
+const PREVIEW_LABELS: Record<PreviewState, string> = {
+  missing: 'Preview: missing license key',
+  invalid: 'Preview: invalid license key',
+  'missing-feature': 'Preview: feature not included in the license key',
+  'powered-by': 'Preview: Powered by Handsontable DataGrid bar',
+};
+
 // The feature the missing-feature preview names: a real plugin and its real license token.
 const SAMPLE_MISSING_FEATURES = [{ name: 'Filters', capability: 'feat:filters' }];
 
@@ -121,6 +129,8 @@ function renderPreview(preview: HTMLElement): void {
   preview.dataset.rendered = 'true';
   // Keeps Starlight's prose styles (table margins and borders) off the grid, as the examples' wrapper does.
   preview.classList.add('not-content');
+  preview.setAttribute('role', 'group');
+  preview.setAttribute('aria-label', PREVIEW_LABELS[state]);
 
   const container = document.createElement('div');
 
