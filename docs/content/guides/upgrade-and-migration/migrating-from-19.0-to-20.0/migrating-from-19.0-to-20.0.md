@@ -891,7 +891,7 @@ What else changed:
 
 - **Order.** The panel is always drawn below the menu items. A `filters` key listed before an item logs a console warning.
 - **Hooks and `hidden()`.** [`afterDropdownMenuDefaultOptions`](@/api/hooks.md#afterdropdownmenudefaultoptions) and [`beforeDropdownMenuSetItems`](@/api/hooks.md#beforedropdownmenusetitems) no longer receive the five items, and a `hidden()` function set on one of them has nothing to act on. To show different parts in different columns, set `filters` in `columns`, or pass `dropdownMenu` as a function that returns the list for a column.
-- **Markup.** The parts keep their class names (`htFiltersMenuCondition`, `htFiltersMenuOperators`, `htFiltersMenuValue`, `htFiltersMenuActionBar`), on `div` elements. They are no longer `td` cells, and the second condition and the operators stay in the document with the `hidden` attribute until you choose the first condition.
+- **Markup.** The parts keep their class names (`htFiltersMenuCondition`, `htFiltersMenuOperators`, `htFiltersMenuValue`, `htFiltersMenuActionBar`), on `div` elements. They are no longer `td` cells.
 - **Keyboard.** <kbd>Tab</kbd> moves from the menu items through the panel's controls and back to the item you left. The **And** and **Or** operators are one <kbd>Tab</kbd> stop, and the arrow keys move between them. In the menu of a column with `filters: false`, <kbd>Tab</kbd> closes the menu and moves to the next cell, as in a grid without filtering.
 - **TypeScript.** The `PredefinedMenuItemKey` type no longer includes the five keys.
 

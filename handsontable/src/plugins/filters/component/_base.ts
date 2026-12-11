@@ -40,6 +40,12 @@ export class BaseComponent {
    */
   panelElement: HTMLElement | null = null;
   /**
+   * The node that keeps the component's place in the panel while the component is hidden.
+   *
+   * @type {Comment|null}
+   */
+  #panelPlace: Comment | null = null;
+  /**
    * The component states id.
    *
    * @type {string}
@@ -187,10 +193,13 @@ export class BaseComponent {
    */
   mount(panel: HTMLElement) {
     const element = panel.ownerDocument.createElement('div');
+    const placeholder = panel.ownerDocument.createComment('');
 
     this.renderInto(element);
     panel.appendChild(element);
+    panel.appendChild(placeholder);
     this.panelElement = element;
+    this.#panelPlace = placeholder;
   }
 
   /**
@@ -198,17 +207,31 @@ export class BaseComponent {
    */
   unmount() {
     this.panelElement?.remove();
+    this.#panelPlace?.remove();
     this.panelElement = null;
+    this.#panelPlace = null;
   }
 
   /**
-   * Shows or hides the component in the Filters panel it is drawn in.
+   * Shows or hides the component in the Filters panel it is drawn in. A hidden component is taken out of the
+   * document, as a hidden row of the menu was until 20.0, so a query for the parts of the panel finds the shown
+   * ones only. A comment node keeps its place.
    *
    * @param {boolean} isShown `false` to hide it.
    */
   setShownInPanel(isShown: boolean) {
-    if (this.panelElement) {
-      this.panelElement.hidden = !isShown;
+    const element = this.panelElement;
+    const place = this.#panelPlace;
+
+    if (!element || !place?.parentNode) {
+      return;
+    }
+
+    if (isShown && element.parentNode !== place.parentNode) {
+      place.parentNode.insertBefore(element, place);
+
+    } else if (!isShown) {
+      element.remove();
     }
   }
 

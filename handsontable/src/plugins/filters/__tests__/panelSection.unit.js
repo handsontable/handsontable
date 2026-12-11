@@ -85,8 +85,8 @@ describe('Filters: the panel as a section of the column menu', () => {
   }
 
   /**
-   * Reads the parts the panel of the open menu draws, in document order, by the name of their class. A part
-   * hidden with the `hidden` attribute is marked.
+   * Reads the parts the panel of the open menu draws, in document order, by the name of their class. A hidden
+   * part is not in the document.
    *
    * @param {HTMLElement} menu The menu's container.
    * @returns {string[]}
@@ -100,11 +100,7 @@ describe('Filters: the panel as a section of the column menu', () => {
 
     return Array.from(section.children)
       .filter(element => element.tagName === 'DIV')
-      .map((element) => {
-        const name = Object.keys(PARTS).find(key => element.classList.contains(PARTS[key]));
-
-        return element.hidden ? `${name} (hidden)` : name;
-      });
+      .map(element => Object.keys(PARTS).find(key => element.classList.contains(PARTS[key])));
   }
 
   /**
@@ -126,7 +122,7 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(section.dataset.key).toBe('filters');
     expect(section.querySelector('legend').textContent).toBe('Filters');
     expect(drawnParts(menu))
-      .toEqual(['condition', 'operators (hidden)', 'condition (hidden)', 'value', 'buttons']);
+      .toEqual(['condition', 'value', 'buttons']);
     expect(menu.querySelectorAll('[role="menu"] input, [role="menu"] button, [role="menu"] select').length)
       .toBe(0);
     expect(section.closest('[role="menu"]')).toBeNull();
@@ -164,7 +160,7 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(drawnParts(openMenu(1))).toEqual(['value', 'buttons']);
     hot.getPlugin('dropdownMenu').close();
     expect(drawnParts(openMenu(2)))
-      .toEqual(['condition', 'operators (hidden)', 'condition (hidden)', 'buttons']);
+      .toEqual(['condition', 'buttons']);
   });
 
   it('should fall back to the grid-level value and warn when a column sets an invalid `panel`', () => {
@@ -194,7 +190,7 @@ describe('Filters: the panel as a section of the column menu', () => {
 
     expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toEqual(['col_left']);
     expect(drawnParts(menu))
-      .toEqual(['condition', 'operators (hidden)', 'condition (hidden)', 'value', 'buttons']);
+      .toEqual(['condition', 'value', 'buttons']);
     expect(warnings()).toEqual([]);
   });
 
@@ -256,7 +252,7 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(menu.querySelector('.htFiltersMenuCondition')).toBeNull();
     expect(hot.getPlugin('filters').components.get('filter_by_condition').panelElement).toBeNull();
     expect(drawnParts(openMenu()))
-      .toEqual(['condition', 'operators (hidden)', 'condition (hidden)', 'value', 'buttons']);
+      .toEqual(['condition', 'value', 'buttons']);
   });
 
   it('should leave the controls of the panel in the Tab order', () => {

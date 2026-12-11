@@ -225,7 +225,7 @@ export class HostSpanStylesPage {
     this.rowHeaderSpan = this.rowHeaderCell.locator('span.rowHeader');
     this.firstDataCell = page.locator('.ht_master tbody tr').first().locator('td').first();
 
-    this.dropdownMenu = page.locator('.htDropdownMenu[role="menu"]');
+    this.dropdownMenu = page.locator('.htDropdownMenu[role="menu"], .htDropdownMenu[role="group"]');
     this.checkMark = this.dropdownMenu.locator('.htItemWrapper > span.selected');
     this.checkMarkIcon = this.checkMark.locator('.ht-icon');
     this.mixedMark = this.dropdownMenu.locator('.htItemWrapper > span.htMixed');
