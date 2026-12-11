@@ -290,6 +290,98 @@ export class CustomBordersLabPage {
     const clip = isStart ?
       { x: boundary - 4, y: Math.floor(cell.middleY), width: 8, height: 1 } :
       { x: Math.floor(cell.middleX), y: boundary - 4, width: 1, height: 8 };
+
+    return this.#countColorPixels(clip, color);
+  }
+
+  /**
+   * How many pixels of `color` a custom edge of the cell at `row`, `col` shows before a freeze line: its
+   * bottom edge before the `fixedRowsBottom` line, or its inline-end edge before the `fixedColumnsEnd` line.
+   * Read from a 12px strip across the line, centered on the frozen clone's first pixel, at the middle of the
+   * topmost copy of the cell. The clone covers everything past its first pixel, so an edge that runs under
+   * it reads short and one that is not drawn reads 0.
+   */
+  async freezeLineEdgePixelCount(
+    row: number, col: number, line: 'bottom' | 'end', color: string, isRtl = false,
+  ): Promise<number> {
+    const { x, y } = await this.page.evaluate(([r, c, l, rtl]) => {
+      const hot = (window as any).hot;
+      const cell = hot.getCell(r, c, true).getBoundingClientRect();
+      const clone = hot.rootElement.querySelector(l === 'bottom' ? '.ht_clone_bottom .wtHolder' : '.ht_clone_inline_end .wtHolder')
+        .getBoundingClientRect();
+
+      if (l === 'bottom') {
+        return { x: Math.floor(cell.left + (cell.width / 2)), y: Math.round(clone.top) };
+      }
+
+      // The clone's first pixel column: its left one in LTR, its right one in RTL.
+      return { x: Math.round(rtl ? clone.right - 1 : clone.left), y: Math.floor(cell.top + (cell.height / 2)) };
+    }, [row, col, line, isRtl] as const);
+    const clip = line === 'bottom' ?
+      { x, y: y - 6, width: 1, height: 12 } :
+      { x: x - 6, y, width: 12, height: 1 };
+
+    return this.#countColorPixels(clip, color);
+  }
+
+  /**
+   * Whether the pixel right before a freeze line, next to the cell at `row`, `col`, is `color`: the pixel above the
+   * `fixedRowsBottom` line or the one before the `fixedColumnsEnd` line. A custom edge on the line that ends there
+   * touches the line; one moved further off it leaves that pixel to the cell.
+   */
+  async freezeLineEdgeTouchesLine(
+    row: number, col: number, line: 'bottom' | 'end', color: string, isRtl = false,
+  ): Promise<boolean> {
+    const { x, y } = await this.page.evaluate(([r, c, l, rtl]) => {
+      const hot = (window as any).hot;
+      const cell = hot.getCell(r, c, true).getBoundingClientRect();
+      const clone = hot.rootElement.querySelector(l === 'bottom' ? '.ht_clone_bottom .wtHolder' : '.ht_clone_inline_end .wtHolder')
+        .getBoundingClientRect();
+
+      if (l === 'bottom') {
+        return { x: Math.floor(cell.left + (cell.width / 2)), y: Math.round(clone.top) - 1 };
+      }
+
+      return { x: rtl ? Math.round(clone.right) : Math.round(clone.left) - 1, y: Math.floor(cell.top + (cell.height / 2)) };
+    }, [row, col, line, isRtl] as const);
+
+    return (await this.#countColorPixels({ x, y, width: 1, height: 1 }, color)) === 1;
+  }
+
+  /**
+   * How many pixels of `color` a custom edge that crosses a freeze line shows next to it: the start edge of the
+   * cell at `row`, `col` across the `fixedRowsBottom` line, or its top edge across the `fixedColumnsEnd` line.
+   * Read from a 12px strip centered on the frozen clone's first pixel, at the cell's start or top gridline, so an
+   * edge that runs on unbroken across the line reads 12 and one that stops short of the clone reads less.
+   */
+  async freezeLineCrossingEdgePixelCount(
+    row: number, col: number, line: 'bottom' | 'end', color: string, isRtl = false,
+  ): Promise<number> {
+    const { x, y } = await this.page.evaluate(([r, c, l, rtl]) => {
+      const hot = (window as any).hot;
+      const cell = hot.getCell(r, c, true).getBoundingClientRect();
+      const clone = hot.rootElement.querySelector(l === 'bottom' ? '.ht_clone_bottom .wtHolder' : '.ht_clone_inline_end .wtHolder')
+        .getBoundingClientRect();
+
+      if (l === 'bottom') {
+        return { x: Math.round(rtl ? cell.right - 1 : cell.left), y: Math.round(clone.top) };
+      }
+
+      return { x: Math.round(rtl ? clone.right - 1 : clone.left), y: Math.round(cell.top) };
+    }, [row, col, line, isRtl] as const);
+    const clip = line === 'bottom' ?
+      { x, y: y - 6, width: 1, height: 12 } :
+      { x: x - 6, y, width: 12, height: 1 };
+
+    return this.#countColorPixels(clip, color);
+  }
+
+  /**
+   * Counts the pixels of `color` in a screenshot of `clip`.
+   */
+  async #countColorPixels(
+    clip: { x: number, y: number, width: number, height: number }, color: string,
+  ): Promise<number> {
     const shot = await this.page.screenshot({ clip, scale: 'css' });
 
     return this.page.evaluate(async([base64, wanted]) => {

@@ -23,6 +23,8 @@ export interface ColumnsCalculationType {
  * @property {number} count Total number of rows.
  * @property {number | null} startPosition Position of the first fully row (in px).
  * @property {boolean} isVisibleInTrimmingContainer Determines if the viewport is visible in the trimming container.
+ * @property {number | null} [endRowVisibleHeight] How many pixels of the last row the viewport shows (the
+ * partially visible calculation only).
  */
 export interface RowsCalculationType {
   startRow: number | null;
@@ -32,6 +34,7 @@ export interface RowsCalculationType {
   isVisibleInTrimmingContainer: boolean;
   rowStartOffset: number;
   rowEndOffset: number;
+  endRowVisibleHeight?: number | null;
 }
 
 /**

@@ -12,6 +12,7 @@ type BorderStub = {
     getSetting: (key: string) => unknown,
     wtTable: { name: string },
     wtOverlays: { selectionVisibleRange: unknown, bottomCloneCoversLinedUpRow: () => boolean },
+    wtSettings: Settings,
   },
   settings: { selectionType?: string },
 };
@@ -25,8 +26,11 @@ type BorderStub = {
  *   height of the frozen bottom rows, so it covers the bottom border of a row lined up with it.
  * @returns {object}
  */
-function rowsSnapshot(lastFull: number, lastPartial: number, bottomCloneCoversLinedUpRow = true) {
-  return { row: { full: [0, lastFull], partial: [0, lastPartial] }, bottomCloneCoversLinedUpRow };
+function rowsSnapshot(lastFull: number, lastPartial: number, bottomCloneCoversLinedUpRow = true,
+                      lastPartialRowVisibleHeight: number | null = null) {
+  return {
+    row: { full: [0, lastFull], partial: [0, lastPartial] }, bottomCloneCoversLinedUpRow, lastPartialRowVisibleHeight,
+  };
 }
 
 /**
@@ -38,10 +42,12 @@ function rowsSnapshot(lastFull: number, lastPartial: number, bottomCloneCoversLi
  * @param {string} [options.overlay='master'] The name of the table that owns the border.
  * @param {object} [options.snapshot] The master's visible-range snapshot.
  * @param {string} [options.selectionType] The border's selection type.
+ * @param {Array} [options.columnHeaders=[]] The column header renderers (one per header row).
+ * @param {boolean} [options.externalRowCalculator=false] Whether AutoRowSize supplies the row heights.
  * @returns {object}
  */
 function createBorder({ totalRows = 20, fixedRowsBottom = 0, overlay = 'master', snapshot = null as unknown,
-  selectionType = 'focus' } = {}): BorderStub {
+  selectionType = 'focus', columnHeaders = [] as unknown[], externalRowCalculator = false } = {}): BorderStub {
   const wtSettings = new Settings({
     facade: () => {},
     data: () => '',
@@ -50,6 +56,8 @@ function createBorder({ totalRows = 20, fixedRowsBottom = 0, overlay = 'master',
     totalColumns: () => 10,
     fixedRowsTop: 0,
     fixedRowsBottom: () => fixedRowsBottom,
+    columnHeaders,
+    externalRowCalculator,
   });
   const wot = {
     getSetting: (key: string) => wtSettings.getSetting(key),
@@ -60,6 +68,7 @@ function createBorder({ totalRows = 20, fixedRowsBottom = 0, overlay = 'master',
       bottomCloneCoversLinedUpRow: () =>
         (snapshot as { bottomCloneCoversLinedUpRow?: boolean } | null)?.bottomCloneCoversLinedUpRow === true,
     },
+    wtSettings,
   };
 
   // A real prototype chain without running the constructor (which builds DOM): the methods call each other.
@@ -142,6 +151,92 @@ describe('Border bottom freeze-line predicates', () => {
       expect(call(createBorder({ fixedRowsBottom: 2, snapshot }), 'isBottomHandleOccludedByClone', 9)).toBe(true);
       expect(call(createBorder({ fixedRowsBottom: 2, snapshot, overlay: 'bottom' }),
         'isBottomHandleOccludedByClone', 9)).toBe(false);
+    });
+  });
+
+  describe('isCustomBottomEdgeUnderBottomClone', () => {
+    const CUSTOM = 'custom-selection';
+
+    it('should be true for a custom border on the last scrollable row, at any scroll position', () => {
+      const border = createBorder({
+        totalRows: 20, fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 10), selectionType: CUSTOM,
+      });
+
+      expect([16, 17].map(row => call(border, 'isCustomBottomEdgeUnderBottomClone', row))).toEqual([false, true]);
+    });
+
+    it('should be true for a custom border on a row the snapshot reads as lined up', () => {
+      const border = createBorder({ fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 9), selectionType: CUSTOM });
+
+      expect([8, 9].map(row => call(border, 'isCustomBottomEdgeUnderBottomClone', row))).toEqual([false, true]);
+    });
+
+    it('should be true where the row below shows no more than the hider\'s first-row pixel', () => {
+      // No column header and no AutoRowSize: the calculators count 1px of row 10, the pixel the bottom clone covers.
+      const border = createBorder({
+        fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 10, true, 1), selectionType: CUSTOM,
+      });
+
+      expect([8, 9].map(row => call(border, 'isCustomBottomEdgeUnderBottomClone', row))).toEqual([false, true]);
+      expect(call(border, 'isRowLinedUpWithBottomFreezeLine', 9)).toBe(false);
+    });
+
+    it('should be false where the row below shows more than that pixel', () => {
+      const border = createBorder({
+        fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 10, true, 2), selectionType: CUSTOM,
+      });
+
+      expect(call(border, 'isCustomBottomEdgeUnderBottomClone', 9)).toBe(false);
+    });
+
+    it('should be false for that shape when a column header owns the first-row pixel', () => {
+      const withHeaders = createBorder({
+        fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 10, true, 1), selectionType: CUSTOM, columnHeaders: [() => {}],
+      });
+      const withHeadersAndAutoRowSize = createBorder({
+        fixedRowsBottom: 2,
+        snapshot: rowsSnapshot(9, 10, true, 1),
+        selectionType: CUSTOM,
+        columnHeaders: [() => {}],
+        externalRowCalculator: true,
+      });
+
+      expect(call(withHeaders, 'isCustomBottomEdgeUnderBottomClone', 9)).toBe(false);
+      expect(call(withHeadersAndAutoRowSize, 'isCustomBottomEdgeUnderBottomClone', 9)).toBe(false);
+    });
+
+    it('should be true for that shape under AutoRowSize, whose row heights carry the first-row pixel', () => {
+      const border = createBorder({
+        fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 10, true, 1), selectionType: CUSTOM, externalRowCalculator: true,
+      });
+
+      expect(call(border, 'isCustomBottomEdgeUnderBottomClone', 9)).toBe(true);
+      expect(call(createBorder({
+        fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 10, true, 2), selectionType: CUSTOM, externalRowCalculator: true,
+      }), 'isCustomBottomEdgeUnderBottomClone', 9)).toBe(false);
+    });
+
+    it('should be false while the bottom clone is as tall as counted', () => {
+      const border = createBorder({
+        fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 10, false, 1), selectionType: CUSTOM,
+      });
+
+      expect(call(border, 'isCustomBottomEdgeUnderBottomClone', 9)).toBe(false);
+    });
+
+    it('should be false for a selection, which keeps the freeze-line rules of its own', () => {
+      const border = createBorder({ fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 10, true, 1) });
+
+      expect(call(border, 'isCustomBottomEdgeUnderBottomClone', 9)).toBe(false);
+      expect(call(border, 'isCustomBottomEdgeUnderBottomClone', 17)).toBe(false);
+      expect(call(border, 'isEdgeOnBottomFreezeLine', 9)).toBe(false);
+    });
+
+    it('should be false without frozen bottom rows, and before the first draw took a snapshot', () => {
+      expect(call(createBorder({ snapshot: rowsSnapshot(9, 9), selectionType: CUSTOM }),
+        'isCustomBottomEdgeUnderBottomClone', 9)).toBe(false);
+      expect(call(createBorder({ fixedRowsBottom: 2, snapshot: null, selectionType: CUSTOM }),
+        'isCustomBottomEdgeUnderBottomClone', 9)).toBe(false);
     });
   });
 });
