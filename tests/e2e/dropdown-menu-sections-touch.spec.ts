@@ -31,7 +31,8 @@ test.describe('column menu sections on a touch device', { tag: THEMES_TAG }, () 
 
     const fit = await grid.popupFit();
 
-    expect(fit.scrollHeight, 'the popup fits the viewport, so nothing is capped').toBeGreaterThan(fit.viewportHeight);
+    expect(fit.scrollHeight, 'the popup is taller than the viewport, so it is capped and scrolls in itself')
+      .toBeGreaterThan(fit.viewportHeight);
     expect(fit.clientHeight).toBeLessThan(fit.scrollHeight);
     expect(fit.overflowY).toBe('auto');
     expect(fit.top).toBeGreaterThanOrEqual(-EDGE_TOLERANCE_PX);

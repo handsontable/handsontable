@@ -38,7 +38,8 @@ function getDefaultOptionsHookName(menuName: MenuName) {
 
 /**
  * Lists the keys of a built item list: each entry's string `key`, and its `name` when the entry stands in for a
- * key that is not resolved yet.
+ * key that is not resolved yet. Such a stand-in holds a `name` and a `key` and nothing else; the label of an item
+ * with an action or a renderer of its own is no key.
  *
  * @param {Array} builtItems The items built so far.
  * @returns {string[]}
@@ -56,7 +57,7 @@ function getBuiltKeys(builtItems: unknown[]): string[] {
     if (typeof key === 'string') {
       keys.push(key);
     }
-    if (typeof name === 'string') {
+    if (typeof name === 'string' && Object.keys(entry).every(property => property === 'name' || property === 'key')) {
       keys.push(name);
     }
   });
