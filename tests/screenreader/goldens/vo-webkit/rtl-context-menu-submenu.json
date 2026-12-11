@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T19:03:45.861Z"
+    "at": "2026-12-09T13:40:30.818Z"
   },
   "steps": {
     "open-menu": "insert row above menu item group 1 of 4 menu context menu 4 items",

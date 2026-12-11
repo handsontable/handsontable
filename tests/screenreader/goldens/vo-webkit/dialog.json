@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T19:28:08.417Z"
+    "at": "2026-12-09T13:59:21.038Z"
   },
   "steps": {
     "dialog-opens": "cancel button confirm this is a confirm web alert dialog",

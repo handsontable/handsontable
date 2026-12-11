@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T20:34:22.297Z"
+    "at": "2026-12-09T15:07:38.495Z"
   },
   "steps": {
     "arrow-up-to-header": "this is a very long header title menu pop up column 2 row this is a very long header title b c d e f g h",

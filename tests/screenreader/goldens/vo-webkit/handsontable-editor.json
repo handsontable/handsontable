@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T19:04:12.410Z"
+    "at": "2026-12-09T13:39:41.468Z"
   },
   "steps": {
     "open-editor": "expanded table a row 1 5 items level 2",

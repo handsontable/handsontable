@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-10T18:40:15.686Z"
+    "at": "2026-12-09T13:18:42.512Z"
   },
   "steps": {
     "tab-loading-overlay": "loading data please wait grouping busy",
@@ -14,7 +14,7 @@
     "tab-all-sheets": "all sheets button collapsed sub menu",
     "tab-active-sheet": "sheets grouping orders button collapsed sub menu current",
     "end-last-sheet": "customers button",
-    "enter-switch-sheet": "collapsed sub menu sheet customers activated current loading data",
+    "enter-switch-sheet": "collapsed sub menu current sheet customers activated loading data",
     "server-fails": "alert could not load data cus failed refetch button close button",
     "f6-refetch": "alert could not load data cus failed refetch button",
     "enter-refetch": "sheets grouping customers button collapsed sub menu current loading data",

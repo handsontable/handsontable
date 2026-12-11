@@ -6,10 +6,10 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-10T18:39:29.753Z"
+    "at": "2026-12-09T13:19:03.117Z"
   },
   "steps": {
-    "arrow-to-formula-cell": "selected",
+    "arrow-to-formula-cell": "3 formula equals a 1 plus b 1 c 1 row 2 c column 4",
     "open-editor": "formula editor combo box collapsed has auto complete multi line editable equals a 1 plus b 1",
     "cancel-edit": "3 formula equals a 1 plus b 1 c 1 row 2 c column 4",
     "home-to-first-column": "1 a 1 row 2 a column 2",

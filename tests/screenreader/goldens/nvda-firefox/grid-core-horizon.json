@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-10T18:40:07.378Z"
+    "at": "2026-12-09T13:19:27.378Z"
   },
   "steps": {
     "arrow-right": "34 age row 2 age column 3",
@@ -22,7 +22,7 @@
     "open-context-menu": "insert row above 1 of 12 context menu menu",
     "menu-arrow-down": "insert row below 2 of 12",
     "menu-arrow-down-again": "insert column left 3 of 12",
-    "close-context-menu": "table alice selected name row 2 name column 2",
+    "close-context-menu": "",
     "reselect-cell": "",
     "extend-range": "selection from column name row 1 to column age row 1",
     "extend-range-again": "row 1 selected",

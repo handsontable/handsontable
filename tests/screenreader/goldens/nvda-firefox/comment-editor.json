@@ -6,10 +6,10 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-10T18:40:37.372Z"
+    "at": "2026-12-09T13:19:51.483Z"
   },
   "steps": {
-    "arrow-right-plain-cell": "",
+    "arrow-right-plain-cell": "b 1 b row 2 b column 3",
     "arrow-down-commented-cell": "b 2 b row 3 b column 3",
     "open-comment-editor": "comment for b row 2 edit multi line check the totals before friday",
     "type-in-comment": "",

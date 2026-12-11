@@ -6,10 +6,10 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-10T18:40:07.332Z"
+    "at": "2026-12-09T13:19:29.068Z"
   },
   "steps": {
-    "open-editor": "",
+    "open-editor": "datetime row 1 date edit multi line month spin button 06",
     "type-date": "00 year spin button 2024",
     "commit-datetime": "01 slash 05 slash 2024 10 15 00 datetime row 3 datetime column 7",
     "back-to-committed": "01 slash 01 slash 2024 09 30 00 datetime row 2 datetime column 7",

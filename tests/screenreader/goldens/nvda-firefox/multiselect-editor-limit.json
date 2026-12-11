@@ -6,11 +6,11 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-10T18:43:06.959Z"
+    "at": "2026-12-09T13:22:26.836Z"
   },
   "steps": {
-    "open-editor": "search options edit has auto complete search blank",
-    "arrow-down-checked": "select options grouping list alpha check box checked",
+    "open-editor": "select options grouping search options edit has auto complete search blank",
+    "arrow-down-checked": "list alpha check box checked",
     "arrow-down-blocked": "alfa check box unavailable not checked",
     "space-on-blocked": "",
     "arrow-up-checked": "alpha check box checked",

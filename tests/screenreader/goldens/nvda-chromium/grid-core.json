@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-10T18:41:05.719Z"
+    "at": "2026-12-09T13:20:43.902Z"
   },
   "steps": {
     "arrow-right": "34 age 1 row 2 age column 3",
@@ -18,7 +18,7 @@
     "into-row-header": "1 row header row 2 column 1",
     "back-from-row-header": "alice name 1 row 2 name column 2",
     "open-editor": "name row 1 edit multi line alice",
-    "close-editor": "alice name",
+    "close-editor": "alice name 1 row 2 name column 2",
     "open-context-menu": "insert row above 1 of 12",
     "menu-arrow-down": "insert row below 2 of 12",
     "menu-arrow-down-again": "insert column left 3 of 12",

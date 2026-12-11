@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T20:05:56.329Z"
+    "at": "2026-12-09T14:39:01.993Z"
   },
   "steps": {
     "open-editor": "06 month start row 1 stepper",
@@ -14,6 +14,6 @@
     "commit-date": "start 1 5 24 column 3 row 2 kickoff 1 5 24 1 5 24 1 5 24 10 15 am 01 05 2024 10 15 00 01 05 2024",
     "back-to-committed": "start 1 1 20 column 3 row 1 conference 1 1 20 6 10 24 6 10 24 09 30 am 06 10 2024 09 30 00 06 10 2024",
     "reopen-editor": "01 month start row 1 stepper",
-    "cancel-edit": ""
+    "cancel-edit": "start 1 1 20 column 3 row 1 conference 1 1 20 6 10 24 6 10 24 09 30 am 06 10 2024 09 30 00 06 10 2024"
   }
 }
