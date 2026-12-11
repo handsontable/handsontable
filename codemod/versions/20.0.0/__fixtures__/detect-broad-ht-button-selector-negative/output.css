@@ -29,3 +29,9 @@ button:focus-visible,
 .ht-license-popover .ht-button {
   color: blue;
 }
+
+.ht-dialog__buttons .ht-button,
+.ht-empty-data-state__buttons .ht-button,
+.ht-button:not(.ht-sheets-bar__button):not(.ht-page-navigation-section__button) {
+  color: blue;
+}

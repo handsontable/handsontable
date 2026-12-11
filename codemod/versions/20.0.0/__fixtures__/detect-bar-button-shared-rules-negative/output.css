@@ -22,6 +22,8 @@
 }
 
 .ht-page-first::before,
+.ht-page-prev:before,
+button:not(.ht-page-prev):focus,
 .ht-page-next:not(:focus),
 .ht-page-next:focus .ht-icon {
   color: red;

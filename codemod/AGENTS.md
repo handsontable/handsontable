@@ -930,7 +930,7 @@ release from `develop` is 20.0. Its migration guide page exists
 (`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, eighteen numbered changes under "Changes in
 specific features" and two under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
 `include` (thirteen `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
-the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
+the reason the tool has no rule for it), plus a `partial: true` entry for section 18, which two rules cover in part. The guide is still edited by other people. The snapshot
 `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
 outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
 rendered page once the guide is published, and cover each new section with a rule or an entry
@@ -1032,33 +1032,42 @@ Both say `requires: "none"` with a `precheck`, like the selector rules above. A 
 `partial: true` lists what neither rule sees.
 
 - `20.0.0/broad-ht-button-selector` (stylesheets, js strings, templates) reports a selector item whose last compound has
-  `.ht-button` as its only class (an optional `button` tag, then pseudo-classes, pseudo-elements, attributes, or a
-  `:not()`), under any ancestor that is not a surface of its own (`.ht-dialog`, `.ht-empty-data-state`,
-  `.ht-notification`, `.ht-license-*`): `.handsontable .ht-button`, `#grid .ht-button:not(.ht-button--primary)`, a theme
-  class or a wrapper of the grid as the ancestor, `button.ht-button::before`, and a `querySelectorAll('.ht-button')`. An
-  `anyOf` adds `getElementsByClassName('ht-button')` (a `regex` with `code: true`). The item starts at the start of the
-  text, a comma, or a quote, and ends at the end, a comma, or a quote, so a quoted value of a template is one item too.
-  Silent: the guide's own fix (a `:not()` that names `ht-page-navigation-section__button` or `ht-sheets-bar__button`),
-  any second class in the compound (step 16's `.ht-button.ht-notification__close`, `.ht-button.ht-button--primary`,
-  `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface ancestor, a child combinator right before
-  it (`.handsontable > .ht-button`: each bar button sits two levels below its bar's `.handsontable` element),
-  `.ht-button__icon`, the modifiers alone, and `classList.contains('ht-button')`.
+  `.ht-button` as its only class (an optional `button` tag, then pseudo-classes, pseudo-elements, or attributes), under
+  any ancestor that is not a surface of its own (`.ht-dialog`, `.ht-empty-data-state`, `.ht-notification`, each with its
+  `__` and `--` classes, and `.ht-license-*`): `.handsontable .ht-button`, `#grid .ht-button:not(.ht-button--primary)`,
+  a theme class or a wrapper of the grid as the ancestor, `button.ht-button::before`, a
+  `querySelectorAll('.ht-button')`, and CSS in a js string. An `anyOf` adds `getElementsByClassName('ht-button')` (a
+  `regex` with `code: true`). The item starts at the start of the text, a comma, a quote, or `}`, and ends at the end, a
+  comma, a quote, or `{`, so a quoted value of a template and a rule in a CSS-in-JS string are items too. Silent: the
+  guide's own fix (`:not()` of both `ht-page-navigation-section__button` and `ht-sheets-bar__button`, in either order;
+  one of them alone still leaves the other bar), any second class in the compound (step 16's
+  `.ht-button.ht-notification__close`, `.ht-button.ht-button--primary`,
+  `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface ancestor, a child combinator right after
+  `.handsontable` or an id (`.handsontable > .ht-button`, `#grid > .ht-button`: each bar button sits two levels below
+  its bar's `.handsontable` element and further below the container), `.ht-button__icon`, the modifiers alone, and
+  `classList.contains('ht-button')`. None of the 20.0 modifier classes exists in 19.0.
 - `20.0.0/bar-button-shared-rules` (stylesheets only, as the step 16 rule: a js query of a 19.0 class still finds the
   button) reads the ten 19.0 class names (`ht-page-navigation-section__button`, `ht-page-first`, `-prev`, `-next`,
   `-last`, `ht-sheets-bar__button`, `__add`, `__all`, `__page-prev`, `__page-next`; the fixtures
   `detect-bar-button-shared-rules` and `detect-bar-button-shared-rules-names` hold five each). It reports a selector item
-  that is one of them alone (an optional `button` tag and pseudo-classes), whose font, line height, `box-sizing`, and
-  `transition` `.handsontable .ht-button` now sets with as much weight or more, and a last compound with one of them and
-  `:focus` or `:focus-visible` (not inside `:not()`) and no `.ht-button`, under any ancestor, whose outline the bars now
-  take off with `outline: none !important`. A class-alone rule that sets only a color is reported too; the message
-  names the five properties to check. Silent: a compound with `.ht-button`, a scoped rule that is not about focus
-  (`.ht-pagination .ht-page-prev`), a pseudo-element (`::before`), `:not(:focus)`, a descendant of the focused button
-  (`.ht-page-next:focus .ht-icon`), `.ht-sheets-bar__tab`, `.ht-sheets-bar__button--disabled`, and longer names.
+  that is one of them alone (an optional `button` tag and simple pseudo-classes, without parentheses), whose font, line
+  height, `box-sizing`, and `transition` `.handsontable .ht-button` now sets with more weight (with one pseudo-class,
+  the same weight, so the stylesheet loaded last wins), and a last compound with one of them and `:focus` or
+  `:focus-visible` (neither inside `:not()`) and no `.ht-button`, under any ancestor, whose outline the bars now take off
+  with `outline: none !important`. A class-alone rule that sets only a color is reported too; the message names the five
+  properties to check. Silent: a compound with `.ht-button`, a scoped rule that is not about focus
+  (`.ht-pagination .ht-page-prev`), a pseudo-element (`::before`, and the one-colon `:before`, `:after`, `:first-line`,
+  `:first-letter`), `:not(:focus)`, a descendant of the focused button (`.ht-page-next:focus .ht-icon`),
+  `.ht-sheets-bar__tab`, `.ht-sheets-bar__button--disabled`, and longer names. A functional pseudo-class
+  (`.ht-page-prev:hover:not(:disabled)`) is not read, and `button.ht-page-prev:hover` (more weight than the shared rule)
+  is reported anyway: the rule is `review`.
 - Known false positive of both rules: `matchStylesheetRules()` tests a nested Sass or CSS rule by its own selector
   before the resolved one, so `.ht-dialog { .ht-button {} }` and `.ht-pagination { .ht-page-prev {} }` are reported,
   although their flat forms stay silent. Judging a nested rule by its resolved selectors alone is an engine change for
   every `selector` rule, with a round in the codemod QA repository. A template literal whose text after an
-  interpolation starts the item (`` `${scope} .ht-button` ``) is reported whatever `scope` holds.
+  interpolation starts the item (`` `${scope} .ht-button` ``) is reported whatever `scope` holds, a quote inside an
+  attribute value starts a new item (`.ht-dialog[data-x="a"] .ht-button` is reported), and a surface inside `:not()`
+  counts as a scope (`.handsontable :not(.ht-dialog) .ht-button` stays silent).
 - Known gaps (in the `partial` entry): a page-wide focus outline (`button:focus-visible { outline: ... !important }`,
   the guide's second Before block) no longer shows on these buttons either, but a selector of `button` alone fires on
   almost every stylesheet; and a query of `.ht-button` whose selector is built at run time.
