@@ -3,10 +3,10 @@
   "scenario": "filters-by-condition",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:37:54.496Z"
+    "at": "2026-12-11T10:52:05.803Z"
   },
   "steps": {
     "open-menu": "clear column menu item group 4 of 9 menu column menu 9 items",

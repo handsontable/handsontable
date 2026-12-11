@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:57:19.962Z"
+    "at": "2026-12-11T11:12:12.713Z"
   },
   "steps": {
     "arrow-up-to-header": "price menu pop up",

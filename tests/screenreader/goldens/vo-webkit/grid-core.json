@@ -3,10 +3,10 @@
   "scenario": "grid-core",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:23:12.881Z"
+    "at": "2026-12-11T10:33:41.208Z"
   },
   "steps": {
     "arrow-right": "age 34",
@@ -19,7 +19,7 @@
     "back-from-row-header": "name alice",
     "open-editor": "alice",
     "close-editor": "name alice",
-    "open-context-menu": "insert row above menu item group 1 of 12",
+    "open-context-menu": "insert row above menu item group 1 of 12 menu context menu 12 items",
     "menu-arrow-down": "insert row below menu item group 2 of 12",
     "menu-arrow-down-again": "insert column left menu item group 3 of 12",
     "close-context-menu": "name alice table 4 columns 6 rows",

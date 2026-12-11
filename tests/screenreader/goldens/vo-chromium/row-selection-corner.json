@@ -3,10 +3,10 @@
   "scenario": "row-selection-corner",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:47:22.138Z"
+    "at": "2026-12-11T12:04:15.731Z"
   },
   "steps": {
     "arrow-left-row-checkbox": "select row 1 column 2 row 1 select row 1 a1 b1 c1",

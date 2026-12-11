@@ -3,10 +3,10 @@
   "scenario": "editor-rejection",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:35:55.262Z"
+    "at": "2026-12-11T10:51:22.647Z"
   },
   "steps": {
     "open-editor": "ab",

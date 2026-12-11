@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T13:20:37.447Z"
+    "at": "2026-12-11T10:31:53.481Z"
   },
   "steps": {
     "tab-to-badge": "powered by handsontable data grid link",

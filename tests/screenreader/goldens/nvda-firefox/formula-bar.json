@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T13:19:13.124Z"
+    "at": "2026-12-11T10:29:56.057Z"
   },
   "steps": {
     "arrow-to-formula-cell": "3 formula equals a 1 plus b 1 selected c row 2 c column 4",

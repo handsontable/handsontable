@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:47:35.878Z"
+    "at": "2026-12-11T11:58:00.925Z"
   },
   "steps": {
-    "open-editor": "expanded table a row 1 5 items level 2",
+    "open-editor": "al a row 1 grid pop up expanded combo box expanded table a row 1 5 items level 2",
     "arrow-down-first": "read only alpha column 1 row alpha alpha code a row 1 level 2 table 2 columns 3 rows",
     "arrow-down-second": "read only alfa column 1 row alfa alfa code a row 1 level 2 table 2 columns 3 rows",
     "arrow-down-third": "read only alto column 1 row alto alto code a row 1 level 2 table 2 columns 3 rows",

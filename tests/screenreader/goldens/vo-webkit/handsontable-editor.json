@@ -3,10 +3,10 @@
   "scenario": "handsontable-editor",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:39:41.468Z"
+    "at": "2026-12-11T10:55:33.770Z"
   },
   "steps": {
     "open-editor": "expanded table a row 1 5 items level 2",

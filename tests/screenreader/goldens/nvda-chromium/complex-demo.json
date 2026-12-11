@@ -6,10 +6,10 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T13:20:48.932Z"
+    "at": "2026-12-11T10:31:21.152Z"
   },
   "steps": {
-    "down-past-hidden-row": "emily wilson name level 1 4 of 38 4 row 7 b e i name column 3",
+    "down-past-hidden-row": "name emily wilson name level 1 4 of 38 4 row 7 b e i name column 3",
     "up-past-hidden-row": "name jane smith name level 1 2 of 38 2 row 6 b e i name column 3",
     "up-to-frozen-row": "name john doe name level 1 1 of 38 1 row 5 b e i name column 3",
     "up-to-header": "name name column header sub menu row 4 b e i column 3",

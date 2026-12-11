@@ -3,10 +3,10 @@
   "scenario": "merge-cells",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T15:06:34.743Z"
+    "at": "2026-12-11T12:19:14.362Z"
   },
   "steps": {
     "arrow-down-into-merge": "merged through row 3 column 3 1 1 column 2 row 1 0 1 1 1 3 1 4 1 5 1 6 1 7 1 8 1 9",

@@ -3,10 +3,10 @@
   "scenario": "complex-demo",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T15:03:39.008Z"
+    "at": "2026-12-11T12:15:25.297Z"
   },
   "steps": {
     "down-past-hidden-row": "name level 1 4 of 38 emily wilson column 3 row 4 checked true emily wilson 27 home decor ipad pro australia sydney 09 02 2023 12 00 pm",

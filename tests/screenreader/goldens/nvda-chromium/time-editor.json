@@ -6,11 +6,11 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T13:24:10.736Z"
+    "at": "2026-12-11T10:35:14.352Z"
   },
   "steps": {
     "open-editor": "time row 1 grouping hours time row 1 spin button 09",
-    "type-time": "01 am slash pm time row 1 spin button am",
+    "type-time": "11 minutes time row 1 spin button 45 am slash pm time row 1 spin button am",
     "commit-time": "10 15 am time 2 row 3 time column 6",
     "back-to-committed": "11 45 am time 1 row 2 time column 6",
     "reopen-editor": "time row 1 grouping hours time row 1 spin button 11",

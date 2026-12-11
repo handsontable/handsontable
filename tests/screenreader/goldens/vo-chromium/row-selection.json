@@ -3,10 +3,10 @@
   "scenario": "row-selection",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:49:07.564Z"
+    "at": "2026-12-11T12:05:44.669Z"
   },
   "steps": {
     "arrow-up-unchecked": "select all rows 1 of 5 selected done unchecked column 3 row 1 task 0 unchecked",

@@ -3,10 +3,10 @@
   "scenario": "sheets-bar-menus",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:42:06.724Z"
+    "at": "2026-12-11T10:57:22.617Z"
   },
   "steps": {
     "tab-add-sheet": "add sheet button",

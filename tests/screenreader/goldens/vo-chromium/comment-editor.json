@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:28:46.886Z"
+    "at": "2026-12-11T11:46:53.344Z"
   },
   "steps": {
     "arrow-right-plain-cell": "b b1 column 3 row 1 a1 b1 c1 d1 e1 f1",
     "arrow-down-commented-cell": "b b2 column 3 row 2 a2 b2 c2 d2 e2 f2",
     "open-comment-editor": "comment for b row 2 text entry area check the totals before friday insertion at end of text",
-    "type-in-comment": "na friday",
+    "type-in-comment": "",
     "save-with-control-enter": "b b2 column 3 row 2 a2 b2 c2 d2 e2 f2 tree grid 7 columns 21 rows",
     "reopen-saved-comment": "comment for b row 2 text entry area check the totals before friday call ana insertion at end of text",
     "close-with-escape": "b b2 column 3 row 2 a2 b2 c2 d2 e2 f2 tree grid 7 columns 21 rows",

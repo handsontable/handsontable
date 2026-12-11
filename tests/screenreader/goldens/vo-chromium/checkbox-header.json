@@ -3,10 +3,10 @@
   "scenario": "checkbox-header",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:44:29.434Z"
+    "at": "2026-12-11T12:02:04.278Z"
   },
   "steps": {
     "arrow-up-to-header": "check all 1 of 5 checked done column 3 row task check all 1 of 5 checked done",

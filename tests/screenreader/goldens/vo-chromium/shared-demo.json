@@ -3,10 +3,10 @@
   "scenario": "shared-demo",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T15:09:55.533Z"
+    "at": "2026-12-11T12:23:00.710Z"
   },
   "steps": {
     "arrow-right-past-hidden": "sell date 1 1 20 column 3 row 1 tagcat 1 1 1 20 unchecked 10 0 1 00 1000000 united kingdom",

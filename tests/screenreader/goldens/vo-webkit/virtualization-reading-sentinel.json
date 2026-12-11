@@ -3,10 +3,10 @@
   "scenario": "virtualization-reading-sentinel",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T13:26:03.873Z"
+    "at": "2026-12-11T10:36:47.760Z"
   },
   "steps": {
     "to-grid": "table 4 columns 201 rows",

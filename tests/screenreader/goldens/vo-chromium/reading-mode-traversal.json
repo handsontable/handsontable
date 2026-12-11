@@ -3,10 +3,10 @@
   "scenario": "reading-mode-traversal",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T14:28:52.144Z"
+    "at": "2026-12-11T11:40:25.744Z"
   },
   "steps": {
     "to-grid": "tree grid 4 columns 4 rows",
