@@ -1184,7 +1184,7 @@ export class Filters extends BasePlugin {
         ...Array.from(this.components)
           .map(([, component]) => component?.getElements() ?? [])
           .flat(),
-        // A stand-in for the sections of the column menu (`dropdownMenu.sections`), after the filter controls,
+        // A stand-in for the sections of the column menu (entries of the `dropdownMenu` list with a `render` function), after the filter controls,
         // so Tab reaches them. Skipped while the menu shows none.
         {
           isFocusable: () => this.#menuFocusNavigator?.getMenu().hasFocusableSections() ?? false,

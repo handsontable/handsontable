@@ -48,6 +48,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 | [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
+| [A `dropdownMenu` entry with a `render` function is a section](#a-dropdownmenu-entry-with-a-render-function-is-a-section) | `dropdownMenu` arrays that hold an object with a `render` function | Rename a `render` property that is your own. To draw an item, use `renderer` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -855,6 +856,20 @@ contextMenu: [{ key: 'alignment', name: 'Align to grid', callback() { /* ... */ 
 // After: its own key
 contextMenu: [{ key: 'align_to_grid', name: 'Align to grid', callback() { /* ... */ } }],
 ```
+
+### 20. A `dropdownMenu` entry with a `render` function is a section
+
+In the array form of [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry with a `render` function is now a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a group of controls drawn below the menu items. A section needs a `key` and a `title`. An entry with a `render` function and no `title` is left out of the menu, with a console warning.
+
+In 19.x, the menu never read `render`, so an item that had this property was drawn as an item.
+
+```js
+// 19.x: a menu item named "Note"; `render` is not called
+// 20.0: no item; the entry is left out, because a section needs a `title`
+dropdownMenu: [{ key: 'note', name: 'Note', render(element) { /* ... */ } }],
+```
+
+**Do this:** if `render` is a property of your own on a menu item, rename it. To draw the content of an item, use `renderer`. To add a section, give the entry a `title`.
 
 ## TypeScript-only changes
 

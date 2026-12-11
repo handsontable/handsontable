@@ -103,6 +103,11 @@
       "id": "a-menu-item-object-with-a-predefined-key-keeps-that-items-action"
     },
     {
+      "level": 3,
+      "markdown": "20. A `dropdownMenu` entry with a `render` function is a section",
+      "id": "a-dropdownmenu-entry-with-a-render-function-is-a-section"
+    },
+    {
       "level": 2,
       "markdown": "TypeScript-only changes",
       "id": "typescript-only-changes"

@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/menu-item-predefined-key",
+      "severity": "review",
+      "line": 6
+    }
+  ]
+}

@@ -211,6 +211,12 @@ The example below adds a **Rename column** section. Open the column menu, change
 
 A key or a click inside a section never runs a menu item. A list that holds sections only shows them alone, and opening the menu moves the focus to the first control of the first section.
 
+::: only-for react
+
+Define the list, its sections, and a list function outside your component, or memoize them with `useMemo` and `useCallback`. The wrapper compares functions by reference, so a section or a list function created inside the component reads as a new `dropdownMenu` value on every render. The menu is then rebuilt, which closes it. For example, a section whose input updates React state would close its own menu on the first keystroke.
+
+:::
+
 ## Build the column menu for each column
 
 To change the menu from column to column, set [`dropdownMenu`](@/api/options.md#dropdownmenu) to a function. Handsontable calls it each time it builds the menu, with `hot` (the Handsontable instance) and `column` (the visual index of the column the menu opens for), and uses the list it returns. When the menu is built with no column selected -- for example, by a command you run with `executeCommand()` -- `column` is `-1`. Handsontable does not call the function while the grid is being created.

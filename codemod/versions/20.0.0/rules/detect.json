@@ -234,6 +234,65 @@
         "selector": "\\.htUISelectCaption(?:Label)?(?![\\w-])|\\.htUISelectDropdown(?![\\w-])|\\.htMenu\\.htFiltersConditionsMenu(?![\\w-])|\\.htFiltersConditionsMenu\\.htMenu(?![\\w-])|\\.htFiltersConditionsMenu(?![\\w-])[^,{}'\\\"`]*?(?:(?<![\\w.#-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|htItemWrapper)(?![\\w-]))"
       },
       "message": "Select the Filter by condition select and its list by the new markup. Handsontable 20.0 renders the select as a button.ht-select whose span.ht-select__value shows the chosen condition, and its list as a ul.ht-listbox with one li.ht-listbox__option per condition inside div.ht-popup.htFiltersConditionsMenu. The .htUISelectCaption, .htUISelectCaptionLabel, and .htUISelectDropdown elements are gone, the list is no menu (.htMenu) and holds no table, so this selector matches nothing. A selector by .htUISelect or .htFiltersConditionsMenu alone still matches, but the .htUISelect wrapper no longer takes the click, the tabindex, or the listbox role: the button inside it does. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/menu-item-predefined-key",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "a-menu-item-object-with-a-predefined-key-keeps-that-items-action",
+      "example": {
+        "before": "contextMenu: [{ key: 'alignment', name: 'Align to grid', callback() { /* ... */ } }],",
+        "after": "contextMenu: [{ key: 'align_to_grid', name: 'Align to grid', callback() { /* ... */ } }],"
+      },
+      "match": {
+        "allOf": [
+          {
+            "property": "key",
+            "in": "menu-item",
+            "valueMatches": "^(?:row_above|row_below|col_left|col_right|remove_row|remove_col|clear_column|undo|redo|make_read_only|alignment|cut|copy|copy_column_headers_only|copy_with_column_group_headers|copy_with_column_headers|freeze_column|unfreeze_column|borders|commentsAddEdit|commentsRemove|commentsReadOnly|mergeCells|add_child|detach_from_parent|hidden_columns_hide|hidden_columns_show|hidden_rows_hide|hidden_rows_show|filter_by_condition|filter_operators|filter_by_condition2|filter_by_value|filter_action_bar|export_file|row_selection_remove|row_selection_clear)$"
+          },
+          {
+            "anyOf": [
+              {
+                "property": "contextMenu"
+              },
+              {
+                "property": "dropdownMenu"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "Check this menu item, whose key is the key of a predefined item or of an item a plugin adds. In the array form of contextMenu and dropdownMenu, Handsontable 20.0 reads such an object as a change to that item: the properties you leave out stay as the item has them, so the entry inherits its action, its hidden and disabled rules, and its submenu. In 19.x the object replaced the item. If you meant to change the predefined item, nothing needs to change. If the item is your own, give it a key of its own."
+    },
+    {
+      "id": "20.0.0/dropdown-menu-entry-render",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "a-dropdownmenu-entry-with-a-render-function-is-a-section",
+      "example": {
+        "before": "dropdownMenu: [{ key: 'note', name: 'Note', render(element) { /* ... */ } }],",
+        "after": "dropdownMenu: [{ key: 'note', title: 'Note', render(element) { /* ... */ } }],"
+      },
+      "match": {
+        "allOf": [
+          {
+            "property": "render",
+            "in": "menu-item",
+            "valueIs": "function"
+          },
+          {
+            "property": "dropdownMenu"
+          }
+        ]
+      },
+      "message": "Check this render function on a menu item, in a file that builds a column menu. Handsontable 20.0 reads an entry of the dropdownMenu list with a render function as a section: a group of controls drawn below the menu items, which needs a key and a title. In 19.x the menu never read render, so the function did nothing. If the function is your own bookkeeping, rename it. If you meant to draw the item, use renderer."
     }
   ]
 }
