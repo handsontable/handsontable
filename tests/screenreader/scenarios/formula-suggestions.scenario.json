@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "formula-suggestions",
   "surface": "The formula editor's function suggestions: typing a function's first letters, the arrow keys through the list, Tab inserting a function, and Escape out of the list and the edit.",
-  "group": "formulas",
+  "group": "structure",
   "page": "formula-builder-suggestions",
   "start": "page",
   "state": "formula-suggestions",

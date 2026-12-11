@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "formula-function-help",
   "surface": "The formula editor's function help: typing a function and its opening parenthesis, its arguments, the closing parenthesis, and Enter committing the formula and the result it shows.",
-  "group": "formulas",
+  "group": "structure",
   "page": "formula-builder-function-help",
   "start": "page",
   "state": "formula-function-help",
