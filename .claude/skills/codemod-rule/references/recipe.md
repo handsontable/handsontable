@@ -1,0 +1,94 @@
+# Recipe: a rule or an entry in the draft codemod
+
+Paths are relative to `codemod/`. The draft is the manifest with `"status": "draft"` (today `versions/20.0.0/`). Its rule
+ids start with `20.0.0/`. Each recipe below was run on develop, and the suite stayed green with only the files listed.
+
+## A. New section in the draft guide
+
+A heading the PR adds to the guide also goes into the snapshot that the codemod tests read. Insert one object, in
+document order, in `test/helpers/site-anchors/migration-from-19.0-to-20.0.json`:
+
+```json
+{ "level": 3, "markdown": "19. The fooBar option is renamed to bazQux", "id": "the-foobar-option-is-renamed-to-bazqux" }
+```
+
+`markdown` is the heading text as written, number included. Get `id` from the slug function of the tests:
+
+```bash
+node -e "import('./codemod/test/helpers/guide-anchors.mjs').then(m => console.log(m.slugOf('19. The fooBar option is renamed to bazQux')))"
+```
+
+Check that the output matches the anchor the docs build gives the heading: no number, lowercase, and a dash for each space.
+Then cover the section with B or C. When you only reword a heading, change its `markdown` and `id` in the snapshot, and change
+the `guide` anchor of the rule or entry that names it.
+
+## B. `notAutomated` entry
+
+Append to `notAutomated` in `versions/<draft>/manifest.json`:
+
+```json
+{
+  "guide": "the-foobar-option-is-renamed-to-bazqux",
+  "heading": "The fooBar option is renamed to bazQux",
+  "kind": "behavior",
+  "reason": "It changes when the grid fires the hook, and no pattern in your code shows who relies on the old order."
+}
+```
+
+- `heading` is plain text: no number, no code span, no bold.
+- `kind` is one of `behavior`, `compiler`, `default`, `deprecation`, or `not-breaking`. Pick the one a reader acts on.
+- `reason` is one sentence that says why the tool cannot find the spot.
+- For a change with no guide section (a row of the deprecation table), use `{ "title", "kind", "reason" }` instead of
+  `guide` and `heading`.
+- When a rule covers part of a section, the entry lists the rest and adds `"partial": true`.
+
+Files touched: the manifest, plus the snapshot when the section is new (A). No test file changes.
+
+## C. Rule
+
+1. Add the rule object to a file listed in `include` of the draft manifest (today `rules/detect.json`). Give it
+   `"id": "20.0.0/<slug>"` and `"guide": "<anchor>"` (or `"inGuide": false` when the guide has no section). Fill the
+   fields of its kind (`codemod/AGENTS.md` → "Rule fields by kind"). A `detect` rule needs `match`, `message` (start it with
+   an action verb, and the first sentence becomes the TODO), `severity` (`manual`, or `review` when the old form may still
+   be right), and usually `files`, `requires`, and `precheck`. Copy a shipped rule of the same shape.
+2. Remove the `notAutomated` entry of the section when the rule now covers all of it.
+3. Add two fixtures under `versions/<draft>/__fixtures__/`: `detect-<slug>/` with matches, and `detect-<slug>-negative/`
+   with near misses (a longer name that shares a prefix, the new form). Each holds `input.<ext>`, `output.<ext>`,
+   `options.json` (`{"only":["20.0.0/<slug>"]}`), and `report.json` in exact mode. Get the output and the report from a real
+   run, not by hand, because a report rule writes a TODO line in js and css, and the report line numbers count the input:
+
+   ```bash
+   P=$(mktemp -d); cp versions/20.0.0/__fixtures__/detect-<slug>/input.js "$P/"
+   (cd "$P" && git init -q && git add -A && git -c user.name=x -c user.email=x@x commit -qm i \
+     && node "$OLDPWD/bin/handsontable-codemod.mjs" migrate --from 19.0 --include-draft --only 20.0.0/<slug> --json > ../run.json)
+   cp "$P/input.js" versions/20.0.0/__fixtures__/detect-<slug>/output.js   # the file the run wrote
+   node -e "const r=require(process.argv[1]);console.log(JSON.stringify({exact:true,entries:r.entries.map(({ruleId,severity,line})=>({ruleId,severity,line}))},null,2))" "$P/../run.json"
+   ```
+
+   Write the JSON report outside the project: a file inside it makes the tree dirty, and the tool refuses to run. Read the
+   output and check that each TODO stands on a spot the guide says breaks. A negative fixture keeps `output` equal to
+   `input`, with `{"exact":true,"entries":[]}`.
+4. A `review` rule also goes into `REVIEW` of `test/review-class.test.mjs`. A rule with `requires: "option-object"` adds a
+   sample to `test/option-object-gate.test.mjs`. A released manifest also updates the README tables (`test/readme.test.mjs`);
+   a draft does not.
+
+Files touched: a rule file, two fixture directories, the manifest when an entry goes away, and the snapshot when the
+section is new (A).
+
+## D. Check
+
+```bash
+npm run test --prefix codemod          # about a minute; every fixture, the draft map, idempotency
+npm run lint --prefix codemod
+node codemod/bin/handsontable-codemod.mjs migrate --list --from 19.0 --to 20 --include-draft
+GATE_BASE=origin/develop node .github/scripts/codemod-rule-gate.mjs
+```
+
+Tests that fail and what each one means:
+
+- `draft-manifest.test.mjs`, "names no section that the guide does not have": an anchor is missing from the snapshot (A).
+- "has a rule or a notAutomated entry for every change of the guide": a snapshot heading has no rule or entry (B or C).
+- `fixtures.test.mjs`, "names every rule of every manifest": the new rule has no fixture whose `report.json` names it.
+- "produces the expected output and report": the `output` or the line numbers were written by hand. Regenerate them (C3).
+- `idempotency.test.mjs`: the rule reads its own TODO on the second run. Read the part through `blankToolComments()`,
+  which a `regex` or `selector` matcher already does, or use `code: true`.

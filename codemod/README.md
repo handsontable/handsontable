@@ -450,8 +450,8 @@ shortcuts of the editor), and selectors or queries that stop matching six contro
 pagination page size select, a sheet tab of the sheets bar, the Filter by value list of the column menu, an option or
 the search field of the multi-select editor, the comment editor's textarea, and the Filter by condition select, and stylesheets that restyle the toast or license
 popover close button with a selector the shared button outweighs. With `--include-draft` and no `--to`, a run from 19.0 ends at it.
-`--list` also counts the eight sections of the 20.0 guide that have no rule ("Changes with no rule, to read in the
-guide: 8 in 20.0.0.").
+`--list` also counts the sections of the 20.0 guide that have no rule ("Changes with no rule, to read in the
+guide: N in 20.0.0.").
 
 ```bash
 handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run

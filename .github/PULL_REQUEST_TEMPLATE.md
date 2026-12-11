@@ -41,6 +41,14 @@ by hand: the filename must be <number>.json with no suffix, and that is checked.
 Back-filling entries for OTHER PRs is the only case needing more than two –
 write [multiple changelogs] outside a comment for that. [skip changelog] does
 not lift the limit.
+
+Codemod rule: a PR with the `Breaking change` label, a changelog entry with
+"breaking": true or "type": "deprecated", or a new heading in the draft
+migration guide also adds a rule or a notAutomated entry to the draft in
+codemod/versions/ (the codemod-rule skill). When neither fits, write
+[no codemod rule: <reason>] in this description OUTSIDE any HTML comment, with
+a reason of three words or more – here, inside a comment, it is inert. The
+`Checks / codemod rule` job reads the live description: re-run it after an edit.
 -->
 
 ### Commands run

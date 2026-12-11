@@ -55,9 +55,17 @@ When you deprecate a public API, do all of the following in the same PR:
 - **Where:** `codemod/versions/<version>/rules/*.json`, in the version that ships the change. When that version has no directory yet, create its manifest with `"status": "draft"`; a draft runs only with `--include-draft`, so it does not affect users until the release flips it to `released`.
 - **Which version:** the one the change ships in, which is the next version on `develop`. Once a version has a release candidate its scope is frozen: its manifest takes corrections only, and a new change goes to the manifest of the version after it. The next release from `develop` is 20.0, so the draft is `codemod/versions/20.0.0/` with `"from": "19.0"`; if that version changes, rename the directory and the rule id prefix.
 - **What:** a rewrite rule (`safe: true`) when the old and the new form behave the same, otherwise a report rule that tells the user what to do. Add a fixture for the rule and a negative case. Kinds, fields, and the `safe` contract: `codemod/AGENTS.md`.
-- **When no rule fits:** some changes cannot be found in user code (a behavior change, a DOM structure change with no selector to match). Say so in the PR description in one sentence. The migration guide step is still required.
+- **When no rule fits:** some changes cannot be found in user code (a behavior change, a DOM structure change with no selector to match). Add a `notAutomated` entry for its guide section to the draft `manifest.json`, with one sentence of reason. Only when there is nothing for users to do and no guide section either, write `[no codemod rule: <reason>]` in the PR description (outside an HTML comment and outside code, with a reason of at least three words). The migration guide step is still required.
 
-This is a convention, not a gate: no check fails a PR without a rule.
+### The gate
+
+The `codemod rule` job of `checks.yml` blocks a PR whose base is not `master`, `release/*`, or `prod-docs/*`, while a manifest is a draft, when any of these holds and the PR changes neither `codemod/versions/<draft>/manifest.json` nor `codemod/versions/<draft>/rules/**` and has no marker:
+
+- the `Breaking change` label;
+- a `.changelogs/*.json` the PR adds or edits with `"breaking": true` or `"type": "deprecated"`;
+- a `##` or `###` heading added, removed, or reworded in the draft manifest's migration guide.
+
+A rename that keeps the old name working is still in the **When** list above, but nothing detects one, so it stays a convention: add its rule without being asked. A fixture-only change does not pass the gate. The reviewer judges a marker's reason, and whether the rule or entry matches the guide step. Run the gate locally with `GATE_BASE=origin/develop node .github/scripts/codemod-rule-gate.mjs`. The recipe for each answer is the `codemod-rule` skill; the CI wiring is in [`.ai/CI.md`](CI.md).
 
 ## What is NOT considered breaking
 
