@@ -646,8 +646,10 @@ For each configuration file the tool reports:
   `> 0.5%`, `cover 99.5%`, `since 2020`, `extends <config>`, and a query with `and`. The entry lists them and says to
   run `npx browserslist` to see which browsers they select.
 
-A message names each query once, and at most 10 of them, then "and N more". A project with no Browserslist configuration gets no entry. The tool never edits a configuration, and it does not read
-a bundler target (`target` in a Vite or webpack configuration). A `package.json` that names neither
+A message names each query once, and at most 10 of them, then "and N more". A project with no Browserslist
+configuration gets no entry from the rule. The tool never edits a configuration, and it does not read a bundler target
+(`target` in a Vite or webpack configuration). Every run to 19.0 lists the section under "Changes with no rule" as a
+partial entry, so these projects see it too. A `package.json` that names neither
 `handsontable` nor a wrapper is not checked itself (a monorepo root), but its configuration is read for the packages below
 it that do. A file the run does not read is not checked either, and the search never goes above the directory you run the tool in.
 
