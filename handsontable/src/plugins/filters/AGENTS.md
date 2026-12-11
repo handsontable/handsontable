@@ -412,7 +412,9 @@ fixtures.
 `ui/radioInput.ts` builds its `<i class="ht-icon">` once (`build()`), and the UI objects live as long as the
 plugin, so a runtime `theme.params({ icons })` or theme switch never reached it. `BaseUI#refreshIcons()` (a no-op
 in the base class) is overridden there to run `syncIcon()` against the existing element, and
-`#onAfterDropdownMenuShow` calls it on every element of every component after `restoreComponents()`. `syncIcon()`
+`#onAfterDropdownMenuShow` calls it on every element of every component. `restoreComponents()` runs earlier, in
+`#renderPanel()` right after the components mount: a menu with no items focuses the first control of the panel as
+it opens, before `afterDropdownMenuShow`, and the condition select must already show its value then. `syncIcon()`
 re-applies only when the theme's icons revision moved, so an ordinary menu open costs one class check per icon.
 The radio dot must stay the input's NEXT SIBLING (`input + .ht-icon` in `_radio.scss`): `build()` inserts it with
 `insertAdjacentElement('afterend', ...)` carrying the slot class, and the refresh finds it by that class instead of

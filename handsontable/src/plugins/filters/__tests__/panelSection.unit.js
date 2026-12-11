@@ -281,6 +281,26 @@ describe('Filters: the panel as a section of the column menu', () => {
       .toEqual(['condition', 'value', 'buttons']);
   });
 
+  it('should show the value of the condition select when a menu with no items focuses it on the first open', () => {
+    buildGrid({ dropdownMenu: ['filters'] });
+
+    const focusedTexts = [];
+    const onFocusIn = (event) => {
+      if (event.target.classList.contains('ht-select')) {
+        focusedTexts.push(event.target.textContent);
+      }
+    };
+
+    document.addEventListener('focusin', onFocusIn, true);
+    openMenu();
+    document.removeEventListener('focusin', onFocusIn, true);
+
+    const select = hot.getPlugin('dropdownMenu').menu.container.querySelector('.htFiltersMenuCondition .ht-select');
+
+    expect(document.activeElement).toBe(select);
+    expect(focusedTexts).toEqual(['None']);
+  });
+
   it('should leave the controls of the panel in the Tab order', () => {
     buildGrid();
 

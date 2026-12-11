@@ -2764,12 +2764,9 @@ export class Filters extends BasePlugin {
       return;
     }
 
-    this.restoreComponents(
-      Array.from(this.components.values()).filter((c): c is BaseComponent => c !== null)
-    );
-
-    // The UI elements live as long as the plugin, so a runtime `icons` remap or theme switch is
-    // picked up here rather than only at build time. Each `refreshIcons()` is a no-op unless the
+    // The components were restored when the panel was drawn (`#renderPanel()`). The UI elements live as
+    // long as the plugin, so a runtime `icons` remap or theme switch is picked up here rather than only at
+    // build time. Each `refreshIcons()` is a no-op unless the
     // theme's icons revision moved.
     this.components.forEach((component) => {
       component?.getElements().forEach(element => (element as BaseUI).refreshIcons());
@@ -2881,6 +2878,13 @@ export class Filters extends BasePlugin {
     const components = this.#getPanelComponents();
 
     components.forEach(component => component.mount(element));
+
+    // The column's saved state goes into the components here, not in `afterDropdownMenuShow`: a menu with no
+    // items puts the focus on the first control of the panel as it opens, before that hook, and the control
+    // must already show its value when it is focused.
+    this.restoreComponents(
+      Array.from(this.components.values()).filter((c): c is BaseComponent => c !== null)
+    );
 
     return () => components.forEach(component => component.unmount());
   }
