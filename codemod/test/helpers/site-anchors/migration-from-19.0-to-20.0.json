@@ -94,6 +94,11 @@
     },
     {
       "level": 3,
+      "markdown": "18. The pagination and sheets bar buttons are shared buttons",
+      "id": "the-pagination-and-sheets-bar-buttons-are-shared-buttons"
+    },
+    {
+      "level": 3,
       "markdown": "19. The `autocomplete` and `dropdown` lists are a listbox",
       "id": "the-autocomplete-and-dropdown-lists-are-a-listbox"
     },

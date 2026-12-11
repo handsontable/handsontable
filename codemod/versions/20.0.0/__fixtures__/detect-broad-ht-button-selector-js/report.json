@@ -1,0 +1,30 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/broad-ht-button-selector",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "20.0.0/broad-ht-button-selector",
+      "severity": "review",
+      "line": 6
+    },
+    {
+      "ruleId": "20.0.0/broad-ht-button-selector",
+      "severity": "review",
+      "line": 7
+    },
+    {
+      "ruleId": "20.0.0/broad-ht-button-selector",
+      "severity": "review",
+      "line": 8
+    },
+    {
+      "ruleId": "20.0.0/broad-ht-button-selector",
+      "severity": "review",
+      "line": 13
+    }
+  ]
+}

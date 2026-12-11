@@ -1,0 +1,34 @@
+.handsontable .ht-button.ht-page-first {
+  font-family: Georgia, serif;
+}
+
+.ht-sheets-bar__all.ht-button:focus-visible {
+  outline: 2px solid #1a42e8 !important;
+}
+
+.ht-pagination .ht-page-prev {
+  color: red;
+}
+
+.ht-sheets-bar__tab,
+.ht-sheets-bar__button--disabled,
+.ht-page-size-section,
+.ht-page-firstpage {
+  color: red;
+}
+
+.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible {
+  outline: 2px solid #1a42e8 !important;
+}
+
+.ht-page-first::before,
+.ht-page-prev:before,
+button:not(.ht-page-prev):focus,
+.ht-page-next:not(:focus),
+.ht-page-next:focus .ht-icon {
+  color: red;
+}
+
+.handsontable.ht-pagination .ht-button.ht-page-navigation-section__button:focus {
+  outline: 2px solid #1a42e8 !important;
+}

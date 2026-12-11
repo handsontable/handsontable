@@ -1,0 +1,19 @@
+.handsontable .ht-button:not(.ht-dialog) {
+  color: red;
+}
+
+.ht-button:not(.ht-notification__close) {
+  color: red;
+}
+
+.handsontable :not(.ht-dialog) .ht-button {
+  color: red;
+}
+
+:is(.ht-dialog, .my-panel) .ht-button {
+  color: red;
+}
+
+.ht-button:not(:nth-child(2n)) {
+  color: red;
+}

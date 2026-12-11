@@ -1,0 +1,22 @@
+.handsontable .ht-button {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+}
+
+.ht-button:hover {
+  color: red;
+}
+
+.ht-dialog .ht-button-row,
+#grid .ht-button:not(.ht-button--primary) {
+  outline: 2px solid red;
+}
+
+button.ht-button::before {
+  content: "";
+}
+
+.handsontable {
+  .ht-button {
+    color: red;
+  }
+}

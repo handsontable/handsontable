@@ -929,8 +929,9 @@ Traps of this migration:
 release from `develop` is 20.0. Its migration guide page exists
 (`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, nineteen numbered changes under "Changes in
 specific features" and two under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
-`include` (fourteen `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
-the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
+`include` (sixteen `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
+the reason the tool has no rule for it), plus a `partial: true` entry for section 18, which two rules cover in part.
+The guide is still edited by other people. The snapshot
 `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
 outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
 rendered page once the guide is published, and cover each new section with a rule or an entry
@@ -990,12 +991,20 @@ mark of the grid).
   because they still match (the aria-label branch reads no quote, comma, brace, or semicolon between the section and
   the `select`, so it never joins two strings of an inline script). A read of `getAttribute('aria-label')` has no
   pattern of its own, so the rule covers selectors only.
-- `20.0.0/overlay-close-shared-button` (guide section 16) reads stylesheets only. It reports `.ht-notification__close`
-  in a compound without `.ht-button` (the ghost button's rules outweigh it: a selector of the class alone, under
-  `.ht-notification`, or under `.handsontable`), and `::before` or `::after` (or the one-colon form) of
-  `.ht-license-popover__close`, which draws its glyph as an `.ht-icon` element now. `.ht-button.ht-notification__close`
-  in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`, and the license class alone stay
-  silent. A js selector for either button still finds it, so the rule leaves js alone.
+- `20.0.0/overlay-close-shared-button` (guide section 16) reads stylesheets and the `<style>` of a template. It reports
+  `.ht-notification__close` in a compound without `.ht-button` (the ghost button's rules outweigh it: a selector of the
+  class alone, under `.ht-notification`, or under `.handsontable`), and `::before` or `::after` (or the one-colon form)
+  of `.ht-license-popover__close`, which draws its glyph as an `.ht-icon` element now.
+  `.ht-button.ht-notification__close` in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`,
+  and the license class alone stay silent. A js selector for either button still finds it, so the rule leaves js alone.
+  Each item of the selector is anchored (it starts at the start of the text or a comma and ends at the end or a comma,
+  with no quote, `<`, brace, or semicolon in it outside an attribute selector `[...]`, so
+  `.ht-notification__close[data-x="a"]` and `[title="a,b"] .ht-notification__close` are items,
+  `detect-overlay-close-shared-button-attributes`), and no quote may follow it outside `[...]` (a lookahead to the end
+  of the text). `.ht-button` anywhere in the compound of the close class keeps it silent, also with an attribute
+  between. In a stylesheet a selector holds a quote only in an attribute selector, and in the raw text of a page the
+  quote that closes a string always follows, so an attribute value or an inline script query stays silent, a comma list
+  in it too (`detect-overlay-close-shared-button-html`).
 - `20.0.0/filters-condition-select-list` (the guide section on the Filter by condition select) reports the
   `.htUISelectCaption`, `.htUISelectCaptionLabel`, and `.htUISelectDropdown` classes, `.htMenu` in the compound of
   `.htFiltersConditionsMenu`, and a `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.htItemWrapper`
@@ -1023,6 +1032,63 @@ mark of the grid).
   `.htCommentTextArea`, and `[aria-label]` in the compound of `.htCommentTextArea` on either side. A descendant selector,
   `.htCommentsContainer > .htComments`, `.htComments > .ht-field`, `.htCommentCell`, `[aria-labelledby]`, and an unrelated `[aria-label]`
   stay silent. A read of `parentNode` has no pattern, so the rule covers selectors only.
+
+`20.0.0/broad-ht-button-selector` and `20.0.0/bar-button-shared-rules` cover guide section 18 (the pagination and
+sheets bar buttons are shared buttons) and share its anchor. Both are `review`, not `manual` like step 16's
+`20.0.0/overlay-close-shared-button`: the matcher reads selectors, never declarations, and most properties a matched rule
+sets (a color, a background, a border) behave as in 19.0, so a match is a rule to check, not a selector that broke.
+Both say `requires: "none"` with a `precheck`, like the selector rules above. A `notAutomated` entry with
+`partial: true` lists what neither rule sees.
+
+- `20.0.0/broad-ht-button-selector` (stylesheets, js strings, templates) reports a selector item whose last compound has
+  `.ht-button` as its only class (an optional `button` tag, then pseudo-classes, pseudo-elements, or attributes), under
+  any ancestor that is not a surface of its own (`.ht-dialog`, `.ht-empty-data-state`, `.ht-notification`, each with its
+  `__` and `--` classes, and `.ht-license-*`, written as a class of an ancestor compound, not inside a pseudo-class
+  function): `.handsontable .ht-button`, `#grid .ht-button:not(.ht-button--primary)`, a theme class or a wrapper of the
+  grid as the ancestor, `button.ht-button::before`, a `querySelectorAll('.ht-button')`, and CSS in a js string, a rule
+  nested in a block too (`@media`, or `.handsontable { .ht-button {} }`). An `anyOf` adds
+  `getElementsByClassName('ht-button')` (a `regex` with `code: true`). The item starts at the start of the text, a comma
+  that is not inside parentheses, a quote, `{`, or `}`, and ends at the end, a comma, a quote, or `{`, so a quoted value
+  of a template and a rule in a CSS-in-JS string are items too. A surface inside `:not()` or `:is()` is no scope:
+  `.handsontable .ht-button:not(.ht-dialog)`, `.ht-button:not(.ht-notification__close)`, `.handsontable :not(.ht-dialog)
+  .ht-button`, and `:is(.ht-dialog, .my-panel) .ht-button` still reach the bars and are reported
+  (`detect-broad-ht-button-selector-scopes`). Parentheses are read one level deep inside another pair
+  (`:not(:nth-child(2n))`, `:is(:not(.a), .b)`); a third level is not, so a surface or a comma behind one can be
+  misread. Silent: the guide's own fix (`:not()` of both `ht-page-navigation-section__button` and
+  `ht-sheets-bar__button`, chained or as one list, in either order; one of them alone still leaves the other bar), any
+  second class in the compound (step 16's `.ht-button.ht-notification__close`, `.ht-button.ht-button--primary`,
+  `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface ancestor, a child combinator right after
+  a compound with `.handsontable` or an id (`.handsontable > .ht-button`, `.handsontable.ht-theme-main > .ht-button`,
+  `#grid > .ht-button`: each bar button sits three levels below its bar's `.handsontable` element, under
+  `nav.ht-page-navigation-section` or `.ht-sheets-bar__controls`, and further below the container), `.ht-button__icon`,
+  the modifiers alone, and `classList.contains('ht-button')`. None of the 20.0 modifier classes exists in 19.0.
+- `20.0.0/bar-button-shared-rules` (stylesheets and the `<style>` of a template, not js: a js query of a 19.0 class
+  still finds the button; its items are anchored as in the step 16 rule, with the same lookahead for a quote, so an
+  attribute or an inline script query is not reported, a comma list in it too, `detect-bar-button-shared-rules-html`)
+  reads the ten 19.0 class names (`ht-page-navigation-section__button`, `ht-page-first`, `-prev`, `-next`, `-last`,
+  `ht-sheets-bar__button`, `__add`, `__all`, `__page-prev`, `__page-next`; the fixtures `detect-bar-button-shared-rules`
+  and `detect-bar-button-shared-rules-names` hold five each). It reports a selector item that is one of them alone (an
+  optional `button` tag and simple pseudo-classes, without parentheses), whose font, line height, `box-sizing`, and
+  `transition` `.handsontable .ht-button` now sets with more weight (with one pseudo-class, the same weight, so the
+  stylesheet loaded last wins), and a last compound with one of them and `:focus` or `:focus-visible` (neither inside
+  `:not()`) and no `.ht-button`, under any ancestor, whose outline the bars now take off with `outline: none
+  !important`. A class-alone rule that sets only a color is reported too; the message names the five properties to
+  check. Silent: a compound with `.ht-button`, a scoped rule that is not about focus (`.ht-pagination .ht-page-prev`), a
+  pseudo-element (`::before`, and the one-colon `:before`, `:after`, `:first-line`, `:first-letter`), `:not(:focus)`, a
+  descendant of the focused button (`.ht-page-next:focus .ht-icon`), `.ht-sheets-bar__tab`,
+  `.ht-sheets-bar__button--disabled`, and longer names. A functional pseudo-class (`.ht-page-prev:hover:not(:disabled)`)
+  is not read, and `button.ht-page-prev:hover` (more weight than the shared rule) is reported anyway: the rule is
+  `review`.
+- Known false positive of both rules: `matchStylesheetRules()` tests a nested Sass or CSS rule by its own selector
+  before the resolved one, so `.ht-dialog { .ht-button {} }` and `.ht-pagination { .ht-page-prev {} }` are reported,
+  although their flat forms stay silent. Judging a nested rule by its resolved selectors alone is an engine change for
+  every `selector` rule, with a round in the codemod QA repository. A template literal whose text after an interpolation
+  starts the item (`` `${scope} .ht-button` ``) is reported whatever `scope` holds, and a quote inside an attribute
+  value starts a new item (`.ht-dialog[data-x="a"] .ht-button` is reported). A rule nested in a CSS-in-JS block is read
+  by its own selector, as a nested rule of a stylesheet: `.ht-dialog { .ht-button {} }` in a js string is reported too.
+- Known gaps (in the `partial` entry): a page-wide focus outline (`button:focus-visible { outline: ... !important }`,
+  the guide's second Before block) no longer shows on these buttons either, but a selector of `button` alone fires on
+  almost every stylesheet; and a query of `.ht-button` whose selector is built at run time.
 
 The guide section 19 ("The `autocomplete` and `dropdown` lists are a listbox") has three rules, all `manual`, all with the
 anchor `the-autocomplete-and-dropdown-lists-are-a-listbox`:
@@ -1081,8 +1147,8 @@ Match only the forms the guide says break, and add the new form to the fixtures 
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the fourteen rules, the line "Changes with no rule, to read in the guide: 8 in
-20.0.0." and `14 rules: 0 rewrite, 14 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the sixteen rules, the line "Changes with no rule, to read in the guide: 9 in
+20.0.0." and `16 rules: 0 rewrite, 16 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error

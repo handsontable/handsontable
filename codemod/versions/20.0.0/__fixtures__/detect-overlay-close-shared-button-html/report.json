@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/overlay-close-shared-button",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "20.0.0/overlay-close-shared-button",
+      "severity": "manual",
+      "line": 9
+    }
+  ]
+}

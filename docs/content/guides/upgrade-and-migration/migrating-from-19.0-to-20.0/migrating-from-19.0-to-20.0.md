@@ -803,7 +803,8 @@ don't change, but more of the grid's button rules now reach them:
 
 **Affects:** Stylesheets that style `.ht-button` for the whole grid; stylesheets that set a focus outline on buttons
 for the whole page; stylesheets that set the font or the transition of these buttons through one 19.0 class name;
-and code that queries `.ht-button` elements inside the grid's root and counts or changes them.
+and code that queries `.ht-button` elements in the element that holds the grid and counts or changes them. The bars
+are not inside `hot.rootElement`, so a query there does not return their buttons.
 
 **Do:** Scope a rule or query on `.ht-button` to the surface you mean, for example `.ht-dialog .ht-button`, or leave
 the bars out with `:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button)`. Restore a page-wide focus
