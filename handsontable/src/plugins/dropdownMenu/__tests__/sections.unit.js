@@ -436,6 +436,42 @@ describe('DropdownMenu: the list of items and sections', () => {
     host.remove();
   });
 
+  it('should build the list for the column of the active selection range', () => {
+    const list = jest.fn(({ column }) => [column === 0 ? 'col_left' : 'col_right']);
+
+    createGrid({ dropdownMenu: list });
+    hot.selectCells([[0, 0, 0, 0], [0, 2, 0, 2]]);
+    // The highlight moves back to the first range, as Enter does on the last cell of the last range.
+    hot.selection.setActiveSelectionLayerIndex(0);
+    list.mockClear();
+    hot.getPlugin('dropdownMenu').open({ top: 0, left: 0 });
+
+    expect(hot.getSelectedRangeActive().highlight.col).toBe(0);
+    expect(list).toHaveBeenLastCalledWith({ hot, column: 0 });
+    expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toEqual(['col_left']);
+  });
+
+  it('should report every section listed before an item, once each', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    createGrid({
+      dropdownMenu: [
+        { key: 'first', title: 'First', render() {} },
+        { key: 'second', title: 'Second', render() {} },
+        'col_left',
+        'col_right',
+      ],
+    });
+    openMenu();
+
+    const messages = warn.mock.calls.map(([message]) => String(message)).filter(m => m.includes('stands before'));
+
+    warn.mockRestore();
+    expect(messages.length).toBe(2);
+    expect(messages[0]).toContain('"first"');
+    expect(messages[1]).toContain('"second"');
+  });
+
   it('should not call a `title` function while the grid is being built', () => {
     const title = jest.fn(() => 'Columns');
 

@@ -74,7 +74,8 @@ export interface DropdownMenuContext {
   /**
    * The visual index of the column the menu is built for, or `-1` when nothing is selected (a menu opened
    * through the API, or a command run with `executeCommand()`, with no selection). It is the column of the
-   * highlighted cell of the last selection: the column whose header button opened the menu. For a selection of
+   * highlighted cell of the active selection range: the column whose header button opened the menu. With several
+   * ranges selected, it is the range the highlight is in. For a selection of
    * several columns it is the column the selection started at, which can differ from the first column of the
    * range that an item such as `col_left` works on. For rows selected by their headers it is the first column.
    */
@@ -392,7 +393,9 @@ export class DropdownMenu extends BasePlugin {
     this.itemsFactory = new ItemsFactory(this.hot, DropdownMenu.DEFAULT_ITEMS, PLUGIN_KEY);
 
     const settings = this.hot.getSettings()[PLUGIN_KEY] as unknown;
-    const column = this.hot.getSelectedRangeLast()?.highlight.col ?? -1;
+    // The active range, as Filters reads it: with several ranges selected, Enter and Tab move the highlight
+    // between them, and the last range is then no longer the one the user is in.
+    const column = this.hot.getSelectedRangeActive()?.highlight.col ?? -1;
     const list = this.#readList(settings, column, reportUnresolvedKeys);
     const predefinedItems = {
       items: this.itemsFactory.getItems(list ? list.filter(entry => !this.#isSectionEntry(entry)) : settings)
@@ -776,8 +779,9 @@ export class DropdownMenu extends BasePlugin {
         } else if (!this.#isSectionEntry(entry)) {
           // Not on the build made while the plugin is enabled: a plugin that enables later has not added its
           // section yet, so its key still reads as an item there (`['col_left', section, 'filters']`).
-          if (sections.length > 0 && reportsOrder) {
-            this.#warnAboutSectionOrder(sections[sections.length - 1]);
+          if (reportsOrder) {
+            // Every section listed so far stands before this item, not only the last one.
+            sections.forEach(section => this.#warnAboutSectionOrder(section));
           }
 
           items.push(entry);
