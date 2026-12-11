@@ -1214,11 +1214,10 @@ describe('decideCellPopupScroll', () => {
     expect(decideCellPopupScroll('edit', 'grid', true)).toBe('follow');
   });
 
-  it('hides a popup the selection or an edit opened while its cell is not wholly in the view', () => {
-    expect(decideCellPopupScroll('selection', 'grid', false)).toBe('hide');
-    expect(decideCellPopupScroll('edit', 'grid', false)).toBe('hide');
-    expect(decideCellPopupScroll('selection', 'outside', false)).toBe('hide');
-    expect(decideCellPopupScroll('edit', 'outside', false)).toBe('hide');
+  it('closes a popup the selection or an edit opened once its cell left the view', () => {
+    expect(decideCellPopupScroll('selection', 'grid', false)).toBe('close');
+    expect(decideCellPopupScroll('edit', 'grid', false)).toBe('close');
+    expect(decideCellPopupScroll('selection', 'outside', false)).toBe('close');
   });
 
   it('keeps every popup at its cell on a scroll outside the grid while the cell is in view', () => {
@@ -1261,7 +1260,6 @@ describe('createPopupFollower with `cellPopup`', () => {
     const hooks = createHooks();
     const follow = jest.fn();
     const close = jest.fn();
-    const hide = jest.fn();
     const isCellInView = jest.fn(() => state.inView);
     const follower = createPopupFollower({
       hot: grid,
@@ -1271,12 +1269,11 @@ describe('createPopupFollower with `cellPopup`', () => {
         openedBy: () => state.openedBy,
         isCellInView,
         follow,
-        hide,
         close,
       },
     });
 
-    return { hooks, follow, hide, close, isCellInView, follower };
+    return { hooks, follow, close, isCellInView, follower };
   }
 
   it('registers `afterScroll` through the owner\'s registrar once, at creation', () => {
@@ -1303,32 +1300,16 @@ describe('createPopupFollower with `cellPopup`', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it('hides a popup an edit opened while the grid scrolled its cell out of the view, and shows it back after', () => {
+  it('closes a popup an edit opened once the grid scrolled its cell out of the view', () => {
     const state = { openedBy: 'edit' as CellPopupOpener | null, inView: true };
-    const { hooks, follow, hide, close } = followCell(state);
+    const { hooks, follow, close } = followCell(state);
 
     hooks.run('afterScroll');
     state.inView = false;
     hooks.run('afterScroll');
 
     expect(follow).toHaveBeenCalledTimes(1);
-    expect(hide).toHaveBeenCalledTimes(1);
-
-    state.inView = true;
-    hooks.run('afterScroll');
-
-    expect(follow).toHaveBeenCalledTimes(2);
-    expect(hide).toHaveBeenCalledTimes(1);
-    expect(close).not.toHaveBeenCalled();
-  });
-
-  it('closes, never hides, a popup a hover opened on the grid\'s own scroll, whatever the view', () => {
-    const { hooks, hide, close } = followCell({ openedBy: 'hover', inView: false });
-
-    hooks.run('afterScroll');
-
     expect(close).toHaveBeenCalledTimes(1);
-    expect(hide).not.toHaveBeenCalled();
   });
 
   it('does not ask for the cell, and calls nothing, while the popup is closed', () => {
@@ -1358,15 +1339,14 @@ describe('createPopupFollower with `cellPopup`', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it('hides a popup whose cell a scroll outside the grid or a resize moved out of the view', () => {
-    const { follow, hide, close, follower } = followCell({ openedBy: 'selection', inView: false });
+  it('closes a popup whose cell a scroll outside the grid or a resize moved out of the view', () => {
+    const { follow, close, follower } = followCell({ openedBy: 'selection', inView: false });
 
     follower.start();
     scroll(outside);
     window.dispatchEvent(new Event('resize'));
 
-    expect(hide).toHaveBeenCalledTimes(2);
-    expect(close).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(2);
     expect(follow).not.toHaveBeenCalled();
   });
 
@@ -1405,7 +1385,6 @@ describe('createPopupFollower with `cellPopup`', () => {
       const hooks = createHooks();
       const follow = jest.fn();
       const close = jest.fn();
-      const hide = jest.fn();
       const onScroll = jest.fn();
       const onResize = jest.fn();
       const isCellInView = jest.fn(() => state.inView);
@@ -1419,13 +1398,12 @@ describe('createPopupFollower with `cellPopup`', () => {
           openedBy: () => state.openedBy,
           isCellInView,
           follow,
-          hide,
           close,
           gridScrollOnly: true,
         },
       });
 
-      return { hooks, follow, hide, close, onScroll, onResize, isCellInView, follower };
+      return { hooks, follow, close, onScroll, onResize, isCellInView, follower };
     }
 
     it('does not run the rule on a scroll outside the grid or a resize, and leaves them to the owner', () => {
@@ -1456,7 +1434,7 @@ describe('createPopupFollower with `cellPopup`', () => {
 
     it('still runs the rule on the grid\'s own scroll', () => {
       const state = { openedBy: 'selection' as CellPopupOpener | null, inView: true };
-      const { hooks, follow, hide, close, follower } = followGridScrollOnly(state);
+      const { hooks, follow, close, follower } = followGridScrollOnly(state);
 
       follower.start();
       hooks.run('afterScroll');
@@ -1464,8 +1442,7 @@ describe('createPopupFollower with `cellPopup`', () => {
       hooks.run('afterScroll');
 
       expect(follow).toHaveBeenCalledTimes(1);
-      expect(hide).toHaveBeenCalledTimes(1);
-      expect(close).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalledTimes(1);
     });
   });
 });
