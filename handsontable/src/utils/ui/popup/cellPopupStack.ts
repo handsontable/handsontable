@@ -162,7 +162,8 @@ export function isInOtherCellPopup(
   }
 
   return Array.from(state.popups.entries()).some(([popupRank, popup]) =>
-    popupRank !== rank && isSamePopupCell(popup.cell, cell) && popup.element.contains(target as Node));
+    popupRank !== rank && !popup.element.hidden && isSamePopupCell(popup.cell, cell) &&
+    popup.element.contains(target as Node));
 }
 
 /**
