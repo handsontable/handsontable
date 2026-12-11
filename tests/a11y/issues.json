@@ -158,7 +158,7 @@
         { "source": "checks", "checks": ["keyboard-walker"], "kinds": ["focus-stop-unnamed"] },
         { "source": "checks", "checks": ["tree-snapshots"], "kinds": ["unnamed-control"] },
         { "source": "checks", "checks": ["tree-snapshots"], "kinds": ["focusable-without-role"], "pages": ["(?!data-provider-sheets-bar$).+"], "where": ["htFocusCatcher"] },
-        { "source": "axe", "axeIssues": ["filters-listbox"] },
+        { "source": "axe", "rules": ["aria-input-field-name", "aria-required-children", "label-content-name-mismatch"], "where": ["htUISelect|handsontableEditor|htFiltersMenuCondition"] },
         { "source": "website", "axeIssues": ["grid-editor-label"] },
         { "source": "checks", "checks": ["axe-discovery"], "rules": ["label", "aria-input-field-name", "select-name"] },
         { "source": "checks", "checks": ["axe-discovery"], "kinds": ["axe-violation"], "rules": ["aria-required-children"], "where": ["\\[role=\"listbox\"\\]"] },

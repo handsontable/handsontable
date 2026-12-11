@@ -214,3 +214,26 @@ Handsontable(document.createElement('div'), {
   // @ts-expect-error - parameters must be `unknown`; a narrowed signature is not assignable
   filterValueComparator: (a: string, b: string) => a.localeCompare(b),
 });
+
+// The parts of the filter panel and the number of conditions, at both levels. The column menu places the
+// panel with the `filters` key of its list.
+Handsontable(document.createElement('div'), {
+  filters: { panel: ['byCondition', 'byValue', 'buttons'], conditions: 2 },
+  columns: [{ filters: { panel: ['byValue', 'buttons'], conditions: 1 } }, { filters: false }],
+  dropdownMenu: ['col_left', '---------', 'filters'],
+});
+
+Handsontable(document.createElement('div'), {
+  // @ts-expect-error - a part of the panel is one of three names
+  filters: { panel: ['byColor'] },
+});
+
+Handsontable(document.createElement('div'), {
+  // @ts-expect-error - the panel offers one or two conditions
+  filters: { conditions: 3 },
+});
+
+Handsontable(document.createElement('div'), {
+  // @ts-expect-error - a column's panel is checked like the grid-level one
+  columns: [{ filters: { panel: ['filter_by_value'] } }],
+});
