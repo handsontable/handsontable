@@ -2,6 +2,7 @@ import { test, expect } from '../fixtures/test';
 import { CustomBordersLabPage } from '../fixtures/pages/CustomBordersLabPage';
 
 // leg-declarations: ignore computed-style -- the shared lab page object reads computed border and cell colors for the context-menu color spec; this spec counts layouts and border writes only, which no theme changes
+// leg-declarations: ignore pointer-offset -- the shared lab page object reads pixels at a point one pixel inside a frozen clone's edge for the freeze-line border specs; this spec presses nothing and reads no pixels
 
 const ROWS = 30;
 const COLS = 70;
