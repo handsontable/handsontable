@@ -11,8 +11,8 @@ import {
  * With `validationMessages` on, an invalid cell shows why it is invalid in a popup next to it. The popup
  * opens 250 ms after the pointer rests on the cell, and at once when the selection moves to it. Escape
  * hides it and the page still gets the key. A popup opened by the pointer closes on the grid's scroll; one
- * opened by the selection follows its cell. The cell names the popup through `aria-errormessage`, and the
- * focus never leaves the grid.
+ * opened by the selection follows its cell. The cell names a copy of the message through `aria-describedby`,
+ * written before the focus reaches the cell, and the focus never leaves the grid.
  *
  * Fixture data: Qty (column 0) rows 0 and 3 hold 500, and its validator passes 'Qty must be 1 to 100'.
  * Code (column 1) row 0 holds 'x', and its message comes from the `validationMessage` option with the
@@ -49,6 +49,10 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
   });
 
   test.describe('the pointer', () => {
+    test.beforeEach(async() => {
+      await grid.pauseClock();
+    });
+
     test('opens the popup 250 ms after the pointer rests on an invalid cell', async({ page }) => {
       await grid.cell(0, COLUMN.qty).hover();
       await page.clock.runFor(HOVER_DELAY_MS - 50);
@@ -190,26 +194,39 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       expect(said.filter(text => text.includes(QTY_MESSAGE))).toEqual([]);
     });
 
-    test('links the cell to the popup with `aria-errormessage` and its description, and drops both when it closes', async({ page }) => {
+    test('links the cell to the message through its description only, and drops the link when the popup closes', async({ page }) => {
       await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-invalid', 'true');
-      await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
       await expect(grid.cell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
 
       await grid.selectCell(1, COLUMN.qty);
       await page.keyboard.press('ArrowUp');
       await expect(grid.popup()).toBeVisible();
 
-      await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
-      expect(await grid.errorMessageTextOf(grid.cell(0, COLUMN.qty))).toContain(QTY_MESSAGE);
-      expect((await grid.describedByTextsOf(grid.cell(0, COLUMN.qty))).at(-1)).toContain(QTY_MESSAGE);
-      expect(await grid.isErrorMessageElementHidden(grid.cell(0, COLUMN.qty))).toBe(false);
       await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
+      await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-invalid', 'true');
+      await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+      expect(await grid.messageCopyTextOf(grid.cell(0, COLUMN.qty))).toMatch(QTY_READER_TEXT);
+      expect(await grid.isMessageCopyHidden(grid.cell(0, COLUMN.qty))).toBe(true);
 
       await page.keyboard.press('ArrowDown');
 
       await expect(grid.popup()).toBeHidden();
-      await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
       await expect(grid.cell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+    });
+
+    test('describes the cell before the focus reaches it, so a reader reads the message on the first visit', async({ page }) => {
+      await grid.selectCell(1, COLUMN.qty);
+      await expect(grid.cell(1, COLUMN.qty)).toBeFocused();
+      await grid.recordDescriptionsOnFocus();
+
+      await page.keyboard.press('ArrowUp');
+      await expect(grid.cell(0, COLUMN.qty)).toBeFocused();
+      await expect(grid.popup()).toBeVisible();
+
+      const arrivals = (await grid.descriptionsOnFocus()).filter(entry => entry.testId === `cell-0-${COLUMN.qty}`);
+
+      expect(arrivals).toHaveLength(1);
+      expect(arrivals[0].descriptions.at(-1)).toMatch(QTY_READER_TEXT);
     });
 
     test('opens on the inline end of the cell, top aligned', async({ page }) => {
@@ -227,6 +244,21 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       await grid.selectCell(2, COLUMN.last);
       await page.keyboard.press('ArrowUp');
       await expect(grid.popup()).toBeVisible();
+
+      const { popup, cell } = await boxes(grid, 1, COLUMN.last);
+
+      expect(Math.abs(popup.x + popup.width - cell.x)).toBeLessThanOrEqual(TOUCH);
+    });
+
+    test('places the popup by its new text when a render changes the message', async({ page }) => {
+      await grid.selectCell(2, COLUMN.last);
+      await page.keyboard.press('ArrowUp');
+      await expect(grid.popup()).toBeVisible();
+
+      const longMessage = 'Last must be a whole number from 1 to 100, with no letters, no spaces, and no decimals';
+
+      await grid.replaceInvalidReasonAndRender(1, COLUMN.last, longMessage);
+      await expect(grid.popup()).toContainText(longMessage);
 
       const { popup, cell } = await boxes(grid, 1, COLUMN.last);
 
@@ -358,7 +390,7 @@ test.describe('Validation message popup, option off', { tag: THEMES_TAG }, () =>
       await page.clock.runFor(HOVER_DELAY_MS * 2);
 
       await expect(grid.popup()).toHaveCount(0);
-      await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+      await expect(grid.cell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
       expect(await grid.invalidReason(0, COLUMN.qty)).toEqual({ reason: QTY_MESSAGE, title: undefined });
     });
   });
@@ -373,20 +405,18 @@ test.describe('Validation message popup, grid in a shadow root', { tag: THEMES_T
     await page.keyboard.press('ArrowUp');
     await expect(grid.popup()).toBeVisible();
 
-    await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
-    expect(await grid.errorMessageTextOf(grid.cell(0, COLUMN.qty))).toContain(QTY_MESSAGE);
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
+    await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
 
     const described = await grid.describedByTextsOf(grid.cell(0, COLUMN.qty));
 
     expect(described).not.toContain(null);
-    expect(described.at(-1)).toContain(QTY_MESSAGE);
-    expect(await grid.isErrorMessageElementHidden(grid.cell(0, COLUMN.qty))).toBe(false);
-    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
+    expect(described.at(-1)).toMatch(QTY_READER_TEXT);
+    expect(await grid.isMessageCopyHidden(grid.cell(0, COLUMN.qty))).toBe(true);
 
     await page.keyboard.press('ArrowDown');
 
     await expect(grid.popup()).toBeHidden();
-    await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
     await expect(grid.cell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
   });
 });
@@ -400,15 +430,14 @@ test.describe('Validation message popup, frozen first column', { tag: THEMES_TAG
     await page.keyboard.press('ArrowUp');
     await expect(grid.popup()).toBeVisible();
 
-    await expect(grid.frozenCell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
-    expect(await grid.errorMessageTextOf(grid.frozenCell(0, COLUMN.qty))).toContain(QTY_MESSAGE);
     await expect(grid.frozenCell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
-    await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+    expect(await grid.messageCopyTextOf(grid.frozenCell(0, COLUMN.qty))).toMatch(QTY_READER_TEXT);
+    await expect(grid.cell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
 
     await page.keyboard.press('ArrowDown');
 
     await expect(grid.popup()).toBeHidden();
-    await expect(grid.frozenCell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+    await expect(grid.frozenCell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
   });
 });
 
@@ -421,20 +450,20 @@ test.describe('Validation message popup, two grids on one page', { tag: THEMES_T
     await page.keyboard.press('ArrowUp');
 
     await expect(grid.shownPopups()).toHaveCount(1);
-    await expect(grid.secondGridCell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+    await expect(grid.secondGridCell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
 
     await page.keyboard.press('Escape');
 
     await expect(grid.shownPopups()).toHaveCount(0);
-    await expect(grid.secondGridCell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+    await expect(grid.secondGridCell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
 
     await grid.selectCell(1, COLUMN.qty);
     await page.keyboard.press('ArrowUp');
 
     await expect(grid.shownPopups()).toHaveCount(1);
     await expect(grid.shownPopups()).toContainText(QTY_MESSAGE);
-    await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
-    await expect(grid.secondGridCell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
+    await expect(grid.secondGridCell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
 
     await page.keyboard.press('Escape');
 
@@ -456,7 +485,7 @@ test.describe('Validation message popup, two grids on one page', { tag: THEMES_T
 
     await expect(grid.shownPopups()).toHaveCount(1);
     await expect(grid.shownPopups()).toContainText(QTY_MESSAGE);
-    await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
   });
 
   test('Escape hides the first grid\'s popup opened by the pointer while the second grid has the keyboard', async({ page, theme, bundle }) => {
@@ -468,7 +497,7 @@ test.describe('Validation message popup, two grids on one page', { tag: THEMES_T
     await page.clock.runFor(HOVER_DELAY_MS + 10);
 
     await expect(grid.shownPopups()).toHaveCount(1);
-    await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-errormessage');
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
 
     await page.keyboard.press('Escape');
 

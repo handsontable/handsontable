@@ -18,9 +18,12 @@ export const COLUMN = {
 interface ValidationMessagesWindow {
   htValidated?: boolean;
   htPageKeys: Array<{ key: string, defaultPrevented: boolean }>;
+  htFocusDescriptions: Array<{ testId: string | null, descriptions: Array<string | null> }>;
   hot2: { selectCell(row: number, col: number): void };
   hot: {
     selectCell(row: number, col: number): void;
+    setCellMeta(row: number, col: number, key: string, value: unknown): void;
+    render(): void;
     deselectCell(): void;
     getActiveEditor(): { isOpened(): boolean } | undefined;
     getCellMeta(row: number, col: number): Record<string, unknown>;
@@ -206,12 +209,37 @@ export class ValidationMessagesPage {
   }
 
   /**
+   * Writes a new message to the cell meta and renders the grid, as a validation that finds a new reason does.
+   */
+  async replaceInvalidReasonAndRender(row: number, col: number, reason: string): Promise<void> {
+    await this.page.evaluate(([r, c, text]) => {
+      const { hot } = window as unknown as ValidationMessagesWindow;
+
+      hot.setCellMeta(r as number, c as number, 'invalidReason', text);
+      hot.render();
+    }, [row, col, reason] as const);
+  }
+
+  /**
    * The value of a cell.
    */
   async valueAt(row: number, col: number): Promise<unknown> {
     return this.page.evaluate(([r, c]) => {
       return (window as unknown as ValidationMessagesWindow).hot.getDataAtCell(r, c);
     }, [row, col]);
+  }
+
+  /**
+   * Stops the fake clock `recordAnnouncements()` installed. `page.clock.install()` leaves it running with the wall
+   * clock, so the hover delay and the hide delay also passed while a slow step ran, and a popup opened or closed
+   * before the test ran the clock. Paused, only `page.clock.runFor()` moves the delays. The pause lands a minute
+   * ahead of the page's time, as `sheets-bar-touch-menus.spec.ts` does: the clock keeps running until the call
+   * arrives, and a point it has already passed is refused.
+   */
+  async pauseClock(): Promise<void> {
+    const now = await this.page.evaluate(() => Date.now());
+
+    await this.page.clock.pauseAt(now + 60_000);
   }
 
   /**
@@ -222,12 +250,42 @@ export class ValidationMessagesPage {
   }
 
   /**
-   * The text of the element a cell's `aria-errormessage` names, looked up in the tree the cell is in (its
-   * document, or its shadow root), or `null` when it names none or the id does not resolve there.
+   * Starts recording, for every element that gets the focus, its `data-testid` and the texts its `aria-describedby`
+   * names at the moment the focus arrives, before a later step can change them.
    */
-  async errorMessageTextOf(cell: Locator): Promise<string | null> {
+  async recordDescriptionsOnFocus(): Promise<void> {
+    await this.page.evaluate(() => {
+      const target = window as unknown as ValidationMessagesWindow;
+
+      target.htFocusDescriptions = [];
+      document.addEventListener('focusin', (event) => {
+        const element = event.target as HTMLElement;
+        const root = element.getRootNode() as Document | ShadowRoot;
+
+        target.htFocusDescriptions.push({
+          testId: element.getAttribute('data-testid'),
+          descriptions: (element.getAttribute('aria-describedby') ?? '').split(' ').filter(id => id !== '')
+            .map(id => root.getElementById(id)?.textContent ?? null),
+        });
+      }, true);
+    });
+  }
+
+  /**
+   * What `recordDescriptionsOnFocus()` recorded, in order.
+   */
+  async descriptionsOnFocus(): Promise<Array<{ testId: string | null, descriptions: Array<string | null> }>> {
+    return this.page.evaluate(() => [...(window as unknown as ValidationMessagesWindow).htFocusDescriptions]);
+  }
+
+  /**
+   * The text of the element the last token of a cell's `aria-describedby` names (the copy of the message), looked
+   * up in the tree the cell is in (its document, or its shadow root), or `null` when the cell names none or the id
+   * does not resolve there.
+   */
+  async messageCopyTextOf(cell: Locator): Promise<string | null> {
     return cell.evaluate((td) => {
-      const id = td.getAttribute('aria-errormessage');
+      const id = (td.getAttribute('aria-describedby') ?? '').split(' ').filter(token => token !== '').at(-1);
       const root = td.getRootNode() as Document | ShadowRoot;
 
       return id ? (root.getElementById(id)?.textContent ?? null) : null;
@@ -235,12 +293,12 @@ export class ValidationMessagesPage {
   }
 
   /**
-   * Whether the element a cell's `aria-errormessage` names is hidden from assistive technology (`hidden`, or no box
-   * because of `display: none`), or `null` when the id names nothing in the cell's tree.
+   * Whether the element the last token of a cell's `aria-describedby` names is hidden from assistive technology
+   * (`hidden`, or no box because of `display: none`), or `null` when the token names nothing in the cell's tree.
    */
-  async isErrorMessageElementHidden(cell: Locator): Promise<boolean | null> {
+  async isMessageCopyHidden(cell: Locator): Promise<boolean | null> {
     return cell.evaluate((td) => {
-      const id = td.getAttribute('aria-errormessage');
+      const id = (td.getAttribute('aria-describedby') ?? '').split(' ').filter(token => token !== '').at(-1);
       const root = td.getRootNode() as Document | ShadowRoot;
       const element = id ? root.getElementById(id) : null;
 

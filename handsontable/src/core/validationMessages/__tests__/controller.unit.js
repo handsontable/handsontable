@@ -116,7 +116,7 @@ describe('the validation message popup controller', () => {
     hot.selectCell(0, 0);
 
     expect(popups()).toEqual([]);
-    expect(hot.getCell(0, 0).hasAttribute('aria-errormessage')).toBe(false);
+    expect(hot.getCell(0, 0).getAttribute('aria-describedby') ?? '').not.toContain('validation-message');
   });
 
   it('turns the popup on again when the option comes back', async() => {
