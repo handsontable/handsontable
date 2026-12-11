@@ -292,6 +292,19 @@ test('a rule the base gained after the fork is not this pull request\'s answer',
   assert.equal(result.status, 1, result.stdout);
 });
 
+test('a changelog entry the base edited after the fork is not this pull request\'s trigger', () => {
+  // Why the diff is base...head: base..head lists every file the base changed since the fork as the pull
+  // request's own, and the gate would read another pull request's breaking entry at the head.
+  const entry = '.changelogs/14600.json';
+  const result = run({
+    seed: { [entry]: JSON.stringify({ title: 'Removed a thing', type: 'removed', breaking: true }) },
+    later: { [entry]: JSON.stringify({ title: 'Removed the thing.', type: 'removed', breaking: true }) },
+  });
+
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /✅ Pass: no `Breaking change` label/);
+});
+
 test('a rule the base dropped after the fork is not this pull request\'s answer either', () => {
   // The answer is read from the merge-base: against the live tip, the dropped rule would read as one the
   // pull request adds.
