@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+  <head>
+    <style>
+      .ht-notification__close {
+        color: red;
+      }
+
+      .ht-license-popover__close::before {
+        content: "x";
+      }
+
+      .handsontable .ht-button.ht-notification__close {
+        color: blue;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="grid"></div>
+    <button data-close=".ht-notification__close">Close</button>
+    <script>
+      document.querySelector('.ht-notification__close');
+    </script>
+  </body>
+</html>

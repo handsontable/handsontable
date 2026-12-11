@@ -990,12 +990,16 @@ mark of the grid).
   because they still match (the aria-label branch reads no quote, comma, brace, or semicolon between the section and
   the `select`, so it never joins two strings of an inline script). A read of `getAttribute('aria-label')` has no
   pattern of its own, so the rule covers selectors only.
-- `20.0.0/overlay-close-shared-button` (guide section 16) reads stylesheets only. It reports `.ht-notification__close`
-  in a compound without `.ht-button` (the ghost button's rules outweigh it: a selector of the class alone, under
-  `.ht-notification`, or under `.handsontable`), and `::before` or `::after` (or the one-colon form) of
-  `.ht-license-popover__close`, which draws its glyph as an `.ht-icon` element now. `.ht-button.ht-notification__close`
-  in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`, and the license class alone stay
-  silent. A js selector for either button still finds it, so the rule leaves js alone.
+- `20.0.0/overlay-close-shared-button` (guide section 16) reads stylesheets and the `<style>` of a template. It reports
+  `.ht-notification__close` in a compound without `.ht-button` (the ghost button's rules outweigh it: a selector of the
+  class alone, under `.ht-notification`, or under `.handsontable`), and `::before` or `::after` (or the one-colon form)
+  of `.ht-license-popover__close`, which draws its glyph as an `.ht-icon` element now.
+  `.ht-button.ht-notification__close` in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`,
+  and the license class alone stay silent. A js selector for either button still finds it, so the rule leaves js alone.
+  Each item of the selector is anchored (it starts at the start of the text or a comma and ends at the end or a comma,
+  with no quote, `<`, brace, or semicolon in it), so in the raw text of a page an attribute value or an inline script
+  query stays silent (`detect-overlay-close-shared-button-html`); a raw comma list with no quote in the item
+  (`.a,.ht-notification__close,.b`) would still be read.
 - `20.0.0/filters-condition-select-list` (the guide section on the Filter by condition select) reports the
   `.htUISelectCaption`, `.htUISelectCaptionLabel`, and `.htUISelectDropdown` classes, `.htMenu` in the compound of
   `.htFiltersConditionsMenu`, and a `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.htItemWrapper`
