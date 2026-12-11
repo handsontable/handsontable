@@ -89,7 +89,7 @@ To deploy the documentation to the [production environment](https://handsontable
 A push to a `prod-docs/<MAJOR.MINOR>` branch builds and pushes that branch's Docker image. The deploy itself always runs from the checkout of the **latest** branch, the one with the highest stable release minor, so the deploy scripts and `cloudflare/_worker.js` of an older branch never reach production:
 
 - On the latest branch, the same run assembles and deploys the site.
-- On an older branch, the run dispatches the workflow on the latest branch with `deploy-only`, and links to that run in its summary.
+- On an older branch, the run dispatches the workflow on the latest branch with `deploy-only`, and links to that run in its summary. The older branch's run ends green as soon as GitHub accepts the dispatch, so it says nothing about the deploy. After a hotfix push to an older branch, open the dispatched run on the latest branch: a failed deploy shows up only there.
 
 The workflow has two manual inputs:
 
@@ -107,7 +107,7 @@ During assembly, four scripts post-process the frozen previous-version builds (w
 - `stripCanonicalLinks.mjs` removes the canonical link from every previous version (see [Older versions stay out of search results](#older-versions-stay-out-of-search-results)).
 - `injectOldDocsNotice.mjs` gives every previous version the old-docs banner and popup of the current docs, and installs their script and stylesheet once under `/docs/_old-docs-notice/` with a content hash in the file names. The hash guards against edge and browser caching: a new Pages deployment does not keep the old hashed files, so a stale cached page requests files that now answer 404, and shows no notice or an unstyled one until the page is reloaded. It runs after `rewriteVersionedPaths.mjs` and `stripCanonicalLinks.mjs`.
 
-The notice is cosmetic, so `build_current_version.sh` runs the injection per version, and the asset install, so that a failure prints a `::warning::` and the deploy goes on. The content of every version still ships. If only the asset install fails, the injected pages link files that do not exist: VuePress pages keep their old banner (the new one stays visually hidden), and Astro pages show the new banner without its styles.
+The notice is cosmetic, so `build_current_version.sh` runs the asset install, and the injection per version, so that a failure prints a `::warning::` and the deploy goes on. The content of every version still ships. The assets are installed before the version loop, and when the install fails no page is injected, so every version keeps its old banner. A VuePress page's new banner is staged visually hidden by that stylesheet alone, so a page injected without it would show the bare banner above the app.
 
 These changes take effect in production only after they land on the latest `prod-docs/<MAJOR.MINOR>` branch, because every deploy runs from its checkout. A hotfix push to an older branch builds its image and hands the deploy to the latest branch, so it cannot revert an assembly-script change. The same holds for `cloudflare/_worker.js`, which the deploy copies from the latest branch's checkout.
 

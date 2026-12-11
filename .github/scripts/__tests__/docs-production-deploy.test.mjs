@@ -269,19 +269,266 @@ test('the old-docs notice is injected per version after the path rewrite and the
   assert.ok(strip < inject, 'the injector must run after stripCanonicalLinks.mjs');
 });
 
-test('the notice assets are installed once, after the latest version is copied in', () => {
-  const copy = assembly.indexOf('docker cp "$img_id:/usr/share/nginx/html/docs" ./docs');
-  const install = assembly.indexOf('node injectOldDocsNotice.mjs --install-assets ./docs/docs');
+// The fail-closed checks and the job conditions, run for real. A text match cannot tell `exit 1`
+// from `exit 0`, or `&&` from `||`; these run the step scripts and evaluate the `if:` expressions.
 
-  assert.ok(copy !== -1, 'the latest version copy was not found');
-  assert.ok(install > copy, '--install-assets must come after the latest docker cp, which would overwrite it');
-  assert.equal(assembly.split('--install-assets').length - 1, 1);
+/**
+ * The shell script of a step, dedented.
+ *
+ * @param {string} jobId The job.
+ * @param {string} name The step name.
+ * @returns {string} The `run:` block.
+ */
+function stepScript(jobId, name) {
+  const step = steps(job(raw, jobId)).find(block => block.includes(`name: ${name}`));
+
+  assert.ok(step, `${jobId} has no "${name}" step`);
+
+  const [, body] = step.split(/^ {8}run: \|\n/m);
+
+  assert.ok(body, `"${name}" has no run block`);
+
+  return body.split('\n').filter(line => line.startsWith(' '.repeat(10)) || line === '').map(line => line.slice(10)).join('\n');
+}
+
+/**
+ * Runs a step script the way GitHub runs a `run:` step (`bash -e`), in a scratch directory.
+ *
+ * @param {string} script The script.
+ * @param {Record<string, string>} env Its environment.
+ * @param {Record<string, string>} [files] Files to create first, by relative path.
+ * @returns {number | null} The exit status.
+ */
+function runStep(script, env, files = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'docs-production-step-'));
+
+  try {
+    for (const [relativePath, content] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, relativePath)), { recursive: true });
+      writeFileSync(path.join(dir, relativePath), content);
+    }
+
+    return spawnSync('bash', ['-eo', 'pipefail', '-c', script], { cwd: dir, env: { PATH: process.env.PATH, ...env } }).status;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('the latest-branch guard passes the latest branch only', () => {
+  const script = stepScript('deploy', 'Verify this ref is the latest docs branch');
+
+  assert.equal(runStep(script, { GITHUB_REF_NAME: 'prod-docs/19.0', LATEST_BRANCH: 'prod-docs/19.0' }), 0);
+  assert.notEqual(runStep(script, { GITHUB_REF_NAME: 'prod-docs/18.1', LATEST_BRANCH: 'prod-docs/19.0' }), 0);
+  assert.notEqual(runStep(script, { GITHUB_REF_NAME: 'prod-docs/19.0', LATEST_BRANCH: '' }), 0);
 });
 
-test('a failed notice injection or asset install warns and does not stop the deploy', () => {
-  // Under `set -e` a bare failing call would abort the assembly, so both calls sit in an `if !`.
-  assert.match(assembly, /if ! node injectOldDocsNotice\.mjs "\.\/docs\/docs\/\$version" "\$version" "\$LATEST_VERSION"; then\n\s+echo "::warning::/);
-  assert.match(assembly, /if ! node injectOldDocsNotice\.mjs --install-assets \.\/docs\/docs; then\n\s+echo "::warning::/);
+test('the assembled-version check passes only when the assembly resolved this branch', () => {
+  const script = stepScript('deploy', 'Verify the assembled latest version matches this branch');
+  const assembled = version => ({ 'deploy/LATEST_DOCS_VERSION': version });
+
+  assert.equal(runStep(script, { GITHUB_REF_NAME: 'prod-docs/19.0' }, assembled('19.0')), 0);
+  assert.notEqual(runStep(script, { GITHUB_REF_NAME: 'prod-docs/19.0' }, assembled('19.1')), 0);
+  assert.notEqual(runStep(script, { GITHUB_REF_NAME: 'prod-docs/19.0' }), 0, 'a missing file must fail');
+});
+
+test('no fail-closed check, and no job that decides a deploy, may continue on error', () => {
+  for (const name of ['Verify this ref is the latest docs branch', 'Verify the assembled latest version matches this branch']) {
+    assert.doesNotMatch(stepNamed('deploy', name), /continue-on-error/, name);
+  }
+
+  for (const id of ['image', 'resolve', 'delegate', 'deploy']) {
+    const [header] = jobBody(id).split(/^ {4}steps:$/m);
+
+    assert.doesNotMatch(header, /continue-on-error/, id);
+  }
+});
+
+/**
+ * Evaluates a job's `if:` in a scenario. Covers the subset the file uses: `!cancelled()`,
+ * `startsWith()`, property paths, string literals, `==`, `!=`, `!`, `&&`, `||`, and parentheses.
+ * Anything else throws, so a new construct in a condition fails this test until it is covered.
+ *
+ * @param {string} id The job.
+ * @param {object} context `github`, `inputs`, `needs`, and `cancelled`.
+ * @returns {boolean} Whether the job runs.
+ */
+function jobRuns(id, context) {
+  const condition = /^ {4}if: \$\{\{ (.*) \}\}$/m.exec(jobBody(id))?.[1];
+
+  assert.ok(condition, `${id} has no if: \${{ }} condition`);
+
+  const expression = condition
+    .replace(/inputs\.([a-z-]+)/g, (match, name) => `inputs[${JSON.stringify(name)}]`)
+    .replace(/==/g, '===')
+    .replace(/!===/g, '!==');
+  const leftover = expression
+    .replace(/'[^']*'/g, '')
+    .replace(/inputs\["[a-z-]+"\]/g, '')
+    .replace(/\b(github|needs|startsWith|cancelled)\b(\.[a-z_]+)*/g, '')
+    .replace(/[\s()!=&|,]/g, '');
+
+  assert.equal(leftover, '', `${id}: unsupported construct in "${condition}"`);
+
+  const startsWith = (value, prefix) => String(value).toLowerCase().startsWith(prefix.toLowerCase());
+  const evaluate = new Function('github', 'inputs', 'needs', 'startsWith', 'cancelled', `return (${expression});`);
+
+  return Boolean(evaluate(context.github, context.inputs, context.needs, startsWith, () => context.cancelled));
+}
+
+/**
+ * Walks the four jobs in order for one run, the way GitHub would.
+ *
+ * @param {object} scenario `ref`, optional `inputs`, `imageFails`, and `cancelled`.
+ * @returns {{ image: boolean, resolve: boolean, delegate: boolean, deploy: boolean }} Which jobs run.
+ */
+function runJobs({ ref, inputs = {}, imageFails = false, cancelled = false }) {
+  const github = { ref: `refs/heads/${ref}`, ref_name: ref };
+  const allInputs = { 'deploy-only': false, 'dry-run': false, ...inputs };
+  const needs = { image: { result: 'skipped' }, resolve: { result: 'skipped', outputs: { latest: '' } } };
+  const context = { github, inputs: allInputs, needs, cancelled };
+  const ran = { image: jobRuns('image', context) && !cancelled };
+
+  if (ran.image) {
+    needs.image.result = imageFails ? 'failure' : 'success';
+  }
+
+  ran.resolve = jobRuns('resolve', context);
+
+  if (ran.resolve) {
+    needs.resolve = { result: 'success', outputs: { latest: 'prod-docs/19.0' } };
+  }
+
+  ran.delegate = jobRuns('delegate', context);
+  ran.deploy = jobRuns('deploy', context);
+
+  return ran;
+}
+
+const JOB_SCENARIOS = [
+  ['a push to the latest branch builds and deploys', { ref: 'prod-docs/19.0' }, { image: true, resolve: true, delegate: false, deploy: true }],
+  ['a push to an older branch builds and delegates', { ref: 'prod-docs/18.1' }, { image: true, resolve: true, delegate: true, deploy: false }],
+  ['a failed image build stops everything after it', { ref: 'prod-docs/18.1', imageFails: true }, { image: true, resolve: false, delegate: false, deploy: false }],
+  ['a delegated deploy-only run deploys without a build', { ref: 'prod-docs/19.0', inputs: { 'deploy-only': true } }, { image: false, resolve: true, delegate: false, deploy: true }],
+  ['a dry run on a pull request branch assembles only', { ref: 'docs/feature', inputs: { 'dry-run': true } }, { image: false, resolve: true, delegate: false, deploy: true }],
+  ['a dry run on an older branch never delegates', { ref: 'prod-docs/18.1', inputs: { 'dry-run': true } }, { image: false, resolve: true, delegate: false, deploy: true }],
+  ['a plain dispatch on develop does nothing', { ref: 'develop' }, { image: false, resolve: true, delegate: false, deploy: false }],
+  ['prod-docs/latest is ignored', { ref: 'prod-docs/latest' }, { image: false, resolve: false, delegate: false, deploy: false }],
+  ['a cancelled run starts nothing', { ref: 'prod-docs/18.1', cancelled: true }, { image: false, resolve: false, delegate: false, deploy: false }],
+];
+
+for (const [label, scenario, expected] of JOB_SCENARIOS) {
+  test(`job conditions: ${label}`, () => {
+    assert.deepEqual(runJobs(scenario), expected);
+  });
+}
+
+// The assembly script, run for real against stubbed `docker` and `node`. The stubs log every call,
+// so the tests read the order of the calls, not the text of the script.
+
+/**
+ * Runs `build_current_version.sh` with two frozen versions: 17.0 in the nested VuePress layout and
+ * 18.1 in the flat Astro one.
+ *
+ * @param {{ failInstall?: boolean, failInject?: string }} [options] Make `--install-assets`, or the
+ *   injection of one version, exit non-zero.
+ * @returns {{ status: number | null, output: string, calls: string[] }} The outcome and the `node`
+ *   calls, one per entry.
+ */
+function assemble({ failInstall = false, failInject = '' } = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'docs-production-assemble-'));
+
+  try {
+    const stubDir = path.join(dir, 'bin');
+
+    mkdirSync(stubDir);
+    writeFileSync(path.join(dir, 'build_current_version.sh'),
+      readFileSync(path.join(root, 'docs/deploy/build_current_version.sh'), 'utf8'));
+    writeFileSync(path.join(dir, 'calls.txt'), '');
+    writeFileSync(path.join(stubDir, 'node'), [
+      '#!/bin/bash',
+      'echo "$*" >> "$STUB_LOG"',
+      'case "$1" in',
+      '  getListOrPreviousVersions.mjs) printf \'LATEST_VERSION=19.0\\nPREVIOUS_VERSIONS="17.0 18.1"\\n\' ;;',
+      '  injectOldDocsNotice.mjs)',
+      '    if [ "$2" = --install-assets ] && [ -n "$FAIL_INSTALL" ]; then exit 1; fi',
+      '    if [ -n "$FAIL_INJECT" ] && [ "$3" = "$FAIL_INJECT" ]; then exit 1; fi ;;',
+      'esac',
+      '',
+    ].join('\n'));
+    // `docker cp` of a version's nested path works for 17.0 only, as on the real images.
+    writeFileSync(path.join(stubDir, 'docker'), [
+      '#!/bin/bash',
+      'case "$1" in',
+      '  create) echo image-id ;;',
+      '  cp)',
+      '    case "$2" in *:/usr/share/nginx/html/docs/18.1) exit 1 ;; esac',
+      '    mkdir -p "$3/docs" && touch "$3/docs/404.html" ;;',
+      'esac',
+      '',
+    ].join('\n'));
+    chmodSync(path.join(stubDir, 'node'), 0o755);
+    chmodSync(path.join(stubDir, 'docker'), 0o755);
+
+    const result = spawnSync('bash', ['build_current_version.sh'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${stubDir}${path.delimiter}${process.env.PATH}`,
+        STUB_LOG: path.join(dir, 'calls.txt'),
+        FAIL_INSTALL: failInstall ? '1' : '',
+        FAIL_INJECT: failInject,
+      },
+    });
+    const calls = readFileSync(path.join(dir, 'calls.txt'), 'utf8').split('\n').filter(Boolean);
+
+    return { status: result.status, output: `${result.stdout}${result.stderr}`, calls };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const INSTALL_CALL = 'injectOldDocsNotice.mjs --install-assets ./docs/docs';
+const injectCall = version => `injectOldDocsNotice.mjs ./docs/docs/${version} ${version} 19.0`;
+
+test('the assembly installs the notice assets once, before any page links them', () => {
+  const { status, calls } = assemble();
+
+  assert.equal(status, 0);
+  assert.equal(calls.filter(call => call === INSTALL_CALL).length, 1);
+  // A VuePress page's staged banner is hidden only by the installed stylesheet.
+  assert.ok(calls.indexOf(INSTALL_CALL) < calls.indexOf(injectCall('17.0')));
+  assert.ok(calls.indexOf(injectCall('17.0')) !== -1 && calls.indexOf(injectCall('18.1')) !== -1);
+});
+
+test('the assembly injects each version after its path rewrite and canonical strip', () => {
+  const { calls } = assemble();
+  const rewrite = calls.indexOf('rewriteVersionedPaths.mjs ./docs/docs/18.1 18.1');
+
+  assert.ok(rewrite !== -1 && rewrite < calls.indexOf(injectCall('18.1')));
+
+  for (const version of ['17.0', '18.1']) {
+    const strip = calls.indexOf(`stripCanonicalLinks.mjs ./docs/docs/${version}`);
+
+    assert.ok(strip !== -1 && strip < calls.indexOf(injectCall(version)), version);
+  }
+});
+
+test('a failed asset install injects no page, warns, and the assembly goes on', () => {
+  const { status, output, calls } = assemble({ failInstall: true });
+
+  assert.equal(status, 0);
+  assert.deepEqual(calls.filter(call => call.startsWith('injectOldDocsNotice.mjs ./docs/docs/')), []);
+  assert.match(output, /::warning::The old-docs notice assets were not installed/);
+  assert.ok(calls.includes('stripCanonicalLinks.mjs ./docs/docs/18.1'), 'the versions are still assembled');
+});
+
+test('a failed injection of one version warns, and the next version is still injected', () => {
+  const { status, output, calls } = assemble({ failInject: '17.0' });
+
+  assert.equal(status, 0);
+  assert.match(output, /::warning::The old-docs notice was not added to version 17\.0/);
+  assert.ok(calls.includes(injectCall('18.1')));
 });
 
 // The resolver, run for real. `gh` is a stub that prints a fixed tag list and records its arguments.

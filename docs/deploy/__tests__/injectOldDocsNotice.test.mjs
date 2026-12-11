@@ -45,12 +45,15 @@ const count = (text, needle) => text.split(needle).length - 1;
 
 // One saved page per VuePress generation: A is the flat 9.0 to 12.0 layout, B
 // the 12.1 to 14.0 one with the framework in the path, C the 14.1 to 16.2 one
-// whose banner follows the content, D 17.0 with the breadcrumbs in a header.
+// whose banner follows the content, D 17.0 with the breadcrumbs in a header,
+// plus one API page.
 const VUEPRESS_PAGES = [
   ['A 9.0', 'vuepress-a-9.0.html', '9.0', 'index.html'],
   ['B 12.4', 'vuepress-b-12.4.html', '12.4', 'javascript-data-grid/index.html'],
   ['C 14.6', 'vuepress-c-14.6.html', '14.6', 'javascript-data-grid/index.html'],
   ['D 17.0', 'vuepress-d-17.0.html', '17.0', 'javascript-data-grid/index.html'],
+  // An API page renders `<main class="page api">`, every version from 9.0 to 17.0.
+  ['D 17.0 API', 'vuepress-d-api-17.0.html', '17.0', 'javascript-data-grid/api/core/index.html'],
 ];
 
 for (const [label, fixtureName, version, pagePath] of VUEPRESS_PAGES) {
@@ -170,6 +173,35 @@ test('writes every page through a temp file, so no half-written page or leftover
 
     assert.deepEqual(names, []);
   });
+});
+
+test('a page whose temp file cannot be written stays untouched', async () => {
+  const original = await fixture('vuepress-c-14.6.html');
+
+  await withFixtureDir({ 'index.html': original }, async (dir) => {
+    // A directory where the temp file goes makes the write fail. A page written in place would
+    // not notice it and change.
+    await mkdir(join(dir, `index.html.${process.pid}.tmp`));
+
+    await assert.rejects(injectOldDocsNotice(dir, '14.6', LATEST));
+    assert.equal(await readFile(join(dir, 'index.html'), 'utf-8'), original);
+  });
+});
+
+test('the stylesheet hides a VuePress page\'s old banner only once the new one is in place', async () => {
+  const css = (await readFile(join(dirname(SCRIPT), 'assets', 'old-docs-notice.css'), 'utf-8'))
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const hidingSelectors = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => /display:\s*none/.test(body))
+    .flatMap(([, selectors]) => selectors.split(',').map((selector) => selector.trim()))
+    .filter((selector) => /\.page-top|\.version-alert/.test(selector));
+
+  // A reader without JavaScript never gets the new banner, so the old one must stay for them.
+  assert.ok(hidingSelectors.length >= 2, `found ${hidingSelectors.length} selectors that hide the old banner`);
+
+  for (const selector of hidingSelectors) {
+    assert.match(selector, /^html\.hot-old-docs-ready /, selector);
+  }
 });
 
 test('leaves pages with no anchor, and pages of a current build, byte-identical', async () => {

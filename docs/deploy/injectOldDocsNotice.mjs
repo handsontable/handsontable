@@ -64,7 +64,8 @@ const VERSION_PATTERN = /^\d+\.\d+$/;
 const ASTRO_OLD_BANNER_OPEN_PATTERN = /<(aside|div)\b[^>]*\bid="hot-newer-version-banner"[^>]*>/;
 const ASTRO_TITLE_PATTERN = /\bid="_top"/;
 const VUEPRESS_APP_PATTERN = /<div id="app"/;
-const VUEPRESS_PAGE_PATTERN = /<main class="page"/;
+// A guide page renders `<main class="page">`, an API page `<main class="page api">`.
+const VUEPRESS_PAGE_PATTERN = /<main class="page[ "]/;
 
 const INFO_ICON = '<svg class="hot-old-docs-banner__icon" aria-hidden="true" focusable="false" width="18" height="18" '
   + 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
