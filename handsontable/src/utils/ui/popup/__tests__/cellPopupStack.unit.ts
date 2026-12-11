@@ -210,6 +210,17 @@ describe('cellPopupStack', () => {
       expect(isInOtherCellPopup(owner, CELL_POPUP_RANK.comment, { row: 1, col: 1 }, elsewhere)).toBe(false);
     });
 
+    it('does not count a popup that is reported but hidden', () => {
+      const { element } = createPopupElement({ left: 10, top: 20, width: 100, height: 30 });
+      const child = document.createElement('span');
+
+      element.appendChild(child);
+      element.hidden = true;
+      reportCellPopup(owner, CELL_POPUP_RANK.validationError, { element, cell: { row: 1, col: 1 } });
+
+      expect(isInOtherCellPopup(owner, CELL_POPUP_RANK.comment, { row: 1, col: 1 }, child)).toBe(false);
+    });
+
     it('answers false for no cell, no target, a target that is not a node, or a grid with no popups', () => {
       const { element } = createPopupElement({ left: 10, top: 20, width: 100, height: 30 });
 
