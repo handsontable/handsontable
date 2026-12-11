@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "scenario": "validation-message",
+  "project": "vo-chromium",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-11T12:16:48.684Z"
+  },
+  "steps": {
+    "move-to-invalid": "",
+    "hide-with-escape": "",
+    "move-to-valid": "qty 2 column 1 row 2 abc note 1 yes 500",
+    "move-back-to-invalid": "qty error qty must be 1 to 100 500 invalid data column 1 row 500 x note 0 yes 1"
+  }
+}

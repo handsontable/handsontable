@@ -12,7 +12,7 @@
       "id": "move-to-invalid",
       "action": {"press": "ArrowUp"},
       "expect": [["500"]],
-      "note": "ArrowUp moves the selection from row 2 to the Qty cell of row 1, which holds 500 and is invalid. The popup opens at once next to the cell, the focus stays on the cell, and the cell gets the copy of the message at the end of its `aria-describedby`, beside its `aria-invalid`, before the focus reaches it. The popup announces nothing. Whether a reader reads the message once (`Error. Qty must be 1 to 100`, the title as its own sentence) with the cell is what this step records: the transcript is the evidence for that reader."
+      "note": "ArrowUp moves the selection from row 2 to the Qty cell of row 1, which holds 500 and is invalid. The popup opens at once next to the cell, the focus stays on the cell, and the cell gets the copy of the message at the end of its `aria-describedby`, beside its `aria-invalid`, before the focus reaches it. The popup announces nothing. Whether a reader reads the message once (`Error. Qty must be 1 to 100`, the title as its own sentence) with the cell is what this step records: the transcript is the evidence for that reader. VoiceOver said nothing on this first key, with WebKit and with Chromium, as on the first key of other scenarios; it reads the message once on `move-back-to-invalid`."
     },
     {
       "id": "hide-with-escape",
