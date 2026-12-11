@@ -361,8 +361,7 @@ export class ValidationMessages {
 
   /**
    * Shows the popup for a cell, places it, and points the cell at it. While an edit is rejected, the popup
-   * stays at the edited cell. A popup the selection opens follows the scroll rule here too: while its cell is not
-   * whole in the view, it opens hidden, and the next grid scroll that leaves the cell whole in the view shows it.
+   * stays at the edited cell.
    *
    * @param {PopupCell} cell The cell.
    * @param {CellPopupOpener} openedBy What opens the popup.
@@ -386,17 +385,6 @@ export class ValidationMessages {
     this.#openedBy = openedBy;
     this.#scrollHidden = false;
     this.#writeText(reason);
-
-    if (openedBy === 'selection' && !this.#isCellInView()) {
-      this.#scrollHidden = true;
-      this.#popup!.hidden = true;
-      reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, null);
-      this.#link(true);
-      this.#follower?.start();
-
-      return;
-    }
-
     this.#popup!.hidden = false;
 
     if (!this.#place()) {
@@ -678,8 +666,7 @@ export class ValidationMessages {
   }
 
   /**
-   * `mouseover` event callback of the grid's root element: the pointer entered an invalid cell. The cell whose
-   * popup is open, shown or hidden by the scroll rule, keeps it as it is.
+   * `mouseover` event callback of the grid's root element: the pointer entered an invalid cell.
    *
    * @param {Event} event The `mouseover` event.
    */
@@ -699,7 +686,7 @@ export class ValidationMessages {
       return;
     }
 
-    if (!((this.#isVisible() || this.#scrollHidden) && isSamePopupCell(cell, this.#activeCell))) {
+    if (!(this.#isVisible() && isSamePopupCell(cell, this.#activeCell))) {
       this.#scheduleShow(cell);
     }
   };
