@@ -1,0 +1,19 @@
+.handsontableEditor.ht-multi-select-editor {
+  max-height: 240px;
+}
+
+.ht-multi-select-editor.handsontableEditor {
+  max-height: 240px;
+}
+
+.handsontableEditor .ht-multi-select-editor-search-input {
+  color: red;
+}
+
+.handsontableEditor > .ht-multi-select-editor li {
+  color: red;
+}
+
+.handsontable .handsontableEditor .ht-multi-select-editor__holder {
+  color: red;
+}

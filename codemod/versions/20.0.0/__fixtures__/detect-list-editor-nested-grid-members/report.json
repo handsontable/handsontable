@@ -1,0 +1,30 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/list-editor-nested-grid-members",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "20.0.0/list-editor-nested-grid-members",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "20.0.0/list-editor-nested-grid-members",
+      "severity": "manual",
+      "line": 12
+    },
+    {
+      "ruleId": "20.0.0/list-editor-nested-grid-members",
+      "severity": "manual",
+      "line": 20
+    },
+    {
+      "ruleId": "20.0.0/list-editor-nested-grid-members",
+      "severity": "manual",
+      "line": 21
+    }
+  ]
+}

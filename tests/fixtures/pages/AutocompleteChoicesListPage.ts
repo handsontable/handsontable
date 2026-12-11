@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt } from '../bundle';
 import {
-  ComboboxPage, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS, COMBOBOX_MATCH_MARK,
+  ComboboxPage, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_ROW, COMBOBOX_OPTION_CELLS, COMBOBOX_MATCH_MARK,
 } from './ComboboxPage';
 
 /**
@@ -217,10 +217,15 @@ export class AutocompleteChoicesListPage {
 
       return {
         query: editor.query,
-        // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells, joined with a tab.
-        labels: rows.map(row => Array.from(row.querySelectorAll(cellSelector))
-          .map(cell => (cell.textContent ?? '').trim())
-          .join('\t')),
+        // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells joined with a tab, or
+        // the row's own trimmed text when it has no cell (an option of a semantic list).
+        labels: rows.map((row) => {
+          const cells = Array.from(row.querySelectorAll(cellSelector));
+
+          return cells.length > 0
+            ? cells.map(cell => (cell.textContent ?? '').trim()).join('\t')
+            : (row.textContent ?? '').trim();
+        }),
         highlights: rows.map(row => Array.from(row.querySelectorAll(markSelector)).map(mark => mark.textContent ?? '')),
       };
     }, [COMBOBOX_OPTION_ROWS, COMBOBOX_OPTION_CELLS, COMBOBOX_MATCH_MARK] as const);
@@ -276,7 +281,7 @@ export class AutocompleteChoicesListPage {
    * @returns {Promise<{ query: string | null, highlighted: string | null, activeDescendant: string | null }>}
    */
   async highlightState(): Promise<{ query: string | null, highlighted: string | null, activeDescendant: string | null }> {
-    return this.page.evaluate(([rowsSelector, highlightSelector, cellSelector]) => {
+    return this.page.evaluate(([highlightedRowSelector, cellSelector]) => {
       const editor = (window as unknown as FixtureWindow).hot.getActiveEditor();
       const holder = editor?.TEXTAREA.closest('.handsontableInputHolder');
 
@@ -284,20 +289,23 @@ export class AutocompleteChoicesListPage {
         return { query: null, highlighted: null, activeDescendant: null };
       }
 
-      const row = Array.from(holder.querySelectorAll(rowsSelector))
-        .find(candidate => candidate.querySelector(highlightSelector) !== null);
+      const row = holder.querySelector(highlightedRowSelector);
       const descendantId = editor.TEXTAREA.getAttribute('aria-activedescendant');
       const descendant = descendantId ? document.getElementById(descendantId) : null;
+      const cells = row ? Array.from(row.querySelectorAll(cellSelector)) : [];
 
       return {
         query: editor.query,
-        // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells, joined with a tab.
-        highlighted: row
-          ? Array.from(row.querySelectorAll(cellSelector)).map(cell => (cell.textContent ?? '').trim()).join('\t')
-          : null,
+        // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells joined with a tab, or
+        // the row's own trimmed text when it has no cell (an option of a semantic list).
+        highlighted: row === null
+          ? null
+          : cells.length > 0
+            ? cells.map(cell => (cell.textContent ?? '').trim()).join('\t')
+            : (row.textContent ?? '').trim(),
         activeDescendant: descendant ? descendant.textContent : null,
       };
-    }, [COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS] as const);
+    }, [COMBOBOX_HIGHLIGHTED_ROW, COMBOBOX_OPTION_CELLS] as const);
   }
 
   /**

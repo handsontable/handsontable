@@ -93,6 +93,11 @@
       "id": "the-filter-by-condition-select-is-a-button-with-a-list"
     },
     {
+      "level": 3,
+      "markdown": "19. The `autocomplete` and `dropdown` lists are a listbox",
+      "id": "the-autocomplete-and-dropdown-lists-are-a-listbox"
+    },
+    {
       "level": 2,
       "markdown": "TypeScript-only changes",
       "id": "typescript-only-changes"

@@ -1,0 +1,19 @@
+.handsontable.autocompleteEditor td.current {
+  font-weight: bold;
+}
+
+.autocompleteEditor tbody td {
+  color: red;
+}
+
+.handsontableEditor.autocompleteEditor.listbox .htCore td {
+  color: red;
+}
+
+.handsontable.listbox {
+  max-height: 200px;
+}
+
+.listbox.handsontable .wtHolder {
+  overflow: hidden;
+}

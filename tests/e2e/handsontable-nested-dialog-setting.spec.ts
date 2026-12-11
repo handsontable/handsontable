@@ -10,12 +10,13 @@ interface DialogWindow {
 }
 
 /**
- * An `autocomplete` cell passes its `handsontable` settings on to the list it opens. A `dialog` setting
- * there must not break the list or the root grid's dialog: the dialog belongs to the root instance only,
- * so the list declines it. Were the list to enable it, registering its focus scope would throw while the
- * list opens, so the page errors are the guard.
+ * A `handsontable` cell passes its `handsontable` settings on to the nested grid it opens as its list. A
+ * `dialog` setting there must not break the list or the root grid's dialog: the dialog belongs to the root
+ * instance only, so the nested grid declines it. Were the nested grid to enable it, registering its focus scope
+ * would throw while the list opens, so the page errors are the guard. (The `autocomplete` and `dropdown` lists
+ * are no nested grid and ignore the `handsontable` option, so only this cell type can carry the setting.)
  */
-test.describe('autocomplete with a dialog setting for its list', () => {
+test.describe('handsontable cell with a dialog setting for its list', () => {
   let grid: ListEditorGridPage;
   let pageErrors: string[];
 
@@ -26,7 +27,10 @@ test.describe('autocomplete with a dialog setting for its list', () => {
     await grid.goto();
     await grid.buildGrid({
       data: [[''], ['']],
-      columns: [{ type: 'autocomplete', source: CHOICES, handsontable: { dialog: true } }],
+      columns: [{
+        type: 'handsontable',
+        handsontable: { data: CHOICES.map(choice => [choice]), colHeaders: false, dialog: true },
+      }],
       dialog: { animation: false },
     });
   });
