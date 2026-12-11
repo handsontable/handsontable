@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-11T15:39:45.743Z",
+  "generatedAt": "2026-12-11T15:50:28.278Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -1087,7 +1087,7 @@
       "file": "e2e/ui-hosts.spec.ts",
       "line": 261,
       "title": "every page object method in the plain host › the list exposes its references, its own attributes and each option's position",
-      "count7": 2,
+      "count7": 1,
       "count30": 2,
       "countAll": 2,
       "runs30": 1,
