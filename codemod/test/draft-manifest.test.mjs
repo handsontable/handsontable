@@ -315,9 +315,11 @@ describe('a draft manifest with no guide yet', () => {
     assert.ok(ids.every(id => id.startsWith('20.0.0/')), 'every rule id of the draft starts with its version');
     assert.equal(new Set(ids).size, ids.length, 'two rules share an id');
     assert.ok(manifest.rules.every(item => Object.hasOwn(RULE_KINDS, item.kind)), 'a draft rule has an unknown kind');
-    // Every entry may go once rules cover its sections, and the schema then drops the key with it.
-    assert.ok((manifest.notAutomated ?? []).every(item => item.guide && item.heading && item.kind && item.reason),
-      'every entry names its guide section and heading, its kind, and the reason the tool has no rule');
+    // Every entry may go once rules cover its sections, and the schema then drops the key with it. A change with no
+    // section of its own (a row of the deprecation table) names it by `title` instead of `guide` and `heading`.
+    assert.ok((manifest.notAutomated ?? []).every(item => ((item.guide && item.heading) || item.title)
+      && item.kind && item.reason),
+    'every entry names its guide section and heading, or its title, and its kind and the reason the tool has no rule');
   });
 
   it('stays out of a default run, and a draft with no rules is never the end of a run', async() => {
