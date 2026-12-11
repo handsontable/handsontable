@@ -58,8 +58,8 @@ import `NON_COMMERCIAL_LICENSE` from `@handsontable/angular-wrapper`.
 [Get a license key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
 
 - To evaluate Handsontable, get a trial key at [handsontable.com/pricing](https://handsontable.com/pricing/).
-- For non-commercial projects, such as teaching or academic research, you may qualify for a free license. To apply,
-  [contact our sales team](https://handsontable.com/contact/) and tell us about your project.
+- For non-commercial projects, such as education, research, or a personal project, you may qualify for a free license.
+  Apply through the [sponsorship program](https://handsontable.com/sponsorship/).
 - For commercial use, buy a commercial license.
 
 Before:

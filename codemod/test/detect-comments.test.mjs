@@ -177,17 +177,18 @@ describe('19.0.0/non-commercial-license-key', () => {
     const { message } = manifest.rules.find(rule => rule.id === LICENSE);
     const guide = guidePath(manifest);
 
-    assert.doesNotMatch(message, /sponsor/i);
-    assert.match(message, /you may qualify for a free license: contact the sales team/);
+    assert.match(message, /you may qualify for a free license: apply through the sponsorship program at /);
+    assert.ok(message.includes('program at https://handsontable.com/sponsorship/.'), 'the message links the program');
+    assert.doesNotMatch(message, /sales team/);
     assert.match(message, /The codemod never inserts or changes a license key\.$/);
 
     if (!skipWithoutFile(context, guide, 'The 18.1 to 19.0 migration guide')) {
       // The same offer, in the words of the guide: a trial key, a free license for a non-commercial project, a purchase.
       const text = (await readFile(guide, 'utf8')).replace(/\s+/g, ' ');
 
-      assert.match(text, /you may qualify for a free license\. To apply, \[contact our sales team\]/);
-      assert.match(text, /such as teaching or academic research/);
-      assert.match(message, /such as teaching or academic research/);
+      assert.match(text, /you may qualify for a free license\. Apply through the \[sponsorship program\]/);
+      assert.match(text, /such as education, research, or a personal project/);
+      assert.match(message, /such as education, research, or a personal project/);
     }
   });
 
