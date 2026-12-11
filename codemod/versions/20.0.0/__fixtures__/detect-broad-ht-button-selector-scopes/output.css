@@ -1,0 +1,19 @@
+/* TODO(handsontable-codemod 20.0.0/broad-ht-button-selector): Check that this .ht-button selector or query should also reach the pagination and sheets bar... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons */
+.handsontable .ht-button:not(.ht-dialog) {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/broad-ht-button-selector): Check that this .ht-button selector or query should also reach the pagination and sheets bar... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons */
+.ht-button:not(.ht-notification__close) {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/broad-ht-button-selector): Check that this .ht-button selector or query should also reach the pagination and sheets bar... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons */
+.handsontable :not(.ht-dialog) .ht-button {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/broad-ht-button-selector): Check that this .ht-button selector or query should also reach the pagination and sheets bar... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons */
+:is(.ht-dialog, .my-panel) .ht-button {
+  color: red;
+}

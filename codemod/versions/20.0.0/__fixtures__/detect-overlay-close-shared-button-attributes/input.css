@@ -1,0 +1,15 @@
+.ht-notification__close[data-x="a"] {
+  color: red;
+}
+
+[data-theme="dark"] .ht-notification__close {
+  color: red;
+}
+
+.ht-notification__close[title="a,b"] {
+  color: red;
+}
+
+.ht-button[data-x="a"].ht-notification__close {
+  color: blue;
+}

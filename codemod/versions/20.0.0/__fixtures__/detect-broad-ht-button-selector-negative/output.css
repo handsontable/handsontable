@@ -35,3 +35,8 @@ button:focus-visible,
 .ht-button:not(.ht-sheets-bar__button):not(.ht-page-navigation-section__button) {
   color: blue;
 }
+
+.ht-button:not(.ht-page-navigation-section__button, .ht-sheets-bar__button),
+.handsontable.ht-theme-main > .ht-button {
+  color: blue;
+}

@@ -998,8 +998,11 @@ mark of the grid).
   `.ht-button.ht-notification__close` in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`,
   and the license class alone stay silent. A js selector for either button still finds it, so the rule leaves js alone.
   Each item of the selector is anchored (it starts at the start of the text or a comma and ends at the end or a comma,
-  with no quote, `<`, brace, or semicolon in it), and no quote may follow it outside `[...]` (a lookahead to the end of
-  the text). In a stylesheet a selector holds a quote only in an attribute selector, and in the raw text of a page the
+  with no quote, `<`, brace, or semicolon in it outside an attribute selector `[...]`, so
+  `.ht-notification__close[data-x="a"]` and `[title="a,b"] .ht-notification__close` are items,
+  `detect-overlay-close-shared-button-attributes`), and no quote may follow it outside `[...]` (a lookahead to the end
+  of the text). `.ht-button` anywhere in the compound of the close class keeps it silent, also with an attribute
+  between. In a stylesheet a selector holds a quote only in an attribute selector, and in the raw text of a page the
   quote that closes a string always follows, so an attribute value or an inline script query stays silent, a comma list
   in it too (`detect-overlay-close-shared-button-html`).
 - `20.0.0/filters-condition-select-list` (the guide section on the Filter by condition select) reports the
@@ -1040,18 +1043,24 @@ Both say `requires: "none"` with a `precheck`, like the selector rules above. A 
 - `20.0.0/broad-ht-button-selector` (stylesheets, js strings, templates) reports a selector item whose last compound has
   `.ht-button` as its only class (an optional `button` tag, then pseudo-classes, pseudo-elements, or attributes), under
   any ancestor that is not a surface of its own (`.ht-dialog`, `.ht-empty-data-state`, `.ht-notification`, each with its
-  `__` and `--` classes, and `.ht-license-*`): `.handsontable .ht-button`, `#grid .ht-button:not(.ht-button--primary)`,
-  a theme class or a wrapper of the grid as the ancestor, `button.ht-button::before`, a
-  `querySelectorAll('.ht-button')`, and CSS in a js string. An `anyOf` adds `getElementsByClassName('ht-button')` (a
-  `regex` with `code: true`). The item starts at the start of the text, a comma, a quote, or `}`, and ends at the end, a
-  comma, a quote, or `{`, so a quoted value of a template and a rule in a CSS-in-JS string are items too. Silent: the
-  guide's own fix (`:not()` of both `ht-page-navigation-section__button` and `ht-sheets-bar__button`, in either order;
-  one of them alone still leaves the other bar), any second class in the compound (step 16's
-  `.ht-button.ht-notification__close`, `.ht-button.ht-button--primary`,
-  `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface ancestor, a child combinator right after
-  `.handsontable` or an id (`.handsontable > .ht-button`, `#grid > .ht-button`: each bar button sits two levels below
-  its bar's `.handsontable` element and further below the container), `.ht-button__icon`, the modifiers alone, and
-  `classList.contains('ht-button')`. None of the 20.0 modifier classes exists in 19.0.
+  `__` and `--` classes, and `.ht-license-*`, written as a class of an ancestor compound, not inside a pseudo-class
+  function): `.handsontable .ht-button`, `#grid .ht-button:not(.ht-button--primary)`, a theme class or a wrapper of the
+  grid as the ancestor, `button.ht-button::before`, a `querySelectorAll('.ht-button')`, and CSS in a js string, a rule
+  nested in a block too (`@media`, or `.handsontable { .ht-button {} }`). An `anyOf` adds
+  `getElementsByClassName('ht-button')` (a `regex` with `code: true`). The item starts at the start of the text, a comma
+  that is not inside parentheses, a quote, `{`, or `}`, and ends at the end, a comma, a quote, or `{`, so a quoted value
+  of a template and a rule in a CSS-in-JS string are items too. A surface inside `:not()` or `:is()` is no scope:
+  `.handsontable .ht-button:not(.ht-dialog)`, `.ht-button:not(.ht-notification__close)`, `.handsontable :not(.ht-dialog)
+  .ht-button`, and `:is(.ht-dialog, .my-panel) .ht-button` still reach the bars and are reported
+  (`detect-broad-ht-button-selector-scopes`). Silent: the guide's own fix (`:not()` of both
+  `ht-page-navigation-section__button` and `ht-sheets-bar__button`, chained or as one list, in either order; one of them
+  alone still leaves the other bar), any second class in the compound (step 16's `.ht-button.ht-notification__close`,
+  `.ht-button.ht-button--primary`, `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface
+  ancestor, a child combinator right after a compound with `.handsontable` or an id (`.handsontable > .ht-button`,
+  `.handsontable.ht-theme-main > .ht-button`, `#grid > .ht-button`: each bar button sits three levels below its bar's
+  `.handsontable` element, under `nav.ht-page-navigation-section` or `.ht-sheets-bar__controls`, and further below the
+  container), `.ht-button__icon`, the modifiers alone, and `classList.contains('ht-button')`. None of the 20.0 modifier
+  classes exists in 19.0.
 - `20.0.0/bar-button-shared-rules` (stylesheets and the `<style>` of a template, not js: a js query of a 19.0 class
   still finds the button; its items are anchored as in the step 16 rule, with the same lookahead for a quote, so an
   attribute or an inline script query is not reported, a comma list in it too, `detect-bar-button-shared-rules-html`)
@@ -1072,10 +1081,10 @@ Both say `requires: "none"` with a `precheck`, like the selector rules above. A 
 - Known false positive of both rules: `matchStylesheetRules()` tests a nested Sass or CSS rule by its own selector
   before the resolved one, so `.ht-dialog { .ht-button {} }` and `.ht-pagination { .ht-page-prev {} }` are reported,
   although their flat forms stay silent. Judging a nested rule by its resolved selectors alone is an engine change for
-  every `selector` rule, with a round in the codemod QA repository. A template literal whose text after an
-  interpolation starts the item (`` `${scope} .ht-button` ``) is reported whatever `scope` holds, a quote inside an
-  attribute value starts a new item (`.ht-dialog[data-x="a"] .ht-button` is reported), and a surface inside `:not()`
-  counts as a scope (`.handsontable :not(.ht-dialog) .ht-button` stays silent).
+  every `selector` rule, with a round in the codemod QA repository. A template literal whose text after an interpolation
+  starts the item (`` `${scope} .ht-button` ``) is reported whatever `scope` holds, and a quote inside an attribute
+  value starts a new item (`.ht-dialog[data-x="a"] .ht-button` is reported). A rule nested in a CSS-in-JS block is read
+  by its own selector, as a nested rule of a stylesheet: `.ht-dialog { .ht-button {} }` in a js string is reported too.
 - Known gaps (in the `partial` entry): a page-wide focus outline (`button:focus-visible { outline: ... !important }`,
   the guide's second Before block) no longer shows on these buttons either, but a selector of `button` alone fires on
   almost every stylesheet; and a query of `.ht-button` whose selector is built at run time.

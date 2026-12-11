@@ -10,6 +10,13 @@ const styles = `
     color: red;
   }
 `;
+const media = `
+  @media (min-width: 600px) {
+    .ht-button {
+      color: red;
+    }
+  }
+`;
 
 buttons.forEach((button) => {
   button.classList.add('my-button');

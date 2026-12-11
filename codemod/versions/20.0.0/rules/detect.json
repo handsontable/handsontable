@@ -213,7 +213,7 @@
         "after": ".handsontable .ht-button.ht-notification__close { color: #1a42e8; }"
       },
       "match": {
-        "selector": "(?:^|,)[^,\"'`<{};]*?(?:(?<!\\.ht-button)\\.ht-notification__close(?![\\w-])(?!\\.ht-button(?![\\w-]))|\\.ht-license-popover__close(?![\\w-])\\s*::?(?:before|after)(?![\\w-]))[^,\"'`<{};]*(?=,|$)(?=(?:[^\"'`\\[]|\\[[^\\]]*\\])*$)"
+        "selector": "(?:^|,)(?:[^,\"'`<{};\\[]|\\[[^\\]]*\\])*?(?:(?<!\\.ht-button(?![\\w-])[^\\s,>+~]*)\\.ht-notification__close(?![\\w-])(?![^\\s,>+~]*\\.ht-button(?![\\w-]))|\\.ht-license-popover__close(?![\\w-])\\s*::?(?:before|after)(?![\\w-]))(?:[^,\"'`<{};\\[]|\\[[^\\]]*\\])*(?=,|$)(?=(?:[^\"'`\\[]|\\[[^\\]]*\\])*$)"
       },
       "message": "Update this selector of the toast or license popover close button for the shared button. Handsontable 20.0 builds both as the borderless icon button of the grid's UI (ht-button ht-button--ghost ht-button--icon-only): its rules set the toast close's color, hover fill, corner radius, and focus outline with more weight than this selector, and the license close draws its glyph as an .ht-icon element, so its ::before and ::after are empty. Style the toast close through .handsontable .ht-button.ht-notification__close, and the license close's icon through its .ht-icon element. The migration guide has the details."
     },
@@ -250,7 +250,7 @@
       },
       "match": {
         "anyOf": [
-          { "selector": "(?:^|[,\"'`}])(?![^,\"'`{}]*?(?:\\.(?:ht-dialog|ht-empty-data-state|ht-notification)(?:(?:__|--)[\\w-]+)?(?![\\w-])|\\.ht-license-[\\w-]+))(?!(?=[^,\"'`{}]*ht-page-navigation-section__button(?![\\w-]))[^,\"'`{}]*ht-sheets-bar__button(?![\\w-]))[^,\"'`{}]*?(?<![\\w-]|(?:\\.handsontable|#[\\w-]+)\\s*>\\s*)(?:button)?\\.ht-button(?![\\w-])(?:::?[\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\s*(?=[,\"'`{]|$)" },
+          { "selector": "(?:^|[,\"'`{}](?<!\\([^()]*,))(?!(?:[^,\"'`{}()]|\\([^()]*\\))*?(?:\\.(?:ht-dialog|ht-empty-data-state|ht-notification)(?:(?:__|--)[\\w-]+)?(?![\\w-])|\\.ht-license-[\\w-]+))(?!(?=(?:[^,\"'`{}]|,(?<=\\([^()]*,))*ht-page-navigation-section__button(?![\\w-]))(?:[^,\"'`{}]|,(?<=\\([^()]*,))*ht-sheets-bar__button(?![\\w-]))(?:[^,\"'`{}]|,(?<=\\([^()]*,))*?(?<![\\w-]|(?:\\.handsontable(?![\\w-])|#[\\w-]+)[^\\s,>+~]*\\s*>\\s*)(?:button)?\\.ht-button(?![\\w-])(?:::?[\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\s*(?=[,\"'`{]|$)" },
           { "regex": "\\bgetElementsByClassName\\(\\s*([\"'`])ht-button\\1\\s*\\)", "code": true }
         ]
       },

@@ -14,6 +14,14 @@ const styles = `
     color: red;
   }
 `;
+// TODO(handsontable-codemod 20.0.0/broad-ht-button-selector): Check that this .ht-button selector or query should also reach the pagination and sheets bar... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons
+const media = `
+  @media (min-width: 600px) {
+    .ht-button {
+      color: red;
+    }
+  }
+`;
 
 buttons.forEach((button) => {
   button.classList.add('my-button');
