@@ -287,7 +287,7 @@ test.describe('formulaBuilder in a grid the window scrolls vertically', { tag: [
     await page.keyboard.type('=');
     await expect(grid.editorInput).toBeFocused();
 
-    const holder = grid.grid.locator('.ht_master .wtHolder');
+    const holder = grid.grid.locator('.ht_master > .wtHolder');
     const scrollLeft = () => holder.evaluate(element => element.scrollLeft);
     const holderBox = await holder.boundingBox();
 

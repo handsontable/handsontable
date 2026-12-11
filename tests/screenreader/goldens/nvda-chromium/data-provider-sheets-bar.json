@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-03T09:28:43.726Z"
+    "at": "2026-12-04T07:54:14.571Z"
   },
   "steps": {
     "tab-loading-overlay": "loading data please wait grouping busy",
@@ -18,6 +18,6 @@
     "server-fails": "alert could not load data cus failed refetch button close button",
     "f6-refetch": "alert could not load data cus failed refetch button",
     "enter-refetch": "sheets grouping customers menu button collapsed sub menu current loading data",
-    "server-answers": "customers table cus 01 id row 2 column 2 data loaded"
+    "server-answers": "customers table cus 01 id 1 row 2 id column 2 data loaded"
   }
 }

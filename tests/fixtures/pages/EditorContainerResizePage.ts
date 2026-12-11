@@ -238,7 +238,7 @@ export class EditorContainerResizePage {
   async holderScroll(): Promise<{ top: number, left: number }> {
     return this.page.evaluate(() => {
       const { hot } = window as unknown as ResizeWindow;
-      const holder = hot.rootElement.querySelector('.ht_master .wtHolder');
+      const holder = hot.rootElement.querySelector('.ht_master > .wtHolder');
 
       return { top: holder?.scrollTop ?? NaN, left: holder?.scrollLeft ?? NaN };
     });
@@ -251,7 +251,7 @@ export class EditorContainerResizePage {
   async scrollHolderUpBy(distance: number): Promise<void> {
     await this.page.evaluate((by) => {
       const { hot } = window as unknown as ResizeWindow;
-      const holder = hot.rootElement.querySelector('.ht_master .wtHolder');
+      const holder = hot.rootElement.querySelector('.ht_master > .wtHolder');
 
       if (holder) {
         holder.scrollTop -= by;

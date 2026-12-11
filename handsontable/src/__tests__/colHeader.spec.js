@@ -533,7 +533,7 @@ describe('ColHeader', () => {
 
     await render();
 
-    expect(spec().$container.find('th').eq(0).height()).toEqual(38); // border-box 40px minus the row's 1px top frame and its own 1px border-bottom
+    expect(spec().$container.find('.ht_master th').eq(0).height()).toEqual(38); // border-box 40px minus the row's 1px top frame and its own 1px border-bottom
   });
 
   it('should not let the `modifyColumnHeaderHeight` hook override an explicit `columnHeaderHeight` option', async() => {
@@ -550,7 +550,7 @@ describe('ColHeader', () => {
 
     await render();
 
-    expect(spec().$container.find('th').eq(0).height()).toEqual(38); // border-box 40px minus the row's 1px top frame and its own 1px border-bottom
+    expect(spec().$container.find('.ht_master th').eq(0).height()).toEqual(38); // border-box 40px minus the row's 1px top frame and its own 1px border-bottom
   });
 
   it('should allow defining custom column header heights using the columnHeaderHeight config option, when multiple column header levels are defined', async() => {

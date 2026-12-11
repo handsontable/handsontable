@@ -3,17 +3,17 @@
   "scenario": "async-values",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T13:51:09.709Z"
+    "at": "2026-12-10T11:42:21.744Z"
   },
   "steps": {
-    "arrow-right-pending": "name old a loading website cell busy column 2 row a 100 old a loading 30",
+    "arrow-right-pending": "sku a 100 column 2 row 1 a 100 old a 30 tree grid 4 columns 4 rows",
     "value-resolves": "",
-    "arrow-down-pending": "name old b loading website cell busy column 2 row b 200 old b loading 10",
+    "arrow-down-pending": "name loading old b website cell busy column 3 row 2 b 200 old b 10",
     "request-fails": "price service unavailable",
-    "arrow-up-resolved": "name new a column 2 row a 100 new a 30",
-    "arrow-down-failed": "name old b price service unavailable invalid data column 2 row b 200 old b price service unavailable 10"
+    "arrow-up-resolved": "name new a column 3 row 1 a 100 new a 30",
+    "arrow-down-failed": "name old b price service unavailable invalid data column 3 row 2 b 200 old b price service unavailable 10"
   }
 }

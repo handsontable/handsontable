@@ -480,8 +480,8 @@ describe('Core.alter', () => {
       await alter('remove_row', 1);
 
       expect(countRows()).toEqual(4);
-      expect(spec().$container.find('tr:eq(0) td:eq(0)').html()).toEqual('a1');
-      expect(spec().$container.find('tr:eq(1) td:eq(1)').html()).toEqual('c2');
+      expect(spec().$container.find('.ht_master tr:eq(0) td:eq(0)').html()).toEqual('a1');
+      expect(spec().$container.find('.ht_master tr:eq(1) td:eq(1)').html()).toEqual('c2');
     });
 
     it('should remove as many rows as given in the amount parameter', async() => {
@@ -497,8 +497,8 @@ describe('Core.alter', () => {
       await alter('remove_row', 1, 3);
 
       expect(countRows()).toEqual(2);
-      expect(spec().$container.find('tr:eq(0) td:eq(0)').html()).toEqual('a1');
-      expect(spec().$container.find('tr:eq(1) td:eq(1)').html()).toEqual('e2');
+      expect(spec().$container.find('.ht_master tr:eq(0) td:eq(0)').html()).toEqual('a1');
+      expect(spec().$container.find('.ht_master tr:eq(1) td:eq(1)').html()).toEqual('e2');
     });
 
     it('should not remove more rows that exist', async() => {

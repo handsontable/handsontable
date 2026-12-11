@@ -89,15 +89,21 @@ function viewportBox(left: number, top: number, width: number, height: number): 
 function createParentMenu(): HTMLElement {
   const parent = document.createElement('div');
   const master = document.createElement('div');
+  const holder = document.createElement('div');
   const core = document.createElement('table');
 
   master.className = 'ht_master';
   master.style.paddingTop = `${INSETS.paddingTop}px`;
   master.style.borderTop = `${INSETS.borderTop}px solid`;
+  holder.className = 'wtHolder';
   core.className = 'htCore';
   core.style.borderLeftWidth = `${INSETS.borderLeft}px`;
   core.style.borderRightWidth = `${INSETS.borderRight}px`;
-  parent.append(master, core);
+  // The main table, where a menu grid keeps it: the top clones stand before `.ht_master` in the DOM, so the
+  // positioner reads the inline borders from `.ht_master > .wtHolder .htCore`, not from the first `.htCore`.
+  holder.appendChild(core);
+  master.appendChild(holder);
+  parent.appendChild(master);
   document.body.appendChild(parent);
 
   return parent;

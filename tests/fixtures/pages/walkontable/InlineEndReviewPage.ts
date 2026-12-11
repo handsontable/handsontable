@@ -102,7 +102,7 @@ export class InlineEndReviewPage extends InlineEndOverlayPage {
    */
   async endCloneDisplacement(): Promise<number> {
     return this.page.evaluate(() => {
-      const hider = document.querySelector('[data-testid="grid"] .ht_master .wtHider') as HTMLElement;
+      const hider = document.querySelector('[data-testid="grid"] .ht_master > .wtHolder > .wtHider') as HTMLElement;
       const clone = document.querySelector('[data-testid="grid"] .ht_clone_inline_end') as HTMLElement;
       const rtl = getComputedStyle(clone).direction === 'rtl';
       const hiderRect = hider.getBoundingClientRect();

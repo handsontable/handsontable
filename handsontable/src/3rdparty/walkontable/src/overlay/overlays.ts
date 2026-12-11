@@ -4,6 +4,7 @@ import type Settings from '../settings';
 import type Table from '../table/baseTable';
 import type { Overlay } from './regions/_base';
 import type { AxisVisibleRange } from '../selection/border/adjustHandlesOwnership';
+import type { AriaTreeLayout } from './ariaCells';
 import type EventManager from '../../../../eventManager';
 import { debounce } from '../../../../helpers/function';
 import { arrayEach } from '../../../../helpers/array';
@@ -166,6 +167,15 @@ class Overlays {
    * @type {boolean}
    */
   rowRecyclingAllowed: boolean = false;
+  /**
+   * The layout the grid's single accessibility tree is built from (`overlay/ariaCells.ts`), read once per
+   * master draw that renders the cells, or `null` for a grid that keeps its tables apart. The row renderers
+   * of the master and of every clone (through the clone source) and the pass that joins the rows afterwards
+   * all read this copy: the settings behind it run hooks and walk the index mappers in core.
+   *
+   * @type {AriaTreeLayout | null}
+   */
+  ariaTreeLayout: AriaTreeLayout | null = null;
   /**
    * The master's visible rows and columns, snapshotted by the master draw cycle right before the
    * overlays render (`snapshotSelectionVisibleRange` in `table/drawCycle.ts`). The selection handles
@@ -471,6 +481,26 @@ class Overlays {
   }
 
   /**
+   * Returns the tables the grid draws: the overlay clones' tables, then the master table. The engine builds
+   * the accessibility tree over this list (`overlay/ariaCells.ts`).
+   *
+   * @returns {Table[]}
+   */
+  getTables(): Table[] {
+    const tables: Table[] = [];
+
+    this.getOverlays(true).forEach((overlay) => {
+      const wtTable = 'clone' in overlay ? overlay.clone?.wtTable : overlay;
+
+      if (wtTable) {
+        tables.push(wtTable);
+      }
+    });
+
+    return tables;
+  }
+
+  /**
    * Get the list of references to all overlays.
    *
    * @param {boolean} [includeMaster = false] If set to `true`, the list will contain the master table as the last
@@ -509,17 +539,18 @@ class Overlays {
       this.topOverlay, this.inlineStartOverlay);
     this.bottomInlineStartCornerOverlay = new BottomInlineStartCornerOverlay(makeDeps(),
       this.bottomOverlay, this.inlineStartOverlay);
-    // Each constructor appends its clone to the wrapper, so the end overlays are built after the start
-    // ones: the DOM order of the five clones that existed before `fixedColumnsEnd` stays where it was.
+    // Each constructor puts its clone in the wrapper (`Overlay#insertClone`): a clone of the top band before
+    // the master table, any other after the clones already there. The end overlays are built after the
+    // start ones, so the clones that follow the master keep the order they had before `fixedColumnsEnd`.
     this.inlineEndOverlay = new InlineEndOverlay(makeDeps());
     this.topInlineEndCornerOverlay = new TopInlineEndCornerOverlay(makeDeps(),
       this.topOverlay, this.inlineEndOverlay);
     this.bottomInlineEndCornerOverlay = new BottomInlineEndCornerOverlay(makeDeps(),
       this.bottomOverlay, this.inlineEndOverlay);
 
-    // The list follows the construction order, which is the DOM order of the clones in the wrapper. The
-    // overlays that existed before the end ones keep their places, so a caller that reads the list by
-    // position still finds them where it always did.
+    // The list follows the construction order, not the DOM order: the three clones of the top band stand
+    // before the master table in the wrapper. The overlays that existed before the end ones keep their
+    // places in the list, so a caller that reads it by position still finds them where it always did.
     this.#overlays = [
       this.topOverlay,
       this.bottomOverlay,

@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-25T11:22:58.297Z"
+    "at": "2026-12-10T10:28:16.712Z"
   },
   "steps": {
-    "down-to-alignment": "alignment collapsed menu item group 10 of 17",
+    "down-to-alignment": "",
     "open-submenu": "alignment expanded menu item group 10 of 17",
     "down-to-center": "center menu item group 2 of 7",
     "close-submenu": "alignment collapsed menu item group 10 of 17",

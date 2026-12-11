@@ -140,12 +140,6 @@
       "reportRef": null
     },
     {
-      "id": "overlay-tree",
-      "text": "A grid with headers exposes its column headers after the data rows and each row twice, so a screen reader can announce the wrong row number or header name.",
-      "criteria": ["1.3.1", "1.3.2"],
-      "reportRef": null
-    },
-    {
       "id": "menu-structure",
       "text": "The context menu and the column menu do not expose a valid menu structure, so some screen readers announce them as a table.",
       "criteria": ["1.3.1", "4.1.2"],

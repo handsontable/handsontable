@@ -6,11 +6,11 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-10T15:22:07.681Z"
+    "at": "2026-12-10T10:51:02.760Z"
   },
   "steps": {
     "tab-to-renew": "",
-    "read-notice": "column 1 of 3 a a1 column 2 of 3",
+    "read-notice": "a a a1 column 2 of 3",
     "tab-to-sales": "",
     "shift-tab-to-renew": "link sales handsontable com",
     "shift-tab-to-grid": "b b1 table 3 columns"

@@ -103,6 +103,6 @@ export class FormulasCellDescriptionPage {
    * The width of what the master holder can scroll, which a cell's content wider than the cell grows.
    */
   async scrollWidth(): Promise<number> {
-    return this.page.evaluate(() => document.querySelector('.ht_master .wtHolder')!.scrollWidth);
+    return this.page.evaluate(() => document.querySelector('.ht_master > .wtHolder')!.scrollWidth);
   }
 }

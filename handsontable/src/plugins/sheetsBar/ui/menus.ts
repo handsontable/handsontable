@@ -332,7 +332,7 @@ export class SheetsBarMenus {
    * Measured rather than assumed: an overlay scrollbar takes nothing and this is a no-op.
    */
   #reserveScrollbarWidth(menu: Menu): void {
-    const holder = menu.container?.querySelector('.wtHolder') as HTMLElement | null;
+    const holder = menu.container?.querySelector('.ht_master > .wtHolder') as HTMLElement | null;
 
     if (!holder) {
       return;

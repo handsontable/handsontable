@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T12:06:31.909Z"
+    "at": "2026-12-04T09:05:16.324Z"
   },
   "steps": {
     "open-menu": "",
@@ -14,7 +14,7 @@
     "arrow-down-remove": "remove column menu item group",
     "arrow-down-clear": "clear column menu item group",
     "arrow-down-read-only": "read only menu item group",
-    "close-menu": "color red column 2 row alice red tree grid 3 columns 13 rows",
-    "arrow-down-in-grid": "color green column 2 row bob green"
+    "close-menu": "color red column 3 row 1 alice red tree grid 3 columns 6 rows",
+    "arrow-down-in-grid": "color green column 3 row 2 bob green"
   }
 }

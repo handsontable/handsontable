@@ -13,10 +13,12 @@ import {
   CLONE_TYPES,
   CLONE_CLASS_NAMES,
   CLONE_TOP,
+  CLONE_TOP_INLINE_START_CORNER,
   CLONE_BOTTOM,
   CLONE_INLINE_START,
   CLONE_INLINE_END,
   INLINE_END_CLONE_TYPES,
+  TOP_CLONE_TYPES,
 } from '../constants';
 import { resolveAxisOwner, type OverflowAxis } from '../axisOwner';
 import Clone from '../../core/clone';
@@ -771,6 +773,35 @@ export abstract class Overlay {
   }
 
   /**
+   * Puts the clone in its place among the grid's tables. The accessibility tree follows the DOM order, and
+   * nothing can reorder it from outside: an `aria-owns` on the grid's root that lists the row groups makes
+   * WebKit expose no rows at all (measured in WebKit 18.2). So the clones of the top band, which hold the
+   * column headers and the frozen top rows, stand before the master table, from the inline start to the
+   * inline end, and every other clone follows it. The paint order does not depend on this: each clone has
+   * its own `z-index`.
+   *
+   * The overlays are built in the order top, start corner, end corner, so the start corner goes before the
+   * top clone and the other two go right before the master.
+   *
+   * @param {HTMLElement} clone The clone's root element.
+   * @param {Node} tableParent The parent of the master table's root element.
+   * @param {HTMLElement} masterRoot The master table's root element.
+   */
+  #insertClone(clone: HTMLElement, tableParent: Node, masterRoot: HTMLElement) {
+    if (!TOP_CLONE_TYPES.includes(this.type)) {
+      tableParent.appendChild(clone);
+
+      return;
+    }
+
+    const previous = masterRoot.previousElementSibling;
+    const topClone = this.type === CLONE_TOP_INLINE_START_CORNER &&
+      previous?.classList.contains(CLONE_CLASS_NAMES.get(CLONE_TOP) as string) ? previous : null;
+
+    tableParent.insertBefore(clone, topClone ?? masterRoot);
+  }
+
+  /**
    * Make a clone of table for overlay.
    *
    * @returns {Clone}
@@ -823,7 +854,7 @@ export abstract class Overlay {
 
     clone.appendChild(clonedTable);
 
-    tableParent.appendChild(clone);
+    this.#insertClone(clone, tableParent, wtTable.wtRootElement);
 
     this.mainTableScrollableElement = this.#computeMainScrollableElement();
 

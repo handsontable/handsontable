@@ -19,11 +19,16 @@ import { getCornerStyle } from '../../selection';
 import type { Selection } from '../../selection';
 import type { BorderInstanceSettings } from '../../selection/border/types';
 import {
+  CLONE_CLASS_NAMES,
   CLONE_TOP,
+  TOP_CLONE_TYPES,
 } from '../constants';
 import { throwWithCause } from '../../../../../helpers/errors';
 import { setSpreaderOffset } from '../spreaderOffset';
 import { getHiderHeightCompensation } from '../../axisSizing/hiderCompensation';
+
+// The first class of each top-band clone's root (`ht_clone_top`, and the two corners).
+const TOP_CLONE_CLASS_NAMES = TOP_CLONE_TYPES.map(type => (CLONE_CLASS_NAMES.get(type) as string).split(' ')[0]);
 
 /**
  * @class TopOverlay
@@ -511,11 +516,30 @@ export class TopOverlay extends Overlay {
     const masterParent = this.deps.getWtTable().holder.parentNode as HTMLElement;
     const totalColumns: number = wtSettings.getSetting('totalColumns') ?? 0;
 
-    if (totalColumns) {
-      removeClass(masterParent, 'emptyColumns');
-    } else {
-      addClass(masterParent, 'emptyColumns');
+    // The clones of the top band stand before the master in the DOM (`Overlay#insertClone`), where no
+    // sibling selector that starts at the master reaches them, so they carry the class themselves. A clone
+    // pinned under a window scroll sits inside its rail.
+    const stamped: Element[] = [masterParent];
+
+    for (let slot = masterParent.previousElementSibling; slot; slot = slot.previousElementSibling) {
+      const clone = slot.classList.contains('htOverlayRail') ? slot.firstElementChild : slot;
+
+      // Only the clones of the top band stand before the master. Anything else ends the walk, so an element
+      // an application put there is never stamped, and the walk is at most three steps long.
+      if (!clone || !TOP_CLONE_CLASS_NAMES.some(name => clone.classList.contains(name))) {
+        break;
+      }
+
+      stamped.push(clone);
     }
+
+    stamped.forEach((element) => {
+      if (totalColumns) {
+        removeClass(element as HTMLElement, 'emptyColumns');
+      } else {
+        addClass(element as HTMLElement, 'emptyColumns');
+      }
+    });
 
     if (wtSettings.getSetting('preventOverflow') === 'horizontal') {
       return;

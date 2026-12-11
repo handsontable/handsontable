@@ -120,11 +120,11 @@ export class HiddenColumnsIndicatorStretchPage {
   async horizontalOverflow(): Promise<number> {
     return this.page.evaluate(() => {
       const holder = document.querySelector(
-        '[data-testid="grid"] .ht_master .wtHolder'
+        '[data-testid="grid"] .ht_master > .wtHolder'
       ) as HTMLElement | null;
 
       if (holder === null) {
-        throw new Error('The master scroll box (.ht_master .wtHolder) is not in the DOM.');
+        throw new Error('The master scroll box (.ht_master > .wtHolder) is not in the DOM.');
       }
 
       return holder.scrollWidth - holder.clientWidth;
@@ -142,11 +142,11 @@ export class HiddenColumnsIndicatorStretchPage {
   async scrollbarSizes(): Promise<{ vertical: number, horizontal: number }> {
     return this.page.evaluate(() => {
       const holder = document.querySelector(
-        '[data-testid="grid"] .ht_master .wtHolder'
+        '[data-testid="grid"] .ht_master > .wtHolder'
       ) as HTMLElement | null;
 
       if (holder === null) {
-        throw new Error('The master scroll box (.ht_master .wtHolder) is not in the DOM.');
+        throw new Error('The master scroll box (.ht_master > .wtHolder) is not in the DOM.');
       }
 
       return {
@@ -170,11 +170,11 @@ export class HiddenColumnsIndicatorStretchPage {
   async scrollToBottom(): Promise<void> {
     await this.page.evaluate(() => {
       const holder = document.querySelector(
-        '[data-testid="grid"] .ht_master .wtHolder'
+        '[data-testid="grid"] .ht_master > .wtHolder'
       ) as HTMLElement | null;
 
       if (holder === null) {
-        throw new Error('The master scroll box (.ht_master .wtHolder) is not in the DOM.');
+        throw new Error('The master scroll box (.ht_master > .wtHolder) is not in the DOM.');
       }
 
       holder.scrollTop = holder.scrollHeight;

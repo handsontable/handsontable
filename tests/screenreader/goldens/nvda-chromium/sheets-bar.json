@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-03T12:24:09.979Z"
+    "at": "2026-12-04T07:57:47.806Z"
   },
   "steps": {
     "tab-add-sheet": "add sheet button",
@@ -24,6 +24,6 @@
     "enter-refused-rename": "budget menu button collapsed sub menu current sheet name not changed alpha is already in use",
     "shift-tab-all-sheets": "all sheets menu button collapsed sub menu",
     "shift-tab-add-sheet": "add sheet button",
-    "shift-tab-grid": "budget table b 4 b row 3 a column 3"
+    "shift-tab-grid": "budget table b 4 b 2 row 3 b column 3"
   }
 }

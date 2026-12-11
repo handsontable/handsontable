@@ -114,7 +114,7 @@
      * Anything the table does not cover is blank space the user sees, which is the reported symptom.
      */
     window.htGap = function() {
-      const hider = container.querySelector('.ht_master .wtHider');
+      const hider = container.querySelector('.ht_master > .wtHolder > .wtHider');
       const table = container.querySelector('.ht_master table.htCore');
 
       // Fail LOUD. Returning a zero gap when the probe cannot find the grid would make every

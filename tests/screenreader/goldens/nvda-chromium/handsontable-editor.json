@@ -6,14 +6,14 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-23T07:27:28.963Z"
+    "at": "2026-12-04T07:57:28.779Z"
   },
   "steps": {
     "open-editor": "a row 1 combo box expanded editable opens grid al",
-    "arrow-down-first": "a row 1 table alpha row 1 column 1",
-    "arrow-down-second": "alfa row 2 column 1",
-    "arrow-down-third": "alto row 3 column 1",
-    "commit-row": "al a row 3 column 2",
-    "back-to-committed": "alto a row 2 column 2"
+    "arrow-down-first": "a row 1 table alpha read only row 1 column 1",
+    "arrow-down-second": "alfa read only row 2 column 1",
+    "arrow-down-third": "alto read only row 3 column 1",
+    "commit-row": "al a 2 row 3 a column 2",
+    "back-to-committed": "alto a 1 row 2 a column 2"
   }
 }

@@ -6,15 +6,15 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T11:03:26.629Z"
+    "at": "2026-12-04T09:27:17.672Z"
   },
   "steps": {
-    "f6-to-first-bar": "",
-    "arrow-grow": "43",
-    "arrow-shrink": "29",
-    "f6-to-next-bar": "horizontal splitter",
-    "arrow-down-grow": "43",
+    "f6-to-first-bar": "vertical splitter 2",
+    "arrow-grow": "3",
+    "arrow-shrink": "2",
+    "f6-to-next-bar": "horizontal splitter 2",
+    "arrow-down-grow": "3",
     "home-unfreeze": "0",
-    "escape-to-grid": "c c3 column 2 row b3 c3 d3 e3 f3 g3 h3 i3 j3 tree grid 16 columns 23 rows"
+    "escape-to-grid": "c c3 column 4 row 3 a3 b3 c3 d3 e3 f3 g3 h3 i3 j3 tree grid 16 columns 11 rows"
   }
 }

@@ -29,6 +29,10 @@ import type { SettingsPort } from '../ports';
  * @property {Option} isDataViewInstance Option `isDataViewInstance`.
  * @property {Option} minSpareRows Option `minSpareRows`.
  * @property {Option} onBeforeHighlightingColumnHeader Option `onBeforeHighlightingColumnHeader`.
+ * @property {Option} hasColumnHeaderStarts Option `hasColumnHeaderStarts` - whether the host answers
+ * `columnHeaderStart` (a host with headers that span columns, such as nested headers).
+ * @property {Option} columnHeaderStart Option `columnHeaderStart` - the column the header over a column starts
+ * in, on one header level (`0` is the level farthest from the cells).
  * @property {Option} onBeforeHighlightingRowHeader Option `onBeforeHighlightingRowHeader`.
  * @property {Option} onBeforeRemoveCellClassNames Option `onBeforeRemoveCellClassNames`.
  * @property {Option} renderEpoch Option `renderEpoch` - a number the host advances on every structural
@@ -271,6 +275,8 @@ export function getDefaults(settings: SettingsPort): Record<string, unknown> {
     onModifyGetCoords: null,
     onBeforeHighlightingRowHeader: (sourceRow: number) => sourceRow,
     onBeforeHighlightingColumnHeader: (sourceCol: number) => sourceCol,
+    hasColumnHeaderStarts: false,
+    columnHeaderStart: (headerLevel: number, column: number) => column,
 
     onWindowResize: null,
     onContainerElementResize: null,

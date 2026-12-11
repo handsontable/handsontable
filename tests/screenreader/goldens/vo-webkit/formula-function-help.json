@@ -3,10 +3,10 @@
   "scenario": "formula-function-help",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T11:41:09.324Z"
+    "at": "2026-12-10T10:58:41.207Z"
   },
   "steps": {
     "open-editor": "",

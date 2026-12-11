@@ -78,6 +78,23 @@ export class EditorValidationWaitPage {
   }
 
   /**
+   * The `aria-rowindex` of the grid row that holds the highlighted cell, read from the master's copy of the
+   * row, which carries the `row` role (it draws the columns between the frozen ones, and takes the row
+   * header through `aria-owns`). Read in one evaluation, so a re-render cannot swap the rows between the
+   * two reads.
+   *
+   * @returns {Promise<string | null>} The index, or `null` when no `row` holds the highlighted cell.
+   */
+  async selectedGridRowIndex(): Promise<string | null> {
+    return this.grid.evaluate((root) => {
+      const gridRow = Array.from(root.querySelectorAll('.ht_master tbody tr'))
+        .find(row => row.querySelector(':scope > td.current') !== null);
+
+      return !gridRow || gridRow.getAttribute('role') !== 'row' ? null : gridRow.getAttribute('aria-rowindex');
+    });
+  }
+
+  /**
    * Opens the fixture and waits for the grid. `awaitFixtureBuilt()` rethrows a failed
    * `hyperformula-ui` import or a constructor throw the fixture captured.
    */

@@ -82,7 +82,7 @@ export class AutoSizeSamplingSettingsPage {
    */
   async renderedRowHeights(): Promise<number[]> {
     return this.grid.evaluate((root) => {
-      const rows = [...root.querySelectorAll('.ht_master .wtHolder table tbody tr')];
+      const rows = [...root.querySelectorAll('.ht_master > .wtHolder table tbody tr')];
 
       // A vacuous read would let every comparison below pass while measuring nothing.
       if (rows.length === 0) {
@@ -101,7 +101,7 @@ export class AutoSizeSamplingSettingsPage {
    */
   async worstRowHeaderDrift(): Promise<number> {
     return this.grid.evaluate((root) => {
-      const masterRows = [...root.querySelectorAll('.ht_master .wtHolder table tbody tr')];
+      const masterRows = [...root.querySelectorAll('.ht_master > .wtHolder table tbody tr')];
       const cloneRows = [...root.querySelectorAll('.ht_clone_inline_start .wtHolder table tbody tr')];
 
       // Without these, an empty or short clone list would skip the loop and report a drift of 0 -

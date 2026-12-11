@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T08:58:31.703Z"
+    "at": "2026-12-10T10:13:45.823Z"
   },
   "steps": {
     "open-menu": "clear column 4 of 9",
@@ -21,6 +21,6 @@
     "shift-tab-to-menu": "clear column 4 of 11",
     "shift-tab-to-cancel": "cancel button",
     "shift-tab-to-ok": "ok button",
-    "apply-filter": "table 1890 price row 2 category column 4"
+    "apply-filter": "table 1890 price 1 row 2 price column 4"
   }
 }

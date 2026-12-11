@@ -6,18 +6,18 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-03T13:58:05.418Z"
+    "at": "2026-12-10T10:11:55.083Z"
   },
   "steps": {
     "open-editor": "code row 1 edit multi line ab",
     "type-too-long": "",
     "confirm-rejected": "invalid value correct it or press escape to cancel invalid entry",
     "confirm-rejected-again": "invalid value correct it or press escape to cancel",
-    "cancel": "ab code row 2 column 2",
-    "move-next-row": "cd code row 3 column 2",
+    "cancel": "ab code row 2 code column 2",
+    "move-next-row": "cd code row 3 code column 2",
     "open-next-editor": "code row 2 edit multi line cd",
     "type-next-too-long": "",
     "confirm-rejected-next-cell": "invalid value correct it or press escape to cancel invalid entry",
-    "cancel-next": "cd code row 3 column 2"
+    "cancel-next": "cd code row 3 code column 2"
   }
 }

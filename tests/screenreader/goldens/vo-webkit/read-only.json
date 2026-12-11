@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-10T14:48:27.128Z"
+    "at": "2026-12-10T10:49:39.097Z"
   },
   "steps": {
     "arrow-right-read-only": "",
-    "enter-on-read-only": "b b2",
+    "enter-on-read-only": "b read only b2",
     "type-on-read-only": "",
     "delete-on-read-only": "",
-    "arrow-down-read-only": "b b3",
-    "arrow-up-unchanged": "b b2"
+    "arrow-down-read-only": "b read only b3",
+    "arrow-up-unchanged": "b read only b2"
   }
 }

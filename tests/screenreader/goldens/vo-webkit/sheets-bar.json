@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-03T12:32:52.218Z"
+    "at": "2026-12-10T10:57:39.367Z"
   },
   "steps": {
     "tab-add-sheet": "",
     "tab-all-sheets": "all sheets menu pop up button",
     "tab-active-sheet": "alpha menu pop up current item button sheets group",
     "arrow-right-sheet": "beta button",
-    "enter-switch-sheet": "beta menu pop up collapsed current item button sheet beta activated",
+    "enter-switch-sheet": "sheet beta activated",
     "enter-sheet-menu": "rename menu item group 1 of 5 menu sheet actions beta 5 items",
     "enter-rename": "beta",
     "type-name": "t budget",

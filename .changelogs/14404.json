@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the grid's structure for screen readers: the column headers now come before the data, each row holds its row header and all of its cells, and cells of frozen rows and columns are no longer read more than once. One `tr` per grid row (the one in the table that draws the scrollable columns) now carries `role=\"row\"`, `aria-rowindex`, and the NestedRows tree attributes, the other rows get `role=\"presentation\"`, and every other copy of a cell gets `aria-hidden`. The top overlays (`.ht_clone_top` and its two corners) now stand before `.ht_master` in the DOM, so the first `.wtHolder`, `.htCore`, `thead`, and `.wtBorder` under the root element (and, with `fixedRowsTop`, the first body row and cell) belong to an overlay, and a sibling selector from `.ht_master` no longer reaches the top overlays: select through `.ht_master` (`.ht_master > .wtHolder`) or call `getCell()`.",
+  "type": "fixed",
+  "issueOrPR": 14404,
+  "breaking": true,
+  "framework": "none"
+}

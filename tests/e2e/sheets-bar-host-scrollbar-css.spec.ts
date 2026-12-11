@@ -50,7 +50,7 @@ test.describe('Sheets bar tab strip under a page-wide scrollbar rule', { tag: TH
 
       const metrics = await page.evaluate(() => {
         const strip = document.querySelector('.ht-sheets-bar__tabs') as HTMLElement;
-        const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+        const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
         return {
           overflows: strip.scrollWidth > strip.clientWidth,

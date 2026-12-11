@@ -193,7 +193,7 @@ export class CustomBordersLabPage {
     };
     const scrollPass = () => this.page.evaluate(async(stepCount) => {
       const hot = (window as any).hot;
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const stepSize = (holder.scrollWidth - holder.clientWidth) / stepCount;
       let renders = 0;
       const onRender = () => {

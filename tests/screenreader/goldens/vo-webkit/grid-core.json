@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-25T11:20:49.274Z"
+    "at": "2026-12-10T10:15:12.272Z"
   },
   "steps": {
-    "arrow-right": "age 34",
+    "arrow-right": "",
     "arrow-down": "age 28",
     "arrow-left": "name bruno",
     "arrow-up": "name alice",

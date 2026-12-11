@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T07:35:07.392Z"
+    "at": "2026-12-04T09:14:37.295Z"
   },
   "steps": {
     "open-editor": "expanded table a row 1 5 items level 2",
-    "arrow-down-first": "alpha column 1 row alpha alpha code a row 1 level 2 table 2 columns 3 rows",
-    "arrow-down-second": "alfa column 1 row alfa alfa code a row 1 level 2 table 2 columns 3 rows",
-    "arrow-down-third": "alto column 1 row alto alto code a row 1 level 2 table 2 columns 3 rows",
-    "commit-row": "a al column 1 row al al",
-    "back-to-committed": "a alto column 1 row alto al"
+    "arrow-down-first": "read only alpha column 1 row alpha alpha code a row 1 level 2 table 2 columns 3 rows",
+    "arrow-down-second": "read only alfa column 1 row alfa alfa code a row 1 level 2 table 2 columns 3 rows",
+    "arrow-down-third": "read only alto column 1 row alto alto code a row 1 level 2 table 2 columns 3 rows",
+    "commit-row": "a al column 2 row 2 al al",
+    "back-to-committed": "a alto column 2 row 1 alto al"
   }
 }

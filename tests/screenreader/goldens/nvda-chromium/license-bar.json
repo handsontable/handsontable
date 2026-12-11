@@ -6,13 +6,13 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-10T15:22:52.650Z"
+    "at": "2026-12-04T07:55:26.855Z"
   },
   "steps": {
     "tab-to-renew": "renew link",
     "read-notice": "the license key for handsontable expired on may 24 2011 and is not valid for the installed",
     "tab-to-sales": "sales at handsontable dot com link",
     "shift-tab-to-renew": "renew link",
-    "shift-tab-to-grid": "table b 1 b row 2 a column 3"
+    "shift-tab-to-grid": "table b 1 b 1 row 2 b column 3"
   }
 }

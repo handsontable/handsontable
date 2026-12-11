@@ -1295,7 +1295,7 @@ describe('TextEditor', () => {
     await keyDownUp(' '); // space - trigger textarea resize
 
     const $textarea = $(document.activeElement);
-    const $wtHider = spec().$container.find('.wtHider');
+    const $wtHider = spec().$container.find('.ht_master .wtHider');
 
     expect($textarea.offset().left + $textarea.outerWidth())
       .not.toBeGreaterThan($wtHider.offset().left + spec().$container.outerWidth());
@@ -1309,8 +1309,8 @@ describe('TextEditor', () => {
     const hot1 = handsontable();
     const hot2 = handsontable2.call(this);
 
-    spec().$container.find('tbody tr:eq(0) td:eq(0)').simulate('mousedown');
-    spec().$container.find('tbody tr:eq(0) td:eq(0)').simulate('mouseup');
+    spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').simulate('mousedown');
+    spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').simulate('mouseup');
 
     // Open editor in HOT1
     await keyDownUp('enter');

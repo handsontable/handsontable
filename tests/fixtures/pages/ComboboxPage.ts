@@ -156,7 +156,7 @@ export const COMBOBOX_LIST_OPTIONS = '.ht_master tbody td';
  * The scrolling element of an open list, relative to the list element (`COMBOBOX_LIST`). For a read
  * that scrolls it inside one `evaluate()` (`DropdownEditorClipPage.reachableAcrossListScroll()`).
  */
-export const COMBOBOX_LIST_SCROLLER = '.wtHolder';
+export const COMBOBOX_LIST_SCROLLER = '.ht_master > .wtHolder';
 
 /**
  * A box in the page's coordinates, in CSS pixels.

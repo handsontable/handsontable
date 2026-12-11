@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T13:57:59.177Z"
+    "at": "2026-12-10T10:54:47.270Z"
   },
   "steps": {
     "toast-appears": "bottom end notification visual test action action close close",

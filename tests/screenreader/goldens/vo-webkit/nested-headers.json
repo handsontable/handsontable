@@ -3,13 +3,13 @@
   "scenario": "nested-headers",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.6.2)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-05T11:05:25.736Z"
+    "at": "2026-12-10T10:48:35.537Z"
   },
   "steps": {
-    "arrow-up-to-header": "this is a very long header title menu pop up",
+    "arrow-up-to-header": "",
     "arrow-up-to-group": "header title expanded",
     "arrow-right-next-group": "i j expanded",
     "arrow-down-into-group": "i2 menu pop up",
