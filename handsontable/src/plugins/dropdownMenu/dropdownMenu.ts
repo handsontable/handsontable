@@ -407,7 +407,7 @@ export class DropdownMenu extends BasePlugin {
       }
     }
 
-    const { itemsPattern, sections } = this.#resolveList(settings, list, pluginSections, column);
+    const { itemsPattern, sections } = this.#resolveList(settings, list, pluginSections, column, reportUnresolvedKeys);
 
     this.#sections = sections;
     this.itemsFactory.setPredefinedItems(predefinedItems.items);
@@ -728,10 +728,13 @@ export class DropdownMenu extends BasePlugin {
    * @param {Array|null} list The entries of the list form, or `null`.
    * @param {Map<string, DropdownMenuSection>} pluginSections The sections the plugins added, by key.
    * @param {number} column The visual index of the column the menu is built for, or `-1`.
+   * @param {boolean} reportsOrder `false` for the build made while the plugin is enabled, which reports no section
+   * listed before an item.
    * @returns {{ itemsPattern: unknown, sections: MenuSection[] }}
    */
   #resolveList(
     settings: unknown, list: unknown[] | null, pluginSections: Map<string, DropdownMenuSection>, column: number,
+    reportsOrder: boolean,
   ): { itemsPattern: unknown; sections: MenuSection[] } {
     // A plugin's section that has nothing to show for this column still answers for its key, so the key is not
     // reported as one that names nothing.
@@ -752,7 +755,9 @@ export class DropdownMenu extends BasePlugin {
           }
 
         } else if (!this.#isSectionEntry(entry)) {
-          if (sections.length > 0) {
+          // Not on the build made while the plugin is enabled: a plugin that enables later has not added its
+          // section yet, so its key still reads as an item there (`['col_left', section, 'filters']`).
+          if (sections.length > 0 && reportsOrder) {
             this.#warnAboutSectionOrder(sections[sections.length - 1]);
           }
 

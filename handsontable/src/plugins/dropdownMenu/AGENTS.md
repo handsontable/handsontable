@@ -133,7 +133,7 @@ Three things ride along. `registerMenuEntries()` with `inDefaults: false` reads 
 A plugin adds a section the way it adds an item: it pushes an entry with a `render` function, a `key`, and a `title` to `options.items` in `afterDropdownMenuDefaultOptions`. `prepareMenuItems()` takes such entries out of the array after the hook, in place (a listener may add an item as a named property of that array, `items.myItem = {}`, which a copy would lose), and `#resolveList()` places them:
 
 - With no list (`dropdownMenu: true`), every plugin section is shown.
-- In a list, the section's key as a string places it (`'filters'`). The order rule is the same as for a section of the application: a key listed before an item warns once.
+- In a list, the section's key as a string places it (`'filters'`). The order rule is the same as for a section of the application: a key listed before an item warns once. The order is not judged on the build made while the plugin is enabled (`reportsOrder`): a plugin that enables later has not added its section yet, so its key reads as an item there, and `['col_left', section, 'filters']` warned that the section stood before an item.
 - In the object form of `items`, a section is shown when the object has its key, or a string value equal to it.
 
 A plugin section may also carry `hidden()` (the section has nothing to show for this column, and its key still counts as resolved), `isTitleHidden` (the `legend` names the group and is not drawn), and `className`. These three are read only from an entry that came through the hook, never from the user's list. Filters is the one plugin that adds a section (`../filters/AGENTS.md`). Pinned by `__tests__/sections.unit.js`.

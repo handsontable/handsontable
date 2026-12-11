@@ -194,6 +194,20 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(warnings()).toEqual([]);
   });
 
+  it('should not warn about the order when the panel is listed after a section of the application', () => {
+    // The column menu builds its list once while it is enabled, before Filters is: the `filters` key names no
+    // section yet there, and must not be read as an item that follows a section.
+    buildGrid({
+      dropdownMenu: ['col_left', { key: 'note', title: 'Note', render() {} }, 'filters'],
+    });
+
+    const menu = openMenu();
+
+    expect(Array.from(menu.querySelectorAll('.ht-menu-section')).map(section => section.dataset.key))
+      .toEqual(['note', 'filters']);
+    expect(warnings()).toEqual([]);
+  });
+
   it('should show no panel when the `dropdownMenu` list leaves the `filters` key out', () => {
     buildGrid({ dropdownMenu: ['col_left', 'col_right'] });
 
