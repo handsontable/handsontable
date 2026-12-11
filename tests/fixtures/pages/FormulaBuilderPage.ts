@@ -24,7 +24,9 @@ export type FormulaBuilderVariant =
   | 'dropdown'
   | 'checkboxes'
   | 'hyperlink'
-  | 'theme-engine';
+  | 'theme-engine'
+  | 'design-colors'
+  | 'validation-messages';
 
 /**
  * The overlay a frozen cell is drawn in, by the class of its clone.
