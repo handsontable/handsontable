@@ -77,7 +77,6 @@
   - rowgroup:
     - row:
       - gridcell
-  - text: Error. Qty must be 1 to 100
   - textbox "Qty, row 1"
 # portal
 - status

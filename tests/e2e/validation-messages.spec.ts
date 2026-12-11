@@ -49,6 +49,10 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
   });
 
   test.describe('the pointer', () => {
+    test.beforeEach(async() => {
+      await grid.pauseClock();
+    });
+
     test('opens the popup 250 ms after the pointer rests on an invalid cell', async({ page }) => {
       await grid.cell(0, COLUMN.qty).hover();
       await page.clock.runFor(HOVER_DELAY_MS - 50);
@@ -202,7 +206,7 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       await expect(grid.cell(0, COLUMN.qty)).toHaveAttribute('aria-invalid', 'true');
       await expect(grid.cell(0, COLUMN.qty)).not.toHaveAttribute('aria-errormessage');
       expect(await grid.messageCopyTextOf(grid.cell(0, COLUMN.qty))).toMatch(QTY_READER_TEXT);
-      expect(await grid.isMessageCopyHidden(grid.cell(0, COLUMN.qty))).toBe(false);
+      expect(await grid.isMessageCopyHidden(grid.cell(0, COLUMN.qty))).toBe(true);
 
       await page.keyboard.press('ArrowDown');
 
@@ -408,7 +412,7 @@ test.describe('Validation message popup, grid in a shadow root', { tag: THEMES_T
 
     expect(described).not.toContain(null);
     expect(described.at(-1)).toMatch(QTY_READER_TEXT);
-    expect(await grid.isMessageCopyHidden(grid.cell(0, COLUMN.qty))).toBe(false);
+    expect(await grid.isMessageCopyHidden(grid.cell(0, COLUMN.qty))).toBe(true);
 
     await page.keyboard.press('ArrowDown');
 

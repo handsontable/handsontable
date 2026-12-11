@@ -7,7 +7,6 @@
  * secondary text color, and the cell editor's background. The popup reads them through the local
  * `--ht-validation-message-*` variables declared on it.
  */
-@use "../../utils/mixins";
 
 @mixin output {
   .htValidationMessage {
@@ -74,11 +73,7 @@
   }
 
   .htValidationMessageText {
-    @include mixins.visually-hidden;
-
-    &[hidden] {
-      display: none;
-    }
+    display: none;
   }
 
   .htValidationMessage__message {

@@ -230,6 +230,19 @@ export class ValidationMessagesPage {
   }
 
   /**
+   * Stops the fake clock `recordAnnouncements()` installed. `page.clock.install()` leaves it running with the wall
+   * clock, so the hover delay and the hide delay also passed while a slow step ran, and a popup opened or closed
+   * before the test ran the clock. Paused, only `page.clock.runFor()` moves the delays. The pause lands a minute
+   * ahead of the page's time, as `sheets-bar-touch-menus.spec.ts` does: the clock keeps running until the call
+   * arrives, and a point it has already passed is refused.
+   */
+  async pauseClock(): Promise<void> {
+    const now = await this.page.evaluate(() => Date.now());
+
+    await this.page.clock.pauseAt(now + 60_000);
+  }
+
+  /**
    * Every `keydown` that reached the page's document, in order.
    */
   async pageKeys(): Promise<Array<{ key: string, defaultPrevented: boolean }>> {

@@ -564,10 +564,6 @@ export class ValidationMessages {
     }
 
     if (!TD) {
-      if (this.#description) {
-        this.#description.hidden = true;
-      }
-
       return;
     }
 
@@ -592,9 +588,8 @@ export class ValidationMessages {
 
   /**
    * Writes the popup's text into its copy in the grid's root element, making the copy the first time and again when
-   * something took it out of the root, and returns its id. While a cell points at it, the copy is visually hidden
-   * but stays in the accessibility tree. With no cell linked it carries `hidden`, so a reader's browse mode does
-   * not read it.
+   * something took it out of the root, and returns its id. The copy always carries `hidden`, as the cell
+   * description elements do: `aria-describedby` reads a hidden element, and a reader's browse mode never reaches it.
    *
    * @returns {string}
    */
@@ -606,10 +601,9 @@ export class ValidationMessages {
       this.#description = rootDocument.createElement('span');
       this.#description.id = id;
       this.#description.className = DESCRIPTION_CLASS_NAME;
+      this.#description.hidden = true;
       rootElement.appendChild(this.#description);
     }
-
-    this.#description.hidden = false;
 
     const text = formatReaderText(this.#popupTitle!.textContent ?? '', this.#popupMessage!.textContent ?? '');
 
