@@ -32,6 +32,7 @@ import { TabDrag } from '../ui/tabDrag';
 import EventManager from '../../../eventManager';
 import { createDragController } from '../../../dragController';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+import { createTestContext } from '../../../utils/ui/__tests__/testContext';
 
 const dragControllers = [];
 
@@ -5923,6 +5924,7 @@ describe('SheetsBar plugin', () => {
       phraseTranslator: () => '',
       a11yAnnouncer: () => {},
       syncIcon: stubSyncIcon,
+      uiContext: createTestContext(),
     });
 
     ui.destroy();

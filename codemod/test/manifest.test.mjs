@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { ManifestError } from '../src/errors.mjs';
 import {
-  COMMON_FIELDS, PACKAGE_ROOT, RULE_KINDS, buildPlan, loadManifest, loadManifests, validateRule,
+  COMMON_FIELDS, NOT_AUTOMATED_KINDS, PACKAGE_ROOT, RULE_KINDS, buildPlan, loadManifest, loadManifests, validateRule,
 } from '../src/manifest.mjs';
 import { transformFile } from '../src/runner.mjs';
 import { KIND_ORDER, registry } from '../src/transforms/index.mjs';
@@ -140,6 +140,13 @@ describe('validator and schema parity', () => {
 
   it('knows exactly the kinds the schema lists', () => {
     assert.deepEqual([...Object.keys(RULE_KINDS)].sort(), [...schemaKinds].sort());
+  });
+
+  it('knows exactly the notAutomated kinds the schema lists, and requires one on every item', () => {
+    const item = schema.properties.notAutomated.items;
+
+    assert.deepEqual([...NOT_AUTOMATED_KINDS], item.properties.kind.enum);
+    assert.ok(item.required.includes('kind'));
   });
 
   it('requires the same fields per kind as the schema', () => {

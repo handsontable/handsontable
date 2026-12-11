@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { test, expect, CROSS_BROWSER_TAG } from '../fixtures/test';
 import { EditorRejectionPage, COLUMN } from '../fixtures/pages/EditorRejectionPage';
 
@@ -323,5 +324,151 @@ test.describe('An application focus scope around the grid', { tag: CROSS_BROWSER
     await expect(field).toBeFocused();
     expect(await grid.selectedLast()).toEqual([0, COLUMN.text, 0, COLUMN.text]);
     expect(await grid.shortcutsContext()).toBe('plugin:comments');
+  });
+
+  /**
+   * With `navigableHeaders` and no headers the grid's own scope is disabled. Selects a cell, moves the
+   * keyboard to the application's field, and opens the comment of another cell by a hover and a click on its
+   * field, then types after the comment.
+   *
+   * @param {Locator} appField The application's field.
+   */
+  async function editCommentFromAppScope(appField: Locator) {
+    const field = grid.page.locator('.htCommentTextArea');
+
+    await grid.setComment(0, COLUMN.date, 'Due');
+    await grid.selectCell(0, COLUMN.text);
+    await appField.click();
+    expect(await grid.activeScopeId()).toBe('app');
+    await grid.cell(0, COLUMN.date).hover();
+    await expect(field).toBeVisible();
+    await field.click();
+    await expect(field).toBeFocused();
+    await grid.page.keyboard.press('End');
+    await grid.page.keyboard.type('!');
+
+    expect(await grid.isListening()).toBe(true);
+    expect(await grid.shortcutsContext()).toBe('plugin:comments');
+  }
+
+  // A scope around the grid's element leaves out the portal the comment editor lives in, so the editor's field
+  // takes the keyboard from it. A scope on `document.body` holds the portal too: it guards against a fix that
+  // deactivates the application scope first, which made the field's `focusin` activate it again and take the
+  // context from the editor.
+  for (const { placement, title } of [
+    { placement: 'around-grid', title: 'around the grid, without its portal' },
+    { placement: 'body', title: 'on the document body' },
+  ] as const) {
+    test.describe(`with the grid scope disabled and the application scope ${title}`, () => {
+      let appField: Locator;
+
+      test.beforeEach(async() => {
+        await grid.enableCommentsWithoutHeaders();
+        await grid.keepSelectionOnOutsideClick();
+        appField = await grid.addAppScope(placement);
+      });
+
+      test('saves the comment on Ctrl+Enter', async({ page }) => {
+        await editCommentFromAppScope(appField);
+        await page.keyboard.press('ControlOrMeta+Enter');
+
+        await expect(page.locator('.htCommentTextArea')).toBeHidden();
+        await expect.poll(() => grid.commentAt(0, COLUMN.date)).toBe('Due!');
+        expect(await grid.isEditorOpened()).toBe(false);
+        expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+
+        await expect(grid.cell(0, COLUMN.text)).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        expect(await grid.selectedLast()).toEqual([1, COLUMN.text, 1, COLUMN.text]);
+      });
+
+      test('closes the comment editor on Escape without saving', async({ page }) => {
+        await editCommentFromAppScope(appField);
+        await page.keyboard.press('Escape');
+
+        await expect(page.locator('.htCommentTextArea')).toBeHidden();
+        await expect.poll(() => grid.commentAt(0, COLUMN.date)).toBe('Due');
+        expect(await grid.isEditorOpened()).toBe(false);
+        expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+
+        await expect(grid.cell(0, COLUMN.text)).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        expect(await grid.selectedLast()).toEqual([1, COLUMN.text, 1, COLUMN.text]);
+      });
+
+      test('opens the comment on Ctrl+Alt+M from the application field and saves it on Ctrl+Enter',
+        async({ page }) => {
+          const field = page.locator('.htCommentTextArea');
+
+          await grid.setComment(0, COLUMN.date, 'Due');
+          await grid.selectCell(0, COLUMN.date);
+          await appField.click();
+          expect(await grid.activeScopeId()).toBe('app');
+
+          await page.keyboard.press('Control+Alt+m');
+          await expect(field).toBeFocused();
+          await page.keyboard.press('End');
+          await page.keyboard.type('!');
+
+          expect(await grid.isListening()).toBe(true);
+          expect(await grid.shortcutsContext()).toBe('plugin:comments');
+
+          await page.keyboard.press('ControlOrMeta+Enter');
+
+          await expect(field).toBeHidden();
+          await expect.poll(() => grid.commentAt(0, COLUMN.date)).toBe('Due!');
+          await expect(grid.cell(0, COLUMN.date)).toBeFocused();
+          await page.keyboard.press('ArrowDown');
+          expect(await grid.selectedLast()).toEqual([1, COLUMN.date, 1, COLUMN.date]);
+        });
+    });
+  }
+
+  test('gives the grid its keys back when a cell is clicked after a toolbar scope with its own context',
+    async({ page }) => {
+      await grid.enableCommentsWithoutHeaders();
+      const appField = await grid.addAppScope('toolbar', 'app');
+
+      await appField.click();
+      expect(await grid.activeScopeId()).toBe('app');
+      expect(await grid.shortcutsContext()).toBe('app');
+
+      await grid.cell(1, COLUMN.text).click();
+      await page.keyboard.press('ArrowDown');
+
+      expect(await grid.isListening()).toBe(true);
+      expect(await grid.shortcutsContext()).toBe('grid');
+      expect(await grid.selectedLast()).toEqual([2, COLUMN.text, 2, COLUMN.text]);
+    });
+
+  test('stops the grid keys once the focus moves to a page field after a cell click', async({ page }) => {
+    await grid.enableCommentsWithoutHeaders();
+    const appField = await grid.addAppScope('toolbar');
+    const pageField = await grid.addPageField();
+
+    await appField.click();
+    await grid.cell(0, COLUMN.text).click();
+    expect(await grid.isListening()).toBe(true);
+
+    await pageField.focus();
+    await page.keyboard.press('Backspace');
+
+    expect(await grid.isListening()).toBe(false);
+    expect(await grid.sourceAt(0, COLUMN.text)).toBe('ab');
+  });
+
+  test('keeps the grid listening when a header of a grid with no rows is clicked', async() => {
+    // With no cells drawn the grid's focus scope is disabled, as with `navigableHeaders` and no headers.
+    await grid.loadNoRows();
+    const appField = await grid.addAppScope('toolbar', 'app');
+
+    await appField.click();
+    expect(await grid.activeScopeId()).toBe('app');
+
+    await grid.columnHeader('Code').click();
+
+    expect(await grid.activeScopeId()).toBeNull();
+    expect(await grid.isListening()).toBe(true);
+    expect(await grid.shortcutsContext()).toBe('grid');
   });
 });

@@ -59,6 +59,24 @@ function sameComments(node) {
 }
 
 /**
+ * Whether a node is a property that takes the comment of the tool as text, as a statement does: a plain `key: value`
+ * property with a line comment of the file trailing it (`rowHeights: 28, // eslint-disable-line`, or a comment on the
+ * line below the last property, which the parser also attaches as trailing). recast
+ * prints a trailing line comment of a node it prints again in front of the node, so a TODO comment in the tree would
+ * move that comment off its line, and a directive for the same line would no longer cover the code. A property without
+ * such a comment keeps its TODO in the tree: printed again, it keeps the text of its children.
+ *
+ * @param {object} node A node.
+ * @returns {boolean} `true` for such a property.
+ */
+function isTrailedProperty(node) {
+  return (node.type === 'Property' || node.type === 'ObjectProperty') && !node.computed && !node.shorthand
+    && !node.method && (node.kind ?? 'init') === 'init'
+    && (node.comments ?? []).some(comment => !isToolComment(comment) && comment.trailing === true
+      && (comment.type === 'CommentLine' || comment.type === 'Line'));
+}
+
+/**
  * Print a node the way recast would, without its own comments, from a copy that holds no comments on either side.
  * The copy shares every child with the node, so a change anywhere below shows in the text. A node that no transform
  * touched prints as its original text.
@@ -111,15 +129,17 @@ function carriedText(j, arrayNode, node) {
 }
 
 /**
- * The text of a statement that a carrier can stand for: a statement that no transform touched, on one line of the
- * original source, that starts its line (nothing but white space before it), so a comment can go on the line above.
+ * The text of a statement that a carrier can stand for (or of a property that `isTrailedProperty()` accepts): a
+ * statement that no transform touched, on one line of the original source, that starts its line (nothing but white
+ * space before it), so a comment can go on the line above.
  *
  * @param {object} j The jscodeshift API.
  * @param {object} node The statement or declaration.
  * @returns {string|null} The original text of the statement, or `null` when it cannot be carried.
  */
 function statementText(j, node) {
-  if (!STATEMENT.test(node.type) || !node.original?.loc?.lines || !node.loc?.lines || !sameComments(node)) {
+  if (!(STATEMENT.test(node.type) || isTrailedProperty(node)) || !node.original?.loc?.lines || !node.loc?.lines
+    || !sameComments(node)) {
     return null;
   }
 
@@ -264,7 +284,7 @@ function scanTree(root, watched) {
       removed.add(value);
     }
 
-    if (STATEMENT.test(value.type) && value.comments?.some(isToolComment)) {
+    if ((STATEMENT.test(value.type) || isTrailedProperty(value)) && value.comments?.some(isToolComment)) {
       statements.push(value);
     }
 

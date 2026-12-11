@@ -22,7 +22,7 @@ Route to the lowest correct scope. `AGENTS.md` answers "what must I never get wr
 | One specific plugin (`handsontable/src/plugins/<name>/`) | that plugin's own `AGENTS.md` — every plugin has one; `handsontable/src/plugins/base/AGENTS.md` for the plugin contract and the `PLUGIN_PRIORITY` table |
 | Feature manifest: `feature.json`/`features.json`, `PLUGIN_DEPS`, license tokens, `dist/manifest.json` | `handsontable/src/featureManifest/AGENTS.md` |
 | Shared menu library (`handsontable/src/utils/menu/`: `Menu`, `registerMenuEntries()`, predefined items) | `handsontable/src/utils/menu/AGENTS.md` |
-| Shared UI layer (`handsontable/src/utils/ui/`: controls, select, list, listbox, popup – the semantic DOM the surfaces around the grid are built from) | `handsontable/src/utils/ui/AGENTS.md` |
+| Shared UI layer (`handsontable/src/utils/ui/`: controls, select, list, listbox, popup – the semantic DOM the surfaces around the grid are built from) | `handsontable/src/utils/ui/AGENTS.md`; `handsontable/src/utils/ui/.ai/` |
 | Rendering engine (`handsontable/src/3rdparty/walkontable/`) | `handsontable/src/3rdparty/walkontable/AGENTS.md`; `handsontable/src/3rdparty/walkontable/.ai/` |
 | Documentation site (`docs/`) | `docs/AGENTS.md` |
 | React wrapper | `wrappers/react-wrapper/AGENTS.md` |
@@ -45,6 +45,7 @@ Route to the lowest correct scope. `AGENTS.md` answers "what must I never get wr
 | `.ai/` (root) | Monorepo — stack, structure, build, testing overview, MCP tooling, CI and release traps |
 | `handsontable/.ai/` | Core — architecture, conventions, concerns, structure, integrations, testing detail |
 | `handsontable/src/3rdparty/walkontable/.ai/` | Rendering engine — architecture, concerns |
+| `handsontable/src/utils/ui/.ai/` | Shared UI layer — a surface moved onto the layer, step by step; the plan and pull request checklist for the next one; a demo page of every control |
 
 In every directory, `CLAUDE.md` is a symlink to its sibling `AGENTS.md`. Edit `AGENTS.md` — the symlink keeps Claude Code and Cursor reading the same single source.
 

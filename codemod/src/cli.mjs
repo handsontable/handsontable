@@ -6,7 +6,7 @@ import { errorDocument, listDocument, runDocument, serialize, wantsJson, wantsLi
 import { plainName, plainText } from './lib/markdown.mjs';
 import { redact } from './lib/redact.mjs';
 import { writeReportFile } from './lib/safe-write.mjs';
-import { BELOW_FROM_RULE_ID, READ_FAILURES, plural, renderConsole, renderMarkdown } from './report.mjs';
+import { BELOW_FROM_RULE_ID, READ_FAILURES, noRuleLine, plural, renderConsole, renderMarkdown } from './report.mjs';
 import { describeRules, resolvePlan, run } from './runner.mjs';
 
 /**
@@ -149,13 +149,11 @@ export function renderList(rows, notAutomated = []) {
   const count = name => rows.filter(row => state(row) === name).length;
   const missing = count('not implemented');
 
-  if (notAutomated.length > 0) {
-    const versions = [...new Set(notAutomated.map(item => item.version))];
-    const perVersion = version => notAutomated.filter(item => item.version === version).length;
-    const parts = versions.map(version => `${perVersion(version)} in ${version}`);
+  const noRule = noRuleLine(notAutomated);
 
+  if (noRule) {
     // With no rule to list (a draft that only has its guide sections), the line is the first one.
-    lines.push(...(lines.length > 0 ? [''] : []), `Changes with no rule, to read in the guide: ${parts.join(', ')}.`);
+    lines.push(...(lines.length > 0 ? [''] : []), noRule);
   }
 
   if (lines.length > 0) {
@@ -425,6 +423,7 @@ export async function main(argv, {
       allowDirty: Boolean(values['allow-dirty']),
       reportPath: values.report,
       maxFileSize,
+      linesAfter: json,
       onWarning: text => stderr(`${text}\n`),
       signal,
       onProgress: progress
@@ -455,11 +454,18 @@ export async function main(argv, {
     }
 
     const summary = { filesChanged: result.changedFiles.length, dryRun };
+    // A run of chosen rules says nothing of the changes with no rule: they belong to no rule it chose. `--json` still
+    // lists them, as it lists the plan.
+    const noRule = (values.only ?? []).length > 0 ? [] : result.notAutomated;
     // Why the `--report` file is missing, for the `error` of the document.
     let reportError = null;
 
     if (!json) {
-      stdout(renderConsole(result.report, { ...summary, reportFile: values.report }));
+      stdout(renderConsole(result.report, {
+        ...summary,
+        reportFile: values.report,
+        notAutomated: noRule,
+      }));
     }
 
     if (values.report) {
@@ -471,6 +477,7 @@ export async function main(argv, {
           from: result.from,
           to: result.to,
           date,
+          notAutomated: noRule,
         }));
         (json ? stderr : stdout)(`Report written to ${values.report}.\n`);
       } catch (error) {

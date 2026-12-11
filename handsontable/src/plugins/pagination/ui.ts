@@ -12,6 +12,8 @@ import { applyUiContainerTheme } from '../../utils/uiContainerTheme';
 import type { IconKey } from '../../themes/types';
 import type { IconSlotSync } from '../../themes/engine/icons';
 import { createNativeSelect, SELECT_ARROW_ICON_CLASS_NAME } from '../../utils/ui/select/nativeSelect';
+import { BUTTON_ICON_CLASS, createButton } from '../../utils/ui/controls/button';
+import type { ButtonHandle } from '../../utils/ui/controls/types';
 import type { NativeSelectHandle, SelectOption } from '../../utils/ui/select/types';
 import type { UiContext } from '../../utils/ui/types';
 
@@ -46,6 +48,62 @@ const EMPTY_BODY_RESERVE_CLASS_NAME = 'ht-pagination-placeholder';
  */
 const EMPTY_BODY_RESERVE_HEIGHT = 150;
 
+/**
+ * The navigation buttons, in document order, with the classes the 19.x markup gave them, the icon each
+ * shows, the phrase that names it, the local hook its click runs, and whether it goes before the page
+ * label.
+ */
+const NAVIGATION_BUTTONS: ReadonlyArray<{
+  ref: 'first' | 'prev' | 'next' | 'last';
+  className: string;
+  icon: IconKey;
+  phrase: string;
+  hook: string;
+  beforeLabel: boolean;
+}> = [
+  {
+    ref: 'first',
+    className: 'ht-page-first',
+    icon: 'arrowLeftWithBar',
+    phrase: C.PAGINATION_FIRST_PAGE,
+    hook: 'firstPageClick',
+    beforeLabel: true,
+  },
+  {
+    ref: 'prev',
+    className: 'ht-page-prev',
+    icon: 'arrowLeft',
+    phrase: C.PAGINATION_PREV_PAGE,
+    hook: 'prevPageClick',
+    beforeLabel: true,
+  },
+  {
+    ref: 'next',
+    className: 'ht-page-next',
+    icon: 'arrowRight',
+    phrase: C.PAGINATION_NEXT_PAGE,
+    hook: 'nextPageClick',
+    beforeLabel: false,
+  },
+  {
+    ref: 'last',
+    className: 'ht-page-last',
+    icon: 'arrowRightWithBar',
+    phrase: C.PAGINATION_LAST_PAGE,
+    hook: 'lastPageClick',
+    beforeLabel: false,
+  },
+];
+
+type NavigationButtonRef = typeof NAVIGATION_BUTTONS[number]['ref'];
+
+/**
+ * The class every navigation button keeps from the 19.x markup.
+ *
+ * @type {string}
+ */
+const NAVIGATION_BUTTON_CLASS_NAME = 'ht-page-navigation-section__button';
+
 const TEMPLATE: TemplateSpec = {
   tag: 'div',
   ref: 'container',
@@ -67,32 +125,10 @@ const TEMPLATE: TemplateSpec = {
         tag: 'nav',
         ref: 'pageNavSection',
         className: 'ht-page-navigation-section',
+        // The four buttons are built with the shared button control and placed around the label in
+        // `#createNavigationButtons()`.
         children: [
-          {
-            tag: 'button',
-            ref: 'first',
-            className: 'ht-page-navigation-section__button ht-page-first',
-            attrs: { type: 'button' },
-          },
-          {
-            tag: 'button',
-            ref: 'prev',
-            className: 'ht-page-navigation-section__button ht-page-prev',
-            attrs: { type: 'button' },
-          },
           { tag: 'span', ref: 'pageNavLabel', className: 'ht-page-navigation-section__label' },
-          {
-            tag: 'button',
-            ref: 'next',
-            className: 'ht-page-navigation-section__button ht-page-next',
-            attrs: { type: 'button' },
-          },
-          {
-            tag: 'button',
-            ref: 'last',
-            className: 'ht-page-navigation-section__button ht-page-last',
-            attrs: { type: 'button' },
-          },
         ],
       },
     ],
@@ -214,6 +250,10 @@ export class PaginationUI {
    * @type {NativeSelectHandle | null}
    */
   #pageSizeSelect: NativeSelectHandle | null = null;
+  /**
+   * The navigation buttons (`createButton()`), by the ref they fill.
+   */
+  #navigationButtons: Map<NavigationButtonRef, ButtonHandle> = new Map();
 
   /**
    * Initializes the pagination UI by creating DOM elements, applying layout settings, and registering event listeners.
@@ -253,34 +293,19 @@ export class PaginationUI {
     }
 
     const elements = buildTemplate(TEMPLATE, this.#rootElement.ownerDocument);
+    const refs = elements.refs as unknown as PaginationRefs;
     const {
       container,
-      first,
-      prev,
-      next,
-      last,
       pageSizeSection,
       pageSizeLabel,
-    } = elements.refs as unknown as PaginationRefs;
+    } = refs;
 
-    this.#refs = elements.refs as unknown as PaginationRefs;
+    this.#refs = refs;
 
     container.setAttribute('dir', this.#isRtl ? 'rtl' : 'ltr');
     container.tabIndex = -1;
 
-    const isDisabled = (event: Event) => (event.currentTarget as HTMLButtonElement).disabled;
-    const addClickListener = (eventName: string, element: HTMLElement, callback: Function) => {
-      element.addEventListener(eventName, (event: Event) => {
-        if (!isDisabled(event)) {
-          callback();
-        }
-      });
-    };
-
-    addClickListener('click', first, () => this.runLocalHooks('firstPageClick'));
-    addClickListener('click', prev, () => this.runLocalHooks('prevPageClick'));
-    addClickListener('click', next, () => this.runLocalHooks('nextPageClick'));
-    addClickListener('click', last, () => this.runLocalHooks('lastPageClick'));
+    this.#createNavigationButtons(refs);
 
     const pageSizeSelect = this.#createPageSizeSelect();
 
@@ -315,6 +340,38 @@ export class PaginationUI {
   }
 
   /**
+   * Builds the four navigation buttons through the shared UI layer and places them around the
+   * navigation label, in the order the 19.x markup had: first, previous, the label, next, last. Each is
+   * a ghost icon-only button that keeps its 19.x classes; `_pagination.scss` keeps drawing it from the
+   * `--ht-pagination-button-*` tokens. The click runs the button's local hook unless the button is
+   * disabled.
+   *
+   * @param {PaginationRefs} refs The references the template built; the buttons are added to them.
+   */
+  #createNavigationButtons(refs: PaginationRefs): void {
+    const { pageNavSection, pageNavLabel } = refs;
+
+    NAVIGATION_BUTTONS.forEach(({ ref, className, icon, phrase, hook, beforeLabel }) => {
+      const handle = createButton({
+        ...this.#uiContext,
+        label: this.#phraseTranslator(phrase),
+        variant: 'ghost',
+        icon,
+        iconOnly: true,
+        flipInRtl: true,
+        className: `${NAVIGATION_BUTTON_CLASS_NAME} ${className}`,
+        iconClassName: ICON_SLOT_CLASS,
+      });
+      const button = handle.element as HTMLButtonElement;
+
+      handle.onActivate(() => this.runLocalHooks(hook));
+      pageNavSection.insertBefore(button, beforeLabel ? pageNavLabel : null);
+      refs[ref] = button;
+      this.#navigationButtons.set(ref, handle);
+    });
+  }
+
+  /**
    * Builds the page-size select through the shared UI layer. The section's visible label stays, so
    * the select's own `label` is hidden from the eye and names it for a screen reader. The box keeps
    * the class of the wrapper it replaced, and the arrow the pager's icon slot class, so the theme
@@ -339,6 +396,27 @@ export class PaginationUI {
     this.#pageSizeSelect = pageSizeSelect;
 
     return pageSizeSelect;
+  }
+
+  /**
+   * Disables or enables navigation buttons. The `--disabled` class stays from the 19.x markup, beside
+   * the native `disabled` attribute the button control sets.
+   *
+   * @param {string[]} refs The buttons.
+   * @param {boolean} disabled The new state.
+   */
+  #setNavigationButtonsDisabled(refs: NavigationButtonRef[], disabled: boolean): void {
+    refs.forEach((ref) => {
+      const handle = this.#navigationButtons.get(ref)!;
+
+      if (disabled) {
+        addClass(handle.element, `${NAVIGATION_BUTTON_CLASS_NAME}--disabled`);
+      } else {
+        removeClass(handle.element, `${NAVIGATION_BUTTON_CLASS_NAME}--disabled`);
+      }
+
+      handle.setDisabled(disabled);
+    });
   }
 
   /**
@@ -368,15 +446,10 @@ export class PaginationUI {
    */
   #installIcons() {
     const refs = this.#refs!;
-    const map: Array<[HTMLElement, IconKey]> = [
-      [refs.first, 'arrowLeftWithBar'],
-      [refs.prev, 'arrowLeft'],
-      [refs.next, 'arrowRight'],
-      [refs.last, 'arrowRightWithBar'],
-    ];
 
-    map.forEach(([button, name]) => {
-      this.#syncIcon(button, ICON_SLOT_CLASS, name, { flipInRtl: true });
+    // A rebuilt icon carries only the classes passed here, so the button's own icon class goes too.
+    NAVIGATION_BUTTONS.forEach(({ ref, icon }) => {
+      this.#syncIcon(refs[ref], ICON_SLOT_CLASS, icon, { flipInRtl: true, className: BUTTON_ICON_CLASS });
     });
 
     this.#syncIcon(this.#pageSizeSelect!.controlBox, ICON_SLOT_CLASS, 'arrowDown', {
@@ -528,29 +601,8 @@ export class PaginationUI {
     if (pageNavSection.style.display !== 'none') {
       const activeElement = this.#rootElement.ownerDocument.activeElement;
 
-      if (isFirstPage) {
-        addClass(first, 'ht-page-navigation-section__button--disabled');
-        addClass(prev, 'ht-page-navigation-section__button--disabled');
-        first.disabled = true;
-        prev.disabled = true;
-      } else {
-        removeClass(first, 'ht-page-navigation-section__button--disabled');
-        removeClass(prev, 'ht-page-navigation-section__button--disabled');
-        first.disabled = false;
-        prev.disabled = false;
-      }
-
-      if (isLastPage) {
-        addClass(next, 'ht-page-navigation-section__button--disabled');
-        addClass(last, 'ht-page-navigation-section__button--disabled');
-        next.disabled = true;
-        last.disabled = true;
-      } else {
-        removeClass(next, 'ht-page-navigation-section__button--disabled');
-        removeClass(last, 'ht-page-navigation-section__button--disabled');
-        next.disabled = false;
-        last.disabled = false;
-      }
+      this.#setNavigationButtonsDisabled(['first', 'prev'], isFirstPage);
+      this.#setNavigationButtonsDisabled(['next', 'last'], isLastPage);
 
       if ([first, prev, next, last].includes(activeElement as HTMLButtonElement)) {
         if (prev.disabled) {
@@ -562,22 +614,13 @@ export class PaginationUI {
       }
     }
 
-    setAttribute(first, [
-      ...([A11Y_LABEL(this.#phraseTranslator(C.PAGINATION_FIRST_PAGE))]),
-      ...([A11Y_DISABLED(isFirstPage)]),
-    ]);
-    setAttribute(prev, [
-      ...([A11Y_LABEL(this.#phraseTranslator(C.PAGINATION_PREV_PAGE))]),
-      ...([A11Y_DISABLED(isFirstPage)]),
-    ]);
-    setAttribute(next, [
-      ...([A11Y_LABEL(this.#phraseTranslator(C.PAGINATION_NEXT_PAGE))]),
-      ...([A11Y_DISABLED(isLastPage)]),
-    ]);
-    setAttribute(last, [
-      ...([A11Y_LABEL(this.#phraseTranslator(C.PAGINATION_LAST_PAGE))]),
-      ...([A11Y_DISABLED(isLastPage)]),
-    ]);
+    NAVIGATION_BUTTONS.forEach(({ ref, phrase }) => {
+      this.#navigationButtons.get(ref)!.setLabel(this.#phraseTranslator(phrase));
+    });
+    setAttribute(first, [A11Y_DISABLED(isFirstPage)]);
+    setAttribute(prev, [A11Y_DISABLED(isFirstPage)]);
+    setAttribute(next, [A11Y_DISABLED(isLastPage)]);
+    setAttribute(last, [A11Y_DISABLED(isLastPage)]);
 
     return this;
   }
@@ -623,17 +666,10 @@ export class PaginationUI {
   setNavigationSectionVisibility(isVisible: boolean): PaginationUI {
     const {
       pageNavSection,
-      first,
-      prev,
-      next,
-      last,
     } = this.#refs!;
 
     pageNavSection.style.display = isVisible ? '' : 'none';
-    first.disabled = !isVisible;
-    prev.disabled = !isVisible;
-    next.disabled = !isVisible;
-    last.disabled = !isVisible;
+    this.#navigationButtons.forEach(handle => handle.setDisabled(!isVisible));
 
     this.#updateContainerVisibility();
 
@@ -689,6 +725,8 @@ export class PaginationUI {
     this.#emptyBodyReserveRequest = { holder: null, needed: false };
     this.#pageSizeSelect?.destroy();
     this.#pageSizeSelect = null;
+    this.#navigationButtons.forEach(handle => handle.destroy());
+    this.#navigationButtons.clear();
     this.#refs?.container.remove();
     this.#refs = null;
   }

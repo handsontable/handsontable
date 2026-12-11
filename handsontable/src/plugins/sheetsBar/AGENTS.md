@@ -92,6 +92,18 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   them for the arrows. Drop the `max()` and the reserved width falls 2 px short of the real buttons in
   classic, so the tab labels run under the arrows. Main and horizon are unaffected (26 px).
 
+- **The Add, All sheets and page arrow buttons are shared ghost buttons with the bar's own look.**
+  `SheetsBarUI#createButtons` builds them with `createButton()` (the `BUTTONS` table in `ui/bar.ts`) from the
+  `uiContext` the plugin passes (`createUiContext()`), into the `controls` and `pagingSection` slots, in the order
+  the template had, with the legacy `ht-sheets-bar__button` and `ht-sheets-bar__<name>` classes as `className`.
+  Their click listeners stay raw `addEventListener` calls on the buttons, and go with the bar: `disablePlugin()`
+  destroys the bar right after it clears the event manager. `refreshLabels()` renames them through the handles, and
+  `destroy()` destroys the handles. `.ht-sheets-bar__button` in `_sheets-bar.scss` keeps their look: its padding,
+  border and floor size the box (the ghost icon-only rule sets no size), and it resets
+  `outline: none !important` on `:focus-visible` (the ghost focus outline is `!important`). Drop the reset and the
+  buttons draw a second focus ring. Pinned by `tests/e2e/bar-icon-buttons-shared-control.spec.ts` and
+  `__tests__/barButtons.unit.js`.
+
 - **The tab strip hides its scrollbar with `scrollbar-width: none !important`** (DEV-3191). Keep
   the `!important`. The selector compiles to `.handsontable.ht-sheets-bar .ht-sheets-bar__tabs`
   (specificity 0,3,0: the bar root carries both classes), so a page-wide rule such as

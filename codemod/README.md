@@ -238,7 +238,7 @@ locations share is printed once, and the locations follow it. Each rule lists up
 the number of the others. A rule that matched many times in one file lists every line number in its one entry. Notes
 about the run itself, such as a `--to` above every known migration, come first. The rules that need a manual step come
 first, and then the group "To review", which opens with the line "The behavior changed at these spots, and your code
-may already be right." and lists the rules whose entries you look at and may leave as they are. Two more sections follow
+may already be right." and lists the rules whose entries you look at and may leave as they are. Three more sections follow
 the rules:
 
 - **Read once.** A note that holds for every file, such as "CellValue is now `unknown`", appears one time with the
@@ -250,6 +250,12 @@ the rules:
   scripts that use Handsontable, files that are not valid UTF-8 (the tool reads and writes UTF-8 only, so it leaves
   such a file as it is), files above `--max-file-size`, and files with a line of more than 20,000 characters (a minified
   or generated file costs a full parse and is no source to migrate; a `package.json` is exempt). Check them by hand.
+- **Changes with no rule.** The changes of the migration guides in the range that no rule covers (a behavior change that
+  no pattern in your code marks, a change the TypeScript compiler reports, a changed default, a deprecation, a bug fix).
+  The console prints one line that counts them per version, above the summary line. The `--report` file lists each
+  one in its last section, by the heading of its guide section, with the guide link, the kind of change, and the reason
+  the tool has no rule for it. A run with `--only` leaves both out, because they belong to no rule it chose; `--json`
+  still lists them.
 
 A rule that only reports can carry an example: the code before the change and the code after it, taken from the
 migration guide. Both renderers print it once per rule, below the guide link, and not once per location, so a rule that
@@ -381,10 +387,10 @@ is not a new version.
 | `dryRun` | `true` when the run wrote no project file. |
 | `exitCode` | The exit code of the command, `--fail-on-manual` included. |
 | `interrupted` | `true` when Ctrl-C stopped the run. The entries then describe a part of the project. |
-| `counts` | `changed`, `manual`, `review`, and `warning`: the number of entries of each severity, as the summary line counts them (a skipped file is a warning). `notes`: the notes for the whole run (`scope: "run"`), each counted once and in none of the other numbers. `marked` and `markedReview`: how many manual entries and how many entries to review have a marker in the code (in a dry run, a marker that the diff shows). `filesChanged`: the number of files the run changed, or would change. |
+| `counts` | `changed`, `manual`, `review`, and `warning`: the number of entries of each severity, as the summary line counts them (a skipped file is a warning). `notes`: the notes for the whole run (`scope: "run"`), each counted once and in none of the other numbers. `marked` and `markedReview`: how many manual entries and how many entries to review have a marker in the code (in a dry run, a marker that the diff shows). A `changed` entry with `marker: true` (a deleted option) is in neither count. `filesChanged`: the number of files the run changed, or would change. |
 | `changedFiles` | The files the run changed, or would change, relative to the project, with forward slashes, sorted. |
-| `entries` | Every report entry, ordered by rule, file, and line. Fields: `ruleId`; `severity` (`changed`, `manual`, `review`, or `warning`); `file` (`null` for a note for the whole run); `line` (`null` when the entry has none); `lines` (every line of an entry that stands for several matches, else `[]`); `message`; `guideUrl` (`null` when the rule has no guide link); `marker` (`true` when the code has, or after this run would have, a `TODO(handsontable-codemod ...)` comment for the entry). `example` (`{ before, after }`, two strings that may hold line breaks, present only when the rule of the entry has an example; `before` is left out when the example shows only the target shape). Every entry of the rule carries the same `example`. `suggestions` (a list of `{ line, code }`, present only when the tool computed code for the spot: `line` is the line of the file the code is for, `null` for a spot the tool cannot place on a line, and `code` the suggested code, which may hold line breaks, always `\n`; see "Suggested code"). A note for the whole run has `scope: "run"` and `files`, the files it applies to. Its `severity` is the one its rule gives (`review` for a type rename), and `counts` counts it in `notes` whatever the severity, never in `review`. |
-| `notAutomated` | The changes of the guides in the range that no rule covers: `version`, `guide` (the anchor, or `null`), `title` (for a change with no section, else `null`), `guideUrl`, `reason`. |
+| `entries` | Every report entry, ordered by rule, file, and line. Fields: `ruleId`; `severity` (`changed`, `manual`, `review`, or `warning`); `file` (`null` for a note for the whole run); `line` (`null` when the entry has none); `lines` (every line of an entry that stands for several matches, else `[]`); `line` and `lines` are lines of the file as it was before the run, the lines of the console and the `--report` file too. `lineAfter` and `linesAfter`: the same spots in the file as the run wrote it, or as a dry run would write it, below the TODO comments and the reprinted code above them. A line the run rewrote maps to a line of code of the new block, never to a blank line, a comment line, or a TODO comment, in the order of the block (lines with words in common pair first); a line the run deleted maps to the code after it. They equal `line` and `lines` in a file the run left alone, and are `null` and `[]` for an entry with no line, for a note for the whole run, and for a file the run changed too much to compare line by line; `message`; `guideUrl` (`null` when the rule has no guide link); `marker` (`true` when the code has, or after this run would have, a `TODO(handsontable-codemod ...)` comment for the entry, also a `changed` entry of a deleted option, whose comment says `Deleted <option> here.`). `example` (`{ before, after }`, two strings that may hold line breaks, present only when the rule of the entry has an example; `before` is left out when the example shows only the target shape). Every entry of the rule carries the same `example`. `suggestions` (a list of `{ line, code }`, present only when the tool computed code for the spot: `line` is the line of the file the code is for, `null` for a spot the tool cannot place on a line, and `code` the suggested code, which may hold line breaks, always `\n`; see "Suggested code"). A note for the whole run has `scope: "run"` and `files`, the files it applies to. Its `severity` is the one its rule gives (`review` for a type rename), and `counts` counts it in `notes` whatever the severity, never in `review`. |
+| `notAutomated` | The changes of the guides in the range that no rule covers: `version`, `guide` (the anchor, or `null`), `title` (for a change with no section, else `null`), `heading` (the text of the guide heading of `guide`, else `null`), `partial` (`true` when a rule covers part of the section and the entry lists the rest), `guideUrl`, `kind`, `reason`. `kind` is one of `behavior` (a behavior change that no pattern in your code marks), `compiler` (the TypeScript compiler reports it), `default` (a default value changed), `deprecation` (it still works in that version), and `not-breaking` (a bug fix, or a new way that is a choice), so a script can skip or group the entries without reading `reason`. |
 | `skipped` | The files the run did not analyze: `file` and `reason`. They are warnings in `entries` too. |
 | `notes` | The notes about the run, the same lines the tool prints on standard error. |
 | `changes` | With `--dry-run`: `{ file, diff }` for each changed file, the unified diff as text. Empty otherwise. |
@@ -407,7 +413,7 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 | 16.1 to 17.0 | 55 | 2 | 53 |
 | 17.x to 18.0 | 106 | 41 | 65 |
 | 18.0 to 18.1 | 8 | 1 | 7 |
-| 18.1 to 19.0 | 44 | 8 | 36 |
+| 18.1 to 19.0 | 45 | 8 | 37 |
 
 `npm run test --prefix codemod` fails when these numbers differ from the output of `--list`. A rule is a `rewrite`
 rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
@@ -427,7 +433,7 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 1 | 47 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 52 | Code that needs a decision. It only reports. |
+| `detect` | 0 | 53 | Code that needs a decision. It only reports. |
 | `dependency` | 5 | 5 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
 | `custom` | 1 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` rewrites where the change is certain and reports the rest. The two sanitizer rules of 18.1 only report. |
 
@@ -585,11 +591,11 @@ It reports the rest: sizes that 19.0 reads differently, the deprecated `sr-SP` l
 `srSP` dictionary, `language: 'sr-SP'`, and the `<script src>` and `language` attribute of a page or a template; the
 tool never rewrites it, because the registration and the selection of a language can sit in different files, a
 configuration, or a template, and a half-moved project shows English with no error), deprecated
-methods, a hook set to `null`, the frozen column drag and the unfreeze hooks, `updateSettings()` calls that pass `data`, `dataProvider`, `pagination`, `columnSorting`, `filters`, or `columns` in a file
+methods, a hook set to `null`, an `afterChange` or `beforeChangeRender` listener whose own parameters name `CellChange` (an `addHook()` listener annotated `CellChange[]` still compiles, and its row can be `null` in 19.0; a listener typed another way is listed under "Changes with no rule"), the frozen column drag and the unfreeze hooks, `updateSettings()` calls that pass `data`, `dataProvider`, `pagination`, `columnSorting`, `filters`, or `columns` in a file
 with a `dataProvider` (and the calls that pass `dataSchema` in a file with one), or that pass an argument the tool cannot
 read (a name, a call result, a spread), a `sanitize` helper call, the `non-commercial-and-evaluation` license key that 19.0 rejects (the tool never
 inserts or changes a license key), and the other changes that have a pattern in your code. The changes of the guide
-that no pattern shows are counted by `--list` and listed in the `--json` document (`notAutomated`), with the reason each one has no rule.
+that no pattern shows are counted by `--list` and by the console report, and listed under "Changes with no rule" at the end of the `--report` file and in the `--json` document (`notAutomated`), with the reason each one has no rule.
 
 A rule that only reports still leaves its `TODO(handsontable-codemod <rule id>)` comment in a script or a stylesheet (see
 "After the run"), so a run adds comment lines to those files and changes no line of code for such a rule. The `sr-SP` rules
@@ -640,8 +646,10 @@ For each configuration file the tool reports:
   `> 0.5%`, `cover 99.5%`, `since 2020`, `extends <config>`, and a query with `and`. The entry lists them and says to
   run `npx browserslist` to see which browsers they select.
 
-A message names each query once, and at most 10 of them, then "and N more". A project with no Browserslist configuration gets no entry. The tool never edits a configuration, and it does not read
-a bundler target (`target` in a Vite or webpack configuration). A `package.json` that names neither
+A message names each query once, and at most 10 of them, then "and N more". A project with no Browserslist
+configuration gets no entry from the rule. The tool never edits a configuration, and it does not read a bundler target
+(`target` in a Vite or webpack configuration). A run to 19.0 without `--only` lists the section under "Changes with no
+rule" as a partial entry, so these projects see it too. A `package.json` that names neither
 `handsontable` nor a wrapper is not checked itself (a monorepo root), but its configuration is read for the packages below
 it that do. A file the run does not read is not checked either, and the search never goes above the directory you run the tool in.
 
@@ -764,7 +772,11 @@ rules only, as a `.css` file does. In a JavaScript file with no other sign of Ha
    `<style>` blocks included), in the `<template>` of a Vue file or an inline Angular template, or in `package.json`
    has no marker, because the tool leaves no comment there: the report lists it. The full text of the advice is in the
    report. Pass `--no-todo` to run without markers.
-4. Delete a comment when you have done what it says. The tool does not add it again, and a second run changes
+4. Read the changes with no rule. The console counts them above the summary line, and the `--report` file lists them in
+   its last section, "Changes with no rule", one checkbox each with the guide link, the kind of change, and the reason
+   the tool has no rule for it. The tool reports no spot for them, so check whether your project relies on the old
+   behavior.
+5. Delete a comment when you have done what it says. The tool does not add it again, and a second run changes
    nothing.
 
 To run the migration again, for example after a `git reset`, pass `--from` with your previous version. Without it
@@ -848,7 +860,10 @@ the tool reads the version from `package.json`, which the run raised, and answer
 - A TODO on a statement that stands on one line, that the run did not change, and that starts its line
   (`if (ready) plugin.saveManualColumnWidths();`, a `for`, a `while`, a label, a declaration, an `export`) goes on the line
   above, and the statement stays as it was, byte for byte. So does a TODO on an array element or a property of a
-  one-line object. The printer still lays out three kinds of statement when they get a TODO: one that shares its line
+  one-line object, and on a property of its own line that a line comment trails (`rowHeights: 28, // eslint-disable-line`):
+  the comment stays on the line of the property, so a directive for that line still covers it. That holds only in an
+  object the run changes nowhere else: when it deletes an option, the object is printed again, and every line comment
+  that trails a property of that object moves to the line above, also with `--no-todo`. The printer still lays out three kinds of statement when they get a TODO: one that shares its line
   with other code (`{ call(); }`, `function f() { call(); }`, `a(); call();`), a brace-less `if` with an `else`, or a label,
   that spans lines (`if (a) b();` then `else c();` is printed on four lines), and a statement that a rule changed. Run
   your formatter, or add the braces first.

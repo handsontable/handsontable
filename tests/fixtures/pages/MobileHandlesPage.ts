@@ -453,6 +453,22 @@ export class MobileHandlesPage {
   }
 
   /**
+   * Scroll a row to the bottom of the viewport and wait until the viewport calculators count it
+   * as the last fully visible row.
+   */
+  async scrollRowToBottom(row: number): Promise<void> {
+    await this.page.evaluate(targetRow => window.hot.scrollViewportTo({ row: targetRow, verticalSnap: 'bottom' }), row);
+    await expect.poll(() => this.page.evaluate(() => window.hot.getLastFullyVisibleRow())).toBe(row);
+  }
+
+  /**
+   * Select a cell through the API without scrolling the viewport to it.
+   */
+  async selectCellWithoutScroll(row: number, col: number): Promise<void> {
+    await this.page.evaluate(cell => window.hot.selectCell(cell.row, cell.col, cell.row, cell.col, false), { row, col });
+  }
+
+  /**
    * Scroll the grid to its last row and wait until the master renders it.
    */
   async scrollToLastRow(): Promise<void> {

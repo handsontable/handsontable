@@ -49,6 +49,7 @@
 @import './components/minesweeper.css';
 @import './components/option-levels.css';
 @import './components/headway.css';
+@import './components/cookiebot.css';
 
 /* Mobile */
 @import './mobile/subbar.css';

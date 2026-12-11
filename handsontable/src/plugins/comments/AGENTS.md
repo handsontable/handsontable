@@ -289,14 +289,16 @@ activates the grid scope, which switches the context to `grid` at once. `#giveKe
 therefore activates the grid scope first whenever another scope (or none) holds the keyboard, so the
 `focusin` finds it active and changes nothing. A disabled grid scope (`isFocusScopeEnabled()` in
 `focusManager/scopeManager.ts`; with `navigableHeaders` and no row or column headers the scope is always
-disabled) is not activated: `activateScope()` does not ask `runOnlyIf`, and the `focusin` that finds no
-enabled scope holding the field deactivates the active one and unlistens the grid, so Escape and Ctrl+Enter
-did nothing and the note was lost. **Known limit:** with the grid scope disabled and an application's own
-scope active, that `focusin` still unlistens the grid when the application scope does not contain the
-field (the editor lives in `rootPortalElement`), so the editor gets no keys. Deactivating the application
-scope first is not a fix: a scope that does contain the field (one on `document.body`) is then activated
-again by the `focusin`, as a first activation that takes the context from the editor, where it used to be
-a re-activation that changed nothing.
+disabled) is not activated: `activateScope()` does not ask `runOnlyIf`, so the `focusin` that finds no
+enabled scope holding the field would deactivate it at once. With the grid scope disabled and an
+application's own scope active that does not contain the field (the editor lives in `rootPortalElement`),
+the `focusin` deactivates the application scope, and the scope manager keeps the grid listening because the
+field is inside the disabled grid scope's area (`isInDisabledGridScope()` in `focusManager/scopeManager.ts`).
+Its rollback of the application scope's context leaves `plugin:comments` alone, since the context already
+moved off the scope's own, so Escape and Ctrl+Enter still reach the editor. Do not move this into the plugin
+by deactivating the application scope first: a scope that does contain the field (one on `document.body`) is
+then activated again by the `focusin`, as a first activation that takes the context from the editor, where it
+is a re-activation that changes nothing.
 A cell editor gets the same protection in the scope manager
 instead (`isOpenEditorContextIn()` in `focusManager/scopeManager.ts`), because it sets its context and then
 focuses its field, in that order, from many editors. Pinned by `tests/e2e/editor-shortcuts-aria-tags-off.spec.ts`.
@@ -367,8 +369,10 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
     moves a cell of a stretched grid again), but never hides it for a cell outside the window
     (`#onAfterRefreshDimensions`): a page scroll leaves the editor there, and a refresh with no scroll or resize
     must not hide it then.
-  - The scroll listener acts only on a target that contains the grid root, directly or through a shadow host
-    (`getShadowHostChain()`), in `#onScrollOutsideGrid`, and only for an element (`isHTMLElement()`). A window
+  - The scroll listener acts only on a target that holds the grid root in the flat tree
+    (`containsInFlatTree()`, `../../utils/ui/popup/flatTree.ts`: through a shadow host, and from a node shown
+    in a slot to the scroller in the component's shadow root), in `#onScrollOutsideGrid`, and only for an
+    element (`isHTMLElement()`). A window
     scroll's target is the document, so the listener ignores it: the page-absolute editor goes along with the
     page, shown or focused, and nothing places or hides it, as on develop. The editor's own textarea, another popup's list and an unrelated
     element move no cell.
@@ -391,11 +395,12 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
   - `#followCell()` runs the same `#placeEditor()` as `refreshEditor()`, so the shrink to the viewport still runs
     before `observeSize()` and a follow never writes the shrunk size into `META_STYLE` (a resize to a small window
     and back restores the saved size).
-  - **Limits.** Only the ancestor that scrolled is checked for clipping, not every clipping ancestor. A scroller
-    inside the same shadow root as the grid is not followed: `scroll` is not composed, so it never reaches the
-    follower's document listener (that belongs to `follower.ts`).
-  - Pinned by `__tests__/commentsScrollHide.unit.js`, `__tests__/commentsFollowCell.unit.js` and
-    `tests/e2e/comments-editor-follow.spec.ts`.
+  - **Limits.** Only the ancestor that scrolled is checked for clipping, not every clipping ancestor. A grid
+    shown in a slot of a closed shadow root is not followed by that component's scroller: `assignedSlot` is
+    `null` there, so neither the follower nor the containment check finds the slot (`../../utils/ui/AGENTS.md`,
+    the follower). A scroller in a shadow root around the grid is followed: the follower listens on each one.
+  - Pinned by `__tests__/commentsScrollHide.unit.js`, `__tests__/commentsFollowCell.unit.js`,
+    `tests/e2e/comments-editor-follow.spec.ts` and `tests/e2e/popup-follow-shadow-scroll.spec.ts`.
 - **Reset the editor position to (0, 0) before measuring**, or the previous position influences the
   opening-direction calculation.
 - The editor flips left/right when it would leave the browser viewport.
