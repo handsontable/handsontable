@@ -120,10 +120,10 @@ export class NestedRowsClearColumnPage {
   async clearColumnViaDropdown(headerName: string): Promise<void> {
     await this.columnHeader(headerName).locator('.changeType').click();
 
-    const menu = this.page.locator('.htDropdownMenu > .ht_master:visible');
+    const menu = this.page.locator('.htDropdownMenu:visible > .htMenuItems');
 
     await expect(menu).toBeVisible();
-    await menu.locator('td').filter({ hasText: /^Clear column$/ }).click();
+    await menu.locator(':scope > li').filter({ hasText: /^Clear column$/ }).click();
     await expect(menu).toBeHidden();
   }
 
@@ -133,10 +133,10 @@ export class NestedRowsClearColumnPage {
   async clearColumnViaContextMenu(headerName: string): Promise<void> {
     await this.columnHeader(headerName).click({ button: 'right' });
 
-    const menu = this.page.locator('.htContextMenu > .ht_master:visible');
+    const menu = this.page.locator('.htContextMenu:visible > .htMenuItems');
 
     await expect(menu).toBeVisible();
-    await menu.locator('td').filter({ hasText: /^Clear column$/ }).click();
+    await menu.locator(':scope > li').filter({ hasText: /^Clear column$/ }).click();
     await expect(menu).toBeHidden();
   }
 
@@ -187,10 +187,10 @@ export class NestedRowsClearColumnPage {
   async clearColumnViaCellContextMenu(row: number, col: number): Promise<void> {
     await this.cell(row, col).click({ button: 'right' });
 
-    const menu = this.page.locator('.htContextMenu > .ht_master:visible');
+    const menu = this.page.locator('.htContextMenu:visible > .htMenuItems');
 
     await expect(menu).toBeVisible();
-    await menu.locator('td').filter({ hasText: /^Clear column$/ }).click();
+    await menu.locator(':scope > li').filter({ hasText: /^Clear column$/ }).click();
     await expect(menu).toBeHidden();
   }
 
@@ -200,12 +200,12 @@ export class NestedRowsClearColumnPage {
   async isClearColumnDisabledInDropdown(headerName: string): Promise<boolean> {
     await this.columnHeader(headerName).locator('.changeType').click();
 
-    const menu = this.page.locator('.htDropdownMenu > .ht_master:visible');
+    const menu = this.page.locator('.htDropdownMenu:visible > .htMenuItems');
 
     await expect(menu).toBeVisible();
 
-    const disabled = await menu.locator('td').filter({ hasText: /^Clear column$/ })
-      .evaluate(td => td.classList.contains('htDisabled'));
+    const disabled = await menu.locator(':scope > li').filter({ hasText: /^Clear column$/ })
+      .evaluate(item => item.classList.contains('htDisabled'));
 
     await this.page.keyboard.press('Escape');
     await expect(menu).toBeHidden();

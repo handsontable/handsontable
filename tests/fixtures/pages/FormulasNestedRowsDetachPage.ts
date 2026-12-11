@@ -56,7 +56,7 @@ export class FormulasNestedRowsDetachPage {
     const menu = this.page.locator('.htContextMenu.handsontable').locator('visible=true');
 
     await expect(menu).toBeVisible();
-    await menu.locator('.ht_master td').filter({ hasText: /^Detach from parent$/ }).click();
+    await menu.locator('.htMenuItems > li').filter({ hasText: /^Detach from parent$/ }).click();
     await expect(menu).toBeHidden();
   }
 

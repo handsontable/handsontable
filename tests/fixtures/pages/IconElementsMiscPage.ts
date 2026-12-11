@@ -110,7 +110,7 @@ export class IconElementsMiscPage extends IconElementsPage {
    * The item wrapper of the all-sheets menu row that carries the active-sheet mark.
    */
   activeSheetMenuWrapper(): Locator {
-    return this.page.locator('.htSheetsBarMenu .ht_master .htItemWrapper').filter({
+    return this.page.locator('.htSheetsBarMenu > .htMenuItems .htItemWrapper').filter({
       has: this.page.locator('.selected'),
     });
   }

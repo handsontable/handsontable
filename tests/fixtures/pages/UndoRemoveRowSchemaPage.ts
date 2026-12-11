@@ -55,7 +55,7 @@ export class UndoRemoveRowSchemaPage {
     await this.cell(grid, row, 0).click({ button: 'right' });
     const menu = this.page.locator('.htContextMenu.handsontable').locator('visible=true');
     await expect(menu).toBeVisible();
-    await menu.locator('.ht_master td').filter({ hasText: /^Remove row$/ }).click();
+    await menu.locator('.htMenuItems > li').filter({ hasText: /^Remove row$/ }).click();
     await expect(menu).toBeHidden();
   }
 

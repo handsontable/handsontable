@@ -79,7 +79,7 @@ export async function resolvePoint(page: Page, root: string, point: Point): Prom
       const area = (node: Element) => node.getBoundingClientRect().width * node.getBoundingClientRect().height;
 
       // A native `button` has its role without the attribute (a sheet tab is one).
-      el = [...document.querySelectorAll(`${spec.within} td, ${spec.within} [role], ${spec.within} button`)]
+      el = [...document.querySelectorAll(`${spec.within} td, ${spec.within} li, ${spec.within} [role], ${spec.within} button`)]
         .filter(node => shown(node) && (node.textContent ?? '').trim().startsWith(spec.text))
         .sort((left, right) => area(left) - area(right))[0];
     }
@@ -198,7 +198,7 @@ export async function runSteps(page: Page, root: string, steps: Step[]): Promise
     } else if ('pressUntilHighlighted' in step) {
       const { key, text } = step.pressUntilHighlighted;
       const highlighted = () => page.evaluate(() => {
-        const current = [...document.querySelectorAll('.htContextMenu td.current, .htSheetsBarMenu td.current, [role="menu"] [role="menuitem"]:focus')]
+        const current = [...document.querySelectorAll('.htContextMenu > .htMenuItems > li.current, .htSheetsBarMenu > .htMenuItems > li.current, [role="menu"] [role="menuitem"]:focus')]
           .find(node => node.getBoundingClientRect().width > 0);
 
         return (current?.textContent ?? '').trim();

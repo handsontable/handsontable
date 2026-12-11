@@ -157,7 +157,7 @@ describe('Filters keyboard shortcut', () => {
       expect(getPlugin('filters').components.get('filter_by_condition').elements[0].element
         .querySelector('button').getAttribute('aria-expanded')).toBe('true');
       expect(getSelectedRange()).toEqual(initialSelectionState);
-      expect(isListening()).toBe(false);
+      expect(isListening()).toBe(true); // The menu runs its keys in the grid's shortcut manager.
     });
   });
 });

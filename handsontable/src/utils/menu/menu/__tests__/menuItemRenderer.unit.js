@@ -1,71 +1,38 @@
 import { createMenuItemRenderer } from 'handsontable/utils/menu/menu/menuItemRenderer';
-import { getMenuItemPosition, isItemChecked, isItemCheckable } from 'handsontable/utils/menu/menu/utils';
+import { countMenuItemPositions, isItemChecked, isItemCheckable } from 'handsontable/utils/menu/menu/utils';
 import { SEPARATOR } from 'handsontable/utils/menu/predefinedItems';
 
 const CHECK_MARK = String.fromCharCode(10003);
 const MIXED_MARK = String.fromCharCode(8211);
 
 /**
- * Builds the pair of instances the renderer reads from: the main grid it takes the document,
- * settings and sanitizer from, and the menu grid it takes the item definition from.
+ * Builds the main grid the renderer takes the document, the settings and the sanitizer from.
  *
- * @param {object} item The menu item definition under test.
  * @param {object} [settings] Settings the main instance should report.
- * @returns {{ mainTableHot: object, menuHot: object }}
- */
-function createInstances(item, settings = {}) {
-  const rootElement = document.createElement('div');
-
-  return {
-    mainTableHot: {
-      rootDocument: document,
-      rootElement,
-      getSettings: () => settings,
-    },
-    menuHot: createMenuHot([item]),
-  };
-}
-
-/**
- * Builds the menu grid the renderer reads its items and their positions from.
- *
- * @param {object[]} items The menu items, one per physical row.
- * @param {number[]} [hiddenRows] The physical rows the menu grid hides (the Filters plugin hides some of its own).
- * @param {number[]} [rowOrder] The physical row shown at each visual row; the identity when left out.
  * @returns {object}
  */
-function createMenuHot(items, hiddenRows = [], rowOrder = items.map((item, index) => index)) {
-  const hooks = {};
-
+function createMainTableHot(settings = {}) {
   return {
-    getSourceDataAtRow: jest.fn(physicalRow => items[physicalRow]),
-    countRows: () => rowOrder.length,
-    toPhysicalRow: visualRow => rowOrder[visualRow] ?? null,
-    rowIndexMapper: {
-      isHidden: physicalRow => hiddenRows.includes(physicalRow),
-    },
-    addHook: (name, callback) => {
-      hooks[name] = [...(hooks[name] ?? []), callback];
-    },
-    runHooks: (name) => {
-      (hooks[name] ?? []).forEach(callback => callback());
-    },
+    rootDocument: document,
+    rootElement: document.createElement('div'),
+    getSettings: () => settings,
   };
 }
 
 /**
- * Renders one item into a fresh `<td>` and hands back the cell plus its item wrapper.
+ * Renders one item into a fresh `<li>` and hands back the element plus its item wrapper. An item that is no
+ * separator is the only item of its menu.
  *
  * @param {object} item The menu item definition under test.
  * @param {object} [settings] Settings the main instance should report.
- * @returns {{ TD: HTMLTableCellElement, wrapper: HTMLElement }}
+ * @returns {{ TD: HTMLLIElement, wrapper: HTMLElement }}
  */
 function renderItem(item, settings) {
-  const { mainTableHot, menuHot } = createInstances(item, settings);
-  const TD = document.createElement('td');
-  const value = item.name;
+  const mainTableHot = createMainTableHot(settings);
+  const TD = document.createElement('li');
+  const position = item.name === SEPARATOR ? null : { position: 1, setSize: 1 };
 
-  createMenuItemRenderer(mainTableHot)(menuHot, TD, 0, 0, '0', value, {});
+  createMenuItemRenderer(mainTableHot)(TD, item, 0, position);
 
   return { TD, wrapper: TD.querySelector('.htItemWrapper') };
 }
@@ -145,7 +112,8 @@ describe('menuItemRenderer', () => {
 
     it('should resolve a function form against the main instance', () => {
       let seenThis = null;
-      const { mainTableHot, menuHot } = createInstances({
+      const mainTableHot = createMainTableHot();
+      const item = {
         key: 'a',
         name: 'Top',
         checked() {
@@ -153,10 +121,10 @@ describe('menuItemRenderer', () => {
 
           return true;
         },
-      });
-      const TD = document.createElement('td');
+      };
+      const TD = document.createElement('li');
 
-      createMenuItemRenderer(mainTableHot)(menuHot, TD, 0, 0, '0', 'Top', {});
+      createMenuItemRenderer(mainTableHot)(TD, item, 0, { position: 1, setSize: 1 });
 
       expect(seenThis).toBe(mainTableHot);
       expect(TD.querySelector('span.selected')).not.toBe(null);
@@ -315,13 +283,14 @@ describe('menuItemRenderer', () => {
   describe('the disabled state of an item', () => {
     it('should call the `disabled` callback once per render and mark the item from that answer', () => {
       // A `disabled()` callback may walk the whole selection (the comment items do), so the
-      // renderer asks once and reuses the answer for `tabindex`, `aria-disabled` and the class.
+      // renderer asks once and reuses the answer for `aria-disabled` and the class. A disabled item stays
+      // reachable, so it keeps its `tabindex`: the keyboard reaches it and it says it is disabled.
       const disabled = jest.fn(() => true);
       const { TD } = renderItem({ key: 'a', name: 'Delete comment', disabled }, { ariaTags: true });
 
       expect(disabled).toHaveBeenCalledTimes(1);
       expect(TD.getAttribute('aria-disabled')).toBe('true');
-      expect(TD.hasAttribute('tabindex')).toBe(false);
+      expect(TD.getAttribute('tabindex')).toBe('-1');
       expect(TD.classList.contains('htDisabled')).toBe(true);
     });
 
@@ -346,19 +315,14 @@ describe('menuItemRenderer', () => {
       expect(TD.classList.contains('htSeparator')).toBe(true);
     });
 
-    it('should drop the item attributes a reused cell carried from an earlier item', () => {
+    it('should drop the item attributes a reused element carried from an earlier item', () => {
       const separator = { name: SEPARATOR };
       const item = { key: 'a', name: 'Top', checked: true, disabled: true, submenu: { items: [] } };
-      const TD = document.createElement('td');
-      let current = item;
-      const { mainTableHot, menuHot } = createInstances(item, { ariaTags: true });
-      const render = createMenuItemRenderer(mainTableHot);
+      const TD = document.createElement('li');
+      const render = createMenuItemRenderer(createMainTableHot({ ariaTags: true }));
 
-      menuHot.getSourceDataAtRow = () => current;
-      render(menuHot, TD, 0, 0, '0', item.name, {});
-      current = separator;
-      menuHot.runHooks('beforeRender');
-      render(menuHot, TD, 0, 0, '0', separator.name, {});
+      render(TD, item, 0, { position: 1, setSize: 1 });
+      render(TD, separator, 0, null);
 
       expect(TD.getAttribute('role')).toBe('separator');
       expect(TD.hasAttribute('aria-label')).toBe(false);
@@ -369,43 +333,33 @@ describe('menuItemRenderer', () => {
       expect(TD.hasAttribute('aria-setsize')).toBe(false);
     });
 
-    it('should drop the tab stop a reused cell carried from an enabled item', () => {
+    it('should drop the tab stop a reused element carried from an enabled item', () => {
       const separator = { name: SEPARATOR };
       const item = { key: 'b', name: 'Enabled' };
-      const TD = document.createElement('td');
-      let current = item;
-      const { mainTableHot, menuHot } = createInstances(item, { ariaTags: true });
-      const render = createMenuItemRenderer(mainTableHot);
+      const TD = document.createElement('li');
+      const render = createMenuItemRenderer(createMainTableHot({ ariaTags: true }));
 
-      menuHot.getSourceDataAtRow = () => current;
-      render(menuHot, TD, 0, 0, '0', item.name, {});
+      render(TD, item, 0, { position: 1, setSize: 1 });
 
       expect(TD.getAttribute('tabindex')).toBe('-1');
 
-      current = separator;
-      menuHot.runHooks('beforeRender');
-      render(menuHot, TD, 0, 0, '0', separator.name, {});
+      render(TD, separator, 0, null);
 
       expect(TD.getAttribute('role')).toBe('separator');
       expect(TD.hasAttribute('tabindex')).toBe(false);
     });
 
-    it('should give a reused separator cell the position of the item it shows next', () => {
+    it('should give a reused separator element the position of the item it shows next', () => {
       const separator = { name: SEPARATOR };
       const item = { key: 'c', name: 'Next' };
-      const TD = document.createElement('td');
-      let current = separator;
-      const { mainTableHot, menuHot } = createInstances(separator, { ariaTags: true });
-      const render = createMenuItemRenderer(mainTableHot);
+      const TD = document.createElement('li');
+      const render = createMenuItemRenderer(createMainTableHot({ ariaTags: true }));
 
-      menuHot.getSourceDataAtRow = () => current;
-      render(menuHot, TD, 0, 0, '0', separator.name, {});
+      render(TD, separator, 0, null);
 
       expect(TD.hasAttribute('aria-posinset')).toBe(false);
 
-      current = item;
-      menuHot.runHooks('beforeRender');
-      render(menuHot, TD, 0, 0, '0', item.name, {});
+      render(TD, item, 0, { position: 1, setSize: 1 });
 
       expect(TD.getAttribute('role')).toBe('menuitem');
       expect(TD.getAttribute('aria-posinset')).toBe('1');
@@ -422,27 +376,21 @@ describe('menuItemRenderer', () => {
   });
   describe('the position of an item (DEV-4172)', () => {
     /**
-     * Renders every row of a menu into its own `<td>` and reads the position ARIA back.
+     * Renders every item of a menu into its own `<li>` and reads the position ARIA back.
      *
-     * @param {object[]} items The menu items, one per row.
+     * @param {object[]} items The menu items.
      * @param {object} [options] The options.
-     * @param {number[]} [options.hiddenRows] The rows the menu grid hides.
      * @param {boolean} [options.ariaTags] The main grid's `ariaTags` setting.
-     * @returns {Array<[string | null, string | null]>} `[aria-posinset, aria-setsize]` per row.
+     * @returns {Array<[string | null, string | null]>} `[aria-posinset, aria-setsize]` per item.
      */
-    function renderPositions(items, { hiddenRows = [], ariaTags = true } = {}) {
-      const mainTableHot = {
-        rootDocument: document,
-        rootElement: document.createElement('div'),
-        getSettings: () => ({ ariaTags }),
-      };
-      const menuHot = createMenuHot(items, hiddenRows);
-      const render = createMenuItemRenderer(mainTableHot);
+    function renderPositions(items, { ariaTags = true } = {}) {
+      const render = createMenuItemRenderer(createMainTableHot({ ariaTags }));
+      const { positions, setSize } = countMenuItemPositions(items);
 
-      return items.map((item, row) => {
-        const TD = document.createElement('td');
+      return items.map((item, index) => {
+        const TD = document.createElement('li');
 
-        render(menuHot, TD, row, 0, '0', item.name, {});
+        render(TD, item, index, positions[index] ? { position: positions[index], setSize } : null);
 
         return [TD.getAttribute('aria-posinset'), TD.getAttribute('aria-setsize')];
       });
@@ -468,17 +416,6 @@ describe('menuItemRenderer', () => {
       ]);
     });
 
-    it('should leave a row the menu grid hides out of the count', () => {
-      const positions = renderPositions([
-        { name: 'A' },
-        { name: 'Hidden' },
-        { name: 'B' },
-      ], { hiddenRows: [1] });
-
-      expect(positions[0]).toEqual(['1', '2']);
-      expect(positions[2]).toEqual(['2', '2']);
-    });
-
     it('should count a disabled item and an item that cannot be selected', () => {
       const positions = renderPositions([
         { name: 'A', disabled: true },
@@ -495,97 +432,49 @@ describe('menuItemRenderer', () => {
       expect(positions).toEqual([[null, null], [null, null]]);
     });
 
-    it('should read each item once per render, however many cells ask for a position', () => {
+    it('should count the items in one walk over the list', () => {
       const items = Array.from({ length: 50 }, (_, index) => ({ name: `Item ${index}` }));
-      const menuHot = createMenuHot(items);
 
-      items.forEach((item, row) => getMenuItemPosition(menuHot, row));
-
-      expect(menuHot.getSourceDataAtRow).toHaveBeenCalledTimes(50);
-      expect(getMenuItemPosition(menuHot, 49)).toEqual({ position: 50, setSize: 50 });
-    });
-
-    it('should count the menu again after the menu grid\'s `beforeRender`', () => {
-      const items = [{ name: 'A' }, { name: 'Second condition' }, { name: 'B' }];
-      const hiddenRows = [1];
-      const menuHot = createMenuHot(items, hiddenRows);
-
-      expect(getMenuItemPosition(menuHot, 2)).toEqual({ position: 2, setSize: 2 });
-
-      // The Filters plugin shows a hidden row and renders the open menu again.
-      hiddenRows.length = 0;
-
-      expect(getMenuItemPosition(menuHot, 2)).toEqual({ position: 2, setSize: 2 });
-
-      menuHot.runHooks('beforeRender');
-
-      expect(getMenuItemPosition(menuHot, 1)).toEqual({ position: 2, setSize: 3 });
-      expect(getMenuItemPosition(menuHot, 2)).toEqual({ position: 3, setSize: 3 });
-    });
-
-    it('should read each row\'s item and hidden state through its physical index', () => {
-      const items = [{ name: 'A' }, { name: SEPARATOR }, { name: 'B' }, { name: 'Hidden' }];
-      // Visual rows 0-3 show physical rows 2, 3, 1, 0; physical row 3 is hidden.
-      const menuHot = createMenuHot(items, [3], [2, 3, 1, 0]);
-
-      expect(getMenuItemPosition(menuHot, 0)).toEqual({ position: 1, setSize: 2 });
-      expect(getMenuItemPosition(menuHot, 1)).toBeNull();
-      expect(getMenuItemPosition(menuHot, 2)).toBeNull();
-      expect(getMenuItemPosition(menuHot, 3)).toEqual({ position: 2, setSize: 2 });
-    });
-
-    it('should skip a visual row that maps to no physical row', () => {
-      const menuHot = createMenuHot([{ name: 'A' }, { name: 'B' }], [], [0, null, 1]);
-
-      expect(getMenuItemPosition(menuHot, 1)).toBeNull();
-      expect(getMenuItemPosition(menuHot, 2)).toEqual({ position: 2, setSize: 2 });
+      expect(countMenuItemPositions(items)).toEqual({
+        positions: items.map((item, index) => index + 1),
+        setSize: 50,
+      });
     });
   });
-  describe('the row of an item', () => {
-    /**
-     * Renders one item into a cell that sits in a table row, the way the menu grid renders it.
-     *
-     * @param {object} item The menu item definition under test.
-     * @param {object} [settings] Settings the main instance should report.
-     * @returns {{ TD: HTMLTableCellElement, TR: HTMLTableRowElement }}
-     */
-    function renderItemInRow(item, settings) {
-      const { mainTableHot, menuHot } = createInstances(item, settings);
-      const TR = document.createElement('tr');
-      const TD = document.createElement('td');
 
-      TR.appendChild(TD);
-      createMenuItemRenderer(mainTableHot)(menuHot, TD, 0, 0, '0', item.name, {});
-
-      return { TD, TR };
-    }
-
-    it('should take the row out of the accessibility tree, so the item is a child of the menu', () => {
-      const { TD, TR } = renderItemInRow({ name: 'Insert row above' }, { ariaTags: true });
-
-      expect(TR.getAttribute('role')).toBe('presentation');
-      expect(TD.getAttribute('role')).toBe('menuitem');
-    });
-
-    it('should mark the row of a separator as well', () => {
-      const { TD, TR } = renderItemInRow({ name: SEPARATOR }, { ariaTags: true });
-
-      expect(TR.getAttribute('role')).toBe('presentation');
-      expect(TD.getAttribute('role')).toBe('separator');
-    });
-
-    it('should write no role on the row when `ariaTags` is off', () => {
-      const { TD, TR } = renderItemInRow({ name: 'Insert row above' }, { ariaTags: false });
-
-      expect(TR.hasAttribute('role')).toBe(false);
-      expect(TD.hasAttribute('role')).toBe(false);
-    });
-
-    it('should render a cell that sits in no row', () => {
+  describe('the element of an item', () => {
+    it('should draw an item into a list element, with no table row around it', () => {
       const { TD } = renderItem({ name: 'Insert row above' }, { ariaTags: true });
 
-      expect(TD.parentElement).toBe(null);
+      expect(TD.tagName).toBe('LI');
       expect(TD.getAttribute('role')).toBe('menuitem');
+    });
+
+    it('should keep the list view\'s own classes on the element when an item is drawn again', () => {
+      const TD = document.createElement('li');
+      const render = createMenuItemRenderer(createMainTableHot({ ariaTags: true }));
+
+      TD.classList.add('ht-list__item');
+      render(TD, { name: 'More', submenu: { items: [] } }, 0, { position: 1, setSize: 1 });
+
+      expect(TD.classList.contains('htSubmenu')).toBe(true);
+
+      render(TD, { name: 'Plain' }, 0, { position: 1, setSize: 1 });
+
+      expect(TD.classList.contains('htSubmenu')).toBe(false);
+      expect(TD.classList.contains('ht-list__item')).toBe(true);
+      expect(TD.hasAttribute('aria-expanded')).toBe(false);
+    });
+
+    it('should hand a custom item renderer the main grid, the wrapper, the index and the item\'s label', () => {
+      const mainTableHot = createMainTableHot();
+      const TD = document.createElement('li');
+      const renderer = jest.fn(() => document.createElement('span'));
+
+      createMenuItemRenderer(mainTableHot)(TD, { name: 'Custom', renderer }, 3, { position: 4, setSize: 4 });
+
+      expect(renderer).toHaveBeenCalledWith(mainTableHot, TD.querySelector('.htItemWrapper'), 3, 0, 'name', 'Custom');
+      expect(TD.classList.contains('htCustomMenuRenderer')).toBe(true);
     });
   });
 
@@ -596,7 +485,7 @@ describe('menuItemRenderer', () => {
      * a custom element) keeps it.
      *
      * @param {object} item The menu item definition under test.
-     * @returns {{ TD: HTMLTableCellElement, rendered: HTMLElement[], menuDocument: Document }}
+     * @returns {{ TD: HTMLLIElement, rendered: HTMLElement[], menuDocument: Document }}
      */
     function renderInAnotherDocument(item) {
       const menuDocument = document.implementation.createHTMLDocument('menu');
@@ -616,10 +505,10 @@ describe('menuItemRenderer', () => {
         getSettings: () => ({}),
         themeManager,
       };
-      const TD = menuDocument.createElement('td');
+      const TD = menuDocument.createElement('li');
 
       menuDocument.body.appendChild(TD);
-      createMenuItemRenderer(mainTableHot)(createMenuHot([item]), TD, 0, 0, '0', item.name, {});
+      createMenuItemRenderer(mainTableHot)(TD, item, 0, { position: 1, setSize: 1 });
 
       return { TD, rendered, menuDocument };
     }

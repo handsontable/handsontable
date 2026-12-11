@@ -1174,6 +1174,17 @@ export class CopyPaste extends BasePlugin {
   }
 
   /**
+   * Tells whether a clipboard event comes from an item of an open menu: a copy or a cut a menu command asked for
+   * fires on the focused menu item, which sits in the grid's portal, outside the grid's root.
+   *
+   * @param {unknown} eventTarget The resolved target of the event.
+   * @returns {boolean}
+   */
+  #isMenuItemTarget(eventTarget: unknown): boolean {
+    return isHTMLElement(eventTarget) && eventTarget.closest('.htMenu') !== null;
+  }
+
+  /**
    * `copy` event callback on textarea element.
    *
    * @param {Event} event ClipboardEvent.
@@ -1185,7 +1196,7 @@ export class CopyPaste extends BasePlugin {
     if (
       !this.#isTriggeredByCopy && (!this.hot.isListening() || hasOpenFocusLayer(this.hot)) ||
       this.isEditorOpened() ||
-      !this.#isGridClipboardTarget(eventTarget)
+      !this.#isGridClipboardTarget(eventTarget) && !(this.#isTriggeredByCopy && this.#isMenuItemTarget(eventTarget))
     ) {
       return;
     }
@@ -1241,7 +1252,7 @@ export class CopyPaste extends BasePlugin {
     if (
       !this.#isTriggeredByCut && (!this.hot.isListening() || hasOpenFocusLayer(this.hot)) ||
       this.isEditorOpened() ||
-      !this.#isGridClipboardTarget(eventTarget)
+      !this.#isGridClipboardTarget(eventTarget) && !(this.#isTriggeredByCut && this.#isMenuItemTarget(eventTarget))
     ) {
       return;
     }

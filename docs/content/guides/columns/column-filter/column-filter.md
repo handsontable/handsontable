@@ -1113,11 +1113,11 @@ over the header, apply additional styling to `th .relative:hover .changeType`.
 ## Change the width of the filter menu
 
 If the text data in your columns is too long to fit in the filters container, you can adjust the
-column menu's width for better user experience. You can achieve this with by styling
-`.htDropdownMenu table.htCore`.
+column menu's width for better user experience. Style the list of the menu's items,
+`.htDropdownMenu .htMenuItems`. The filter panel takes the width of that list.
 
 ```css
-.handsontable .htDropdownMenu table.htCore {
+.handsontable.htDropdownMenu .htMenuItems {
   width: 300px !important;
 }
 ```

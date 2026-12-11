@@ -86,7 +86,7 @@ describe('Menu: following an anchor that moved', () => {
   }
 
   /**
-   * Makes the menu's next `updateMenuDimensions()` cap its height: jsdom lays nothing out, so the menu's rows,
+   * Makes the menu's next `updateMenuDimensions()` cap its height: jsdom lays nothing out, so the menu's items,
    * its box and the viewport get sizes, and the menu asks for the cap the way the Filters condition list does.
    *
    * @param {object} menu The menu.
@@ -94,18 +94,13 @@ describe('Menu: following an anchor that moved', () => {
   function makeNextMeasureCap(menu) {
     menu.options.scrollInViewport = true;
 
-    for (let row = 0; row < menu.hotMenu.countRows(); row++) {
-      const cell = menu.hotMenu.getCell(row, 0);
+    const list = menu.container.querySelector(':scope > .htMenuItems');
 
-      if (cell) {
-        stubProperty(cell, 'offsetHeight', 300);
-      }
-    }
-
-    const { holder } = menu.hotMenu.view._wt.wtTable;
-
-    // The menu box is its holder plus a 10px border.
-    stubProperty(menu.container, 'offsetHeight', () => Number.parseFloat(holder.style.height) + 10);
+    // The items are 900px tall, the list is as tall as its cap once it has one, and the menu box is the
+    // list plus a 10px border.
+    stubProperty(list, 'scrollHeight', 900);
+    stubProperty(list, 'offsetHeight', () => Number.parseFloat(list.style.maxHeight) || 900);
+    stubProperty(menu.container, 'offsetHeight', () => list.offsetHeight + 10);
     stubProperty(document.documentElement, 'clientHeight', 400);
   }
 

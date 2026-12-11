@@ -141,8 +141,9 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
 
   /**
    * Tells whether the context belongs to this manager, which has been destroyed. A shortcut can forward
-   * its keys to a context of another manager (a submenu forwards Tab to the main menu after closing
-   * itself, which destroys the submenu's grid and its manager), and that one still runs.
+   * its keys to a context of another manager (`forwardToContext`): a shortcut of a grid destroyed while it
+   * runs may forward to a context of a grid that still runs. Until 20.0 a submenu, a grid of its own, did
+   * that with Tab.
    *
    * @param {object} context The context to check.
    * @returns {boolean}

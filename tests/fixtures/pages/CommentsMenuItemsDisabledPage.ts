@@ -130,13 +130,14 @@ export class CommentsMenuItemsDisabledPage {
 
   /**
    * Walk the open menu with ArrowDown, once per row, and report whether the keyboard ever lands on
-   * the item. The menu skips a disabled item, so a disabled one is never reached.
+   * the item. The walk stops on the item when it reaches it. A disabled item is reachable (it is
+   * announced as disabled); a separator is skipped.
    *
    * @param {string} label The item's visible text.
    */
   async keyboardReaches(label: string): Promise<boolean> {
-    const rows = await this.menu().locator('td').count();
-    const current = this.menu().locator('td.current');
+    const rows = await this.menu().locator('.htMenuItems > li').count();
+    const current = this.menu().locator('.htMenuItems > li.current');
 
     for (let i = 0; i < rows; i += 1) {
       await this.page.keyboard.press('ArrowDown');
@@ -217,6 +218,6 @@ export class CommentsMenuItemsDisabledPage {
    * @param {string} label The item's visible text.
    */
   #item(label: string): Locator {
-    return this.menu().locator('td').filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) }).first();
+    return this.menu().locator('.htMenuItems > li').filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) }).first();
   }
 }

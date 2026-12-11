@@ -1003,12 +1003,12 @@ Four rules come out of that, and each of them was a defect first.
   border thinner than one device pixel, so a declared `1px` resolves to 1.11111px at 90% and
   1.49254px at 67% — and `Viewport#getColumnHeaderHeightFraction()` supplies what
   `getColumnHeaderHeight()`'s integer `offsetHeight` rounded away. Both are 0 at 100%.
-- **Add the inflation to the historical `1`; never return the border itself.** The menu grids and
-  the Filters by-value list drop all four borders on `td:first-child`
+- **Add the inflation to the historical `1`; never return the border itself.** Until 20.0 the menu
+  grids and the Filters by-value list dropped all four borders on `td:first-child`
   (`.handsontable.htDropdownMenu table tbody tr td:first-child` and its two siblings), and
-  `StylesHandler`'s probe cell IS a `td:first-child` inside them, so the border reads `0px` there —
+  `StylesHandler`'s probe cell IS a `td:first-child` inside them, so the border read `0px` there —
   at 100% zoom, on every platform. Returning it would have resized those grids by a whole pixel at
-  the default zoom. The same trap runs the other way at 50% (`2px`) and above 100% (`0.8px`), where
+  the default zoom. Those surfaces are lists now, but a borderless grid surface hits the same case. The same trap runs the other way at 50% (`2px`) and above 100% (`0.8px`), where
   the row sum already accounts for the whole pixel. The `> Math.round(…)` gate is deliberately the
   one `StylesHandler#calculateRowHeight` uses, because the two have to agree about which borders the
   rows already carry.

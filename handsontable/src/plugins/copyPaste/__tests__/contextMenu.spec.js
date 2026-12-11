@@ -24,7 +24,7 @@ describe('CopyPaste', () => {
 
       await contextMenu(getCell(1, 1));
 
-      expect($('.htContextMenu tbody tr td').text()).toBe([
+      expect($('.htContextMenu .htMenuItems > li').text()).toBe([
         'Insert row above',
         'Insert row below',
         'Insert column left',
@@ -55,7 +55,7 @@ describe('CopyPaste', () => {
 
       await contextMenu(getCell(1, 1));
 
-      expect($('.htContextMenu tbody tr td').text()).toBe([
+      expect($('.htContextMenu .htMenuItems > li').text()).toBe([
         'Insert row above',
         'Insert row below',
         'Insert column left',

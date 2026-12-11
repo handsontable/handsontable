@@ -338,8 +338,8 @@ test.describe('filters UI inside a menu cell (#4363)', { tag: THEMES_TAG }, () =
 
     await expect(menu).toBeVisible();
 
-    // Every `<input>` the Filters UI renders inside `td.htCustomMenuRenderer` of the menu's own
-    // grid: the search box and the two action-bar buttons (`<input type="button">`).
+    // Every `<input>` the Filters UI renders in its section of the column menu: the search box and
+    // the two action-bar buttons (`<input type="button">`).
     const inputSelectors = [
       '.htUIMultipleSelectSearch input',
       '.htUIButtonOK input',

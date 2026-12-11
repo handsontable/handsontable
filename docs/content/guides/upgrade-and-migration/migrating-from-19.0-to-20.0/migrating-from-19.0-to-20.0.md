@@ -51,6 +51,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
 | [A `dropdownMenu` entry with a `render` function is a section](#a-dropdownmenu-entry-with-a-render-function-is-a-section) | `dropdownMenu` arrays that hold an object with a `render` function | Rename a `render` property that is your own. To draw an item, use `renderer` |
 | [The filter panel is a section of the column menu](#the-filter-panel-is-a-section-of-the-column-menu) | `dropdownMenu` settings that list `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, or `filter_action_bar`; menu hooks that look for those keys; CSS, code, or tests that reach the filter controls as `td` cells of the menu; keyboard tests of the menu | List `'filters'` and pick the parts with `filters.panel` and `filters.conditions`; select the parts by their class names without `td` |
+| [Menus are lists, and `hotMenu` is removed](#menus-are-lists-and-hotmenu-is-removed) | CSS, code, or tests that reach into a context menu, column menu, submenu, or sheets bar menu through `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, or `.wtHolder`; code that reads `menu.hotMenu`; custom item renderers that use their first argument; keyboard tests that expect the arrow keys to skip disabled items | Select items as `.htMenuItems > li`; read the menu through `getSelectedItem()`, `getSelectedIndex()`, and `getItemElement()`; read the grid instance from the renderer's first argument |
 
 ### 1. The list editors edit in a single-line input
 
@@ -1036,6 +1037,52 @@ What else changed:
 - **TypeScript.** The `PredefinedMenuItemKey` type no longer includes the five keys.
 
 **Do this:** replace the removed keys with `'filters'`, and move the choice of parts to `filters.panel` and `filters.conditions`. Update selectors that start with `td.htFiltersMenu` to match the class alone.
+
+
+### 23. Menus are lists, and `hotMenu` is removed
+
+In 19.x, each menu was a Handsontable instance of its own: the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md), the [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md), their submenus, and the sheets bar menus drew one table row per item. In 20.0, a menu draws its items as a `ul.htMenuItems` with one `li` per item, inside the same container (`.htContextMenu`, `.htDropdownMenu`, `.htContextMenuSub_<name>`, `.htDropdownMenuSub_<name>`, `.htSheetsBarMenu`). The menus open in the same place, with the same size and the same look.
+
+An item keeps its classes on the `li`: `htSeparator`, `htDisabled`, `htSubmenu`, `htCustomMenuRenderer`, and `current` on the highlighted item. Its content keeps its markup: `div.htItemWrapper`, `span.selected`, `span.htMixed`, and `.htSubmenuIcon`. The theme draws the menu box on `ul.htMenuItems`, and a menu taller than the viewport scrolls inside that element.
+
+What else changed:
+
+- **`hotMenu` is removed.** A menu has no nested grid, so `getPlugin('contextMenu').menu.hotMenu` and `getPlugin('dropdownMenu').menu.hotMenu` are `undefined`. Read the menu through its own methods: `getSelectedItem()` returns the highlighted item, `getSelectedIndex()` its index (`-1` for none), `getItemElement(index)` the `li` of an item, and `getNavigator()` moves the highlight.
+- **A custom item `renderer` gets the grid.** Its first argument was the menu's own grid. It is now the Handsontable instance the menu belongs to. The other arguments are unchanged.
+- **Disabled items are reachable.** The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, and <kbd>Page Down</kbd> stop on a disabled item, and assistive technology announces it as disabled. <kbd>Enter</kbd> and <kbd>Space</kbd> on a disabled item do nothing. In 19.x, the keys skipped disabled items. Separators, and items that set `disableSelection`, are still skipped.
+- **Keyboard shortcuts.** A menu's keys run in the grid's own shortcut manager, in a context named after the menu. A menu has no shortcut manager of its own.
+
+**Affects:** stylesheets, scripts, and tests that select a menu item through `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.wtHider` inside a menu; code that reads `hotMenu`; custom item renderers that call methods on their first argument; keyboard tests that expect the arrow keys to skip a disabled item.
+
+Before:
+
+```css
+.handsontable.htContextMenu table tbody tr td.current {
+  font-weight: bold;
+}
+```
+
+```js
+const menu = hot.getPlugin('contextMenu').menu;
+const [row] = menu.hotMenu.getSelectedLast();
+const cell = menu.hotMenu.getCell(row, 0);
+```
+
+After:
+
+```css
+.handsontable.htContextMenu .htMenuItems > li.current {
+  font-weight: bold;
+}
+```
+
+```js
+const menu = hot.getPlugin('contextMenu').menu;
+const index = menu.getSelectedIndex();
+const item = menu.getItemElement(index);
+```
+
+**Do this:** select menu items as `.htMenuItems > li`, read the menu through its own methods, and use the first argument of a custom item `renderer` as the grid instance.
 
 ## TypeScript-only changes
 

@@ -661,8 +661,7 @@ describe('NestedRows cooperation with ManualRowMove plugin', () => {
 
     await contextMenu();
 
-    $('.htContextMenu .ht_master .htCore')
-      .find('tbody td')
+    $('.htContextMenu .htMenuItems').find('> li')
       .not('.htSeparator')
       .eq(3) // Insert row below
       .simulate('mousedown')

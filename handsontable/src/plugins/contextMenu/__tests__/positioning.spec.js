@@ -140,7 +140,7 @@ describe('ContextMenu', () => {
 
       await contextMenu(cell);
 
-      const $readOnlyItem = $('.htContextMenu .ht_master .htCore td:contains(Read only)');
+      const $readOnlyItem = $('.htContextMenu .htMenuItems > li:contains(Read only)');
       const $tickItem = $readOnlyItem.find('span.selected');
       const tickItemOffset = $tickItem.offset();
       const $contextMenuRoot = $('.htContextMenu');

@@ -255,7 +255,7 @@ test.describe('freeze_column / unfreeze_column as dropdown menu keys', () => {
       await expect(panel.locator('.htFiltersMenuLabel').filter({ hasText: 'Filter by condition' })).toBeVisible();
       await expect(panel.locator('.htFiltersMenuLabel').filter({ hasText: 'Filter by value' })).toBeVisible();
       expect(await panel.evaluate((element) => {
-        const freeze = Array.from(element.ownerDocument.querySelectorAll('.htDropdownMenu .ht_master td'))
+        const freeze = Array.from(element.ownerDocument.querySelectorAll('.htDropdownMenu > .htMenuItems > li'))
           .find(cell => cell.textContent?.includes('Freeze'));
 
         // The panel follows the freeze entry in the document.

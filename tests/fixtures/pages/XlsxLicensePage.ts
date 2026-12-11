@@ -111,9 +111,9 @@ export class XlsxLicensePage {
 
     const menu = this.page.locator('.htContextMenu:not(.htContextMenuSub_Export)');
 
-    await menu.locator('td').first().waitFor();
+    await menu.locator('.htMenuItems > li').first().waitFor();
 
-    const exportItem = menu.locator('td', { hasText: 'Export' });
+    const exportItem = menu.locator('.htMenuItems > li', { hasText: 'Export' });
     let labels: string[] = [];
 
     if (await exportItem.count() > 0) {
@@ -121,8 +121,8 @@ export class XlsxLicensePage {
 
       const subMenu = this.page.locator('.htContextMenuSub_Export');
 
-      await subMenu.locator('td').first().waitFor();
-      labels = (await subMenu.locator('.ht_master td').allTextContents()).map(label => label.trim());
+      await subMenu.locator('.htMenuItems > li').first().waitFor();
+      labels = (await subMenu.locator('.htMenuItems > li').allTextContents()).map(label => label.trim());
     }
 
     // Escape walks back one level at a time, so the whole menu is closed through the plugin.

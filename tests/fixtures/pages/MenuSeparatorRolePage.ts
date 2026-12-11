@@ -2,7 +2,7 @@ import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle } from '../bundle';
 
 /**
- * The ARIA a menu row carries, read off its `<td>`.
+ * The ARIA a menu row carries, read off its `<li>`.
  */
 export interface MenuRowAria {
   separator: boolean;
@@ -26,7 +26,7 @@ export const ALIGNMENT_SUBMENU = '.htContextMenuSub_Alignment';
  * Page Object for the menu separator fixture.
  *
  * Every menu is opened and walked with the keyboard only. The rows are read from the menu's own
- * table: the menu is a Handsontable instance rendered into a body-level portal, outside the grid.
+ * list (`ul.htMenuItems`): the menu is rendered into a body-level portal, outside the grid.
  */
 export class MenuSeparatorRolePage {
   readonly page: Page;
@@ -79,12 +79,12 @@ export class MenuSeparatorRolePage {
   }
 
   /**
-   * The open menu's own table, by the menu container's class.
+   * The open menu's own list of items, by the menu container's class.
    *
    * @param {string} menuSelector The menu container selector.
    */
   menu(menuSelector: string): Locator {
-    return this.page.locator(`${menuSelector} > .ht_master:visible table.htCore`).first();
+    return this.page.locator(`${menuSelector}:visible > ul.htMenuItems`).first();
   }
 
   /**
@@ -131,7 +131,7 @@ export class MenuSeparatorRolePage {
    * @param {string} menuSelector The menu container selector.
    */
   highlightedItem(menuSelector: string): Locator {
-    return this.menu(menuSelector).locator(':scope > tbody > tr > td.current');
+    return this.menu(menuSelector).locator(':scope > li.current');
   }
 
   /**
@@ -143,7 +143,7 @@ export class MenuSeparatorRolePage {
    * @param {string} key The key to press.
    */
   async moveTo(menuSelector: string, label: string, key = 'ArrowDown'): Promise<void> {
-    const rows = await this.menu(menuSelector).locator(':scope > tbody > tr').count();
+    const rows = await this.menu(menuSelector).locator(':scope > li').count();
 
     for (let step = 0; step <= rows; step++) {
       if ((await this.highlightedItem(menuSelector).textContent())?.trim() === label) {
@@ -162,8 +162,8 @@ export class MenuSeparatorRolePage {
    * @param {string} menuSelector The menu container selector.
    */
   async rows(menuSelector: string): Promise<MenuRowAria[]> {
-    return this.menu(menuSelector).evaluate(table => Array.from(
-      table.querySelectorAll(':scope > tbody > tr > td'),
+    return this.menu(menuSelector).evaluate(list => Array.from(
+      list.querySelectorAll(':scope > li'),
       cell => ({
         separator: cell.classList.contains('htSeparator'),
         text: (cell.textContent ?? '').trim(),

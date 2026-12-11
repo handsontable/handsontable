@@ -1,0 +1,19 @@
+.handsontable .htContextMenu .htMenuItems > li.current {
+  font-weight: bold;
+}
+
+.htDropdownMenu .htItemWrapper {
+  padding-inline: 8px;
+}
+
+.htMenuItems > li.htSeparator {
+  height: 1px;
+}
+
+.htContextMenu, td.special {
+  color: inherit;
+}
+
+.handsontable td.htDisabled {
+  opacity: 0.5;
+}

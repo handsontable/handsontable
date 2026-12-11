@@ -194,13 +194,11 @@ export class SheetsBarMenus {
    * @param {number} index The active sheet's row in the menu.
    */
   #revealActiveRow(index: number): void {
-    const menuHot = this.#allSheetsMenu?.hotMenu;
-
-    if (index === -1 || !menuHot) {
+    if (index === -1 || !this.#allSheetsMenu?.isOpened()) {
       return;
     }
 
-    menuHot.scrollViewportTo({ row: index, verticalSnap: 'top' });
+    this.#allSheetsMenu.revealItem(index);
   }
 
   /**

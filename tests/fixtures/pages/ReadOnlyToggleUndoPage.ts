@@ -92,7 +92,7 @@ export class ReadOnlyToggleUndoPage {
   /** Click the "Read only" item in whichever menu is currently open, and wait for it to close. */
   async clickReadOnlyItem(): Promise<void> {
     const menu = this.page.locator('.htContextMenu:visible, .htDropdownMenu:visible').last();
-    const item = menu.locator('td').filter({ hasText: /Read only/ }).first();
+    const item = menu.locator('.htMenuItems > li').filter({ hasText: /Read only/ }).first();
 
     await expect(item).toBeVisible();
     await item.click();

@@ -87,7 +87,7 @@ describe('DropdownMenu: the list of items and sections', () => {
    * @returns {string[]}
    */
   function itemTexts(menu) {
-    return menu.hotMenu.getSourceData()
+    return menu.getDrawnItems()
       .map(item => (typeof item.name === 'function' ? item.name.call(hot) : item.name));
   }
 
@@ -112,12 +112,11 @@ describe('DropdownMenu: the list of items and sections', () => {
     const menu = openMenu();
 
     expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
-    expect(menu.hotMenu.rootElement).toBe(menu.container);
     expect(menu.container.getAttribute('role')).toBe('menu');
-    expect(menu.hotMenu.rootElement.getAttribute('aria-label')).toBe('Column menu');
+    expect(menu.container.getAttribute('aria-label')).toBe('Column menu');
   });
 
-  it('should read an entry with a render function as a section, drawn after the menu grid in the listed order', () => {
+  it('should read an entry with a render function as a section, drawn after the items in the listed order', () => {
     createGrid({ dropdownMenu: ['col_left', 'col_right', inputSection('first'), inputSection('second')] });
 
     const menu = openMenu();
@@ -125,7 +124,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     const fieldsets = panel.querySelectorAll(':scope > fieldset.ht-menu-section');
 
     expect(panel.parentElement).toBe(menu.container);
-    expect(menu.container.querySelector(':scope > .ht_master').contains(panel)).toBe(false);
+    expect(menu.container.querySelector(':scope > .htMenuItems').contains(panel)).toBe(false);
     expect(sectionKeys(menu)).toEqual(['first', 'second']);
     expect(fieldsets[0].querySelector(':scope > legend').textContent).toBe('Title of first');
     expect(fieldsets[0].querySelector('input')).not.toBeNull();
@@ -283,7 +282,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.container.getAttribute('role')).toBe('group');
     expect(menu.container.getAttribute('aria-label')).toBe('Column menu');
 
-    const items = menu.container.querySelector(':scope > .ht_master');
+    const items = menu.container.querySelector(':scope > .htMenuItems');
 
     expect(items.getAttribute('role')).toBe('menu');
     expect(items.getAttribute('aria-label')).toBe('Column actions');
@@ -296,7 +295,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     const menu = openMenu();
 
     expect(menu.container.getAttribute('aria-label')).toBe(plPL['DropdownMenu:label']);
-    expect(menu.container.querySelector(':scope > .ht_master').getAttribute('aria-label'))
+    expect(menu.container.querySelector(':scope > .htMenuItems').getAttribute('aria-label'))
       .toBe(plPL['DropdownMenu:itemsLabel']);
   });
 
@@ -310,7 +309,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.container.querySelector('legend').textContent).toBe('Title of probe');
   });
 
-  it('should show the sections alone, with no menu grid in the tree, when the list holds no item', () => {
+  it('should show the sections alone, with no items in the tree, when the list holds no item', () => {
     createGrid({ dropdownMenu: [inputSection('probe')] });
 
     const menu = openMenu();
@@ -318,7 +317,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.isOpened()).toBe(true);
     expect(sectionKeys(menu)).toEqual(['probe']);
 
-    const items = menu.container.querySelector(':scope > .ht_master');
+    const items = menu.container.querySelector(':scope > .htMenuItems');
 
     expect(items.hidden).toBe(true);
     expect(items.hasAttribute('role')).toBe(false);
@@ -364,10 +363,10 @@ describe('DropdownMenu: the list of items and sections', () => {
     });
 
     const menu = openMenu();
-    const destroy = jest.spyOn(menu.hotMenu, 'destroy');
+    const list = menu.container.querySelector(':scope > .htMenuItems');
 
     expect(() => hot.getPlugin('dropdownMenu').close()).toThrowError('cleanup failed');
-    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(list.isConnected).toBe(false);
     expect(menu.isClosed()).toBe(true);
     expect(menu.container.childElementCount).toBe(0);
   });
@@ -535,10 +534,13 @@ describe('DropdownMenu: the list of items and sections', () => {
     createGrid({ dropdownMenu: ({ column }) => (column === 0 ? ['col_left'] : ['col_left', inputSection('probe')]) });
 
     const plainMenu = openMenu(0);
-    const role = plainMenu.container.getAttribute('role');
-    const label = plainMenu.container.getAttribute('aria-label');
+
+    expect(plainMenu.container.getAttribute('role')).toBe('menu');
 
     hot.getPlugin('dropdownMenu').close();
+
+    // A closed menu leaves its container as it was before it opened: no role, no name.
+    expect(plainMenu.container.hasAttribute('role')).toBe(false);
 
     const menu = openMenu(1);
 
@@ -546,9 +548,8 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     hot.getPlugin('dropdownMenu').close();
 
-    expect(role).toBe('menu');
-    expect(menu.container.getAttribute('role')).toBe(role);
-    expect(menu.container.getAttribute('aria-label')).toBe(label);
+    expect(menu.container.hasAttribute('role')).toBe(false);
+    expect(menu.container.hasAttribute('aria-label')).toBe(false);
   });
 
   it('should leave a role and a name the owner wrote on the container alone with ariaTags off', () => {
@@ -617,7 +618,7 @@ describe('DropdownMenu: the list of items and sections', () => {
       dropdownMenu: [{ key: 'col_left', name: 'Add before' }, { key: 'freeze_column', name: 'Pin' }, 'col_right'],
     });
 
-    const items = openMenu(1).hotMenu.getSourceData();
+    const items = openMenu(1).getDrawnItems();
 
     expect(items.map(item => item.key)).toEqual(['col_left', 'freeze_column', 'col_right']);
     expect(items[0].name).toBe('Add before');

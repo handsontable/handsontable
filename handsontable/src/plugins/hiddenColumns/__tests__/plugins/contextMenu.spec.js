@@ -39,7 +39,7 @@ describe('HiddenColumns', () => {
           await selectCell(0, 0);
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toBe(MENU_NO_ITEMS);
@@ -59,7 +59,7 @@ describe('HiddenColumns', () => {
           $header.simulate('mouseup');
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_HIDE_COLUMN);
@@ -82,7 +82,7 @@ describe('HiddenColumns', () => {
 
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_HIDE_COLUMNS);
@@ -101,7 +101,7 @@ describe('HiddenColumns', () => {
           await selectCell(0, 0);
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toBe(MENU_NO_ITEMS);
@@ -123,7 +123,7 @@ describe('HiddenColumns', () => {
           await mouseUp(header);
           await contextMenu(header);
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_COLUMNS);
@@ -145,7 +145,7 @@ describe('HiddenColumns', () => {
           await mouseUp(header);
           await contextMenu(header);
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_COLUMNS);
@@ -167,7 +167,7 @@ describe('HiddenColumns', () => {
           await mouseUp(header);
           await contextMenu(header);
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_COLUMNS);
@@ -189,7 +189,7 @@ describe('HiddenColumns', () => {
           await mouseUp(header);
           await contextMenu(header);
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toBe(MENU_NO_ITEMS);
@@ -211,7 +211,7 @@ describe('HiddenColumns', () => {
           $header.simulate('mouseup');
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_COLUMNS);
@@ -233,7 +233,7 @@ describe('HiddenColumns', () => {
           $header.simulate('mouseup');
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_COLUMNS);
@@ -258,7 +258,7 @@ describe('HiddenColumns', () => {
 
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_COLUMNS);
@@ -283,7 +283,7 @@ describe('HiddenColumns', () => {
 
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .htMenuItems > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_COLUMN);

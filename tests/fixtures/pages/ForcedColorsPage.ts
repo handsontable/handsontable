@@ -190,12 +190,13 @@ export class ForcedColorsPage {
   }
 
   /**
-   * The menu items of the open context menu that a user can highlight.
+   * The menu items of the open context menu that a user can highlight: every item but a separator (a
+   * disabled item is reachable by the keyboard too).
    *
    * @returns {Locator}
    */
   get contextMenuItems(): Locator {
-    return this.page.locator('.htContextMenu .ht_master .htCore tbody td:not(.htSeparator):not(.htDisabled)');
+    return this.page.locator('.htContextMenu > .htMenuItems > li:not(.htSeparator)');
   }
 
   /**
@@ -213,7 +214,7 @@ export class ForcedColorsPage {
    * @returns {Locator}
    */
   get contextMenuSubmenuItems(): Locator {
-    return this.page.locator('.htContextMenu .ht_master td.htSubmenu');
+    return this.page.locator('.htContextMenu > .htMenuItems > li.htSubmenu');
   }
 
   /**
@@ -222,7 +223,7 @@ export class ForcedColorsPage {
    * @returns {Locator}
    */
   get allSheetsMenuItems(): Locator {
-    return this.page.locator('.htSheetsBarMenu .ht_master td');
+    return this.page.locator('.htSheetsBarMenu > .htMenuItems > li');
   }
 
   /**

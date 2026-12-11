@@ -10,12 +10,12 @@ const UNRESOLVED_KEY_WARNING = 'does not match any available';
  * The menu that is currently on screen.
  *
  * Menus render into a body-level `div.ht-portal`, one per grid, so they cannot be scoped to a grid
- * container. Handsontable removes the inner table when a menu closes, so filtering on visibility
- * resolves to the single open menu. The child combinator matters: the Filters value list is itself a
- * Handsontable, so a descendant match finds that nested grid's table too and trips strict mode.
+ * container. Handsontable removes the list of items when a menu closes, so filtering on visibility
+ * resolves to the single open menu. The child combinator matters: a list a section holds (the Filters
+ * value list) must never match as the menu's own.
  */
 export function openMenu(page: Page, menuSelector: string): Locator {
-  return page.locator(`${menuSelector} > .ht_master:visible`);
+  return page.locator(`${menuSelector}:visible > ul.htMenuItems`);
 }
 
 /**
@@ -28,7 +28,7 @@ export function openMenu(page: Page, menuSelector: string): Locator {
 export function menuItem(page: Page, menuSelector: string, label: string): Locator {
   const exact = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 
-  return page.locator(`${menuSelector} td:visible`).filter({ hasText: exact }).first();
+  return page.locator(`${menuSelector} > ul.htMenuItems > li:visible`).filter({ hasText: exact }).first();
 }
 
 /**
@@ -42,19 +42,19 @@ export async function clickMenuItem(page: Page, menuSelector: string, label: str
 /**
  * The labels of the menu's own rows that have a box.
  *
- * A hidden item stays in the DOM with zero height and a separator has no text, so neither is
- * reported. The child chain stops at the menu's own table: the Filters value list is a nested grid
- * inside one of these cells, and a descendant selector would return its rows as menu entries.
+ * A hidden item is not drawn and a separator has no text, so neither is reported. The child chain
+ * stops at the menu's own list: a list a section holds (the Filters value list) is never read as menu
+ * entries.
  */
 export async function visibleItemsOf(page: Page, menuSelector: string): Promise<string[]> {
   return page.evaluate((selector) => {
-    const ownTable = document.querySelector(`${selector} > .ht_master table.htCore`);
+    const ownList = document.querySelector(`${selector} > ul.htMenuItems`);
 
-    if (!ownTable) {
+    if (!ownList) {
       return [];
     }
 
-    return Array.from(ownTable.querySelectorAll(':scope > tbody > tr > td'))
+    return Array.from(ownList.querySelectorAll(':scope > li'))
       .filter(cell => cell.getBoundingClientRect().height > 0)
       .map(cell => (cell.textContent ?? '').trim())
       .filter(label => label.length > 0);

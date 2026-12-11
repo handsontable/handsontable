@@ -24,9 +24,7 @@ describe('ContextMenu keyboard shortcut', () => {
 
       await waitForNextAnimationFrames(2);
 
-      expect(getPlugin('contextMenu').menu.hotSubMenus.alignment.hotMenu.getSelected()).toEqual([
-        [0, 0, 0, 0]
-      ]);
+      expect(getPlugin('contextMenu').menu.hotSubMenus.alignment.getSelectedIndex()).toBe(0);
     });
 
     it('should hide already opened subMenu when configured as `layoutDirection: rtl`', async() => {

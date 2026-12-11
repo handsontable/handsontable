@@ -10,6 +10,18 @@ describe('ContextMenu keyboard shortcut', () => {
     }
   });
 
+  /**
+   * Tells whether a menu item is drawn whole inside the window's viewport.
+   *
+   * @param {number} index The index of the item.
+   * @returns {boolean}
+   */
+  function isItemFullyInViewport(index) {
+    const rect = getPlugin('contextMenu').menu.getItemElement(index).getBoundingClientRect();
+
+    return rect.top >= -0.5 && rect.bottom <= document.documentElement.clientHeight + 0.5;
+  }
+
   describe('"PageUp"', () => {
     it('should move the menu item selection to the first item that is visible in the browser viewport ' +
        'when there is no initial selection', async() => {
@@ -28,7 +40,7 @@ describe('ContextMenu keyboard shortcut', () => {
       // top padding which is theme-dependent, so assert that the first item
       // is within the viewport instead of hardcoding a pixel value.
       const firstItemRect = $('.htContextMenu:visible')
-        .find('.ht_master .htCore tbody td').not('.htSeparator')[0]
+        .find('.htMenuItems > li').not('.htSeparator')[0]
         .getBoundingClientRect();
 
       expect(window.scrollY).toBeLessThan(1000);
@@ -46,9 +58,7 @@ describe('ContextMenu keyboard shortcut', () => {
       getPlugin('contextMenu').menu.getNavigator().toLastItem();
       await keyDownUp('pageup');
 
-      const hotMenu = getPlugin('contextMenu').menu.hotMenu;
-
-      expect(hotMenu.getSelected()).toEqual([[0, 0, 0, 0]]);
+      expect(getPlugin('contextMenu').menu.getSelectedIndex()).toBe(0);
       expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 1');
     });
 
@@ -64,51 +74,21 @@ describe('ContextMenu keyboard shortcut', () => {
       await scrollWindowTo(0, document.documentElement.scrollHeight);
       await keyDownUp('pageup');
 
-      const menuView = getPlugin('contextMenu').menu.hotMenu.view;
-      let lastVisibleRow = 199;
+      const menu = getPlugin('contextMenu').menu;
+      let previousIndex = 199;
 
-      {
-        const startRow = menuView.getFirstPartiallyVisibleRow();
-        const endRow = menuView.getLastPartiallyVisibleRow();
+      for (let page = 0; page < 4; page++) {
+        const index = menu.getSelectedIndex();
 
-        expect(endRow).toBe(lastVisibleRow);
-        expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe(`Test item ${startRow + 1}`);
+        // The current item lands on the top edge of the window, and the window
+        // scrolls to it when it was out of view.
+        expect(isItemFullyInViewport(index)).toBe(true);
+        expect(isItemFullyInViewport(index - 1)).toBe(false);
+        expect(Math.abs(index - previousIndex)).toBeGreaterThan(1);
+        expect(menu.getSelectedItem().name).toBe(`Test item ${index + 1}`);
 
-        lastVisibleRow = startRow;
-      }
-
-      await keyDownUp('pageup');
-
-      {
-        const startRow = menuView.getFirstPartiallyVisibleRow();
-        const endRow = menuView.getLastPartiallyVisibleRow();
-
-        expect(endRow).toBe(lastVisibleRow);
-        expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe(`Test item ${startRow + 1}`);
-
-        lastVisibleRow = startRow;
-      }
-
-      await keyDownUp('pageup');
-
-      {
-        const startRow = menuView.getFirstPartiallyVisibleRow();
-        const endRow = menuView.getLastPartiallyVisibleRow();
-
-        expect(endRow).toBe(lastVisibleRow);
-        expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe(`Test item ${startRow + 1}`);
-
-        lastVisibleRow = startRow;
-      }
-
-      await keyDownUp('pageup');
-
-      {
-        const startRow = menuView.getFirstPartiallyVisibleRow();
-        const endRow = menuView.getLastPartiallyVisibleRow();
-
-        expect(endRow).toBe(lastVisibleRow);
-        expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe(`Test item ${startRow + 1}`);
+        previousIndex = index;
+        await keyDownUp('pageup');
       }
     });
   });

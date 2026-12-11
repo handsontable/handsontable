@@ -1918,7 +1918,7 @@ describe('SheetsBar plugin', () => {
 
     hot.rootWrapperElement.querySelector('.ht-sheets-bar__all').click();
 
-    const rows = document.querySelectorAll('.htSheetsBarMenu td');
+    const rows = document.querySelectorAll('.htSheetsBarMenu .htMenuItems > li');
 
     expect(rows.length).toBe(2);
     expect(rows[0].getAttribute('role')).toBe('menuitemradio');

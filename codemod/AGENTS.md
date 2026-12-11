@@ -927,9 +927,9 @@ Traps of this migration:
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, twenty-two numbered changes under "Changes in
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, twenty-three numbered changes under "Changes in
 specific features" and three under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
-`include` (seventeen `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
+`include` (nineteen `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
 the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
 `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
 outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
@@ -1077,12 +1077,27 @@ Their fixtures are `detect-autocomplete-list-selector` (css), `-js`, `-class-api
 variable, naming neither class), `-negative` (a `HandsontableEditor` subclass, and `getEditor('handsontable')`),
 `-negative-names` (a list editor that names the members only in a comment and in longer names).
 
+The guide section 23 ("Menus are lists, and `hotMenu` is removed") has two rules, both `manual`, with the anchor
+`menus-are-lists-and-hotmenu-is-removed`:
+
+- `20.0.0/menu-list-markup` is a `selector` matcher over stylesheets, js strings, and templates (`requires: "none"` with
+  a `precheck` of the four menu classes). It reports a `table`, `tbody`, `tr`, or `td` element, or `.htCore`,
+  `.ht_master`, `.wtHolder`, `.wtHider`, or `.wtSpreader`, that follows `.htContextMenu`, `.htDropdownMenu` (each also
+  with a `Sub_<name>` suffix), `.htMenu`, or `.htSheetsBarMenu` in the same selector. `.htMenuItems > li`, `.htItemWrapper`,
+  a `td` of the grid, and a selector list whose `td` belongs to another item stay silent (the branch reads no comma,
+  brace, quote, or semicolon between the class and the element). `.htFiltersConditionsMenu` has a rule of its own. A
+  submenu class built with a template literal (`` `.htContextMenuSub_${name} td` ``) is a known gap.
+- `20.0.0/menu-hot-menu` is a `regex` matcher (`code: true`) over js (`requires: "hot-file"`) for a read of `.hotMenu`,
+  `['hotMenu']`, or a destructuring of `hotMenu` from a variable. A longer name (`hotMenuItems`) stays silent.
+
+Their fixtures are `detect-menu-list-markup` (css), `-js`, `-negative`, and `detect-menu-hot-menu`, `-negative`.
+
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the seventeen rules, the line "Changes with no rule, to read in the guide: 10 in
-20.0.0." and `17 rules: 0 rewrite, 17 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the nineteen rules, the line "Changes with no rule, to read in the guide: 10 in
+20.0.0." and `19 rules: 0 rewrite, 19 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error

@@ -77,14 +77,14 @@ export class ShowHiddenMiddleColumnPage {
    * missing singular item, and the other way around.
    */
   showColumnMenuItem(): Locator {
-    return this.contextMenu().locator('td').filter({ hasText: /^Show columns?$/ });
+    return this.contextMenu().locator('.htMenuItems > li').filter({ hasText: /^Show columns?$/ });
   }
 
   /**
    * The Show row / Show rows item.
    */
   showRowMenuItem(): Locator {
-    return this.contextMenu().locator('td').filter({ hasText: /^Show rows?$/ });
+    return this.contextMenu().locator('.htMenuItems > li').filter({ hasText: /^Show rows?$/ });
   }
 
   /**

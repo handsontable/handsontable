@@ -795,7 +795,7 @@ describe('Comments', () => {
     await selectCell(1, 1);
     await contextMenu();
 
-    const addCommentButton = $('.htContextMenu .ht_master .htCore tbody td:contains(Add comment)');
+    const addCommentButton = $('.htContextMenu .htMenuItems > li:contains(Add comment)');
 
     $(addCommentButton)
       .simulate('mouseenter')

@@ -392,6 +392,42 @@
         ]
       },
       "message": "Replace the Filters keys of the column menu with the 'filters' key. Handsontable 20.0 draws the filter controls as one panel, a section below the menu items, and removes the filter_by_condition, filter_operators, filter_by_condition2, filter_by_value, and filter_action_bar items. List 'filters' in dropdownMenu to place the panel, and pick its parts with filters.panel ('byCondition', 'byValue', 'buttons') and filters.conditions (1 or 2), also per column. A hidden() function or a menu hook that looked for one of these items has nothing to act on, and a part of the panel is a div, no longer a td cell, so a selector that starts with td.htFiltersMenu matches nothing. The migration guide has the mapping."
+    },
+    {
+      "id": "20.0.0/menu-list-markup",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["css", "js", "template"],
+      "requires": "none",
+      "precheck": "htContextMenu|htDropdownMenu|htMenu|htSheetsBarMenu",
+      "guide": "menus-are-lists-and-hotmenu-is-removed",
+      "example": {
+        "before": ".handsontable.htContextMenu table tbody tr td.current { font-weight: bold; }",
+        "after": ".handsontable.htContextMenu .htMenuItems > li.current { font-weight: bold; }"
+      },
+      "match": {
+        "selector": "(?:\\.(?:htContextMenu|htDropdownMenu)(?:Sub_[\\w-]*)?|\\.(?:htMenu|htSheetsBarMenu))(?![\\w-])[^,{}'\"`;]*?(?:(?<![\\w.#$-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|wtHider|wtSpreader)(?![\\w-]))"
+      },
+      "message": "Update this selector for the new markup of the menus. Handsontable 20.0 draws the items of the context menu, the column menu, their submenus, and the sheets bar menus as a ul.htMenuItems with one li per item, inside the same container, so a table, tbody, tr, td, .htCore, .ht_master, .wtHolder, .wtHider, or .wtSpreader inside a menu matches nothing. Select an item as .htMenuItems > li: it keeps the classes of the cell (htSeparator, htDisabled, htSubmenu, current), and its content keeps its markup. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/menu-hot-menu",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "menus-are-lists-and-hotmenu-is-removed",
+      "example": {
+        "before": "const [row] = menu.hotMenu.getSelectedLast();\nconst cell = menu.hotMenu.getCell(row, 0);",
+        "after": "const index = menu.getSelectedIndex();\nconst item = menu.getItemElement(index);"
+      },
+      "match": {
+        "regex": "\\.\\s*hotMenu(?![\\w$])|\\[\\s*['\"]hotMenu['\"]\\s*\\]|\\{[^{}]*\\bhotMenu\\b[^{}]*\\}\\s*=\\s*[A-Za-z_$]",
+        "code": true
+      },
+      "message": "Replace this read of hotMenu. Handsontable 20.0 draws a menu as a list, with no Handsontable instance of its own, so hotMenu is undefined. Read the menu through its own methods: getSelectedItem() returns the highlighted item, getSelectedIndex() its index, getItemElement() the li of an item, and getNavigator() moves the highlight. A custom item renderer gets the grid the menu belongs to as its first argument. The migration guide has the details."
     }
   ]
 }

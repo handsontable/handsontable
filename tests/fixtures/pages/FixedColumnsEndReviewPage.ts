@@ -130,7 +130,7 @@ export class FixedColumnsEndReviewPage {
    * @param {string} label The translated label.
    */
   menuItem(label: string): Locator {
-    return this.page.locator('.htContextMenu .ht_master td').filter({ hasText: new RegExp(`^${label}$`) });
+    return this.page.locator('.htContextMenu > .htMenuItems > li').filter({ hasText: new RegExp(`^${label}$`) });
   }
 
   /**

@@ -45,7 +45,7 @@ export class ColWidthsPhysicalPage {
   async pickContextMenuItem(row: number, col: number, label: string): Promise<void> {
     await this.cell(row, col).click({ button: 'right' });
 
-    const item = this.page.locator('.htContextMenu td').filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) });
+    const item = this.page.locator('.htContextMenu > .htMenuItems > li').filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) });
 
     await expect(item).toBeVisible();
     await item.click();

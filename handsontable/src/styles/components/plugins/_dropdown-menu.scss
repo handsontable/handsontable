@@ -115,9 +115,14 @@
     &.htDropdownMenu,
     &.htContextMenu,
     &.htSheetsBarMenu {
-      & > .ht_master {
+      // The list of the items draws the menu box, as the menu grid's master overlay did.
+      & > .htMenuItems {
         @include mixins.menu-box-shadow;
 
+        display: block;
+        box-sizing: content-box;
+        width: max-content;
+        margin: 0;
         border: var(--ht-menu-border-width, 1px) solid
           var(--ht-menu-border-color, #e5e5e9);
         border-radius: var(--ht-menu-border-radius);
@@ -125,6 +130,8 @@
         padding: var(--ht-menu-vertical-padding, 8px)
           var(--ht-menu-horizontal-padding, 0);
         background-color: var(--ht-background-color, #ffffff);
+        list-style: none;
+        outline: 0;
       }
 
       &:not(.htGhostTable) {
@@ -149,9 +156,9 @@
         background-color: var(--ht-background-color, #ffffff);
         white-space: normal;
 
-        // The box of the items takes the focus the grid's root took without sections, so it draws no outline
+        // The list of the items takes the focus the container takes without sections, so it draws no outline
         // either: the highlighted item marks the focus.
-        & > .ht_master {
+        & > .htMenuItems {
           box-shadow: none;
           border: 0;
           border-radius: 0;
@@ -164,7 +171,7 @@
         }
 
         // The sections start under a separator, as the item rows of a menu do.
-        & > .ht_master:not([hidden]) ~ .ht-menu-sections {
+        & > .htMenuItems:not([hidden]) ~ .ht-menu-sections {
           border-top: 1px solid var(--ht-border-color);
         }
 
@@ -204,64 +211,33 @@
         }
       }
 
-      .ht_clone_top,
-      .ht_clone_bottom,
-      .ht_clone_inline_start,
-      .ht_clone_inline_end,
-      .ht_clone_top_inline_start_corner,
-      .ht_clone_top_inline_end_corner,
-      .ht_clone_bottom_inline_start_corner,
-      .ht_clone_bottom_inline_end_corner {
-        display: none;
-      }
-
-      table.htCore {
-        overflow: hidden;
-      }
-
-      .htCustomMenuRenderer .table.htCore {
-        box-shadow: none;
-      }
-
       &.handsontable:focus {
         outline: none;
       }
 
-      .wtBorder {
-        visibility: hidden;
-      }
-
-      // Fix for the first cell size in the menu
-      tbody tr:first-of-type td:first-child, tbody tr:first-of-type th:first-child {
-        height: calc(
-          var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px
-        );
-      }
-
-      table tbody tr td {
+      // An item has the box of the menu grid's cell it replaces: the height of a grid row, the menu item padding,
+      // and the grid's text metrics.
+      .htMenuItems > li {
         position: relative;
+        display: block;
+        box-sizing: border-box;
+        height: calc(var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px);
+        margin: 0;
         padding: var(--ht-menu-item-vertical-padding, 4px)
           var(--ht-menu-item-horizontal-padding, 8px);
         border-width: 0;
+        border-style: solid;
+        font-size: var(--ht-font-size);
+        line-height: var(--ht-line-height);
+        color: var(--ht-foreground-color);
+        text-align: start;
+        outline: 0;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
         background: var(--ht-background-color, #ffffff);
         cursor: pointer;
         transition: var(--ht-table-transition) background ease-in-out;
-
-        &:first-child {
-          border-top-width: 0;
-          border-inline-end-width: 0;
-          border-bottom-width: 0;
-          border-inline-start-width: 0;
-        }
-
-        &.htDimmed {
-          font-style: normal;
-          color: inherit !important;
-          background-color: inherit !important;
-        }
 
         &:not(&.htCustomMenuRenderer, &.htDisabled) {
           &:hover {
@@ -311,6 +287,11 @@
           height: 0;
           padding: 0;
           cursor: default;
+        }
+
+        // The menu's own selector reaches an item only, never a control a custom item renders.
+        &:focus {
+          outline: 0;
         }
 
         &.htDisabled {
@@ -394,7 +375,7 @@
     &.htDropdownMenu,
     &.htContextMenu,
     &.htSheetsBarMenu {
-      table tbody tr td {
+      .htMenuItems > li {
         &.htSubmenu .htItemWrapper .htSubmenuIcon,
         .htItemWrapper span.selected .ht-icon,
         .htItemWrapper span.htMixed .ht-icon {
@@ -410,7 +391,7 @@
   // other script is the name's start. An inline-block span with its own overflow ellipsizes the
   // name at its own end, as the wrapper did while it carried `dir="auto"` itself. `vertical-align: top` keeps
   // the overflow-clipped inline-block from sitting on its bottom edge and growing the row.
-  .handsontable.htSheetsBarMenu table tbody tr td .htItemWrapper .ht-sheets-bar__menu-item-name {
+  .handsontable.htSheetsBarMenu .htMenuItems > li .htItemWrapper .ht-sheets-bar__menu-item-name {
     display: inline-block;
     max-width: 100%;
     overflow: hidden;
@@ -424,7 +405,7 @@
     border: 0;
   }
 
-  .handsontable.htSheetsBarMenu table tbody tr td .htItemWrapper span.selected {
+  .handsontable.htSheetsBarMenu .htMenuItems > li .htItemWrapper span.selected {
     margin: 0;
     padding: 0;
     border: 0;

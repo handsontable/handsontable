@@ -93,7 +93,7 @@ export class GridPage {
   /** Click a context-menu entry by its visible label (e.g. "Copy", "Cut"). */
   async clickContextMenuItem(label: string): Promise<void> {
     await this.page
-      .locator('.htContextMenu .ht_master td')
+      .locator('.htContextMenu > .htMenuItems > li')
       .filter({ hasText: new RegExp(`^${label}$`) })
       .click();
   }

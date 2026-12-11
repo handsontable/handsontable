@@ -89,7 +89,7 @@ test.describe('menu taller than the viewport', { tag: THEMES_TAG }, () => {
 
     await grid.page.touchscreen.tap(x + 20, (top + bottom) / 2);
     // The last item, Cut, is disabled here (nothing is selected), so the tap selects it and the menu stays open.
-    await expect(grid.menu('context').locator('td.current')).toHaveText(lastItem);
+    await expect(grid.menu('context').locator(':scope > .htMenuItems > li.current')).toHaveText(lastItem);
   });
 
   test('a swipe scrolls the menu and runs no item', async() => {
@@ -218,7 +218,7 @@ test.describe('menu that fits the viewport', { tag: THEMES_TAG }, () => {
     const scroll = await grid.scrollState('context');
 
     expect(height, 'the menu does not fit the viewport, so it is capped').toBeLessThan(viewportHeight);
-    // Walkontable's own `overflow: visible` stays on the holder of a menu that fits.
+    // A menu that fits writes no `overflow` on its list of items.
     expect(scroll.overflowY).toBe('visible');
     expect(scroll.scrollHeight).toBe(scroll.clientHeight);
   });

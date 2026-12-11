@@ -59,7 +59,7 @@ describe('ContextMenu', () => {
         await keyDownUp(['control/meta', 'a']);
         await contextMenu(getCell(1, 1));
 
-        const menuItem = $('.htContextMenu tbody tr td').filter(function() {
+        const menuItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Add comment';
         });
 
@@ -78,7 +78,7 @@ describe('ContextMenu', () => {
         await selectAll();
         await contextMenu(getCell(1, 1));
 
-        const menuItem = $('.htContextMenu tbody tr td').filter(function() {
+        const menuItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Add comment';
         });
 
@@ -98,7 +98,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(-1, 1)); // Column header "B"
 
-        const menuItem = $('.htContextMenu tbody tr td').filter(function() {
+        const menuItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Add comment';
         });
 
@@ -118,7 +118,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(1, -1)); // Row header "2"
 
-        const menuItem = $('.htContextMenu tbody tr td').filter(function() {
+        const menuItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Add comment';
         });
 
@@ -136,7 +136,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(-1, 1)); // Column header "B"
 
-        const menuItem = $('.htContextMenu tbody tr td').filter(function() {
+        const menuItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Add comment';
         });
 
@@ -154,7 +154,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(1, -1)); // Row header "2"
 
-        const menuItem = $('.htContextMenu tbody tr td').filter(function() {
+        const menuItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Add comment';
         });
 
@@ -174,7 +174,7 @@ describe('ContextMenu', () => {
         await selectCell(1, -1);
         getPlugin('contextMenu').open($(getCell(1, -1)).offset());
 
-        const menuItem = $('.htContextMenu tbody tr td').filter(function() {
+        const menuItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Add comment';
         });
 
@@ -194,7 +194,7 @@ describe('ContextMenu', () => {
         await selectCell(-1, 1);
         getPlugin('contextMenu').open($(getCell(-1, 1)).offset());
 
-        const menuItem = $('.htContextMenu tbody tr td').filter(function() {
+        const menuItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Add comment';
         });
 
@@ -214,7 +214,7 @@ describe('ContextMenu', () => {
         await selectCell(-1, -1);
         getPlugin('contextMenu').open($(getCell(-1, -1)).offset());
 
-        const menuItem = $('.htContextMenu tbody tr td').filter(function() {
+        const menuItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Add comment';
         });
 

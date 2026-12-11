@@ -61,12 +61,12 @@ describe('NestedRows (RTL)', () => {
 
     await selectCell(0, 0);
     await contextMenu();
-    $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator').eq(0)
+    $('.htContextMenu .htMenuItems').find('> li').not('.htSeparator').eq(0)
       .simulate('mousedown').simulate('mouseup'); // Insert child row.
 
     await selectCell(6, 0);
     await contextMenu();
-    $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator').eq(1)
+    $('.htContextMenu .htMenuItems').find('> li').not('.htSeparator').eq(1)
       .simulate('mousedown').simulate('mouseup'); // Detach from parent.
 
     expect(getDataAtCell(6, 0)).toEqual('Best Metal Performance');
@@ -86,7 +86,7 @@ describe('NestedRows (RTL)', () => {
     await selectCell(0, 0);
     await contextMenu();
 
-    $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator').eq(2)
+    $('.htContextMenu .htMenuItems').find('> li').not('.htSeparator').eq(2)
       .simulate('mousedown').simulate('mouseup'); // Insert row above.
     expect(getDataAtRow(0)).toEqual([null, null, null, null]);
     expect(getDataAtRow(1)).toEqual(['Best Rock Performance', null, null, null]);
@@ -96,7 +96,7 @@ describe('NestedRows (RTL)', () => {
     await selectCell(1, 0);
     await contextMenu();
 
-    $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator').eq(3)
+    $('.htContextMenu .htMenuItems').find('> li').not('.htSeparator').eq(3)
       .simulate('mousedown').simulate('mouseup'); // Insert row below.
 
     expect(getDataAtRow(0)).toEqual([null, null, null, null]);

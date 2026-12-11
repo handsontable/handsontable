@@ -526,7 +526,7 @@ describe('ContextMenu', () => {
 
         await contextMenu();
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Alignment';
         });
 
@@ -548,7 +548,7 @@ describe('ContextMenu', () => {
         await selectCell(-1, 1);
         await contextMenu();
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Alignment';
         });
 
@@ -570,7 +570,7 @@ describe('ContextMenu', () => {
         await selectCell(1, -1);
         await contextMenu();
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Alignment';
         });
 
@@ -592,7 +592,7 @@ describe('ContextMenu', () => {
         await selectCell(-1, -1);
         await contextMenu();
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Alignment';
         });
 
@@ -611,7 +611,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(-1, 1)); // Column header "B"
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Alignment';
         });
 
@@ -630,7 +630,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(1, -1)); // Row header "2"
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Alignment';
         });
 
@@ -647,7 +647,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(-1, 1)); // Column header "B"
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Alignment';
         });
 
@@ -664,7 +664,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(1, -1)); // Row header "2"
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
           return this.textContent === 'Alignment';
         });
 

@@ -8,48 +8,19 @@ $all-sheets-visible-items: 8;
 @mixin output {
   .handsontable {
     // The all-sheets menu lists the whole workbook, which has no upper bound, so past roughly
-    // eight rows it scrolls rather than growing the full height of the viewport. The cap is
+    // eight items it scrolls rather than growing the full height of the viewport. The cap is
     // derived from the item metrics rather than pinned, so it tracks the theme's density; both
-    // sheets bar menus carry it, and the tab menu's six fixed items never reach it.
-    // Walkontable forces `overflow: visible` onto the holder of any grid it finds no trimming
-    // ancestor for, which would spill the capped rows rather than scroll them. Clipping the menu
-    // container makes it that ancestor, so the rendering engine leaves the holder's overflow to
-    // the rule below.
-    &.htSheetsBarMenu {
-      overflow: hidden;
-    }
-
-    // The shared menu styles put the vertical padding on `.ht_master`, which wraps the
-    // scrolling holder — the scrollbar then starts below the padding and reads as shrunken.
-    // Moving the same padding inside the holder keeps the spacing and lets the scrollbar span
-    // the menu's full height.
-    &.htSheetsBarMenu > .ht_master {
-      padding-block: 0;
-    }
-
-    // The base stylesheet marks a scrolling grid with an inset 1px border on its holder. The
-    // menu's rows are opaque and cover it, but the block padding above exposes the line at the
-    // scroll extremes — and the menu's own border already comes from its wrapper, so the inner
-    // one is dropped. `.htMenu` is repeated for specificity: the base rule carries five classes.
-    &.htMenu.htSheetsBarMenu .ht_master .wtHolder,
-    &.htMenu.htSheetsBarMenu .ht_master .htScrollbarFrame {
-      box-shadow: none;
-    }
-
-    &.htSheetsBarMenu .ht_master .wtHolder {
-      padding-block: var(--ht-menu-vertical-padding, 8px);
-      // A row is its line box, its vertical padding, and the 1px bottom border every grid cell
-      // carries — the three together are what one menu item occupies. The holder is
-      // content-box, so its own block padding sits outside this cap and needs no term here.
+    // sheets bar menus carry it, and the tab menu's six fixed items never reach it. The list is
+    // content-box, so its own block padding sits outside this cap and needs no term here.
+    &.htSheetsBarMenu > .htMenuItems {
       max-height: calc(
-        #{$all-sheets-visible-items} * (var(--ht-line-height) + var(--ht-menu-item-vertical-padding) * 2 + 1px)
+        #{$all-sheets-visible-items} * (var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px)
       );
       overflow-y: auto;
 
-      // The vertical scrollbar takes its width out of the holder wherever the platform draws a
-      // classic one, which leaves the item table a few pixels too wide and hands the menu a
-      // horizontal scrollbar it has no use for. The rows are sized to the menu, so there is
-      // never anything worth reaching sideways.
+      // The vertical scrollbar takes its width out of the list wherever the platform draws a
+      // classic one. The items are sized to the menu, so there is never anything worth reaching
+      // sideways.
       overflow-x: hidden;
     }
 
@@ -58,12 +29,12 @@ $all-sheets-visible-items: 8;
     // gray and keeps a pale blue accent, which leaves the check barely legible against the row.
     // Following the token that tints the row keeps the mark in whatever color the theme already
     // uses to say "this one", and is the accent again wherever that is what the theme means.
-    &.htSheetsBarMenu table tbody tr td .htItemWrapper span.selected .ht-icon {
+    &.htSheetsBarMenu .htMenuItems > li .htItemWrapper span.selected .ht-icon {
       color: var(--ht-menu-item-active-color, var(--ht-accent-color));
     }
 
     // The all-sheets rows go through a custom renderer, because a sheet name is user-supplied
-    // and must reach the DOM as text rather than as markup. That renderer marks the cell
+    // and must reach the DOM as text rather than as markup. That renderer marks the item
     // `htCustomMenuRenderer`, which the shared menu styles exclude from the item states — the
     // exclusion exists for renderers that draw their own UI, such as the filters search box.
     // These rows are plain text, so they take the states back.
@@ -73,7 +44,7 @@ $all-sheets-visible-items: 8;
     // header row and the all-sheets rows alike. The trailing padding reserves the footprint of
     // the active-sheet checkmark, which the shared menu styles paint absolutely over the row's
     // end — without it the ellipsized text runs underneath the mark.
-    &.htSheetsBarMenu table tbody tr td .htItemWrapper {
+    &.htSheetsBarMenu .htMenuItems > li .htItemWrapper {
       max-width: 32ch;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -81,7 +52,7 @@ $all-sheets-visible-items: 8;
       padding-inline-end: calc(var(--ht-icon-size) + var(--ht-gap-size));
     }
 
-    &.htSheetsBarMenu table tbody tr td.htCustomMenuRenderer:not(.htDisabled) {
+    &.htSheetsBarMenu .htMenuItems > li.htCustomMenuRenderer:not(.htDisabled) {
       &:hover {
         background: color-mix(
           in srgb,
