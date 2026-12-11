@@ -1,3 +1,4 @@
+import { type Page } from '@playwright/test';
 import { test, expect, THEMES_TAG } from '../fixtures/test';
 import { CommentPopupPage, type Box } from '../fixtures/pages/CommentPopupPage';
 
@@ -6,12 +7,18 @@ import { CommentPopupPage, type Box } from '../fixtures/pages/CommentPopupPage';
  * on Escape; the page still gets the key. It opens at the cell's inline end, top-aligned, kept inside the grid,
  * like the error popup. When the cell is also invalid, the error popup stays at the cell and the comment sits
  * under it, a theme gap apart. On the grid's own scroll a comment the pointer opened closes, and one the
- * selection opened, or one being edited, follows its cell until the cell leaves the view.
+ * selection opened, or one being edited, follows its cell until the cell leaves the view. While a header or a
+ * frozen row or column covers part of the cell, the popups slide under it with the cell: they are cut at the
+ * band's edge, and the cut part does not catch the pointer.
  *
- * Fixture: (0, 0) holds an invalid value and a comment, (2, 1) and (3, 1) a comment only.
+ * Fixture: (0, 0) holds an invalid value and a comment, (2, 1) and (3, 1) a comment only. With `frozen: 'on'`
+ * the first row and the first column are frozen and (1, 2) holds an invalid value and a comment too.
  */
 const ERROR_AND_COMMENT = [0, 0] as const;
 const COMMENT_ONLY = [2, 1] as const;
+const ERROR_AND_COMMENT_PAST_FROZEN = [1, 2] as const;
+const STEP = 4;
+const STEPS = 5;
 const HOVER_DELAY_MS = 250;
 const PIXEL = 1;
 
@@ -69,7 +76,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
       await grid.selectCell(...COMMENT_ONLY);
       await expect(grid.comment()).toBeVisible();
 
-      await grid.cell(5, 3).hover();
+      await grid.cell(3, 0).hover();
       await page.clock.runFor(HOVER_DELAY_MS * 2);
 
       await expect(grid.comment()).toBeVisible();
@@ -157,7 +164,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
 
       await expect(grid.comment()).toBeHidden();
 
-      await grid.cell(5, 3).hover();
+      await grid.cell(3, 0).hover();
       await page.clock.runFor(HOVER_DELAY_MS * 2);
 
       await expect(grid.comment()).toBeHidden();
@@ -375,5 +382,121 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
 
       await expect(grid.comment()).toBeHidden();
     });
+  });
+
+  test.describe('a cell sliding under a header or a frozen band', () => {
+    /**
+     * Reads, for one scroll step, whether both popups show, whether the error popup stays at its cell, and
+     * whether each popup's visible part starts at the band edge it slid under (or at its own edge when it did not
+     * reach the band). `axis` is the axis the grid scrolled on. `offset` is the error popup's distance from its
+     * cell on that axis, read before the scroll.
+     */
+    async function readStep(row: number, col: number, axis: 'block' | 'inline', offset: number) {
+      const state = await grid.clipState(row, col);
+      const rtl = await grid.isRtl();
+      const cutAt = (view: typeof state.error): boolean => {
+        if (view === null) {
+          return false;
+        }
+
+        if (axis === 'block') {
+          return view.visibleTop !== null &&
+            Math.abs(view.visibleTop - Math.max(view.box.top, state.bandTop)) <= PIXEL;
+        }
+
+        const expected = rtl ? Math.min(view.box.right, state.bandStart) : Math.max(view.box.left, state.bandStart);
+
+        return view.visibleStart !== null && Math.abs(view.visibleStart - expected) <= PIXEL;
+      };
+      const distance = state.error === null ? null :
+        (axis === 'block' ? state.error.box.top - state.cell.top : state.error.box.left - state.cell.left);
+
+      return {
+        error: state.error !== null,
+        comment: state.comment !== null,
+        errorAtCell: distance !== null && Math.abs(distance - offset) <= PIXEL,
+        errorCut: cutAt(state.error),
+        commentCut: cutAt(state.comment),
+      };
+    }
+
+    /**
+     * Reads the error popup's distance from its cell on an axis.
+     */
+    async function readOffset(row: number, col: number, axis: 'block' | 'inline'): Promise<number> {
+      const state = await grid.clipState(row, col);
+      const error = state.error;
+
+      if (error === null) {
+        throw new Error('The error popup is not shown.');
+      }
+
+      return axis === 'block' ? error.box.top - state.cell.top : error.box.left - state.cell.left;
+    }
+
+    /**
+     * Turns the wheel in small steps toward the band and back, and asserts after every step that both popups
+     * show, stay at their cell, and are cut at the band's edge.
+     */
+    async function slide(page: Page, row: number, col: number, axis: 'block' | 'inline') {
+      const offset = await readOffset(row, col, axis);
+      const expected = { error: true, comment: true, errorAtCell: true, errorCut: true, commentCut: true };
+      const turn = (px: number) => (axis === 'block' ? grid.wheelGrid(px) : grid.wheelGridInline(px));
+
+      for (const px of [...Array(STEPS).fill(STEP), ...Array(STEPS).fill(-STEP)]) {
+        await turn(px);
+        await page.clock.runFor(HOVER_DELAY_MS * 2);
+        await expect.poll(() => readStep(row, col, axis, offset)).toEqual(expected);
+      }
+    }
+
+    for (const direction of ['ltr', 'rtl'] as const) {
+      for (const pointer of ['on the cell', 'on another cell'] as const) {
+        test(`slides under the column header with the selected cell, pointer ${pointer} (${direction})`, async({ page }) => {
+          await grid.goto({ direction });
+          await grid.selectCell(...ERROR_AND_COMMENT);
+          await expect(grid.errorPopup()).toBeVisible();
+          await expect(grid.comment()).toBeVisible();
+          await (pointer === 'on the cell' ? grid.cell(...ERROR_AND_COMMENT) : grid.cell(3, 0)).hover();
+
+          await slide(page, ...ERROR_AND_COMMENT, 'block');
+
+          await grid.scrollGridPastRow(ERROR_AND_COMMENT[0]);
+
+          await expect(grid.errorPopup()).toBeHidden();
+          await expect(grid.comment()).toBeHidden();
+        });
+      }
+
+      test(`slides under the row header with the selected cell (${direction})`, async({ page }) => {
+        await grid.goto({ direction });
+        await grid.setColumnWidths(150);
+        await grid.selectCell(...ERROR_AND_COMMENT);
+        await expect(grid.errorPopup()).toBeVisible();
+        await grid.cell(3, 0).hover();
+
+        await slide(page, ...ERROR_AND_COMMENT, 'inline');
+      });
+
+      test(`slides under a frozen row with the selected cell (${direction})`, async({ page }) => {
+        await grid.goto({ direction, frozen: 'on' });
+        await grid.selectCell(...ERROR_AND_COMMENT_PAST_FROZEN);
+        await expect(grid.errorPopup()).toBeVisible();
+        await expect(grid.comment()).toBeVisible();
+        await grid.frozenColumnCell(3).hover();
+
+        await slide(page, ...ERROR_AND_COMMENT_PAST_FROZEN, 'block');
+      });
+
+      test(`slides under a frozen column with the selected cell (${direction})`, async({ page }) => {
+        await grid.goto({ direction, frozen: 'on' });
+        await grid.selectCell(...ERROR_AND_COMMENT_PAST_FROZEN);
+        await expect(grid.errorPopup()).toBeVisible();
+        await grid.frozenColumnCell(3).hover();
+        await grid.nudgeGridScrollInline(160);
+
+        await slide(page, ...ERROR_AND_COMMENT_PAST_FROZEN, 'inline');
+      });
+    }
   });
 });

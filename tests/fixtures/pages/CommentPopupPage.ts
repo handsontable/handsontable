@@ -23,6 +23,30 @@ export interface PopupBoxes {
 }
 
 /**
+ * A popup's box, and where its visible part starts: the first row of pixels from its top, and the first
+ * column of pixels from its inline start, where a hit test lands on the popup. Both read `null` when no point
+ * on the scanned line hits it.
+ */
+export interface PopupView {
+  box: Box;
+  visibleTop: number | null;
+  visibleStart: number | null;
+}
+
+/**
+ * A cell, the inner edges of the bands that cover the grid's scrolled part (the block-end edge of the column
+ * header with the frozen rows, and the inline-end edge of the row header with the frozen columns), and how the
+ * error popup and the comment show, read in one evaluation. A popup that is hidden reads `null`.
+ */
+export interface ClipState {
+  cell: Box;
+  bandTop: number;
+  bandStart: number;
+  error: PopupView | null;
+  comment: PopupView | null;
+}
+
+/**
  * The in-page state the fixture keeps.
  */
 interface CommentPopupWindow {
@@ -35,6 +59,8 @@ interface CommentPopupWindow {
     getCellMeta(row: number, col: number): Record<string, unknown>;
     setCellMeta(row: number, col: number, key: string, value: unknown): void;
     render(): void;
+    isRtl(): boolean;
+    updateSettings(settings: Record<string, unknown>): void;
     view: { getFirstRenderedVisibleRow(): number | null };
     getPlugin(name: 'comments'): { showAtCell(row: number, col: number): boolean };
   };
@@ -61,16 +87,19 @@ export class CommentPopupPage {
    * @param options.direction `rtl` builds a right-to-left grid.
    * @param options.messages `off` turns the error popup off.
    * @param options.outsideClickDeselects `off` keeps the selection on a press outside the grid.
+   * @param options.frozen `on` freezes the first row and the first column, widens the columns, and adds the
+   * invalid Note cell (1, 2) with a comment.
    */
   async goto(options: {
     direction?: 'ltr' | 'rtl',
     messages?: 'on' | 'off',
     outsideClickDeselects?: 'on' | 'off',
+    frozen?: 'on' | 'off',
   } = {}): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/comment-popup.html?theme=${this.theme}&bundle=${this.bundle}` +
       `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}` +
-      `&outsideClickDeselects=${options.outsideClickDeselects ?? 'on'}`);
+      `&outsideClickDeselects=${options.outsideClickDeselects ?? 'on'}&frozen=${options.frozen ?? 'off'}`);
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await this.page.waitForFunction(
@@ -86,6 +115,22 @@ export class CommentPopupPage {
    */
   cell(row: number, col: number): Locator {
     return this.page.getByTestId('grid').locator('.ht_master').getByTestId(`cell-${row}-${col}`);
+  }
+
+  /**
+   * A cell of the frozen first column, as the grid draws it on top of the master cell under it.
+   */
+  frozenColumnCell(row: number): Locator {
+    return this.page.getByTestId('grid').locator('.ht_clone_inline_start').getByTestId(`cell-${row}-0`);
+  }
+
+  /**
+   * Gives every column the same width, so the grid scrolls sideways.
+   */
+  async setColumnWidths(width: number): Promise<void> {
+    await this.page.evaluate((w) => {
+      (window as unknown as CommentPopupWindow).hot.updateSettings({ colWidths: w });
+    }, width);
   }
 
   /**
@@ -200,6 +245,71 @@ export class CommentPopupPage {
   }
 
   /**
+   * Reads the cell, the band edges and how the popups show (`ClipState`). The visible part of a popup is found by
+   * hit tests, one pixel apart, along the popup's middle: a part a band cuts away is not hit, so the read also
+   * proves that part does not catch the pointer.
+   */
+  async clipState(row: number, col: number): Promise<ClipState> {
+    return this.page.evaluate(([r, c]) => {
+      const rtl = (window as unknown as CommentPopupWindow).hot.isRtl();
+      const read = (element: Element): Box => {
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+
+        return { left, top, right, bottom };
+      };
+      const hits = (element: Element, x: number, y: number): boolean => document.elementsFromPoint(x, y)
+        .some(target => target === element || element.contains(target));
+      const view = (element: Element | null): { box: Box, visibleTop: number | null, visibleStart: number | null } | null => {
+        if (!element || element.getClientRects().length === 0 || (element as HTMLElement).hidden) {
+          return null;
+        }
+
+        const box = read(element);
+        const middleX = (box.left + box.right) / 2;
+        let visibleTop: number | null = null;
+
+        for (let y = Math.floor(box.top); y <= Math.ceil(box.bottom); y++) {
+          if (hits(element, middleX, y)) {
+            visibleTop = y;
+            break;
+          }
+        }
+
+        const middleY = ((visibleTop ?? box.top) + box.bottom) / 2;
+        let visibleStart: number | null = null;
+
+        if (rtl) {
+          for (let x = Math.ceil(box.right); x >= Math.floor(box.left); x--) {
+            if (hits(element, x, middleY)) {
+              visibleStart = x;
+              break;
+            }
+          }
+        } else {
+          for (let x = Math.floor(box.left); x <= Math.ceil(box.right); x++) {
+            if (hits(element, x, middleY)) {
+              visibleStart = x;
+              break;
+            }
+          }
+        }
+
+        return { box, visibleTop, visibleStart };
+      };
+      const top = document.querySelector('[data-testid="grid"] .ht_clone_top')!.getBoundingClientRect();
+      const start = document.querySelector('[data-testid="grid"] .ht_clone_inline_start')!.getBoundingClientRect();
+
+      return {
+        cell: read(document.querySelector(`[data-testid="grid"] .ht_master [data-testid="cell-${r}-${c}"]`)!),
+        bandTop: top.bottom,
+        bandStart: rtl ? start.left : start.right,
+        error: view(document.querySelector('.htValidationMessage')),
+        comment: view(document.querySelector('.htCommentsContainer .htComments')),
+      };
+    }, [row, col]);
+  }
+
+  /**
    * The theme's gap (`--ht-gap-size`) in pixels, resolved on the grid's root.
    */
   async gapSize(): Promise<number> {
@@ -228,6 +338,54 @@ export class CommentPopupPage {
       element.scrollTop += px;
     }, pixels);
     await expect.poll(() => holder.evaluate(element => element.scrollTop)).toBe(before + pixels);
+  }
+
+  /**
+   * Turns the mouse wheel over the grid by a number of pixels down (a negative number scrolls up), where the
+   * pointer rests, and waits for the holder to scroll by them.
+   */
+  async wheelGrid(pixels: number): Promise<void> {
+    const holder = this.page.locator('[data-testid="grid"] .ht_master .wtHolder');
+    const before = await holder.evaluate(element => element.scrollTop);
+
+    await this.page.mouse.wheel(0, pixels);
+    await expect.poll(() => holder.evaluate(element => element.scrollTop)).toBe(before + pixels);
+  }
+
+  /**
+   * Reads whether the grid is laid out right to left.
+   */
+  async isRtl(): Promise<boolean> {
+    return this.page.evaluate(() => (window as unknown as CommentPopupWindow).hot.isRtl());
+  }
+
+  /**
+   * Turns the mouse wheel over the grid by a number of pixels toward the inline end (a negative number scrolls
+   * back), in either direction of the layout, where the pointer rests, and waits for the holder to scroll by them.
+   */
+  async wheelGridInline(pixels: number): Promise<void> {
+    const holder = this.page.locator('[data-testid="grid"] .ht_master .wtHolder');
+    const sign = await this.isRtl() ? -1 : 1;
+    const before = await holder.evaluate(element => element.scrollLeft);
+
+    await this.page.mouse.wheel(pixels * sign, 0);
+    await expect.poll(() => holder.evaluate(element => element.scrollLeft)).toBe(before + (pixels * sign));
+  }
+
+  /**
+   * Scrolls the grid's holder toward the inline end by a number of pixels (a negative number scrolls back), in
+   * either direction of the layout, and waits for the scroll.
+   */
+  async nudgeGridScrollInline(pixels: number): Promise<void> {
+    const holder = this.page.locator('[data-testid="grid"] .ht_master .wtHolder');
+    const rtl = await this.page.evaluate(() => (window as unknown as CommentPopupWindow).hot.isRtl());
+    const sign = rtl ? -1 : 1;
+    const before = await holder.evaluate(element => element.scrollLeft);
+
+    await holder.evaluate((element, px) => {
+      element.scrollLeft += px;
+    }, pixels * sign);
+    await expect.poll(() => holder.evaluate(element => element.scrollLeft)).toBe(before + (pixels * sign));
   }
 
   /**

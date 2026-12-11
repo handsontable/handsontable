@@ -19,6 +19,15 @@ export interface CellPopupBounds {
  * Where a popup anchored at a cell goes, in viewport coordinates (the popup is `position: fixed`), and the size it is
  * capped to when the limit is smaller than the popup.
  */
+/**
+ * The band edges a cell crosses on the block axis: the edge under the column header and the frozen top rows
+ * (`top`), and the edge over the frozen bottom rows (`bottom`).
+ */
+export interface CellPopupBandCrossing {
+  top: boolean;
+  bottom: boolean;
+}
+
 export interface CellPopupPosition {
   left: number;
   top: number;
@@ -51,12 +60,14 @@ export function resolveCellPopupLimit(
 }
 
 /**
- * Caps the popup's size to the room inside the limit, and moves a box that leaves the limit back into it.
+ * Caps the popup's size to the room inside the limit, and moves a box that leaves the limit back into it. An edge
+ * the cell crosses (`crossing`) does not move the box: it keeps its block position on that side.
  *
  * @param {{ left: number, top: number }} start Where the popup would go.
  * @param {{ width: number, height: number }} size The capped size.
  * @param {{ width: number, height: number }} popup The popup's own size.
  * @param {CellPopupBounds} limit The limit.
+ * @param {CellPopupBandCrossing} [crossing] The band edges the cell crosses.
  * @returns {CellPopupPosition}
  */
 function clampIntoLimit(
@@ -64,6 +75,7 @@ function clampIntoLimit(
   size: { width: number; height: number },
   popup: { width: number; height: number },
   limit: CellPopupBounds,
+  crossing?: CellPopupBandCrossing,
 ): CellPopupPosition {
   let { left, top } = start;
 
@@ -75,11 +87,11 @@ function clampIntoLimit(
     left = limit.left + CELL_POPUP_PADDING;
   }
 
-  if (top + size.height > limit.bottom) {
+  if (!crossing?.bottom && top + size.height > limit.bottom) {
     top = limit.bottom - size.height - CELL_POPUP_PADDING;
   }
 
-  if (top < limit.top + CELL_POPUP_PADDING) {
+  if (!crossing?.top && top < limit.top + CELL_POPUP_PADDING) {
     top = limit.top + CELL_POPUP_PADDING;
   }
 
@@ -126,7 +138,9 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  * viewport as its limit instead, so it is not capped and clamped over the column headers while the page has room
  * for it. A cell wholly above or below the window keeps the popup at its own top, with no block-axis clamp, while
  * the cell is still inside the grid's box (the page scrolled the grid away). A cell the grid's own scroll took out of
- * its box is clamped as usual, so the popup stays in the window.
+ * its box is clamped as usual, so the popup stays in the window. A cell partly under the column header or a frozen
+ * row band (`slidesUnderBand`) is not clamped at that band's side, so the popup slides under the band with the cell
+ * and its owner cuts it at the band's edge. The other side keeps its clamp.
  *
  * @param {object} input What the placement reads.
  * @param {{ left: number, top: number, width: number, height: number }} input.cell The cell's box.
@@ -134,6 +148,7 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  * @param {{ width: number, height: number }} input.viewport The viewport's size.
  * @param {CellPopupBounds} [input.bounds] The grid's box.
  * @param {PlacementDirection} input.direction The grid's direction.
+ * @param {CellPopupBandCrossing} [input.slidesUnderBand] The band edges the cell crosses on the block axis.
  * @returns {CellPopupPosition}
  */
 export function computeCellPopupPosition(input: {
@@ -142,6 +157,7 @@ export function computeCellPopupPosition(input: {
   viewport: { width: number; height: number };
   bounds?: CellPopupBounds;
   direction: PlacementDirection;
+  slidesUnderBand?: CellPopupBandCrossing;
 }): CellPopupPosition {
   const { cell, popup, direction } = input;
   const gridLimit = resolveCellPopupLimit(input.viewport, input.bounds);
@@ -163,7 +179,7 @@ export function computeCellPopupPosition(input: {
     }
   }
 
-  const position = clampIntoLimit({ left, top: cell.top }, size, popup, limit);
+  const position = clampIntoLimit({ left, top: cell.top }, size, popup, limit, input.slidesUnderBand);
 
   if (isOutsideWindowBlockAxis(cell, input.viewport) && overlapsGridBlockAxis(cell, input.bounds)) {
     position.top = cell.top;
@@ -204,7 +220,8 @@ function overlapsGridBlockAxis(cell: { top: number; height: number }, bounds?: C
 /**
  * Works out where a popup goes that stacks on another popup of the same cell (a comment under the cell's error
  * popup): under the base popup, a gap apart, with the same inline-start edge, or above it when there is no room
- * below, then moved back inside the limit. The limit is chosen as for `computeCellPopupPosition()`.
+ * below, then moved back inside the limit. The limit is chosen as for `computeCellPopupPosition()`. While the cell
+ * slides under a band (`slidesUnderBand`), the popup is not clamped at that band's side, as the base popup is not.
  *
  * @param {object} input What the placement reads.
  * @param {CellPopupBounds} input.base The box of the popup this one stacks on.
@@ -213,6 +230,7 @@ function overlapsGridBlockAxis(cell: { top: number; height: number }, bounds?: C
  * @param {CellPopupBounds} [input.bounds] The grid's box.
  * @param {number} input.gap The gap between the two popups.
  * @param {PlacementDirection} input.direction The grid's direction.
+ * @param {CellPopupBandCrossing} [input.slidesUnderBand] The band edges the cell crosses on the block axis.
  * @returns {CellPopupPosition}
  */
 export function computeStackedCellPopupPosition(input: {
@@ -222,6 +240,7 @@ export function computeStackedCellPopupPosition(input: {
   bounds?: CellPopupBounds;
   gap: number;
   direction: PlacementDirection;
+  slidesUnderBand?: CellPopupBandCrossing;
 }): CellPopupPosition {
   const { base, popup, gap, direction } = input;
   const gridLimit = resolveCellPopupLimit(input.viewport, input.bounds);
@@ -234,5 +253,5 @@ export function computeStackedCellPopupPosition(input: {
   const fitsAbove = above >= limit.top + CELL_POPUP_PADDING;
   const top = !fitsBelow && fitsAbove ? above : below;
 
-  return clampIntoLimit({ left, top }, size, popup, limit);
+  return clampIntoLimit({ left, top }, size, popup, limit, input.slidesUnderBand);
 }

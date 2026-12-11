@@ -16,6 +16,11 @@ import {
   type PopupFollower,
 } from '../../utils/ui/popup/follower';
 import { computeCellPopupPosition } from '../../utils/ui/popup/placement/cellPopup';
+import {
+  clipCellPopup,
+  crossesCellPopupBlockBand,
+  measureCellPopupBandEdges,
+} from '../../utils/ui/popup/cellClip';
 import { getRenderedPopupCell, isPopupCellInView } from '../../utils/ui/popup/cellInView';
 import { CELL_POPUP_RANK, isInOtherCellPopup, reportCellPopup } from '../../utils/ui/popup/cellPopupStack';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
@@ -452,12 +457,14 @@ export class ValidationMessages {
     const { width, height } = popup.getBoundingClientRect();
     const cellRect = TD.getBoundingClientRect();
     const gridRect = this.hot.rootElement.getBoundingClientRect();
+    const edges = measureCellPopupBandEdges(this.hot);
     const position = computeCellPopupPosition({
       cell: { left: cellRect.left, top: cellRect.top, width: cellRect.width, height: cellRect.height },
       popup: { width, height },
       viewport: { width: documentElement.clientWidth, height: documentElement.clientHeight },
       bounds: { left: gridRect.left, top: gridRect.top, right: gridRect.right, bottom: gridRect.bottom },
       direction: this.hot.isRtl() ? 'rtl' : 'ltr',
+      slidesUnderBand: crossesCellPopupBlockBand(cellRect, edges),
     });
     const containingBlock = getFixedContainingBlockRect(popup);
 
@@ -465,6 +472,7 @@ export class ValidationMessages {
     popup.style.top = `${position.top - containingBlock.top}px`;
     popup.style.maxHeight = position.maxHeight === undefined ? '' : `${position.maxHeight}px`;
     popup.style.maxWidth = position.maxWidth === undefined ? '' : `${position.maxWidth}px`;
+    clipCellPopup(popup, cellRect, edges);
     reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, { element: popup, cell: this.#activeCell! });
 
     return true;
@@ -597,7 +605,9 @@ export class ValidationMessages {
   }
 
   /**
-   * A source left the shown cell: the popup moves to the cell the other source still holds, or closes.
+   * A source left the shown cell: the popup moves to the cell the other source still holds, or closes. The
+   * selection's cell gets the popup back only while it is in the view: a wheel over a resting pointer sends
+   * `mouseout` between scroll steps, and the popup the scroll closed must not open again at a cell out of view.
    */
   #leave(): void {
     this.#sources.releaseSuppression();
@@ -614,8 +624,14 @@ export class ValidationMessages {
 
     this.#close();
 
-    if (remaining && !this.#sources.isSuppressed(remaining)) {
-      this.#show(remaining, remaining === this.#sources.pointer ? 'hover' : 'selection');
+    if (!remaining || this.#sources.isSuppressed(remaining)) {
+      return;
+    }
+
+    if (remaining === this.#sources.pointer) {
+      this.#show(remaining, 'hover');
+    } else if (isPopupCellInView(this.hot, remaining)) {
+      this.#show(remaining, 'selection');
     }
   }
 

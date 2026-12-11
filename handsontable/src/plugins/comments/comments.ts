@@ -43,6 +43,11 @@ import {
 } from '../../utils/ui/popup/cellPopupStack';
 import { isSamePopupCell, type PopupCell } from '../../utils/ui/popup/cellSources';
 import { isPopupCellInGridView } from '../../utils/ui/popup/cellInView';
+import {
+  clipCellPopup,
+  crossesCellPopupBlockBand,
+  measureCellPopupBandEdges,
+} from '../../utils/ui/popup/cellClip';
 import type { CellPopupOpener } from '../../utils/ui/popup/follower';
 import addEditCommentItem from './contextMenuItem/addEditComment';
 import removeCommentItem from './contextMenuItem/removeComment';
@@ -465,7 +470,7 @@ export class Comments extends BasePlugin {
         this.#showSelectionComment();
       });
       this.#displaySwitch.addLocalHook('show', (row: number, col: number) => {
-        if (isSamePopupCell({ row, col }, this.#suppressedCell)) {
+        if (isSamePopupCell({ row, col }, this.#suppressedCell) || this.#isSelectionCommentShownAt({ row, col })) {
           return;
         }
 
@@ -1107,6 +1112,9 @@ export class Comments extends BasePlugin {
     const direction = this.hot.isRtl() ? 'rtl' : 'ltr';
     const popupCell = { row: visualRow, col: visualColumn };
     const base = getCellPopupStackBase(this.hot, CELL_POPUP_RANK.comment, popupCell);
+    const cellBox = { left, top, right: left + cellWidth, bottom: top + cellHeight };
+    const edges = measureCellPopupBandEdges(this.hot);
+    const slidesUnderBand = crossesCellPopupBlockBand(cellBox, edges);
     // A hidden row is anchored under the row before it, and a column before the rendered ones at the grid's start.
     const anchor = {
       left,
@@ -1121,12 +1129,14 @@ export class Comments extends BasePlugin {
       bounds,
       gap: this.hot.stylesHandler?.getResolvedLength(CELL_POPUP_STACK_GAP) ?? 0,
       direction,
+      slidesUnderBand,
     }) : computeCellPopupPosition({
       cell: anchor,
       popup: { width: editorWidth, height: editorHeight },
       viewport,
       bounds,
       direction,
+      slidesUnderBand,
     });
 
     // The cap to the grid or the window MUST happen before observeSize() below, which records the placed size: the
@@ -1141,6 +1151,7 @@ export class Comments extends BasePlugin {
     editor.setPosition(position.left - originX, position.top + rootWindow.scrollY);
     editor.setReadOnlyState(this.getCommentMeta(visualRow, visualColumn, META_READONLY) ?? false);
     editor.observeSize();
+    clipCellPopup(editor.getEditorElement() as HTMLElement, cellBox, edges);
     reportCellPopup(this.hot, CELL_POPUP_RANK.comment, {
       element: editor.getEditorElement() as HTMLElement,
       cell: popupCell,
@@ -1645,7 +1656,17 @@ export class Comments extends BasePlugin {
    * @returns {boolean}
    */
   #isCellInView(): boolean {
-    const { row, col } = this.#getRangeCoords();
+    return this.#isAnchorInView(this.#getRangeCoords());
+  }
+
+  /**
+   * Checks whether a comment's cell is in the grid's view. A hidden row or column is anchored to the nearest
+   * rendered one before it.
+   *
+   * @param {PopupCell} cell The cell.
+   * @returns {boolean}
+   */
+  #isAnchorInView({ row, col }: PopupCell): boolean {
     const anchorRow = this.hot.rowIndexMapper.getNearestNotHiddenIndex(row, -1);
     const anchorCol = this.hot.columnIndexMapper.getNearestNotHiddenIndex(col, -1);
 
@@ -1691,8 +1712,23 @@ export class Comments extends BasePlugin {
   }
 
   /**
+   * Checks whether the comment the selection opened is shown at a cell. The pointer over that cell leaves the
+   * comment to the selection: a wheel over a resting pointer sends `mouseover` and `mouseout` between scroll steps,
+   * and a hover that took the comment over made it close on the next step.
+   *
+   * @param {PopupCell} cell The cell.
+   * @returns {boolean}
+   */
+  #isSelectionCommentShownAt(cell: PopupCell): boolean {
+    return Boolean(this.#shownBySelection && this.#editor?.isVisible() && this.range.from &&
+      isSamePopupCell(cell, this.#getRangeCoords()));
+  }
+
+  /**
    * Shows the comment of the cell the selection is on, read only, unless Escape hid it there, and hides a comment
-   * the selection opened when the selection left its cell. A comment the user edits is left alone.
+   * the selection opened when the selection left its cell or its cell left the grid's view, so a pointer that
+   * leaves a cell during a scroll does not open the comment again at a cell out of view. A comment the user edits
+   * is left alone.
    */
   #showSelectionComment(): void {
     if (this.#editor?.isFocused()) {
@@ -1701,7 +1737,7 @@ export class Comments extends BasePlugin {
 
     const cell = this.#getSelectionCommentCell();
 
-    if (cell && !isSamePopupCell(cell, this.#suppressedCell)) {
+    if (cell && !isSamePopupCell(cell, this.#suppressedCell) && this.#isAnchorInView(cell)) {
       if (this.showAtCell(cell.row, cell.col)) {
         this.#shownBySelection = true;
       }

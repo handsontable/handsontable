@@ -115,6 +115,50 @@ describe('cellPopup placement', () => {
     });
   });
 
+  describe('a cell sliding under a band', () => {
+    it('keeps the popup at a cell partly under the top band, where the limit would move it down', () => {
+      const cell = { left: 200, top: 40, width: 50, height: 23 };
+
+      expect(computeCellPopupPosition({ cell, popup, viewport, bounds, direction: 'ltr' }))
+        .toEqual({ left: 250, top: 50 + CELL_POPUP_PADDING });
+      expect(computeCellPopupPosition({
+        cell, popup, viewport, bounds, direction: 'ltr', slidesUnderBand: { top: true, bottom: false },
+      })).toEqual({ left: 250, top: 40 });
+    });
+
+    it('keeps the bottom clamp when only the top band is crossed', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 480, width: 50, height: 23 },
+        popup,
+        viewport,
+        bounds,
+        direction: 'ltr',
+        slidesUnderBand: { top: true, bottom: false },
+      })).toEqual({ left: 250, top: 500 - 30 - CELL_POPUP_PADDING });
+    });
+
+    it('keeps the popup at a cell partly under the bottom band', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 480, width: 50, height: 23 },
+        popup,
+        viewport,
+        bounds,
+        direction: 'ltr',
+        slidesUnderBand: { top: false, bottom: true },
+      })).toEqual({ left: 250, top: 480 });
+    });
+
+    it('keeps a stacked popup under its base while the cell slides under the top band', () => {
+      const base = { left: 250, top: 20, right: 400, bottom: 45 };
+
+      expect(computeStackedCellPopupPosition({ base, popup, viewport, bounds, gap: 4, direction: 'ltr' }))
+        .toEqual({ left: 250, top: 50 + CELL_POPUP_PADDING });
+      expect(computeStackedCellPopupPosition({
+        base, popup, viewport, bounds, gap: 4, direction: 'ltr', slidesUnderBand: { top: true, bottom: false },
+      })).toEqual({ left: 250, top: 49 });
+    });
+  });
+
   describe('computeStackedCellPopupPosition', () => {
     const gap = 4;
 

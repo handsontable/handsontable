@@ -413,7 +413,14 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
     comment hides; a selection comment, or one being edited (`#preventEditorHiding` or a focused editor), follows
     its cell while the cell is in the grid's view (`isPopupCellInGridView()`, `../../utils/ui/popup/cellInView.ts`)
     and hides once it leaves. The window is not asked: the page-absolute editor moves with a window scroll.
-    `gridScrollOnly` keeps the rule off the outside sources, which follow below as before.
+    `gridScrollOnly` keeps the rule off the outside sources, which follow below as before. While its cell is
+    partly under the column header, the row header, or a frozen band, the editor stays shown and is cut at the
+    band's edge (`clipCellPopup()` at the end of `#placeEditorAtCell()`, `../../utils/ui/AGENTS.md`).
+  - **A hover never takes over the comment the selection opened.** A wheel over a resting pointer sends
+    `mouseover` and `mouseout` between scroll steps. The `DisplaySwitch` show hook skips the cell whose comment
+    the selection shows (`#isSelectionCommentShownAt()`), or the comment became a hover one and closed on the
+    next step. `#showSelectionComment()`, which the hide hook runs, opens nothing at a cell out of the grid's view,
+    or a `mouseout` after the scroll closed the comment opened it again at a cell nobody sees.
   - `onScroll` and `onResize` are DOM listeners that run only between `show()` (which calls `start()`) and
     `hide()` (`stop()`). Both place the editor again through `#followCell()`.
   - `afterRefreshDimensions` places the editor again too (the grid refreshes its size a frame after a resize and
