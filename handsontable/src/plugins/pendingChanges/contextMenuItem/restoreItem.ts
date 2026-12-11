@@ -85,7 +85,11 @@ export function restoreItem(axis: StructureAxis, source: RestoreItemSource) {
     callback(this: HotInstance) {
       source.restore(axis, getSelectedMarked(this, axis, source.getMarked(axis)));
     },
-    disabled: false,
+    // As `hidden()`: `executeCommand()` asks `disabled` only, and a command is never taken out of the menu's
+    // executor, so the entry of a plugin that is off must answer here too (`utils/menu/AGENTS.md`).
+    disabled(this: HotInstance): boolean {
+      return getSelectedMarked(this, axis, source.getMarked(axis)).length === 0;
+    },
     hidden(this: HotInstance): boolean {
       return getSelectedMarked(this, axis, source.getMarked(axis)).length === 0;
     },

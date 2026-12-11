@@ -181,6 +181,12 @@ const oldValue: unknown = cell.oldValue;
 const newValue: unknown = cell.newValue;
 const insertedRows: number[] = changeSet.insertedRows;
 const removedRows: number[] = changeSet.removedRows;
+// The row ids are there with the `rowId` option only.
+const insertedRowIds: unknown[] | undefined = changeSet.insertedRowIds;
+const removedRowIds: unknown[] | undefined = changeSet.removedRowIds;
+const changedRowId: unknown = changeSet.cells[0]?.rowId;
+// @ts-expect-error the ids are left out with no `rowId` option
+const alwaysRemovedRowIds: unknown[] = changeSet.removedRowIds;
 const insertedColumns: number[] = changeSet.insertedColumns;
 const removedColumns: number[] = changeSet.removedColumns;
 const insertedCells: PendingCellChange[] = changeSet.insertedCells;

@@ -368,6 +368,11 @@ export interface HotInstance {
   _getWaitingChangeSets(): Array<{ changes: CellChange[], source: string | undefined }>;
   _trackRecord(visualRow: number, visualColumn?: number): TrackedRecordHandle | null;
   _runAfterValidatorAnswer(callback: () => void): void;
+  _addHeldChangesListener(listener: (changes: CellChange[], source: string) => void, orderIndex?: number): void;
+  _removeHeldChangesListener(listener: (changes: CellChange[], source: string) => void): void;
+  _notifyHeldChanges(changes: CellChange[], source: string): void;
+  _reportHeldChanges(changes: CellChange[], source: string): void;
+  _isReportingHeldChanges(): boolean;
   _addDroppedChangesListener(
     listener: (changes: CellChange[], source: string | undefined, rejectedChanges: CellChange[]) => void
   ): void;

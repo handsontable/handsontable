@@ -56,6 +56,11 @@ export interface PendingCellChange {
   oldValue: unknown;
   newValue: unknown;
   valid: boolean;
+  /**
+   * The id of the cell's row, with the `rowId` option set: `null` for a row with no id yet. Left out with
+   * no `rowId` option.
+   */
+  rowId?: unknown;
 }
 
 /**
@@ -85,6 +90,15 @@ export interface PendingChangeSet {
   insertedCells: PendingCellChange[];
   insertedRows: number[];
   removedRows: number[];
+  /**
+   * The ids of `insertedRows`, in the same order, with the `rowId` option set: `null` for a row with no id
+   * yet. Left out with no `rowId` option.
+   */
+  insertedRowIds?: unknown[];
+  /**
+   * The ids of `removedRows`, in the same order, with the `rowId` option set. Left out with no `rowId` option.
+   */
+  removedRowIds?: unknown[];
   insertedColumns: number[];
   removedColumns: number[];
   /**

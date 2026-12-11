@@ -196,7 +196,11 @@ export function revertItem(source: RevertItemSource) {
     callback(this: HotInstance) {
       source.revert(getSelectedPending(this, source));
     },
-    disabled: false,
+    // As `hidden()`: `executeCommand()` asks `disabled` only, and a command is never taken out of the menu's
+    // executor, so the entry of a plugin that is off must answer here too (`utils/menu/AGENTS.md`).
+    disabled(this: HotInstance): boolean {
+      return getSelectedPending(this, source).length === 0;
+    },
     hidden(this: HotInstance): boolean {
       return getSelectedPending(this, source).length === 0;
     },

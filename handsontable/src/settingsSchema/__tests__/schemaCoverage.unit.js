@@ -85,7 +85,7 @@ describe('settingsSchema coverage', () => {
       // The docs guide names the same options under "Known limitations"; keep the two in step.
       expect(Object.keys(closed).filter(path => !path.includes('.') && !path.includes('[')).sort()).toEqual([
         'asyncValues', 'autoLink', 'dataProvider', 'dragToScroll', 'dropdownMenu', 'fillHandle', 'filters',
-        'formulaBuilder', 'manualColumnFreeze', 'pagination', 'rowSelection', 'sheetsBar',
+        'formulaBuilder', 'manualColumnFreeze', 'pagination', 'pendingChanges', 'rowSelection', 'sheetsBar',
       ]);
     });
 

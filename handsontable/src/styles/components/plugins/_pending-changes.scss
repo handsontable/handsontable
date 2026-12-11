@@ -124,8 +124,12 @@
     // renderer's own. A checkbox without a label is the renderer's only node and takes its inline-start gap
     // from `.htCheckboxRendererBox:last-child`, which no longer matched once a node followed it: the box
     // moved toward the cell edge while the cell was pending or its row was marked. The rule counts the
-    // renderer's nodes only (`:has()` is not allowed here).
+    // renderer's nodes only (`:has()` is not allowed here). A row with an exact height keeps the cell's
+    // nodes in a `.htCellClip` wrapper, the decoration's included, so the box is matched there too.
     td[data-ht-pending] > .htCheckboxRendererBox:nth-last-child(
+      1 of :not(.htPendingMarker, .htPendingStrike, .htPendingPreviousMessage, .htPendingImpactMessage)
+    ),
+    td[data-ht-pending] > .htCellClip > .htCheckboxRendererBox:nth-last-child(
       1 of :not(.htPendingMarker, .htPendingStrike, .htPendingPreviousMessage, .htPendingImpactMessage)
     ) {
       margin-inline-start: var(--ht-gap-size);

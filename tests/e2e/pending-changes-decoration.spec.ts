@@ -229,4 +229,24 @@ test.describe('pending changes decoration', { tag: THEMES_TAG }, () => {
     await expect(grid.cell(1, 3)).toHaveClass(/\bhtPendingRemoved\b/);
     await expect.poll(() => grid.checkboxInsets([1, 2], 3)).toEqual([plain, plain]);
   });
+
+  test('a checkbox keeps its place in a row with an exact height', async() => {
+    await grid.gotoWith({ rows: 'exact' });
+    await grid.addCheckboxColumn();
+
+    // An exact-height row keeps the cell's nodes in a clipping wrapper, the marker included, so the box is
+    // not a child of the cell there.
+    await expect(grid.cell(0, 3).locator('.htCellClip')).toHaveCount(1);
+
+    const [plain] = await grid.checkboxInsets([0], 3);
+
+    await grid.checkbox(0, 3).click();
+    await expect(grid.cell(0, 3)).toHaveClass(/\bhtPendingCell\b/);
+    await expect.poll(() => grid.checkboxInsets([0, 2], 3)).toEqual([plain, plain]);
+
+    await grid.page.evaluate(() => (window as unknown as { hot: { alter(action: string, index: number): void } })
+      .hot.alter('remove_row', 1));
+    await expect(grid.cell(1, 3)).toHaveClass(/\bhtPendingRemoved\b/);
+    await expect.poll(() => grid.checkboxInsets([1, 2], 3)).toEqual([plain, plain]);
+  });
 });

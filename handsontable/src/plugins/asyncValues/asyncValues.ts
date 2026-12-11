@@ -4,7 +4,7 @@ import { hasOwnProperty, isObjectEqual } from '../../helpers/object';
 import { throwWithCause } from '../../helpers/errors';
 import { error as logError, warnOnce } from '../../helpers/console';
 import { announce } from '../../utils/a11yAnnouncer';
-import { detachValue, recordCellChange } from '../../dataMap/dataJournal';
+import { detachValue, getOverlayCellState, recordCellChange, type CellDelta } from '../../dataMap/dataJournal';
 import { Launch, LaunchQueue } from './launchQueue';
 import { getChangeKey, isArrayLike, isProp, toErrorMessage, type Change } from './utils';
 import { normalizeRanges } from '../../utils/copiedRanges';
@@ -145,6 +145,12 @@ interface PendingWrite {
   landed: boolean;
   landedValue: unknown;
   supersedes: PendingWrite | null;
+  /**
+   * Whether a cell value layer (the PendingChanges plugin's pending changes) held the cell when the write
+   * was planned. A write the layer took is recorded as such, so its undo goes back to the layer and not to
+   * the data source.
+   */
+  heldBefore: boolean;
 }
 
 /**
@@ -573,6 +579,8 @@ export class AsyncValues extends BasePlugin {
     this.addHook('beforeValidate', this.#onBeforeValidate);
     this.addHook('postAfterValidate', this.#onPostAfterValidate);
     this.hot._addDroppedChangesListener(this.#onChangesDropped);
+    // A cell value layer (PendingChanges) holds `afterChange` back: the landings and the edits still count.
+    this.addHeldChangesListener(this.#onAfterChange, -1);
     // Before the application's listeners, so a listener that cancels or writes a cell there already sees
     // every row state on its current physical row.
     this.addHook('afterCreateRow', this.#syncRows, -1);
@@ -2111,6 +2119,7 @@ export class AsyncValues extends BasePlugin {
         landed: false,
         landedValue: undefined,
         supersedes: null,
+        heldBefore: this.hot._getDataSource().isHeldByOverlay(physicalRow, prop),
       };
       const previous = state.writes.get(prop);
 
@@ -2386,7 +2395,8 @@ export class AsyncValues extends BasePlugin {
       return;
     }
 
-    const changes: Array<{ physicalRow: number; prop: AsyncValueProp; oldValue: unknown; newValue: unknown }> = [];
+    const changes: CellDelta[] = [];
+    const dataSource = this.hot._getDataSource();
 
     run.writeStates.forEach((state) => {
       state.writes.forEach((write, prop) => {
@@ -2405,8 +2415,16 @@ export class AsyncValues extends BasePlugin {
         // A cell that no longer holds the landed value is not this call's to undo: a data replacement
         // brought the server's value in, which no change event reports.
         if (Object.is(current, write.landedValue) && !Object.is(current, write.oldValue)) {
+          const heldAfter = dataSource.isHeldByOverlay(state.physicalRow, prop);
+
           changes.push({
-            physicalRow: state.physicalRow, prop, oldValue: write.oldValue, newValue: detachValue(current),
+            physicalRow: state.physicalRow,
+            prop,
+            oldValue: write.oldValue,
+            newValue: detachValue(current),
+            // A cell value layer took the write: the values are what the cell showed, and a replay goes
+            // back to the layer.
+            ...(write.heldBefore || heldAfter ? { overlay: getOverlayCellState(write.heldBefore, heldAfter) } : null),
           });
         }
       });
@@ -3555,6 +3573,12 @@ export class AsyncValues extends BasePlugin {
   readonly #onAfterChange = (changes: CellChange[] | null, source: string): void => {
     // A value waiting for its save has no state to find, but a validator's correction still reaches it.
     if (!changes || (this.#states.size === 0 && this.#saveQueue.size === 0)) {
+      return;
+    }
+
+    // A cell value layer writes the changes it held to the data source (a PendingChanges commit): they were
+    // heard when they were made, so a request started since is not canceled as if its cell was edited again.
+    if (this.hot._isReportingHeldChanges()) {
       return;
     }
 

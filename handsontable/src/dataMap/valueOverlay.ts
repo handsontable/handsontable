@@ -38,7 +38,13 @@ export type KeptInPlacePurpose = 'sort' | 'filter';
  *   as a path (`{ a: {} }`), as it does under a `modifyRowData` hook. An overlay that holds no cell
  *   (`isEmpty()`) leaves `getSourceData()` on its fast path, which clones the rows as they are.
  * - A column declared `{ data: null }` has no property, so its cells never reach the overlay: their
- *   writes go to the source, and the `afterChange` call they are part of is still offered to `holdChanges()`.
+ *   writes go to the source, and the `afterChange` call they are part of is still offered to `holdChanges()`
+ *   (PendingChanges fires `afterChange` for those cells itself).
+ *
+ * A change set the overlay holds back goes to the functions `Core#_addHeldChangesListener()` added instead of
+ * `afterChange`: the plugins that keep state in step with the values the grid shows. An overlay that gives a
+ * value up with no write (a discard) tells them through `Core#_notifyHeldChanges()`, and fires the held
+ * changes' `afterChange` through `Core#_reportHeldChanges()`.
  * - With `dataDotNotation: false`, `setSourceDataAtCell(row, 'a.b', value)` and `setDataAtCell()` of
  *   an `'a.b'` column share the address `'a.b'`, while the source writes of the two differ (the first
  *   walks the dots, the second writes the literal `'a.b'` key), so a commit replays one of them as the other.

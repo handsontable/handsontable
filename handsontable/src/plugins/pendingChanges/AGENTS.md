@@ -432,10 +432,19 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   duplicate's engine sheet holds the duplicated (committed) values until the copy is first shown, and the
   plugin turned off before then writes nothing there. A sheet that declares its own `pendingChanges` value in
   its `settings` turns the plugin off and on during the switch, which ends every session. A workbook the
-  host rebuilds (a new `sheets` value) keeps nothing: the sheets of the old workbook have other ids, their
-  kept sessions are never shown again, and their engine sheets keep the pending values. Formulas turned off
+  host rebuilds (a new `sheets` value) keeps nothing: the sheets of the old workbook have other ids, so
+  `#dropOrphanedSheetSessions()` drops their kept sessions on the settings update (left in the map, they kept
+  `hasChangesOnAnySheet()` answering `true` for good), and their engine sheets keep the pending values. Formulas turned off
   for the shown sheet (`formulas: false` there) leaves the hidden sheets' engine cells unwritten when the plugin
   is turned off.
+- **A row or column change on one sheet does not reach the held formula text of the other sheets.** The
+  Formulas plugin rewrites the text a session holds outside the engine through `_setHeldFormulaTexts()`, and
+  the holder lists the shown sheet's store only. A session kept for a hidden sheet is not listed: after
+  `alter('insert_row_above', 0)` on `Data`, a pending `=Data!A4` on `Summary` stays `=Data!A4`, and the
+  committed `=Data!A5` under a pending value there is not shifted either (the engine holds the pending value in
+  that cell, so the sheets bar's own sync from the engine cannot rewrite it). Closing it needs the holder to
+  list hidden sessions with their sheet name and the engine column of each prop, which only the shown sheet's
+  syncer knows today. In the guide's Known limitations.
 - `destroy()` with pending changes leaves them in an engine the host passed in: call `discard()` first.
   Core drops the overlay, the data and the index mappers before it destroys the plugins, so the detach
   listener cannot write the committed values then.
@@ -991,6 +1000,58 @@ plugin does with them.
 - While something is carried, each undo and redo ends with one more render.
 - A replay a `beforeRemoveRow` or `beforeCreateRow` listener vetoes is reverted in the data source; the
   cells it had already restored in the session are not.
+
+## The plugins that follow `afterChange`: the held changes
+
+The session holds `afterChange` back until the commit (`CellValueOverlay#holdChanges()`). Several plugins use
+that hook as their own bookkeeping signal, and went silent during a session: AsyncValues never saw its value
+land or the user's edit (a late answer overwrote the edit, `meta` was not applied, an `undo: 'record'` call
+recorded nothing), MergeCells kept the merge a paste overwrote, CopyPaste did not correct the selection of a
+validated paste, CheckboxHeader kept a stale header state, the formula bar kept stale text, and core lost a
+validator's correction written before the validator answered.
+
+- **Core tells them instead.** `runAfterChangeUnlessHeld()` calls the functions
+  `Core#_addHeldChangesListener(listener, orderIndex)` added when the overlay holds the call. A plugin joins
+  through `BasePlugin#addHeldChangesListener()`, which removes the function with the plugin's hooks, and passes
+  the same function and order index as its `afterChange` listener. Core's own validator-correction fold joins
+  the list for the time of a validation.
+- **The plugin reports what no write reports.** A discard, `discardCells()` and the undo or redo of a pending
+  edit change what a cell shows with no hook. The plugin calls `Core#_notifyHeldChanges()` with tuples from
+  the value shown before to the value shown after: source `'pendingChanges.discard'` for a discard and a
+  revert, `'pendingChanges.restore'` for an undo or a redo (collected in `#restoredChanges`, sent once per
+  restore from `#onAfterStepRestoreEngine`). A discard with inserted or marked rows or columns sends nothing:
+  the index maps change, and the listeners hear that.
+- **The commit reports the changes a second time**, as `afterChange` with `'pendingChanges.commit'`. It goes
+  through `Core#_reportHeldChanges()`, and a listener that must not hear a change twice asks
+  `Core#_isReportingHeldChanges()`: AsyncValues does, or the commit canceled a request started after its
+  cell's pending value landed, as if the cell was edited again.
+- **A new internal `afterChange` listener is the trap.** A plugin that keeps state in step with the shown
+  values and listens to `afterChange` only is silent during a session. Filters, ColumnSummary and UndoRedo
+  stay on `afterChange` on purpose: they follow the committed values. RowSelection's bound column still
+  reports `afterRowSelectionChange` on the commit.
+- **A cell of a `{ data: null }` column** has no property and never reaches the overlay, so its write is in the
+  data source. `#onOverlayHoldChanges` fires `afterChange` for those tuples at once (`hasNoProp()`), and holds
+  the rest of the set.
+- **AsyncValues.** A resolved value is a pending change. Its undo step (`undo: 'record'`) is recorded with
+  `CellDelta#overlay` when the layer took the write (`PendingWrite#heldBefore`, read again on finalize), or the
+  undo replayed a source write the session declines. `commit()`, `commitAsync()` and `discard()` neither wait
+  for a request nor cancel it: a late value joins the next session, or with `autoStart: false` and no session
+  goes to the data source. A request writes into a row marked for removal too. All of it is in the guide.
+- **A sheet rename.** The sheets bar writes the renamed committed formula text through `setDataAtCell()`
+  under `'SheetsBar.api.rename'` / `'SheetsBar.ui.rename'`. Taken as pending, every formula that named the
+  sheet became a changed cell, and a discard put the old name back as `#REF!`. `isSheetRenameSource()` lets
+  those writes through (a held cell is rebased) and lets their `afterChange` fire, and
+  `#onAfterSheetTabRename` renames the sheet in the pending formula text: the shown store, and the `entries`
+  and `committedEngineCells` of every kept session.
+- Pinned by `heldChanges`, `asyncValues`, `rowIds` and the rename cases of `sheetSessions`.
+
+## The change set and row ids
+
+With the `rowId` option, `getChanges()` adds `rowId` to every entry of `cells` and `insertedCells`, and
+`insertedRowIds` and `removedRowIds`. Without it none of the keys exist, so the shape existing listeners
+compare stays as it was. The id is read from the data source (`getRowIdAtPhysicalRow()`), not through the
+pending layer: an inserted row whose key the user typed has `null` until the commit. Row ids do not keep a
+session alive across another data array: the store is keyed by physical row.
 
 ## The change hook: `afterUpdateChanges`
 

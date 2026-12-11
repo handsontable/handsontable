@@ -229,6 +229,103 @@ describe('PendingChanges with SheetsBar: one session per sheet', () => {
     expect(hot.getDataAtCell(0, 1)).toBe(10);
   });
 
+  it('writes the committed formula text of a rename to the data source, and holds nothing pending for it', () => {
+    const afterChange = jest.fn();
+
+    sheetsBar().setActiveSheet('Summary');
+    hot.addHook('afterChange', afterChange);
+
+    sheetsBar().renameSheet(sheetId('Data'), 'Inputs');
+
+    expect(pending().hasChanges()).toBe(false);
+    expect(summarySheet[0][0]).toBe('=Inputs!A1');
+    expect(summarySheet[1][0]).toBe('=SUM(Inputs!A1:A3)');
+    expect(hot.getDataAtCell(0, 0)).toBe(1);
+    // The rename's changes reached the data source, so they are reported at once.
+    expect(afterChange).toHaveBeenCalledTimes(1);
+    expect(afterChange.mock.calls[0][0].map(([row, column, , value]) => [row, column, value]))
+      .toEqual([[0, 0, '=Inputs!A1'], [1, 0, '=SUM(Inputs!A1:A3)']]);
+    expect(afterChange.mock.calls[0][1]).toBe('SheetsBar.api.rename');
+  });
+
+  it('keeps a pending value over a formula whose sheet is renamed, and discards to the renamed text', () => {
+    sheetsBar().setActiveSheet('Summary');
+    hot.setDataAtCell(0, 0, 50);
+
+    sheetsBar().renameSheet(sheetId('Data'), 'Inputs');
+
+    expect(newValues()).toEqual([[0, 0, 50]]);
+    expect(pending().getChanges().cells[0].oldValue).toBe('=Inputs!A1');
+
+    pending().discard();
+
+    expect(hot.getDataAtCell(0, 0)).toBe(1);
+    expect(summarySheet[0][0]).toBe('=Inputs!A1');
+  });
+
+  it('renames the sheet in the pending formula text of the sheet shown', () => {
+    sheetsBar().setActiveSheet('Summary');
+    hot.setDataAtCell(0, 1, '=Data!A2+1');
+
+    sheetsBar().renameSheet(sheetId('Data'), 'Inputs');
+
+    expect(newValues()).toEqual([[0, 1, '=Inputs!A2+1']]);
+    expect(hot.getDataAtCell(0, 1)).toBe(3);
+
+    pending().commit();
+
+    expect(summarySheet[0][1]).toBe('=Inputs!A2+1');
+    expect(hot.getDataAtCell(0, 1)).toBe(3);
+  });
+
+  it('renames the sheet in the pending formula text of a sheet that is not shown', () => {
+    sheetsBar().setActiveSheet('Summary');
+    hot.setDataAtCell(0, 1, '=Data!A2+1');
+    sheetsBar().setActiveSheet('Plain');
+
+    sheetsBar().renameSheet(sheetId('Data'), 'Inputs');
+    sheetsBar().setActiveSheet('Summary');
+
+    expect(newValues()).toEqual([[0, 1, '=Inputs!A2+1']]);
+    expect(pending().getChanges().cells[0].oldValue).toBe(7);
+
+    pending().commit();
+
+    expect(summarySheet[0][1]).toBe('=Inputs!A2+1');
+    expect(hot.getDataAtCell(0, 1)).toBe(3);
+  });
+
+  it('quotes the new name in pending formula text when a formula cannot read it without quotes', () => {
+    sheetsBar().setActiveSheet('Summary');
+    hot.setDataAtCell(0, 1, '=Data!A2+1');
+
+    sheetsBar().renameSheet(sheetId('Data'), 'My Inputs');
+
+    expect(newValues()).toEqual([[0, 1, '=\'My Inputs\'!A2+1']]);
+  });
+
+  it('drops the sessions of the sheets a new workbook replaces', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    hot.setDataAtCell(0, 0, 5);
+    sheetsBar().setActiveSheet('Plain');
+
+    expect(pending().hasChangesOnAnySheet()).toBe(true);
+
+    hot.updateSettings({ sheetsBar: { sheets: [{ name: 'X', data: [[1]] }, { name: 'Y', data: [[2]] }] } });
+
+    expect(pending().hasChangesOnAnySheet()).toBe(false);
+  });
+
+  it('drops the sessions of the sheets that are not shown when the sheets bar is turned off', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    hot.setDataAtCell(0, 0, 5);
+    sheetsBar().setActiveSheet('Plain');
+
+    hot.updateSettings({ sheetsBar: false });
+
+    expect(pending().hasChangesOnAnySheet()).toBe(false);
+  });
+
   it('gives a duplicate a copy of the session, committed on its own', () => {
     hot.setDataAtCell(0, 0, 5);
 

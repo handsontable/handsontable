@@ -771,6 +771,46 @@ export default function Core(
    */
   const pluginRequirements = new PluginRequirements();
   /**
+   * The functions told about a change set whose `afterChange` call the cell value layer holds back, and
+   * about the values the layer gives up without a write (see `_addHeldChangesListener()`).
+   */
+  const heldChangesListeners: Array<{
+    listener: (changes: CellChange[], source: string) => void,
+    orderIndex: number,
+  }> = [];
+  /**
+   * Whether the `afterChange` call that runs now reports changes the listeners of the held changes have
+   * heard already (see `_reportHeldChanges()`).
+   */
+  let isReportingHeldChanges = false;
+  /**
+   * Adds a function to `heldChangesListeners`, after the ones of the same or a lower order index.
+   *
+   * @param {Function} listener The function to add.
+   * @param {number} orderIndex Its place among the listeners, as the order index of `addHook()`.
+   */
+  const addHeldChangesListener = (listener: (changes: CellChange[], source: string) => void, orderIndex: number) => {
+    if (heldChangesListeners.some(entry => entry.listener === listener)) {
+      return;
+    }
+
+    const next = heldChangesListeners.findIndex(entry => entry.orderIndex > orderIndex);
+
+    heldChangesListeners.splice(next === -1 ? heldChangesListeners.length : next, 0, { listener, orderIndex });
+  };
+  /**
+   * Takes a function out of `heldChangesListeners`.
+   *
+   * @param {Function} listener The function to remove.
+   */
+  const removeHeldChangesListener = (listener: (changes: CellChange[], source: string) => void) => {
+    const index = heldChangesListeners.findIndex(entry => entry.listener === listener);
+
+    if (index !== -1) {
+      heldChangesListeners.splice(index, 1);
+    }
+  };
+  /**
    * The functions told about a change set that waited for its validators while `loadData()` replaced the
    * data, and that is therefore never applied (see `_addDroppedChangesListener()`).
    */
@@ -4074,9 +4114,12 @@ export default function Core(
     };
 
     instance.addHook('afterChange', onAfterChange);
+    // A cell value layer holds the correction's `afterChange` back, and the correction still has to be folded.
+    addHeldChangesListener(onAfterChange, 0);
 
     waitingForValidator.onQueueEmpty = () => {
       instance.removeHook('afterChange', onAfterChange);
+      removeHeldChangesListener(onAfterChange);
 
       let removedChanges: CellChange[] = [];
 
@@ -4520,7 +4563,8 @@ export default function Core(
 
   /**
    * Fires `afterChange` for an applied change set, unless the registered cell value layer holds the
-   * call back (the PendingChanges plugin fires it on commit instead).
+   * call back (the PendingChanges plugin fires it on commit instead). A held set goes to the functions
+   * `_addHeldChangesListener()` added instead.
    *
    * @param {Array} changes The applied changes.
    * @param {string} source The change source.
@@ -4531,7 +4575,22 @@ export default function Core(
 
     if (overlay === null || !overlay.holdChanges(changes, source)) {
       instance.runHooks('afterChange', changes, source);
+
+      return;
     }
+
+    notifyHeldChanges(changes, source);
+  }
+
+  /**
+   * Tells the functions `_addHeldChangesListener()` added about changes no `afterChange` call reports, in
+   * the order they were added.
+   *
+   * @param {Array} changes The changes, in the `afterChange` format.
+   * @param {string} source The change source.
+   */
+  function notifyHeldChanges(changes: CellChange[], source: string) {
+    heldChangesListeners.slice().forEach(({ listener }) => listener(changes, source));
   }
 
   /**
@@ -7616,6 +7675,85 @@ export default function Core(
         }
       },
     };
+  };
+
+  /**
+   * Adds a function that is told about the cell changes `afterChange` does not report while a cell value
+   * layer is registered (`_setValueOverlay()`): a change set the layer holds back (PendingChanges fires its
+   * `afterChange` on commit), told as soon as the set is applied, and the values the layer gives up
+   * without a write (a discard, a reverted cell, an undo of a pending edit), told by the layer through
+   * `_notifyHeldChanges()`. The function receives what `afterChange` would: the changes with visual rows
+   * and the change source. It is for a plugin that keeps state in step with the values the grid shows and
+   * learns about them from `afterChange`: add the same function here. The commit's `afterChange` reports the
+   * held changes again, under the layer's own source; a listener that must not hear a change twice skips
+   * that call (`_isReportingHeldChanges()`). Adding a function that is already there changes nothing.
+   *
+   * @private
+   * @param {Function} listener The function to add.
+   * @param {number} [orderIndex=0] Its place among the listeners, as the order index of `addHook()`: pass
+   * the one the function has as an `afterChange` listener.
+   */
+  this._addHeldChangesListener = function(
+    listener: (changes: CellChange[], source: string) => void, orderIndex: number = 0
+  ) {
+    addHeldChangesListener(listener, orderIndex);
+  };
+
+  /**
+   * Removes a function `_addHeldChangesListener()` added. Removing one that is not there changes nothing.
+   *
+   * @private
+   * @param {Function} listener The function to remove.
+   */
+  this._removeHeldChangesListener = function(listener: (changes: CellChange[], source: string) => void) {
+    removeHeldChangesListener(listener);
+  };
+
+  /**
+   * Tells the functions `_addHeldChangesListener()` added about cells whose shown value changed with no
+   * write: the cell value layer calls it when it gives values up.
+   *
+   * @private
+   * @param {Array} changes The changes, in the `afterChange` format.
+   * @param {string} source The change source.
+   */
+  this._notifyHeldChanges = function(changes: CellChange[], source: string) {
+    if (changes.length > 0) {
+      notifyHeldChanges(changes, source);
+    }
+  };
+
+  /**
+   * Fires `afterChange` for changes that were held back: the cell value layer calls it when it writes them
+   * to the data source. The functions `_addHeldChangesListener()` added heard these changes when they were
+   * made, and `_isReportingHeldChanges()` answers `true` while the call runs.
+   *
+   * @private
+   * @param {Array} changes The changes, in the `afterChange` format.
+   * @param {string} source The change source.
+   * @fires Hooks#afterChange
+   */
+  this._reportHeldChanges = function(changes: CellChange[], source: string) {
+    const wasReporting = isReportingHeldChanges;
+
+    isReportingHeldChanges = true;
+
+    try {
+      instance.runHooks('afterChange', changes, source);
+    } finally {
+      isReportingHeldChanges = wasReporting;
+    }
+  };
+
+  /**
+   * Tells whether the `afterChange` call that runs now reports changes that were held back, which the
+   * functions `_addHeldChangesListener()` added have heard already.
+   *
+   * @private
+   * @returns {boolean}
+   */
+  this._isReportingHeldChanges = function(): boolean {
+    return isReportingHeldChanges;
   };
 
   /**

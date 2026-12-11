@@ -6,6 +6,7 @@ import { isPlainObject } from '../../helpers/object';
 import { formatCellValue, type RendererWithValueFormatter } from '../../renderers/renderCell';
 import { announce } from '../../utils/a11yAnnouncer';
 import { registerMenuEntries } from '../../utils/menu/menuEntries';
+import { canReadSheetNameUnquoted, formatSheetName, rewriteSheetReferences } from '../../utils/formulaReferences';
 import {
   PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY,
   PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE,
@@ -64,6 +65,7 @@ import type { CellChange, CellProperties } from '../../settings';
 import type {
   PendingAffectedCell,
   PendingCellAddress,
+  PendingCellChange,
   PendingChangeSet,
   PendingChangesSummary,
 } from './types';
@@ -131,9 +133,16 @@ const PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
 const REPLAY_SOURCES: ReadonlySet<string> = new Set(['UndoRedo.undo', 'UndoRedo.redo']);
 
 /**
- * The change source of the rows and columns `discard()` removes.
+ * The change source of the rows and columns `discard()` removes, and of the values a discard or a reverted
+ * cell gives up, as the listeners of the held changes hear them (`Core#_addHeldChangesListener()`).
  */
 const DISCARD_SOURCE = 'pendingChanges.discard';
+
+/**
+ * The change source of the pending values an undo or a redo puts back, as the listeners of the held changes
+ * hear them.
+ */
+const RESTORE_SOURCE = 'pendingChanges.restore';
 
 /**
  * The sources whose inserts and removals change the structure at once instead of joining the session: the
@@ -143,6 +152,29 @@ const DISCARD_SOURCE = 'pendingChanges.discard';
 const STRUCTURE_PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
   COMMIT_SOURCE, DISCARD_SOURCE, 'UndoRedo.undo', 'UndoRedo.redo', BYPASS_SOURCE,
 ]);
+
+/**
+ * Tells whether a change source is the SheetsBar plugin's write of formula text after a sheet rename
+ * (`'SheetsBar.api.rename'`, `'SheetsBar.ui.rename'`). The text it writes is the committed text with the new
+ * sheet name, which belongs in the data source: the engine no longer knows the old name.
+ *
+ * @param {string} [source] The change source.
+ * @returns {boolean}
+ */
+function isSheetRenameSource(source: string | undefined): boolean {
+  return source !== undefined && source.startsWith('SheetsBar.') && source.endsWith('.rename');
+}
+
+/**
+ * Tells whether a change names a cell with no property: a cell of a `{ data: null }` column, which the data
+ * layer writes to the data source without offering it to the value layer.
+ *
+ * @param {Array} change The change, `[visualRow, prop, oldValue, newValue]`.
+ * @returns {boolean}
+ */
+function hasNoProp(change: readonly unknown[]): boolean {
+  return change[1] === null || change[1] === undefined;
+}
 
 /**
  * The source the Formulas plugin writes formula text back with, after the engine rewrote references.
@@ -254,7 +286,7 @@ interface FilteringView {
  * @param {*} value The raw value.
  * @returns {boolean}
  */
-const isFormulaText = (value: unknown): boolean => typeof value === 'string' && value.startsWith('=');
+const isFormulaText = (value: unknown): value is string => typeof value === 'string' && value.startsWith('=');
 
 /**
  * A cell as the formula engine is told about it: `[physicalRow, prop, valueBefore, valueNow]`, raw values. The
@@ -286,6 +318,7 @@ interface FormulaEngineView {
   ): Array<{ physicalRow: number; physicalColumn: number; value: unknown } | null>;
   addEngineDetachListener(listener: () => void): () => void;
   sheetId: number | null;
+  engine: { validateFormula?(formula: string): boolean } | null;
 }
 
 /**
@@ -326,6 +359,7 @@ interface SheetSwitch {
  * The part of the SheetsBar plugin this plugin reads. Structural, so this file imports nothing from it.
  */
 interface SheetsView {
+  enabled: boolean;
   getSheets(): Array<{ id: number, isActive: boolean }>;
 }
 
@@ -698,6 +732,11 @@ export class PendingChanges extends BasePlugin {
    * `setSourceDataAtCell()` makes runs no validator, so `afterSetSourceDataAtCell` validates these again.
    */
   #unvalidatedWrites: Array<{ physicalRow: number, prop: CellProp }> = [];
+  /**
+   * The pending values an undo or a redo put back since the last one finished (`#onOverlayRestore()`), as
+   * the tuples the listeners of the held changes get once the restore is through.
+   */
+  #restoredChanges: CellChange[] = [];
 
   /**
    * The cells the formula engine may hold another value for than the grid shows: the data source was written
@@ -936,6 +975,7 @@ export class PendingChanges extends BasePlugin {
     this.addHook('afterSheetTabStateCapture', this.#onAfterSheetTabStateCapture, Number.MAX_SAFE_INTEGER);
     this.addHook('afterSheetTabChange', this.#onAfterSheetTabChange, Number.MIN_SAFE_INTEGER);
     this.addHook('afterSheetTabRemove', this.#onAfterSheetTabRemove);
+    this.addHook('afterSheetTabRename', this.#onAfterSheetTabRename);
     this.addHook('afterSheetTabAdd', this.#onAfterSheetTabAdd);
     this.addHook('afterSetSourceDataAtCell', this.#onAfterSetSourceDataAtCell);
     // A bypass write reaches the formula engine through the Formulas plugin's own listeners, which run before
@@ -1297,6 +1337,9 @@ export class PendingChanges extends BasePlugin {
 
     // Read before the discard ends the session.
     const hadStructure = this.#hasStructure();
+    // The visual rows of the cells, read before the store lets them go. With inserted or marked rows and
+    // columns the index maps change, and their listeners hear of that instead.
+    const givenUp = hadStructure ? [] : this.#toGivenUpTuples(changeSet.cells);
 
     this.#structureRemovals = [];
     // One render for the removed rows and columns, the unmarked ones and the values.
@@ -1319,6 +1362,8 @@ export class PendingChanges extends BasePlugin {
 
       // After the close: the store is empty, so the validator reads the committed value.
       this.#revalidateDiscarded(changeSet);
+      // No hook reports a discarded value: the plugins that follow the shown values hear of it here.
+      this.hot._notifyHeldChanges(givenUp, DISCARD_SOURCE);
     } finally {
       this.hot.resumeRender();
       this.#structureRemovals = [];
@@ -1358,21 +1403,40 @@ export class PendingChanges extends BasePlugin {
    * itself is never affected, and neither is a cell of an inserted or marked row or column, or a cell with no
    * visual row or column (a filter hides it). `hasChanges()` does not count them.
    *
+   * With the [`rowId`](@/api/options.md#rowid) option set, the change set also names the rows by their ids,
+   * which stay with their records, so you can send them to a server: every entry of `cells` and
+   * `insertedCells` has a `rowId`, and `removedRowIds` and `insertedRowIds` list the ids of `removedRows`
+   * and `insertedRows`, in the same order. The id is read from the saved data, so an inserted row has `null`
+   * until the commit.
+   *
    * @since 19.1.0
    * @returns {object} The pending change set: `cells`, `insertedCells`, `insertedRows`, `removedRows`,
-   * `insertedColumns`, `removedColumns`, `affected`.
+   * `insertedColumns`, `removedColumns`, `affected`, and with the `rowId` option `removedRowIds` and
+   * `insertedRowIds`.
    */
   getChanges(): PendingChangeSet {
     const structure = this.#readStructure();
+    const rowIdSetting = this.hot.getSettings().rowId;
+    const namesRowIds = rowIdSetting !== undefined && rowIdSetting !== null && rowIdSetting !== false;
+    const toCellChange = (entry: PendingCellEntry): PendingCellChange => ({
+      ...entry,
+      valid: this.#isEntryValid(entry),
+      ...(namesRowIds ? { rowId: this.hot.getRowIdAtPhysicalRow(entry.physicalRow) } : null),
+    });
+    const toRowIds = (physicalRows: number[]) => physicalRows.map(row => this.hot.getRowIdAtPhysicalRow(row));
 
     return {
-      cells: this.#entriesOfKind('changed').map(entry => ({ ...entry, valid: this.#isEntryValid(entry) })),
-      insertedCells: this.#entriesOfKind('inserted').map(entry => ({ ...entry, valid: this.#isEntryValid(entry) })),
+      cells: this.#entriesOfKind('changed').map(toCellChange),
+      insertedCells: this.#entriesOfKind('inserted').map(toCellChange),
       insertedRows: structure.insertedRows.slice(),
       removedRows: structure.removedRows.slice(),
       insertedColumns: structure.insertedColumns.slice(),
       removedColumns: structure.removedColumns.slice(),
       affected: this.#collectAffected(),
+      ...(namesRowIds ? {
+        insertedRowIds: toRowIds(structure.insertedRows),
+        removedRowIds: toRowIds(structure.removedRows),
+      } : null),
     };
   }
 
@@ -1644,7 +1708,8 @@ export class PendingChanges extends BasePlugin {
     this.#announceSaved(committedCount);
 
     if (changes.length > 0) {
-      this.hot.runHooks('afterChange', changes, COMMIT_SOURCE);
+      // The listeners of the held changes heard these when they were made.
+      this.hot._reportHeldChanges(changes, COMMIT_SOURCE);
     }
 
     // Fired also when nothing was committed: `beforeCommitChanges` fired, and a listener that started
@@ -2152,6 +2217,28 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
+   * Builds the tuples the listeners of the held changes get for cells whose pending value is given up: the
+   * cell goes from its pending value back to the committed one. A cell with no visual row is left out, as
+   * `afterChange` leaves it out.
+   *
+   * @param {object[]} cells The cells, with `oldValue` as the committed value and `newValue` as the pending one.
+   * @returns {Array}
+   */
+  #toGivenUpTuples(
+    cells: Array<Pick<PendingCellChange, 'physicalRow' | 'prop' | 'oldValue' | 'newValue'>>
+  ): CellChange[] {
+    return cells.reduce<CellChange[]>((changes, { physicalRow, prop, oldValue, newValue }) => {
+      const visualRow = this.hot.toVisualRow(physicalRow);
+
+      if (visualRow !== null) {
+        changes.push([visualRow, prop, newValue, oldValue]);
+      }
+
+      return changes;
+    }, []);
+  }
+
+  /**
    * Checks whether a change set writes a cell the store holds. The changes carry visual rows and the props
    * `setDataAtCell()` resolved; the store keys a numeric string of an array row as its index
    * (`toOverlayProp()`).
@@ -2560,11 +2647,14 @@ export class PendingChanges extends BasePlugin {
       const scope = this.hot._getOperationScope();
       const engineChanges: EngineCellChange[] = [];
       const invalid: PendingCellAddress[] = [];
+      const givenUp: Array<Pick<PendingCellChange, 'physicalRow' | 'prop' | 'oldValue' | 'newValue'>> = [];
       const hasEngine = this.#getFormulaEngine() !== null;
 
       targets.forEach(({ physicalRow, prop }) => {
         const pending = this.#store.get(physicalRow, prop);
         const committed = this.#store.getCommitted(physicalRow, prop);
+
+        givenUp.push({ physicalRow, prop, oldValue: committed, newValue: pending });
 
         if (!this.#isEntryValid({ physicalRow, prop, oldValue: committed, newValue: pending })) {
           invalid.push({ physicalRow, prop });
@@ -2602,6 +2692,7 @@ export class PendingChanges extends BasePlugin {
 
       this.hot.render();
       this.#revalidateReverted(invalid);
+      this.hot._notifyHeldChanges(this.#toGivenUpTuples(givenUp), DISCARD_SOURCE);
       this.#announce(targets.length === 1
         ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_REVERTED_ONE)
         : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_REVERTED_MANY, { count: targets.length }));
@@ -4218,6 +4309,62 @@ export class PendingChanges extends BasePlugin {
     if ('columns' in settings || 'data' in settings || 'dataSchema' in settings) {
       this.#dependsOnIndex = null;
     }
+
+    if ('sheetsBar' in settings) {
+      this.#dropOrphanedSheetSessions();
+    }
+  };
+
+  /**
+   * Drops the sessions kept for sheets the sheets bar no longer has. A settings update that declares other
+   * sheets, or turns the bar off, rebuilds the workbook with no hook per sheet, and sheet ids are never
+   * reused, so such a session could never come back: it would only keep `hasChangesOnAnySheet()` answering
+   * `true`.
+   */
+  #dropOrphanedSheetSessions() {
+    const sheets: SheetsView | undefined = this.hot.getPlugin('sheetsBar');
+    const liveIds = new Set(sheets?.enabled === true ? sheets.getSheets().map(sheet => sheet.id) : []);
+
+    [...this.#sheetSessions.keys()]
+      .filter(sheetId => !liveIds.has(sheetId))
+      .forEach(sheetId => this.#onAfterSheetTabRemove(sheetId));
+  }
+
+  /**
+   * A sheet got another name. The engine and the committed formula text follow on their own (the engine
+   * renames its references, the sheets bar rewrites the data); the pending formula text is known here only,
+   * on the sheet shown and in the sessions kept for the others. Left with the old name, a commit would write
+   * references to a sheet that no longer exists.
+   *
+   * @param {number} sheetId The renamed sheet.
+   * @param {string} oldName Its name before.
+   * @param {string} newName Its name now.
+   */
+  #onAfterSheetTabRename = (sheetId: unknown, oldName: unknown, newName: unknown) => {
+    if (typeof oldName !== 'string' || typeof newName !== 'string') {
+      return;
+    }
+
+    const nameText = formatSheetName(newName, !canReadSheetNameUnquoted(this.#getFormulasPlugin()?.engine, newName));
+    const oldNameKey = oldName.toLowerCase();
+    const rename = (value: unknown): unknown => (isFormulaText(value)
+      ? rewriteSheetReferences(value, reference => (reference.name.toLowerCase() === oldNameKey ? nameText : null))
+      : value);
+
+    this.#store.entries().forEach(({ physicalRow, prop, oldValue, newValue }) => {
+      const renamed = rename(newValue);
+
+      if (renamed !== newValue) {
+        this.#store.set(physicalRow, prop, oldValue, renamed);
+      }
+    });
+
+    this.#sheetSessions.forEach((session) => {
+      session.entries = session.entries
+        .map(entry => ({ ...entry, oldValue: rename(entry.oldValue), newValue: rename(entry.newValue) }));
+      session.committedEngineCells = session.committedEngineCells
+        .map(cell => ({ ...cell, value: rename(cell.value) }));
+    });
   };
 
   /**
@@ -4261,7 +4408,12 @@ export class PendingChanges extends BasePlugin {
    * handed to its engine: the engine gets what the grid shows for those cells.
    */
   #onAfterStepRestoreEngine = () => {
+    const restored = this.#restoredChanges;
+
+    this.#restoredChanges = [];
     this.#syncFormulaEngine();
+    // No hook reports a restored pending value: the plugins that follow the shown values hear of it here.
+    this.hot._notifyHeldChanges(restored, RESTORE_SOURCE);
     // Last on `afterUndo` / `afterRedo`: a restore runs unrecorded, so no operation settles after it.
     this.#reportChanges();
   };
@@ -5132,6 +5284,16 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
+    // A renamed sheet: the committed formula text gets the new name in the data source. A cell that holds a
+    // pending value keeps it over the new committed text (`#onAfterSheetTabRename` renames its references).
+    if (isSheetRenameSource(source)) {
+      if (this.#store.has(physicalRow, prop)) {
+        this.#rebaseCell(physicalRow, prop, value);
+      }
+
+      return false;
+    }
+
     const isReplay = source !== undefined && REPLAY_SOURCES.has(source);
 
     if (isReplay || (source !== undefined && PASS_THROUGH_SOURCES.has(source))) {
@@ -5186,11 +5348,23 @@ export class PendingChanges extends BasePlugin {
 
     // A redo writes the pending value into the formula engine afterwards, with no `beforeChange`.
     this.#captureFormulaBaselines(physicalRow, prop);
+
+    const wasHeld = this.#store.has(physicalRow, prop);
+    const pendingBefore = wasHeld ? this.#store.get(physicalRow, prop) : undefined;
+
     // First, so the read below reaches the data source: the store no longer holds the cell.
     this.#store.delete(physicalRow, prop);
 
+    const committed = this.hot._getDataSource().getRawAtCellByProp(physicalRow, prop);
+
     if (held) {
-      this.#store.set(physicalRow, prop, this.hot._getDataSource().getRawAtCellByProp(physicalRow, prop), value);
+      this.#store.set(physicalRow, prop, committed, value);
+    }
+
+    const visualRow = this.hot.toVisualRow(physicalRow);
+
+    if (visualRow !== null) {
+      this.#restoredChanges.push([visualRow, prop, wasHeld ? pendingBefore : committed, held ? value : committed]);
     }
 
     // No hook fires for a restored pending value, so the Formulas plugin does not hear of it.
@@ -5218,12 +5392,24 @@ export class PendingChanges extends BasePlugin {
     // Core offers the call at the end of a change set it validated: its writes have their answers.
     this.#unvalidatedWrites = [];
 
-    if (!this.#isActive || PASS_THROUGH_SOURCES.has(source)) {
+    if (!this.#isActive || PASS_THROUGH_SOURCES.has(source) || isSheetRenameSource(source)) {
+      return false;
+    }
+
+    // A cell of a `{ data: null }` column has no property, so its write never reached the layer: it is in
+    // the data source, and its `afterChange` is due now.
+    const written = changes.filter(change => hasNoProp(change));
+
+    if (written.length === changes.length && changes.length > 0) {
       return false;
     }
 
     if (this.#store.size > 0 && changes.length > 0) {
       this.#notifyStarted();
+    }
+
+    if (written.length > 0) {
+      this.hot.runHooks('afterChange', written, source);
     }
 
     return true;

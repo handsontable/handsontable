@@ -401,6 +401,17 @@ meta and the required plugin then never turns off. Outside a settings pass it ca
 `enablePlugin()`/`disablePlugin()` itself. Loading → Dialog is the only consumer (`../loading/AGENTS.md`); every
 other dependent plugin warns and stays inert when the plugin it needs is off.
 
+## A plugin that follows `afterChange`: `addHeldChangesListener()`
+
+While a cell value layer holds `afterChange` back (PendingChanges does, from the first pending change to the
+commit), a plugin that learns about the shown values from `afterChange` hears nothing. Pass the same listener
+to `addHeldChangesListener(listener, orderIndex)`: core calls it with the held change set as soon as the set
+is applied, and the layer calls it for the values it gives up with no write (a discard, an undo of a pending
+edit). It is removed with the plugin's hooks. The commit fires `afterChange` for the held changes again; a
+listener that must not act twice returns early while `this.hot._isReportingHeldChanges()` answers `true`. A
+plugin that follows the committed values (Filters, ColumnSummary) stays on `afterChange` alone. Details and the
+list of plugins that joined: `../pendingChanges/AGENTS.md`, "The plugins that follow `afterChange`".
+
 ## Hard conflicts
 
 `registerConflict(blockedKey, incompatibleSettingKeys)` declares "this plugin must never enable while that

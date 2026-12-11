@@ -236,6 +236,8 @@ export class CheckboxHeader extends BasePlugin {
     // fire nothing else (an undo, a data replace); re-reading a row twice is harmless.
     this.addHook('beforeChangeRender', this.#onDataChange);
     this.addHook('afterChange', this.#onDataChange);
+    // A cell value layer (PendingChanges) holds `afterChange` back and gives values up with no write.
+    this.addHeldChangesListener(this.#onDataChange);
     this.addHook('afterSetCellMeta', this.#onCellMetaChange);
     this.addHook('afterRemoveCellMeta', this.#onCellMetaChange);
     // An undo or redo puts cell meta back without `afterSetCellMeta`, and renders before it ends, so
