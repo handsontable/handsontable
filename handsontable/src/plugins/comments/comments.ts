@@ -357,11 +357,18 @@ export class Comments extends BasePlugin {
    */
   #selectionCell: PopupCell | null = null;
   /**
-   * The cell whose comment Escape hid, until the selection leaves it.
+   * The cell whose comment Escape hid while the selection was on it, until the selection leaves it. Neither the
+   * selection nor the pointer opens that comment again before then.
    *
    * @type {PopupCell|null}
    */
   #suppressedCell: PopupCell | null = null;
+  /**
+   * The cell editor the plugin listens to, so the comment of the selected cell opens again once an edit ends.
+   *
+   * @type {object|null}
+   */
+  #listenedEditor: { _removeFinishListener(listener: () => void): void } | null = null;
   /**
    * Stops listening to the popups of the grid's cells, the error popup the comment stacks under.
    *
@@ -458,6 +465,10 @@ export class Comments extends BasePlugin {
         this.#showSelectionComment();
       });
       this.#displaySwitch.addLocalHook('show', (row: number, col: number) => {
+        if (isSamePopupCell({ row, col }, this.#suppressedCell)) {
+          return;
+        }
+
         // Set after the show, which clears the flag, and only when the show succeeded: a failed one
         // (the cell left the grid inside the display delay) returns before it clears anything, and
         // the comment on screen may be one the API opened.
@@ -504,7 +515,7 @@ export class Comments extends BasePlugin {
     this.addHook('beforeRedo', this.#onBeforeUndoRedo);
     this.addHook('afterUndo', this.#onAfterUndoRedo);
     this.addHook('afterRedo', this.#onAfterUndoRedo);
-    this.addHook('afterBeginEditing', () => this.hide());
+    this.addHook('afterBeginEditing', this.#onAfterBeginEditing);
     this.addHook('afterSelectionEnd', this.#onSelectionChange);
     this.addHook('afterDeselect', this.#onSelectionChange);
     this.#stopStackListener = onCellPopupStackChange(this.hot, this.#onCellPopupStackChange);
@@ -539,6 +550,8 @@ export class Comments extends BasePlugin {
     this.#stopStackListener = null;
     this.#selectionCell = null;
     this.#suppressedCell = null;
+    this.#listenedEditor?._removeFinishListener(this.#onEditorFinish);
+    this.#listenedEditor = null;
 
     // The hold flag outlives a disable, because it is an instance field and `enablePlugin()` never
     // touches it. A disable that lands between the editor's own "mousedown" and the document's
@@ -695,7 +708,7 @@ export class Comments extends BasePlugin {
     this.eventManager.addEventListener(rootDocument, 'mouseover', onMouseOver);
     this.eventManager.addEventListener(rootDocument, 'mousedown', onMouseDown);
     this.eventManager.addEventListener(rootDocument, 'mouseup', onMouseUp);
-    this.eventManager.addEventListener(rootDocument, 'keydown', this.#onDocumentKeyDown);
+    this.eventManager.addEventListener(rootDocument, 'keydown', this.#onDocumentKeyDown, { capture: true });
 
     if (this.#gridShadowRoot) {
       this.eventManager.addEventListener(this.#gridShadowRoot, 'mouseover', onMouseOver);
@@ -1282,7 +1295,8 @@ export class Comments extends BasePlugin {
   }
 
   /**
-   * `mousedown` event callback.
+   * `mousedown` event callback. A press outside every cell hides the comment, except one the selection opened:
+   * that one closes with the selection, so it stays while `outsideClickDeselects: false` keeps the selection.
    *
    * @param {Event} event The `mousedown` event.
    */
@@ -1297,6 +1311,8 @@ export class Comments extends BasePlugin {
 
       if (eventCell) {
         coordinates = this.hot.getCoords(eventCell);
+      } else if (this.#shownBySelection) {
+        return;
       }
 
       if (!eventCell || ((this.range.from && coordinates) &&
@@ -1408,15 +1424,19 @@ export class Comments extends BasePlugin {
   }
 
   /**
-   * `keydown` event callback of the document: Escape hides a comment that a hover opened.
+   * `keydown` event callback of the document, in the capture phase, so it reads the state before the grid acts on
+   * the key: an Escape that closes a cell editor reopens the comment of the selected cell, and must not hide it in
+   * the same press. Escape hides a comment that a hover opened.
    *
    * Such a comment is not focused, so the plugin's own Escape shortcut never runs for it, and without
    * this only a pointer move could hide it (WCAG 1.4.13). It is a document listener and not a shortcut
    * of the `grid` context, because a shortcut runs only while the grid listens: a user whose focus is
    * in a field next to the grid could hover a comment and not dismiss it. The event's default is left
    * alone, so the grid's own Escape shortcuts and the host page's Escape handling work as before. A
-   * comment the selection opened hides too, while its grid has the keyboard, and stays hidden until the selection
-   * leaves the cell. A comment the API opened stays: an application may show one on purpose.
+   * comment the selection opened hides too, while its grid has the keyboard. A comment hidden at the cell the
+   * selection is on, whether the pointer or the selection opened it, stays hidden until the selection leaves the
+   * cell, so the pointer cannot bring it back alone. A comment the API opened stays: an application may show one
+   * on purpose.
    *
    * @param {Event} event The `keydown` event.
    */
@@ -1432,14 +1452,28 @@ export class Comments extends BasePlugin {
       return;
     }
 
-    if (this.#shownByHover) {
-      this.hide();
-
-    } else if (this.#shownBySelection && this.hot.isListening()) {
-      this.#suppressedCell = this.#selectionCell;
-      this.hide();
+    if (!this.#shownByHover && !(this.#shownBySelection && this.hot.isListening())) {
+      return;
     }
+
+    if (this.#isShownAtSelectionCell()) {
+      this.#suppressedCell = this.#selectionCell;
+    }
+
+    this.hide();
   };
+
+  /**
+   * Checks whether the editor is shown at the cell the selection's highlight is on, whatever opened it.
+   *
+   * @returns {boolean}
+   */
+  #isShownAtSelectionCell(): boolean {
+    const from = this.range.from;
+
+    return !!from && from.row !== null && from.col !== null &&
+      isSamePopupCell({ row: from.row, col: from.col }, this.#selectionCell);
+  }
 
   /**
    * `mouseup` event callback.
@@ -1697,6 +1731,36 @@ export class Comments extends BasePlugin {
 
     if (!isSamePopupCell(cell, this.#suppressedCell)) {
       this.#suppressedCell = null;
+    }
+
+    this.#showSelectionComment();
+  };
+
+  /**
+   * `afterBeginEditing` hook callback. The comment hides while a cell editor is open, and the plugin listens for
+   * the end of the edit, to open the comment of the selected cell again.
+   */
+  #onAfterBeginEditing = () => {
+    this.hide();
+
+    const editor = this.hot.getActiveEditor();
+
+    if (!editor || this.#listenedEditor === editor) {
+      return;
+    }
+
+    this.#listenedEditor?._removeFinishListener(this.#onEditorFinish);
+    editor._addFinishListener(this.#onEditorFinish);
+    this.#listenedEditor = editor;
+  };
+
+  /**
+   * Cell editor finish listener. Once the editor closed, the comment of the cell the selection is on opens again,
+   * read only, as the error popup does. An editor that reopened on a rejected value keeps the comment hidden.
+   */
+  #onEditorFinish = () => {
+    if (!this.enabled || this.hot.getActiveEditor()?.isOpened()) {
+      return;
     }
 
     this.#showSelectionComment();

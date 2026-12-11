@@ -106,7 +106,7 @@ After you've enabled the plugin, the [Context Menu](@/guides/accessories-and-men
 
 ## Show comments from the keyboard
 
-When the cell selection moves to a cell with a comment, the comment opens next to the cell, read only. It closes when the selection leaves the cell. Press <kbd>**Escape**</kbd> to hide it; it stays hidden until the selection moves to another cell. To edit the comment, press <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> or select **Edit comment** in the context menu.
+When the cell selection moves to a cell with a comment, the comment opens next to the cell, read only. It closes when the selection leaves the cell. While you edit the cell's value, the comment is hidden, and it opens again when the cell editor closes. With [`outsideClickDeselects`](@/api/options.md#outsideclickdeselects) set to `false`, a click outside the grid keeps the selection, so the comment stays open too. Press <kbd>**Escape**</kbd> to hide it; it stays hidden until the selection moves to another cell, also when you point at the cell. To edit the comment, press <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> or select **Edit comment** in the context menu.
 
 ## Where a comment opens
 

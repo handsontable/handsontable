@@ -113,7 +113,22 @@ switch hides a hover comment, the selection comment of the highlighted cell open
 
 - **Escape** hides it too, while its grid has the keyboard (`hot.isListening()`), and the cell is suppressed
   (`#suppressedCell`) until the highlight leaves it, so the next selection change on the same cell does not
-  reopen it. `preventDefault()` is never called: the page and the grid's own Escape still get the key.
+  reopen it. `preventDefault()` is never called: the page and the grid's own Escape still get the key. The
+  suppression is set whatever opened the comment of the highlighted cell: a click followed by a rest past
+  `displayDelay` turns the selection comment into a hover one (`showAtCell()` from the display switch), and
+  without it the display switch's `hide` hook reopened it through `#showSelectionComment()` once the pointer
+  moved on. A hover show of a suppressed cell is skipped too, so the comment and the error popup of one cell stay
+  hidden together until the highlight leaves.
+- **Escape is read in the capture phase** (`#onDocumentKeyDown`, `{ capture: true }`), before the grid acts on
+  the key. The Escape that closes a cell editor reopens the comment (below), and a listener in the bubble phase
+  then hid it again in the same press.
+- **A cell editor hides it, and its end reopens it.** `afterBeginEditing` hides the comment and adds a finish
+  listener to the editor (`_addFinishListener()`, `#onEditorFinish`); once the editor closed (saved or canceled),
+  the comment of the highlighted cell opens again, read only, as the error popup does. An editor that reopens on
+  a rejected value keeps it hidden.
+- **A press outside every cell leaves a selection comment alone** (`#onMouseDown`): it closes with the
+  selection, so it stays open while `outsideClickDeselects: false` keeps the highlight, and closes on Escape or
+  when the highlight leaves. A hover comment still hides on such a press.
 - **Stacking.** With an error popup on the same cell, the error stays at the cell and the comment sits under it,
   a theme gap (`var(--ht-gap-size)`) apart (`computeStackedCellPopupPosition()`). The two popups meet through
   `../../utils/ui/popup/cellPopupStack.ts`: each reports its element and cell (`reportCellPopup()`), the comment
@@ -121,9 +136,9 @@ switch hides a hover comment, the selection comment of the highlighted cell open
   comment again (`onCellPopupStackChange()`, `#isPlacing` guards the comment's own report). Rank order: formula
   error, validation error, comment. The pointer moving from one popup of the cell to another keeps both
   (`isInOtherCellPopup()` in `#onMouseOver` here, and in the error popup's `#onOut`).
-- **Known limits.** A comment the API opened counts as a hover one for the scroll rule. A click outside the grid
-  with `outsideClickDeselects: false` keeps the highlight, so the comment hides on the outside press (as a hover
-  one does) and opens again only when the highlight moves.
+- **Known limits.** A comment the API opened counts as a hover one for the scroll rule. After a press outside the
+  grid the grid no longer listens, so Escape there leaves a selection comment open; it closes when the highlight
+  moves, or on Escape once the grid has the keyboard again.
 
 Pinned by `tests/e2e/comment-popup.spec.ts`.
 
@@ -385,9 +400,13 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
   the same cell it calls `computeStackedCellPopupPosition()` instead (see "The selection opens the comment"). The
   result is in viewport coordinates; the editor is page-absolute, so it writes `left - originX` and
   `top + scrollY`. The order is the owner's and is part of the placement: `resetSize()` and the merged block's
-  height before `getSize()`, the cap's `setSize()` before `observeSize()` (above). The box no longer reaches up
-  to the selection border, and `computeCommentEditorPosition()` and `computeSelectionBorderReach()` are no
-  longer called here. The fixture replay is `placement/__tests__/commentEditorReplay.unit.ts`.
+  height before `getSize()`, the cap's `setSize()` before `observeSize()` (above). **The placement measures the
+  textarea, not the `.htComments` element.** The textarea draws the border, the fill and the shadow, so a clamped
+  comment ends 12px from the edge. The element is 4px taller by the empty line box under the inline textarea, and
+  2px narrower (the textarea's `margin: 0 -1px`, which lays the comment over the cell's inline-end border, as in
+  19.0). Measuring the element moved the drawn comment 1px and left it 16px from a clamped bottom edge, and the
+  legacy `comments.spec.js` positions failed. The box does not reach up to the selection border. The fixture replay is
+  `placement/__tests__/commentEditorReplay.unit.ts`.
 - **The grid's own scroll goes through the shared cell popup rule; an ancestor's scroll and a resize follow.** One
   popup follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries the sources.
   - `cellPopup` with `gridScrollOnly: true` applies `decideCellPopupScroll()` on `afterScroll`: a hover (or API)
