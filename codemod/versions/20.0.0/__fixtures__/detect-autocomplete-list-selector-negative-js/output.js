@@ -14,3 +14,12 @@ const own = document.querySelector('.listbox');
 const role = document.querySelector('[role="listbox"]');
 
 new Handsontable(document.querySelector('#grid'), { columns: [{ type: 'autocomplete', source: ['EUR', 'USD'] }] });
+
+// A class that only contains the name, a call on another class, and a comment.
+const extra = element.classList.contains('autocompleteEditorExtra');
+const mine = element.classList.contains('my-autocompleteEditor');
+const other = element.classList.contains('ht-editor__list');
+const byClass = document.getElementsByClassName('ht-listbox my-autocompleteEditor');
+const ownList = document.getElementsByClassName('listbox');
+// element.classList.contains('autocompleteEditor');
+const byName = Handsontable.editors.getEditor('autocomplete', hot);

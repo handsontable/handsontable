@@ -916,9 +916,10 @@ class CustomAutocompleteEditor extends Handsontable.editors.AutocompleteEditor {
 - With [`ariaTags`](@/api/options.md#ariatags) on, the list is a `listbox` of `option` elements, and the highlighted
   option carries `aria-selected="true"`. The list holds no table markup. With `ariaTags` off, the options carry no
   `aria-selected`.
-- `aria-setsize` and `aria-posinset` are set only on a list that holds more choices than
-  [`visibleRows`](@/api/options.md#visiblerows) shows, for every form of [`source`](@/api/options.md#source). A list
-  that fits sets neither.
+- `aria-setsize` and `aria-posinset` are set on a list that shows fewer rows than it holds, for every form of
+  [`source`](@/api/options.md#source). That is a list with more choices than
+  [`visibleRows`](@/api/options.md#visiblerows), and a list that Handsontable trims to the room around the cell. A list
+  that shows every choice sets neither.
 - The `id` of the list ends with a counter, for example `ht_1a2b3c4d5e6f7a8b-autocomplete-listbox-1`. Read it from
   the field's `aria-controls` attribute.
 - The field's `aria-activedescendant` attribute is set about 50 ms after the list opens. A move of the highlight in an
@@ -928,8 +929,16 @@ class CustomAutocompleteEditor extends Handsontable.editors.AutocompleteEditor {
 - The size and flip methods of `AutocompleteEditor` keep their names: `getDropdownHeight()`, `getDropdownWidth()`,
   `flipDropdownVerticallyIfNeeded()`, `flipDropdownHorizontallyIfNeeded()`, `limitDropdownIfNeeded()`,
   `updateChoicesList()`, `highlightBestMatchingChoice()`, and `queryChoices()`.
-- The protected members `exposesGridPopup()`, `expandListPopup()`, `collapseListPopup()`, `pointFieldAtListCell()`, and
-  `removeListReferences()` are gone from both editors.
+- The protected members `expandListPopup()`, `collapseListPopup()`, `pointFieldAtListCell()`, and
+  `removeListReferences()` are gone from `AutocompleteEditor` and `DropdownEditor`. They stay on `HandsontableEditor`.
+  The protected member `exposesGridPopup()` is gone from all three editors, `HandsontableEditor` included. A subclass
+  that overrides it must drop the override.
+- The shortcuts of `AutocompleteEditor` and `DropdownEditor` belong to the `autocompleteEditor` group of the `editor`
+  shortcut context. In 19.0, they belonged to the `handsontableEditor` group, which they inherited. Code that calls
+  `removeShortcutsByGroup('handsontableEditor')` on that context no longer removes the shortcuts of these two editors.
+  Pass `'autocompleteEditor'` instead. The `handsontable` editor keeps the `handsontableEditor` group.
+- A cell of type `autocomplete` or `dropdown` that sets the `handsontable` option logs a
+  one-time warning to the console, because both editors ignore the option.
 - A hook added with `Handsontable.hooks.add()` no longer runs for the list, which is no Handsontable instance.
 - On Windows, at a display scale that is not a whole number, the list is 2 px shorter than in 19.0.
 - A custom editor that extends `TextEditor` and puts a `.handsontableEditor` element in the holder works as before.

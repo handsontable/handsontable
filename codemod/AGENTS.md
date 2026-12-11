@@ -1028,8 +1028,16 @@ anchor `the-autocomplete-and-dropdown-lists-are-a-listbox`:
 
 - `20.0.0/autocomplete-list-selector` is a `selector` matcher over stylesheets, js strings, and templates
   (`requires: "none"` with a `precheck` of `.autocompleteEditor` or `.listbox`, because a stylesheet of a project has
-  no mark of the grid). It reports the class selector `.autocompleteEditor`, and `.handsontable.listbox` or
-  `.listbox.handsontable`. The `autocompleteEditor` of a property access (`Handsontable.editors.autocompleteEditor`), of a
+  no mark of the grid; the precheck is the bare word `autocompleteEditor`, because the `classList` form has no dot before
+  it). It reports the class selector `.autocompleteEditor`, and `.handsontable.listbox` or
+  `.listbox.handsontable`, and, in a second `anyOf` matcher (`regex`, `code: true`, so a comment is not read),
+  `classList.contains('autocompleteEditor')` and a `getElementsByClassName()` whose string holds the class as a whole
+  word (`'ht-listbox my-autocompleteEditor'` stays silent, and so does `contains('autocompleteEditorExtra')`).
+  `.handsontable.listbox` still matches the list of the `handsontable` cell type, which keeps the `listbox` class
+  (`handsontableEditor.ts`) and its styles, so the message says that the selector matches nothing for the autocomplete and
+  dropdown lists and keeps matching for that one; the rule cannot tell which list a stylesheet means. Known gaps: other
+  readers of the class (`className.includes()`, `classList.add()` and `.toggle()`, a jQuery `hasClass()`), which also name
+  the class of an element the project makes. The `autocompleteEditor` of a property access (`Handsontable.editors.autocompleteEditor`), of a
   module path (`handsontable/editors/autocompleteEditor`, `./autocompleteEditor`), and `AutocompleteEditor` stay silent,
   because the class needs the `.` right before the name, and a string `'editors.autocompleteEditor'` is excluded by a
   lookbehind. `.ht-listbox`, `.listbox` alone, `.handsontable .listbox`, and the new `.ht-editor__list` markup stay
@@ -1044,20 +1052,29 @@ anchor `the-autocomplete-and-dropdown-lists-are-a-listbox`:
   class is a different element, so a descendant selector in that order stays silent). `.handsontableEditor` alone and a selector list that holds the two in different
   items stay silent.
 - `20.0.0/list-editor-nested-grid-members` is a `regex` matcher (`code: true`) over js (`requires: "hot-file"`) for a read of
-  `.htEditor`, `.htContainer`, or `.htOptions`, `this['htEditor']`, or `const { htOptions } = this`. The members stay on
-  the `handsontable` editor (`HandsontableEditor`), and a regex reads one file, so the rule runs only in a file that
-  names `AutocompleteEditor` or `DropdownEditor` (`unlessFileMatches` of `^(?![\s\S]*\b(?:AutocompleteEditor|DropdownEditor)\b)`,
-  which matches only at the start of a file that holds neither name; the rule-level field is compiled with no flags, so `^`
+  `.htEditor`, `.htContainer`, or `.htOptions`, `this['htEditor']`, or a destructuring of any of the three from a variable
+  (`const { htOptions } = this`, `const { htEditor } = editor`, `const { htEditor } = hot.getActiveEditor()`: the
+  right side is any name). The members stay on the `handsontable` editor (`HandsontableEditor`), and a regex reads one
+  file, so the rule runs only in a file that names `AutocompleteEditor` or `DropdownEditor`, or gets a list editor with
+  `getEditor('autocomplete')` or `getEditor('dropdown')` (`unlessFileMatches` of
+  `^(?![\s\S]*(?:\b(?:AutocompleteEditor|DropdownEditor)\b|\bgetEditor\s*\(\s*['"`](?:autocomplete|dropdown)['"`]))`,
+  which matches only at the start of a file that holds neither; the rule-level field is compiled with no flags, so `^`
   is the start of the text and the lookahead runs once). A `HandsontableEditor` subclass in a file that does not name them
-  stays silent. Known gaps: a custom editor that extends a project's own subclass of `AutocompleteEditor` in another file,
-  a test that reads `getActiveEditor().htEditor` with no mention of either editor, and a file that holds a subclass of
-  both a list editor and `HandsontableEditor` (it reports the reads of both, and the message says to leave the second
-  alone). Closing those needs a binding-aware matcher.
+  stays silent, and so does a file that gets `getEditor('handsontable')` or `getEditor('text')`. Known gaps: a custom editor
+  that extends a project's own subclass of `AutocompleteEditor` in another file, a test that reads
+  `getActiveEditor().htEditor` or `getCellEditor()` with no mention of either editor (a `type: 'autocomplete'` or
+  `'dropdown'` in a settings object is not a gate either, because a file with a `handsontable` cell next to it would
+  report that cell's reads), and a file that holds a subclass of
+  both a list editor and `HandsontableEditor`, or that gets both by name (it reports the reads of both, and the message
+  says to leave the second alone). Closing those needs a binding-aware matcher.
 
-Their fixtures are `detect-autocomplete-list-selector` (css), `-js`, `-template` (vue), `-negative`, `-negative-js`;
+Their fixtures are `detect-autocomplete-list-selector` (css), `-js`, `-class-api` (`classList.contains()` and
+`getElementsByClassName()`, a file of its own because `-js` holds five matches), `-template` (vue), `-negative`,
+`-negative-js` (which also holds the class API forms that must stay silent);
 `detect-multi-select-editor-holder-class` (css), `-js`, `-template`, `-negative`; and
-`detect-list-editor-nested-grid-members`, `-negative` (a `HandsontableEditor` subclass), `-negative-names` (a list editor
-that names the members only in a comment and in longer names).
+`detect-list-editor-nested-grid-members`, `-get-editor` (a file with `getEditor('dropdown')` and destructuring from a
+variable, naming neither class), `-negative` (a `HandsontableEditor` subclass, and `getEditor('handsontable')`),
+`-negative-names` (a list editor that names the members only in a comment and in longer names).
 
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,

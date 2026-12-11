@@ -9,3 +9,8 @@ class CustomHandsontableEditor extends Handsontable.editors.HandsontableEditor {
     this.htOptions = { ...this.htOptions };
   }
 }
+
+// A file that gets the handsontable editor by name, or an editor of another type, has no list editor.
+const nested = Handsontable.editors.getEditor('handsontable', hot);
+const { htEditor, htContainer } = nested;
+const { htOptions } = Handsontable.editors.getEditor('text', hot);
