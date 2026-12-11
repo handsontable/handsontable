@@ -290,7 +290,13 @@ describe('a draft manifest with no guide yet', () => {
     assert.equal(manifest.from, '19.0');
     assert.equal(manifest.guide.url, 'https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0');
     assert.match(manifest.guide.source, /migrating-from-19\.0-to-20\.0\.md$/);
-    assert.deepEqual(manifest.rules.map(item => item.id), [
+    // The draft grows with every pull request that changes what users of 20.0 have to do (the codemod rule gate in
+    // checks.yml asks each one for a rule or an entry), so this pins the rules that shipped first and the shape of the
+    // rest, never a count: a count here would make every such pull request edit the same line. The map test below
+    // holds every change of the guide snapshot to a rule or an entry.
+    const ids = manifest.rules.map(item => item.id);
+
+    for (const id of [
       '20.0.0/list-editor-textarea-selector',
       '20.0.0/multi-select-search-field-id',
       '20.0.0/type-under-higher-type',
@@ -302,10 +308,14 @@ describe('a draft manifest with no guide yet', () => {
       '20.0.0/comment-textarea-field',
       '20.0.0/overlay-close-shared-button',
       '20.0.0/filters-condition-select-list',
-    ]);
-    assert.ok(manifest.rules.every(item => item.kind === 'detect'));
-    // Every change of the guide that no rule covers is listed (the map test below checks it against the snapshot).
-    assert.equal(manifest.notAutomated.length, 8);
+    ]) {
+      assert.ok(ids.includes(id), `the draft lost ${id}`);
+    }
+    assert.ok(ids.every(id => id.startsWith('20.0.0/')), 'every rule id of the draft starts with its version');
+    assert.equal(new Set(ids).size, ids.length, 'two rules share an id');
+    assert.ok(manifest.notAutomated.length > 0);
+    assert.ok(manifest.notAutomated.every(item => item.guide && item.heading && item.kind && item.reason),
+      'every entry names its guide section and heading, its kind, and the reason the tool has no rule');
   });
 
   it('stays out of a default run, and a draft with no rules is never the end of a run', async() => {
@@ -364,8 +374,17 @@ describe('a draft manifest with no guide yet', () => {
     assert.match(listed.out, /^20\.0\.0\/comment-textarea-field +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/overlay-close-shared-button +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/filters-condition-select-list +detect +report$/m);
-    assert.ok(listed.out.endsWith(
-      'Changes with no rule, to read in the guide: 8 in 20.0.0.\n\n11 rules: 0 rewrite, 11 report.\n'), listed.out);
+    // Counted from the manifest and the listed rows, not written down: the draft grows (see the test above).
+    const manifest = withDraft.selected[0];
+    const rows = listed.out.split('\n').filter(line => /^20\.0\.0\//.test(line));
+    const rewrite = rows.filter(line => / rewrite$/.test(line)).length;
+
+    assert.equal(rows.length, manifest.rules.length);
+    const noRule = `Changes with no rule, to read in the guide: ${manifest.notAutomated.length} in 20.0.0.`;
+
+    const counts = `${rows.length} rules: ${rewrite} rewrite, ${rows.length - rewrite} report.`;
+
+    assert.ok(listed.out.endsWith(`${noRule}\n\n${counts}\n`), listed.out);
     assert.doesNotMatch(listed.err, /has no rules yet/);
   });
 
