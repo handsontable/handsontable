@@ -245,8 +245,36 @@ To read what is pending, use these methods:
 | `insertedColumns` | `number[]` | The columns inserted during the session. |
 | `removedColumns` | `number[]` | The columns removed during the session. |
 | `affected` | `object[]` | With `showImpact: true`, the cells whose value follows from the pending changes and differs from the saved one: `physicalRow`, `prop`, `oldValue`, and `newValue`. Always present, and empty with `showImpact: false`. See [Show the impact of a change](#show-the-impact-of-a-change). |
+| `insertedRowIds` | `Array` | With the [`rowId`](@/api/options.md#rowid) option, the ids of `insertedRows`, in the same order. |
+| `removedRowIds` | `Array` | With the [`rowId`](@/api/options.md#rowid) option, the ids of `removedRows`, in the same order. |
 
 `cells` means "update an existing record", and `insertedRows` with `insertedCells` means "create a record". A cell that the user types back to its saved value drops out of `cells`.
+
+### Name the rows by their ids
+
+A physical row index names a row in your data array. To name a record on a server, set the [`rowId`](@/api/options.md#rowid) option. Every entry of `cells` and `insertedCells` then has a `rowId`, and `removedRowIds` and `insertedRowIds` list the ids of the removed and the inserted rows. Without the option, the change set has none of these keys.
+
+```js
+const { cells, removedRowIds } = hot.getPlugin('pendingChanges').getChanges();
+
+// one update per record: { id, changes: { [prop]: newValue } }
+const updates = Object.values(cells.reduce((byId, { rowId, prop, newValue }) => {
+  byId[rowId] = byId[rowId] ?? { id: rowId, changes: {} };
+  byId[rowId].changes[prop] = newValue;
+
+  return byId;
+}, {}));
+```
+
+The id is read from the saved data. An inserted row has the id `null` until the commit, also when the user already typed its key.
+
+### What the data methods return
+
+While changes are pending, the methods that read the grid return what the grid shows, pending values included: [`getData()`](@/api/core.md#getdata), [`getDataAtCell()`](@/api/core.md#getdataatcell), [`getSourceData()`](@/api/core.md#getsourcedata), [`getSourceDataAtCell()`](@/api/core.md#getsourcedataatcell), and [`getCopyableData()`](@/api/core.md#getcopyabledata). So do copy and cut, the Search plugin, and a file export. A row marked for removal is read and exported like any other row until the commit.
+
+To read the saved values, read your `data` array, or call `getCommittedDataAtCell()`. Don't save the result of `getSourceData()` as the saved state before a commit.
+
+With the sheets bar, [`getSheetData()`](@/api/sheetsBar.md#getsheetdata) returns a sheet's data array, so it returns the saved values, with the rows inserted during that sheet's session in it.
 
 Every row and column index in the change set is a physical index, and it names the row or column as it is before the commit. A sort or a filter doesn't change it. To find where a row is on screen, use [`toVisualRow()`](@/api/core.md#tovisualrow). For more on the two kinds of indexes, see [Row and column indexes](@/guides/getting-started/understanding-data-and-indexes/understanding-data-and-indexes.md).
 
@@ -644,6 +672,15 @@ The plugin does not rely on color alone:
 
 The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/accessibility/accessibility/accessibility.md).
 
+## Use with asynchronous values
+
+A value the [AsyncValues](@/api/asyncValues.md) plugin resolves during a session is a pending change like a typed one. It appears in `getChanges()`, it is highlighted, and your data array keeps the saved value until the commit. That gives you a review step for values a server or an AI model proposes: the user reverts the ones to reject, with **Revert change** or `discardCells()`, and commits the rest.
+
+- Editing a cell cancels the request that waits for it, and editing an input of a request (`dependsOn`) cancels that request, as without pending changes.
+- A call with `undo: 'record'` records one undo step, and the undo takes the pending values back.
+- `commit()`, `commitAsync()`, and `discard()` do not wait for a request and do not cancel it. A value that resolves later becomes a change of the next session. With `autoStart: false` and no session open, it is written to your data. Before you save, check [`countPending()`](@/api/asyncValues.md#countpending) of the AsyncValues plugin, or call its [`cancelAll()`](@/api/asyncValues.md#cancelall).
+- A request also writes into a row marked for removal. The commit removes the row with the value.
+
 ## Conflicts
 
 - The plugin does not work with [`nestedRows`](@/api/options.md#nestedrows). It stays disabled, with a warning, while that option is on.
@@ -667,6 +704,10 @@ The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/ac
 - With formulas, a formula cell edited and then discarded while the rows are sorted or moved gets its original text back, which can then read other cells.
 - With formulas, when the user changed a cell that holds a formula, its saved formula follows inserted and removed rows and columns, except while the rows or columns are sorted or moved: then a warning is logged, and a discard puts back the formula as it was before the change.
 - With the sheets bar, `pendingChanges: false` leaves the inserted rows and columns of a sheet that isn't shown in its data.
+- With the sheets bar and formulas, inserting or removing rows or columns on one sheet does not update the pending formulas of the other sheets, or the saved formula under a pending value there. Commit or discard the other sheets first.
+- A cell of a column with `data: null` is never pending: its edit is written at once, and `afterChange` fires for it at once.
+- A merge that a paste overwrites is split at once, as without pending changes. A discard puts the values back, not the merge. Use undo to get both back.
+- With the [ViewState](@/api/viewState.md) plugin, a view state captured during a session lists the inserted rows in its row order, so restoring it after a discard skips the row order.
 - With `showImpact: true`, a formula cell is tracked from the first change that reaches it after the option is on. Turning the option on during a session shows nothing for the changes made before.
 - With `showImpact: true`, an affected cell in a row a filter hides is not listed in `affected`, and shows the impact again when the row is shown.
 - With `showImpact: true`, a column summary shows no impact: it is calculated from the saved values. For a total that follows pending changes, use a formula such as `=SUM(D1:D10)`.
