@@ -278,7 +278,7 @@ When a validator gives no message, Handsontable reads the [`validationMessage`](
 - An object `{ title, description }`: the message, with a title of its own.
 - A function `(value, cellProperties)` that returns one of the two above.
 
-The validator's message wins over the option. While the cell is invalid, its cell meta holds the message in `invalidReason`, and the title in `invalidReasonTitle`. Both properties go away once the cell is valid.
+The validator's message wins over the option. To read the current message of a cell, use its cell meta: `invalidReason` holds the message, and `invalidReasonTitle` holds the title.
 
 To show the message, turn on the [`validationMessages`](@/api/options.md#validationmessages) option. It is off by default.
 
@@ -295,17 +295,12 @@ const hot = new Handsontable(container, {
 });
 ```
 
-With the option on, Handsontable shows the message in a popup next to an invalid cell:
+With the option on, Handsontable shows the message in a popup:
 
-- The popup opens 250 ms after the pointer rests on the cell, and at once when the selection moves to the cell.
-- With [`allowInvalid`](@/api/options.md#allowinvalid) set to `false`, the popup shows next to the open editor of a rejected value.
-- The popup opens on the inline end of the cell, aligned with its top. When there is no room, it opens on the inline start. It stays inside the grid.
-- The popup's title is the message's own `title`, or a translated "Error".
-- You can move the pointer onto the popup, and it stays open.
-- <kbd>Escape</kbd> hides the popup until the pointer and the selection leave the cell. The key still reaches your page. In an open editor, <kbd>Escape</kbd> cancels the edit, as before.
-- A popup the pointer opened closes when the grid scrolls. A popup the keyboard or an edit opened follows its cell, and closes once the cell leaves the view.
+- Next to an invalid cell, when the user hovers over the cell or selects it.
+- Next to the editor, when [`allowInvalid`](@/api/options.md#allowinvalid) is `false` and Handsontable rejects the value.
 
-The focus stays in the grid. While the popup is shown, the cell points at a copy of the message with `aria-describedby`, so a screen reader reads the message with the cell. The popup makes no announcement of its own.
+The popup's title is the message's own `title`, or a translated "Error". <kbd>Escape</kbd> hides the popup. A screen reader reads the message together with the invalid cell.
 
 ## Validate decimal numbers with dot or comma separators
 
