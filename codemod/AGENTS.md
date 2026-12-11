@@ -927,9 +927,9 @@ Traps of this migration:
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, seventeen numbered changes under "Changes in
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, eighteen numbered changes under "Changes in
 specific features" and two under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
-`include` (eleven `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
+`include` (thirteen `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
 the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
 `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
 outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
@@ -1024,12 +1024,51 @@ mark of the grid).
   `.htCommentsContainer > .htComments`, `.htComments > .ht-field`, `.htCommentCell`, `[aria-labelledby]`, and an unrelated `[aria-label]`
   stay silent. A read of `parentNode` has no pattern, so the rule covers selectors only.
 
+`20.0.0/broad-ht-button-selector` and `20.0.0/bar-button-shared-rules` cover guide section 18 (the pagination and
+sheets bar buttons are shared buttons) and share its anchor. Both are `review`, not `manual` like step 16's
+`20.0.0/overlay-close-shared-button`: the matcher reads selectors, never declarations, and most properties a matched rule
+sets (a color, a background, a border) behave as in 19.0, so a match is a rule to check, not a selector that broke.
+Both say `requires: "none"` with a `precheck`, like the selector rules above. A `notAutomated` entry with
+`partial: true` lists what neither rule sees.
+
+- `20.0.0/broad-ht-button-selector` (stylesheets, js strings, templates) reports a selector item whose last compound has
+  `.ht-button` as its only class (an optional `button` tag, then pseudo-classes, pseudo-elements, attributes, or a
+  `:not()`), under any ancestor that is not a surface of its own (`.ht-dialog`, `.ht-empty-data-state`,
+  `.ht-notification`, `.ht-license-*`): `.handsontable .ht-button`, `#grid .ht-button:not(.ht-button--primary)`, a theme
+  class or a wrapper of the grid as the ancestor, `button.ht-button::before`, and a `querySelectorAll('.ht-button')`. An
+  `anyOf` adds `getElementsByClassName('ht-button')` (a `regex` with `code: true`). The item starts at the start of the
+  text, a comma, or a quote, and ends at the end, a comma, or a quote, so a quoted value of a template is one item too.
+  Silent: the guide's own fix (a `:not()` that names `ht-page-navigation-section__button` or `ht-sheets-bar__button`),
+  any second class in the compound (step 16's `.ht-button.ht-notification__close`, `.ht-button.ht-button--primary`,
+  `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface ancestor, a child combinator right before
+  it (`.handsontable > .ht-button`: each bar button sits two levels below its bar's `.handsontable` element),
+  `.ht-button__icon`, the modifiers alone, and `classList.contains('ht-button')`.
+- `20.0.0/bar-button-shared-rules` (stylesheets only, as the step 16 rule: a js query of a 19.0 class still finds the
+  button) reads the ten 19.0 class names (`ht-page-navigation-section__button`, `ht-page-first`, `-prev`, `-next`,
+  `-last`, `ht-sheets-bar__button`, `__add`, `__all`, `__page-prev`, `__page-next`; the fixtures
+  `detect-bar-button-shared-rules` and `detect-bar-button-shared-rules-names` hold five each). It reports a selector item
+  that is one of them alone (an optional `button` tag and pseudo-classes), whose font, line height, `box-sizing`, and
+  `transition` `.handsontable .ht-button` now sets with as much weight or more, and a last compound with one of them and
+  `:focus` or `:focus-visible` (not inside `:not()`) and no `.ht-button`, under any ancestor, whose outline the bars now
+  take off with `outline: none !important`. A class-alone rule that sets only a color is reported too; the message
+  names the five properties to check. Silent: a compound with `.ht-button`, a scoped rule that is not about focus
+  (`.ht-pagination .ht-page-prev`), a pseudo-element (`::before`), `:not(:focus)`, a descendant of the focused button
+  (`.ht-page-next:focus .ht-icon`), `.ht-sheets-bar__tab`, `.ht-sheets-bar__button--disabled`, and longer names.
+- Known false positive of both rules: `matchStylesheetRules()` tests a nested Sass or CSS rule by its own selector
+  before the resolved one, so `.ht-dialog { .ht-button {} }` and `.ht-pagination { .ht-page-prev {} }` are reported,
+  although their flat forms stay silent. Judging a nested rule by its resolved selectors alone is an engine change for
+  every `selector` rule, with a round in the codemod QA repository. A template literal whose text after an
+  interpolation starts the item (`` `${scope} .ht-button` ``) is reported whatever `scope` holds.
+- Known gaps (in the `partial` entry): a page-wide focus outline (`button:focus-visible { outline: ... !important }`,
+  the guide's second Before block) no longer shows on these buttons either, but a selector of `button` alone fires on
+  almost every stylesheet; and a query of `.ht-button` whose selector is built at run time.
+
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the eleven rules, the line "Changes with no rule, to read in the guide: 8 in
-20.0.0." and `11 rules: 0 rewrite, 11 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the thirteen rules, the line "Changes with no rule, to read in the guide: 9 in
+20.0.0." and `13 rules: 0 rewrite, 13 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error

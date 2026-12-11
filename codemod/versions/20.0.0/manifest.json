@@ -48,6 +48,13 @@
       "reason": "It changes where popups open and when they move, and the offset or repositioning code that your page adds to make up for it has no pattern the tool can read."
     },
     {
+      "guide": "the-pagination-and-sheets-bar-buttons-are-shared-buttons",
+      "heading": "The pagination and sheets bar buttons are shared buttons",
+      "partial": true,
+      "kind": "behavior",
+      "reason": "20.0.0/broad-ht-button-selector and 20.0.0/bar-button-shared-rules read selectors only; a focus outline set on every button of the page (button:focus-visible) has no pattern that does not match almost every stylesheet, and a query of .ht-button that builds its selector at run time or reads elements by another route is not seen."
+    },
+    {
       "guide": "a-validator-function-gets-this-typed-as-cellproperties",
       "heading": "A validator function gets this typed as CellProperties",
       "kind": "compiler",

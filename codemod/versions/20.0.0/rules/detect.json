@@ -234,6 +234,45 @@
         "selector": "\\.htUISelectCaption(?:Label)?(?![\\w-])|\\.htUISelectDropdown(?![\\w-])|\\.htMenu\\.htFiltersConditionsMenu(?![\\w-])|\\.htFiltersConditionsMenu\\.htMenu(?![\\w-])|\\.htFiltersConditionsMenu(?![\\w-])[^,{}'\\\"`]*?(?:(?<![\\w.#-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|htItemWrapper)(?![\\w-]))"
       },
       "message": "Select the Filter by condition select and its list by the new markup. Handsontable 20.0 renders the select as a button.ht-select whose span.ht-select__value shows the chosen condition, and its list as a ul.ht-listbox with one li.ht-listbox__option per condition inside div.ht-popup.htFiltersConditionsMenu. The .htUISelectCaption, .htUISelectCaptionLabel, and .htUISelectDropdown elements are gone, the list is no menu (.htMenu) and holds no table, so this selector matches nothing. A selector by .htUISelect or .htFiltersConditionsMenu alone still matches, but the .htUISelect wrapper no longer takes the click, the tabindex, or the listbox role: the button inside it does. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/broad-ht-button-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["css", "js", "template"],
+      "requires": "none",
+      "precheck": "ht-button",
+      "guide": "the-pagination-and-sheets-bar-buttons-are-shared-buttons",
+      "example": {
+        "before": ".handsontable .ht-button { box-shadow: 0 1px 2px rgb(0 0 0 / 20%); }",
+        "after": ".handsontable .ht-button:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button) { box-shadow: 0 1px 2px rgb(0 0 0 / 20%); }"
+      },
+      "match": {
+        "anyOf": [
+          { "selector": "(?:^|[,\"'`])(?![^,\"'`]*?\\.(?:ht-dialog|ht-empty-data-state|ht-notification|ht-license-[\\w-]+)(?![\\w-]))[^,\"'`{}]*?(?<![\\w-]|>\\s*)(?:button)?\\.ht-button(?![\\w-])(?:::?(?!not\\()[\\w-]+(?:\\([^)]*\\))?|:not\\((?![^)]*(?:ht-page-navigation-section__button|ht-sheets-bar__button))[^)]*\\)|\\[[^\\]]*\\])*\\s*(?=[,\"'`]|$)" },
+          { "regex": "\\bgetElementsByClassName\\(\\s*([\"'`])ht-button\\1\\s*\\)", "code": true }
+        ]
+      },
+      "message": "Check that this .ht-button selector should also reach the pagination and sheets bar buttons. Handsontable 20.0 builds the four page buttons of the pagination bar and the four icon buttons of the sheets bar as the borderless icon button of the grid's UI, so each of them also carries ht-button, ht-button--ghost, and ht-button--icon-only. A rule on .ht-button for the whole grid, which styled the dialog and empty data state buttons in 19.0, now reaches these buttons too for every property the bars do not set themselves, and a query of .ht-button elements in the grid's container now returns them too. Scope the selector to the surface you mean (.ht-dialog .ht-button), or leave the bars out with :not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button). The migration guide has the details."
+    },
+    {
+      "id": "20.0.0/bar-button-shared-rules",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["css"],
+      "requires": "none",
+      "precheck": "ht-page-|ht-sheets-bar__",
+      "guide": "the-pagination-and-sheets-bar-buttons-are-shared-buttons",
+      "example": {
+        "before": ".ht-page-navigation-section__button:focus { outline: 2px solid #1a42e8 !important; }",
+        "after": ".handsontable.ht-pagination .ht-button.ht-page-navigation-section__button:focus { outline: 2px solid #1a42e8 !important; }"
+      },
+      "match": {
+        "selector": "(?:^|,)\\s*(?:button)?\\.(?:ht-page-navigation-section__button|ht-page-(?:first|prev|next|last)|ht-sheets-bar__(?:button|add|all|page-prev|page-next))(?![\\w-])(?::[\\w-]+)*\\s*(?=,|$)|(?<!\\.ht-button(?![\\w-])[^\\s,>+~]*)\\.(?:ht-page-navigation-section__button|ht-page-(?:first|prev|next|last)|ht-sheets-bar__(?:button|add|all|page-prev|page-next))(?![\\w-])(?![^\\s,>+~]*\\.ht-button(?![\\w-]))[^\\s,>+~(]*?:focus(?:-visible)?(?![\\w-])(?::[\\w-]+)*\\s*(?=,|$)"
+      },
+      "message": "Check whether this rule sets the font, line height, box-sizing, transition, or focus outline of a pagination or sheets bar button. Handsontable 20.0 builds these buttons as the borderless icon button of the grid's UI (ht-button ht-button--ghost ht-button--icon-only), and the rules of .handsontable .ht-button now set those properties with as much weight as one 19.0 class name, or more. The bars also take the outline off a focused button with outline: none !important, so a focus outline set here no longer shows, even when it is marked !important, unless its selector is more specific than the bar's own focus rule (.handsontable.ht-pagination .ht-page-navigation-section__button:focus, .handsontable.ht-sheets-bar .ht-sheets-bar__button:focus-visible). Give such a rule a selector more specific than those rules, for example .handsontable.ht-pagination .ht-button.ht-page-navigation-section__button:focus. A color, background, or border set here behaves as in 19.0. The migration guide has the details."
     }
   ]
 }
