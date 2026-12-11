@@ -106,20 +106,9 @@ After you've enabled the plugin, the [Context Menu](@/guides/accessories-and-men
 
 ## Show comments from the keyboard
 
-When the cell selection moves to a cell with a comment, the comment opens next to the cell, read only. It closes when the selection leaves the cell. While you edit the cell's value, the comment is hidden, and it opens again when the cell editor closes. With [`outsideClickDeselects`](@/api/options.md#outsideclickdeselects) set to `false`, a click outside the grid keeps the selection, so the comment stays open too. Press <kbd>**Escape**</kbd> to hide it; it stays hidden until the selection moves to another cell, also when you point at the cell. To edit the comment, press <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> or select **Edit comment** in the context menu.
+When you select a cell with a comment, the comment opens next to the cell, read only. It closes when you select another cell, and hides while you edit the cell's value. Press <kbd>**Escape**</kbd> to hide it until you select another cell. To edit the comment, press <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> or select **Edit comment** in the context menu.
 
-## Where a comment opens
-
-A comment opens at the inline end of its cell (the right side in a left-to-right layout), aligned with the cell's top edge. When it doesn't fit there, it opens at the inline start of the cell. It stays inside the grid, or inside the browser window when the grid is too small for it, and a comment larger than that space is shrunk to fit. A size you set for the box is kept.
-
-When a cell has both a validation error message and a comment, the error message stays at the cell and the comment opens under it. Both open and close together.
-
-When the grid scrolls:
-
-- A comment shown on hover closes.
-- A comment opened by the cell selection, and a comment you're editing, move with the cell and close once the cell leaves the grid's view.
-
-When the page scrolls, a comment moves with the page.
+When a cell has both a validation error message and a comment, the comment shows under the error message. While a header or a frozen row or column covers part of the selected cell, both hide, and they show again when the whole cell is back in view.
 
 ## Set up pre-set comments
 

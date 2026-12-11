@@ -9410,8 +9410,7 @@ export default (): Record<string, unknown> => {
      *
      * A validator can pass its own message as the second argument of its callback
      * (`callback(false, 'Enter a number from 1 to 100')`). That message wins over this option.
-     * The message is kept on the cell meta as `invalidReason` while the cell is invalid, and removed
-     * when the cell becomes valid. The [`validationMessages`](#validationmessages) option shows it in a popup.
+     * The [`validationMessages`](#validationmessages) option shows the message in a popup.
      *
      * You can set the `validationMessage` option to one of the following:
      *
@@ -9423,9 +9422,9 @@ export default (): Record<string, unknown> => {
      *
      * The validator's callback takes the same string or object.
      *
-     * The object's `description` is the message. Its `title` replaces the "Error" title of the popup, and is
-     * kept on the cell meta as `invalidReasonTitle` while the cell is invalid. Without a `title`, the popup
-     * shows "Error". An object with an empty or missing `description` counts as no message.
+     * The object's `description` is the message. Its `title` replaces the "Error" title of the popup.
+     * Without a `title`, the popup shows "Error". An object with an empty or missing `description` counts
+     * as no message.
      *
      * @memberof Options#
      * @type {string|object|Function}
