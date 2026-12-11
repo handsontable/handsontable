@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../core/types';
 import type { CellProperties } from '../../settings';
 import { TextEditor } from '../textEditor';
+import { OpeningText } from '../utils/openingText';
 import { EDITOR_STATE } from '../baseEditor';
 import {
   setCaretPosition, getFixedContainingBlockRect, setAttribute, removeAttribute,
@@ -25,7 +26,6 @@ import {
 import { isLongPressReplay } from '../../helpers/dom/longPress';
 import { armPressRelease, getCoordsWithinGrid } from '../../helpers/dom/pointerRelease';
 import { extend } from '../../helpers/object';
-import { stringify } from '../../helpers/mixed';
 import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts';
 import {
   A11Y_ACTIVEDESCENDANT,
@@ -201,35 +201,17 @@ export class HandsontableEditor extends TextEditor {
    * `offsetHeight`, which comes back a pixel or two off the height that was set, so a gate on it
    * would never match and every scroll event would pay a sub-grid render.
    *
-   * `protected` rather than private because {@link AutocompleteEditor} writes the height through
-   * its own `setDropdownHeight()` and needs the same gate - without it a trimmed list re-wrote the
-   * identical height twice per scroll event.
+   * Without that gate a trimmed list re-wrote the identical height twice per scroll event.
    */
   protected appliedDropdownHeight = 0;
 
   /**
-   * The text the editor opened with when it was seeded from the cell, or `null` when it opened with
-   * text of its own (a fast edit, `beginEditing('x')`) or is closed. While the editor still holds it,
-   * the user has changed nothing, and confirming must not replace the cell's value
+   * The text the editor opened with when it was seeded from the cell. While the editor still holds
+   * it, the user has changed nothing, and confirming must not replace the cell's value
    * (`isEditUnchanged()`). It is the text the input holds, not the stored value: a single-line input
    * drops a line break the stored value has.
-   *
-   * @type {string | null}
    */
-  #openedText: string | null = null;
-  /**
-   * Whether the input dropped part of the text the editor opened with (a line break), so the base
-   * unchanged-edit rule, which compares with the seeded value, cannot see that the user typed nothing.
-   *
-   * @type {boolean}
-   */
-  #openedTextIsLossy = false;
-  /**
-   * Whether the input dropped part of the text the last `setValue()` call gave it.
-   *
-   * @type {boolean}
-   */
-  #lastValueIsLossy = false;
+  #openingText = new OpeningText();
   /**
    * The wait for a list cell the field should name but the list has not drawn yet: the list grid it
    * waits on and the `afterScrollVertically` listener. At most one wait is pending; a newer point at a
@@ -243,14 +225,13 @@ export class HandsontableEditor extends TextEditor {
   #listCellIdCount = 0;
 
   /**
-   * Whether the field exposes the list as a grid popup: `combobox` with `aria-haspopup="grid"`, the
-   * list a named `grid` of `gridcell`s, and ArrowLeft and ArrowRight moving across the list's columns.
-   * `AutocompleteEditor` exposes its list as a `listbox` instead, and answers `false`.
+   * Tells whether the editor shows a list under its field. This editor always does, so it is drawn on
+   * the layer above the grid's overlays.
    *
    * @private
    * @returns {boolean}
    */
-  protected exposesGridPopup(): boolean {
+  protected usesListLayer(): boolean {
     return true;
   }
 
@@ -258,10 +239,8 @@ export class HandsontableEditor extends TextEditor {
    * The value the inner grid contributes to the commit, or `undefined` to leave the typed value
    * alone.
    *
-   * Here that is simply whatever the inner grid has selected: it is selected either by the user or
-   * by `open()`, and both describe the list on screen by construction. `AutocompleteEditor` derives
-   * its selection from the typed value through a DEFERRED query, so its selection can describe
-   * older text than the value being committed, and it overrides this.
+   * That is whatever the inner grid has selected: it is selected either by the user or by `open()`,
+   * and both describe the list on screen by construction.
    *
    * @private
    * @returns {*}
@@ -339,10 +318,9 @@ export class HandsontableEditor extends TextEditor {
 
   /**
    * Keeps every element of the opened list out of the focus order while the grid's `ariaTags` is on: the
-   * browser focus stays in the field, whether the list is a grid popup or (in `AutocompleteEditor`) a
-   * listbox. The list's engine writes `tabindex="-1"` on its scroll holders (the master table's and each
-   * overlay clone's) and, with the list's own `ariaTags` on, on its drawn cells. A focusable holder under
-   * the presentational table markup is a child neither the `grid` nor the `listbox` role allows, so the
+   * browser focus stays in the field. The list's engine writes `tabindex="-1"` on its scroll holders (the
+   * master table's and each overlay clone's) and, with the list's own `ariaTags` on, on its drawn cells. A
+   * focusable holder under the presentational table markup is a child the `grid` role does not allow, so the
    * attribute is removed now and after every render and scroll (a scroll draws the list without
    * `afterRender`). The list grid is built anew on every open, so its hooks go with it.
    */
@@ -358,23 +336,21 @@ export class HandsontableEditor extends TextEditor {
   }
 
   /**
-   * Wires the field to the opened list, for both popups: the grid popup of this editor, and the listbox of
-   * `AutocompleteEditor`, which writes the listbox role and name itself. For a grid popup it gives the list
-   * the role `grid` and the field's name (`A, row 1`). For both it names the highlighted item through
-   * `aria-activedescendant` from now on, removes that reference when the list highlights nothing, and points it
-   * again after every render and scroll, so it never names an item the list redrew elsewhere or no longer
-   * draws. The field names an item only while the list is shown ({@link HandsontableEditor#isListShown}): a
-   * list hidden for a scroll, closed by a theme change, or holding no choice keeps its selection and takes
-   * keys, and names nothing. Written only while the grid's `ariaTags` is on; the list's own `ariaTags` (the
-   * cell's `handsontable` settings can turn it off) decides whether a grid popup is exposed as a grid at all.
-   * The list grid is built anew on every open, so its hooks go with it.
+   * Wires the field to the opened list. It gives the list the role `grid` and the field's name (`A, row 1`),
+   * names the highlighted item through `aria-activedescendant` from now on, removes that reference when the
+   * list highlights nothing, and points it again after every render and scroll, so it never names an item the
+   * list redrew elsewhere or no longer draws. The field names an item only while the list is shown
+   * ({@link HandsontableEditor#isListShown}): a list hidden for a scroll or closed by a theme change keeps its
+   * selection and takes keys, and names nothing. Written only while the grid's `ariaTags` is on; the list's own
+   * `ariaTags` (the cell's `handsontable` settings can turn it off) decides whether the popup is exposed as a
+   * grid at all. The list grid is built anew on every open, so its hooks go with it.
    */
   #wireListPopup(): void {
     if (!this.hot.getSettings().ariaTags) {
       return;
     }
 
-    if (this.exposesGridPopup() && this.htEditor.getSettings().ariaTags) {
+    if (this.htEditor.getSettings().ariaTags) {
       const listRoot = this.htEditor.rootElement;
 
       // The nested grid names its root `treegrid`, which is not a popup role a combobox can control. The
@@ -402,8 +378,8 @@ export class HandsontableEditor extends TextEditor {
   }
 
   /**
-   * Tells whether the opened list is on screen. Here that is whether the editor is open: a list hidden for a
-   * scroll or closed by a theme change is not. `AutocompleteEditor` also hides a list that holds no choice.
+   * Tells whether the opened list is on screen. That is whether the editor is open: a list hidden for a
+   * scroll or closed by a theme change is not.
    *
    * @private
    * @returns {boolean}
@@ -414,8 +390,8 @@ export class HandsontableEditor extends TextEditor {
 
   /**
    * Raises the field's `aria-expanded`, points `aria-controls` at the list, and names its highlighted item, for
-   * a list that is shown again (an open, a scroll round-trip, a list that holds choices again). A grid popup
-   * built with its own `ariaTags` off is not exposed as a grid, so the field controls nothing then.
+   * a list that is shown again (an open or a scroll round-trip). A popup built with its own `ariaTags` off is
+   * not exposed as a grid, so the field controls nothing then.
    *
    * @private
    */
@@ -457,13 +433,13 @@ export class HandsontableEditor extends TextEditor {
   }
 
   /**
-   * Tells whether the list's items carry the roles a reference can name: always for the listbox, whose
-   * renderer writes them, and for a grid popup only while the list's own `ariaTags` is on.
+   * Tells whether the list's items carry the roles a reference can name: only while the list's own `ariaTags`
+   * is on.
    *
    * @returns {boolean}
    */
   #listExposesItems(): boolean {
-    return !this.exposesGridPopup() || this.htEditor.getSettings().ariaTags === true;
+    return this.htEditor.getSettings().ariaTags === true;
   }
 
   /**
@@ -501,7 +477,7 @@ export class HandsontableEditor extends TextEditor {
    * may now show another row, or carry another id.
    */
   #onListRender = (): void => {
-    if (this.hot.getSettings().ariaTags && this.exposesGridPopup() && this.htEditor.getSettings().ariaTags) {
+    if (this.hot.getSettings().ariaTags && this.htEditor.getSettings().ariaTags) {
       this.#writeGridPopupRowCount();
     }
 
@@ -540,7 +516,7 @@ export class HandsontableEditor extends TextEditor {
    * which outlives the grid: the next list may be built with its `ariaTags` off.
    */
   #clearGridPopupRoot(): void {
-    if (this.hot.getSettings().ariaTags && this.exposesGridPopup()) {
+    if (this.hot.getSettings().ariaTags) {
       removeAttribute(this.htContainer, [
         'role', 'aria-label', 'aria-rowcount', 'aria-colcount', 'aria-multiselectable',
       ]);
@@ -715,17 +691,14 @@ export class HandsontableEditor extends TextEditor {
 
   /**
    * Arms the reflow watch again for the open editor (the grid root while the editor is open, nothing
-   * otherwise). {@link AutocompleteEditor} calls it when the cell scrolls back with no choice to show, so the
-   * list it shows on the next keystroke still follows a reflow.
+   * otherwise).
    */
   protected watchListAnchor(): void {
     this.#follower?.watchAnchor();
   }
 
   /**
-   * Re-anchors the re-shown dropdown to the edited cell's new viewport position. Split from
-   * {@link HandsontableEditor#showAfterScroll} so {@link AutocompleteEditor} can re-measure the list to
-   * its choices before the flip pass reads its size.
+   * Re-anchors the re-shown dropdown to the edited cell's new viewport position.
    *
    * @private
    */
@@ -762,9 +735,8 @@ export class HandsontableEditor extends TextEditor {
       fillHandle: false,
       autoWrapCol: false,
       autoWrapRow: false,
-      // The list follows the grid's ARIA when the field exposes it as a grid popup; the autocomplete
-      // listbox builds its own roles over a list without them.
-      ariaTags: this.exposesGridPopup() ? this.hot.getSettings().ariaTags : false,
+      // The list follows the grid's ARIA: it is exposed as a grid popup.
+      ariaTags: this.hot.getSettings().ariaTags,
       themeName: this.hot.getCurrentThemeName(),
       beforeOnCellMouseDown: () => this.#rememberSelectionBeforePress(),
       afterOnCellMouseDown: (event: Event, coords: Record<string, number>) => this.#startOptionPress(event, coords),
@@ -817,14 +789,11 @@ export class HandsontableEditor extends TextEditor {
 
     const opensOnCellValue = typeof newInitialValue !== 'string' && this.isInFullEditMode();
 
-    this.#openedText = null;
+    this.#openingText.reset();
     super.beginEditing(newInitialValue, event);
 
-    // Read after the seed, before the autocomplete editor's deferred first query: the query compares
-    // against it.
     if (opensOnCellValue && this.isOpened()) {
-      this.#openedText = this.TEXTAREA.value;
-      this.#openedTextIsLossy = this.#lastValueIsLossy;
+      this.#openingText.capture(this.TEXTAREA.value);
     }
   }
 
@@ -836,7 +805,7 @@ export class HandsontableEditor extends TextEditor {
   setValue(newValue?: unknown): void {
     super.setValue(newValue);
 
-    this.#lastValueIsLossy = stringify(newValue) !== this.TEXTAREA.value;
+    this.#openingText.noteValue(newValue, this.TEXTAREA.value);
   }
 
   /**
@@ -846,9 +815,7 @@ export class HandsontableEditor extends TextEditor {
    * @returns {boolean}
    */
   protected holdsOpeningText(): boolean {
-    const openedWith = this.#openedText;
-
-    return openedWith !== null && openedWith !== '' && this.TEXTAREA.value === openedWith;
+    return this.#openingText.isHeld(this.TEXTAREA.value);
   }
 
   /**
@@ -868,8 +835,7 @@ export class HandsontableEditor extends TextEditor {
     // Not `holdsOpeningText()`: a value made of line breaks only opens as an empty field, and an
     // empty opening text counts here.
     return super.isEditUnchanged(held, value) ||
-      (this.#openedTextIsLossy && this.innerSelectionOrigin !== 'user' &&
-        this.#openedText !== null && this.TEXTAREA.value === this.#openedText);
+      (this.innerSelectionOrigin !== 'user' && this.#openingText.isHeldLossy(this.TEXTAREA.value));
   }
 
   /**
@@ -880,16 +846,13 @@ export class HandsontableEditor extends TextEditor {
   protected resetValueBeforeEdit(): void {
     super.resetValueBeforeEdit();
 
-    if (this.#openedText !== null) {
-      this.#openedText = this.TEXTAREA.value;
-      this.#openedTextIsLossy = this.#lastValueIsLossy;
-    }
+    this.#openingText.reseed(this.TEXTAREA.value);
   }
 
   /**
    * Creates an editor's elements and adds necessary CSS classnames. The editor edits in a single-line
-   * `<input type="text">`, not the `<textarea>` of `TextEditor`: the autocomplete and dropdown editors
-   * built on it expose the field as a combobox, a role ARIA in HTML does not allow on a textarea.
+   * `<input type="text">`, not the `<textarea>` of `TextEditor`: the field is exposed as a combobox, a role
+   * ARIA in HTML does not allow on a textarea.
    */
   createElements(): void {
     super.createElements('input');
@@ -899,7 +862,7 @@ export class HandsontableEditor extends TextEditor {
     // overlay, and its name carries the column title ("Email, row 1").
     this.TEXTAREA.setAttribute('autocomplete', 'off');
 
-    if (this.hot.getSettings().ariaTags && this.exposesGridPopup()) {
+    if (this.hot.getSettings().ariaTags) {
       setAttribute(this.TEXTAREA, [
         A11Y_COMBOBOX(),
         A11Y_HASPOPUP('grid'),
@@ -958,10 +921,10 @@ export class HandsontableEditor extends TextEditor {
    * cell moves relative to the containing block as the page scrolls, so the answer goes stale,
    * and re-applying a stale "flipped" answer walks the list off the top edge.
    *
-   * The cost is that `AutocompleteEditor` re-clamps the list through `updateSettings()` here,
-   * which is a sub-grid render. It only fires while the list does not fit the space it has
-   * (`limitDropdownIfNeeded()` returns early otherwise), so a list with room around it pays two
-   * `getBoundingClientRect()` reads and a couple of style writes per event.
+   * The cost is that the list is re-clamped through `updateSettings()` here, which is a sub-grid
+   * render. It only fires while the list does not fit the space it has (`limitDropdownIfNeeded()`
+   * returns early otherwise), so a list with room around it pays two `getBoundingClientRect()`
+   * reads and a couple of style writes per event.
    */
   #repositionDropdown(): void {
     // `isDestroyed` first, because `getEditedCell()` throws on a destroyed instance. A scroll
@@ -1054,13 +1017,11 @@ export class HandsontableEditor extends TextEditor {
    * Capping to the free space rather than to the whole containing block keeps the edited cell
    * visible, which is what the `absolute` rules did.
    *
-   * {@link AutocompleteEditor} overrides this to trim to whole rows against the choices it holds.
-   *
    * @param {number} spaceAvailable The free space in px on the side the list is placed.
    */
   limitDropdownIfNeeded(spaceAvailable: number): void {
     // Never collapse to a sliver that hides every choice - the flexbox-squeezed grids of #8872.
-    // One row is the same floor `AutocompleteEditor` and the MultiSelect controller keep.
+    // One row is the same floor the MultiSelect controller keeps.
     const rowHeight = this.htEditor.stylesHandler.getDefaultRowHeight() ?? 0;
     const height = capEditorListHeight(this.#wantedDropdownHeight, spaceAvailable, rowHeight);
 
@@ -1352,8 +1313,7 @@ export class HandsontableEditor extends TextEditor {
   /**
    * The height the untrimmed list renders at, before anything trims it to the room around its cell: the height
    * the side the list opens on is decided with. It is the size the list is written at plus the frame of its box
-   * (`getDropdownFrameHeight()`). {@link AutocompleteEditor} overrides it with the height of the choices it
-   * holds, which it re-measures as the filter changes them.
+   * (`getDropdownFrameHeight()`).
    *
    * @returns {number}
    */
@@ -1740,9 +1700,8 @@ export class HandsontableEditor extends TextEditor {
   }
 
   /**
-   * Whether ArrowLeft and ArrowRight move across the list's columns: in a grid popup (not the
-   * autocomplete listbox) that is on screen, has more than one column, and highlights a row the user
-   * picked (with the arrow keys or a click). A row the editor highlighted itself (strict mode
+   * Whether ArrowLeft and ArrowRight move across the list's columns: when the list is on screen, has more than
+   * one column, and highlights a row the user picked (with the arrow keys or a click). A row the editor highlighted itself (strict mode
    * highlights the first one when the list opens) does not count, and neither does a list hidden for
    * a scroll, which keeps its highlight. Otherwise the keys move the caret, or close the editor, as
    * they do in any text editor.
@@ -1750,7 +1709,7 @@ export class HandsontableEditor extends TextEditor {
    * @returns {boolean}
    */
   #canMoveListColumn(): boolean {
-    return this.exposesGridPopup() && this.isListShown() && this.innerSelectionOrigin === 'user' &&
+    return this.isListShown() && this.innerSelectionOrigin === 'user' &&
       !!this.htEditor && !!this.htEditor.getSelectedActive() && this.htEditor.countCols() > 1;
   }
 
