@@ -295,6 +295,29 @@ export class CustomBordersLabPage {
   }
 
   /**
+   * Where the pixels of `color` lie across a cell's `start` or `top` boundary, read from the same 8px strip as
+   * {@link CustomBordersLabPage#edgePixelCount}: each pixel's offset from the boundary, in screen order (0 is the
+   * cell's first pixel, -1 the one before it). A count cannot tell an edge from the same edge moved, because the
+   * strip holds it either way; the offsets can.
+   */
+  async edgePixelOffsets(
+    row: number, col: number, edge: 'start' | 'top', color: string, isRtl = false,
+  ): Promise<number[]> {
+    const cell = await this.page.evaluate(([r, c]) => {
+      const rect = (window as any).hot.getCell(r, c, true).getBoundingClientRect();
+
+      return { left: rect.left, right: rect.right, top: rect.top, middleX: rect.left + rect.width / 2, middleY: rect.top + rect.height / 2 };
+    }, [row, col] as const);
+    const isStart = edge === 'start';
+    const boundary = Math.round(isStart ? (isRtl ? cell.right : cell.left) : cell.top);
+    const clip = isStart ?
+      { x: boundary - 4, y: Math.floor(cell.middleY), width: 8, height: 1 } :
+      { x: Math.floor(cell.middleX), y: boundary - 4, width: 1, height: 8 };
+
+    return (await this.#colorPixelIndexes(clip, color)).map(index => index - 4);
+  }
+
+  /**
    * How many pixels of `color` a custom edge of the cell at `row`, `col` shows before a freeze line: its
    * bottom edge before the `fixedRowsBottom` line, or its inline-end edge before the `fixedColumnsEnd` line.
    * Read from a 12px strip across the line, centered on the frozen clone's first pixel, at the middle of the
@@ -355,21 +378,36 @@ export class CustomBordersLabPage {
    * edge that runs on unbroken across the line reads 12 and one that stops short of the clone reads less.
    */
   async freezeLineCrossingEdgePixelCount(
-    row: number, col: number, line: 'bottom' | 'end', color: string, isRtl = false,
+    row: number, col: number, line: 'top' | 'bottom' | 'start' | 'end', color: string, isRtl = false,
   ): Promise<number> {
     const { x, y } = await this.page.evaluate(([r, c, l, rtl]) => {
       const hot = (window as any).hot;
       const cell = hot.getCell(r, c, true).getBoundingClientRect();
-      const clone = hot.rootElement.querySelector(l === 'bottom' ? '.ht_clone_bottom .wtHolder' : '.ht_clone_inline_end .wtHolder')
-        .getBoundingClientRect();
+      const selectors: Record<string, string> = {
+        top: '.ht_clone_top .htCore',
+        bottom: '.ht_clone_bottom .wtHolder',
+        start: '.ht_clone_inline_start .htCore',
+        end: '.ht_clone_inline_end .wtHolder',
+      };
+      const clone = hot.rootElement.querySelector(selectors[l]).getBoundingClientRect();
+      const cellStartX = Math.round(rtl ? cell.right - 1 : cell.left);
 
+      // The line's pixel: the first one of a bottom or end clone, the last one of a top or start clone's table.
       if (l === 'bottom') {
-        return { x: Math.round(rtl ? cell.right - 1 : cell.left), y: Math.round(clone.top) };
+        return { x: cellStartX, y: Math.round(clone.top) };
+      }
+
+      if (l === 'top') {
+        return { x: cellStartX, y: Math.round(clone.bottom) - 1 };
+      }
+
+      if (l === 'start') {
+        return { x: Math.round(rtl ? clone.left : clone.right - 1), y: Math.round(cell.top) };
       }
 
       return { x: Math.round(rtl ? clone.right - 1 : clone.left), y: Math.round(cell.top) };
     }, [row, col, line, isRtl] as const);
-    const clip = line === 'bottom' ?
+    const clip = line === 'top' || line === 'bottom' ?
       { x, y: y - 6, width: 1, height: 12 } :
       { x: x - 6, y, width: 12, height: 1 };
 
@@ -382,6 +420,15 @@ export class CustomBordersLabPage {
   async #countColorPixels(
     clip: { x: number, y: number, width: number, height: number }, color: string,
   ): Promise<number> {
+    return (await this.#colorPixelIndexes(clip, color)).length;
+  }
+
+  /**
+   * The indexes, in reading order, of the pixels of `color` in a screenshot of `clip`.
+   */
+  async #colorPixelIndexes(
+    clip: { x: number, y: number, width: number, height: number }, color: string,
+  ): Promise<number[]> {
     const shot = await this.page.screenshot({ clip, scale: 'css' });
 
     return this.page.evaluate(async([base64, wanted]) => {
@@ -400,16 +447,16 @@ export class CustomBordersLabPage {
       context.drawImage(image, 0, 0);
 
       const { data } = context.getImageData(0, 0, image.width, image.height);
-      let count = 0;
+      const indexes: number[] = [];
 
       for (let i = 0; i < data.length; i += 4) {
         if (`rgb(${data[i]}, ${data[i + 1]}, ${data[i + 2]})` === wanted) {
-          count += 1;
+          indexes.push(i / 4);
         }
       }
 
-      return count;
-    }, [shot.toString('base64'), color]);
+      return indexes;
+    }, [shot.toString('base64'), color] as const);
   }
 
   /** How many times `afterCustomBordersUpdate` has fired since the grid was created. */

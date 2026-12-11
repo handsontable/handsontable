@@ -44,20 +44,25 @@ function rowsSnapshot(lastFull: number, lastPartial: number, bottomCloneCoversLi
  * @param {string} [options.selectionType] The border's selection type.
  * @param {Array} [options.columnHeaders=[]] The column header renderers (one per header row).
  * @param {boolean} [options.externalRowCalculator=false] Whether AutoRowSize supplies the row heights.
+ * @param {number} [options.fixedRowsTop=0] Frozen top rows.
+ * @param {string} [options.cellBorderWidth] The cells' rendered bottom border width (below 100% zoom it is
+ *   inflated past the whole pixel, which the hider compensation carries).
  * @returns {object}
  */
 function createBorder({ totalRows = 20, fixedRowsBottom = 0, overlay = 'master', snapshot = null as unknown,
-  selectionType = 'focus', columnHeaders = [] as unknown[], externalRowCalculator = false } = {}): BorderStub {
+  selectionType = 'focus', columnHeaders = [] as unknown[], externalRowCalculator = false, fixedRowsTop = 0,
+  cellBorderWidth = undefined as string | undefined } = {}): BorderStub {
   const wtSettings = new Settings({
     facade: () => {},
     data: () => '',
     table: {},
     totalRows: () => totalRows,
     totalColumns: () => 10,
-    fixedRowsTop: 0,
+    fixedRowsTop: () => fixedRowsTop,
     fixedRowsBottom: () => fixedRowsBottom,
     columnHeaders,
     externalRowCalculator,
+    stylesHandler: cellBorderWidth === undefined ? null : { getStyleForTD: () => cellBorderWidth },
   });
   const wot = {
     getSetting: (key: string) => wtSettings.getSetting(key),
@@ -187,6 +192,53 @@ describe('Border bottom freeze-line predicates', () => {
       });
 
       expect(call(border, 'isCustomBottomEdgeUnderBottomClone', 9)).toBe(false);
+    });
+
+    it('should allow the calculators\' rounding of that pixel, and no more than half a pixel of it', () => {
+      const shown = (visibleHeight: number) => call(createBorder({
+        fixedRowsBottom: 2, snapshot: rowsSnapshot(9, 10, true, visibleHeight), selectionType: CUSTOM,
+      }), 'isCustomBottomEdgeUnderBottomClone', 9);
+
+      expect([1.4, 1.5, 1.6].map(shown)).toEqual([true, true, false]);
+    });
+
+    it('should read the pixel below 100% zoom, where the cells\' border is inflated past it', () => {
+      // At 90% a 1px border renders 1.11111px wide, which the hider compensation carries.
+      const shown = (visibleHeight: number) => call(createBorder({
+        fixedRowsBottom: 2,
+        snapshot: rowsSnapshot(9, 10, true, visibleHeight),
+        selectionType: CUSTOM,
+        cellBorderWidth: '1.11111px',
+      }), 'isCustomBottomEdgeUnderBottomClone', 9);
+
+      expect([1.11, 1.6, 1.62].map(shown)).toEqual([true, true, false]);
+    });
+
+    it('should be false for a row of the bottom band, which the bottom clone draws itself', () => {
+      // A short grid: the calculators count row 18, a frozen bottom row, as the last fully visible one.
+      const border = createBorder({
+        totalRows: 20, fixedRowsBottom: 2, snapshot: rowsSnapshot(18, 19, true, 1), selectionType: CUSTOM,
+      });
+
+      expect(call(border, 'isCustomBottomEdgeUnderBottomClone', 18)).toBe(false);
+    });
+
+    it('should be false for a row of the top band, even where the two bands meet', () => {
+      // Rows 0-17 are frozen at the top and 18-19 at the bottom: row 17 is the "last scrollable" row by index.
+      const border = createBorder({
+        totalRows: 20, fixedRowsTop: 18, fixedRowsBottom: 2, snapshot: rowsSnapshot(17, 17), selectionType: CUSTOM,
+      });
+
+      expect(call(border, 'isFrozenBottomBoundaryEdge', 17)).toBe(true);
+      expect(call(border, 'isCustomBottomEdgeUnderBottomClone', 17)).toBe(false);
+    });
+
+    it('should be true for the first scrollable row after the top band when it ends on the line', () => {
+      const border = createBorder({
+        totalRows: 20, fixedRowsTop: 17, fixedRowsBottom: 2, snapshot: rowsSnapshot(17, 17), selectionType: CUSTOM,
+      });
+
+      expect(call(border, 'isCustomBottomEdgeUnderBottomClone', 17)).toBe(true);
     });
 
     it('should be false for that shape when a column header owns the first-row pixel', () => {

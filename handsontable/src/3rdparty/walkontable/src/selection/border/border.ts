@@ -1327,7 +1327,11 @@ class Border {
    * @returns {boolean}
    */
   isCustomBottomEdgeUnderBottomClone(toRow: number): boolean {
-    if (!this.isCustomBorder() || (this.wot.getSetting('fixedRowsBottom') as number) <= 0) {
+    const fixedRowsBottom = this.wot.getSetting('fixedRowsBottom') as number;
+
+    // A row of the frozen top band is drawn by the top overlays, above the bottom clone, so its edge is not under
+    // it, even where the two bands meet (`fixedRowsTop + fixedRowsBottom` covers every row).
+    if (!this.isCustomBorder() || fixedRowsBottom <= 0 || toRow < (this.wot.getSetting('fixedRowsTop') as number)) {
       return false;
     }
 
@@ -1338,7 +1342,9 @@ class Border {
     const master = this.wot.cloneSource ?? this.wot;
     const snapshot = master.wtOverlays.selectionVisibleRange;
 
-    if (!snapshot || snapshot.lastPartialRowVisibleHeight === null ||
+    // Only a scrollable row before the last one: a row of the bottom band is drawn by the bottom clone itself.
+    if (toRow >= (this.wot.getSetting('totalRows') as number) - fixedRowsBottom - 1 ||
+        !snapshot || snapshot.lastPartialRowVisibleHeight === null ||
         snapshot.row.full[1] !== toRow || snapshot.row.partial[1] !== toRow + 1) {
       return false;
     }
@@ -1369,7 +1375,7 @@ class Border {
    * own extent, not that cell's. The `'meta'` source gives the whole block: the `'render'` one is clamped to the
    * overlay being drawn, which inside a frozen clone ends on the freeze line. A custom border keeps its own row:
    * no frozen overlay draws a copy of it, so a bottom freeze-line rule read for the block's last row would hide
-   * or move an edge nothing else draws. Its column was always read from the block, for the end line.
+   * an edge nothing else draws. Its column was always read from the block, for the end line.
    *
    * The corner is extended only for a box of one coordinate, which is how a merged cell arrives. A cell range is
    * already grown over whole merges, and a header selection is never grown (it can cut a merge, also one rooted
@@ -2545,14 +2551,24 @@ class Border {
     // is hidden (an interior cell of a range that runs into the frozen tracks) keeps its box, or its other edges
     // would stop short of the clone and leave a gap.
     // A merged cell arrives as its first cell, while its box (and so its bottom and end edges) is the whole
-    // block's, so the lines are tested against the block's last row and column.
+    // block's, so the lines are tested against the block's last row and column. An overlay that renders only
+    // part of the block (one side of a freeze line it crosses) hides the edges inside the block, and keeps its
+    // box, or its start and end (top and bottom) edges would stop short of the seam.
+    const mergedBlockEdges = this.resolveMergedBlockEdges(toRow, toColumn, isMultiple, {
+      firstRow: firstRenderedRow,
+      lastRow: lastRenderedRow,
+      firstColumn: firstRenderedColumn,
+      lastColumn: lastRenderedColumn,
+    });
     const [edgeRow, edgeColumn] = this.getCustomBorderEdgeCorner(corners);
 
-    if (!this.settings.end?.hide && this.isCustomEndEdgeUnderInlineEndClone(edgeColumn)) {
+    if (!this.settings.end?.hide && !mergedBlockEdges.interiorEdges?.end &&
+        this.isCustomEndEdgeUnderInlineEndClone(edgeColumn)) {
       width = Math.max(width - Math.ceil(parseInt(this.endStyle!.width, 10) / 2), 0);
     }
 
-    if (!this.settings.bottom?.hide && this.isCustomBottomEdgeUnderBottomClone(edgeRow)) {
+    if (!this.settings.bottom?.hide && !mergedBlockEdges.interiorEdges?.bottom &&
+        this.isCustomBottomEdgeUnderBottomClone(edgeRow)) {
       height = Math.max(height - Math.ceil(parseInt(this.bottomStyle!.height, 10) / 2), 0);
     }
 
@@ -2565,13 +2581,6 @@ class Border {
       fromTDEl,
       toTDEl,
     );
-
-    const mergedBlockEdges = this.resolveMergedBlockEdges(toRow, toColumn, isMultiple, {
-      firstRow: firstRenderedRow,
-      lastRow: lastRenderedRow,
-      firstColumn: firstRenderedColumn,
-      lastColumn: lastRenderedColumn,
-    });
 
     return {
       fromRow,
