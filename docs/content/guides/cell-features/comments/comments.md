@@ -104,6 +104,12 @@ After you've enabled the plugin, the [Context Menu](@/guides/accessories-and-men
 - Delete comment
 - Read-only comment
 
+## Show comments from the keyboard
+
+When you select a cell with a comment, the comment opens next to the cell, read only. It closes when you select another cell, and hides while you edit the cell's value. Press <kbd>**Escape**</kbd> to hide it until you select another cell. To edit the comment, press <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> or select **Edit comment** in the context menu.
+
+When a cell has both a validation error message and a comment, the comment shows under the error message. While a header or a frozen row or column covers part of the selected cell, both hide, and they show again when the whole cell is back in view.
+
 ## Set up pre-set comments
 
 You can also pre-define comments for your table. Comments are stored in the table's/column's/cell's metadata object and you can declare as any value of the respective type. For example:
@@ -451,7 +457,7 @@ Cells with comments display a small indicator in the corner. Users can view, edi
 | <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> | <kbd>⌃</kbd>+<kbd>⌥</kbd>+<kbd>**M**</kbd> | Add or edit a comment                   | &cross; | &check; |
 | <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**R**</kbd> | <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>**R**</kbd> | Resize the comment box with the arrow keys | &cross; | &cross; |
 | <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd>                | <kbd>⌘</kbd>+<kbd>**Enter**</kbd>                    | Save and exit the current comment, and return the focus to the cell | &cross; | &check; |
-| <kbd>**Escape**</kbd>                                   | <kbd>**Escape**</kbd>                                      | Exit the current comment without saving and return the focus to the cell. Also hides a comment shown on hover, wherever the focus is. The page still receives the key | &cross; | &cross; |
+| <kbd>**Escape**</kbd>                                   | <kbd>**Escape**</kbd>                                      | Exit the current comment without saving and return the focus to the cell. Also hides a comment shown on hover, wherever the focus is, and a comment the cell selection opened. The page still receives the key | &cross; | &cross; |
 
 ## Related API reference
 

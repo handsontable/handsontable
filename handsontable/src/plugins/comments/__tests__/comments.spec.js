@@ -1,3 +1,21 @@
+/**
+ * Checks that the comment editor is top aligned with its cell, or moved up to stay 12px above the bottom of the
+ * grid's box cut to the viewport. The placement measures the textarea, not its box.
+ *
+ * @param {object} plugin The Comments plugin.
+ * @param {number} row The visual row of the comment's cell.
+ * @param {number} col The visual column of the comment's cell.
+ */
+function expectCommentKeptInGrid(plugin, row, col) {
+  const textarea = plugin.getEditorInputElement();
+  const grid = hot().rootElement.getBoundingClientRect();
+  const limitBottom = Math.min(grid.bottom, document.documentElement.clientHeight);
+  const cellTop = getCell(row, col).getBoundingClientRect().top;
+
+  expect(textarea.closest('.htComments').getBoundingClientRect().top)
+    .toBeCloseTo(Math.min(cellTop, limitBottom - 12 - textarea.offsetHeight), 0);
+}
+
 describe('Comments', () => {
   const id = 'testContainer';
 
@@ -135,7 +153,7 @@ describe('Comments', () => {
         const cellOffset = $(getCell(0, 2)).offset();
         const editorOffset = $editor.offset();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top, 0);
+        expect(editorOffset.top).toBeCloseTo(cellOffset.top + 12, 0);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - 1, 0);
       });
 
@@ -191,7 +209,7 @@ describe('Comments', () => {
         const cellOffset = $(getCell(0, 2)).offset();
         const editorOffset = $editor.offset();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top, 0);
+        expect(editorOffset.top).toBeCloseTo(cellOffset.top + 12, 0);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - 1, 0);
       });
 
@@ -224,7 +242,7 @@ describe('Comments', () => {
         const cellOffset = $(getCell(countRows() - 2, countCols() - (colFromEnd - 1))).offset();
         const editorOffset = $editor.offset();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top, 0);
+        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - colFromEnd);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - 1, 0);
       });
 
@@ -258,7 +276,7 @@ describe('Comments', () => {
         const editorWidth = $editor.outerWidth();
 
         expect(editorOffset.top).toBeCloseTo(cellOffset.top, 0);
-        expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 2, 0);
+        expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 1, 0);
       });
 
       it('should display the comment editor on the top-left of the cell when there is not enough space of the' +
@@ -288,16 +306,14 @@ describe('Comments', () => {
         const $editor = $(plugin.getEditorInputElement());
         const $cell = $(getCell(countRows() - 2, countCols() - 2));
         const cellOffset = $cell.offset();
-        const cellHeight = $cell.outerHeight();
 
         plugin.showAtCell(countRows() - 2, countCols() - 2);
 
         let editorOffset = $editor.offset();
         let editorWidth = $editor.outerWidth();
-        let editorHeight = $editor.outerHeight();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top - editorHeight + cellHeight - 1, 0);
-        expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 2, 0);
+        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - 2);
+        expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 1, 0);
 
         // Set the comment editor height/width to 2 rows/columns + 5px, which should overlap the scrollbar by `5px`.
         // If the editor overlaps the scrollbar, it should be flipped.
@@ -313,10 +329,9 @@ describe('Comments', () => {
 
         editorOffset = $editor.offset();
         editorWidth = $editor.outerWidth();
-        editorHeight = $editor.outerHeight();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top - editorHeight + cellHeight - 1, 0);
-        expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 2, 0);
+        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - 2);
+        expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 1, 0);
       });
 
       it('should display the comment editor on the top-left of the cell when there is not enough space of the' +
@@ -370,7 +385,7 @@ describe('Comments', () => {
 
         const editorOffset = $editor.offset();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top, 0);
+        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - 2);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left + cellWidth - 1, 0);
       });
 
@@ -401,11 +416,9 @@ describe('Comments', () => {
 
         const cell = $(getCell(countRows() - 1, 1));
         const cellOffset = cell.offset();
-        const cellHeight = cell.outerHeight();
         const editorOffset = $editor.offset();
-        const editorHeight = $editor.outerHeight();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top - editorHeight + cellHeight - 1, 0);
+        expectCommentKeptInGrid(plugin, countRows() - 1, 0);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - 1, 0);
       });
     });
@@ -1254,7 +1267,7 @@ describe('Comments', () => {
       plugin.showAtCell(1, 1);
 
       expect($editor.offset().top).toBeCloseTo($mergedCell.offset().top, 0);
-      expect($editor.offset().left).toBeCloseTo($mergedCell.offset().left + $mergedCell.outerWidth() - 1, 0);
+      expect($editor.offset().left).toBeCloseTo($mergedCell.offset().left + $mergedCell.outerWidth(), 0);
     });
   });
 
@@ -1275,56 +1288,42 @@ describe('Comments', () => {
 
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
+      const rect = element => element.getBoundingClientRect();
+      const expectEditorAt = (top, left) => {
+        const box = rect(editor.closest('.htComments'));
+        const grid = rect(hot.rootElement);
+        const topKeptInGrid = Math.min(Math.max(top, grid.top + 12), grid.bottom - 12 - editor.offsetHeight);
+
+        expect(box.top).toBeCloseTo(topKeptInGrid, 0);
+        expect(box.left).toBeCloseTo(left, 0);
+      };
 
       plugin.showAtCell(0, 0);
-
-      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(hot.rootElement).offset().top, 0);
-      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(hot.rootElement).offset().left, 0);
+      expectEditorAt(rect(hot.rootElement).top, rect(hot.rootElement).left);
 
       plugin.showAtCell(1, 1);
-
-      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(hot.rootElement).offset().top, 0);
-      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(hot.rootElement).offset().left, 0);
+      expectEditorAt(rect(hot.rootElement).top, rect(hot.rootElement).left);
 
       plugin.showAtCell(2, 2);
-
-      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(2, 3)).offset().top, 0);
-      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(getCell(2, 3)).offset().left, 0);
+      expectEditorAt(rect(getCell(2, 3)).top, rect(getCell(2, 3)).left);
 
       plugin.showAtCell(3, 3);
-
-      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(3, 5)).offset().top, 0);
-      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(getCell(3, 5)).offset().left, 0);
+      expectEditorAt(rect(getCell(3, 5)).top, rect(getCell(3, 5)).left);
 
       plugin.showAtCell(4, 4);
-
-      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(5, 5)).offset().top, 0);
-      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(getCell(5, 5)).offset().left, 0);
+      expectEditorAt(rect(getCell(5, 5)).top, rect(getCell(5, 5)).left);
 
       plugin.showAtCell(5, 5);
-
-      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(5, 6)).offset().top, 0);
-      expect($(editor.closest('.htComments')).offset().left).toBeCloseTo($(getCell(5, 6)).offset().left, 0);
+      expectEditorAt(rect(getCell(5, 6)).top, rect(getCell(5, 6)).left);
 
       plugin.showAtCell(7, 7);
-
-      expect($(editor.closest('.htComments')).offset().top).toBeCloseTo($(getCell(7, 7)).offset().top, 0);
-      expect($(editor.closest('.htComments')).offset().left)
-        .toBeCloseTo($(getCell(7, 7)).offset().left + $(getCell(7, 7)).outerWidth(), 0);
+      expectEditorAt(rect(getCell(7, 7)).top, rect(getCell(7, 7)).right);
 
       plugin.showAtCell(8, 8);
-
-      expect($(editor.closest('.htComments')).offset().top)
-        .toBeCloseTo($(getCell(7, 7)).offset().top + $(getCell(7, 7)).outerHeight(), 0);
-      expect($(editor.closest('.htComments')).offset().left)
-        .toBeCloseTo($(getCell(7, 7)).offset().left + $(getCell(7, 7)).outerWidth(), 0);
+      expectEditorAt(rect(getCell(7, 7)).bottom, rect(getCell(7, 7)).right);
 
       plugin.showAtCell(9, 9);
-
-      expect($(editor.closest('.htComments')).offset().top)
-        .toBeCloseTo($(getCell(7, 7)).offset().top + $(getCell(7, 7)).outerHeight(), 0);
-      expect($(editor.closest('.htComments')).offset().left)
-        .toBeCloseTo($(getCell(7, 7)).offset().left + $(getCell(7, 7)).outerWidth(), 0);
+      expectEditorAt(rect(getCell(7, 7)).bottom, rect(getCell(7, 7)).right);
     });
 
     it('should display the correct values in the comment editor, for cells placed past hidden rows/columns', async() => {

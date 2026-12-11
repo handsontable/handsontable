@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the comments: the comment of the selected cell now opens from the keyboard, read only, sits under the cell's error popup instead of covering it, stays inside the grid, and follows its cell when the grid scrolls.",
+  "type": "changed",
+  "issueOrPR": 14646,
+  "breaking": false,
+  "framework": "none"
+}

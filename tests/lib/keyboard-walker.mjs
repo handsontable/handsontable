@@ -51,6 +51,27 @@ export function isProductStop(stop) {
 }
 
 /**
+ * The popups a focus stop reads in the grid's root container and its marked portals: the menus, the
+ * dialogs and the lists, and the two popups that show text next to a cell (the comment and the
+ * validation message).
+ */
+export const POPUP_SELECTOR = '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], '
+  + '.htContextMenu, .htDropdownMenu, .htComments, .htValidationMessage';
+
+/**
+ * How many of the visible popups a focus stop read count as opened context (WCAG 3.2.1). A menu, a
+ * dialog or a list always counts. A comment counts only while the focus is inside it (the comment
+ * editor). A read-only comment and the validation message show text next to the focused cell, take
+ * no focus and add no tab stop: that is content on focus (WCAG 1.4.13), not a change of context.
+ *
+ * @param {Array<{kind: 'popup'|'comment'|'validation-message', holdsFocus: boolean}>} popups The visible popups.
+ * @returns {number} The count.
+ */
+export function contextPopupCount(popups) {
+  return popups.filter(popup => popup.kind === 'popup' || (popup.kind === 'comment' && popup.holdsFocus)).length;
+}
+
+/**
  * What a Tab walk shows. The walk starts on one sentinel and presses Tab (or Shift+Tab, `backward`)
  * until the focus reaches the other one, leaves the document, comes back to a stop it already
  * visited, or runs out of presses. A walk that reaches the other sentinel or leaves the document left

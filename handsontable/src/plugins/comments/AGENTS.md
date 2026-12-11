@@ -88,17 +88,59 @@ tooltip never appears at all (#8624 / DEV-2596). So:
 Grid-wide shadow-DOM rules (`getDeepActiveElement()`, `getShadowHostChain()`, `composedPath()`) are in the
 core-package `../../../AGENTS.md`.
 
-## The size clamp must run BEFORE `observeSize()`
+## The size cap must run BEFORE `observeSize()`
 
-The editor is capped to the viewport by `shrinkSizeToViewport`, `clampPositionToViewport` and
-`VIEWPORT_MARGIN = 8`, which live in the placement engine (`../../utils/ui/popup/placement/rules/overflow.ts`;
-`viewport.ts` re-exports them, with no warning) — mostly a mobile concern. The `setSize` that applies the
-clamp **must** happen before `observeSize()`, so `EditorResizeObserver`'s `#ignoreInitialCall` guard swallows the resulting resize
-event. In the other order, the clamped size is persisted to the cell meta and overwrites the size the user
-had chosen.
+The placement caps the editor to the grid or the window (`computeCellPopupPosition()` returns `maxWidth` and
+`maxHeight`). The `setSize` that applies the cap **must** happen before `observeSize()`, which records the size the
+placement gave the editor: `EditorResizeObserver` ignores a report of that size (the observer's initial call, or
+the placement's own write) and reports any other size, which `#onEditorResize()` saves. In the other order the
+capped size is saved to the cell meta and overwrites the size the user had chosen.
 
-Both functions are pure — no DOM, no Handsontable — so they are unit-testable in isolation, and the engine's
-fixture replay runs them. Keep them that way.
+`EditorResizeObserver#observe()` observes the textarea once, until `unobserve()` (`hide()`). A second `observe()`
+only records the new placed size: observing again delivers no initial call (a flag set for one swallowed the
+next real resize, so a keyboard resize after a selection reopened the comment was never saved), and observing
+the textarea inside the follower's `ResizeObserver` callback raised the browser's
+`ResizeObserver loop completed with undelivered notifications`. Pinned by `__tests__/editorResizeObserver.unit.ts`,
+`tests/e2e/comments-editor-resize-alternatives.spec.ts` and `tests/e2e/popup-follow-reflow.spec.ts`.
+
+## The selection opens the comment, read only
+
+The comment of the cell the selection's highlight is on opens on `afterSelectionEnd` and `afterDeselect`
+(`#onSelectionChange`, `#showSelectionComment`), as the error popup does: the keyboard reaches a comment with no
+pointer. It takes no focus (`#shownBySelection`), and it closes when the highlight leaves the cell. A focused
+editor is left alone. The comment shortcut and "Edit comment" still open it for editing. When the display
+switch hides a hover comment, the selection comment of the highlighted cell opens again.
+
+- **Escape** hides it too, while its grid has the keyboard (`hot.isListening()`), and the cell is suppressed
+  (`#suppressedCell`) until the highlight leaves it, so the next selection change on the same cell does not
+  reopen it. `preventDefault()` is never called: the page and the grid's own Escape still get the key. The
+  suppression is set whatever opened the comment of the highlighted cell: a click followed by a rest past
+  `displayDelay` turns the selection comment into a hover one (`showAtCell()` from the display switch), and
+  without it the display switch's `hide` hook reopened it through `#showSelectionComment()` once the pointer
+  moved on. A hover show of a suppressed cell is skipped too, so the comment and the error popup of one cell stay
+  hidden together until the highlight leaves.
+- **Escape is read in the capture phase** (`#onDocumentKeyDown`, `{ capture: true }`), before the grid acts on
+  the key. The Escape that closes a cell editor reopens the comment (below), and a listener in the bubble phase
+  then hid it again in the same press.
+- **A cell editor hides it, and its end reopens it.** `afterBeginEditing` hides the comment and adds a finish
+  listener to the editor (`_addFinishListener()`, `#onEditorFinish`); once the editor closed (saved or canceled),
+  the comment of the highlighted cell opens again, read only, as the error popup does. An editor that reopens on
+  a rejected value keeps it hidden.
+- **A press outside every cell leaves a selection comment alone** (`#onMouseDown`): it closes with the
+  selection, so it stays open while `outsideClickDeselects: false` keeps the highlight, and closes on Escape or
+  when the highlight leaves. A hover comment still hides on such a press.
+- **Stacking.** With an error popup on the same cell, the error stays at the cell and the comment sits under it,
+  a theme gap (`var(--ht-gap-size)`) apart (`computeStackedCellPopupPosition()`). The two popups meet through
+  `../../utils/ui/popup/cellPopupStack.ts`: each reports its element and cell (`reportCellPopup()`), the comment
+  reads the lowest box of a lower rank (`getCellPopupStackBase()`), and a change of a lower popup places the
+  comment again (`onCellPopupStackChange()`, `#isPlacing` guards the comment's own report). Rank order: formula
+  error, validation error, comment. The pointer moving from one popup of the cell to another keeps both
+  (`isInOtherCellPopup()` in `#onMouseOver` here, and in the error popup's `#onOut`).
+- **Known limits.** A comment the API opened counts as a hover one for the scroll rule. After a press outside the
+  grid the grid no longer listens, so Escape there leaves a selection comment open; it closes when the highlight
+  moves, or on Escape once the grid has the keyboard again.
+
+Pinned by `tests/e2e/comment-popup.spec.ts`.
 
 ## `DisplaySwitch` owns the show/hide delays
 
@@ -350,19 +392,42 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
 
 ## Editor positioning
 
-- **The arithmetic is the placement engine's; `refreshEditor()` reads, calls, and writes.** It reads the cell's
-  box, the editor's size, the window's size, scroll and scrollbars, and passes them to
-  `computeCommentEditorPosition()` (`../../utils/ui/popup/placement/commentEditor.ts`), then shrinks, clamps and
-  adds `computeSelectionBorderReach()`. The order is the owner's and is part of the placement: `resetSize()` and
-  the merged block's height before `getSize()`, the shrink's `setSize()` before `observeSize()` (above). A rule
-  of where the editor opens changes in the engine, and its fixture replay
-  (`placement/__tests__/commentEditorReplay.unit.ts`) and hand-worked cases (`commentEditor.unit.ts`) with it.
-- **The editor hides on the grid's own scroll, and follows an ancestor's scroll and a resize.** One popup
-  follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries four sources.
-  - `gridScroll` hides the editor on `afterScroll`, registered through the plugin's `addHook()`, so a disable
-    removes it. A focused editor follows its cell there instead (`#followCell()`): a grid without a height
-    scrolls with the element around it, and that scroll reaches the grid as its own `afterScroll`, right after
-    the follower's capture listener placed the editor, so hiding there would undo the follow while the user types.
+- **The editor is placed as the error popup is; `#placeEditor()` reads, calls, and writes.** It reads the cell's
+  box, the editor's size, the viewport's client size and the grid root's box, and calls
+  `computeCellPopupPosition()` (`../../utils/ui/popup/placement/cellPopup.ts`): the inline end of the cell, top
+  aligned, flipped to the inline start when it does not fit, kept inside the grid's box cut to the viewport (or the
+  viewport when the editor does not fit the grid), 12px from its edge, and capped to it. Under an error popup of
+  the same cell it calls `computeStackedCellPopupPosition()` instead (see "The selection opens the comment"). The
+  result is in viewport coordinates; the editor is page-absolute, so it writes `left - originX` and
+  `top + scrollY`. The order is the owner's and is part of the placement: `resetSize()` and the merged block's
+  height before `getSize()`, the cap's `setSize()` before `observeSize()` (above). **The placement measures the
+  textarea, not the `.htComments` element.** The textarea draws the border, the fill and the shadow, so a clamped
+  comment ends 12px from the edge. The element is 4px taller by the empty line box under the inline textarea, and
+  2px narrower (the textarea's `margin: 0 -1px`, which lays the comment over the cell's inline-end border, as in
+  19.0). Measuring the element moved the drawn comment 1px and left it 16px from a clamped bottom edge, and the
+  legacy `comments.spec.js` positions failed. The box does not reach up to the selection border. The fixture replay is
+  `placement/__tests__/commentEditorReplay.unit.ts`.
+- **The grid's own scroll goes through the shared cell popup rule; an ancestor's scroll and a resize follow.** One
+  popup follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries the sources.
+  - `cellPopup` with `gridScrollOnly: true` applies `decideCellPopupScroll()` on `afterScroll`: a hover (or API)
+    comment hides; one being edited (`#preventEditorHiding` or a focused editor) follows its cell while any part
+    of the cell is in the grid's view (`isPopupCellPartlyInGridView()`, `../../utils/ui/popup/cellInView.ts`) and
+    closes once it leaves, so the field the user types in never loses the focus to a header; a selection comment
+    follows its cell while the whole cell is in view (`isPopupCellInGridView()`: fully visible bounds, a frozen
+    cell always, a cell larger than the room on the partial bounds), hides while a header or a frozen row or
+    column covers part of it (`#hideForScroll()`: the editor hides, the stack gets `null`, `#scrollHidden` keeps
+    the opener `selection` and the follower started), and shows again through `#showAfterScroll()` once the cell
+    is whole in view, only while the selection is still on it and Escape did not hide it there; otherwise it
+    closes. `show()` and `hide()` clear `#scrollHidden`. The window is not asked: the page-absolute editor moves with a window scroll.
+  - **Every path that opens the selection comment applies the same rule, not only `afterScroll`.**
+    `#showSelectionComment()` (a selection move, an editor finish, and the `DisplaySwitch` `hide` hook, which runs
+    whenever the pointer moves off a comment cell) enters the scroll-hidden state instead of showing the comment
+    while its cell is not whole in view. And the `DisplaySwitch` `show` hook skips the cell whose selection
+    comment is open, shown or scroll-hidden (`#isSelectionCommentOpenAt()`), so a hover never takes that comment
+    over. A wheel over a resting pointer moves cells under it, and the browser sends `mouseover`/`mouseout` between
+    scroll steps: before this, those two hooks showed the comment over the header on some steps and the next
+    `afterScroll` hid it again, so it flickered (`tests/e2e/comment-popup.spec.ts`, the small wheel step tests).
+    `gridScrollOnly` keeps the rule off the outside sources, which follow below as before.
   - `onScroll` and `onResize` are DOM listeners that run only between `show()` (which calls `start()`) and
     `hide()` (`stop()`). Both place the editor again through `#followCell()`.
   - `afterRefreshDimensions` places the editor again too (the grid refreshes its size a frame after a resize and
@@ -404,53 +469,11 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
 - **Reset the editor position to (0, 0) before measuring**, or the previous position influences the
   opening-direction calculation.
 - The editor flips left/right when it would leave the browser viewport.
-- **The box reaches up to the top edge of the cell's selection border, by as much as the border is drawn above the
-  cell.** The 2px border is drawn up to `EDITOR_TOP_OVERLAP` (1px) outside the cell's box, and the design has the
-  editor flush with it (the box's start border already overlaps the border's end edge through the textarea's
-  `margin: 0 -1px`). The reach is MEASURED, never assumed: `getSelectionBorderOverhang()` (`utils.ts`) reads the
-  drawn `.wtBorder.current` edges next to the cell's table and answers the gap between the border's top and the
-  cell's top, `0` when the border does not enclose the cell. Reading it avoids repeating `border.ts`, which moves
-  the border back onto the cell's top edge under a column header, on a cell that draws its own top border, and
-  under an overlay: a constant 1px reached past the border there. It also answers `0` for a comment opened by a
-  hover (nothing selected) and for a selection elsewhere, with no condition of ours. The reach is applied AFTER
-  the clamp, and only when the box sits on its own cell: not flipped up (a flipped box keeps its own placement,
-  its bottom ending 1px above the cell's bottom edge, pinned by the flip specs), not clamped, and not anchored to
-  the neighbor of a hidden row or column (`targetingPreviousRow`, `targetingOtherColumn`: the border drawn there
-  is the neighbor's). The reach is also capped by the room above the cell in the window (`y - scrollY`).
-  Subtracting the 1px before the clamp looked simpler and broke a cell at the window's top edge: `y` went to -1,
-  below the viewport's top edge, so `clampPositionToViewport` moved the box a whole margin (8px) down. Pinned by
-  `tests/e2e/comments-editor-selection-alignment.spec.ts` (all three themes: a plain cell, a scrolled window, the
-  window's top edge, the row under the column headers, the row under a frozen row, no selection, another cell's
-  border, a hidden column).
-  The legacy `__tests__/comments.spec.js` never selects the comment cell, so it expects no reach and does not pin
-  this. `utils.unit.js` pins the helper's branches with stubbed boxes.
-  **Two limits.** The helper depends on the Walkontable DOM names `.wtSpreader`, `.htBorders`, `.wtBorder.current`
-  and `:not(.corner)`, and on `.current` being the single focus highlight: rename any of them and the box silently
-  stops reaching, and only the Playwright cases notice. And it reads what is drawn NOW, so an editor opened inside
-  `hot.batch()` or `suspendRender()` right after a selection sees the previous border (no reach, never a wrong
-  one), and a comment cell inside a range that is not the active cell has only the `.area` outline, which the helper
-  does not read.
-- **The RTL flip compares against the viewport, not the document extent.** The branch is keyed on the
-  grid's direction (`hot.isRtl()`), not the page's, so `scrollX` can be zero, negative (RTL page), or
-  positive (RTL grid on an LTR page). The viewport's left edge in document coordinates is
-  `rootWindow.scrollX` in all three **on a page nothing moves**; under a transformed root element it is
-  `visible.left - box.originX`, where `visible` is `getVisibleRangeX()` (`popup/placement/geometry.ts`), because
-  the transform moves page x = 0 away from where the scroll offset puts it (an RTL editor that fit 10px inside
-  the viewport flipped under `translateX(20px)`, and one 10px outside it did not under `translateX(-20px)`). The flip, the
-  clamp and the LTR right-edge test all read that range, never `box.left` and `box.right` of a transformed root,
-  which move with the transform. A scrollbar drawn on the left of a transformed page is not told apart from the
-  shift and reads as 0. The document's leftmost x (`-(scrollWidth - clientWidth)`) matches
-  it only for an RTL page scrolled all the way to its inline end, so other scroll states missed the flip
-  and `clampPositionToViewport` put the editor on the cell. Never reduce the check to a sign-based or
-  document-based one. Where an RTL page's vertical scrollbar sits is not settled: headless Chromium draws it on
-  the right (measured with and without `--force-ui-direction=rtl`), and Firefox's `layout.scrollbar.side` and
-  desktop Chrome on an RTL system were not measured (headless Firefox did not start in the environment that
-  measured this). The flip and the clamp do not guess a side: they read the viewport box
-  (`getViewportBox()`, `../../utils/ui/AGENTS.md`), which is where a scrollbar or a reserved
-  `scrollbar-gutter` of either side shows up.
+- **The RTL flip is the cell popup engine's**, keyed on the grid's direction (`hot.isRtl()`) and judged against
+  the limit box in viewport coordinates, so the page's scroll direction plays no part.
 - **The editor's page origin comes from `box.originX`, which a transformed root element does not skew.**
-  `refreshEditor()` passes `getViewportBox().originX` to `computeCommentEditorPosition()` as `viewport.originX`
-  (where page x = 0 sits in the viewport). Computing it as `box.left - scrollX` counted the window scroll twice
+  `#placeEditor()` subtracts `getViewportBox().originX` (where page x = 0 sits in the viewport) from the
+  viewport `left` the engine returns. Computing it as `box.left - scrollX` counted the window scroll twice
   under `html { transform: translateX(20px) }`: the editor sat 50px off at `scrollX` 50, where develop was a
   constant 20px off. `popup-viewport-gutter.spec.ts` and `popup-viewport-gutter-hidden-scrollbars.spec.ts` pin it.
 - **The default height follows a merged range that spans more than one row.** The box is a fixed `88px`

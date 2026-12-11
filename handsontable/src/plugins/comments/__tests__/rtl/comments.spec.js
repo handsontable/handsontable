@@ -1,3 +1,21 @@
+/**
+ * Checks that the comment editor is top aligned with its cell, or moved up to stay 12px above the bottom of the
+ * grid's box cut to the viewport. The placement measures the textarea, not its box.
+ *
+ * @param {object} plugin The Comments plugin.
+ * @param {number} row The visual row of the comment's cell.
+ * @param {number} col The visual column of the comment's cell.
+ */
+function expectCommentKeptInGrid(plugin, row, col) {
+  const textarea = plugin.getEditorInputElement();
+  const grid = hot().rootElement.getBoundingClientRect();
+  const limitBottom = Math.min(grid.bottom, document.documentElement.clientHeight);
+  const cellTop = getCell(row, col).getBoundingClientRect().top;
+
+  expect(textarea.closest('.htComments').getBoundingClientRect().top)
+    .toBeCloseTo(Math.min(cellTop, limitBottom - 12 - textarea.offsetHeight), 0);
+}
+
 describe('Comments (RTL mode)', () => {
   using('configuration object', [
     { htmlDir: 'rtl', layoutDirection: 'inherit' },
@@ -60,7 +78,7 @@ describe('Comments (RTL mode)', () => {
         const editorOffset = $editor.offset();
         const editorWidth = $editor.outerWidth();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top, 0);
+        expect(editorOffset.top).toBeCloseTo(cellOffset.top + 12, 0);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 1, 0);
       });
 
@@ -115,7 +133,7 @@ describe('Comments (RTL mode)', () => {
         const editorOffset = $editor.offset();
         const editorWidth = $editor.outerWidth();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top, 0);
+        expect(editorOffset.top).toBeCloseTo(cellOffset.top + 12, 0);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 1, 0);
       });
 
@@ -181,7 +199,7 @@ describe('Comments (RTL mode)', () => {
         const editorOffset = $editor.offset();
 
         expect(editorOffset.top).toBeCloseTo(cellOffset.top, 0);
-        expect(editorOffset.left).toBeCloseTo(cellOffset.left, 0);
+        expect(editorOffset.left).toBeCloseTo(cellOffset.left - 1, 0);
       });
 
       it('should display the comment editor on the top-right of the cell when there is not enough space of the' +
@@ -213,12 +231,10 @@ describe('Comments (RTL mode)', () => {
         const $cell = $(getCell(countRows() - 2, countCols() - 2));
         const cellOffset = $cell.offset();
         const editorOffset = $editor.offset();
-        const cellHeight = $cell.outerHeight();
         const cellWidth = $cell.outerWidth();
-        const editorHeight = $editor.outerHeight();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top - editorHeight + cellHeight - 1, 0);
-        expect(editorOffset.left).toBeCloseTo(cellOffset.left + cellWidth, 0);
+        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - 2);
+        expect(editorOffset.left).toBeCloseTo(cellOffset.left + cellWidth - 1, 0);
       });
 
       it('should display the comment editor on the top-left of the cell when on the bottom there is no left space', async() => {
@@ -248,12 +264,10 @@ describe('Comments (RTL mode)', () => {
 
         const cell = $(getCell(countRows() - 1, 0));
         const cellOffset = cell.offset();
-        const cellHeight = cell.outerHeight();
         const editorOffset = $editor.offset();
-        const editorHeight = $editor.outerHeight();
         const editorWidth = $editor.outerWidth();
 
-        expect(editorOffset.top).toBeCloseTo(cellOffset.top - editorHeight + cellHeight - 1, 0);
+        expectCommentKeptInGrid(plugin, countRows() - 1, 0);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 1, 0);
       });
     });

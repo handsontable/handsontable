@@ -36,6 +36,12 @@ export interface ExitRoute {
 
 export function stopKey(stop: WalkStop): string;
 export function isProductStop(stop: WalkStop): boolean;
+export const POPUP_SELECTOR: string;
+export interface ReadPopup {
+  kind: 'popup' | 'comment' | 'validation-message';
+  holdsFocus: boolean;
+}
+export function contextPopupCount(popups: ReadPopup[]): number;
 export function walkVerdict(input: {
   direction: 'forward' | 'backward';
   stops: WalkStop[];

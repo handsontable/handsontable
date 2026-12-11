@@ -16,6 +16,8 @@ import {
   type PopupFollower,
 } from '../../utils/ui/popup/follower';
 import { computeCellPopupPosition } from '../../utils/ui/popup/placement/cellPopup';
+import { getRenderedPopupCell, isPopupCellInView } from '../../utils/ui/popup/cellInView';
+import { CELL_POPUP_RANK, isInOtherCellPopup, reportCellPopup } from '../../utils/ui/popup/cellPopupStack';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
 import { formatReaderText, readInvalidReason, type InvalidReason } from './message';
 
@@ -46,30 +48,6 @@ const AFTER_RENDER_ORDER = -1;
  */
 interface RejectedEdit extends PopupCell {
   reason: InvalidReason;
-}
-
-/**
- * Returns whether a visual index sits in the part of an axis the viewport shows: in a frozen band, or between
- * the first and the last partially visible index of the scrolled part.
- *
- * @param {number} index The visual index.
- * @param {object} band The axis.
- * @param {number|null} band.first The first partially visible index of the scrolled part.
- * @param {number|null} band.last The last partially visible index of the scrolled part.
- * @param {number} band.fixedStart The size of the frozen band at the start.
- * @param {number} band.fixedEnd The size of the frozen band at the end.
- * @param {number} band.count The number of indexes.
- * @returns {boolean}
- */
-function isIndexInView(
-  index: number,
-  band: { first: number | null, last: number | null, fixedStart: number, fixedEnd: number, count: number },
-): boolean {
-  if (index < band.fixedStart || index >= band.count - band.fixedEnd) {
-    return true;
-  }
-
-  return band.first !== null && band.last !== null && index >= band.first && index <= band.last;
 }
 
 /**
@@ -166,6 +144,11 @@ export class ValidationMessages {
    */
   #openedBy: CellPopupOpener | null = null;
   /**
+   * Whether the scroll rule hid the open popup while its cell is not whole in the view. The popup keeps its cell,
+   * its opener, and its follower, and the rule shows it again once the cell is whole in the view.
+   */
+  #scrollHidden = false;
+  /**
    * The invalid cells the pointer and the selection hold, and the cell whose popup Escape hid.
    */
   #sources = new PopupCellSources();
@@ -233,6 +216,8 @@ export class ValidationMessages {
     this.eventManager.addEventListener(popup, 'mouseover', this.#onPopupOver);
     this.eventManager.addEventListener(popup, 'mouseout', this.#onOut);
     this.eventManager.addEventListener(popup, 'mousedown', this.#onPopupMouseDown);
+    this.eventManager.addEventListener(this.hot.rootPortalElement, 'mouseover', this.#onStackedPopupOver);
+    this.eventManager.addEventListener(this.hot.rootPortalElement, 'mouseout', this.#onStackedPopupOut);
     this.eventManager.addEventListener(rootWindow, 'keydown', this.#onKeyDown, { capture: true });
 
     this.#follower = createPopupFollower({
@@ -240,9 +225,10 @@ export class ValidationMessages {
       eventManager: this.eventManager,
       cellPopup: {
         addHook: (name, callback) => this.#addHook(name, callback),
-        openedBy: () => (this.#isVisible() ? this.#openedBy : null),
+        openedBy: () => (this.#isVisible() || this.#scrollHidden ? this.#openedBy : null),
         isCellInView: () => this.#isCellInView(),
         follow: () => this.#follow(),
+        hide: () => this.#hideForScroll(),
         close: () => this.#close(),
       },
     });
@@ -375,7 +361,8 @@ export class ValidationMessages {
 
   /**
    * Shows the popup for a cell, places it, and points the cell at it. While an edit is rejected, the popup
-   * stays at the edited cell.
+   * stays at the edited cell. A popup the selection opens follows the scroll rule here too: while its cell is not
+   * whole in the view, it opens hidden, and the next grid scroll that leaves the cell whole in the view shows it.
    *
    * @param {PopupCell} cell The cell.
    * @param {CellPopupOpener} openedBy What opens the popup.
@@ -397,7 +384,19 @@ export class ValidationMessages {
     }
 
     this.#openedBy = openedBy;
+    this.#scrollHidden = false;
     this.#writeText(reason);
+
+    if (openedBy === 'selection' && !this.#isCellInView()) {
+      this.#scrollHidden = true;
+      this.#popup!.hidden = true;
+      reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, null);
+      this.#link(true);
+      this.#follower?.start();
+
+      return;
+    }
+
     this.#popup!.hidden = false;
 
     if (!this.#place()) {
@@ -434,7 +433,9 @@ export class ValidationMessages {
     this.#link(false);
     this.#activeCell = null;
     this.#openedBy = null;
+    this.#scrollHidden = false;
     this.#follower?.stop();
+    reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, null);
 
     if (this.#popup && !this.#popup.hidden) {
       this.#popup.hidden = true;
@@ -442,12 +443,42 @@ export class ValidationMessages {
   }
 
   /**
-   * Places the popup at its cell again, or closes it when the cell is no longer rendered.
+   * Places the popup at its cell again, or closes it when the cell is no longer rendered. A popup the scroll rule
+   * hid is shown again, unless its cell lost its message meanwhile.
    */
   #follow(): void {
+    if (this.#scrollHidden) {
+      const reason = this.#activeCell ? this.getMessage(this.#activeCell.row, this.#activeCell.col) : undefined;
+
+      if (!reason) {
+        this.#close();
+
+        return;
+      }
+
+      this.#scrollHidden = false;
+      this.#writeText(reason);
+      this.#popup!.hidden = false;
+    }
+
     if (!this.#place()) {
       this.#close();
     }
+  }
+
+  /**
+   * Hides the popup for the scroll rule while its cell is not whole in the view: a header or a frozen band
+   * covers part of the cell, or the cell left the view. The popup keeps its cell, its opener, the cell's link to
+   * its text, and its follower, so the rule shows it again once the cell is whole in the view.
+   */
+  #hideForScroll(): void {
+    if (!this.#isVisible()) {
+      return;
+    }
+
+    this.#scrollHidden = true;
+    this.#popup!.hidden = true;
+    reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, null);
   }
 
   /**
@@ -484,63 +515,28 @@ export class ValidationMessages {
     popup.style.top = `${position.top - containingBlock.top}px`;
     popup.style.maxHeight = position.maxHeight === undefined ? '' : `${position.maxHeight}px`;
     popup.style.maxWidth = position.maxWidth === undefined ? '' : `${position.maxWidth}px`;
+    reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, { element: popup, cell: this.#activeCell! });
 
     return true;
   }
 
   /**
-   * Returns the cell element the grid renders now for a cell. The grid reuses its cell elements, so a cell is
-   * looked up again on every placement, never kept.
+   * Returns the cell element the grid renders now for a cell.
    *
    * @param {PopupCell} cell The cell.
    * @returns {HTMLTableCellElement|null}
    */
   #getRenderedCell(cell: PopupCell): HTMLTableCellElement | null {
-    const { rowIndexMapper, columnIndexMapper } = this.hot;
-
-    if (rowIndexMapper.getRenderableFromVisualIndex(cell.row) === null ||
-        columnIndexMapper.getRenderableFromVisualIndex(cell.col) === null) {
-      return null;
-    }
-
-    return this.hot.getCell(cell.row, cell.col, true);
+    return getRenderedPopupCell(this.hot, cell);
   }
 
   /**
-   * Checks whether the shown popup's cell is in the view: rendered, in the part of both axes the grid's
-   * viewport shows, and inside the window's viewport.
+   * Checks whether the shown popup's cell is in the view (`isPopupCellInView()`).
    *
    * @returns {boolean}
    */
   #isCellInView(): boolean {
-    const cell = this.#activeCell;
-    const TD = cell ? this.#getRenderedCell(cell) : null;
-
-    if (!cell || !TD) {
-      return false;
-    }
-
-    const { view } = this.hot;
-    const isRowInView = isIndexInView(cell.row, {
-      first: view.getFirstPartiallyVisibleRow(),
-      last: view.getLastPartiallyVisibleRow(),
-      fixedStart: view.countFixedRowsTop(),
-      fixedEnd: view.countFixedRowsBottom(),
-      count: this.hot.countRows(),
-    });
-    const isColumnInView = isIndexInView(cell.col, {
-      first: view.getFirstPartiallyVisibleColumn(),
-      last: view.getLastPartiallyVisibleColumn(),
-      fixedStart: view.countFixedColumnsStart(),
-      fixedEnd: view.countFixedColumnsEnd(),
-      count: this.hot.countCols(),
-    });
-    const rect = TD.getBoundingClientRect();
-    const { documentElement } = this.hot.rootDocument;
-    const isInWindow = rect.bottom > 0 && rect.right > 0 &&
-      rect.top < documentElement.clientHeight && rect.left < documentElement.clientWidth;
-
-    return isRowInView && isColumnInView && isInWindow;
+    return this.#activeCell !== null && isPopupCellInView(this.hot, this.#activeCell);
   }
 
   /**
@@ -682,7 +678,8 @@ export class ValidationMessages {
   }
 
   /**
-   * `mouseover` event callback of the grid's root element: the pointer entered an invalid cell.
+   * `mouseover` event callback of the grid's root element: the pointer entered an invalid cell. The cell whose
+   * popup is open, shown or hidden by the scroll rule, keeps it as it is.
    *
    * @param {Event} event The `mouseover` event.
    */
@@ -702,7 +699,7 @@ export class ValidationMessages {
       return;
     }
 
-    if (!(this.#isVisible() && isSamePopupCell(cell, this.#activeCell))) {
+    if (!((this.#isVisible() || this.#scrollHidden) && isSamePopupCell(cell, this.#activeCell))) {
       this.#scheduleShow(cell);
     }
   };
@@ -719,7 +716,8 @@ export class ValidationMessages {
     const { relatedTarget } = event;
 
     if (this.#cellFrom(relatedTarget) !== null ||
-        (isHTMLElement(relatedTarget) && !!this.#popup?.contains(relatedTarget))) {
+        (isHTMLElement(relatedTarget) && !!this.#popup?.contains(relatedTarget)) ||
+        isInOtherCellPopup(this.hot, CELL_POPUP_RANK.validationError, this.#activeCell, relatedTarget)) {
       return;
     }
 
@@ -747,6 +745,30 @@ export class ValidationMessages {
    */
   #onPopupOver = (): void => {
     this.#cancelHide();
+  };
+
+  /**
+   * `mouseover` event callback of the grid's portal. The popups stacked with this one at its cell (the cell's
+   * comment) are one place for the pointer with it, so the pointer over one of them cancels a pending leave.
+   *
+   * @param {Event} event The `mouseover` event.
+   */
+  #onStackedPopupOver = (event: Event): void => {
+    if (isInOtherCellPopup(this.hot, CELL_POPUP_RANK.validationError, this.#activeCell, event.target)) {
+      this.#cancelHide();
+    }
+  };
+
+  /**
+   * `mouseout` event callback of the grid's portal. The pointer leaving a popup stacked with this one at its cell
+   * is a leave of this popup too.
+   *
+   * @param {Event} event The `mouseout` event.
+   */
+  #onStackedPopupOut = (event: Event): void => {
+    if (isInOtherCellPopup(this.hot, CELL_POPUP_RANK.validationError, this.#activeCell, event.target)) {
+      this.#onOut(event as MouseEvent);
+    }
   };
 
   /**
@@ -855,6 +877,12 @@ export class ValidationMessages {
 
     const cell = this.#rejected ?? this.#activeCell;
 
+    if (cell && this.#scrollHidden) {
+      this.#relinkHidden(cell);
+
+      return;
+    }
+
     if (!cell || !this.#isVisible()) {
       return;
     }
@@ -877,6 +905,22 @@ export class ValidationMessages {
 
     this.#link(true);
   };
+
+  /**
+   * Keeps the link from the cell of a popup the scroll rule hid to the copy of its text after a render, which
+   * clears the cell's ARIA attributes, or closes the popup when the cell lost its message.
+   *
+   * @param {PopupCell} cell The cell.
+   */
+  #relinkHidden(cell: PopupCell): void {
+    if (!this.getMessage(cell.row, cell.col)) {
+      this.#close();
+
+      return;
+    }
+
+    this.#link(true);
+  }
 
   /**
    * `postAfterValidate` hook callback. Remembers a value an `allowInvalid: false` validator rejected while the

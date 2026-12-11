@@ -232,24 +232,17 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
     ],
   },
   'comment-editor': {
-    code: 'handsontable/src/plugins/comments/comments.ts (Comments#refreshEditor) and viewport.ts, anchored at the cell',
+    code: 'handsontable/src/plugins/comments/comments.ts (Comments#placeEditor) with computeCellPopupPosition '
+      + '(handsontable/src/utils/ui/popup/placement/cellPopup.ts), anchored at the cell, as the error popup is',
     config: {
-      offsets: { flippedToStartGap: 1, flippedUpBottomInset: 1, selectionBorderReach: 1, viewportMargin: 8 },
+      offsets: { gridPadding: 12 },
       prefers: { block: 'top-aligned', inline: 'end' },
     },
     notes: [
-      'The side is picked from `hot.isRtl()`. The LTR fit reads `innerWidth` minus the vertical scrollbar; the RTL fit only checks that the editor does not start before `rootWindow.scrollX`.',
-      'The fit checks read `innerHeight` minus the horizontal scrollbar. `clampPositionToViewport` keeps an 8px margin from the viewport\'s edge, applied only when it moves the box.',
-      'Hidden on scroll; it does not follow its cell.',
-      '`config.offsets` are the constants of the code, which computes with the textarea\'s size '
-        + '(`CommentEditor#getSize()`, recorded as `reads.commentInputSize`), not the measured box: the textarea is 2px '
-        + 'wider and 4px shorter. Flipped to the inline start in an LTR grid, `x = left - editorWidth - 1` puts the '
-        + 'textarea 1px before the cell, so the box ends 3px before it. In an RTL grid the editor opens at '
-        + '`left - editorWidth`, so the box ends 2px before the cell\'s left edge; flipped to the inline start, '
-        + '`x = left + columnWidth + 1` starts it 1px past the cell\'s right edge. Flipped up, its bottom sits 1px above the '
-        + 'cell\'s bottom; on its own cell its top reaches `EDITOR_TOP_OVERLAP` (1px) up to the selection border. '
-        + 'The clamp keeps the textarea 8px inside the viewport, so in the `cramped` spot the box sits 8px from the '
-        + 'top and inline-start edges, 10px from the inline end and 4px from the bottom.',
+      'The side is picked from `hot.isRtl()`: the editor opens at the cell\'s inline end, top aligned, and flips to the inline start when it does not fit there.',
+      'It is kept inside the grid\'s box cut to the viewport, or inside the viewport when it does not fit the grid, 12px (`CELL_POPUP_PADDING`) from the edge of that box, and capped to it.',
+      'It follows its cell while the selection or an edit opened it, and hides on the grid\'s own scroll when a hover opened it.',
+      '`reads.commentInputSize` is the textarea\'s size, which the placement computes with; the measured box is 2px wider and 4px taller.',
     ],
   },
   'filters-condition-list': {

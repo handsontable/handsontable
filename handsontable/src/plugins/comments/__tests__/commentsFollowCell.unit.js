@@ -258,14 +258,38 @@ describe('Comments: the shown editor follows its cell', () => {
     expect(isEditorVisible()).toBe(false);
   });
 
+  /**
+   * Makes the grid report the rows and columns its viewport shows (jsdom lays nothing out).
+   *
+   * @param {number} lastRow The last row the viewport shows.
+   * @param {number} lastColumn The last column the viewport shows.
+   */
+  function showInGridView(lastRow, lastColumn) {
+    jest.spyOn(hot.view, 'getFirstPartiallyVisibleRow').mockReturnValue(0);
+    jest.spyOn(hot.view, 'getLastPartiallyVisibleRow').mockReturnValue(lastRow);
+    jest.spyOn(hot.view, 'getFirstPartiallyVisibleColumn').mockReturnValue(0);
+    jest.spyOn(hot.view, 'getLastPartiallyVisibleColumn').mockReturnValue(lastColumn);
+  }
+
   it('keeps a focused editor shown, placed again, on the grid\'s own scroll', () => {
     const placements = showAndCountPlacements();
 
+    showInGridView(1, 1);
     document.querySelector('.htCommentTextArea').focus();
     hot.runHooks('afterScroll');
 
     expect(placements).toHaveBeenCalled();
     expect(isEditorVisible()).toBe(true);
+  });
+
+  it('hides a focused editor on the grid\'s own scroll once its cell left the grid\'s view', () => {
+    showAndCountPlacements();
+
+    showInGridView(1, 0);
+    document.querySelector('.htCommentTextArea').focus();
+    hot.runHooks('afterScroll');
+
+    expect(isEditorVisible()).toBe(false);
   });
 });
 

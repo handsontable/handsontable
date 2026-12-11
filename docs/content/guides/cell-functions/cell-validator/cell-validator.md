@@ -302,6 +302,8 @@ With the option on, Handsontable shows the message in a popup:
 
 The popup's title is the message's own `title`, or a translated "Error". <kbd>Escape</kbd> hides the popup. A screen reader reads the message together with the invalid cell.
 
+When the invalid cell also has a [comment](@/guides/cell-features/comments/comments.md), the comment shows under the popup. While a header or a frozen row or column covers part of the selected cell, both hide, and they show again when the whole cell is back in view.
+
 ## Validate decimal numbers with dot or comma separators
 
 Use a custom validator when a column must accept decimal values with either `.` or `,` as the decimal separator. The following example validates campaign conversion rates. It accepts values such as `3.4` and `8,1`, and rejects values that do not match the decimal format.

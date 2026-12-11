@@ -2,6 +2,11 @@ import Handsontable from '../../../index';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 import { getValidationMessages } from '../validationMessages';
 
+jest.mock('../../../utils/ui/popup/cellInView', () => ({
+  ...jest.requireActual('../../../utils/ui/popup/cellInView'),
+  isPopupCellInView: () => true,
+}));
+
 /**
  * Lets the validator microtasks, and what their answers queue, run.
  */

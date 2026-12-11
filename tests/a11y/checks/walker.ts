@@ -1,7 +1,7 @@
 import { expect, type CDPSession, type Page } from '@playwright/test';
 import { PORTAL_MARK } from '../harness';
 import { COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS } from '../../fixtures/pages/ComboboxPage';
-import { isProductStop, stopKey } from '../../lib/keyboard-walker.mjs';
+import { POPUP_SELECTOR, contextPopupCount, isProductStop, stopKey } from '../../lib/keyboard-walker.mjs';
 
 /**
  * The browser half of the keyboard walker (`keyboard-walker.spec.ts`): the sentinels a walk starts and
@@ -149,9 +149,9 @@ export async function focusedAx(cdp: CDPSession): Promise<{ role: string; name: 
 /**
  * Reads the focus stop the last key left: where the focused element is (the sentinels, the grid, its
  * portal, elsewhere on the page, or nowhere), the cell it is on, a short locator, whether a modal
- * dialog holds it, and the signals a change of context shows (the URL, the open popups, an open
- * editor). Two animation frames pass first, so the focus moves the grid makes in its own handlers
- * have landed.
+ * dialog holds it, and the signals a change of context shows (the URL, the open popups that count
+ * as opened context, `contextPopupCount()`, and an open editor). Two animation frames pass first, so
+ * the focus moves the grid makes in its own handlers have landed.
  *
  * @param page The page.
  * @param cdp The accessibility session.
@@ -161,7 +161,7 @@ export async function focusedAx(cdp: CDPSession): Promise<{ role: string; name: 
  * @returns The stop.
  */
 export async function readStop(page: Page, cdp: CDPSession, root: string, { ax = true }: { ax?: boolean } = {}): Promise<FocusStop> {
-  const dom = await page.evaluate(async([selector, portalMark]) => {
+  const dom = await page.evaluate(async([selector, portalMark, popupSelector]) => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     let el = document.activeElement as HTMLElement | null;
@@ -211,8 +211,12 @@ export async function readStop(page: Page, cdp: CDPSession, root: string, { ax =
       return box.width > 0 && box.height > 0 && getComputedStyle(node).visibility !== 'hidden';
     };
     const popups = [container, ...portals].filter(Boolean).flatMap(scope => [...(scope as Element)
-      .querySelectorAll('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], .htContextMenu, .htDropdownMenu, .htComments')])
-      .filter(visible).length;
+      .querySelectorAll(popupSelector)])
+      .filter(visible)
+      .map(node => ({
+        kind: node.matches('.htComments') ? 'comment' as const : node.matches('.htValidationMessage') ? 'validation-message' as const : 'popup' as const,
+        holdsFocus: !!el && node.contains(el),
+      }));
 
     return {
       region,
@@ -221,14 +225,17 @@ export async function readStop(page: Page, cdp: CDPSession, root: string, { ax =
       locator: el ? `${el.tagName.toLowerCase()}${classes.map(name => `.${name}`).join('')}${role ? `[role="${role}"]` : ''}` : 'body',
       tag: el?.tagName.toLowerCase() ?? 'body',
       modal: !!el?.closest('[aria-modal="true"]'),
-      signals: { url: location.href, popups, editorOpen: !!hot?.getActiveEditor()?.isOpened() },
+      popups,
+      url: location.href,
+      editorOpen: !!hot?.getActiveEditor()?.isOpened(),
     };
-  }, [root, PORTAL_MARK] as const);
+  }, [root, PORTAL_MARK, POPUP_SELECTOR] as const);
   const tree = !ax || dom.region === 'body' || dom.region === 'start' || dom.region === 'end'
     ? { role: '', name: '', ignored: false }
     : await focusedAx(cdp);
+  const { popups, url, editorOpen, ...stop } = dom;
 
-  return { ...dom, ...tree };
+  return { ...stop, signals: { url, popups: contextPopupCount(popups), editorOpen }, ...tree };
 }
 
 /**
