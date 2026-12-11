@@ -2805,6 +2805,13 @@ export class Filters extends BasePlugin {
    * @param {object} defaultOptions The menu's default options.
    */
   #onAfterDropdownMenuDefaultOptions = (defaultOptions: Record<string, unknown[]>) => {
+    // The keys the parts of the panel had until 20.0 answer as sections with nothing to show. The menu then
+    // leaves them out without its own warning about an unknown key, one per key: this plugin logs one warning
+    // that names what replaces them (`#warnAboutRemovedMenuKeys()`).
+    REMOVED_MENU_KEYS.forEach((key) => {
+      defaultOptions.items.push({ key, title: key, hidden: () => true, render: () => {} });
+    });
+
     defaultOptions.items.push({
       key: SECTION_KEY,
       hidden: () => this.#getPanelComponents().length === 0,

@@ -239,13 +239,25 @@ describe('Filters: the panel as a section of the column menu', () => {
 
     expect(removedKeyWarnings.length).toBe(1);
     expect(removedKeyWarnings[0]).toContain('`filters.panel`');
-    expect(openMenu().querySelector('.htFiltersMenuSection')).toBeNull();
+
+    const menu = openMenu();
+
+    expect(menu.querySelector('.htFiltersMenuSection')).toBeNull();
+    expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toEqual(['col_left']);
+    // One warning in all: the menu adds none of its own about a key it does not know.
+    expect(warnings().length).toBe(1);
   });
 
   it('should warn about a removed Filters key of the object form of `items`', () => {
-    buildGrid({ dropdownMenu: { items: { filter_by_value: {} } } });
+    buildGrid({ dropdownMenu: { items: { col_left: {}, filter_by_value: {} } } });
 
     expect(warnings().filter(message => message.includes('is no longer a menu item')).length).toBe(1);
+
+    openMenu();
+
+    // The removed key draws no row of its own.
+    expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toEqual(['col_left']);
+    expect(warnings().length).toBe(1);
   });
 
   it('should show the operators and the second condition once a condition that takes them is chosen', () => {
