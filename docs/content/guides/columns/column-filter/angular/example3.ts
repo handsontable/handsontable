@@ -1,6 +1,5 @@
 /* file: app.component.ts */
 import { Component } from '@angular/core';
-import Handsontable from 'handsontable';
 import { GridSettings, HotTableModule} from '@handsontable/angular-wrapper';
 
 @Component({
@@ -109,7 +108,7 @@ export class AppComponent {
     filters: { panel: ['byValue', 'buttons'] },
     // enable the column menu for all columns:
     // the first column's menu shows the filter, and the other menus the 'Clear column' item
-    dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : ['clear_column']),
+    dropdownMenu: ({ column }: { column: number }) => (column === 0 ? ['filters'] : ['clear_column']),
     // `afterGetColHeader()` is a Handsontable hook
     // it's fired after Handsontable appends information about a column header to the table header
     afterGetColHeader(col: number, TH: HTMLElement) {
