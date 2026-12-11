@@ -347,6 +347,11 @@ export class Menu {
    */
   #keyboardInSections = false;
   /**
+   * The `role` and the `aria-label` the container had before the sections wrote theirs, or `null` while the
+   * sections wrote none.
+   */
+  #containerAriaBeforeSections: { role: string | null; label: string | null } | null = null;
+  /**
    * The item row that was highlighted when the focus went to the sections, so a Tab back to the items
    * highlights it again. `-1` for none.
    *
@@ -983,12 +988,17 @@ export class Menu {
     this.#keyboardInSections = false;
     this.#lastItemRow = -1;
 
-    // The group role and its name are the sections' own. A menu with no section writes its role again on the
-    // next open, and one that is named by its owner on the container keeps that name.
-    if (this.container.hasAttribute(SECTIONS_ATTRIBUTE)) {
-      this.container.removeAttribute(SECTIONS_ATTRIBUTE);
-      this.container.removeAttribute('role');
-      this.container.removeAttribute('aria-label');
+    this.container.removeAttribute(SECTIONS_ATTRIBUTE);
+
+    // The group role and its name are the sections' own: the container gets back what it had before they were
+    // written. A container the sections wrote nothing on (`ariaTags` off) is left alone, so a role or a name its
+    // owner gave it stays.
+    if (this.#containerAriaBeforeSections) {
+      const { role, label } = this.#containerAriaBeforeSections;
+
+      this.#containerAriaBeforeSections = null;
+      this.#restoreContainerAttribute('role', role);
+      this.#restoreContainerAttribute('aria-label', label);
     }
 
     this.#follower.stop();
@@ -1741,6 +1751,20 @@ export class Menu {
   }
 
   /**
+   * Puts an attribute of the container back to the value it had, or removes it when it had none.
+   *
+   * @param {string} name The attribute's name.
+   * @param {string|null} value The value to restore.
+   */
+  #restoreContainerAttribute(name: string, value: string | null) {
+    if (value === null) {
+      this.container.removeAttribute(name);
+    } else {
+      this.container.setAttribute(name, value);
+    }
+  }
+
+  /**
    * Resolves the accessible name the menu was given through the `ariaLabel` option.
    *
    * @returns {string|null} The name, or `null` when the menu has none.
@@ -1798,12 +1822,15 @@ export class Menu {
     if (this.hot.getSettings().ariaTags) {
       const ariaLabel = this.#resolveAriaLabel();
 
+      this.#containerAriaBeforeSections = {
+        role: this.container.getAttribute('role'),
+        label: this.container.getAttribute('aria-label'),
+      };
       this.container.setAttribute('role', 'group');
 
+      // A menu with no name of its own keeps the name its owner gave the container.
       if (ariaLabel) {
         this.container.setAttribute('aria-label', ariaLabel);
-      } else {
-        this.container.removeAttribute('aria-label');
       }
     }
 

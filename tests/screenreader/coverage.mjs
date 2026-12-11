@@ -165,6 +165,8 @@ export const SR_FEATURE_COVERAGE = {
 
 /**
  * The number of `gap` entries in both maps. It only goes down: closing a gap lowers it in the same
- * change, and a new gap fails the coverage test until another gap is closed.
+ * change, and a new gap fails the coverage test until another gap is closed. One raise was accepted, from 2 to 3,
+ * for the column menu with a section (`dropdown-menu-sections`): its page joined the axe scan before a reader
+ * scenario could be recorded. The scenario that closes it lowers the limit again.
  */
 export const SR_GAP_LIMIT = 3;

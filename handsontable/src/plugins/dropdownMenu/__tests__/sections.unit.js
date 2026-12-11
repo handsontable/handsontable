@@ -384,6 +384,40 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.container.hasAttribute('data-ht-sections')).toBe(false);
   });
 
+  it('should give the container back the role and the name it had before a section was drawn', () => {
+    createGrid({ dropdownMenu: ({ column }) => (column === 0 ? ['col_left'] : ['col_left', inputSection('probe')]) });
+
+    const plainMenu = openMenu(0);
+    const role = plainMenu.container.getAttribute('role');
+    const label = plainMenu.container.getAttribute('aria-label');
+
+    hot.getPlugin('dropdownMenu').close();
+
+    const menu = openMenu(1);
+
+    expect(menu.container.getAttribute('role')).toBe('group');
+
+    hot.getPlugin('dropdownMenu').close();
+
+    expect(role).toBe('menu');
+    expect(menu.container.getAttribute('role')).toBe(role);
+    expect(menu.container.getAttribute('aria-label')).toBe(label);
+  });
+
+  it('should leave a role and a name the owner wrote on the container alone with ariaTags off', () => {
+    createGrid({ ariaTags: false, dropdownMenu: ['col_left', inputSection('probe')] });
+
+    const { container: menuContainer } = hot.getPlugin('dropdownMenu').menu;
+
+    menuContainer.setAttribute('role', 'dialog');
+    menuContainer.setAttribute('aria-label', 'Named by the page');
+    openMenu();
+    hot.getPlugin('dropdownMenu').close();
+
+    expect(menuContainer.getAttribute('role')).toBe('dialog');
+    expect(menuContainer.getAttribute('aria-label')).toBe('Named by the page');
+  });
+
   it('should leave out a section with no title and warn once, naming its key', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 

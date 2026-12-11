@@ -74,6 +74,8 @@ export function createMenuFocusController(mainMenu: Menu, menuItems: unknown[]) 
     const currentMenuShortcutsCtrl = menu.getKeyboardShortcutsCtrl()!;
 
     focusNavigator.clear();
+    // A direction left by an earlier Shift+Tab must not decide which end of the sections a later entry takes.
+    movingBackward = false;
 
     currentMenuShortcutsCtrl.addCustomShortcuts([{
       keys: [['Tab'], ['Shift', 'Tab']],
@@ -150,6 +152,7 @@ export function createMenuFocusController(mainMenu: Menu, menuItems: unknown[]) 
       // A keyless item (a separator) of an array `items` list has its array index as the key.
       if (typeof selectedItem?.key !== 'string' || !selectedItem.key.startsWith('filter_')) {
         focusNavigator.clear();
+        movingBackward = false;
       }
     });
 
