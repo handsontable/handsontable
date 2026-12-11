@@ -111,6 +111,7 @@ const dictionary = {
   [C.FILTERS_LABELS_CONJUNCTION]: 'A',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Nebo',
   [C.FILTERS_LABELS_SECOND_CONDITION]: 'Druhá podmínka',
+  [C.FILTERS_LABELS_PANEL]: 'Filtry',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Vybrat vše',
   [C.FILTERS_BUTTONS_CLEAR]: 'Odznačit vše',

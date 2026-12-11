@@ -1,5 +1,10 @@
 import { HotTable } from '@handsontable/react-wrapper';
 import { registerAllModules } from 'handsontable/registry';
+import type { FiltersSettings } from 'handsontable/plugins/filters';
+
+// Declared outside the component, so the same object is passed on every render: a new `filters` object
+// would reset the filters that are applied.
+const filtersSettings: FiltersSettings = { conditions: 1 };
 
 // register Handsontable's modules
 registerAllModules();
@@ -98,9 +103,9 @@ const ExampleComponent = () => {
         },
       ]}
       // enable filtering
-      filters={true}
+      filters={filtersSettings}
       // enable the column menu, but display only the filter menu items
-      dropdownMenu={['filter_by_condition', 'filter_by_value', 'filter_action_bar']}
+      dropdownMenu={['filters']}
       height="auto"
       autoWrapRow={true}
       autoWrapCol={true}

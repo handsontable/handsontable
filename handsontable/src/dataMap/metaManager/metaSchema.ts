@@ -4039,13 +4039,15 @@ export default (): Record<string, unknown> => {
      *
      * If you set the `filters` option to an object, you can configure the following settings.
      * `searchMode` and `filterFixedRows` are read once, for the whole grid, so they cannot be set per
-     * column. `availableConditions` can be set at both levels:
+     * column. `availableConditions`, `panel`, and `conditions` can be set at both levels:
      *
      * | Property              | Possible values                         | Default     | Description                                                                                                                                                         |
      * | --------------------- | --------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
      * | `searchMode`          | `'show'` \| `'apply'`                   | `'show'`    | Enable filtering only visible elements                                                                                                                              |
      * | `filterFixedRows`     | `true` \| `false`                       | `true`      | `true`: Filter the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Leave the pinned rows out of the filter |
      * | `availableConditions` | An array \| An object                   | `undefined` | The operators the **Filter by condition** lists offer. See below.                                                                                                  |
+     * | `panel`               | An array  | All parts                   | The parts of the filter panel the column menu shows, in drawing order: `'byCondition'`, `'byValue'`, and `'buttons'`. |
+     * | `conditions`          | `1` \| `2`| `2`                         | How many conditions the **Filter by condition** part offers. With `2`, the **And** and **Or** operators join them. |
      *
      * `availableConditions` takes one of three shapes:
      *
@@ -4077,9 +4079,13 @@ export default (): Record<string, unknown> => {
      * keeps the previous value, and setting `filters` to `false` does not clear it either. Pass
      * `availableConditions: undefined` or `filters: true` to go back to the default lists.
      *
-     * `availableConditions` changes what the condition lists contain, not which parts the menu
-     * shows. The [`dropdownMenu`](#dropdownmenu) option decides that, so if its configuration leaves
-     * out or hides `filter_by_condition`, the setting has nothing to act on.
+     * `availableConditions` changes what the condition lists contain, not which parts the panel
+     * shows. The `panel` setting decides that, so if it leaves out `'byCondition'`, the setting has
+     * nothing to act on.
+     *
+     * The filter panel is a section of the column menu, drawn below the menu items. The
+     * [`dropdownMenu`](#dropdownmenu) option places it with the `'filters'` key, and
+     * `dropdownMenu: true` shows it.
      *
      * Set `filterFixedRows` to `false` when the pinned rows hold totals or headings rather than data.
      * Those rows are then never hidden by a filter, and their values are not offered in the
@@ -4112,11 +4118,11 @@ export default (): Record<string, unknown> => {
      * still filters such a column, the same way [`columnSorting`](#columnsorting)'s `headerAction`
      * leaves sorting through the API working.
      *
-     * Inside `columns`, an object is read for `availableConditions` only. Any other key in it, such
+     * Inside `columns`, an object is read for `availableConditions`, `panel`, and `conditions` only. Any other key in it, such
      * as `searchMode` or `filterFixedRows`, is **ignored**, and logs a warning once per grid. Since
      * 19.0, TypeScript rejects it too: a column's `filters` is typed `boolean` or
-     * `{ availableConditions }`, and the grid-level object accepts only `searchMode`,
-     * `filterFixedRows`, and `availableConditions`.
+     * `{ availableConditions, panel, conditions }`, and the grid-level object accepts only
+     * `searchMode`, `filterFixedRows`, `availableConditions`, `panel`, and `conditions`.
      *
      * The switch is read from the column meta, which the [`cells`](#cells) and [`cell`](#cell)
      * options do not reach, so filtering cannot be turned off for a single cell. Filtering works on
@@ -4150,6 +4156,13 @@ export default (): Record<string, unknown> => {
      *   {},
      *   { filters: false },
      * ],
+     *
+     * // show one condition and the buttons, and place the panel under two menu items
+     * filters: {
+     *   panel: ['byCondition', 'buttons'],
+     *   conditions: 1,
+     * },
+     * dropdownMenu: ['col_left', 'col_right', 'filters'],
      *
      * // remove "Is not between" from every numeric column
      * filters: {

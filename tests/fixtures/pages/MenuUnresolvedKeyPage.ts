@@ -61,7 +61,10 @@ export class MenuUnresolvedKeyPage {
     }, preset);
   }
 
-  /** Opens the column menu through the plugin API and returns the labels of the rows it shows. */
+  /**
+   * Opens the column menu through the plugin API and returns the labels of the rows it shows, followed by the
+   * labels of the parts of the Filters panel it shows below them.
+   */
   async openDropdownMenuItems(): Promise<string[]> {
     await this.page.evaluate(() => {
       const hot = (window as unknown as { hot: any }).hot;
@@ -70,7 +73,11 @@ export class MenuUnresolvedKeyPage {
       hot.getPlugin('dropdownMenu').open({ top: 60, left: 60 });
     });
 
-    return this.visibleItems('.htDropdownMenu');
+    const items = await this.visibleItems('.htDropdownMenu');
+    const panelLabels = await this.page.locator('.htDropdownMenu .htFiltersMenuSection .htFiltersMenuLabel')
+      .allTextContents();
+
+    return [...items, ...panelLabels.map(label => label.trim())];
   }
 
   /** Opens the context menu through the plugin API and returns the labels of the rows it shows. */

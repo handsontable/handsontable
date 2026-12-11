@@ -188,7 +188,10 @@ export class MenuViewportClampPage {
         };
       }
 
-      const holder = document.querySelector<HTMLElement>(`${selector} .ht_master .wtHolder`);
+      // A menu with sections (the Filters panel) is capped on its container, which then scrolls the items and
+      // the sections together; a menu of items only is capped on its holder.
+      const container = document.querySelector<HTMLElement>(`${selector}[data-ht-sections]`);
+      const holder = container ?? document.querySelector<HTMLElement>(`${selector} .ht_master .wtHolder`);
 
       if (!holder) {
         throw new Error(`No menu holder matches ${selector}`);
@@ -368,7 +371,10 @@ export class MenuViewportClampPage {
    */
   async setMenuScrollTop(kind: MenuKind, scrollTop: number): Promise<void> {
     await this.page.evaluate(([selector, top]) => {
-      document.querySelector<HTMLElement>(`${selector} .ht_master .wtHolder`)!.scrollTop = top as number;
+      const scroller = document.querySelector<HTMLElement>(`${selector}[data-ht-sections]`) ??
+        document.querySelector<HTMLElement>(`${selector} .ht_master .wtHolder`)!;
+
+      scroller.scrollTop = top as number;
     }, [MENU_SELECTOR[kind], scrollTop] as const);
   }
 

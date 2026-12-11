@@ -242,26 +242,25 @@ test.describe('freeze_column / unfreeze_column as dropdown menu keys', () => {
   });
 
   test.describe('alongside the Filters interface', () => {
-    test('puts the entry after the filter items', async () => {
+    test('lists the entry among the items, above the Filters panel', async () => {
       await grid.openColumnMenu(FILTERS_ORDER, 'Charlie');
 
       const items = await grid.visibleDropdownMenuItems();
+      const panel = grid.page.locator('.htDropdownMenu .htFiltersMenuSection');
 
-      // Filters makes up the bulk of the column menu, so the freeze entry belongs at the end.
-      // Registration order follows plugin priority, and ManualColumnFreeze (110) would otherwise
-      // run before Filters (250) and push the whole filter interface down.
-      //
-      // Matched on a prefix because the filter rows are composite: the "Filter by value" cell
-      // carries its whole nested list in its text.
-      const freezeIndex = items.indexOf(FREEZE_LABEL);
-      const filterByValueIndex = items.findIndex(item => item.startsWith('Filter by value'));
-      const filterByConditionIndex = items.findIndex(item => item.startsWith('Filter by condition'));
+      // The Filters panel is a section of the menu, drawn below every item, so the freeze entry stands with the
+      // other items and no part of the panel is an item.
+      expect(items.indexOf(FREEZE_LABEL)).toBeGreaterThan(-1);
+      expect(items.some(item => item.startsWith('Filter by'))).toBe(false);
+      await expect(panel.locator('.htFiltersMenuLabel').filter({ hasText: 'Filter by condition' })).toBeVisible();
+      await expect(panel.locator('.htFiltersMenuLabel').filter({ hasText: 'Filter by value' })).toBeVisible();
+      expect(await panel.evaluate((element) => {
+        const freeze = Array.from(element.ownerDocument.querySelectorAll('.htDropdownMenu .ht_master td'))
+          .find(cell => cell.textContent?.includes('Freeze'));
 
-      expect(freezeIndex).toBeGreaterThan(-1);
-      expect(filterByConditionIndex).toBeGreaterThan(-1);
-      expect(filterByValueIndex).toBeGreaterThan(-1);
-      expect(freezeIndex).toBeGreaterThan(filterByValueIndex);
-      expect(freezeIndex).toBeGreaterThan(filterByConditionIndex);
+        // The panel follows the freeze entry in the document.
+        return !!freeze && (freeze.compareDocumentPosition(element) & 4) !== 0;
+      })).toBe(true);
     });
   });
 

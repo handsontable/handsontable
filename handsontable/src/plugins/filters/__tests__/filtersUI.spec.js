@@ -1959,8 +1959,8 @@ describe('Filters UI', () => {
     handsontable({
       data: getDataForFilters(),
       columns: getColumnsForFilters(),
-      dropdownMenu: ['filter_by_condition', 'filter_by_value', 'filter_action_bar'],
-      filters: true,
+      dropdownMenu: ['filters'],
+      filters: { conditions: 1 },
       width: 500,
       height: 300
     });
@@ -1974,20 +1974,17 @@ describe('Filters UI', () => {
   });
 
   it('should render all filter components when the dropdownMenu starts with a separator', async() => {
-    // A leading separator is stripped from the rendered menu by `filterSeparators()`, but it stays
-    // in `menu.menuItems`. Previously the component row indexes were read from that unfiltered
-    // collection, so they were off by one and the `hiddenRows` plugin hid the wrong rows - the
-    // "filter by value" list (and others) disappeared, leaving only the operators visible.
+    // A leading separator is stripped from the rendered menu by `filterSeparators()`. While the filter
+    // components were rows of the menu, their row indexes were read from the unfiltered collection and the
+    // wrong rows were hidden. The components are parts of a section now; the case stays as a guard.
     handsontable({
       data: getDataForFilters(),
       columns: getColumnsForFilters(),
       dropdownMenu: [
         '---------',
-        'filter_by_condition',
+        'col_left',
         '---------',
-        'filter_operators',
-        'filter_by_value',
-        'filter_action_bar',
+        'filters',
       ],
       filters: true,
       width: 500,
@@ -2002,18 +1999,16 @@ describe('Filters UI', () => {
   });
 
   it('should render all filter components when the dropdownMenu starts with multiple separators', async() => {
-    // `filterSeparators()` collapses several leading separators at once, so the rendered list can be
-    // shifted by more than one row - a naive "+1" offset would not be enough. The position must be
-    // resolved against the rendered rows regardless of how many separators were stripped.
+    // `filterSeparators()` collapses several leading separators at once. The filter components are parts of
+    // a section, so no count of stripped separators can hide them.
     handsontable({
       data: getDataForFilters(),
       columns: getColumnsForFilters(),
       dropdownMenu: [
         '---------',
         '---------',
-        'filter_by_condition',
-        'filter_by_value',
-        'filter_action_bar',
+        'col_left',
+        'filters',
       ],
       filters: true,
       width: 500,

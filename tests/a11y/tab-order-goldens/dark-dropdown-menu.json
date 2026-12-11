@@ -11,8 +11,8 @@
       },
       {
         "region": "portal",
-        "role": "listbox",
-        "name": ""
+        "role": "combobox",
+        "name": "Filter by condition"
       },
       {
         "region": "portal",
@@ -40,9 +40,16 @@
         "name": "Cancel"
       },
       {
-        "region": "portal",
-        "role": "menuitem",
-        "name": "Insert column left"
+        "region": "grid",
+        "role": "gridcell",
+        "name": "Red",
+        "cell": [
+          0,
+          1
+        ]
+      },
+      {
+        "region": "end"
       }
     ]
   }

@@ -136,9 +136,6 @@ export class SelectUI extends BaseUI {
       onChoose: key => this.#onChoose(key),
     });
 
-    // The menu's focus navigator moves the focus between the panel's controls; no control of the
-    // panel is a Tab stop of its own.
-    select.control.tabIndex = -1;
     // Prevents `hot.unlisten()` when the button is pressed (see `BaseUI#build()`).
     select.control.dataset.hotInput = 'true';
     // A focus event does not bubble to the wrapper the base class listens on.

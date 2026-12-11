@@ -63,13 +63,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -80,7 +77,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
     const inputEl = $(dropdownMenuRootElement()).find('input')[0];
     const widthOfInput = $(inputEl).width();
-    const tdEl = $(inputEl).closest('td')[0];
+    const tdEl = $(inputEl).closest('.ht-menu-section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(inputEl, tdEl);
 
     expect(widthOfInput).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -96,13 +93,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -110,7 +104,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
     const selectEl = $(conditionSelectRootElements().first)[0];
     const widthOfSelect = $(selectEl).width();
-    const tdEl = $(selectEl).closest('td')[0];
+    const tdEl = $(selectEl).closest('.ht-menu-section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(selectEl, tdEl);
 
     expect(widthOfSelect).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -126,13 +120,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -140,7 +131,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
     const inputEl = $(dropdownMenuRootElement()).find('.htUIMultipleSelectSearch input')[0];
     const widthOfInput = $(inputEl).width();
-    const tdEl = $(inputEl).closest('td')[0];
+    const tdEl = $(inputEl).closest('.ht-menu-section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(inputEl, tdEl);
 
     expect(widthOfInput).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -156,13 +147,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -188,13 +176,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -219,11 +204,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {},
-          filter_action_bar: {}
+          filters: {}
         }
       },
       filters: true
@@ -860,7 +841,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
       byValueMultipleSelect().element.querySelector('input').focus();
 
-      expect(menuShortcutManager.getActiveContextName()).toBe('menu:filters');
+      expect(menuShortcutManager.getActiveContextName()).toBe('menu:sections');
     }
 
     await updateSettings({ dropdownMenu: true });
@@ -874,7 +855,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
       byValueMultipleSelect().element.querySelector('input').focus();
 
-      expect(menuShortcutManager.getActiveContextName()).toBe('menu:filters');
+      expect(menuShortcutManager.getActiveContextName()).toBe('menu:sections');
     }
   });
 });

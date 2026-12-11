@@ -20,8 +20,19 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
   }, {
     keys: [['Tab'], ['Shift', 'Tab']],
     callback: (event: KeyboardEvent, keys?: string[]) => {
-      // A menu with sections takes the Tab into them first. A Tab past their last control leaves the menu.
-      if (menu.enterSections(!!keys?.includes('shift'))) {
+      // A menu with sections takes the Tab into them first. A Tab past their last control leaves the menu. A
+      // submenu has no sections of its own: it closes, and the Tab enters the sections of the menu it belongs to.
+      let rootMenu = menu;
+
+      while (rootMenu.parentMenu) {
+        rootMenu = rootMenu.parentMenu;
+      }
+
+      if (rootMenu.hasFocusableSections()) {
+        rootMenu.closeAllSubMenus();
+      }
+
+      if (rootMenu.enterSections(!!keys?.includes('shift'))) {
         return;
       }
 

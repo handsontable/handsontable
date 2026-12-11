@@ -109,6 +109,7 @@ const dictionary = {
   [C.FILTERS_LABELS_CONJUNCTION]: 'و',
   [C.FILTERS_LABELS_DISJUNCTION]: 'أو',
   [C.FILTERS_LABELS_SECOND_CONDITION]: 'الشرط الثاني',
+  [C.FILTERS_LABELS_PANEL]: 'عوامل التصفية',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'اختيار الكل',
   [C.FILTERS_BUTTONS_CLEAR]: 'إلغاء اختيار الكل',

@@ -48,8 +48,28 @@ export function getPinnedPhysicalRows(
 export function warnAboutPerColumnFilterSettings(scope: object, pluginKey: string) {
   warnOnce(scope, `perColumn.${pluginKey}`, toSingleLine`The \`${pluginKey}\` option set inside\x20
     \`columns\` holds settings that have no effect there. Only \`false\` and the\x20
-    \`availableConditions\` setting are read there. The other plugin settings are resolved once for\x20
-    the whole grid, so move them to the grid-level \`${pluginKey}\` option.`);
+    \`availableConditions\`, \`panel\`, and \`conditions\` settings are read there. The other plugin\x20
+    settings are resolved once for the whole grid, so move them to the grid-level \`${pluginKey}\` option.`);
+}
+
+/**
+ * Warn that a per-column `panel` or `conditions` value is not valid, so the column uses the grid-level value.
+ */
+export function warnAboutInvalidColumnPanelSettings(scope: object, pluginKey: string) {
+  warnOnce(scope, `${pluginKey}.panel.invalidColumnValue`, toSingleLine`The \`${pluginKey}.panel\` or\x20
+    \`${pluginKey}.conditions\` option set inside \`columns\` is not valid and it will be ignored.\x20
+    Use a list of \`'byCondition'\`, \`'byValue'\`, and \`'buttons'\` for \`panel\`, and \`1\` or \`2\`\x20
+    for \`conditions\`.`);
+}
+
+/**
+ * Warn that the `dropdownMenu` setting lists a key the parts of the Filters panel had as menu items until 20.0.
+ */
+export function warnAboutRemovedMenuKeys(scope: object, removedKeys: string[]) {
+  warnOnce(scope, 'filters.removedMenuKeys', toSingleLine`The \`dropdownMenu\` option lists a Filters key that\x20
+    is no longer a menu item (${removedKeys.map(key => `\`${key}\``).join(', ')}), so it is left out. List\x20
+    \`'filters'\` to place the Filters panel, and pick its parts with the \`filters.panel\` and\x20
+    \`filters.conditions\` options.`);
 }
 
 /**

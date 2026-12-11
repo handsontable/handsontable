@@ -18,7 +18,6 @@ export class InputUI extends BaseUI {
       placeholder: '',
       type: 'text',
       tagName: 'input',
-      tabIndex: -1,
     }) as BaseUIOptions;
   }
 

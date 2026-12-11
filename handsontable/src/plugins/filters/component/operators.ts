@@ -43,32 +43,20 @@ export class OperatorsComponent extends BaseComponent {
   }
 
   /**
-   * Get menu object descriptor.
+   * Draws the component into its element of the Filters panel.
    *
-   * @returns {object}
+   * @param {HTMLElement} element The component's element.
    */
-  getMenuItemDescriptor() {
-    return {
-      key: this.id,
-      name: this.name,
-      isCommand: false,
-      disableSelection: true,
-      hidden: () => this.isHiddenInMenu(),
-      renderer: (hot: HotInstance, wrapper: HTMLTableCellElement) => {
-        if (isHTMLElement(wrapper.parentNode)) {
-          addClass(wrapper.parentNode, 'htFiltersMenuOperators');
-        }
-        arrayEach(this.elements as BaseUI[], (ui: BaseUI) => {
-          const el = ui.element;
+  renderInto(element: HTMLElement) {
+    addClass(element, 'htFiltersMenuOperators');
 
-          if (el) {
-            wrapper.appendChild(el);
-          }
-        });
+    arrayEach(this.elements as BaseUI[], (ui: BaseUI) => {
+      const el = ui.element;
 
-        return wrapper;
+      if (el) {
+        element.appendChild(el);
       }
-    };
+    });
   }
 
   /**

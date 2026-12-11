@@ -245,4 +245,6 @@ export const DRAG_OPERATIONS = [
  */
 export const NOT_DRAG = {
   dragToScroll: 'scrolls the grid while another drag (a range selection, a fill) reaches the edge; it is part of those drags',
+  contextMenu: 'imports the shared menu, which listens for a pointer move over its items only to tell a real hover from a `mouseover` with no movement; nothing is dragged',
+  filters: 'imports the shared menu, which listens for a pointer move over its items only to tell a real hover from a `mouseover` with no movement; nothing is dragged',
 };

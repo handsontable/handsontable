@@ -22,7 +22,7 @@ test.describe('unresolved menu item key warning', () => {
     await grid.goto();
   });
 
-  test('does not warn for Filters items listed in dropdownMenu while Filters is on', async () => {
+  test('does not warn for the Filters panel listed in dropdownMenu while Filters is on', async () => {
     await grid.build('filters');
     await grid.flushWarnings();
 
@@ -31,8 +31,7 @@ test.describe('unresolved menu item key warning', () => {
 
     const items = await grid.openDropdownMenuItems();
 
-    // The warning is only a false positive if the items are there. Matched on a prefix because the
-    // Filters rows are composite: the "Filter by value" cell carries its whole nested list.
+    // The warning is only a false positive if the panel is there.
     expect(items.some(item => item.startsWith('Filter by condition'))).toBe(true);
     expect(items.some(item => item.startsWith('Filter by value'))).toBe(true);
 
@@ -51,16 +50,16 @@ test.describe('unresolved menu item key warning', () => {
     await grid.openDropdownMenuItems();
     await grid.flushWarnings();
 
-    // Exactly one: the typo. `filter_by_condition` sits in the same list and resolves.
+    // Exactly one: the typo. `filters` sits in the same list and resolves.
     expect(grid.warnings).toHaveLength(1);
-    expect(grid.warnings[0]).toContain('filter_by_valeu');
+    expect(grid.warnings[0]).toContain('filtres');
   });
 
   test('warns for the keys of a plugin that is off', async () => {
     await grid.build('filters-off');
     await grid.openDropdownMenuItems();
 
-    await expect.poll(() => grid.warnings.join('\n')).toContain('filter_by_condition');
+    await expect.poll(() => grid.warnings.join('\n')).toContain('"filters"');
   });
 
   test('does not warn for contextMenu keys of plugins that enable after it', async () => {

@@ -34,6 +34,18 @@ export class BaseComponent {
    */
   hidden = false;
   /**
+   * The element the component is drawn in while the column menu shows the Filters panel.
+   *
+   * @type {HTMLElement|null}
+   */
+  panelElement: HTMLElement | null = null;
+  /**
+   * The node that keeps the component's place in the panel while the component is hidden.
+   *
+   * @type {Comment|null}
+   */
+  #panelPlace: Comment | null = null;
+  /**
    * The component states id.
    *
    * @type {string}
@@ -174,14 +186,62 @@ export class BaseComponent {
   }
 
   /**
-   * Returns the menu item descriptor for this component (used to add it to the dropdown menu).
+   * Draws the component into a new element at the end of the Filters panel. The element lives until the column
+   * menu closes.
    *
-   * @returns {object}
+   * @param {HTMLElement} panel The panel's element.
    */
-  getMenuItemDescriptor(): Record<string, unknown> {
-    throwWithCause('The menu item descriptor logic is not implemented');
+  mount(panel: HTMLElement) {
+    const element = panel.ownerDocument.createElement('div');
+    const placeholder = panel.ownerDocument.createComment('');
 
-    return {};
+    this.renderInto(element);
+    panel.appendChild(element);
+    panel.appendChild(placeholder);
+    this.panelElement = element;
+    this.#panelPlace = placeholder;
+  }
+
+  /**
+   * Takes the component out of the Filters panel.
+   */
+  unmount() {
+    this.panelElement?.remove();
+    this.#panelPlace?.remove();
+    this.panelElement = null;
+    this.#panelPlace = null;
+  }
+
+  /**
+   * Shows or hides the component in the Filters panel it is drawn in. A hidden component is taken out of the
+   * document, as a hidden row of the menu was until 20.0, so a query for the parts of the panel finds the shown
+   * ones only. A comment node keeps its place.
+   *
+   * @param {boolean} isShown `false` to hide it.
+   */
+  setShownInPanel(isShown: boolean) {
+    const element = this.panelElement;
+    const place = this.#panelPlace;
+
+    if (!element || !place?.parentNode) {
+      return;
+    }
+
+    if (isShown && element.parentNode !== place.parentNode) {
+      place.parentNode.insertBefore(element, place);
+
+    } else if (!isShown) {
+      element.remove();
+    }
+  }
+
+  /**
+   * Draws the component into its element of the Filters panel.
+   *
+   * @param {HTMLElement} _element The component's element.
+   */
+  renderInto(_element: HTMLElement) {
+    throwWithCause('The rendering logic is not implemented');
   }
 
   /**
@@ -191,6 +251,7 @@ export class BaseComponent {
     this.hot?.columnIndexMapper.unregisterMap(this.stateId);
     this.clearLocalHooks();
     arrayEach(this.elements, ui => (ui as { destroy: () => void }).destroy());
+    this.unmount();
     this.state = null;
     this.elements.length = 0;
     this.hot = null;

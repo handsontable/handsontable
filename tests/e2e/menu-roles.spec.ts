@@ -261,13 +261,15 @@ test.describe('menu roles on a capped menu', { tag: THEMES_TAG }, () => {
     await expect(grid.items().first()).toBeHidden();
   });
 
-  test('moves the focus from the capped list back to the column menu on Shift+Tab', async() => {
+  test('moves the focus from the capped list to the last control of the column menu on Shift+Tab', async() => {
     await grid.page.keyboard.press('ArrowDown');
     await expect(select()).toHaveAttribute('aria-activedescendant', await optionId(1));
 
     await grid.page.keyboard.press('Shift+Tab');
 
-    await expect(grid.menu('dropdown')).toBeFocused();
+    // The menu lists no item, so Shift+Tab on the panel's first control goes around to its last one.
+    await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonCancel input`))
+      .toBeFocused();
     await expect(grid.page.locator(':focus')).not.toHaveClass(/\bwtHolder\b/);
     // The list is closed. Its options stay in the DOM, hidden, until the select is destroyed.
     await expect(select()).toHaveAttribute('aria-expanded', 'false');

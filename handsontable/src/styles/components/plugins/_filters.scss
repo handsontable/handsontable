@@ -43,17 +43,20 @@
       }
     }
 
-    .ht_master {
-      table {
-        td {
-          &.htCustomMenuRenderer {
-            cursor: auto;
+    // The Filters panel: a section of the column menu (`.ht-menu-section`). Each part runs from one edge of
+    // the menu to the other, so a part's line and the list of values reach both edges, and takes the inset of
+    // a menu item's text as its own padding.
+    // The selector outweighs the menu's own rule for a section, which sets the inset this one moves to the parts.
+    &.htDropdownMenu[data-ht-sections] .ht-menu-section.htFiltersMenuSection {
+      padding: 0;
 
-            &.htFiltersMenuActionBar {
-              padding-top: calc(var(--ht-menu-item-vertical-padding, 4px) * 2);
-            }
-          }
-        }
+      & > div {
+        box-sizing: border-box;
+        padding-inline: calc(var(--ht-menu-item-horizontal-padding, 8px) + 2 * var(--ht-gap-size, 4px));
+      }
+
+      .htFiltersMenuActionBar {
+        padding-block: calc(var(--ht-menu-item-vertical-padding, 4px) * 2) var(--ht-menu-item-vertical-padding, 4px);
       }
     }
 

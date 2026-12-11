@@ -99,21 +99,18 @@ test.describe('menu item position', () => {
     expect(submenuSize).not.toBe(parentSize);
   });
 
-  test('renumbers the open column menu when Filters shows and hides its rows', async() => {
+  test('counts the items only in a column menu that shows the Filters panel', async() => {
     await menu.goto();
     await menu.openDropdownMenuByKeyboard();
 
-    const withoutOperators = expectNumberedInOrder(await menu.positions(DROPDOWN_MENU));
+    const size = expectNumberedInOrder(await menu.positions(DROPDOWN_MENU));
+    const panel = menu.page.locator('.htDropdownMenu .htFiltersMenuSection');
 
-    // "Begins with" shows the operators and the second condition, which "None" keeps hidden. The
-    // menu stays open: Filters shows the rows and renders the same menu grid again.
-    await menu.chooseFirstConditionWithKeyboard('Begins with', 'Tab');
-    await expect.poll(() => menu.setSize(DROPDOWN_MENU)).toBe(withoutOperators + 2);
-    expect(expectNumberedInOrder(await menu.positions(DROPDOWN_MENU))).toBe(withoutOperators + 2);
-
-    await menu.chooseFirstConditionWithKeyboard('None', 'Shift+Tab');
-    await expect.poll(() => menu.setSize(DROPDOWN_MENU)).toBe(withoutOperators);
-    expect(expectNumberedInOrder(await menu.positions(DROPDOWN_MENU))).toBe(withoutOperators);
+    // The panel is a section beside the items, not rows of the menu: its parts are no items, so they take no
+    // position and the set holds the items alone.
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('[aria-posinset], [aria-setsize]')).toHaveCount(0);
+    expect(await menu.setSize(DROPDOWN_MENU)).toBe(size);
 
     await menu.page.keyboard.press('Escape');
     await expect(menu.menu(DROPDOWN_MENU)).toBeHidden();

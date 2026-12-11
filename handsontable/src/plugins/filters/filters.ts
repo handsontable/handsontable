@@ -32,6 +32,8 @@ import {
   toEmptyString,
   warnAboutInvalidColumnAvailableConditions,
   warnAboutPerColumnFilterSettings,
+  warnAboutInvalidColumnPanelSettings,
+  warnAboutRemovedMenuKeys,
   warnAboutUnavailableCondition,
   warnAboutUnknownCondition,
   warnAboutUnknownConditionsDataType,
@@ -43,7 +45,6 @@ import {
   isAvailableConditionsSetting,
   resolveAvailableConditionsRule,
 } from './availableConditions';
-import { createMenuFocusController } from './menu/focusController';
 import type { Menu } from '../../utils/menu/menu/menu';
 import type { DropdownMenu } from '../dropdownMenu/dropdownMenu';
 import getOptionsList, {
@@ -115,22 +116,79 @@ export interface FiltersSettings {
    * per data type.
    */
   availableConditions?: AvailableConditions;
+  /**
+   * The parts of the Filters panel the column menu shows, in the order they are drawn and reached with Tab.
+   */
+  panel?: FiltersPanelPart[];
+  /**
+   * How many conditions the "Filter by condition" part offers. With `2`, the And/Or choice sits between them.
+   */
+  conditions?: 1 | 2;
 }
 
 /**
- * The `filters` object accepted inside `columns`. Only `availableConditions` is read per column; the
- * other settings are resolved once for the whole grid.
+ * A part of the Filters panel: the conditions (with the And/Or choice), the list of values, or the OK and Cancel
+ * buttons.
+ */
+export type FiltersPanelPart = 'byCondition' | 'byValue' | 'buttons';
+
+/**
+ * The `filters` object accepted inside `columns`. `availableConditions`, `panel`, and `conditions` are read per
+ * column; the other settings are resolved once for the whole grid.
  */
 export interface FiltersColumnSettings {
   /**
    * The operators this column's "Filter by condition" lists offer. Replaces the grid-level value.
    */
   availableConditions?: AvailableConditions;
+  /**
+   * The parts of the Filters panel this column's menu shows. Replaces the grid-level value.
+   */
+  panel?: FiltersPanelPart[];
+  /**
+   * How many conditions this column's "Filter by condition" part offers. Replaces the grid-level value.
+   */
+  conditions?: 1 | 2;
 }
 
 export const PLUGIN_KEY = 'filters';
 export const PLUGIN_PRIORITY = 250;
 const AVAILABLE_CONDITIONS_KEY = 'availableConditions';
+const PANEL_KEY = 'panel';
+const CONDITIONS_KEY = 'conditions';
+const PANEL_PARTS: FiltersPanelPart[] = ['byCondition', 'byValue', 'buttons'];
+const SECTION_KEY = 'filters';
+/**
+ * The keys the parts of the panel had as items of the column menu, until 20.0.
+ */
+const REMOVED_MENU_KEYS = [
+  'filter_by_condition', 'filter_operators', 'filter_by_condition2', 'filter_by_value', 'filter_action_bar',
+];
+/**
+ * The per-column settings read from a `filters` object inside `columns`.
+ */
+const COLUMN_SETTING_KEYS = [AVAILABLE_CONDITIONS_KEY, PANEL_KEY, CONDITIONS_KEY];
+
+/**
+ * Tells whether a value is a valid `panel` setting: a list of distinct parts.
+ *
+ * @param {*} value The value to test.
+ * @returns {boolean}
+ */
+function isPanelSetting(value: unknown): value is FiltersPanelPart[] {
+  return Array.isArray(value) && value.every(part => PANEL_PARTS.includes(part)) &&
+    new Set(value).size === value.length;
+}
+
+/**
+ * Tells whether a value is a valid `conditions` setting.
+ *
+ * @param {*} value The value to test.
+ * @returns {boolean}
+ */
+function isConditionsSetting(value: unknown): value is 1 | 2 {
+  return value === 1 || value === 2;
+}
 const DATA_TYPES = Object.keys(TYPES);
 const KNOWN_CONDITION_NAMES = new Set(
   [...DATA_TYPES, TYPE_CHECKBOX].flatMap(getStockConditionNames).filter(name => name !== SEPARATOR)
@@ -202,6 +260,8 @@ function isPhysicalRowInRange(value: unknown, countSourceRows: number): value is
  * | `searchMode`      | `'show'`: Filter only the values shown in the list<br>`'apply'`: Apply the search term as the filter                                                         |
  * | `filterFixedRows` | `true`: Filter the whole dataset, including the frozen rows<br>`false`: Leave the rows frozen by `fixedRowsTop` and `fixedRowsBottom` out of the filter<br>Grid-level only |
  * | `availableConditions` | The operators the **Filter by condition** lists offer: an array of condition names, `{ exclude: [...] }`, or an object keyed by data type<br>Grid level and column level |
+ * | `panel`           | The parts of the filter panel the column menu shows, in drawing order: `'byCondition'`, `'byValue'`, `'buttons'`<br>Grid level and column level |
+ * | `conditions`      | `1` or `2`: how many conditions the **Filter by condition** part offers<br>Grid level and column level |
  *
  * To turn filtering off for a single column, set `filters` to `false` for that column in the
  * `columns` option. That hides the filter controls in the column's dropdown menu; the API is
@@ -306,6 +366,8 @@ export class Filters extends BasePlugin {
       searchMode: 'show',
       filterFixedRows: FILTER_FIXED_ROWS_DEFAULT,
       availableConditions: undefined,
+      panel: [...PANEL_PARTS],
+      conditions: 2,
     };
   }
 
@@ -317,6 +379,8 @@ export class Filters extends BasePlugin {
       searchMode: (value: unknown) => typeof value === 'string' && ['show', 'apply'].includes(value),
       filterFixedRows: (value: unknown) => typeof value === 'boolean',
       availableConditions: (value: unknown) => isAvailableConditionsSetting(value),
+      panel: isPanelSetting,
+      conditions: isConditionsSetting,
     };
   }
 
@@ -376,22 +440,6 @@ export class Filters extends BasePlugin {
    * @type {null|TrimmingMap}
    */
   filtersRowsMap: TrimmingMap | null = null;
-  /**
-   * Menu focus navigator allows switching the focus position through Tab and Shift Tab keys.
-   *
-   * @type {MenuFocusNavigator|undefined}
-   */
-  #menuFocusNavigator: ReturnType<typeof createMenuFocusController> | undefined;
-  /**
-   * The index, in the focus navigator's list, of the stand-in for the column menu's sections.
-   */
-  #sectionsItemIndex = -1;
-  /**
-   * Traces the new menu instances to apply the focus navigation to the latest one.
-   *
-   * @type {WeakSet<Menu>}
-   */
-  #dropdownMenuTraces = new WeakSet<Menu>();
   /**
    * Stores the previous state of the condition stack before the latest filter operation.
    * This is used in the `beforeFilter` plugin to allow performing the undo operation.
@@ -939,6 +987,7 @@ export class Filters extends BasePlugin {
     const columnCount = this.hot.countCols();
 
     this.#warnAboutAvailableConditionsProblems(this.getSetting(AVAILABLE_CONDITIONS_KEY));
+    this.#warnAboutRemovedMenuKeys();
 
     for (let visualColumn = 0; visualColumn < columnCount; visualColumn++) {
       const columnSettings = this.#getOwnColumnSettings(visualColumn);
@@ -952,6 +1001,27 @@ export class Filters extends BasePlugin {
   };
 
   /**
+   * Warns when the `dropdownMenu` setting lists a key the parts of the panel had as menu items until 20.0. The
+   * menu drops such a key; this names what replaces it. A list given as a function is not read here.
+   */
+  #warnAboutRemovedMenuKeys() {
+    const settings = this.hot.getSettings().dropdownMenu as unknown;
+    const list = isObject(settings) ? (settings as Record<string, unknown>).items : settings;
+    let keys: unknown[] = [];
+
+    if (Array.isArray(list)) {
+      keys = (list as unknown[]).map(entry => (isObject(entry) ? (entry as Record<string, unknown>).key : entry));
+
+    } else if (isObject(list)) {
+      keys = [...Object.keys(list as object), ...Object.values(list as Record<string, unknown>)];
+    }
+
+    if (keys.some(key => REMOVED_MENU_KEYS.includes(key as string))) {
+      warnAboutRemovedMenuKeys(this.hot.rootElement, REMOVED_MENU_KEYS);
+    }
+  }
+
+  /**
    * Warns about one per-column `filters` object.
    *
    * It is read for `availableConditions` only. An object with any other key, or with no key at all,
@@ -961,8 +1031,13 @@ export class Filters extends BasePlugin {
   #warnAboutColumnSettingsObject(settings: Record<string, unknown>) {
     const keys = Object.keys(settings);
 
-    if (keys.length === 0 || keys.some(key => key !== AVAILABLE_CONDITIONS_KEY)) {
+    if (keys.length === 0 || keys.some(key => !COLUMN_SETTING_KEYS.includes(key))) {
       warnAboutPerColumnFilterSettings(this.hot.rootElement, PLUGIN_KEY);
+    }
+
+    if ((hasOwnProperty(settings, PANEL_KEY) && !isPanelSetting(settings[PANEL_KEY])) ||
+        (hasOwnProperty(settings, CONDITIONS_KEY) && !isConditionsSetting(settings[CONDITIONS_KEY]))) {
+      warnAboutInvalidColumnPanelSettings(this.hot.rootElement, PLUGIN_KEY);
     }
 
     if (!hasOwnProperty(settings, AVAILABLE_CONDITIONS_KEY)) {
@@ -1156,70 +1231,6 @@ export class Filters extends BasePlugin {
       this.dropdownMenuPlugin.enablePlugin();
     }
 
-    if (!this.#menuFocusNavigator && this.dropdownMenuPlugin?.enabled) {
-      const focusableItems = [
-        // A fake menu item that once focused allows escaping from the focus navigation (using Tab keys)
-        // to the menu navigation using arrow keys.
-        {
-          focus: () => {
-            const navigator = this.#menuFocusNavigator;
-
-            if (!navigator) {
-              return;
-            }
-
-            const menu = navigator.getMenu();
-            const menuNavigator = menu.getNavigator();
-            const lastSelectedMenuItem = navigator.getLastMenuPage();
-
-            menu.focus();
-
-            if (lastSelectedMenuItem > 0) {
-              menuNavigator?.setCurrentPage(lastSelectedMenuItem);
-            } else {
-              menuNavigator?.toFirstItem();
-            }
-          },
-        },
-        ...Array.from(this.components)
-          .map(([, component]) => component?.getElements() ?? [])
-          .flat(),
-        // A stand-in for the sections of the column menu (entries of the `dropdownMenu` list with a `render` function), after the filter controls,
-        // so Tab reaches them. Skipped while the menu shows none.
-        {
-          isFocusable: () => this.#menuFocusNavigator?.getMenu().hasFocusableSections() ?? false,
-          focus: () => {
-            const navigator = this.#menuFocusNavigator;
-
-            navigator?.getMenu().enterSections(navigator.isMovingBackward());
-          },
-        },
-      ];
-      const sectionsItemIndex = focusableItems.length - 1;
-
-      this.#menuFocusNavigator = createMenuFocusController(
-        this.dropdownMenuPlugin.menu!, focusableItems);
-
-      this.#sectionsItemIndex = sectionsItemIndex;
-      this.#bindSectionsExit(this.dropdownMenuPlugin.menu!);
-
-      const forwardToFocusNavigation = (event: KeyboardEvent) => {
-        this.#menuFocusNavigator?.listen();
-        event.preventDefault();
-
-        if (isKey(event.keyCode, 'TAB')) {
-          if (event.shiftKey) {
-            this.#menuFocusNavigator?.toPreviousItem();
-          } else {
-            this.#menuFocusNavigator?.toNextItem();
-          }
-        }
-      };
-
-      this.components.get('filter_by_value')
-        ?.addLocalHook('listTabKeydown', forwardToFocusNavigation);
-    }
-
     this.registerShortcuts();
     super.enablePlugin();
   }
@@ -1250,10 +1261,6 @@ export class Filters extends BasePlugin {
    */
   disablePlugin() {
     if (this.enabled) {
-      if (this.dropdownMenuPlugin?.enabled) {
-        this.dropdownMenuPlugin.menu?.clearLocalHooks();
-      }
-
       this.components.forEach((component, key) => {
         component?.destroy();
         this.components.set(key, null);
@@ -1268,12 +1275,6 @@ export class Filters extends BasePlugin {
       this.conditionUpdateObserver = null;
       this.conditionCollection?.destroy();
       this.conditionCollection = null;
-      // Drop the focus navigator too. It caches `focusableItems` built from the component elements
-      // just destroyed, and its `enablePlugin()` rebuild sits behind an `if (!this.#menuFocusNavigator)`
-      // guard - so a surviving instance keeps pointing the Tab focus at detached elements and blocks
-      // a fresh one. Same stale-reference family as the collection/observer above (DEV-2889).
-      this.#menuFocusNavigator = undefined;
-      this.dropdownMenuPlugin?.menu?.setSectionsExitHandler(null);
       this.#appliedPinnedRows = undefined;
       this.#isPinnedRowCheckPending = false;
       this.hot.rowIndexMapper.unregisterMap(this.pluginName ?? '');
@@ -2686,6 +2687,10 @@ export class Filters extends BasePlugin {
   #onAfterUpdateSettings = (settings: Record<string, unknown>) => {
     if (hasOwnProperty(settings, 'columns')) {
       this.#warnAboutPerColumnSettingsObjects();
+
+    } else if (hasOwnProperty(settings, 'dropdownMenu')) {
+      // An update of the menu alone does not run this plugin's ready step, which scans the list otherwise.
+      this.#warnAboutRemovedMenuKeys();
     }
 
     // A settings change never renumbers the physical rows, so an unchanged value - which the
@@ -2759,12 +2764,9 @@ export class Filters extends BasePlugin {
       return;
     }
 
-    this.restoreComponents(
-      Array.from(this.components.values()).filter((c): c is BaseComponent => c !== null)
-    );
-
-    // The UI elements live as long as the plugin, so a runtime `icons` remap or theme switch is
-    // picked up here rather than only at build time. Each `refreshIcons()` is a no-op unless the
+    // The components were restored when the panel was drawn (`#renderPanel()`). The UI elements live as
+    // long as the plugin, so a runtime `icons` remap or theme switch is picked up here rather than only at
+    // build time. Each `refreshIcons()` is a no-op unless the
     // theme's icons revision moved.
     this.components.forEach((component) => {
       component?.getElements().forEach(element => (element as BaseUI).refreshIcons());
@@ -2787,61 +2789,105 @@ export class Filters extends BasePlugin {
   };
 
   /**
-   * Makes Shift+Tab on the first control of the column menu's sections go back to the last filter control, not to
-   * the menu items. Set on every menu the plugin binds: the one built with the plugin, and the one a later
-   * `dropdownMenu` update builds.
-   *
-   * @param {Menu} menu The column menu.
+   * Closes the column menu before it opens for another column.
    */
-  #bindSectionsExit(menu: Menu) {
-    menu.setSectionsExitHandler((backward) => {
-      const navigator = this.#menuFocusNavigator;
+  #onBeforeDropdownMenuShow = () => {
+    this.dropdownMenuPlugin?.close();
+  };
 
-      if (!backward || !navigator) {
-        return false;
-      }
-
-      navigator.listenWithoutFocus();
-      navigator.setPageCursorAt(this.#sectionsItemIndex);
-      navigator.toPreviousItem();
-
-      return true;
+  /**
+   * Adds the Filters panel to the column menu, as a section. The menu shows it by default, and where its list
+   * names `'filters'`. A column with filtering off, or with no part to show, gets none.
+   *
+   * @param {object} defaultOptions The menu's default options.
+   */
+  #onAfterDropdownMenuDefaultOptions = (defaultOptions: Record<string, unknown[]>) => {
+    // The keys the parts of the panel had until 20.0 answer as sections with nothing to show. The menu then
+    // leaves them out without its own warning about an unknown key, one per key: this plugin logs one warning
+    // that names what replaces them (`#warnAboutRemovedMenuKeys()`).
+    REMOVED_MENU_KEYS.forEach((key) => {
+      defaultOptions.items.push({ key, title: key, hidden: () => true, render: () => {} });
     });
+
+    defaultOptions.items.push({
+      key: SECTION_KEY,
+      hidden: () => this.#getPanelComponents().length === 0,
+      title: () => this.hot.getTranslatedPhrase(constants.FILTERS_LABELS_PANEL),
+      isTitleHidden: true,
+      className: 'htFiltersMenuSection',
+      render: (element: HTMLElement) => this.#renderPanel(element),
+    });
+  };
+
+  /**
+   * Lists the components the panel shows for the column the menu is built for, in drawing order: the parts
+   * of the `panel` setting, each with its components.
+   *
+   * @returns {BaseComponent[]}
+   */
+  #getPanelComponents(): BaseComponent[] {
+    const visualColumn = this.getSelectedColumn()?.visualIndex ?? -1;
+
+    if (!this.#isColumnFilterable(visualColumn)) {
+      return [];
+    }
+
+    const conditions = this.#getPanelSetting(visualColumn, CONDITIONS_KEY, isConditionsSetting);
+    const componentsOfPart: Record<FiltersPanelPart, string[]> = {
+      byCondition: conditions === 2
+        ? ['filter_by_condition', 'filter_operators', 'filter_by_condition2'] : ['filter_by_condition'],
+      byValue: ['filter_by_value'],
+      buttons: ['filter_action_bar'],
+    };
+
+    return this.#getPanelSetting(visualColumn, PANEL_KEY, isPanelSetting)
+      .flatMap(part => componentsOfPart[part])
+      .map(id => this.components.get(id))
+      .filter((component): component is BaseComponent => !!component && !component.isHiddenInMenu());
   }
 
   /**
-   * Hooks applies the new dropdown menu instance to the focus navigator.
+   * Reads a setting of the panel for a column: the column's own valid value, or the grid-level one.
+   *
+   * @param {number} visualColumn The visual column index, or `-1` for no column.
+   * @param {string} key The setting's key.
+   * @param {Function} isValid Tells whether a column's own value is valid.
+   * @returns {*}
    */
-  #onBeforeDropdownMenuShow = () => {
-    const mainMenu = this.dropdownMenuPlugin?.menu;
+  #getPanelSetting<T>(visualColumn: number, key: string, isValid: (value: unknown) => value is T): T {
+    const columnSettings = visualColumn < 0 ? undefined : this.#getOwnColumnSettings(visualColumn);
 
-    if (!mainMenu) {
-      return;
+    if (isObject(columnSettings) && hasOwnProperty(columnSettings as object, key)) {
+      const value = (columnSettings as Record<string, unknown>)[key];
+
+      if (isValid(value)) {
+        return value;
+      }
     }
 
-    if (!this.#dropdownMenuTraces.has(mainMenu)) {
-      this.#menuFocusNavigator?.setMenu(mainMenu);
-      // A `dropdownMenu` update alone builds a new menu, which has no exit handler yet.
-      this.#bindSectionsExit(mainMenu);
-    }
-
-    this.#dropdownMenuTraces.add(mainMenu);
-  };
+    return this.getSetting(key) as T;
+  }
 
   /**
-   * After dropdown menu default options listener.
+   * Draws the panel into its section of the column menu.
    *
-   * @param {object} defaultOptions ContextMenu default item options.
+   * @param {HTMLElement} element The section's element.
+   * @returns {Function} Takes the panel out again; the menu calls it when it closes.
    */
-  #onAfterDropdownMenuDefaultOptions = (defaultOptions: Record<string, unknown[]>) => {
-    defaultOptions.items.push({ name: SEPARATOR });
+  #renderPanel(element: HTMLElement): () => void {
+    const components = this.#getPanelComponents();
 
-    this.components.forEach((component) => {
-      if (component) {
-        defaultOptions.items.push(component.getMenuItemDescriptor());
-      }
-    });
-  };
+    components.forEach(component => component.mount(element));
+
+    // The column's saved state goes into the components here, not in `afterDropdownMenuShow`: a menu with no
+    // items puts the focus on the first control of the panel as it opens, before that hook, and the control
+    // must already show its value when it is focused.
+    this.restoreComponents(
+      Array.from(this.components.values()).filter((c): c is BaseComponent => c !== null)
+    );
+
+    return () => components.forEach(component => component.unmount());
+  }
 
   /**
    * Get an operation, based on the number and types of arguments (where arguments are states of components).
@@ -2955,7 +3001,11 @@ export class Filters extends BasePlugin {
       this.setListeningDropdownMenu();
     }
 
-    menu?.updateMenuDimensions();
+    // A condition can be chosen as the menu closes (a press outside it that lands on the open list): a closed
+    // menu has no grid to measure.
+    if (menu?.isOpened()) {
+      menu.updateMenuDimensions();
+    }
   }
 
   /**
@@ -3282,59 +3332,14 @@ export class Filters extends BasePlugin {
   }
 
   /**
-   * Returns indexes of passed components inside list of `dropdownMenu` items.
-   *
-   * @private
-   * @param {...BaseComponent} components List of components.
-   * @returns {Array}
-   */
-  getIndexesOfComponents(...components: BaseComponent[]) {
-    const menu = this.dropdownMenuPlugin?.menu;
-
-    if (!menu) {
-      return [];
-    }
-
-    return components
-      .map(component => menu.getItemPositionByKey(String(component.getMenuItemDescriptor().key)))
-      .filter(index => index !== -1);
-  }
-
-  /**
-   * Changes visibility of component.
+   * Changes visibility of components in the panel of the open column menu.
    *
    * @private
    * @param {boolean} visible Determine if components should be visible.
    * @param {...BaseComponent} components List of components.
    */
   changeComponentsVisibility(visible = true, ...components: BaseComponent[]) {
-    if (!this.dropdownMenuPlugin) {
-      return;
-    }
-
-    const menu = this.dropdownMenuPlugin.menu;
-
-    if (!menu) {
-      return;
-    }
-
-    const hotMenu = menu.hotMenu;
-
-    if (!hotMenu) {
-      return;
-    }
-
-    const hiddenRows = hotMenu.getPlugin('hiddenRows');
-    const indexes = this.getIndexesOfComponents(...components);
-
-    if (visible) {
-      hiddenRows.showRows(indexes);
-
-    } else {
-      hiddenRows.hideRows(indexes);
-    }
-
-    hotMenu.render();
+    components.forEach(component => component.setShownInPanel(visible));
   }
 
   /**

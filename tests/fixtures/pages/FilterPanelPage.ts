@@ -69,7 +69,7 @@ export class FilterPanelPage {
    * @returns {Locator} The row.
    */
   #conditionRow(n: ConditionIndex): Locator {
-    return this.#panel.locator('td.htFiltersMenuCondition').nth(n - 1);
+    return this.#panel.locator('.htFiltersMenuCondition').nth(n - 1);
   }
 
   /**
@@ -217,7 +217,7 @@ export class FilterPanelPage {
    */
   async operator(): Promise<FilterOperator> {
     return await this.#panel
-      .locator('td.htFiltersMenuOperators input[type="radio"]:checked')
+      .locator('.htFiltersMenuOperators input[type="radio"]:checked')
       .getAttribute('value') as FilterOperator;
   }
 
@@ -227,7 +227,7 @@ export class FilterPanelPage {
    * @param {FilterOperator} operator The operator to check.
    */
   async setOperator(operator: FilterOperator): Promise<void> {
-    const operators = this.#panel.locator('td.htFiltersMenuOperators');
+    const operators = this.#panel.locator('.htFiltersMenuOperators');
     const radio = operators.locator(`input[type="radio"][value="${operator}"]`);
 
     await operators.locator(`label[for="${operator}"]`).click();

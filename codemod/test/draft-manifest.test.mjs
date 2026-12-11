@@ -307,6 +307,7 @@ describe('a draft manifest with no guide yet', () => {
       '20.0.0/list-editor-nested-grid-members',
       '20.0.0/menu-item-predefined-key',
       '20.0.0/dropdown-menu-entry-render',
+      '20.0.0/filters-panel-menu-keys',
     ]);
     assert.ok(manifest.rules.every(item => item.kind === 'detect'));
     // Every change of the guide that no rule covers is listed (the map test below checks it against the snapshot).
@@ -374,8 +375,9 @@ describe('a draft manifest with no guide yet', () => {
     assert.match(listed.out, /^20\.0\.0\/list-editor-nested-grid-members +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/menu-item-predefined-key +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/dropdown-menu-entry-render +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/filters-panel-menu-keys +detect +report$/m);
     assert.ok(listed.out.endsWith(
-      'Changes with no rule, to read in the guide: 10 in 20.0.0.\n\n16 rules: 0 rewrite, 16 report.\n'), listed.out);
+      'Changes with no rule, to read in the guide: 10 in 20.0.0.\n\n17 rules: 0 rewrite, 17 report.\n'), listed.out);
     assert.doesNotMatch(listed.err, /has no rules yet/);
   });
 

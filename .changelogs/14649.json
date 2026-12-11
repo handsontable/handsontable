@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the Filters controls of the column menu into one panel, drawn as a section below the menu items, with the new `filters.panel` and `filters.conditions` settings. The `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, and `filter_action_bar` menu keys are removed: list `filters` instead.",
+  "type": "changed",
+  "issueOrPR": 14649,
+  "breaking": true,
+  "framework": "none"
+}

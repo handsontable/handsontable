@@ -160,8 +160,8 @@ const hot = new Handsontable(container, {
 
   pagination:     { pageSize: 10 },
   columnSorting:  true,
-  filters:        true,
-  dropdownMenu:   ['filter_by_condition', 'filter_action_bar'],
+  filters:        { panel: ['byCondition', 'buttons'], conditions: 1 },
+  dropdownMenu:   ['filters'],
   contextMenu:    true,
   emptyDataState: true,
   notification:   true,

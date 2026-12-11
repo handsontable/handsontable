@@ -259,17 +259,28 @@ dropdownMenu: [
 
 ## Filter menu items
 
-When the [`Filters`](@/api/filters.md) plugin is enabled, it adds the following items to the
-dropdown menu. These items build the filtering interface and work only in the dropdown menu, not in
-the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md).
+When the [`Filters`](@/api/filters.md) plugin is enabled, it adds the filter panel to the dropdown
+menu, as a [section](#add-your-own-controls-to-the-column-menu) below the menu items. The panel works only in the dropdown menu,
+not in the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md).
 
-| Key                                            | Action                                                                                       |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| [`filter_by_condition`](@/api/filters.md)      | Add the first filter condition.                                                              |
-| [`filter_by_condition2`](@/api/filters.md)     | Add the second filter condition. Required for the second condition's select element.         |
-| [`filter_operators`](@/api/filters.md)         | Select the operator (**And** or **Or**) that joins the two conditions.                       |
-| [`filter_by_value`](@/api/filters.md)          | Select the values to keep.                                                                   |
-| [`filter_action_bar`](@/api/filters.md)        | Apply or cancel the filter with the **OK** and **Cancel** buttons.                           |
+| Key                               | Action                                                             |
+| --------------------------------- | ------------------------------------------------------------------ |
+| [`filters`](@/api/filters.md)     | Show the filter panel. With `dropdownMenu: true`, it is shown.     |
+
+To pick the parts of the panel, use the `panel` and `conditions` settings of the
+[`filters`](@/api/options.md#filters) option:
+
+```js
+// show the first condition and the buttons, in every column menu
+filters: { panel: ['byCondition', 'buttons'], conditions: 1 },
+dropdownMenu: ['col_left', 'col_right', '---------', 'filters'],
+```
+
+| `panel` part  | Shows                                                                          |
+| ------------- | ------------------------------------------------------------------------------ |
+| `byCondition` | The conditions. With `conditions: 2`, also the **And** and **Or** operators.    |
+| `byValue`     | The search box and the list of values.                                         |
+| `buttons`     | The **OK** and **Cancel** buttons.                                             |
 
 For a complete filtering guide, see [Column filter](@/guides/columns/column-filter/column-filter.md).
 For filter-menu keyboard and pointer behavior, see [Navigate the filter menu](@/guides/columns/column-filter/column-filter.md#navigate-the-filter-menu).

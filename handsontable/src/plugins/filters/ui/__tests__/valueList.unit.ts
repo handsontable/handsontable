@@ -247,7 +247,7 @@ describe('createValueList', () => {
       expect(tab.defaultPrevented).toBe(false);
     });
 
-    it('keeps the keys it uses from the menu around it, and lets the others through', async() => {
+    it('keeps the keys it uses from the menu around it, and lets Tab and the others through', async() => {
       const { list, press } = listOf(itemsOf(3));
       const seen: string[] = [];
       const onDocument = (event: KeyboardEvent) => seen.push(event.key);
@@ -257,7 +257,8 @@ describe('createValueList', () => {
       ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', 'Escape', 'Tab', 'a'].forEach(key => press(key));
       document.removeEventListener('keydown', onDocument);
 
-      expect(seen).toEqual(['a']);
+      // Tab travels on: the column menu moves the focus between the controls of the panel.
+      expect(seen).toEqual(['Tab', 'a']);
     });
 
     it('tells the owner when the focus comes in from outside, not when it moves inside', async() => {

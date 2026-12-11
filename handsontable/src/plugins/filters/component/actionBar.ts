@@ -75,32 +75,20 @@ export class ActionBarComponent extends BaseComponent {
   }
 
   /**
-   * Get menu object descriptor.
+   * Draws the component into its element of the Filters panel.
    *
-   * @returns {object}
+   * @param {HTMLElement} element The component's element.
    */
-  getMenuItemDescriptor() {
-    return {
-      key: this.id,
-      name: this.name,
-      isCommand: false,
-      disableSelection: true,
-      hidden: () => this.isHiddenInMenu(),
-      renderer: (hot: HotInstance, wrapper: HTMLElement) => {
-        if (isHTMLElement(wrapper.parentNode)) {
-          addClass(wrapper.parentNode, 'htFiltersMenuActionBar');
-        }
-        arrayEach(this.elements, (ui) => {
-          const el = (ui as InputUI).element;
+  renderInto(element: HTMLElement) {
+    addClass(element, 'htFiltersMenuActionBar');
 
-          if (el) {
-            wrapper.appendChild(el);
-          }
-        });
+    arrayEach(this.elements, (ui) => {
+      const el = (ui as InputUI).element;
 
-        return wrapper;
+      if (el) {
+        element.appendChild(el);
       }
-    };
+    });
   }
 
   /**
