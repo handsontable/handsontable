@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the list of the autocomplete and dropdown editors from a nested Handsontable instance to a listbox. Both editors now extend the text editor, and their `htEditor`, `htContainer`, and `htOptions` members and the `handsontable` cell option no longer apply to them.",
+  "type": "changed",
+  "issueOrPR": 14643,
+  "breaking": true,
+  "framework": "none"
+}
