@@ -14,7 +14,7 @@ test.describe('Comment editor - alignment with its cell', { tag: THEMES_TAG }, (
     await grid.goto();
   });
 
-  test('puts the top edge of the editor on the top edge of the selection border in the row under the column headers', async() => {
+  test('keeps the editor on the top edge of its selected cell in the row under the column headers, where the border sits on the cell', async() => {
     // The border of such a cell is drawn on the cell's own top edge, so there is nothing to reach.
     await expect.poll(async() => {
       const { editor, border } = await grid.selectionAlignment(0, 3);

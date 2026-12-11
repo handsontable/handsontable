@@ -432,6 +432,15 @@ export class PopupViewportPage {
   }
 
   /**
+   * The box of the grid's root element, the box a cell popup is kept inside.
+   *
+   * @returns {Promise<ViewportBox>} The root element's box.
+   */
+  async gridBox(): Promise<ViewportBox> {
+    return this.#box(this.grid);
+  }
+
+  /**
    * Shows the comment editor of a cell through the plugin and returns its box.
    *
    * @param {number} row The visual row index.
