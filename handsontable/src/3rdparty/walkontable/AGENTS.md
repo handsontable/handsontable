@@ -676,7 +676,8 @@ measured defect of a simpler version.
   (`helpers/dom/element.ts`) decided "this element belongs to this grid" by requiring the nearest
   `.handsontable` to be a direct child of the root; with the clone in a rail it answered `false` for
   every frozen-column, row-header and corner cell of a window-scrolled grid, and copy/paste, the text
-  editor's focus check and the focus manager all ask it. It now steps over a rail (pinned by
+  editor's focus check and the focus manager all ask it. It now steps over a rail, and over the
+  wrapper of the tables a Handsontable root instance puts between its root and the tables (pinned by
   `element.unit.ts` and the legacy `helpers/dom/__tests__/element.spec.js`, which caught it).
   `Border#getDimensionsFromHeader` reads the root's `ht__selection--rows`/`--columns` classes, and a
   `Border` belongs to one clone, so it takes the root through the master (`cloneSource`), never
@@ -1356,6 +1357,32 @@ Four things hold a row up, and exactness has to defeat each of them:
 Switching a row back to the floor shape unwraps it once (a `WeakSet` of exact rows, so floor rows are never inspected). Column headers are out of scope on purpose: `adjustColumnHeaderHeights` writes a minimum by design.
 
 Pinned by `test/unit/axisSizing/rowHeightMode.unit.ts`, `test/unit/renderer/exactRowHeight.unit.ts`, and `tests/e2e/walkontable/exact-row-heights.spec.ts` (the fixture flips the mode on the engine directly; the `min`-mode case there is the precondition that a short provided height alone does not shrink a row).
+
+## The grid root is a setting, not the master's parent
+
+The engine used to take "the grid root" as `wtTable.wtRootElement.parentNode`: the element whose
+overflow decides the axis owners, that carries the `ht__selection--*` and settings class names, that
+the resize monitor observes and that scroll events are attributed to. A Handsontable root instance now
+puts a wrapper between its root and the tables (`div.ht-grid-tables`, the `treegrid`; see
+`handsontable/AGENTS.md`), so the master's parent is that wrapper, not the root.
+
+- **Ask `resolveGridRootElement(wtRootElement, wtSettings.getSetting('gridRootElement'))`**
+  (`overlay/axisOwner.ts`) for the grid root. The host passes its root through the `gridRootElement`
+  setting (`TableView` passes `hot.rootElement`); with the setting unset (`null`, the default, which
+  is what a standalone Walkontable and its test runner use) the answer is the master's parent, as
+  before. The engine knows nothing else about the wrapper.
+- **`resolveAxisOwner()` and `resolveWidthBoundingRoot()` take the host's root as their last
+  argument**, so every caller reads the setting once and hands it on.
+- **The parent of the tables is still the parent of the tables.** Clone creation
+  (`Overlay`'s `tableParent`), the rails, and the clone-measure insert in `masterTable.ts` put
+  elements next to the master, so they keep reading `wtRootElement.parentNode`. A clone or a rail
+  outside the wrapper would be a child of the `treegrid`'s parent and leave the grid's tree.
+- **The wrapper is a plain box.** It has no position, overflow, transform or containment, so the
+  root stays the containing block of the clones and rails and the first clipping ancestor of the
+  holder. Do not add a rule that changes that.
+
+Pinned by `tests/e2e/treegrid-wrapper.spec.ts` (window-scrolled sticky clones, the tables staying in
+the wrapper after a resize and a scroll).
 
 ## Per-axis trimming containers
 

@@ -34,8 +34,9 @@ code, styles, and tests that select the grid's elements.
 | --- | --- | --- |
 | [Top overlays stand before the main table](#the-top-overlays-stand-before-the-main-table-in-the-dom) | Code, styles, and tests that take the first `.wtHolder`, `.htCore`, `thead`, `.wtBorder`, or body row of the grid | Select through `.ht_master`, or call `getCell()` |
 | [One row and one cell per grid row and cell for screen readers](#each-grid-row-and-each-cell-is-exposed-to-screen-readers-once) | Code and tests that select rows by `role` or `aria-rowindex`, or read `aria-hidden` on cells | Read the row that has `role="row"`, and call `getCell()` with `topmost` |
-| [`aria-rowcount` states the number of rows](#aria-rowcount-states-the-number-of-rows) | Code and tests that read `aria-rowcount` as `-1`, or select `[aria-rowcount="-1"]` | Remove the `-1` check, and get the root element from `hot.rootElement` |
-| [The grid root is the tab stop above the rows](#the-grid-root-is-the-tab-stop-above-the-rows) | Code and tests that select `.htFocusCatcher[tabindex="0"]`, or focus the top focus catcher | Select `[data-ht-focus-source="tab_from_above"][tabindex="0"]`, and call `selectCell()` to select a cell |
+| [`aria-rowcount` states the number of rows](#aria-rowcount-states-the-number-of-rows) | Code and tests that read `aria-rowcount` as `-1`, or select `[aria-rowcount="-1"]` | Remove the `-1` check, and read the attribute from the `[role="treegrid"]` element |
+| [The `treegrid` element is the tab stop above the rows](#the-treegrid-element-is-the-tab-stop-above-the-rows) | Code and tests that select `.htFocusCatcher[tabindex="0"]`, or focus the top focus catcher | Select `[data-ht-focus-source="tab_from_above"][tabindex="0"]`, and call `selectCell()` to select a cell |
+| [The `treegrid` role is on a wrapper of the tables](#the-treegrid-role-is-on-a-wrapper-of-the-tables) | Code, styles, and tests that select `.handsontable > .ht_master` or a clone as a child of the root element, or read `role`, `aria-rowcount`, `aria-colcount`, `aria-multiselectable`, or the grid's name from the root element | Select the tables as descendants of the root element, and read the attributes from the `[role="treegrid"]` element |
 
 ### 1. The top overlays stand before the main table in the DOM
 
@@ -175,11 +176,13 @@ markup that carries the ARIA attributes changes for that.
 
 In 19.0, the grid's root element always had `aria-rowcount="-1"`, which tells assistive technology that the number
 of rows is unknown. In 20.0, the attribute holds the number of rows the grid can show: the column header rows plus
-the data rows. The value updates when the grid renders. `aria-colcount` and `aria-rowindex` do not change.
+the data rows. The value updates when the grid renders. `aria-colcount` and `aria-rowindex` keep their values. In 20.0,
+the attribute is on the grid's `treegrid` element, which is a child of the root element (see
+[The `treegrid` role is on a wrapper of the tables](#the-treegrid-role-is-on-a-wrapper-of-the-tables)).
 
 **Affects:** Code, styles, and tests that:
 
-- Read `aria-rowcount` from the grid's root element and expect `-1`.
+- Read `aria-rowcount` and expect `-1`.
 - Select the grid's root element with `[aria-rowcount="-1"]`.
 
 **Do:**
@@ -192,7 +195,9 @@ the data rows. The value updates when the grid renders. `aria-colcount` and `ari
    expect(hot.rootElement.getAttribute('aria-rowcount')).toBe('-1');
 
    // After
-   expect(hot.rootElement.getAttribute('aria-rowcount')).toBe('101');
+   const treegrid = hot.rootElement.querySelector(':scope > [role="treegrid"]');
+
+   expect(treegrid.getAttribute('aria-rowcount')).toBe('101');
    ```
 
 2. To get the grid's root element, read `hot.rootElement`.
@@ -214,12 +219,14 @@ the data rows. The value updates when the grid renders. `aria-colcount` and `ari
 - **`ariaTags: false`.** A grid that writes no ARIA attributes has no `aria-rowcount`.
 :::
 
-### 4. The grid root is the tab stop above the rows
+### 4. The `treegrid` element is the tab stop above the rows
 
 The grid has a tab stop above its rows and one below them. In 19.0, both were `.htFocusCatcher` elements, and the one
-above the rows was an empty focusable element that assistive technology met before the grid. In 20.0, the grid's root
-element is the tab stop above the rows. While the focus is outside the grid, the root element has `tabindex="0"` and
-`data-ht-focus-source="tab_from_above"`, and the top `.htFocusCatcher` has no `tabindex`. A <kbd>**Tab**</kbd> key
+above the rows was an empty focusable element that assistive technology met before the grid. In 20.0, the grid's
+`treegrid` element is the tab stop above the rows. It is the wrapper of the tables inside the root element (see
+[The `treegrid` role is on a wrapper of the tables](#the-treegrid-role-is-on-a-wrapper-of-the-tables)). While the focus
+is outside the grid, that element has `tabindex="0"` and `data-ht-focus-source="tab_from_above"`, and the top
+`.htFocusCatcher` has no `tabindex`. A <kbd>**Tab**</kbd> key
 press that brings the focus to the grid selects a cell, as in 19.0.
 
 **Affects:** Code and tests that:
@@ -227,7 +234,7 @@ press that brings the focus to the grid selects a cell, as in 19.0.
 - Select `.htFocusCatcher[tabindex="0"]` and expect two matches, or take the first match as the tab stop above the
   rows. The selector now matches only the bottom focus catcher.
 - Call `focus()` on the top focus catcher to move into the grid.
-- Expect the grid's root element to have no `tabindex`.
+- Expect no element between the focus catchers to have a `tabindex`.
 
 **Do:**
 
@@ -251,15 +258,88 @@ press that brings the focus to the grid selects a cell, as in 19.0.
    hot.selectCell(0, 0);
    ```
 
-::: details Details: The grid root is the tab stop above the rows
-- **A focus that no Tab key press brings.** When assistive technology moves the focus to the root element, or a
-  script calls `focus()` on it, the focus stays on the root element and the grid selects no cell. Then
+::: details Details: The `treegrid` element is the tab stop above the rows
+- **A focus that no Tab key press brings.** When assistive technology moves the focus to the `treegrid` element, or
+  a script calls `focus()` on it, the focus stays on that element and the grid selects no cell. Then
   <kbd>**Tab**</kbd>, <kbd>**Enter**</kbd>, or an arrow key selects a cell, and
   <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> leaves the grid.
-- **Focus ring.** The root element shows a focus ring while it holds the focus.
+- **Focus ring.** The `treegrid` element shows a focus ring while it holds the focus.
 - **The bottom focus catcher.** The tab stop below the rows is a `.htFocusCatcher` element with `tabindex="0"`, as in
   19.0.
 - **The top focus catcher.** The element stays in the DOM with its `htFocusCatcher` class.
+:::
+
+### 5. The `treegrid` role is on a wrapper of the tables
+
+In 19.0, the grid's root element (`hot.rootElement`, `div.ht-wrapper.handsontable`) had `role="treegrid"`, and the
+tables (`.ht_master` and the `.ht_clone_*` overlays) were its children. The root element also holds the cell editors,
+and a `treegrid` may own only rows, so some screen readers did not read the field of an open editor. In 20.0, the
+tables are in a new element, `div.ht-grid-tables`, which is the first child of the root element. That element has the
+role and the attributes that describe the grid. The editors stay children of the root element, outside the
+`treegrid`.
+
+```html
+<!-- 19.0 -->
+<div class="ht-wrapper handsontable" role="treegrid" aria-rowcount="-1" aria-colcount="5">
+  <div class="ht_master handsontable">…</div>
+  <div class="ht_clone_top handsontable">…</div>
+  <div class="handsontableInputHolder">…</div>
+</div>
+
+<!-- 20.0 -->
+<div class="ht-wrapper handsontable">
+  <div class="ht-grid-tables" role="treegrid" aria-rowcount="101" aria-colcount="5">
+    <div class="ht_clone_top handsontable">…</div>
+    <div class="ht_master handsontable">…</div>
+  </div>
+  <div class="handsontableInputHolder">…</div>
+</div>
+```
+
+**Affects:** Code, styles, and tests that:
+
+- Select a table as a child of the root element, for example `.handsontable > .ht_master`,
+  `.ht-wrapper > .ht_clone_top`, or `hot.rootElement.children`.
+- Read `role`, `aria-rowcount`, `aria-colcount`, or `aria-multiselectable` from the root element.
+- Read the `aria-label`, `aria-labelledby`, or `aria-describedby` attribute that the
+  [`ariaLabel`](@/api/options.md#arialabel), [`ariaLabelledby`](@/api/options.md#arialabelledby), and
+  [`ariaDescribedby`](@/api/options.md#ariadescribedby) options write, from the root element.
+- Select the root element with `.handsontable[role="treegrid"]`.
+
+**Do:**
+
+1. Select a table as a descendant of the root element, or through the new element.
+
+   ```css
+   /* Before */
+   .my-grid .ht-wrapper > .ht_master { }
+
+   /* After */
+   .my-grid .ht-wrapper > .ht-grid-tables > .ht_master { }
+   ```
+
+2. Read the role and the attributes from the `treegrid` element.
+
+   ```js
+   // Before
+   const colCount = hot.rootElement.getAttribute('aria-colcount');
+
+   // After
+   const treegrid = hot.rootElement.querySelector(':scope > [role="treegrid"]');
+   const colCount = treegrid.getAttribute('aria-colcount');
+   ```
+
+3. Write an `aria-label` of your own on the `treegrid` element, or set the
+   [`ariaLabel`](@/api/options.md#arialabel) option. A name on the root element names no role now.
+
+::: details Details: The `treegrid` role is on a wrapper of the tables
+- **Layout.** The new element is a plain block box with no position, overflow, or transform of its own. The root
+  element is still the box that clips and positions the tables, so the grid looks the same.
+- **Classes on the root element.** The root element keeps its classes, its `id`, and its `dir` attribute.
+- **`ariaTags: false`.** The new element is in the DOM with no role and no ARIA attributes.
+- **Menus and editor lists.** The grids that Handsontable builds for a menu or an editor's list have no such element.
+  Their tables are children of their own root element, as in 19.0.
+- **`hot.container`.** The property still points to the `.ht_master` element.
 :::
 
 ## Changes in specific features

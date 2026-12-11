@@ -114,7 +114,7 @@ export class SheetsBarUiPage {
   }
 
   /**
-   * The grid's root element, which the bar names after the active sheet.
+   * The grid's `treegrid` element, which the bar names after the active sheet.
    *
    * @returns {Locator} The grid.
    */
@@ -123,12 +123,12 @@ export class SheetsBarUiPage {
   }
 
   /**
-   * Starts recording every write of `aria-labelledby` on the grid's root, by the value the
+   * Starts recording every write of `aria-labelledby` on the grid's `treegrid` element, by the value the
    * attribute held before it: a removal records the `id`, and setting it back records `null`.
    */
   async recordGridNameWrites(): Promise<void> {
     await this.page.evaluate(() => {
-      const root = (window as any).hot.rootElement as HTMLElement;
+      const root = (window as any).hot.rootTablesElement as HTMLElement;
       const writes: (string | null)[] = [];
 
       (window as any).htGridNameWrites = writes;

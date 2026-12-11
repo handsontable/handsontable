@@ -2,7 +2,8 @@ import { test, expect, THEMES_TAG, CROSS_BROWSER_TAG } from '../fixtures/test';
 import { TabMovesVerticalPage } from '../fixtures/pages/TabMovesVerticalPage';
 
 /**
- * The grid root keeps the keyboard focus, with no cell selected, after a focus that no Tab key press
+ * The grid's `treegrid` element (the wrapper of the tables inside the root element, called the root in
+ * the tests below) keeps the keyboard focus, with no cell selected, after a focus that no Tab key press
  * brought (a screen reader's cursor, a script). A focused element needs a visible focus indicator
  * (WCAG 2.4.7), so the root draws a ring inside its own box while it holds the focus, and none otherwise. The ring
  * is a pseudo-element above the frozen overlays, because the tables paint over an outline of the root
@@ -11,7 +12,7 @@ import { TabMovesVerticalPage } from '../fixtures/pages/TabMovesVerticalPage';
 test.describe('focus ring of the grid root', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   let grid: TabMovesVerticalPage;
 
-  const root = () => grid.grid.locator('.ht-wrapper.handsontable[role="treegrid"]');
+  const root = () => grid.grid.locator('.ht-wrapper.handsontable > [role="treegrid"]');
 
   /**
    * The ring the root draws: the border of its `::after` box, the color of the accent token resolved on

@@ -165,14 +165,15 @@
   .ht-grid-content {
     height: 100%;
 
-    // The grid's root element holds the keyboard focus, with no cell selected, after a focus that no Tab
-    // key press brought (assistive technology that moves the focus with its own cursor, a script). The
-    // ring is drawn inside the root, because the ancestors of the root clip what is drawn outside it,
-    // and as a pseudo-element above the frozen overlays (the top corners are at 180,
-    // `base/_z-index-map.scss`) and below an open editor (200), because the tables paint over an
-    // outline of the root itself. The child combinator keeps the ring off the nested grids a menu or
-    // an editor builds, whose root takes the focus too.
-    > .ht-wrapper:focus-visible {
+    // The grid's `treegrid` element (the tables' wrapper inside the root) holds the keyboard focus, with
+    // no cell selected, after a focus that no Tab key press brought (assistive technology that moves the
+    // focus with its own cursor, a script). The ring is drawn inside the root, because the ancestors of
+    // the root clip what is drawn outside it, and as a pseudo-element above the frozen overlays (the top
+    // corners are at 180, `base/_z-index-map.scss`) and below an open editor (200), because the tables
+    // paint over an outline of the element itself. The wrapper is a plain box with no position of its
+    // own, so the pseudo-element is laid out against the root. The child combinators keep the ring off
+    // the nested grids a menu or an editor builds, whose root takes the focus.
+    > .ht-wrapper > .ht-grid-tables:focus-visible {
       outline: none;
 
       &::after {

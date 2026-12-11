@@ -86,7 +86,7 @@ const hot = new Handsontable(container, {
 ```
 
 **What's happening:**
-`ariaTags` is `true` by default, so Handsontable already stamps `role="treegrid"` on the grid's root element, `role="row"` on one row element per grid row, and `role="gridcell"` on each data cell. The grid draws headers and frozen rows and columns as separate tables, so the other copies of a row get `role="presentation"`. The example sets it explicitly so the dependency is visible. These roles come from ARIA's grid pattern and let screen readers announce the structure of the table.
+`ariaTags` is `true` by default, so Handsontable already stamps `role="treegrid"` on the element that wraps the grid's tables inside the root element, `role="row"` on one row element per grid row, and `role="gridcell"` on each data cell. The grid draws headers and frozen rows and columns as separate tables, so the other copies of a row get `role="presentation"`. The example sets it explicitly so the dependency is visible. The cell editors are children of the root element, outside the `treegrid`, because a `treegrid` may own only rows. These roles come from ARIA's grid pattern and let screen readers announce the structure of the table.
 
 With `ariaTags: false` the DOM is still a visual table, but screen readers have no semantic cues to describe rows and cells as belonging to an interactive data grid. Set it to `false` only when you add your own ARIA markup.
 

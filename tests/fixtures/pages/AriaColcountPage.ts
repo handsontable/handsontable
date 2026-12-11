@@ -14,8 +14,9 @@ type HotWindow = Window & {
 /**
  * Page Object for the aria-colcount fixture.
  *
- * The state under test is the `aria-colcount` attribute of the grid's root element, which the
- * fixture stamps with `data-testid="grid-root"` after every build.
+ * The state under test is the `aria-colcount` attribute of the grid's `treegrid` element: the wrapper of
+ * the tables inside the root element. The fixture stamps the root with `data-testid="grid-root"` and the
+ * wrapper with `data-testid="grid-tables"` after every build.
  */
 export class AriaColcountPage {
   readonly page: Page;
@@ -23,6 +24,7 @@ export class AriaColcountPage {
   readonly bundle: Bundle;
   readonly grid: Locator;
   readonly root: Locator;
+  readonly treegrid: Locator;
 
   constructor(page: Page, theme = 'main', bundle: Bundle = 'umd') {
     this.page = page;
@@ -30,6 +32,7 @@ export class AriaColcountPage {
     this.bundle = bundle;
     this.grid = page.getByTestId('grid');
     this.root = page.getByTestId('grid-root');
+    this.treegrid = page.getByTestId('grid-tables');
   }
 
   /**
@@ -104,12 +107,12 @@ export class AriaColcountPage {
   }
 
   /**
-   * Waits until the grid root carries the expected `aria-colcount`.
+   * Waits until the grid's `treegrid` element carries the expected `aria-colcount`.
    *
    * @param {number} expected The expected column count, row-header columns included.
    */
   async expectColcount(expected: number): Promise<void> {
-    await expect(this.root).toHaveAttribute('aria-colcount', String(expected));
+    await expect(this.treegrid).toHaveAttribute('aria-colcount', String(expected));
   }
 
   /**

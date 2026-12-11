@@ -22,7 +22,7 @@
 </head>
 <body>
   <!--
-    The grid root's `aria-colcount` counts the data columns plus the row-header columns. The spec
+    The `aria-colcount` of the grid's `treegrid` element counts the data columns plus the row-header columns. The spec
     rebuilds the grid with its own settings through `window.buildGrid()` and then changes the
     row-header count or the column count at runtime.
   -->
@@ -54,6 +54,7 @@
           licenseKey: window.htTestLicenseKey,
         }, extraSettings));
         window.hot.rootElement.setAttribute('data-testid', 'grid-root');
+        window.hot.rootTablesElement.setAttribute('data-testid', 'grid-tables');
       } catch (error) {
         container.setAttribute('data-init-error', String(error && error.message));
       }

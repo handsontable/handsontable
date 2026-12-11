@@ -33,7 +33,7 @@ describe('the `aria-rowcount` of the grid root', () => {
    * @returns {string|null} The attribute's value.
    */
   function rowCount() {
-    return hot.rootElement.getAttribute('aria-rowcount');
+    return hot.rootTablesElement.getAttribute('aria-rowcount');
   }
 
   beforeEach(() => {
@@ -231,10 +231,10 @@ describe('the `aria-rowcount` of the grid root', () => {
   it('should not be written with `ariaTags` off', () => {
     build({ colHeaders: true, ariaTags: false });
 
-    expect(hot.rootElement.hasAttribute('aria-rowcount')).toBe(false);
+    expect(hot.rootTablesElement.hasAttribute('aria-rowcount')).toBe(false);
 
     hot.alter('insert_row_below', 0);
 
-    expect(hot.rootElement.hasAttribute('aria-rowcount')).toBe(false);
+    expect(hot.rootTablesElement.hasAttribute('aria-rowcount')).toBe(false);
   });
 });

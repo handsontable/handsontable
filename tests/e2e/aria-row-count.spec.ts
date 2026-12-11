@@ -2,7 +2,7 @@ import { test, expect } from '../fixtures/test';
 import { AriaRowCountPage } from '../fixtures/pages/AriaRowCountPage';
 
 /**
- * The grid root states how many rows the grid has (`aria-rowcount`): the column header rows plus the data
+ * The grid's `treegrid` element states how many rows the grid has (`aria-rowcount`): the column header rows plus the data
  * rows the grid can show, which is the index space the rows' `aria-rowindex` counts in. A screen reader
  * reads "row N of M" from the two, so the last row's index equals the count, and a row that is hidden,
  * trimmed, filtered out or collapsed is in neither.

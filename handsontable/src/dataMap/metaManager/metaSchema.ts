@@ -617,14 +617,15 @@ export default (): Record<string, unknown> => {
     /**
      * The `ariaDescribedby` option gives the grid an accessible description. Set it to the `id` of an element
      * on the page, or to several `id`s separated by spaces. Handsontable writes the value to the `aria-describedby`
-     * attribute of the grid's root element, and a screen reader reads the text of those elements after the grid's name.
+     * attribute of the grid's `treegrid` element (the element that wraps the grid's tables inside the root element),
+     * and a screen reader reads the text of those elements after the grid's name.
      *
      * The option needs [`ariaTags`](#ariatags) set to `true`, which is its default. With `ariaTags: false`,
      * the grid has no role, so it writes no `aria-describedby` either.
      *
      * You can change the option with the [`updateSettings()`](@/api/core.md#updatesettings) method. An empty
      * string, `null`, or `undefined` removes the `aria-describedby` attribute that the grid wrote. An
-     * `aria-describedby` attribute that your own code wrote on the grid's root element stays.
+     * `aria-describedby` attribute that your own code wrote on that element stays.
      *
      * Read more:
      * - [Accessibility](@/guides/accessibility/accessibility/accessibility.md#name-and-describe-the-grid)
@@ -646,7 +647,8 @@ export default (): Record<string, unknown> => {
 
     /**
      * The `ariaLabel` option gives the grid an accessible name. Handsontable writes the value to the `aria-label`
-     * attribute of the grid's root element, and a screen reader reads it when the focus enters the grid.
+     * attribute of the grid's `treegrid` element (the element that wraps the grid's tables inside the root element),
+     * and a screen reader reads it when the focus enters the grid.
      *
      * When a heading or another element on the page already names the grid, use [`ariaLabelledby`](#arialabelledby)
      * instead, so the visible text and the accessible name stay the same.
@@ -656,7 +658,7 @@ export default (): Record<string, unknown> => {
      *
      * You can change the option with the [`updateSettings()`](@/api/core.md#updatesettings) method. An empty
      * string, `null`, or `undefined` removes the `aria-label` attribute that the grid wrote. An
-     * `aria-label` attribute that your own code wrote on the grid's root element stays.
+     * `aria-label` attribute that your own code wrote on that element stays.
      *
      * Read more:
      * - [Accessibility](@/guides/accessibility/accessibility/accessibility.md#name-and-describe-the-grid)
@@ -679,7 +681,7 @@ export default (): Record<string, unknown> => {
     /**
      * The `ariaLabelledby` option names the grid with the text of other elements on the page. Set it to the `id`
      * of an element, or to several `id`s separated by spaces. Handsontable writes the value to the `aria-labelledby`
-     * attribute of the grid's root element.
+     * attribute of the grid's `treegrid` element (the element that wraps the grid's tables inside the root element).
      *
      * A screen reader uses `aria-labelledby` before [`ariaLabel`](#arialabel) when you set both.
      *
@@ -688,7 +690,7 @@ export default (): Record<string, unknown> => {
      *
      * You can change the option with the [`updateSettings()`](@/api/core.md#updatesettings) method. An empty
      * string, `null`, or `undefined` removes the `aria-labelledby` attribute that the grid wrote. An
-     * `aria-labelledby` attribute that your own code wrote on the grid's root element stays.
+     * `aria-labelledby` attribute that your own code wrote on that element stays.
      *
      * Read more:
      * - [Accessibility](@/guides/accessibility/accessibility/accessibility.md#name-and-describe-the-grid)
@@ -710,7 +712,8 @@ export default (): Record<string, unknown> => {
 
     /**
      * The `ariaTags` option decides whether Handsontable adds the ARIA roles and attributes that describe
-     * the grid to assistive technologies: `role="treegrid"` on the grid, `role="row"` on each row,
+     * the grid to assistive technologies: `role="treegrid"` on the element that wraps the grid's tables
+     * inside the root element (the cell editors stay outside it), `role="row"` on each row,
      * `role="gridcell"` on each cell, the header roles, `aria-sort`, `aria-expanded`, and the rest.
      * Headers and frozen rows and columns are drawn as separate tables, so a row or a cell can be drawn
      * more than once: one copy of each row carries `role="row"` and lists the row's other cells in

@@ -2,11 +2,11 @@ import { test, expect } from '../fixtures/test';
 import { AriaColcountPage } from '../fixtures/pages/AriaColcountPage';
 
 /**
- * The grid root's `aria-colcount` is the number of data columns plus the number of row-header
+ * The `aria-colcount` of the grid's `treegrid` element is the number of data columns plus the number of row-header
  * columns. It has to follow both counts when they change after the grid is built, not only at
  * construction.
  */
-test.describe('aria-colcount on the grid root', () => {
+test.describe('aria-colcount on the treegrid element', () => {
   let grid: AriaColcountPage;
 
   test.beforeEach(async({ page, theme, bundle }) => {

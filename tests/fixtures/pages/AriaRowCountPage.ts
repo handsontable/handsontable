@@ -2,8 +2,8 @@ import { expect } from '@playwright/test';
 import { GridPage } from './GridPage';
 
 /**
- * What the grid states about its rows: the root's `aria-rowcount` and the `aria-rowindex` of every row
- * of the grid's tree, in document order.
+ * What the grid states about its rows: the `aria-rowcount` of its `treegrid` element and the `aria-rowindex`
+ * of every row of the grid's tree, in document order.
  */
 export interface RowCountState {
   rowCount: number | null;
@@ -12,7 +12,7 @@ export interface RowCountState {
 }
 
 /**
- * Page Object for the row count the grid root states (`aria-rowcount`) against the row indexes its rows
+ * Page Object for the row count the grid's `treegrid` element states (`aria-rowcount`) against the row indexes its rows
  * carry (`aria-rowindex`). It runs on the shared `grid.html` fixture, whose grid has row and column
  * headers, and changes that grid through its own API.
  */
@@ -76,14 +76,14 @@ export class AriaRowCountPage extends GridPage {
   }
 
   /**
-   * Reads the root's `aria-rowcount` and the `aria-rowindex` of every row of the grid's tree, with the
-   * indexes of the rows a row hold keeps without cells (husks) listed apart as well.
+   * Reads the `aria-rowcount` of the grid's `treegrid` element and the `aria-rowindex` of every row of the
+   * grid's tree, with the indexes of the rows a row hold keeps without cells (husks) listed apart as well.
    *
    * @returns The state.
    */
   async state(): Promise<RowCountState> {
     return this.grid.evaluate((container) => {
-      const root = container.querySelector('.ht-wrapper.handsontable[role]') as HTMLElement;
+      const root = container.querySelector('.ht-wrapper.handsontable > [role]') as HTMLElement;
       const rows = Array.from(root.querySelectorAll('tr[role="row"][aria-rowindex]'));
       const indexOf = (row: Element) => Number(row.getAttribute('aria-rowindex'));
       const count = root.getAttribute('aria-rowcount');

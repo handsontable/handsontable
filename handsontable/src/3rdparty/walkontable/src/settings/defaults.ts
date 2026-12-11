@@ -46,6 +46,10 @@ import type { SettingsPort } from '../ports';
  * @property {Option} widthFollowsRoot Option `widthFollowsRoot` - `true` when the host sized the grid
  *                                     as a plain block, so an ancestor that owns the horizontal axis
  *                                     sizes the holder no wider than the grid's own root element.
+ * @property {Option} gridRootElement Option `gridRootElement` - the grid's root element, when the host
+ *                                    puts the tables in a wrapper inside it. The root element sizes and
+ *                                    clips the grid and carries its state classes. `null` (the default)
+ *                                    when the tables' parent is the root element itself.
  * @property {Option} preventWheel Option `preventWheel`.
  * @property {Option} renderAllColumns Option `renderAllColumns`.
  * @property {Option} renderAllRows Option `renderAllRows`.
@@ -152,6 +156,8 @@ export function getDefaults(settings: SettingsPort): Record<string, unknown> {
     // grid (its padding, a padded wrapper in between, a relative `width` under 100%). Engine default:
     // the owner alone.
     widthFollowsRoot: false,
+
+    gridRootElement: null,
 
     // data source
     data: undefined,

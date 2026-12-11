@@ -1,5 +1,6 @@
 import type { HotInstance } from '../../core/types';
 import { getDeepActiveElement, isHTMLElement } from '../../helpers/dom/element';
+import { getGridTreeElement } from '../../utils/gridTreeElement';
 import { FOCUS_SOURCES } from '../constants';
 
 /**
@@ -26,10 +27,12 @@ type TabEntry = {
  * from the element above. When the second catcher is focused, a user enters to the component from
  * the element below the table.
  *
- * When the top catcher sits right before the grid's root element, the root element takes the Tab entry
- * from above instead, and the top catcher is never focusable. Chromium exposes every focusable element to
- * assistive technology, so an armed catcher in front of the grid was read as an empty item ("blank" in
- * NVDA's browse mode) where the table should be.
+ * When the top catcher sits right before the grid's root element, the grid's `treegrid` element (the
+ * tables' wrapper, the first child of the root element) takes the Tab entry from above instead, and the
+ * top catcher is never focusable. Chromium exposes every focusable element to assistive technology, so an
+ * armed catcher in front of the grid was read as an empty item ("blank" in NVDA's browse mode) where the
+ * table should be. The root element itself is not the entry: it carries no role, so a focusable root
+ * would be the same empty item in front of the `treegrid`.
  *
  * @param {Handsontable} hot The Handsontable instance.
  * @param {HTMLElement} wrapperElement The wrapper element to install the focus detector into.
@@ -44,7 +47,7 @@ export function installFocusDetector(hot: HotInstance, wrapperElement: HTMLEleme
 
   const rootElement = hot.rootElement;
   const topEntry = isHTMLElement(rootElement) && inputTrapTop.nextElementSibling === rootElement ?
-    createRootEntry(hot, rootElement) :
+    createRootEntry(hot, getGridTreeElement(hot)) :
     createCatcherEntry(inputTrapTop);
   const bottomEntry = createCatcherEntry(inputTrapBottom);
 
@@ -95,47 +98,47 @@ function createCatcherEntry(catcher: HTMLElement): TabEntry {
 }
 
 /**
- * Creates the Tab entry from above that is the grid's root element. Armed, the root is a Tab stop
+ * Creates the Tab entry from above that is the grid's `treegrid` element. Armed, the element is a Tab stop
  * (`tabindex="0"`) that names its focus source (`data-ht-focus-source="tab_from_above"`), so the scope
- * manager reads it the way it reads a catcher. Disarmed, the root gets back the `tabindex` it had before
+ * manager reads it the way it reads a catcher. Disarmed, the element gets back the `tabindex` it had before
  * (none by default) and loses the focus source, so a click or a programmatic focus is never a Tab entry,
- * and Shift+Tab from a cell skips it. A root that holds the focus while it is disarmed keeps
+ * and Shift+Tab from a cell skips it. An element that holds the focus while it is disarmed keeps
  * `tabindex="-1"`, because removing the attribute from the focused element would drop the focus.
  *
  * @param {Handsontable} hot The Handsontable instance.
- * @param {HTMLElement} rootElement The grid's root element.
+ * @param {HTMLElement} entryElement The grid's `treegrid` element.
  * @returns {TabEntry}
  */
-function createRootEntry(hot: HotInstance, rootElement: HTMLElement): TabEntry {
-  const initialTabIndex = rootElement.getAttribute('tabindex');
+function createRootEntry(hot: HotInstance, entryElement: HTMLElement): TabEntry {
+  const initialTabIndex = entryElement.getAttribute('tabindex');
 
   /**
-   * Gives the root back the `tabindex` attribute it had before the detector was installed.
+   * Gives the element back the `tabindex` attribute it had before the detector was installed.
    */
   const restoreTabIndex = () => {
     if (initialTabIndex === null) {
-      rootElement.removeAttribute('tabindex');
+      entryElement.removeAttribute('tabindex');
     } else {
-      rootElement.setAttribute('tabindex', initialTabIndex);
+      entryElement.setAttribute('tabindex', initialTabIndex);
     }
   };
 
   return {
     arm: () => {
-      rootElement.tabIndex = 0;
-      rootElement.dataset.htFocusSource = FOCUS_SOURCES.TAB_FROM_ABOVE;
+      entryElement.tabIndex = 0;
+      entryElement.dataset.htFocusSource = FOCUS_SOURCES.TAB_FROM_ABOVE;
     },
     disarm: () => {
-      delete rootElement.dataset.htFocusSource;
+      delete entryElement.dataset.htFocusSource;
 
-      if (initialTabIndex === null && getDeepActiveElement(hot.rootDocument) === rootElement) {
-        rootElement.tabIndex = -1;
+      if (initialTabIndex === null && getDeepActiveElement(hot.rootDocument) === entryElement) {
+        entryElement.tabIndex = -1;
       } else {
         restoreTabIndex();
       }
     },
     destroy: () => {
-      delete rootElement.dataset.htFocusSource;
+      delete entryElement.dataset.htFocusSource;
       restoreTabIndex();
     },
   };

@@ -40,6 +40,7 @@ describe('ScrollSync#resolveProvisionalLayout', () => {
     };
     const deps = {
       rootWindow,
+      wtSettings: { getSetting: () => null },
       wtTable,
       geometryReader: {
         isRendered: () => rendered,
@@ -242,6 +243,7 @@ describe('ScrollSync#resyncScrollableElementsWithOwners', () => {
     };
     const deps = {
       rootWindow,
+      wtSettings: { getSetting: () => null },
       wtTable,
       geometryReader: {
         isRendered: () => rendered,
@@ -350,6 +352,7 @@ describe('ScrollSync#syncScrollWithMaster', () => {
     const inlineEndOverlay = createOverlay(owners.horizontal);
     const deps = {
       rootWindow,
+      wtSettings: { getSetting: () => null },
       wtTable: {
         wtRootElement: document.createElement('div'),
         TABLE: document.createElement('table'),

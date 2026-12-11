@@ -10,6 +10,7 @@ import type EventManager from '../../../../eventManager';
 import { debounce } from '../../../../helpers/function';
 import { arrayEach } from '../../../../helpers/array';
 import { isHTMLElement } from '../../../../helpers/dom/element';
+import { resolveGridRootElement } from './axisOwner';
 import {
   InlineStartOverlay,
   InlineEndOverlay,
@@ -823,7 +824,7 @@ class Overlays {
     this.#nativeScrollInput.registerListeners();
 
     const { wtRootElement } = this.#deps.wtTable;
-    const gridRootElement = wtRootElement.parentNode;
+    const gridRootElement = resolveGridRootElement(wtRootElement, this.wtSettings.getSetting('gridRootElement'));
 
     bindScrollAttribution(this.scrollAttribution, {
       eventManager: this.eventManager,

@@ -196,6 +196,7 @@ function alignHolderWithSplitOwners(table: Table, ownerX: HTMLElement | Window, 
       table.wtRootElement,
       ownerX,
       table.wtSettings.getSetting('widthFollowsRoot'),
+      table.wtSettings.getSetting('gridRootElement'),
     );
     const width = measureHolderWidth(table, ownerX, boundingRoot);
 
@@ -293,8 +294,9 @@ class MasterTable extends Table {
     // Each axis has its own owner (see `overlay/axisOwner.ts`). The overlays read the same two
     // answers off their own `trimmingContainer` fields, so the holder laid out here and the
     // predicates the rest of the engine reads cannot disagree.
-    const ownerX = resolveAxisOwner(this.wtRootElement, 'x', preventOverflow);
-    const ownerY = resolveAxisOwner(this.wtRootElement, 'y', preventOverflow);
+    const hostGridRootElement = this.wtSettings.getSetting('gridRootElement');
+    const ownerX = resolveAxisOwner(this.wtRootElement, 'x', preventOverflow, hostGridRootElement);
+    const ownerY = resolveAxisOwner(this.wtRootElement, 'y', preventOverflow, hostGridRootElement);
     const xIsElement = isHTMLElement(ownerX);
     const yIsElement = isHTMLElement(ownerY);
     const trimmingElement = ownerX;
@@ -388,6 +390,7 @@ class MasterTable extends Table {
         this.wtRootElement,
         trimmingElement,
         this.wtSettings.getSetting('widthFollowsRoot'),
+        hostGridRootElement,
       );
       const widthBound = readWidthBoundFingerprint(this, widthBoundingRoot);
       const cache = this.#trimmingCache;

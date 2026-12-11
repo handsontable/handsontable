@@ -52,7 +52,8 @@ function isFocusable(node: AXNode): boolean {
 }
 
 /**
- * The Tab entry into the grid from the control before it is the grid's `treegrid` root, not the hidden
+ * The Tab entry into the grid from the control before it is the grid's `treegrid` element (the wrapper of
+ * the tables inside the root element, called the root in the tests below), not the hidden
  * focus catcher in front of it. Chromium exposes every focusable element to assistive technology, so the
  * armed catcher was an empty item where the table should be, and NVDA's browse mode read it as "blank".
  * The catcher stays in the DOM, but it is never focusable; the root is a Tab stop only while the focus is
@@ -62,7 +63,7 @@ test.describe('Tab entry into the grid from above', { tag: CROSS_BROWSER_TAG }, 
   let grid: TabMovesVerticalPage;
 
   const topCatcher = () => grid.grid.locator('.ht-grid-content > .htFocusCatcher').first();
-  const root = () => grid.grid.locator('.ht-wrapper.handsontable[role="treegrid"]');
+  const root = () => grid.grid.locator('.ht-wrapper.handsontable > [role="treegrid"]');
 
   test.beforeEach(async({ page, theme, bundle }) => {
     grid = new TabMovesVerticalPage(page, theme, bundle);
@@ -169,7 +170,7 @@ test.describe('Tab entry into the grid from above', { tag: CROSS_BROWSER_TAG }, 
 test.describe('focus on the grid root that no Tab key press brought', { tag: CROSS_BROWSER_TAG }, () => {
   let grid: TabMovesVerticalPage;
 
-  const root = () => grid.grid.locator('.ht-wrapper.handsontable[role="treegrid"]');
+  const root = () => grid.grid.locator('.ht-wrapper.handsontable > [role="treegrid"]');
 
   /**
    * Focuses the root from a script and reads, in the same task, what the grid did with that focus.

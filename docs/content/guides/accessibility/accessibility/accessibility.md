@@ -98,10 +98,10 @@ The following table provides more details about these two scenarios:
 
 ### Move the focus into the grid
 
-The grid's root element is the tab stop above the rows. While the focus is outside the grid, the root element has `tabindex="0"`.
+The grid's `treegrid` element is the tab stop above the rows. It is the element that wraps the grid's tables inside the root element. While the focus is outside the grid, it has `tabindex="0"`.
 
 - A <kbd>**Tab**</kbd> key press that brings the focus to the grid selects a cell.
-- A focus that arrives another way stays on the root element and selects no cell. Assistive technology can move the focus this way, and so can a script that calls `focus()` on the root element. The root element shows a focus ring while it holds the focus. Press <kbd>**Tab**</kbd>, <kbd>**Enter**</kbd>, or an arrow key to select a cell. Press <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to leave the grid.
+- A focus that arrives another way stays on the `treegrid` element and selects no cell. Assistive technology can move the focus this way, and so can a script that calls `focus()` on that element. The element shows a focus ring while it holds the focus. Press <kbd>**Tab**</kbd>, <kbd>**Enter**</kbd>, or an arrow key to select a cell. Press <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to leave the grid.
 
 ## Navigation shortcuts
 
@@ -212,10 +212,10 @@ const hotSettings = ref({
 
 :::
 
-- Handsontable writes the options to the `aria-label`, `aria-labelledby`, and `aria-describedby` attributes of the grid's root element.
+- Handsontable writes the options to the `aria-label`, `aria-labelledby`, and `aria-describedby` attributes of the grid's `treegrid` element, which wraps the grid's tables inside the root element.
 - The options work only while the [`ariaTags`](@/api/options.md#ariatags) option is `true`, which is its default.
 - You can change them with [`updateSettings()`](@/api/core.md#updatesettings). An empty string removes the attribute.
-- Handsontable removes only an attribute it wrote. An attribute that your own code wrote on the grid's root element stays.
+- Handsontable removes only an attribute it wrote. An attribute that your own code wrote on that element stays.
 
 ## Cell descriptions for screen readers
 
@@ -326,7 +326,7 @@ With [row virtualization](@/guides/rows/row-virtualization/row-virtualization.md
 
 ### Row count
 
-The grid's root element holds the number of rows the grid can show in the `aria-rowcount` attribute: the column header rows plus the data rows.
+The grid's `treegrid` element holds the number of rows the grid can show in the `aria-rowcount` attribute: the column header rows plus the data rows.
 
 - Hidden, trimmed, filtered-out, and collapsed rows do not count.
 - [`maxRows`](@/api/options.md#maxrows) caps the number.

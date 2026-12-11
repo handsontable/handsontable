@@ -5,6 +5,7 @@ import {
   isShadowRoot,
   observeVisibilityChangeOnce,
   removeClass,
+  ROOT_TABLES_CLASS_NAME,
 } from './helpers/dom/element';
 import { RenderChangeTracker, markCellMetaChanged } from './core/incrementalRender/renderChangeTracker';
 import { isFunction } from './helpers/function';
@@ -1278,9 +1279,32 @@ export default function Core(
   const globalMeta = metaManager.getGlobalMeta();
   const pluginsRegistry = createUniqueMap();
 
+  /**
+   * Reference to the element that holds the grid's tables: the master table, every overlay clone and
+   * every overlay rail. In a root instance it is a wrapper inside the root element. With `ariaTags` on,
+   * the grid writes `role="treegrid"` and the attributes that describe the grid's tree on that wrapper,
+   * so everything else the root element holds (the editors, the cell descriptions) stays outside the
+   * `treegrid`, which may own only rows. The wrapper is a plain box: it sets no `position`, `overflow`,
+   * `transform`, `contain` or `display`, because the overlay rails are positioned against the root
+   * element and the clones are sticky inside their rails. A nested instance (a menu, an editor's list)
+   * has no wrapper, and this is its root element.
+   *
+   * @private
+   * @type {HTMLElement}
+   */
+  this.rootTablesElement = this.rootElement;
+
   this.container = this.rootDocument.createElement('div');
 
-  this.rootElement.insertBefore(this.container, this.rootElement.firstChild);
+  if (isRootInstance(this)) {
+    this.rootTablesElement = this.rootDocument.createElement('div');
+    addClass(this.rootTablesElement, ROOT_TABLES_CLASS_NAME);
+    this.rootTablesElement.appendChild(this.container);
+    this.rootElement.insertBefore(this.rootTablesElement, this.rootElement.firstChild);
+
+  } else {
+    this.rootElement.insertBefore(this.container, this.rootElement.firstChild);
+  }
 
   this.guid = `ht_${randomString()}`; // this is the namespace for global events
 

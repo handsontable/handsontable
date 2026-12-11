@@ -80,6 +80,7 @@ export default class Settings implements SettingsPort {
   getSetting(key: 'layoutReservedHeight', trimmingContainer: HTMLElement): number;
   getSetting(key: 'heightFollowsContent'): boolean;
   getSetting(key: 'widthFollowsRoot'): boolean;
+  getSetting(key: 'gridRootElement'): HTMLElement | null;
   getSetting(key: 'rtlMode'): boolean;
   getSetting(key: 'guid'): string;
   getSetting(key: 'isDataViewInstance'): boolean;

@@ -1,5 +1,6 @@
 import type { EngineContext } from '../wire';
 import { warnOnce } from '../../../../helpers/console';
+import { resolveGridRootElement } from './axisOwner';
 import {
   RESIZE_LOOP_GUARD_RECONNECT_DELAY,
   RESIZE_LOOP_GUARD_RECONNECT_MAX_DELAY,
@@ -36,7 +37,7 @@ export function createResizeMonitorDeps(ctx: EngineContext) {
 export type ResizeMonitorDeps = ReturnType<typeof createResizeMonitorDeps>;
 
 /**
- * Watches the Walkontable wrapper's parent element for size changes and fires the
+ * Watches the grid's root element (`resolveGridRootElement()`) for size changes and fires the
  * `onContainerElementResize` setting when one is detected.
  *
  * The class owns the `ResizeObserver` plus the endless-loop guard: a dynamic parent size (for example
@@ -334,11 +335,14 @@ export class ResizeMonitor {
   }
 
   /**
-   * Observes the wrapper's parent element. Returns whether it had one - the wrapper is detached while a
-   * host framework holds the grid's subtree outside the document, and there is nothing to observe then.
+   * Observes the grid's root element (`resolveGridRootElement()`). Returns whether it had one - the
+   * wrapper is detached while a host framework holds the grid's subtree outside the document, and there
+   * is nothing to observe then.
    */
   #attach(): boolean {
-    const parentElement = this.#deps.wtTable.wtRootElement.parentElement;
+    const parentElement = resolveGridRootElement(
+      this.#deps.wtTable.wtRootElement, this.#deps.wtSettings.getSetting('gridRootElement')
+    );
 
     if (!parentElement) {
       return false;

@@ -37,6 +37,12 @@ export function getParent(element: HTMLElement | Node, level: number = 0): HTMLE
 }
 
 /**
+ * The class name of the element that holds the grid's tables (the master table, the overlay clones and
+ * the overlay rails) inside the root element of a root instance, which writes `role="treegrid"` on it.
+ */
+export const ROOT_TABLES_CLASS_NAME = 'ht-grid-tables';
+
+/**
  * Check if the provided element is a child of the provided Handsontable container.
  *
  * @param {HTMLElement} element Element to be analyzed.
@@ -55,6 +61,10 @@ export function isInternalElement(element: HTMLElement, thisHotContainer: HTMLEl
   // An overlay clone pinned while the window scrolls the grid sideways sits one level deeper, inside
   // its rail (`walkontable/src/overlay/overlayRail.ts`).
   if (isHTMLElement(owner) && owner.classList.contains(OVERLAY_RAIL_CLASS_NAME)) {
+    owner = owner.parentNode;
+  }
+
+  if (isHTMLElement(owner) && owner.classList.contains(ROOT_TABLES_CLASS_NAME)) {
     owner = owner.parentNode;
   }
 

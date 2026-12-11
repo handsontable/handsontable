@@ -244,7 +244,12 @@ export function measureWorkspaceWidth(viewport: Viewport): number {
     // the host sized the grid as a plain block. The columns follow the width the holder is used at.
     const { wtRootElement } = viewport.wtTable;
     const root = isHTMLElement(trimmingContainer)
-      ? resolveWidthBoundingRoot(wtRootElement, trimmingContainer, viewport.wtSettings.getSetting('widthFollowsRoot'))
+      ? resolveWidthBoundingRoot(
+        wtRootElement,
+        trimmingContainer,
+        viewport.wtSettings.getSetting('widthFollowsRoot'),
+        viewport.wtSettings.getSetting('gridRootElement'),
+      )
       : null;
 
     if (root && isHTMLElement(trimmingContainer)) {

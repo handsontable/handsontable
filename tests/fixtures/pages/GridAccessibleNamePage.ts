@@ -11,9 +11,10 @@ type HotWindow = Window & {
 /**
  * Page Object for the grid accessible name fixture.
  *
- * The state under test is the accessible name and description of the grid's root element, which
- * the fixture stamps with `data-testid="grid-root"` after the build. The page holds a heading and
- * three paragraphs with ids for the id-reference options to point at.
+ * The state under test is the accessible name and description of the grid's `treegrid` element: the
+ * wrapper of the tables inside the root element. The fixture stamps the root with
+ * `data-testid="grid-root"` and the wrapper with `data-testid="grid-tables"` after the build. The page
+ * holds a heading and three paragraphs with ids for the id-reference options to point at.
  */
 export class GridAccessibleNamePage {
   readonly page: Page;
@@ -21,6 +22,7 @@ export class GridAccessibleNamePage {
   readonly bundle: Bundle;
   readonly grid: Locator;
   readonly root: Locator;
+  readonly treegrid: Locator;
 
   constructor(page: Page, theme = 'main', bundle: Bundle = 'umd') {
     this.page = page;
@@ -28,6 +30,7 @@ export class GridAccessibleNamePage {
     this.bundle = bundle;
     this.grid = page.getByTestId('grid');
     this.root = page.getByTestId('grid-root');
+    this.treegrid = page.getByTestId('grid-tables');
   }
 
   /**
@@ -75,13 +78,13 @@ export class GridAccessibleNamePage {
   }
 
   /**
-   * Writes an attribute on the grid's root element the way app code does, outside the grid's options.
+   * Writes an attribute on the grid's `treegrid` element the way app code does, outside the grid's options.
    *
    * @param {string} name The attribute name.
    * @param {string} value The attribute value.
    */
-  async writeRootAttribute(name: string, value: string): Promise<void> {
-    await this.root.evaluate(
+  async writeTreegridAttribute(name: string, value: string): Promise<void> {
+    await this.treegrid.evaluate(
       (element, [attributeName, attributeValue]) => element.setAttribute(attributeName, attributeValue),
       [name, value] as const
     );

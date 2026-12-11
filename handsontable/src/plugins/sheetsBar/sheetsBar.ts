@@ -76,6 +76,7 @@ import {
 import { error as logError, warn, warnOnce } from '../../helpers/console';
 import { isHTMLElement, removeAttribute, setAttribute } from '../../helpers/dom/element';
 import { A11Y_LABELED_BY } from '../../helpers/a11y';
+import { getGridTreeElement } from '../../utils/gridTreeElement';
 import { syncIcon } from '../../themes/engine/icons';
 import type { CellOptionMetaEntry, HotInstance, KeptCellMetas } from '../../core/types';
 import type { GridSettings } from '../../core/settings';
@@ -1232,7 +1233,7 @@ export class SheetsBar extends BasePlugin {
    */
   #hasFocusScope = false;
   /**
-   * The label id the bar wrote into the grid root's `aria-labelledby`, or `null` when the bar
+   * The label id the bar wrote into the `aria-labelledby` of the grid's `treegrid` element, or `null` when the bar
    * named nothing (`#syncGridName()`).
    */
   #gridNameId: string | null = null;
@@ -1242,7 +1243,7 @@ export class SheetsBar extends BasePlugin {
    */
   #gridNameTarget: HTMLElement | null = null;
   /**
-   * Watches the grid root's `aria-label` and `aria-labelledby`, so a name the host gives the grid
+   * Watches the `aria-label` and `aria-labelledby` of the grid's `treegrid` element, so a name the host gives the grid
    * after it was built takes over from the bar's at once (`#syncGridName()`), or `null` while the
    * bar names nothing.
    */
@@ -4969,7 +4970,8 @@ export class SheetsBar extends BasePlugin {
   }
 
   /**
-   * Names the grid after the sheet it shows: the grid's root (the `treegrid`) points at the
+   * Names the grid after the sheet it shows: the element that carries the grid's role (the `treegrid`,
+   * the tables' wrapper inside the root element) points at the
    * active tab's label through `aria-labelledby`, so a screen reader entering the grid hears
    * which sheet it is in. A switch writes the arriving tab's label `id`. A rename updated in
    * place changes the label's text only, which every browser follows. A rename ended in the tab
@@ -4982,7 +4984,7 @@ export class SheetsBar extends BasePlugin {
    * write) is left alone, and nothing is written while `ariaTags` is off.
    */
   #syncGridName() {
-    const root = this.hot.rootElement;
+    const root = getGridTreeElement(this.hot);
     const labelId = this.#tabStrip?.getActiveLabelId() ?? null;
 
     if (!this.hot.getSettings().ariaTags || labelId === null) {
@@ -5013,13 +5015,13 @@ export class SheetsBar extends BasePlugin {
   }
 
   /**
-   * Starts watching the grid root for a name the host writes or removes later. Without it the bar's
+   * Starts watching the grid's `treegrid` element for a name the host writes or removes later. Without it the bar's
    * `aria-labelledby`, which wins over an `aria-label`, kept naming the grid after the sheet until
-   * the next repaint of the bar. The watch stays while the host's name is on the root, so when the
+   * the next repaint of the bar. The watch stays while the host's name is on that element, so when the
    * host removes it (an empty `ariaLabel` or `ariaLabelledby` option, or its own code), the bar names
    * the grid after the sheet again.
    *
-   * @param {HTMLElement} root The grid's root element.
+   * @param {HTMLElement} root The element that carries the grid's role.
    */
   #watchHostGridName(root: HTMLElement) {
     if (this.#gridNameObserver !== null) {
@@ -5042,8 +5044,8 @@ export class SheetsBar extends BasePlugin {
   /**
    * Whether the host named the grid itself.
    *
-   * @param {HTMLElement} root The grid's root element.
-   * @returns {boolean} `true` when the root carries a name the bar did not write.
+   * @param {HTMLElement} root The element that carries the grid's role.
+   * @returns {boolean} `true` when the element carries a name the bar did not write.
    */
   #hostNamesGrid(root: HTMLElement): boolean {
     const labelledBy = root.getAttribute('aria-labelledby');
@@ -5057,14 +5059,14 @@ export class SheetsBar extends BasePlugin {
   #clearGridName() {
     this.#gridNameObserver?.disconnect();
     this.#gridNameObserver = null;
-    this.#releaseGridName(this.hot.rootElement);
+    this.#releaseGridName(getGridTreeElement(this.hot));
   }
 
   /**
    * Removes the `aria-labelledby` the bar wrote, when it is still the bar's, and forgets it. The
-   * watch on the root stays as it is.
+   * watch on the element stays as it is.
    *
-   * @param {HTMLElement|null} root The grid's root element.
+   * @param {HTMLElement|null} root The element that carries the grid's role.
    */
   #releaseGridName(root: HTMLElement | null) {
     if (this.#gridNameId !== null && root?.getAttribute('aria-labelledby') === this.#gridNameId) {

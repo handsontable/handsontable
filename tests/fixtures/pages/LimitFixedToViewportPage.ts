@@ -232,7 +232,7 @@ export class LimitFixedToViewportPage {
       const rowHeight = window.hot.getCell(1, -1, true)!.parentElement!.offsetHeight;
       const fit = (room: number, size: number, count: number) => Math.min(count, Math.max(Math.floor(room / size), 0));
       // the holder's own scrollbars are inside the box, and the strip is what is left within them
-      const holder = root.querySelector(':scope > .ht_master > .wtHolder') as HTMLElement;
+      const holder = root.querySelector(':scope > .ht-grid-tables > .ht_master > .wtHolder') as HTMLElement;
       const verticalScrollbar = holder.offsetWidth - holder.clientWidth;
       const horizontalScrollbar = holder.offsetHeight - holder.clientHeight;
       const columnsRoom = root.clientWidth - window.hot.view.getRowHeaderWidth() - verticalScrollbar - strip;
@@ -634,7 +634,8 @@ export class LimitFixedToViewportPage {
     const band = await this.bandSize(edge);
 
     return this.page.evaluate(({ band: bandSize, horizontal }) => {
-      const holder = window.hot.rootElement.querySelector(':scope > .ht_master > .wtHolder') as HTMLElement;
+      const holder = window.hot.rootElement
+        .querySelector(':scope > .ht-grid-tables > .ht_master > .wtHolder') as HTMLElement;
 
       return (horizontal ? holder.clientWidth : holder.clientHeight) - bandSize;
     }, { band, horizontal: edge === 'start' || edge === 'end' });

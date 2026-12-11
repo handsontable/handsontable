@@ -20,7 +20,7 @@ import {
   INLINE_END_CLONE_TYPES,
   TOP_CLONE_TYPES,
 } from '../constants';
-import { resolveAxisOwner, type OverflowAxis } from '../axisOwner';
+import { resolveAxisOwner, resolveGridRootElement, type OverflowAxis } from '../axisOwner';
 import Clone from '../../core/clone';
 import {
   applyOverlayScrollbarClearance,
@@ -288,7 +288,12 @@ export abstract class Overlay {
       return getTrimmingContainer(base);
     }
 
-    return resolveAxisOwner(base, this.#axis, this.wtSettings.getSetting('preventOverflow'));
+    return resolveAxisOwner(
+      base,
+      this.#axis,
+      this.wtSettings.getSetting('preventOverflow'),
+      this.wtSettings.getSetting('gridRootElement'),
+    );
   }
 
   /**
@@ -313,10 +318,10 @@ export abstract class Overlay {
   #computeMainScrollableElement(): HTMLElement | Window {
     const wtTable = this.#deps.getWtTable();
     const { rootWindow, geometryReader } = this.#deps;
-    const tableParent = wtTable.wtRootElement.parentNode;
-    const parentStyle = tableParent && tableParent.nodeType === 1
-      ? geometryReader.getComputedStyle(tableParent as Element)
-      : null;
+    const gridRootElement = resolveGridRootElement(
+      wtTable.wtRootElement, this.wtSettings.getSetting('gridRootElement')
+    );
+    const parentStyle = gridRootElement ? geometryReader.getComputedStyle(gridRootElement) : null;
     const traps = (value: string) => value === 'hidden' || value === 'clip';
 
     if (this.#axis === null) {
@@ -367,7 +372,10 @@ export abstract class Overlay {
     }
 
     const verticalOwner = resolveAxisOwner(
-      this.wtRootElement, 'y', this.wtSettings.getSetting('preventOverflow')
+      this.wtRootElement,
+      'y',
+      this.wtSettings.getSetting('preventOverflow'),
+      this.wtSettings.getSetting('gridRootElement'),
     );
 
     return !isHTMLElement(verticalOwner);

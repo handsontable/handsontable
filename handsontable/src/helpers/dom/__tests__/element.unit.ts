@@ -121,6 +121,18 @@ describe('DomElement helper', () => {
       expect(isInternalElement(nested.cell, nested.root)).toBe(true);
     });
 
+    it('should recognize a cell of a clone that stands in the wrapper of the tables', () => {
+      const { root, cell } = buildGrid(true);
+      const tables = document.createElement('div');
+
+      tables.className = 'ht-grid-tables';
+      tables.append(...Array.from(root.children));
+      root.appendChild(tables);
+
+      expect(isInternalElement(cell, root)).toBe(true);
+      expect(isInternalElement(cell, tables)).toBe(false);
+    });
+
     it('should step over the rail and no further', () => {
       // A rail step that climbed one level too far would answer for the element holding the grid.
       const { root, cell } = buildGrid(true);
