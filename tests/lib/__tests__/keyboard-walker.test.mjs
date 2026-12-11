@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  contextPopupCount,
   diffTabOrder,
   effectsBetween,
   escapeExpectedCell,
@@ -596,4 +597,19 @@ test('the walker\'s findings are valid evidence', () => {
 
   assert.deepEqual(validatePart(part), []);
   assert.deepEqual(findings.map(item => item.kind), ['focus-stop-unnamed', 'keyboard-trap', 'escape-does-not-close']);
+});
+
+test('text shown next to the focused cell without a focus move is not opened context; a menu, a dialog or a list is', () => {
+  const readOnlyComment = { kind: 'comment', holdsFocus: false };
+  const editedComment = { kind: 'comment', holdsFocus: true };
+  const errorPopup = { kind: 'validation-message', holdsFocus: false };
+  const menu = { kind: 'popup', holdsFocus: false };
+
+  assert.equal(contextPopupCount([]), 0);
+  assert.equal(contextPopupCount([readOnlyComment]), 0);
+  assert.equal(contextPopupCount([errorPopup]), 0);
+  assert.equal(contextPopupCount([errorPopup, readOnlyComment]), 0);
+  assert.equal(contextPopupCount([editedComment]), 1);
+  assert.equal(contextPopupCount([menu]), 1);
+  assert.equal(contextPopupCount([menu, readOnlyComment, errorPopup]), 1);
 });

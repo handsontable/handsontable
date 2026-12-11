@@ -1986,7 +1986,11 @@ judges (`lib/keyboard-walker.mjs`, tested in `lib/__tests__/keyboard-walker.test
   role needs a name (a button, a menu item, a text field, a native date or time input, a header) and has none is
   `focus-stop-unnamed` (both 4.1.2: the walker sees them, the tree snapshots own the criterion); a grid
   cell needs no name, because an empty cell's empty name is its value. A press that also opened a menu,
-  a dialog or an editor, or navigated, is `context-change-on-focus` (3.2.1). A press from a stop inside the
+  a dialog or an editor, or navigated, is `context-change-on-focus` (3.2.1). Text shown next to the focused
+  cell without a focus move is content on focus (1.4.13), not a change of context, so it is not counted: a
+  read-only comment and the validation message take no focus and add no tab stop. A comment counts only
+  while the focus is inside it (the comment editor); `contextPopupCount()` in `lib/keyboard-walker.mjs`
+  decides, from the popups `readStop()` reads with `POPUP_SELECTOR`. A press from a stop inside the
   grid's container that leaves no element focused is `focus-lost` (2.4.3): the sentinels bracket the
   container, so the focused element went away. A `body` stop after a portal stop is not judged, because the
   portal can be the last focusable element of the page, and Playwright emulates page focus, so
