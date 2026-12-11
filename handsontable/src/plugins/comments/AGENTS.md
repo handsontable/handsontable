@@ -410,9 +410,15 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
 - **The grid's own scroll goes through the shared cell popup rule; an ancestor's scroll and a resize follow.** One
   popup follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries the sources.
   - `cellPopup` with `gridScrollOnly: true` applies `decideCellPopupScroll()` on `afterScroll`: a hover (or API)
-    comment hides; a selection comment, or one being edited (`#preventEditorHiding` or a focused editor), follows
-    its cell while the cell is in the grid's view (`isPopupCellInGridView()`, `../../utils/ui/popup/cellInView.ts`)
-    and hides once it leaves. The window is not asked: the page-absolute editor moves with a window scroll.
+    comment hides; one being edited (`#preventEditorHiding` or a focused editor) follows its cell while any part
+    of the cell is in the grid's view (`isPopupCellPartlyInGridView()`, `../../utils/ui/popup/cellInView.ts`) and
+    closes once it leaves, so the field the user types in never loses the focus to a header; a selection comment
+    follows its cell while the whole cell is in view (`isPopupCellInGridView()`: fully visible bounds, a frozen
+    cell always, a cell larger than the room on the partial bounds), hides while a header or a frozen row or
+    column covers part of it (`#hideForScroll()`: the editor hides, the stack gets `null`, `#scrollHidden` keeps
+    the opener `selection` and the follower started), and shows again through `#showAfterScroll()` once the cell
+    is whole in view, only while the selection is still on it and Escape did not hide it there; otherwise it
+    closes. `show()` and `hide()` clear `#scrollHidden`. The window is not asked: the page-absolute editor moves with a window scroll.
     `gridScrollOnly` keeps the rule off the outside sources, which follow below as before.
   - `onScroll` and `onResize` are DOM listeners that run only between `show()` (which calls `start()`) and
     `hide()` (`stop()`). Both place the editor again through `#followCell()`.

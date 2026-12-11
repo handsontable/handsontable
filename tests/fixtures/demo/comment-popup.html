@@ -24,6 +24,10 @@
     if (window.htMessages === undefined) {
       throw new Error('Unknown ?messages= value: ' + JSON.stringify(htParams.get('messages')));
     }
+    window.htFrozen = ({ on: true, off: false })[htParams.get('frozen') ?? 'off'];
+    if (window.htFrozen === undefined) {
+      throw new Error('Unknown ?frozen= value: ' + JSON.stringify(htParams.get('frozen')));
+    }
     window.htOutsideClickDeselects = ({ on: true, off: false })[htParams.get('outsideClickDeselects') ?? 'on'];
     if (window.htOutsideClickDeselects === undefined) {
       throw new Error('Unknown ?outsideClickDeselects= value: ' + JSON.stringify(htParams.get('outsideClickDeselects')));
@@ -36,10 +40,13 @@
   <!--
     A grid of 40 rows and 5 columns, 520 by 220 pixels, with comments on and `validationMessages` on
     (`?messages=off` turns the error popup off, `?outsideClickDeselects=off` keeps the selection on a press
-    outside the grid). Validated on load:
+    outside the grid, `?frozen=on` freezes the first column, makes every column 150px wide so the grid scrolls
+    sideways, and adds the Note cell below). Validated on load:
     - Qty (column 0): a number from 1 to 100; the validator passes 'Qty must be 1 to 100'. Row 0 holds 500.
     - Comments: (0, 0) 'Check the quantity with the warehouse.' on the invalid cell, (2, 1) 'A plain note.'
       and (3, 1) 'Another note.' on valid cells. No other cell has one.
+    - With `?frozen=on` only: Note (column 2) must not be 'bad'; the validator passes 'Note must not be bad'.
+      Row 1 holds 'bad', and (1, 2) has the comment 'Rewrite this note.'.
     The page records every `keydown` that reaches its document in `window.htPageKeys`, and the 600px block
     under the grid lets the window scroll.
   -->
@@ -71,6 +78,20 @@
 
     data[0][0] = 500;
 
+    const note = (value, callback) => {
+      callback(value !== 'bad', 'Note must not be bad');
+    };
+    const cell = [
+      { row: 0, col: 0, comment: { value: 'Check the quantity with the warehouse.' } },
+      { row: 2, col: 1, comment: { value: 'A plain note.' } },
+      { row: 3, col: 1, comment: { value: 'Another note.' } },
+    ];
+
+    if (window.htFrozen) {
+      data[1][2] = 'bad';
+      cell.push({ row: 1, col: 2, comment: { value: 'Rewrite this note.' } });
+    }
+
     try {
       window.hot = new Handsontable(container, {
         data,
@@ -78,17 +99,14 @@
         colHeaders: ['Qty', 'Code', 'Note', 'Answer', 'Last'],
         width: 520,
         height: 220,
-        colWidths: 90,
+        colWidths: window.htFrozen ? 150 : 90,
+        fixedColumnsStart: window.htFrozen ? 1 : 0,
         layoutDirection: window.htDirection,
         comments: true,
         validationMessages: window.htMessages,
         outsideClickDeselects: window.htOutsideClickDeselects,
-        columns: [{ validator: qty }, {}, {}, {}, {}],
-        cell: [
-          { row: 0, col: 0, comment: { value: 'Check the quantity with the warehouse.' } },
-          { row: 2, col: 1, comment: { value: 'A plain note.' } },
-          { row: 3, col: 1, comment: { value: 'Another note.' } },
-        ],
+        columns: [{ validator: qty }, {}, window.htFrozen ? { validator: note } : {}, {}, {}],
+        cell,
         afterRenderer: (td, row, col) => {
           td.setAttribute('data-testid', `cell-${row}-${col}`);
         },

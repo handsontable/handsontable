@@ -144,6 +144,11 @@ export class ValidationMessages {
    */
   #openedBy: CellPopupOpener | null = null;
   /**
+   * Whether the scroll rule hid the open popup while its cell is not whole in the view. The popup keeps its cell,
+   * its opener, and its follower, and the rule shows it again once the cell is whole in the view.
+   */
+  #scrollHidden = false;
+  /**
    * The invalid cells the pointer and the selection hold, and the cell whose popup Escape hid.
    */
   #sources = new PopupCellSources();
@@ -220,9 +225,10 @@ export class ValidationMessages {
       eventManager: this.eventManager,
       cellPopup: {
         addHook: (name, callback) => this.#addHook(name, callback),
-        openedBy: () => (this.#isVisible() ? this.#openedBy : null),
+        openedBy: () => (this.#isVisible() || this.#scrollHidden ? this.#openedBy : null),
         isCellInView: () => this.#isCellInView(),
         follow: () => this.#follow(),
+        hide: () => this.#hideForScroll(),
         close: () => this.#close(),
       },
     });
@@ -377,6 +383,7 @@ export class ValidationMessages {
     }
 
     this.#openedBy = openedBy;
+    this.#scrollHidden = false;
     this.#writeText(reason);
     this.#popup!.hidden = false;
 
@@ -414,6 +421,7 @@ export class ValidationMessages {
     this.#link(false);
     this.#activeCell = null;
     this.#openedBy = null;
+    this.#scrollHidden = false;
     this.#follower?.stop();
     reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, null);
 
@@ -423,12 +431,42 @@ export class ValidationMessages {
   }
 
   /**
-   * Places the popup at its cell again, or closes it when the cell is no longer rendered.
+   * Places the popup at its cell again, or closes it when the cell is no longer rendered. A popup the scroll rule
+   * hid is shown again, unless its cell lost its message meanwhile.
    */
   #follow(): void {
+    if (this.#scrollHidden) {
+      const reason = this.#activeCell ? this.getMessage(this.#activeCell.row, this.#activeCell.col) : undefined;
+
+      if (!reason) {
+        this.#close();
+
+        return;
+      }
+
+      this.#scrollHidden = false;
+      this.#writeText(reason);
+      this.#popup!.hidden = false;
+    }
+
     if (!this.#place()) {
       this.#close();
     }
+  }
+
+  /**
+   * Hides the popup for the scroll rule while its cell is not whole in the view: a header or a frozen band
+   * covers part of the cell, or the cell left the view. The popup keeps its cell, its opener, the cell's link to
+   * its text, and its follower, so the rule shows it again once the cell is whole in the view.
+   */
+  #hideForScroll(): void {
+    if (!this.#isVisible()) {
+      return;
+    }
+
+    this.#scrollHidden = true;
+    this.#popup!.hidden = true;
+    reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, null);
   }
 
   /**
@@ -826,6 +864,12 @@ export class ValidationMessages {
 
     const cell = this.#rejected ?? this.#activeCell;
 
+    if (cell && this.#scrollHidden) {
+      this.#relinkHidden(cell);
+
+      return;
+    }
+
     if (!cell || !this.#isVisible()) {
       return;
     }
@@ -848,6 +892,22 @@ export class ValidationMessages {
 
     this.#link(true);
   };
+
+  /**
+   * Keeps the link from the cell of a popup the scroll rule hid to the copy of its text after a render, which
+   * clears the cell's ARIA attributes, or closes the popup when the cell lost its message.
+   *
+   * @param {PopupCell} cell The cell.
+   */
+  #relinkHidden(cell: PopupCell): void {
+    if (!this.getMessage(cell.row, cell.col)) {
+      this.#close();
+
+      return;
+    }
+
+    this.#link(true);
+  }
 
   /**
    * `postAfterValidate` hook callback. Remembers a value an `allowInvalid: false` validator rejected while the

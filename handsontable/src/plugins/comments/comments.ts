@@ -42,7 +42,7 @@ import {
   reportCellPopup,
 } from '../../utils/ui/popup/cellPopupStack';
 import { isSamePopupCell, type PopupCell } from '../../utils/ui/popup/cellSources';
-import { isPopupCellInGridView } from '../../utils/ui/popup/cellInView';
+import { isPopupCellInGridView, isPopupCellPartlyInGridView } from '../../utils/ui/popup/cellInView';
 import type { CellPopupOpener } from '../../utils/ui/popup/follower';
 import addEditCommentItem from './contextMenuItem/addEditComment';
 import removeCommentItem from './contextMenuItem/removeComment';
@@ -351,6 +351,14 @@ export class Comments extends BasePlugin {
    */
   #shownBySelection = false;
   /**
+   * Whether the shared scroll rule hid a comment the selection opened while a header or a frozen band covers
+   * part of its cell, or the cell left the view. The comment stays open for the rule, which shows it again once
+   * the cell is whole in the view and the selection is still on it.
+   *
+   * @type {boolean}
+   */
+  #scrollHidden = false;
+  /**
    * The cell the selection's highlight is on, or `null` with no selection.
    *
    * @type {PopupCell|null}
@@ -484,8 +492,9 @@ export class Comments extends BasePlugin {
        value: unknown, cellProperties: Record<string, unknown>) =>
         this.#onAfterRenderer(TD, cellProperties));
     // The grid's own scroll goes through the shared scroll rule of the cell popups: a comment the pointer opened
-    // closes; one the selection opened, or one the user edits, follows its cell and closes once the cell leaves the
-    // grid's view. A page scroll carries the editor along, because it is placed in page coordinates. A scroll of an
+    // closes; one the selection opened follows its cell, hides while a header or a frozen band covers part of the
+    // cell, and shows again once the cell is whole in the view; one the user edits follows its cell and closes
+    // once the cell leaves the grid's view. A page scroll carries the editor along, because it is placed in page coordinates. A scroll of an
     // element that contains the grid, and a resize, move its cell and not the editor, so it follows those while it
     // is shown (`show()` starts them, `hide()` stops).
     this.#follower = createPopupFollower({
@@ -496,6 +505,7 @@ export class Comments extends BasePlugin {
         openedBy: () => this.#getOpener(),
         isCellInView: () => this.#isCellInView(),
         follow: () => this.#followForScroll(),
+        hide: () => this.#hideForScroll(),
         close: () => this.#closeForScroll(),
         gridScrollOnly: true,
       },
@@ -921,6 +931,7 @@ export class Comments extends BasePlugin {
     // returns.
     this.#shownByHover = false;
     this.#shownBySelection = false;
+    this.#scrollHidden = false;
     this.#displaySwitch?.cancelHiding();
     const commentMeta = meta[META_COMMENT];
 
@@ -968,6 +979,7 @@ export class Comments extends BasePlugin {
   hide(): void {
     this.#shownByHover = false;
     this.#shownBySelection = false;
+    this.#scrollHidden = false;
     this.#follower?.stop();
     this.#resize?.cancel();
     this.#editor?.hide();
@@ -1621,11 +1633,16 @@ export class Comments extends BasePlugin {
   /**
    * Tells the shared scroll rule what opened the shown comment: `edit` while the user types in it (or the comment
    * shortcut scrolls to its cell), `selection` when the selection opened it, and `hover` for one the pointer or
-   * the API opened. `null` while it is hidden.
+   * the API opened. `null` while it is hidden, except for a comment the scroll rule hid, which stays open for the
+   * rule (`selection`).
    *
    * @returns {CellPopupOpener|null}
    */
   #getOpener(): CellPopupOpener | null {
+    if (this.#scrollHidden) {
+      return 'selection';
+    }
+
     if (!this.#editor?.isVisible() || !this.range.from) {
       return null;
     }
@@ -1639,8 +1656,11 @@ export class Comments extends BasePlugin {
 
   /**
    * Checks whether the cell the comment is anchored to is in the grid's view. A hidden row or column is anchored to
-   * the nearest rendered one before it. The window is left out: the editor is placed in page coordinates, so a
-   * scroll of the window carries it along with its cell, focused or not, as before.
+   * the nearest rendered one before it. A comment the selection opened needs the cell whole in the view
+   * (`isPopupCellInGridView()`); one the user edits needs any part of it (`isPopupCellPartlyInGridView()`), so
+   * the field the user types in is not hidden while a header covers part of its cell. The window is left out:
+   * the editor is placed in page coordinates, so a scroll of the window carries it along with its cell, focused
+   * or not, as before.
    *
    * @returns {boolean}
    */
@@ -1653,17 +1673,64 @@ export class Comments extends BasePlugin {
       return false;
     }
 
-    return isPopupCellInGridView(this.hot, { row: anchorRow, col: anchorCol });
+    const anchor = { row: anchorRow, col: anchorCol };
+
+    return this.#getOpener() === 'edit' ?
+      isPopupCellPartlyInGridView(this.hot, anchor) : isPopupCellInGridView(this.hot, anchor);
   }
 
   /**
    * Places the comment at its cell again for the shared scroll rule, or hides it when its cell is no longer
-   * rendered.
+   * rendered. A comment the rule hid is shown again while the selection is still on its cell; otherwise it
+   * closes.
    */
   #followForScroll(): void {
+    if (this.#scrollHidden) {
+      this.#showAfterScroll();
+
+      return;
+    }
+
     if (this.#editor?.isVisible() && this.range.from && !this.#placeEditor()) {
       this.hide();
     }
+  }
+
+  /**
+   * Shows a comment the scroll rule hid again, read only, at the cell the selection is still on. A selection that
+   * left the cell, a cell that lost its comment, and Escape close it instead.
+   */
+  #showAfterScroll(): void {
+    const cell = this.#getSelectionCommentCell();
+    const { row, col } = this.#getRangeCoords();
+
+    if (!cell || !isSamePopupCell(cell, { row, col }) || isSamePopupCell(cell, this.#suppressedCell)) {
+      this.hide();
+
+      return;
+    }
+
+    if (this.showAtCell(cell.row, cell.col)) {
+      this.#shownBySelection = true;
+    }
+  }
+
+  /**
+   * Hides the comment for the shared scroll rule. A comment the selection opened stays open for the rule, with
+   * its follower started, so the rule shows it again once its cell is whole in the view. A comment the user edits
+   * closes, as before, because the rule asks for it only once its cell left the grid's view.
+   */
+  #hideForScroll(): void {
+    if (this.#getOpener() !== 'selection') {
+      this.#closeForScroll();
+
+      return;
+    }
+
+    this.#scrollHidden = true;
+    this.#resize?.cancel();
+    this.#editor?.hide();
+    reportCellPopup(this.hot, CELL_POPUP_RANK.comment, null);
   }
 
   /**

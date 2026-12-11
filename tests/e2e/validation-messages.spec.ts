@@ -265,7 +265,7 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       expect(Math.abs(popup.x + popup.width - cell.x)).toBeLessThanOrEqual(TOUCH);
     });
 
-    test('follows its cell when the grid scrolls, and closes once the cell leaves the view', async({ page }) => {
+    test('follows its cell when the grid scrolls, and hides once the cell leaves the view', async({ page }) => {
       await grid.selectCell(1, COLUMN.qty);
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('ArrowDown');

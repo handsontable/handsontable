@@ -5,13 +5,17 @@ import { CommentPopupPage, type Box } from '../fixtures/pages/CommentPopupPage';
  * A comment opens, read only, when the selection moves to its cell, and closes when the selection leaves or
  * on Escape; the page still gets the key. It opens at the cell's inline end, top-aligned, kept inside the grid,
  * like the error popup. When the cell is also invalid, the error popup stays at the cell and the comment sits
- * under it, a theme gap apart. On the grid's own scroll a comment the pointer opened closes, and one the
- * selection opened, or one being edited, follows its cell until the cell leaves the view.
+ * under it, a theme gap apart. On the grid's own scroll a comment the pointer opened closes, and one being
+ * edited follows its cell until the cell leaves the view. A comment and an error popup the selection opened
+ * follow their cell, hide while a header or a frozen column covers part of it, and show again, in their stack
+ * order, once the cell is whole in the view and still selected.
  *
- * Fixture: (0, 0) holds an invalid value and a comment, (2, 1) and (3, 1) a comment only.
+ * Fixture: (0, 0) holds an invalid value and a comment, (2, 1) and (3, 1) a comment only. With `frozen: 'on'`
+ * the first column is frozen and (1, 2) holds an invalid value and a comment too.
  */
 const ERROR_AND_COMMENT = [0, 0] as const;
 const COMMENT_ONLY = [2, 1] as const;
+const ERROR_AND_COMMENT_PAST_FROZEN = [1, 2] as const;
 const HOVER_DELAY_MS = 250;
 const PIXEL = 1;
 
@@ -340,7 +344,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
       await expect(grid.comment()).toBeHidden();
     });
 
-    test('a comment the selection opened follows its cell, and closes once the cell leaves the view', async() => {
+    test('a comment the selection opened follows its cell, and hides once the cell leaves the view', async() => {
       await grid.selectCell(...COMMENT_ONLY);
       await expect(grid.comment()).toBeVisible();
 
@@ -372,6 +376,118 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
       }).toBe(true);
 
       await grid.scrollGridPastRow(COMMENT_ONLY[0]);
+
+      await expect(grid.comment()).toBeHidden();
+    });
+  });
+
+  test.describe('a cell partly covered by a header or a frozen column', () => {
+    /**
+     * Asserts the error popup and the comment are both shown, the comment stacked under the error popup, and
+     * returns their boxes.
+     */
+    async function expectStacked(row: number, col: number): Promise<{ error: Box, comment: Box }> {
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+
+      let stacked: { error: Box, comment: Box } | null = null;
+
+      await expect.poll(async() => {
+        const { error, comment } = await grid.boxes(row, col);
+
+        stacked = { error: present(error, 'error popup'), comment: present(comment, 'comment') };
+
+        return stacked.comment.top > stacked.error.top;
+      }).toBe(true);
+
+      return stacked!;
+    }
+
+    /**
+     * Asserts both popups are shown again in the boxes they had before the scroll.
+     */
+    async function expectRestored(row: number, col: number, before: { error: Box, comment: Box }): Promise<void> {
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+      await expect.poll(async() => {
+        const { error, comment } = await grid.boxes(row, col);
+
+        return { error, comment };
+      }).toEqual(before);
+    }
+
+    for (const direction of ['ltr', 'rtl'] as const) {
+      test(`hides both popups while the column header covers part of the selected cell, and shows them again (${direction})`, async() => {
+        await grid.goto({ direction });
+        await grid.selectCell(...ERROR_AND_COMMENT);
+        const before = await expectStacked(...ERROR_AND_COMMENT);
+
+        await grid.nudgeGridScroll(10);
+
+        await expect(grid.errorPopup()).toBeHidden();
+        await expect(grid.comment()).toBeHidden();
+
+        await grid.nudgeGridScroll(-10);
+
+        await expectRestored(...ERROR_AND_COMMENT, before);
+      });
+
+      test(`hides both popups while a frozen column covers part of the selected cell, and shows them again (${direction})`, async() => {
+        await grid.goto({ direction, frozen: 'on' });
+        await grid.selectCell(...ERROR_AND_COMMENT_PAST_FROZEN);
+        const before = await expectStacked(...ERROR_AND_COMMENT_PAST_FROZEN);
+
+        await grid.nudgeGridScrollInline(200);
+
+        await expect(grid.errorPopup()).toBeHidden();
+        await expect(grid.comment()).toBeHidden();
+
+        await grid.nudgeGridScrollInline(-200);
+
+        await expectRestored(...ERROR_AND_COMMENT_PAST_FROZEN, before);
+      });
+    }
+
+    test('keeps both popups hidden after the scroll back once Escape hid them', async({ page }) => {
+      await grid.selectCell(...ERROR_AND_COMMENT);
+      await expectStacked(...ERROR_AND_COMMENT);
+
+      await page.keyboard.press('Escape');
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+
+      await grid.nudgeGridScroll(10);
+      await grid.nudgeGridScroll(-10);
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+    });
+
+    test('keeps both popups hidden after the scroll back once the selection left the cell', async() => {
+      await grid.selectCell(...ERROR_AND_COMMENT);
+      await expectStacked(...ERROR_AND_COMMENT);
+
+      await grid.nudgeGridScroll(10);
+      await expect(grid.comment()).toBeHidden();
+
+      await grid.selectCell(5, 3);
+      await grid.nudgeGridScroll(-10);
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+    });
+
+    test('a comment the pointer opened still closes on the grid\'s own scroll, and stays closed after the scroll back', async({ page }) => {
+      await grid.cell(...COMMENT_ONLY).hover();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+      await expect(grid.comment()).toBeVisible();
+      await grid.parkPointer();
+
+      await grid.nudgeGridScroll(10);
+      await expect(grid.comment()).toBeHidden();
+
+      await grid.nudgeGridScroll(-10);
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
 
       await expect(grid.comment()).toBeHidden();
     });

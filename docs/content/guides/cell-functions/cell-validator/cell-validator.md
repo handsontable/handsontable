@@ -303,7 +303,7 @@ With the option on, Handsontable shows the message in a popup next to an invalid
 - The popup's title is the message's own `title`, or a translated "Error".
 - You can move the pointer onto the popup, and it stays open.
 - <kbd>Escape</kbd> hides the popup until the pointer and the selection leave the cell. The key still reaches your page. In an open editor, <kbd>Escape</kbd> cancels the edit, as before.
-- A popup the pointer opened closes when the grid scrolls. A popup the keyboard or an edit opened follows its cell, and closes once the cell leaves the view.
+- A popup the pointer opened closes when the grid scrolls. A popup the keyboard or an edit opened follows its cell. It hides while a header or a frozen row or column covers part of the cell, and shows again when the whole cell is back in view and still selected.
 
 The focus stays in the grid. While the popup is shown, the cell points at a copy of the message with `aria-describedby`, so a screen reader reads the message with the cell. The popup makes no announcement of its own.
 

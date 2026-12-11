@@ -35,6 +35,7 @@ interface CommentPopupWindow {
     getCellMeta(row: number, col: number): Record<string, unknown>;
     setCellMeta(row: number, col: number, key: string, value: unknown): void;
     render(): void;
+    isRtl(): boolean;
     view: { getFirstRenderedVisibleRow(): number | null };
     getPlugin(name: 'comments'): { showAtCell(row: number, col: number): boolean };
   };
@@ -61,16 +62,19 @@ export class CommentPopupPage {
    * @param options.direction `rtl` builds a right-to-left grid.
    * @param options.messages `off` turns the error popup off.
    * @param options.outsideClickDeselects `off` keeps the selection on a press outside the grid.
+   * @param options.frozen `on` freezes the first column, widens the columns, and adds the invalid Note cell
+   * (1, 2) with a comment.
    */
   async goto(options: {
     direction?: 'ltr' | 'rtl',
     messages?: 'on' | 'off',
     outsideClickDeselects?: 'on' | 'off',
+    frozen?: 'on' | 'off',
   } = {}): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/comment-popup.html?theme=${this.theme}&bundle=${this.bundle}` +
       `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}` +
-      `&outsideClickDeselects=${options.outsideClickDeselects ?? 'on'}`);
+      `&outsideClickDeselects=${options.outsideClickDeselects ?? 'on'}&frozen=${options.frozen ?? 'off'}`);
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await this.page.waitForFunction(
@@ -228,6 +232,22 @@ export class CommentPopupPage {
       element.scrollTop += px;
     }, pixels);
     await expect.poll(() => holder.evaluate(element => element.scrollTop)).toBe(before + pixels);
+  }
+
+  /**
+   * Scrolls the grid's holder toward the inline end by a number of pixels (a negative number scrolls back), in
+   * either direction of the layout, and waits for the scroll.
+   */
+  async nudgeGridScrollInline(pixels: number): Promise<void> {
+    const holder = this.page.locator('[data-testid="grid"] .ht_master .wtHolder');
+    const rtl = await this.page.evaluate(() => (window as unknown as CommentPopupWindow).hot.isRtl());
+    const sign = rtl ? -1 : 1;
+    const before = await holder.evaluate(element => element.scrollLeft);
+
+    await holder.evaluate((element, px) => {
+      element.scrollLeft += px;
+    }, pixels * sign);
+    await expect.poll(() => holder.evaluate(element => element.scrollLeft)).toBe(before + (pixels * sign));
   }
 
   /**

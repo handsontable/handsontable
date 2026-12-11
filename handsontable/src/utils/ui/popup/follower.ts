@@ -10,23 +10,24 @@ import { getObserverRootBox } from './placement/geometry';
 export type CellPopupOpener = 'hover' | 'selection' | 'edit';
 
 /**
- * What a popup anchored at a cell does on a scroll or a resize: nothing (it is closed), follow its cell, or
- * close.
+ * What a popup anchored at a cell does on a scroll or a resize: nothing (it is closed), follow its cell (and
+ * show again when it was hidden), hide while keeping it open, or close.
  */
-export type CellPopupScrollDecision = 'none' | 'follow' | 'close';
+export type CellPopupScrollDecision = 'none' | 'follow' | 'hide' | 'close';
 
 /**
  * The shared scroll rule of a popup anchored at a cell. A popup the pointer opened closes when the grid
  * scrolls its cells, because the pointer no longer rests on the cell. A popup the selection or an edit opened
- * follows its cell, and closes once the cell has left the view. A scroll outside the grid, or a resize, moves
- * the whole grid, so every open popup follows its cell there while the cell stays in view. A popup the pointer
- * opened follows its cell there also after the cell left the view, as a comment shown by the pointer does: the
- * pointer leaving the cell closes it.
+ * follows its cell while the cell is whole in the view, hides while it is not (a header or a frozen band covers
+ * part of it, or it left the view), and shows again once the cell is whole in the view: it stays open as long
+ * as the selection or the edit holds the cell. A scroll outside the grid, or a resize, moves the whole grid, so
+ * the same holds there. A popup the pointer opened follows its cell there also after the cell left the view, as
+ * a comment shown by the pointer does: the pointer leaving the cell closes it.
  *
  * @param {CellPopupOpener|null} openedBy What opened the popup, or `null` while it is closed.
  * @param {'grid'|'outside'} source `grid` for the grid's own scroll, `outside` for a scroll around the grid
  * or a resize of the window.
- * @param {boolean} isCellInView Whether the popup's cell is still in the view.
+ * @param {boolean} isCellInView Whether the popup's cell is whole in the view.
  * @returns {CellPopupScrollDecision}
  */
 export function decideCellPopupScroll(
@@ -42,7 +43,7 @@ export function decideCellPopupScroll(
     return source === 'grid' ? 'close' : 'follow';
   }
 
-  return isCellInView ? 'follow' : 'close';
+  return isCellInView ? 'follow' : 'hide';
 }
 
 /**
@@ -152,9 +153,10 @@ export interface PopupFollowerOptions {
    * owner's registrar, through which the follower registers one `afterScroll` hook at creation, as for
    * `gridScroll`. The grid's own scroll applies the rule with the `grid` source for the popup's whole life; a
    * scroll outside the grid and a resize of the window apply it with the `outside` source between `start()`
-   * and `stop()`. `openedBy` returns `null` while the popup is closed, and nothing is asked or called then.
-   * `isCellInView` is asked only for an open popup. `follow` places the popup at its cell again; `close`
-   * closes it. A scroll inside the grid is left to the hook (`scrollInsideGrid`). With `gridScrollOnly` the rule
+   * and `stop()`. `openedBy` returns `null` while the popup is closed, and nothing is asked or called then; a
+   * popup the rule hid is still open, so it keeps its opener. `isCellInView` is asked only for an open popup.
+   * `follow` places the popup at its cell again, and shows it again when the rule hid it; `hide` hides it and
+   * keeps it open, with the follower started; `close` closes it. A scroll inside the grid is left to the hook (`scrollInsideGrid`). With `gridScrollOnly` the rule
    * runs for the grid's own scroll only, and the owner's `onScroll` and `onResize` answer the other sources: a
    * page-absolute popup (the comment editor) moves with a window scroll, which a `fixed` one does not.
    */
@@ -163,6 +165,7 @@ export interface PopupFollowerOptions {
     openedBy: () => CellPopupOpener | null;
     isCellInView: () => boolean;
     follow: () => void;
+    hide: () => void;
     close: () => void;
     gridScrollOnly?: boolean;
   };
@@ -315,6 +318,8 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
 
     if (decision === 'follow') {
       cellPopup!.follow();
+    } else if (decision === 'hide') {
+      cellPopup!.hide();
     } else if (decision === 'close') {
       cellPopup!.close();
     }
