@@ -161,6 +161,8 @@ How versions are chosen:
 
 ### Changed
 
+- The license message of `19.0.0/non-commercial-license-key` offers a free license for a non-commercial project, such as
+  education, research, or a personal project, through the sponsorship program, as the 18.1 to 19.0 migration guide does.
 - `19.0.0/col-widths-null` changes `colWidths: null` to `colWidths: 50`, the width 18.1 drew for `null`, in a grid settings
   object and on a wrapper element. It keeps the value and reports it for review when the file mentions `modifyColWidth`
   or `getColWidth`, and for a value that may be `null`, a template binding, a column or cell object, and an object that
