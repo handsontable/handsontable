@@ -13,3 +13,7 @@
 :is(.ht-dialog, .my-panel) .ht-button {
   color: red;
 }
+
+.ht-button:not(:nth-child(2n)) {
+  color: red;
+}

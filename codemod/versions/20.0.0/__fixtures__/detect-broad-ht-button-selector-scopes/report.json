@@ -20,6 +20,11 @@
       "ruleId": "20.0.0/broad-ht-button-selector",
       "severity": "review",
       "line": 13
+    },
+    {
+      "ruleId": "20.0.0/broad-ht-button-selector",
+      "severity": "review",
+      "line": 17
     }
   ]
 }

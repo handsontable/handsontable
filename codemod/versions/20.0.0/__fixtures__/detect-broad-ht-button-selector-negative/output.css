@@ -40,3 +40,7 @@ button:focus-visible,
 .handsontable.ht-theme-main > .ht-button {
   color: blue;
 }
+
+.handsontable:not(:nth-child(2n)) .ht-dialog .ht-button {
+  color: blue;
+}

@@ -1052,15 +1052,16 @@ Both say `requires: "none"` with a `precheck`, like the selector rules above. A 
   of a template and a rule in a CSS-in-JS string are items too. A surface inside `:not()` or `:is()` is no scope:
   `.handsontable .ht-button:not(.ht-dialog)`, `.ht-button:not(.ht-notification__close)`, `.handsontable :not(.ht-dialog)
   .ht-button`, and `:is(.ht-dialog, .my-panel) .ht-button` still reach the bars and are reported
-  (`detect-broad-ht-button-selector-scopes`). Silent: the guide's own fix (`:not()` of both
-  `ht-page-navigation-section__button` and `ht-sheets-bar__button`, chained or as one list, in either order; one of them
-  alone still leaves the other bar), any second class in the compound (step 16's `.ht-button.ht-notification__close`,
-  `.ht-button.ht-button--primary`, `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface
-  ancestor, a child combinator right after a compound with `.handsontable` or an id (`.handsontable > .ht-button`,
-  `.handsontable.ht-theme-main > .ht-button`, `#grid > .ht-button`: each bar button sits three levels below its bar's
-  `.handsontable` element, under `nav.ht-page-navigation-section` or `.ht-sheets-bar__controls`, and further below the
-  container), `.ht-button__icon`, the modifiers alone, and `classList.contains('ht-button')`. None of the 20.0 modifier
-  classes exists in 19.0.
+  (`detect-broad-ht-button-selector-scopes`). Parentheses are read one level deep inside another pair
+  (`:not(:nth-child(2n))`, `:is(:not(.a), .b)`); a third level is not, so a surface or a comma behind one can be
+  misread. Silent: the guide's own fix (`:not()` of both `ht-page-navigation-section__button` and
+  `ht-sheets-bar__button`, chained or as one list, in either order; one of them alone still leaves the other bar), any
+  second class in the compound (step 16's `.ht-button.ht-notification__close`, `.ht-button.ht-button--primary`,
+  `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface ancestor, a child combinator right after
+  a compound with `.handsontable` or an id (`.handsontable > .ht-button`, `.handsontable.ht-theme-main > .ht-button`,
+  `#grid > .ht-button`: each bar button sits three levels below its bar's `.handsontable` element, under
+  `nav.ht-page-navigation-section` or `.ht-sheets-bar__controls`, and further below the container), `.ht-button__icon`,
+  the modifiers alone, and `classList.contains('ht-button')`. None of the 20.0 modifier classes exists in 19.0.
 - `20.0.0/bar-button-shared-rules` (stylesheets and the `<style>` of a template, not js: a js query of a 19.0 class
   still finds the button; its items are anchored as in the step 16 rule, with the same lookahead for a quote, so an
   attribute or an inline script query is not reported, a comma list in it too, `detect-bar-button-shared-rules-html`)
