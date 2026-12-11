@@ -55,8 +55,10 @@ const REVIEW = [
   '19.0.0/height-auto',
   '19.0.0/sizes-physical-index',
   '19.0.0/get-copyable-source-data',
+  '20.0.0/dropdown-menu-entry-render',
   '20.0.0/editor-shortcut-context',
   '20.0.0/list-editor-textarea-selector',
+  '20.0.0/menu-item-predefined-key',
   '20.0.0/type-under-higher-type',
 ];
 

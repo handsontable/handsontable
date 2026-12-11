@@ -104,7 +104,12 @@
     },
     {
       "level": 3,
-      "markdown": "20. The filter panel is a section of the column menu",
+      "markdown": "20. A `dropdownMenu` entry with a `render` function is a section",
+      "id": "a-dropdownmenu-entry-with-a-render-function-is-a-section"
+    },
+    {
+      "level": 3,
+      "markdown": "21. The filter panel is a section of the column menu",
       "id": "the-filter-panel-is-a-section-of-the-column-menu"
     },
     {

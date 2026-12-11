@@ -134,8 +134,8 @@
         z-index: 1060;
       }
 
-      // A menu that shows sections (`Menu`'s `sections` option, the column menu's `dropdownMenu.sections`)
-      // draws its box on the container, around the items and the sections together, in place of the box
+      // A menu that shows sections (`Menu`'s `sections` option: the entries of the column menu's
+      // `dropdownMenu` list with a `render` function) draws its box on the container, around the items and the sections together, in place of the box
       // above, which holds the items only.
       &[data-ht-sections] {
         @include mixins.menu-box-shadow;
