@@ -110,7 +110,10 @@ function readDrafts(commit) {
         return manifest.status === 'draft'
           ? [{ dir: path.replace(/\/manifest\.json$/, ''), version: manifest.version, guideSource }]
           : [];
-      } catch {
+      } catch (error) {
+        console.error(`${inActions ? '::warning::' : ''}codemod-rule-gate: could not parse ${path} at the head `
+          + `(${error.message}); it is not read as a draft.`);
+
         return [];
       }
     });
@@ -132,8 +135,14 @@ function readPullRequest() {
     try {
       return normalize(JSON.parse(readFileSync(file, 'utf8')));
     } catch (error) {
-      console.error(`${inActions ? '::warning::' : ''}codemod-rule-gate: could not read ${file} (${error.message}); `
-        + 'judging with no labels and no description.');
+      // In Actions the previous step wrote this file from the live API. A gate that could not read the label
+      // must not pass for want of it, so an unreadable file fails the run there.
+      if (inActions) {
+        console.error(`::error::codemod-rule-gate: could not read ${file} (${error.message}).`);
+        process.exit(1);
+      }
+      console.error(`codemod-rule-gate: could not read ${file} (${error.message}); judging with no labels and `
+        + 'no description.');
 
       return normalize({});
     }
@@ -148,6 +157,9 @@ function readPullRequest() {
       stdio: ['ignore', 'pipe', 'ignore'],
     })));
   } catch {
+    console.error('codemod-rule-gate: could not read the pull request with `gh pr view` (none yet, or no `gh`); '
+      + 'judging with no labels and no description. The label and the marker count once the pull request exists.');
+
     return normalize({});
   }
 }

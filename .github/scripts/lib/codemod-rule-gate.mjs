@@ -37,7 +37,7 @@ const MARKER_PATTERN = /\[no codemod rule:\s*((?:[^[\]]|\[[^[\]]*\])*?\S)\s*\]/g
 const SKIPPED_BASE = /^(master$|release\/|prod-docs\/)/;
 const CHANGELOG_ENTRY = /^\.changelogs\/[^/]+\.json$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const HEADING = /^ {0,3}(#{2,3})\s+(.*?)\s*#*\s*$/;
+const HEADING = /^ {0,3}(#{2,3})\s+(.*?)(?:\s+#+)?\s*$/;
 // The number of a change (`### 7. Title`) is not part of its anchor, so a renumbering is no new section.
 const NUMBER = /^\d+\.\s+/;
 
@@ -97,16 +97,17 @@ export function guideHeadings(text) {
 }
 
 /**
- * Does any path of a change lie in a draft's rules or manifest?
+ * Does a change add or edit a draft's rules or manifest? A deleted rule, or one moved out of the draft,
+ * answers nothing, so only the path a change leaves behind counts.
  *
- * @param {{oldPath: string, path: string}} change A diff entry.
+ * @param {{status: string, path: string}} change A diff entry.
  * @param {{dir: string}[]} drafts The draft manifests.
- * @returns {boolean} True when the change edits a rule or an entry of a draft.
+ * @returns {boolean} True when the change adds or edits a rule or an entry of a draft.
  */
 function touchesDraftRules(change, drafts) {
-  return drafts.some(({ dir }) => [change.oldPath, change.path].some(
-    path => path === `${dir}/manifest.json` || String(path).startsWith(`${dir}/rules/`),
-  ));
+  return change.status !== 'D' && drafts.some(
+    ({ dir }) => change.path === `${dir}/manifest.json` || String(change.path).startsWith(`${dir}/rules/`),
+  );
 }
 
 /**
@@ -236,10 +237,12 @@ export function renderVerdict(result, { baseRef } = {}) {
       lines.push('2. **Add a `notAutomated` entry** to the draft `manifest.json` when no pattern in user code can find the '
         + 'change (a behavior or timing change), with the guide anchor and the reason. A new guide section also needs '
         + 'its heading in the snapshot of `codemod/test/helpers/site-anchors/`.');
-      lines.push(`3. **Say why no rule fits**: write \`${MARKER}\` in the pull request description, outside an HTML comment `
-        + 'and outside code. The reason needs at least three words that say what the change is. Then re-run this job '
-        + '(Re-run failed jobs): it reads the live description, so no push is needed.');
-      lines.push('', 'A label added after the run does not start a new run: re-run this job after you change the label.');
+      lines.push(`3. **Say why the codemod needs nothing**, only when users have nothing to find in their code and the `
+        + 'guide has no section for it, or a rule or entry of an earlier pull request already covers it (name it): '
+        + `write \`${MARKER}\` in the pull request description, outside an HTML comment and outside code, with a reason `
+        + 'of at least three words. Then re-run the Checks run (Re-run all jobs): it reads the live description, so no '
+        + 'push is needed.');
+      lines.push('', 'A label or description changed after the run starts no new run: re-run the Checks run after it.');
   }
 
   return lines.join('\n');

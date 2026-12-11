@@ -71,9 +71,17 @@ function write(root, files) {
  * @param {object|null} [scenario.pr] The pull request file, or null for none.
  * @param {string} [scenario.status] The status of the manifest on both branches.
  * @param {object} [scenario.env] Extra environment.
+ * @param {Record<string, string>} [scenario.seed] Files the base commit also holds.
+ * @param {string[][]} [scenario.moves] `git mv` pairs the head commit makes.
+ * @param {Record<string, string>} [scenario.later] Files the base branch commits after the head forked.
+ * @param {boolean} [scenario.mergeLater] Merge that later base commit into the head.
+ * @param {(fork: string) => object} [scenario.envAt] Extra environment computed from the fork commit.
  * @returns {{status: number, stdout: string, stderr: string}} The run.
  */
-function run({ files = {}, pr = { body: '', labels: [] }, status = 'draft', env = {} } = {}) {
+function run({
+  files = {}, pr = { body: '', labels: [] }, status = 'draft', env = {}, seed = {}, moves = [], later = null,
+  mergeLater = false, envAt = () => ({}),
+} = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'codemod-rule-gate-'));
 
   try {
@@ -85,13 +93,32 @@ function run({ files = {}, pr = { body: '', labels: [] }, status = 'draft', env 
       'codemod/versions/19.0.0/manifest.json': JSON.stringify({ version: '19.0.0', status: 'released', rules: [] }),
       [GUIDE]: GUIDE_TEXT,
       'src/a.ts': 'export const a = 1;\n',
+      ...seed,
     });
     git(root, 'add', '-A');
     git(root, 'commit', '-q', '-m', 'base');
+
+    const fork = git(root, 'rev-parse', 'HEAD');
+
     git(root, 'checkout', '-q', '-b', 'head');
+    for (const [from, to] of moves) {
+      mkdirSync(path.dirname(path.join(root, to)), { recursive: true });
+      git(root, 'mv', from, to);
+    }
     write(root, { 'src/a.ts': 'export const a = 2;\n', ...files });
     git(root, 'add', '-A');
     git(root, 'commit', '-q', '-m', 'head');
+
+    if (later) {
+      git(root, 'checkout', '-q', 'base');
+      write(root, later);
+      git(root, 'add', '-A');
+      git(root, 'commit', '-q', '-m', 'base moves on');
+      git(root, 'checkout', '-q', 'head');
+      if (mergeLater) {
+        git(root, 'merge', '-q', '--no-edit', 'base');
+      }
+    }
 
     const extra = {};
 
@@ -102,7 +129,7 @@ function run({ files = {}, pr = { body: '', labels: [] }, status = 'draft', env 
 
     const result = spawnSync('node', [CLI], {
       cwd: root,
-      env: { ...GIT_ENV, GATE_BASE: 'base', GATE_MODE: 'block', GITHUB_ACTIONS: 'true', ...extra, ...env },
+      env: { ...GIT_ENV, GATE_BASE: 'base', GATE_MODE: 'block', GITHUB_ACTIONS: 'true', ...extra, ...env, ...envAt(fork) },
       encoding: 'utf8',
     });
 
@@ -184,9 +211,51 @@ test('an unknown base is a tooling gap: skipped with a warning, never a block', 
   assert.match(result.stderr, /::warning title=Codemod rule gate skipped::/);
 });
 
-test('an unreadable pull request file is judged with no labels and no description, and warns', () => {
-  const result = run({ files: BREAKING, pr: null, env: { GATE_PR_FILE: '/nonexistent/pr.json' } });
+test('an unreadable pull request file fails the run in Actions, even with no trigger', () => {
+  const result = run({ pr: null, env: { GATE_PR_FILE: '/nonexistent/pr.json' } });
 
   assert.equal(result.status, 1, result.stdout);
-  assert.match(result.stderr, /::warning::codemod-rule-gate: could not read/);
+  assert.match(result.stderr, /::error::codemod-rule-gate: could not read/);
+});
+
+test('outside Actions an unreadable pull request file is judged with no labels and no description', () => {
+  const result = run({ pr: null, env: { GATE_PR_FILE: '/nonexistent/pr.json', GITHUB_ACTIONS: '' } });
+
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stderr, /could not read .*judging with no labels/);
+});
+
+const LATER_HEADING = { [GUIDE]: `${GUIDE_TEXT}\n### 2. A change of another pull request\n\nText.\n` };
+
+test('a heading the base gained after the fork is not this pull request\'s, merged in or not', () => {
+  assert.equal(run({ later: LATER_HEADING }).status, 0);
+
+  const merged = run({ later: LATER_HEADING, mergeLater: true });
+
+  assert.equal(merged.status, 0, merged.stdout);
+  assert.match(merged.stdout, /✅ Pass: no `Breaking change` label/);
+});
+
+test('a stale base after a merge from the live base reads that merge as the pull request\'s own change', () => {
+  // Why the job fetches the live base tip: diffed from the fork commit, the merged heading looks like ours.
+  const stale = run({ later: LATER_HEADING, mergeLater: true, envAt: fork => ({ GATE_BASE: fork }) });
+
+  assert.equal(stale.status, 1, stale.stdout);
+  assert.match(stale.stdout, /A change of another pull request/);
+});
+
+test('a rule moved out of the draft does not answer a breaking entry, and one moved in does', () => {
+  const RULE = 'codemod/versions/20.0.0/rules/old.json';
+  const seed = { [RULE]: '[]\n', 'codemod/parked/old.json': '[]\n' };
+
+  assert.equal(run({ seed, files: BREAKING, moves: [[RULE, 'codemod/parked/moved.json']] }).status, 1);
+  assert.equal(run({
+    seed, files: BREAKING, moves: [['codemod/parked/old.json', 'codemod/versions/20.0.0/rules/new.json']],
+  }).status, 0);
+});
+
+test('a draft manifest that does not parse at the head warns, and is not read as a draft', () => {
+  const result = run({ files: { ...BREAKING, 'codemod/versions/20.0.0/manifest.json': '{ not json' } });
+
+  assert.match(result.stderr, /::warning::codemod-rule-gate: could not parse codemod\/versions\/20\.0\.0\/manifest\.json/);
 });

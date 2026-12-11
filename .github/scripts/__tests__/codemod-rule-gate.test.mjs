@@ -149,10 +149,13 @@ test('a change to the draft manifest or its rules passes, and a fixture or anoth
   }
 });
 
-test('a rename out of the draft rules still counts as a change to them', () => {
-  const moved = { status: 'R', oldPath: 'codemod/versions/20.0.0/rules/old.json', path: 'codemod/old.json' };
+test('a rule deleted or moved out of the draft answers nothing, and one moved into it does', () => {
+  const judge = changes => evaluateCodemodRuleGate(pr({ labels: ['Breaking change'], changes })).pass;
+  const RULE = 'codemod/versions/20.0.0/rules/old.json';
 
-  assert.equal(evaluateCodemodRuleGate(pr({ labels: ['Breaking change'], changes: [moved] })).pass, true);
+  assert.equal(judge([{ status: 'D', oldPath: RULE, path: RULE }]), false);
+  assert.equal(judge([{ status: 'R', oldPath: RULE, path: 'codemod/old.json' }]), false);
+  assert.equal(judge([{ status: 'R', oldPath: 'codemod/old.json', path: RULE }]), true);
 });
 
 test('the marker passes when it is prose with a real reason', () => {
@@ -215,6 +218,11 @@ test('a guide of a released version fires nothing', () => {
     changes: [change(released)],
     guides: [{ source: released, base: GUIDE_TEXT, head: NEW_SECTION }],
   })).pass, true);
+});
+
+test('guideHeadings strips a closing sequence of hashes, never a hash that ends a word', () => {
+  assert.deepEqual(guideHeadings('## Use C#\n### Closed ###\n### C# and F#  \n'),
+    ['## Use C#', '### Closed', '### C# and F#']);
 });
 
 test('guideHeadings reads the h2 and h3 lines outside code fences, front matter included', () => {

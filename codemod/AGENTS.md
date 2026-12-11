@@ -927,27 +927,27 @@ Traps of this migration:
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, numbered changes under "Changes in
-specific features" and "TypeScript-only changes"), so the manifest has its `guide`, the rule files in `include` (the
-`detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with the reason the tool
-has no rule for it). The draft grows with every pull request that changes what users of 20.0 have to do: the `codemod
-rule` job of `checks.yml` asks each one for a rule or an entry here, or for `[no codemod rule: <reason>]` in its
-description (`.ai/BREAKING-CHANGES.md` → Codemod rule, and the `codemod-rule` skill for the recipe). So the tests of the
-shipped draft pin no count: `draft-manifest.test.mjs` holds the rules that shipped first, the shape of every entry, and
-the `--list` counts against the manifest, and a new rule or entry needs no edit there. The guide is still edited by other people. The snapshot
-`test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
-outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
-rendered page once the guide is published, and cover each new section with a rule or an entry
-(`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot, and its `changes` count for
-`20.0.0` is a floor: the number of numbered changes the snapshot had when the map was written). A new section of the
-guide is one heading object in the snapshot (`level`, the Markdown text with its number, and the `id` that `slugOf()` of
-`test/helpers/guide-anchors.mjs` gives the heading), and the rule or entry that covers it. Add the rule files to the `include` list of `manifest.json`
-like any version, with a `guide` anchor on each rule (or `inGuide: false` for a change the guide does not describe), and drop
-the `notAutomated` entry of a section when a rule covers it. The id prefix of every rule is `20.0.0/` (`validateRule()`
-requires the prefix to equal the version). If the version of the release changes, rename the directory, the `version`,
-and the id prefix of every rule (also in `REVIEW` of `review-class.test.mjs` and in `draft-manifest.test.mjs`); the `from`
-line stays `19.0`. To flip it, follow step 6 of "How to add a version". No changelog entry is needed for a rule of a
-draft: the entry is part of the flip.
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, numbered changes under "Changes in specific
+features" and "TypeScript-only changes"), so the manifest has its `guide`, the rule files in `include` (the `detect`
+rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with the reason the tool has no
+rule for it). The draft grows with every pull request that changes what users of 20.0 have to do: the `codemod rule` job
+of `checks.yml` asks each one for a rule or an entry here, or for `[no codemod rule: <reason>]` in its description
+(`.ai/BREAKING-CHANGES.md` → Codemod rule, and the `codemod-rule` skill for the recipe). So the tests of the shipped
+draft pin no count: `draft-manifest.test.mjs` holds the rules that shipped first, the shape of every entry, and the
+`--list` counts against the manifest, and a new rule or entry needs no edit there. The guide is still edited by other
+people. The snapshot `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with
+`slugOf()` (every `h2` to `h6` outside a code fence; the page is not published, so there is no rendered page to read the
+ids from): refresh it from the rendered page once the guide is published, and cover each new section with a rule or an
+entry (`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot, and its `changes`
+count for `20.0.0` is a floor: the number of numbered changes the snapshot had when the map was written). A new section
+of the guide is one heading object in the snapshot (`level`, the Markdown text with its number, and the `id` that
+`slugOf()` of `test/helpers/guide-anchors.mjs` gives the heading), and the rule or entry that covers it. Add the rule
+files to the `include` list of `manifest.json` like any version, with a `guide` anchor on each rule (or `inGuide: false`
+for a change the guide does not describe), and drop the `notAutomated` entry of a section when a rule covers it. The id
+prefix of every rule is `20.0.0/` (`validateRule()` requires the prefix to equal the version). If the version of the
+release changes, rename the directory, the `version`, and the id prefix of every rule (also in `REVIEW` of
+`review-class.test.mjs` and in `draft-manifest.test.mjs`); the `from` line stays `19.0`. To flip it, follow step 6 of
+"How to add a version". No changelog entry is needed for a rule of a draft: the entry is part of the flip.
 
 The rules:
 

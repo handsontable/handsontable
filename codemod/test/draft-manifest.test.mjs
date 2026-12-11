@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { main, renderList } from '../src/cli.mjs';
 import { UsageError } from '../src/errors.mjs';
-import { buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
+import { RULE_KINDS, buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
+import { modeOf } from '../src/lib/safety.mjs';
 import { resolvePlan } from '../src/runner.mjs';
 import {
   anchorListOf, changeAnchorsOf, checkAnchors, missingAnchors, uncoveredChanges,
@@ -313,8 +314,9 @@ describe('a draft manifest with no guide yet', () => {
     }
     assert.ok(ids.every(id => id.startsWith('20.0.0/')), 'every rule id of the draft starts with its version');
     assert.equal(new Set(ids).size, ids.length, 'two rules share an id');
-    assert.ok(manifest.notAutomated.length > 0);
-    assert.ok(manifest.notAutomated.every(item => item.guide && item.heading && item.kind && item.reason),
+    assert.ok(manifest.rules.every(item => Object.hasOwn(RULE_KINDS, item.kind)), 'a draft rule has an unknown kind');
+    // Every entry may go once rules cover its sections, and the schema then drops the key with it.
+    assert.ok((manifest.notAutomated ?? []).every(item => item.guide && item.heading && item.kind && item.reason),
       'every entry names its guide section and heading, its kind, and the reason the tool has no rule');
   });
 
@@ -377,14 +379,13 @@ describe('a draft manifest with no guide yet', () => {
     // Counted from the manifest and the listed rows, not written down: the draft grows (see the test above).
     const manifest = withDraft.selected[0];
     const rows = listed.out.split('\n').filter(line => /^20\.0\.0\//.test(line));
-    const rewrite = rows.filter(line => / rewrite$/.test(line)).length;
+    const rewrite = manifest.rules.filter(item => modeOf(item) === 'rewrite').length;
+    const entries = manifest.notAutomated?.length ?? 0;
+    const noRule = entries > 0 ? `Changes with no rule, to read in the guide: ${entries} in 20.0.0.\n\n` : '';
+    const counts = `${manifest.rules.length} rules: ${rewrite} rewrite, ${manifest.rules.length - rewrite} report.`;
 
     assert.equal(rows.length, manifest.rules.length);
-    const noRule = `Changes with no rule, to read in the guide: ${manifest.notAutomated.length} in 20.0.0.`;
-
-    const counts = `${rows.length} rules: ${rewrite} rewrite, ${rows.length - rewrite} report.`;
-
-    assert.ok(listed.out.endsWith(`${noRule}\n\n${counts}\n`), listed.out);
+    assert.ok(listed.out.endsWith(`${noRule}${counts}\n`), listed.out);
     assert.doesNotMatch(listed.err, /has no rules yet/);
   });
 
