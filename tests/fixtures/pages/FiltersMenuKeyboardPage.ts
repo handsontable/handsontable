@@ -72,6 +72,22 @@ export class FiltersMenuKeyboardPage extends FiltersValueListPage {
   }
 
   /**
+   * Opens the column menu from the keyboard and waits for the menu alone, for a configuration whose panel may
+   * show no list of values, or no panel at all.
+   *
+   * @param {number} row Visual row index to select first.
+   * @param {number} col Visual column index whose menu opens.
+   */
+  async openMenuOnly(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => (window as unknown as {
+      hot: { selectCell: (row: number, column: number) => void }
+    }).hot.selectCell(r, c), [row, col]);
+    await this.page.keyboard.press('Alt+Shift+ArrowDown');
+
+    await expect(this.menu).toBeVisible();
+  }
+
+  /**
    * One of the two "Filter by condition" selects, in menu order.
    *
    * @param {number} index 0 for the first condition, 1 for the second.

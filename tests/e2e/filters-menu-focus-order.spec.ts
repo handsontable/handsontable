@@ -11,11 +11,11 @@ import { FiltersMenuKeyboardPage } from '../fixtures/pages/FiltersMenuKeyboardPa
  * it. Every hop here is a `toBeFocused()` assertion, so the golden-set consolidation can retire those
  * captures without losing the guard.
  *
- * The focus controller (`handsontable/src/plugins/filters/menu/focusController.ts`) walks a list of
- * elements: a stand-in for the menu itself, then every component's elements in menu order. The
- * controller skips elements that are not visible, so the "And" / "Or" radios and the second condition
- * join the order only after you choose the first condition, and ArrowDown from the search input, not
- * Tab, enters the value list.
+ * The filter panel is a section of the column menu, and the menu moves the focus on Tab: from the items
+ * through the panel's controls in document order, and back to the item it left. A control that is not
+ * shown is no stop, so the "And" / "Or" radios (one stop) and the second condition join the order only
+ * after you choose the first condition, and ArrowDown from the search input, not Tab, enters the value
+ * list.
  */
 test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () => {
   let grid: FiltersMenuKeyboardPage;

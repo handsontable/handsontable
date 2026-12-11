@@ -2687,6 +2687,10 @@ export class Filters extends BasePlugin {
   #onAfterUpdateSettings = (settings: Record<string, unknown>) => {
     if (hasOwnProperty(settings, 'columns')) {
       this.#warnAboutPerColumnSettingsObjects();
+
+    } else if (hasOwnProperty(settings, 'dropdownMenu')) {
+      // An update of the menu alone does not run this plugin's ready step, which scans the list otherwise.
+      this.#warnAboutRemovedMenuKeys();
     }
 
     // A settings change never renumbers the physical rows, so an unchanged value - which the
