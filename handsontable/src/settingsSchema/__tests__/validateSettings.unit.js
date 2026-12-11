@@ -151,6 +151,8 @@ describe('validateSettings', () => {
       ['dropdownMenu', { items: ['undo'], callback() {}, uiContainer: document.createElement('div') }],
       ['dropdownMenu', { items: ['filter_by_value', '---------', { key: 'custom', name: 'Custom' }] }],
       ['dropdownMenu', { items: { filter_by_value: {}, filter_action_bar: {} }, uiContainer: null }],
+      ['dropdownMenu', { items: ['undo', { key: 'note', title: 'Note', render() {} }] }],
+      ['dropdownMenu', { items: () => ['undo'] }],
       ['pagination', {
         pageSize: 'auto',
         pageSizeList: ['auto', 5, 10],
@@ -198,6 +200,7 @@ describe('validateSettings', () => {
 
     it.each([
       ['filters', true], ['dropdownMenu', true], ['dropdownMenu', ['undo']], ['pagination', true],
+      ['dropdownMenu', () => ['undo']], ['dropdownMenu', ['undo', { key: 'note', title: 'Note', render() {} }]],
       ['autoLink', false], ['asyncValues', true], ['dataProvider', null], ['dragToScroll', true],
       ['fillHandle', 'vertical'], ['fillHandle', true], ['manualColumnFreeze', true], ['rowSelection', true],
       ['sheetsBar', true],

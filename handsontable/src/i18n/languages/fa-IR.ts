@@ -17,6 +17,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'هیچ گزینه ای در دسترس نیست',
   [C.CONTEXTMENU_LABEL]: 'منوی زمینه',
   [C.DROPDOWNMENU_LABEL]: 'منوی ستون',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'عملیات ستون',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'درج ردیف در بالا',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'درج ردیف در پایین',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'درج ستون در چپ',

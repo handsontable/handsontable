@@ -383,6 +383,10 @@ export class Filters extends BasePlugin {
    */
   #menuFocusNavigator: ReturnType<typeof createMenuFocusController> | undefined;
   /**
+   * The index, in the focus navigator's list, of the stand-in for the column menu's sections.
+   */
+  #sectionsItemIndex = -1;
+  /**
    * Traces the new menu instances to apply the focus navigation to the latest one.
    *
    * @type {WeakSet<Menu>}
@@ -1180,10 +1184,24 @@ export class Filters extends BasePlugin {
         ...Array.from(this.components)
           .map(([, component]) => component?.getElements() ?? [])
           .flat(),
+        // A stand-in for the sections of the column menu (entries of the `dropdownMenu` list with a `render` function), after the filter controls,
+        // so Tab reaches them. Skipped while the menu shows none.
+        {
+          isFocusable: () => this.#menuFocusNavigator?.getMenu().hasFocusableSections() ?? false,
+          focus: () => {
+            const navigator = this.#menuFocusNavigator;
+
+            navigator?.getMenu().enterSections(navigator.isMovingBackward());
+          },
+        },
       ];
+      const sectionsItemIndex = focusableItems.length - 1;
 
       this.#menuFocusNavigator = createMenuFocusController(
         this.dropdownMenuPlugin.menu!, focusableItems);
+
+      this.#sectionsItemIndex = sectionsItemIndex;
+      this.#bindSectionsExit(this.dropdownMenuPlugin.menu!);
 
       const forwardToFocusNavigation = (event: KeyboardEvent) => {
         this.#menuFocusNavigator?.listen();
@@ -1255,6 +1273,7 @@ export class Filters extends BasePlugin {
       // guard - so a surviving instance keeps pointing the Tab focus at detached elements and blocks
       // a fresh one. Same stale-reference family as the collection/observer above (DEV-2889).
       this.#menuFocusNavigator = undefined;
+      this.dropdownMenuPlugin?.menu?.setSectionsExitHandler(null);
       this.#appliedPinnedRows = undefined;
       this.#isPinnedRowCheckPending = false;
       this.hot.rowIndexMapper.unregisterMap(this.pluginName ?? '');
@@ -2768,6 +2787,29 @@ export class Filters extends BasePlugin {
   };
 
   /**
+   * Makes Shift+Tab on the first control of the column menu's sections go back to the last filter control, not to
+   * the menu items. Set on every menu the plugin binds: the one built with the plugin, and the one a later
+   * `dropdownMenu` update builds.
+   *
+   * @param {Menu} menu The column menu.
+   */
+  #bindSectionsExit(menu: Menu) {
+    menu.setSectionsExitHandler((backward) => {
+      const navigator = this.#menuFocusNavigator;
+
+      if (!backward || !navigator) {
+        return false;
+      }
+
+      navigator.listenWithoutFocus();
+      navigator.setPageCursorAt(this.#sectionsItemIndex);
+      navigator.toPreviousItem();
+
+      return true;
+    });
+  }
+
+  /**
    * Hooks applies the new dropdown menu instance to the focus navigator.
    */
   #onBeforeDropdownMenuShow = () => {
@@ -2779,6 +2821,8 @@ export class Filters extends BasePlugin {
 
     if (!this.#dropdownMenuTraces.has(mainMenu)) {
       this.#menuFocusNavigator?.setMenu(mainMenu);
+      // A `dropdownMenu` update alone builds a new menu, which has no exit handler yet.
+      this.#bindSectionsExit(mainMenu);
     }
 
     this.#dropdownMenuTraces.add(mainMenu);

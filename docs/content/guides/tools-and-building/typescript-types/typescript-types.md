@@ -74,6 +74,8 @@ These types describe the settings object you pass to `new Handsontable()` or `up
 | `TextExtractorContext` | The consumer surfaces the grid passes to the [`textExtractor`](@/api/options.md#textextractor) option. Annotate the option's second parameter with it to get completion on those values. |
 | `MenuItemConfig` | A custom item in the object form of the [`contextMenu`](@/api/options.md#contextmenu) and [`dropdownMenu`](@/api/options.md#dropdownmenu) options. |
 | `PredefinedMenuItemKey` | A built-in menu item key, such as `'row_above'` or `'hidden_columns_hide'`, for the array form of the same options. |
+| `DropdownMenuSection` | A section of the [`dropdownMenu`](@/api/options.md#dropdownmenu) list: a group of your own controls below the menu items. Import it from `handsontable/plugins/dropdownMenu`. |
+| `DropdownMenuList` | The `dropdownMenu` list: an array of entries, or a function that returns one. `DropdownMenuEntry` is one entry, and `DropdownMenuContext` is what the function receives. Import them from `handsontable/plugins/dropdownMenu`. |
 
 `MenuItemConfig` and `PredefinedMenuItemKey` are also exported from `handsontable/plugins/contextMenu`, and that import keeps working.
 

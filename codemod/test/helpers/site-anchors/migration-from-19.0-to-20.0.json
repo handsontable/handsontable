@@ -94,8 +94,23 @@
     },
     {
       "level": 3,
+      "markdown": "18. The pagination and sheets bar buttons are shared buttons",
+      "id": "the-pagination-and-sheets-bar-buttons-are-shared-buttons"
+    },
+    {
+      "level": 3,
       "markdown": "19. The `autocomplete` and `dropdown` lists are a listbox",
       "id": "the-autocomplete-and-dropdown-lists-are-a-listbox"
+    },
+    {
+      "level": 3,
+      "markdown": "20. A menu item object with a predefined key keeps that item's action",
+      "id": "a-menu-item-object-with-a-predefined-key-keeps-that-items-action"
+    },
+    {
+      "level": 3,
+      "markdown": "21. A `dropdownMenu` entry with a `render` function is a section",
+      "id": "a-dropdownmenu-entry-with-a-render-function-is-a-section"
     },
     {
       "level": 2,
@@ -111,6 +126,11 @@
       "level": 3,
       "markdown": "2. A `cells` or `source` function gets `this` typed as `CellProperties`",
       "id": "a-cells-or-source-function-gets-this-typed-as-cellproperties"
+    },
+    {
+      "level": 3,
+      "markdown": "3. The `dropdownMenu` option type includes the list forms",
+      "id": "the-dropdownmenu-option-type-includes-the-list-forms"
     }
   ]
 }
