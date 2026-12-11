@@ -1,7 +1,6 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle, type Bundle } from '../bundle';
 import { MENU_SELECTOR } from './MenuViewportClampPage';
-import { COMBOBOX_LIST } from './ComboboxPage';
 
 /**
  * The popups whose placement is recorded, one per placement path of today's code.
@@ -174,7 +173,7 @@ type AnchorRef = { cell: [number, number]; point?: boolean } | { selector: strin
 
 /**
  * How a spec finds the popup's own element: a selector (the first visible match), or the active
- * editor's list (`COMBOBOX_LIST` under its holder). `writtenOn: 'parent'` names a popup whose placement writes on its parent
+ * editor's list (`EDITOR_CHOICES_LIST` under its holder). `writtenOn: 'parent'` names a popup whose placement writes on its parent
  * element (the multi-select list's wrapper) rather than on the popup.
  */
 type PopupRef = { selector: string; writtenOn?: 'parent' } | { activeEditorList: string };
@@ -197,6 +196,10 @@ interface PopupSetup {
   popup: PopupRef;
 }
 
+/**
+ * The list of choices of the autocomplete and dropdown editors: the popup in the editor's holder.
+ */
+const EDITOR_CHOICES_LIST = '.ht-editor__list';
 const SHEETS_CHEVRON = '.ht-sheets-bar__tab--active .ht-sheets-bar__tab-chevron';
 const SHEETS_ALL = '.ht-sheets-bar__all';
 const ANCHOR_ROW = 6;
@@ -254,13 +257,13 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     surface: 'cells',
     placeAnchor: { cell: [ANCHOR_ROW, 2] },
     measureAnchor: { cell: [ANCHOR_ROW, 2] },
-    popup: { activeEditorList: COMBOBOX_LIST },
+    popup: { activeEditorList: EDITOR_CHOICES_LIST },
   },
   'dropdown-list': {
     surface: 'cells',
     placeAnchor: { cell: [ANCHOR_ROW, 3] },
     measureAnchor: { cell: [ANCHOR_ROW, 3] },
-    popup: { activeEditorList: COMBOBOX_LIST },
+    popup: { activeEditorList: EDITOR_CHOICES_LIST },
   },
   'multiselect-list': {
     surface: 'cells',
@@ -272,13 +275,13 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     surface: 'autocomplete-end',
     placeAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
     measureAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
-    popup: { activeEditorList: COMBOBOX_LIST },
+    popup: { activeEditorList: EDITOR_CHOICES_LIST },
   },
   'dropdown-list-last-column': {
     surface: 'dropdown-end',
     placeAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
     measureAnchor: { cell: [ANCHOR_ROW, LAST_COLUMN] },
-    popup: { activeEditorList: COMBOBOX_LIST },
+    popup: { activeEditorList: EDITOR_CHOICES_LIST },
   },
   'multiselect-list-last-column': {
     surface: 'multiselect-end',
@@ -290,13 +293,13 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
     surface: 'autocomplete-holder',
     placeAnchor: { cell: HOLDER_LAST_CELL },
     measureAnchor: { cell: HOLDER_LAST_CELL },
-    popup: { activeEditorList: COMBOBOX_LIST },
+    popup: { activeEditorList: EDITOR_CHOICES_LIST },
   },
   'dropdown-list-holder-end': {
     surface: 'dropdown-holder',
     placeAnchor: { cell: HOLDER_LAST_CELL },
     measureAnchor: { cell: HOLDER_LAST_CELL },
-    popup: { activeEditorList: COMBOBOX_LIST },
+    popup: { activeEditorList: EDITOR_CHOICES_LIST },
   },
   'multiselect-list-holder-end': {
     surface: 'multiselect-holder',

@@ -1,8 +1,42 @@
 @use "../../utils/mixins";
 
-// Dropdown Editor [Listbox]
+// The list of the `handsontable` editor (a nested grid), and the list of choices of the autocomplete
+// and dropdown editors (a listbox of the shared UI layer in a popup, `ht-editor__list`).
 
 @mixin output {
+  // The list of the `handsontable` editor, and of a custom editor that marks its list with the class.
+  .handsontableEditor {
+    position: absolute;
+  }
+
+  // The box of the autocomplete and dropdown editors' list. The options are the layer's
+  // (`ui/_list.scss`); the box is drawn as a menu's is.
+  .handsontable.ht-popup.ht-editor__list {
+    @include mixins.menu-box-shadow;
+
+    margin: 0;
+    border: var(--ht-menu-border-width, 1px) solid
+      var(--ht-menu-border-color, #e5e5e9);
+
+    .ht-listbox {
+      // The list is sized by its content (`max-height` counts rows), and the line above the first
+      // row, which a row of the grid carries too, is added to it.
+      box-sizing: content-box;
+      border-block-start: 1px solid transparent;
+    }
+
+    // A choice starts where it did in a cell of the nested grid: after the cell's padding and the 1px
+    // of its inline border. Padding, not a transparent border, which forced colors would paint.
+    .ht-listbox__option {
+      padding-inline: calc(var(--ht-cell-horizontal-padding) + 1px);
+    }
+
+    // A list trimmed to the room around its cell shows whole rows and nothing else.
+    &[data-ht-trimmed] .ht-listbox {
+      border-block-start-width: 0;
+    }
+  }
+
   .handsontable {
     &.listbox {
       @include mixins.menu-box-shadow;
@@ -118,24 +152,6 @@
       .htBorders {
         div {
           background: none !important;
-        }
-      }
-    }
-
-    &.autocompleteEditor {
-      tr {
-        &.ht__row_even {
-          th,
-          td {
-            background-color: var(--ht-background-color, #ffffff);
-          }
-        }
-
-        &.ht__row_odd {
-          th,
-          td {
-            background-color: var(--ht-background-color, #ffffff);
-          }
         }
       }
     }

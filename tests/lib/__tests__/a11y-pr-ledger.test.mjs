@@ -93,13 +93,15 @@ test('pagesTouched fails toward counting: shared code, the checks\' own code and
 test('sharedSourceFolders reads from the source tree which plugin and editor folders others of their kind import', () => {
   const shared = sharedSourceFolders(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../handsontable/src'));
 
-  for (const editor of ['baseEditor', 'textEditor', 'handsontableEditor', 'autocompleteEditor', 'utils']) {
+  for (const editor of ['baseEditor', 'textEditor', 'autocompleteEditor', 'utils']) {
     assert.ok(shared.editors.has(editor), `${editor} is extended by another editor`);
   }
   for (const plugin of ['base', 'dropdownMenu', 'filters']) {
     assert.ok(shared.plugins.has(plugin), `${plugin} is imported by another plugin`);
   }
   assert.ok(!shared.editors.has('passwordEditor') && !shared.plugins.has('dialog'), 'a leaf folder is not shared');
+  // The autocomplete and dropdown editors extend `TextEditor` now, so no editor imports the nested-grid editor.
+  assert.ok(!shared.editors.has('handsontableEditor'), 'the nested-grid editor is a leaf folder');
 });
 
 /**

@@ -42,26 +42,46 @@ for (const cellType of CELL_TYPES) {
     });
 
     test('gives each option its place among the choices the list shows', async() => {
+      // A list that draws every choice carries neither size nor position: the options in the tree are the whole
+      // set. Only a windowed list (here 200 choices in a list that shows ten) writes them on what it draws.
+      await grid.goto({ longSource: true });
+      await grid.openEditorAt(0, 0);
+
+      const options = grid.listbox('A, row 1').getByRole('option');
+
+      await expect(options.first()).toHaveText('Al 001');
+      await expect(options.nth(0)).toHaveAttribute('aria-posinset', '1');
+      await expect(options.nth(1)).toHaveAttribute('aria-posinset', '2');
+      await expect(options.nth(2)).toHaveAttribute('aria-posinset', '3');
+
+      for (let index = 0; index < 3; index += 1) {
+        await expect(options.nth(index)).toHaveAttribute('aria-setsize', '200');
+      }
+
+      if (cellType === 'autocomplete') {
+        // Typing narrows the list to the 100 choices of `Al 1`, which start at `Al 100`: the place of an option
+        // counts the list it is in, not the place `Al 100` has in `source` (100), so a count taken from the
+        // source reads 100 where the list reads 1.
+        await grid.page.keyboard.type(' 1');
+        await expect(options.first()).toHaveText('Al 100');
+        await expect(options.first()).toHaveAttribute('aria-setsize', '100');
+        await expect(options.first()).toHaveAttribute('aria-posinset', '1');
+        await expect(options.nth(1)).toHaveText('Al 101');
+        await expect(options.nth(1)).toHaveAttribute('aria-posinset', '2');
+      }
+    });
+
+    test('leaves out the size and the place of each option when the list draws every choice', async() => {
       await grid.goto();
       await grid.openEditorAt(0, 0);
 
       const options = grid.listbox('A, row 1').getByRole('option');
 
       await expect(options).toHaveText(['Alpha', 'Alfa', 'Alto']);
-      await expect(options.nth(0)).toHaveAttribute('aria-posinset', '1');
-      await expect(options.nth(1)).toHaveAttribute('aria-posinset', '2');
-      await expect(options.nth(2)).toHaveAttribute('aria-posinset', '3');
 
       for (let index = 0; index < 3; index += 1) {
-        await expect(options.nth(index)).toHaveAttribute('aria-setsize', '3');
-      }
-
-      if (cellType === 'autocomplete') {
-        // Typing narrows the list to Alfa: the option counts the list, not the place Alfa has in `source`.
-        await grid.page.keyboard.type('f');
-        await expect(options).toHaveText(['Alfa']);
-        await expect(options.first()).toHaveAttribute('aria-posinset', '1');
-        await expect(options.first()).toHaveAttribute('aria-setsize', '1');
+        await expect(options.nth(index)).not.toHaveAttribute('aria-setsize');
+        await expect(options.nth(index)).not.toHaveAttribute('aria-posinset');
       }
     });
 
@@ -175,7 +195,7 @@ for (const cellType of CELL_TYPES) {
     test('hides the list while a grid scroll hides the edited cell', async() => {
       await grid.goto({ frozen: true });
       await grid.openEditorAt(0, 1);
-      expect(await grid.displayedListCount()).toBe(1);
+      await expect.poll(() => grid.displayedListCount()).toBe(1);
 
       await grid.scrollGridToInlineEnd();
       await expect.poll(() => grid.displayedListCount()).toBe(0);
@@ -223,10 +243,10 @@ for (const cellType of CELL_TYPES) {
       await grid.page.keyboard.press('ArrowDown');
       await expect.poll(() => grid.list.highlightedOption()).toBe('Alpha');
       expect(await grid.isEditorOpened()).toBe(true);
-      // `aria-selected` on the highlighted cell is the core selection's own: every grid writes it whatever its
-      // `ariaTags` (`Selection`'s `cellAttributes`), the root grid's cells too. The editor adds nothing.
+      // The highlighted option is marked for the eye (`data-ht-active`) and carries no ARIA attribute: the nested
+      // grid's cells had `aria-selected` from the core selection, which a list of options does not have.
       expect(await grid.list.ariaAttributeNames())
-        .toEqual({ input: [], list: [], options: ['aria-selected'] });
+        .toEqual({ input: [], list: [], options: [] });
     });
 
     test('names no option once ArrowUp leaves the list above its first option', async() => {
@@ -247,7 +267,7 @@ for (const cellType of CELL_TYPES) {
       await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeDescendant: null });
     });
 
-    test('never names a missing option after the wheel scrolls the highlight away', async() => {
+    test('keeps naming the highlighted option after the wheel scrolls it out of view, and after it scrolls back', async() => {
       await grid.goto({ longSource: true });
       await grid.openEditorAt(0, 0);
 
@@ -262,19 +282,25 @@ for (const cellType of CELL_TYPES) {
       await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeText: 'Al 003' });
 
       await grid.wheelOverList(2000);
-      // The precondition: the highlighted option is no longer drawn.
-      await expect(listbox.getByRole('option', { name: 'Al 003', exact: true })).toHaveCount(0);
+      // The precondition: the list moved on, so the first rows are no longer drawn.
+      await expect(listbox.getByRole('option', { name: 'Al 001', exact: true })).toHaveCount(0);
 
-      // The field names the highlighted option or nothing: never an id no element carries.
-      await expect.poll(async() => {
-        const { activeDescendant, activeText } = await grid.fieldReferences();
+      // The list keeps the highlighted option in the document while it is out of view, so the id the field
+      // names is always an element: the field never points at a missing one, and the screen reader keeps the
+      // highlight where the user put it.
+      await expect(listbox.getByRole('option', { name: 'Al 003', exact: true })).toHaveCount(1);
+      await expect.poll(() => grid.referencedElements()).toMatchObject({
+        activeDescendant: { role: 'option', selected: 'true', text: 'Al 003', inList: true },
+      });
+      await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeText: 'Al 003' });
 
-        return activeDescendant === null || activeText === 'Al 003';
-      }).toBe(true);
-
-      // The list still highlights the option: it is named again once the wheel brings it back.
+      // The list still highlights the option once the wheel brings it back, and the field still names it.
       await grid.wheelOverList(-2000);
+      await expect(listbox.getByRole('option', { name: 'Al 001', exact: true })).toHaveCount(1);
       await expect.poll(() => grid.list.highlightedOption()).toBe('Al 003');
+      await expect.poll(() => grid.referencedElements()).toMatchObject({
+        activeDescendant: { role: 'option', selected: 'true', text: 'Al 003', inList: true },
+      });
       await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeText: 'Al 003' });
     });
 
@@ -313,13 +339,13 @@ for (const cellType of CELL_TYPES) {
       expect(await grid.fieldReferences())
         .toEqual({ expanded: 'false', controls: null, activeDescendant: null, activeText: null });
 
-      // The closed list keeps its highlight; a render of it, which narrowing the window causes, must not
+      // The closed list keeps its highlight, and a draw of the grid, which narrowing the window causes, must not
       // point the field at it again.
       expect(await grid.list.renderedHighlightedOption()).toBe('Alpha');
-      await grid.list.watchRedraws();
+      await grid.watchGridDraws();
       await grid.narrowViewport();
-      // The positive control: the closed list was drawn again.
-      await expect.poll(() => grid.list.redrawCount()).toBeGreaterThan(0);
+      // The positive control: the grid was drawn again.
+      await expect.poll(() => grid.gridDrawCount()).toBeGreaterThan(0);
       expect(await grid.list.renderedHighlightedOption()).toBe('Alpha');
       expect(await grid.fieldReferences())
         .toEqual({ expanded: 'false', controls: null, activeDescendant: null, activeText: null });

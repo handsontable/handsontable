@@ -181,7 +181,7 @@ export class DropdownScrollRoundTripPage {
   }
 
   /**
-   * Presses ArrowDown, which the layered editor maps onto its inner grid's selection.
+   * Presses ArrowDown, which the editor maps onto the list's current option.
    */
   async pressArrowDown(): Promise<void> {
     await this.page.keyboard.press('ArrowDown');

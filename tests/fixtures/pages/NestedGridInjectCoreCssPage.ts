@@ -6,8 +6,9 @@ export type NestedGridSurface = 'editor' | 'contextMenu' | 'dropdownMenu' | 'con
 export type InjectCoreCssMode = 'off' | 'default';
 
 /**
- * Page Object for the nested-grid-inject-core-css fixture: a grid whose dropdown, autocomplete and
- * handsontable columns, context menu, or dropdown menu with Filters each build a nested grid. One
+ * Page Object for the nested-grid-inject-core-css fixture: a grid whose handsontable column, context menu, or
+ * dropdown menu with Filters each build a nested grid (its dropdown and autocomplete columns open a listbox that
+ * builds none, and stay as the check that a list injects nothing). One
  * surface is enabled per page, because the core stylesheet is injected at most once per document.
  */
 export class NestedGridInjectCoreCssPage {
@@ -45,8 +46,8 @@ export class NestedGridInjectCoreCssPage {
   }
 
   /**
-   * Open the nested grid of a surface: the dropdown editor's list, the context menu with a submenu, or the
-   * dropdown menu with its Filters value list.
+   * Open the list or nested grid of a surface: the dropdown editor's list (a listbox, no nested grid), the
+   * context menu with a submenu, or the dropdown menu with its Filters value list.
    */
   async openNestedGrid(surface: NestedGridSurface): Promise<void> {
     if (surface === 'editor') {
