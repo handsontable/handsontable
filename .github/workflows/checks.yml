@@ -537,7 +537,7 @@ jobs:
     # `[no codemod rule: <reason>]` in its description. BLOCKS like the two
     # gates above. Skipped for `master`, `release/*` and `prod-docs/*` bases
     # (cherry-picks and docs syncs) and when no manifest is a draft. Not re-run
-    # on `edited` or `labeled`: re-run the failed job after changing the
+    # on `edited` or `labeled`: re-run the Checks run after changing the
     # description or the label (the first step reads both live). Rules:
     # .ai/BREAKING-CHANGES.md → Codemod rule; wiring: .ai/CI.md.
     if: github.event_name == 'pull_request'
