@@ -124,6 +124,49 @@ test('a guide edit fires only when its headings change, never for prose or a com
   assert.equal(judge(added).pass, false, 'a new guide brings new headings');
 });
 
+test('a heading removed or copied fires, and a swap of two sections does not', () => {
+  const two = `${GUIDE_TEXT}\n### 2. The fooBar option is removed\n\nText.\n`;
+  const swapped = `${GUIDE_TEXT.replace('### 1. The list editors edit in a single-line input', '### 2. The fooBar option is removed')
+  }\n### 1. The list editors edit in a single-line input\n\nText.\n`;
+  const copied = `${two}\n### 3. The fooBar option is removed\n`;
+  const judge = head => evaluateCodemodRuleGate(pr({ changes: [change(GUIDE)], guides: [{ source: GUIDE, base: two, head }] }));
+  const removed = judge(GUIDE_TEXT);
+
+  assert.equal(removed.pass, false);
+  assert.match(removed.triggers[0].detail, /- ### The fooBar option is removed/);
+  assert.equal(judge(swapped).pass, true, 'a move changes no anchor');
+  assert.equal(judge(copied).pass, false, 'a second copy is a new section');
+});
+
+test('a new section of the guide takes a rule or an entry, never the marker; a removed one may take the marker', () => {
+  const body = '[no codemod rule: an earlier pull request covered it]';
+  const judge = guide => evaluateCodemodRuleGate(pr({ body, changes: [change(GUIDE)], guides: [guide] }));
+  const added = judge({ source: GUIDE, base: GUIDE_TEXT, head: NEW_SECTION });
+  const removed = judge({ source: GUIDE, base: NEW_SECTION, head: GUIDE_TEXT });
+
+  assert.equal(added.pass, false);
+  assert.equal(added.markerRefused, true);
+  assert.match(renderVerdict(added), /but the guide gains a section/);
+  assert.equal(removed.pass, true);
+  assert.equal(removed.reason, 'marker');
+  assert.equal(evaluateCodemodRuleGate(pr({ body, labels: ['Breaking change'] })).pass, true,
+    'a label alone may take the marker');
+});
+
+test('with the drafts\' content read, only a new or changed rule or entry answers, whatever files changed', () => {
+  const judge = answered => evaluateCodemodRuleGate(pr({
+    labels: ['Breaking change'],
+    changes: [change('codemod/versions/20.0.0/manifest.json')],
+    drafts: [{ ...DRAFT, answered }],
+  }));
+  const answered = judge(['20.0.0/a-rule']);
+
+  assert.equal(judge([]).pass, false, 'a touched manifest with no new rule or entry answers nothing');
+  assert.equal(answered.pass, true);
+  assert.deepEqual(answered.answered, ['20.0.0/a-rule']);
+  assert.match(renderVerdict(answered), /`20\.0\.0\/a-rule`/);
+});
+
 test('a change to the draft manifest or its rules passes, and a fixture or another version does not', () => {
   const trigger = { labels: ['Breaking change'] };
   const judge = path => evaluateCodemodRuleGate(pr({ ...trigger, changes: [change(path)] }));

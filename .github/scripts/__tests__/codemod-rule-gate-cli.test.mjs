@@ -140,6 +140,24 @@ function run({
 }
 
 const BREAKING = { '.changelogs/14700.json': JSON.stringify({ type: 'removed', breaking: true }) };
+const MANIFEST = 'codemod/versions/20.0.0/manifest.json';
+const RULES = 'codemod/versions/20.0.0/rules/detect.json';
+const A_RULE = { id: '20.0.0/a-rule', kind: 'detect', match: { regex: 'a' } };
+const ANOTHER_RULE = { id: '20.0.0/another-rule', kind: 'detect', match: { regex: 'b' } };
+
+/**
+ * The text of a draft manifest that includes `rules/detect.json`.
+ *
+ * @param {object} [extra] Fields to add or replace.
+ * @param {string} [space] The JSON indentation.
+ * @returns {string} The manifest text.
+ */
+const manifest = (extra = {}, space = 0) => `${JSON.stringify({
+  version: '20.0.0', from: '19.0', status: 'draft', guide: { url: 'https://example.com', source: GUIDE },
+  include: ['rules/detect.json'], ...extra,
+}, null, space)}\n`;
+const rules = (...items) => `${JSON.stringify({ rules: items })}\n`;
+const WITH_RULE = { [MANIFEST]: manifest(), [RULES]: rules(A_RULE) };
 
 test('a pull request with no trigger passes', () => {
   const result = run();
@@ -166,16 +184,14 @@ test('the label in the pull request file fires, as a name or as a gh object', ()
 });
 
 test('a rule in the draft passes, and so does the marker in the description', () => {
-  const rule = run({
-    files: { ...BREAKING, 'codemod/versions/20.0.0/rules/detect.json': '{"rules":[]}\n' },
-  });
+  const rule = run({ seed: WITH_RULE, files: { ...BREAKING, [RULES]: rules(A_RULE, ANOTHER_RULE) } });
   const marker = run({
     files: BREAKING,
     pr: { body: '[no codemod rule: the change moves a menu by pixels]', labels: [] },
   });
 
   assert.equal(rule.status, 0, rule.stdout);
-  assert.match(rule.stdout, /changes the draft codemod/);
+  assert.match(rule.stdout, /changes the draft codemod \(`codemod\/versions\/20\.0\.0\/`\): `20\.0\.0\/another-rule`/);
   assert.equal(marker.status, 0, marker.stdout);
   assert.match(marker.stdout, /the change moves a menu by pixels/);
 });
@@ -244,18 +260,62 @@ test('a stale base after a merge from the live base reads that merge as the pull
   assert.match(stale.stdout, /A change of another pull request/);
 });
 
-test('a rule moved out of the draft does not answer a breaking entry, and one moved in does', () => {
-  const RULE = 'codemod/versions/20.0.0/rules/old.json';
-  const seed = { [RULE]: '[]\n', 'codemod/parked/old.json': '[]\n' };
+test('a rule file moved out of the draft does not answer a breaking entry, and one moved in and included does', () => {
+  const parked = 'codemod/parked/detect.json';
 
-  assert.equal(run({ seed, files: BREAKING, moves: [[RULE, 'codemod/parked/moved.json']] }).status, 1);
+  assert.equal(run({ seed: WITH_RULE, files: BREAKING, moves: [[RULES, parked]] }).status, 1);
   assert.equal(run({
-    seed, files: BREAKING, moves: [['codemod/parked/old.json', 'codemod/versions/20.0.0/rules/new.json']],
+    seed: { [MANIFEST]: manifest({ include: [] }), [parked]: rules(A_RULE) },
+    files: { ...BREAKING, [MANIFEST]: manifest() },
+    moves: [[parked, RULES]],
   }).status, 0);
 });
 
-test('a draft manifest that does not parse at the head warns, and is not read as a draft', () => {
-  const result = run({ files: { ...BREAKING, 'codemod/versions/20.0.0/manifest.json': '{ not json' } });
+test('a reformatted manifest, a reordered rule, or a removed rule does not answer a breaking entry', () => {
+  const seed = { [MANIFEST]: manifest(), [RULES]: rules(A_RULE, ANOTHER_RULE) };
+
+  assert.equal(run({ seed, files: { ...BREAKING, [MANIFEST]: manifest({}, 4) } }).status, 1);
+  assert.equal(run({ seed, files: { ...BREAKING, [RULES]: rules(ANOTHER_RULE, A_RULE) } }).status, 1);
+  assert.equal(run({ seed, files: { ...BREAKING, [RULES]: rules(A_RULE) } }).status, 1);
+  assert.equal(run({ seed, files: { ...BREAKING, [RULES]: rules(A_RULE, { ...ANOTHER_RULE, severity: 'review' }) } })
+    .status, 0, 'an edited rule answers');
+  assert.equal(run({ seed, files: { ...BREAKING, [MANIFEST]: manifest({
+    notAutomated: [{ guide: 'a-change', heading: 'A change', kind: 'behavior', reason: 'No pattern finds it.' }],
+  }) } }).status, 0, 'a new entry answers');
+});
+
+test('a rule the base gained after the fork is not this pull request\'s answer', () => {
+  // Why the diff is base...head: base..head would read the base's later rule as the pull request removing it,
+  // and a two-dot diff of the manifest as a change of the pull request's own.
+  const result = run({ seed: WITH_RULE, files: BREAKING, later: { [RULES]: rules(A_RULE, ANOTHER_RULE) } });
+
+  assert.equal(result.status, 1, result.stdout);
+});
+
+test('a rule the base dropped after the fork is not this pull request\'s answer either', () => {
+  // The answer is read from the merge-base: against the live tip, the dropped rule would read as one the
+  // pull request adds.
+  const seed = { [MANIFEST]: manifest(), [RULES]: rules(A_RULE, ANOTHER_RULE) };
+  const result = run({ seed, files: BREAKING, later: { [RULES]: rules(A_RULE) } });
+
+  assert.equal(result.status, 1, result.stdout);
+});
+
+test('a pull request that marks the draft released, deletes it, or breaks it is still judged against it', () => {
+  assert.equal(run({ seed: WITH_RULE, files: { ...BREAKING, [MANIFEST]: manifest({ status: 'released' }) } }).status, 1);
+  assert.equal(run({ seed: WITH_RULE, files: { ...BREAKING, [MANIFEST]: '{ not json' } }).status, 1);
+});
+
+test('a guide prose edit is judged against the merge-base, not a base that gained a heading later', () => {
+  const prose = { [GUIDE]: GUIDE_TEXT.replace('Text.', 'Other text.') };
+  const result = run({ files: prose, later: LATER_HEADING });
+
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /✅ Pass: no `Breaking change` label/);
+});
+
+test('a draft manifest that does not parse at the head warns', () => {
+  const result = run({ files: { ...BREAKING, [MANIFEST]: '{ not json' } });
 
   assert.match(result.stderr, /::warning::codemod-rule-gate: could not parse codemod\/versions\/20\.0\.0\/manifest\.json/);
 });

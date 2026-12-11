@@ -533,10 +533,11 @@ jobs:
     # A pull request that users of the next release have to react to (the
     # `Breaking change` label, a changelog entry with `"breaking": true` or
     # `"type": "deprecated"`, a new or changed heading in the draft migration
-    # guide) also changes the draft codemod's rules or manifest, or writes
-    # `[no codemod rule: <reason>]` in its description. BLOCKS like the two
-    # gates above. Skipped for `master`, `release/*` and `prod-docs/*` bases
-    # (cherry-picks and docs syncs) and when no manifest is a draft. Not re-run
+    # guide) also adds or changes a rule or entry of the draft codemod, or
+    # writes `[no codemod rule: <reason>]` in its description. BLOCKS like the
+    # two gates above. Skipped for `master`, `release/*` and `prod-docs/*`
+    # bases (cherry-picks and docs syncs) and when no manifest is a draft at
+    # the merge-base or the head. Not re-run
     # on `edited` or `labeled`: re-run the Checks run after changing the
     # description or the label (the first step reads both live). Rules:
     # .ai/BREAKING-CHANGES.md → Codemod rule; wiring: .ai/CI.md.
@@ -549,7 +550,7 @@ jobs:
         with:
           node-version-file: '.nvmrc'
       # The LIVE body and labels, not the frozen event payload, so a marker or a
-      # label added after the push counts on "Re-run failed jobs". A read-only
+      # label added after the push counts on a re-run of Checks. A read-only
       # call, so the fork and Dependabot token can make it. Not
       # `continue-on-error`: a blocking gate that could not read the label must
       # not pass for want of it, so a failed read fails the job (re-run it).

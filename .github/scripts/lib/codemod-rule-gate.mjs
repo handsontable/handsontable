@@ -111,6 +111,48 @@ function touchesDraftRules(change, drafts) {
 }
 
 /**
+ * Does the pull request answer in a draft? When the caller read the drafts' content (`answered`: the rules and
+ * `notAutomated` entries the head adds or changes against the merge-base), one of them must be new: a
+ * reformatted manifest, a removed rule, or an edit outside the rules and entries answers nothing. Without
+ * that list, an added or edited file of a draft's rules or manifest counts.
+ *
+ * @param {{status: string, path: string}[]} changes The diff.
+ * @param {{dir: string, answered?: string[]}[]} drafts The draft manifests.
+ * @returns {string[]|null} The names of the new or changed items (empty when only files count), or null.
+ */
+function answerOf(changes, drafts) {
+  if (drafts.some(draft => Array.isArray(draft.answered))) {
+    const answered = drafts.flatMap(draft => draft.answered ?? []);
+
+    return answered.length > 0 ? answered : null;
+  }
+
+  return changes.some(change => touchesDraftRules(change, drafts)) ? [] : null;
+}
+
+/**
+ * The items of one list that the other does not hold, counted: a second copy of an item is an item of its own.
+ *
+ * @param {string[]} list The list.
+ * @param {string[]} other The list to take away.
+ * @returns {string[]} What is left of `list`.
+ */
+function without(list, other) {
+  const left = [...other];
+
+  return list.filter((item) => {
+    const at = left.indexOf(item);
+
+    if (at === -1) {
+      return true;
+    }
+    left.splice(at, 1);
+
+    return false;
+  });
+}
+
+/**
  * The triggers that fire for a pull request.
  *
  * @param {object} pr The gate's inputs (see evaluateCodemodRuleGate).
@@ -139,12 +181,16 @@ function triggersOf({ labels, changes, changelogEntries, drafts, guides }) {
     const before = guideHeadings(base);
     const after = guideHeadings(head);
 
-    if (draftGuides.has(source) && before.join('\n') !== after.join('\n')) {
-      const added = after.filter(line => !before.includes(line));
-      const removed = before.filter(line => !after.includes(line));
+    // Compared as sorted lists: an anchor is the heading's text, so a move or a swap changes no anchor, and a
+    // second copy of a heading is a new section (its anchor gets a suffix).
+    if (draftGuides.has(source) && [...before].sort().join('\n') !== [...after].sort().join('\n')) {
+      const added = without(after, before);
+      const removed = without(before, after);
       const named = [...added.map(line => `+ ${line}`), ...removed.map(line => `- ${line}`)];
 
-      triggers.push({ type: 'heading', detail: `the headings of \`${source}\` changed (${named.join('; ') || 'order'})` });
+      triggers.push({
+        type: 'heading', added: added.length, detail: `the headings of \`${source}\` changed (${named.join('; ')})`,
+      });
     }
   }
 
@@ -161,7 +207,8 @@ function triggersOf({ labels, changes, changelogEntries, drafts, guides }) {
  * @param {{status: string, oldPath: string, path: string}[]} [pr.changes] The diff, as `--name-status`.
  * @param {{path: string, entry: object|null}[]} [pr.changelogEntries] Each changed `.changelogs/*.json`
  *   at the head, `entry: null` when it does not parse.
- * @param {{dir: string, version: string, guideSource?: string}[]} [pr.drafts] The draft manifests at the head.
+ * @param {{dir: string, version: string, guideSource?: string, answered?: string[]}[]} [pr.drafts] The draft
+ *   manifests at the merge-base or the head, with the rules and entries the head adds or changes when known.
  * @param {{source: string, base: string|null, head: string|null}[]} [pr.guides] Each draft guide the diff
  *   changed, at the base and the head (null when absent).
  * @returns {{pass: boolean, reason: string, triggers: {type: string, detail: string}[],
@@ -187,11 +234,19 @@ export function evaluateCodemodRuleGate({
   if (triggers.length === 0) {
     return verdict(true, 'no-trigger');
   }
-  if (changes.some(change => touchesDraftRules(change, drafts))) {
-    return verdict(true, 'rule-changed', triggers);
+  const answered = answerOf(changes, drafts);
+
+  if (answered) {
+    return { ...verdict(true, 'rule-changed', triggers), answered };
   }
 
   const reason = markerReason(body);
+
+  // A new section of the guide is a change users read about, so it takes a rule or an entry, never the marker:
+  // the marker would leave the section out of the snapshot and the codemod's map of the guide.
+  if (reason && triggers.some(trigger => trigger.type === 'heading' && trigger.added > 0)) {
+    return { ...verdict(false, 'missing-rule', triggers, reason), markerRefused: true };
+  }
 
   return reason ? verdict(true, 'marker', triggers, reason) : verdict(false, 'missing-rule', triggers);
 }
@@ -221,7 +276,9 @@ export function renderVerdict(result, { baseRef } = {}) {
       lines.push('✅ Pass: no `Breaking change` label, no breaking or deprecated changelog entry, and no new or changed heading in the draft migration guide.');
       break;
     case 'rule-changed':
-      lines.push(`✅ Pass: the pull request changes the draft codemod (${dirs}). It fired on:`, '', ...fired);
+      lines.push(`✅ Pass: the pull request changes the draft codemod (${dirs})`
+        + `${result.answered?.length ? `: ${result.answered.map(item => `\`${item}\``).join(', ')}` : ''}. It fired on:`,
+      '', ...fired);
       break;
     case 'marker':
       lines.push(`✅ Pass: the description says no codemod rule fits: \`[no codemod rule: ${result.markerReason}]\`. `
@@ -229,7 +286,11 @@ export function renderVerdict(result, { baseRef } = {}) {
       break;
     default:
       lines.push('❌ This pull request changes something users of the next release have to react to, and it adds no '
-        + 'codemod rule and says no reason. It fired on:', '', ...fired, '');
+        + 'codemod rule or entry and says no reason. It fired on:', '', ...fired, '');
+      if (result.markerRefused) {
+        lines.push(`The description has \`[no codemod rule: ${result.markerReason}]\`, but the guide gains a section, and `
+          + 'a section takes a rule or a `notAutomated` entry, never the marker (option 1 or 2).', '');
+      }
       lines.push(`Do one of these (rules and recipe: the \`codemod-rule\` skill, \`.ai/BREAKING-CHANGES.md\` → Codemod rule):`, '');
       lines.push(`1. **Add a rule** to \`rules/*.json\` of the draft (${result.drafts.map(d => `\`${d.dir}/rules/\``).join(', ')}): `
         + 'a rewrite rule when the old and the new form behave the same, otherwise a report (`detect`) rule. Add a '
@@ -240,9 +301,11 @@ export function renderVerdict(result, { baseRef } = {}) {
       lines.push(`3. **Say why the codemod needs nothing**, only when users have nothing to find in their code and the `
         + 'guide has no section for it, or a rule or entry of an earlier pull request already covers it (name it): '
         + `write \`${MARKER}\` in the pull request description, outside an HTML comment and outside code, with a reason `
-        + 'of at least three words. Then re-run the Checks run (Re-run all jobs): it reads the live description, so no '
-        + 'push is needed.');
-      lines.push('', 'A label or description changed after the run starts no new run: re-run the Checks run after it.');
+        + 'of at least three words. The brackets are part of the marker: "No codemod rule: ..." in prose does not count. '
+        + 'Then re-run the Checks run (Re-run all jobs): it reads the live description, so no push is needed.');
+      lines.push('', 'A reformatted manifest, a removed rule, or a fixture alone does not count: the head must add or change '
+        + 'a rule or an entry. A label or description changed after the run starts no new run: re-run the Checks run '
+        + 'after it.');
   }
 
   return lines.join('\n');

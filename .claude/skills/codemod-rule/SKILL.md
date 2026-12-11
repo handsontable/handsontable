@@ -25,10 +25,11 @@ anyway.
 Run it before you push:
 
 ```bash
-GATE_BASE=origin/develop node .github/scripts/codemod-rule-gate.mjs
+git fetch origin develop && GATE_BASE=origin/develop node .github/scripts/codemod-rule-gate.mjs
 ```
 
-It diffs commits, so commit first: an uncommitted rule file does not count. It reads the label and the marker of the
+It diffs commits, so commit first: an uncommitted rule file does not count. It passes on a rule or entry the PR adds or
+changes, not on a touched file: a reformat or a removed rule answers nothing. It reads the label and the marker of the
 branch's PR through `gh`, so before the PR exists it judges without them and says so.
 
 ## 2. Pick one answer
@@ -42,7 +43,8 @@ branch's PR through `gh`, so before the PR exists it judges without them and say
 | Users have nothing to find in their code and the guide has no section for it (a fix of a change that has not shipped yet), or a rule or entry of an earlier PR already covers it | **marker** `[no codemod rule: <reason>]` in the PR description; name the earlier PR when there is one | PR body |
 
 Prefer a rule to an entry and an entry to the marker. A change with a guide section never takes the marker: its section
-takes an entry. The gate only checks that the reason has three words or more and is not the `<reason>` placeholder; the
+takes an entry, and the gate refuses the marker when the PR adds or rewords a heading. The brackets are part of the
+marker: `No codemod rule: ...` in prose does not count. The gate only checks that the reason has three words or more and is not the `<reason>` placeholder; the
 reviewer judges whether it is true.
 
 ## 3. Do it

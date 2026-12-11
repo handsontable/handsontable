@@ -59,13 +59,13 @@ When you deprecate a public API, do all of the following in the same PR:
 
 ### The gate
 
-The `codemod rule` job of `checks.yml` blocks a PR whose base is not `master`, `release/*`, or `prod-docs/*`, while a manifest is a draft, when any of these holds and the PR changes neither `codemod/versions/<draft>/manifest.json` nor `codemod/versions/<draft>/rules/**` and has no marker:
+The `codemod rule` job of `checks.yml` blocks a PR whose base is not `master`, `release/*`, or `prod-docs/*`, while a manifest is a draft (at the merge-base or the head, so a PR cannot switch the gate off by flipping or deleting it), when any of these holds and the PR neither adds or changes a rule or a `notAutomated` entry of the draft nor has the marker:
 
 - the `Breaking change` label;
 - a `.changelogs/*.json` the PR adds or edits with `"breaking": true` or `"type": "deprecated"`;
 - a `##` or `###` heading added, removed, or reworded in the draft manifest's migration guide.
 
-A rename that keeps the old name working is still in the **When** list above, but the gate sees one only through its changelog entry (`deprecated` or `breaking`), so otherwise it stays a convention: add its rule without being asked. A fixture-only change does not pass the gate, and neither does deleting a rule or moving one out of the draft; any other edit of the draft manifest or a rule file does, so the gate proves that the PR touched the codemod, and the reviewer checks that the touch answers the change. The reviewer judges a marker's reason, and whether the rule or entry matches the guide step. Run the gate locally with `GATE_BASE=origin/develop node .github/scripts/codemod-rule-gate.mjs`. The recipe for each answer is the `codemod-rule` skill; the CI wiring is in [`.ai/CI.md`](CI.md).
+A rename that keeps the old name working is still in the **When** list above, but the gate sees one only through its changelog entry (`deprecated` or `breaking`), so otherwise it stays a convention: add its rule without being asked. The gate compares the draft's rules and entries at the merge-base and the head, as parsed JSON: a fixture, a reformatted or reordered file, or a removed rule answers nothing, and an added or edited rule or entry does. A marker does not answer a heading the PR adds or rewords: that section takes a rule or an entry, or the snapshot would never see it. The gate proves that a rule or entry is new; the reviewer judges whether it answers the change, and a marker's reason. After the release flip no draft exists until the next one is added, and the gate lets everything through; the flip adds the next draft (`codemod/AGENTS.md` → How to add a version, step 6). Run the gate locally with `git fetch origin develop && GATE_BASE=origin/develop node .github/scripts/codemod-rule-gate.mjs`. The recipe for each answer is the `codemod-rule` skill; the CI wiring is in [`.ai/CI.md`](CI.md).
 
 ## What is NOT considered breaking
 

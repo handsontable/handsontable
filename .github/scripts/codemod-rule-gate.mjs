@@ -120,6 +120,63 @@ function readDrafts(commit) {
 }
 
 /**
+ * JSON with its object keys sorted, so a reformatted or reordered file reads the same.
+ *
+ * @param {*} value A parsed JSON value.
+ * @returns {string} The canonical text.
+ */
+function canonical(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonical).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
+  }
+
+  return JSON.stringify(value);
+}
+
+/**
+ * The rules and `notAutomated` entries of a draft at a commit, by canonical text: the inline `rules` of its
+ * manifest, the rules of every file its `include` names, and its entries.
+ *
+ * @param {string} commit The commit.
+ * @param {string} dir The draft's directory.
+ * @returns {Map<string, string>} Canonical text to a name (a rule id, or an entry's anchor or title).
+ */
+function draftItems(commit, dir) {
+  const items = new Map();
+  const read = (file) => {
+    try {
+      return JSON.parse(git(['show', `${commit}:${dir}/${file}`]));
+    } catch {
+      return null;
+    }
+  };
+  const manifest = read('manifest.json');
+
+  if (!manifest) {
+    return items;
+  }
+
+  const rules = [...(Array.isArray(manifest.rules) ? manifest.rules : [])];
+
+  for (const file of Array.isArray(manifest.include) ? manifest.include : []) {
+    const included = read(file);
+
+    rules.push(...(Array.isArray(included) ? included : included?.rules ?? []));
+  }
+  for (const rule of rules) {
+    items.set(canonical(rule), String(rule?.id ?? 'a rule'));
+  }
+  for (const entry of Array.isArray(manifest.notAutomated) ? manifest.notAutomated : []) {
+    items.set(canonical(entry), `notAutomated: ${entry?.guide ?? entry?.title ?? 'an entry'}`);
+  }
+
+  return items;
+}
+
+/**
  * The live pull request: from GATE_PR_FILE, else (outside Actions) from `gh pr view`.
  *
  * @returns {{body: string, labels: string[]}} The description and the label names.
@@ -179,7 +236,16 @@ if (!mergeBase) {
 }
 
 const changes = parseNameStatus(git(['diff', '-z', '--name-status', '-M', `${base}...${head}`]));
-const drafts = readDrafts(headCommit);
+// A draft at the merge-base still counts when the head deletes it, breaks its JSON, or marks it released: the
+// pull request must not switch the gate off for itself.
+const drafts = [...new Map([...readDrafts(mergeBase), ...readDrafts(headCommit)]
+  .map(draft => [draft.dir, draft])).values()]
+  .map((draft) => {
+    const before = draftItems(mergeBase, draft.dir);
+    const answered = [...draftItems(headCommit, draft.dir)].filter(([text]) => !before.has(text)).map(([, name]) => name);
+
+    return { ...draft, answered };
+  });
 const changelogEntries = changes
   .filter(change => change.status !== 'D' && /^\.changelogs\/[^/]+\.json$/.test(change.path))
   .map((change) => {

@@ -616,6 +616,9 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
      `to: '18.1'` and `--to 18.1` cases in `test/`). A draft mechanic that those tests covered stays covered by a
      temporary manifest (`draft-manifest.test.mjs`), also the empty draft, which no shipped manifest is any more.
    - A changelog entry.
+   - The next version's draft manifest (`"status": "draft"`, with its `from`), in the same pull request or right after
+     it. The `codemod rule` gate of `checks.yml` judges a pull request against a draft only: with none, it lets every
+     breaking pull request through (`.ai/BREAKING-CHANGES.md` → Codemod rule).
    `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, heading, kind, reason }`,
    or `{ title, kind, reason }` for a change the guide has no section for (a row of the deprecation table). `heading` is
    the guide heading as plain text (no number, code span, bold, or tag), the name the Markdown report prints;

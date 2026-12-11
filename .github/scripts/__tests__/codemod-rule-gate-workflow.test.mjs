@@ -57,6 +57,35 @@ test('the gate diffs from the live tip of the base branch, never the payload bas
   assert.match(gate, /GATE_BASE_REF: \$\{\{ github\.event\.pull_request\.base\.ref \}\}/);
   assert.match(gate, /GATE_PR_FILE: \$\{\{ runner\.temp \}\}\/pr\.json/);
   assert.doesNotMatch(job, /^\s*continue-on-error:/m);
+  // The verdict is piped to `tee`, which exits 0: without pipefail the job could never fail.
+  assert.match(gate, /^\s+set -o pipefail$/m);
+});
+
+test('the gate reads the file the reader writes, and nothing else carries the description or labels', () => {
+  const reader = step(/Read the live pull-request body and labels/);
+  const gate = step(/Evaluate the codemod rule gate/);
+  const written = reader.match(/PR_FILE: (.+)$/m)?.[1].trim();
+  const read = gate.match(/GATE_PR_FILE: (.+)$/m)?.[1].trim();
+
+  assert.ok(written, 'the reader names no PR_FILE');
+  assert.equal(read, written, 'the gate reads a different file than the reader writes');
+  assert.match(reader, /writeFileSync\(process\.env\.PR_FILE/);
+  assert.doesNotMatch(job, /pull_request\.(body|labels)/, 'the frozen payload carries a stale description and labels');
+});
+
+test('a failed refresh of the base branch is a warning, not a red job', () => {
+  const gate = step(/Evaluate the codemod rule gate/);
+
+  assert.match(gate, /git fetch [^\n]*\\\n\s+\|\| echo "::warning::could not refresh origin\/\$\{BASE_REF\}/);
+});
+
+test('the pipeline runs on opened, reopened, and synchronize only, as the re-run advice says', () => {
+  // The docs tell authors to re-run after a description or label change. Adding `edited` or `labeled` here
+  // would rerun the whole Checks workflow on every label: change the docs with it.
+  const orchestrator = read('.github/workflows/test.yml');
+  const types = orchestrator.match(/^ {2}pull_request:\n {4}types:\n((?: {6}- .+\n)+)/m)?.[1];
+
+  assert.deepEqual(types?.match(/- (\S+)/g).map(item => item.slice(2)), ['opened', 'reopened', 'synchronize']);
 });
 
 test('CI Gate needs the Checks module, so a red codemod-rule job blocks the merge', () => {

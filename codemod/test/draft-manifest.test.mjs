@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { main, renderList } from '../src/cli.mjs';
 import { UsageError } from '../src/errors.mjs';
-import { RULE_KINDS, buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
+import { RULE_KINDS, VERSIONS_DIR, buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
 import { modeOf } from '../src/lib/safety.mjs';
 import { resolvePlan } from '../src/runner.mjs';
 import {
@@ -294,7 +294,8 @@ describe('a draft manifest with no guide yet', () => {
     // The draft grows with every pull request that changes what users of 20.0 have to do (the codemod rule gate in
     // checks.yml asks each one for a rule or an entry), so this pins the rules that shipped first and the shape of the
     // rest, never a count: a count here would make every such pull request edit the same line. The map test below
-    // holds every change of the guide snapshot to a rule or an entry.
+    // holds every change of the guide snapshot to a rule or an entry. The rules that shipped first stay report
+    // rules; a new rule may rewrite, and the order of the list is free.
     const ids = manifest.rules.map(item => item.id);
 
     for (const id of [
@@ -313,7 +314,7 @@ describe('a draft manifest with no guide yet', () => {
       '20.0.0/multi-select-editor-holder-class',
       '20.0.0/list-editor-nested-grid-members',
     ]) {
-      assert.ok(ids.includes(id), `the draft lost ${id}`);
+      assert.equal(manifest.rules.find(item => item.id === id)?.kind, 'detect', `the draft lost the report rule ${id}`);
     }
     assert.ok(ids.every(id => id.startsWith('20.0.0/')), 'every rule id of the draft starts with its version');
     assert.equal(new Set(ids).size, ids.length, 'two rules share an id');
@@ -323,6 +324,29 @@ describe('a draft manifest with no guide yet', () => {
     assert.ok((manifest.notAutomated ?? []).every(item => ((item.guide && item.heading) || item.title)
       && item.kind && item.reason),
     'every entry names its guide section and heading, or its title, and its kind and the reason the tool has no rule');
+  });
+
+  it('has, for every rule of the 20.0.0 draft, a fixture it reports in and a negative fixture it stays silent in', async() => {
+    // The recipe of the `codemod-rule` skill asks for both, and a selector copied from a rule of another shape
+    // reports nothing: the positive fixture would then be a second negative one.
+    const manifest = (await loadManifests()).find(item => item.version === '20.0.0');
+    const fixturesDir = join(VERSIONS_DIR, '20.0.0', '__fixtures__');
+    const counts = new Map();
+
+    for (const name of await readdir(fixturesDir)) {
+      const options = JSON.parse(await readFile(join(fixturesDir, name, 'options.json'), 'utf8'));
+      const { entries } = JSON.parse(await readFile(join(fixturesDir, name, 'report.json'), 'utf8'));
+
+      for (const id of options.only ?? []) {
+        counts.set(id, [...(counts.get(id) ?? []), entries.length]);
+      }
+    }
+    for (const { id } of manifest.rules) {
+      const found = counts.get(id) ?? [];
+
+      assert.ok(found.some(count => count > 0), `${id} has no fixture that reports it`);
+      assert.ok(found.includes(0), `${id} has no negative fixture`);
+    }
   });
 
   it('stays out of a default run, and a draft with no rules is never the end of a run', async() => {
