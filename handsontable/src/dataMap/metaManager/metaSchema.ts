@@ -3018,9 +3018,7 @@ export default (): Record<string, unknown> => {
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
      *
      * The dialog is available on the main grid only. In a grid nested in a cell, that is a cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.1.0
@@ -3560,9 +3558,7 @@ export default (): Record<string, unknown> => {
      *
      * The empty data state is available on the main grid only. In a grid nested in a cell, that is a
      * cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.2.0
@@ -5528,9 +5524,7 @@ export default (): Record<string, unknown> => {
      *
      * The loading indicator is available on the main grid only. In a grid nested in a cell, that is a
      * cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.1.0
@@ -5581,9 +5575,7 @@ export default (): Record<string, unknown> => {
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
      *
      * Notifications are available on the main grid only. In a grid nested in a cell, that is a cell of
-     * the [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * the [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 17.1.0
@@ -6823,9 +6815,7 @@ export default (): Record<string, unknown> => {
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
      *
      * Pagination is available on the main grid only. In a grid nested in a cell, that is a cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.1.0

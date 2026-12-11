@@ -6,9 +6,11 @@ const CHOICES = ['yellow', 'red', 'orange', 'green', 'blue', 'gray', 'black',
   'white', 'purple', 'lime', 'olive', 'cyan'];
 
 /**
- * One row more than the choices, so every option is drawn on every theme.
+ * Fewer rows than choices, so the list scrolls and is windowed: only a windowed list draws the size of the whole
+ * list and the position of each option (`aria-setsize`, `aria-posinset`). A list that draws every choice leaves
+ * both out, because the options in the tree are the whole set.
  */
-const VISIBLE_ROWS = CHOICES.length + 1;
+const VISIBLE_ROWS = 5;
 
 /**
  * Values the list holds, so the editor opens with the equal entry highlighted.
@@ -70,7 +72,16 @@ test.describe('dropdown editor: ARIA attributes', () => {
     });
 
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
-    await expect.poll(() => list.optionAria()).toEqual(CHOICES.map((label, index) => ({
+    // The precondition: the list is windowed, so the drawn options are a prefix of the choices.
+    await expect.poll(async() => {
+      const drawn = (await list.optionAria()).length;
+
+      return drawn > 0 && drawn < CHOICES.length;
+    }).toBe(true);
+
+    const options = await list.optionAria();
+
+    expect(options).toEqual(CHOICES.slice(0, options.length).map((label, index) => ({
       label,
       id: expect.any(String),
       role: 'option',
@@ -78,7 +89,7 @@ test.describe('dropdown editor: ARIA attributes', () => {
       setSize: `${CHOICES.length}`,
       posInSet: `${index + 1}`,
     })));
-    expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(CHOICES.length);
+    expect(new Set(options.map(option => option.id)).size).toBe(options.length);
   });
 
   test('the list scrolled to the best choice marks that choice as selected', async() => {
@@ -104,7 +115,7 @@ test.describe('dropdown editor: ARIA attributes', () => {
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
   });
 
-  test('a function source leaves out the size and the position of each option', async() => {
+  test('a function source gives each option of a windowed list its size and position too', async() => {
     await grid.buildGridWith(async({ choices, data, visibleRows }) => {
       await (window as unknown as UiHostWindow).buildGrid({
         data,
@@ -126,15 +137,26 @@ test.describe('dropdown editor: ARIA attributes', () => {
       activeDescendant: { role: 'option', selected: 'true', label: 'red', inList: true },
     });
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
-    await expect.poll(() => list.optionAria()).toEqual(CHOICES.map(label => ({
+    // The precondition: the list is windowed, so the drawn options are a prefix of the choices.
+    await expect.poll(async() => {
+      const drawn = (await list.optionAria()).length;
+
+      return drawn > 0 && drawn < CHOICES.length;
+    }).toBe(true);
+
+    const options = await list.optionAria();
+
+    // The list is windowed whatever the source is, so the size counts the choices the list holds, which is the
+    // number the function answered with.
+    expect(options).toEqual(CHOICES.slice(0, options.length).map((label, index) => ({
       label,
       id: expect.any(String),
       role: 'option',
       selected: label === 'red',
-      setSize: null,
-      posInSet: null,
+      setSize: `${CHOICES.length}`,
+      posInSet: `${index + 1}`,
     })));
-    expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(CHOICES.length);
+    expect(new Set(options.map(option => option.id)).size).toBe(options.length);
   });
 
   test('an empty value leaves the field without an active option', async() => {

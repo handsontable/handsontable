@@ -721,9 +721,10 @@ The 19.0 scope is frozen, so a new change in the guide is a fix and not new scop
   because the helper returned its input unchanged. In a chained run from 17.x the 18.0 rule has already left the
   call, because 17.x sanitized, and a rewriting 19.0 rule would delete it.
 - **`notAutomated`:** the sections with no pattern (a behavior change, a compiler error, a default). A reason says what
-  is true of the tool. Drop an entry when a rule starts to cover its section: `19.0.0/browserslist-targets` covers the
-  minimum browsers (the tool still reads no bundler target), and `19.0.0/sizes-physical-index` covers the physical-index
-  sizes.
+  is true of the tool. Drop an entry when a rule starts to cover its whole section (`19.0.0/sizes-physical-index` covers
+  the physical-index sizes), and keep it with `partial: true` when the rule covers one case of it and the entry lists
+  the rest: `19.0.0/browserslist-targets` reads a Browserslist configuration, so its entry lists a project with none and
+  a bundler target, and `19.0.0/undo-false` reports `undo: false`, so its entry lists every grid with `UndoRedo` on.
 
 Traps of this migration:
 
@@ -926,9 +927,9 @@ Traps of this migration:
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, twenty numbered changes under "Changes in
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, twenty-one numbered changes under "Changes in
 specific features" and three under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
-`include` (thirteen `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
+`include` (sixteen `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
 the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
 `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
 outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
@@ -1023,12 +1024,65 @@ mark of the grid).
   `.htCommentsContainer > .htComments`, `.htComments > .ht-field`, `.htCommentCell`, `[aria-labelledby]`, and an unrelated `[aria-label]`
   stay silent. A read of `parentNode` has no pattern, so the rule covers selectors only.
 
+The guide section 19 ("The `autocomplete` and `dropdown` lists are a listbox") has three rules, all `manual`, all with the
+anchor `the-autocomplete-and-dropdown-lists-are-a-listbox`:
+
+- `20.0.0/autocomplete-list-selector` is a `selector` matcher over stylesheets, js strings, and templates
+  (`requires: "none"` with a `precheck` of `.autocompleteEditor` or `.listbox`, because a stylesheet of a project has
+  no mark of the grid; the precheck is the bare word `autocompleteEditor`, because the `classList` form has no dot before
+  it). It reports the class selector `.autocompleteEditor`, and `.handsontable.listbox` or
+  `.listbox.handsontable`, and, in a second `anyOf` matcher (`regex`, `code: true`, so a comment is not read),
+  `classList.contains('autocompleteEditor')` and a `getElementsByClassName()` whose string holds the class as a whole
+  word (`'ht-listbox my-autocompleteEditor'` stays silent, and so does `contains('autocompleteEditorExtra')`).
+  `.handsontable.listbox` still matches the list of the `handsontable` cell type, which keeps the `listbox` class
+  (`handsontableEditor.ts`) and its styles, so the message says that the selector matches nothing for the autocomplete and
+  dropdown lists and keeps matching for that one; the rule cannot tell which list a stylesheet means. Known gaps: other
+  readers of the class (`className.includes()`, `classList.add()` and `.toggle()`, a jQuery `hasClass()`), which also name
+  the class of an element the project makes. The `autocompleteEditor` of a property access (`Handsontable.editors.autocompleteEditor`), of a
+  module path (`handsontable/editors/autocompleteEditor`, `./autocompleteEditor`), and `AutocompleteEditor` stay silent,
+  because the class needs the `.` right before the name, and a string `'editors.autocompleteEditor'` is excluded by a
+  lookbehind. `.ht-listbox`, `.listbox` alone, `.handsontable .listbox`, and the new `.ht-editor__list` markup stay
+  silent. The guide also lists `td.current`, `.htCore`, and the `table`, `tr`, and `td` of the list: they have no pattern
+  of their own, because they also name the cells of any grid, and the old list almost always carries one of the two
+  classes above in the same selector.
+- `20.0.0/multi-select-editor-holder-class` is a `selector` matcher (`precheck`: `ht-multi-select-editor`). The multi-select
+  editor's container and dropdown element both lost the `handsontableEditor` class (now `.ht-multi-select-editor__holder`
+  and `.ht-multi-select-editor`). It reports `.handsontableEditor` followed in the same selector by any
+  `.ht-multi-select-editor*` class (compound or descendant, so `.handsontableEditor .ht-multi-select-editor-search-input`
+  too), and `.ht-multi-select-editor.handsontableEditor` (a compound only: a `.handsontableEditor` below the multi-select
+  class is a different element, so a descendant selector in that order stays silent). `.handsontableEditor` alone and a selector list that holds the two in different
+  items stay silent.
+- `20.0.0/list-editor-nested-grid-members` is a `regex` matcher (`code: true`) over js (`requires: "hot-file"`) for a read of
+  `.htEditor`, `.htContainer`, or `.htOptions`, `this['htEditor']`, or a destructuring of any of the three from a variable
+  (`const { htOptions } = this`, `const { htEditor } = editor`, `const { htEditor } = hot.getActiveEditor()`: the
+  right side is any name). The members stay on the `handsontable` editor (`HandsontableEditor`), and a regex reads one
+  file, so the rule runs only in a file that names `AutocompleteEditor` or `DropdownEditor`, or gets a list editor with
+  `getEditor('autocomplete')` or `getEditor('dropdown')` (`unlessFileMatches` of
+  `^(?![\s\S]*(?:\b(?:AutocompleteEditor|DropdownEditor)\b|\bgetEditor\s*\(\s*['"`](?:autocomplete|dropdown)['"`]))`,
+  which matches only at the start of a file that holds neither; the rule-level field is compiled with no flags, so `^`
+  is the start of the text and the lookahead runs once). A `HandsontableEditor` subclass in a file that does not name them
+  stays silent, and so does a file that gets `getEditor('handsontable')` or `getEditor('text')`. Known gaps: a custom editor
+  that extends a project's own subclass of `AutocompleteEditor` in another file, a test that reads
+  `getActiveEditor().htEditor` or `getCellEditor()` with no mention of either editor (a `type: 'autocomplete'` or
+  `'dropdown'` in a settings object is not a gate either, because a file with a `handsontable` cell next to it would
+  report that cell's reads), and a file that holds a subclass of
+  both a list editor and `HandsontableEditor`, or that gets both by name (it reports the reads of both, and the message
+  says to leave the second alone). Closing those needs a binding-aware matcher.
+
+Their fixtures are `detect-autocomplete-list-selector` (css), `-js`, `-class-api` (`classList.contains()` and
+`getElementsByClassName()`, a file of its own because `-js` holds five matches), `-template` (vue), `-negative`,
+`-negative-js` (which also holds the class API forms that must stay silent);
+`detect-multi-select-editor-holder-class` (css), `-js`, `-template`, `-negative`; and
+`detect-list-editor-nested-grid-members`, `-get-editor` (a file with `getEditor('dropdown')` and destructuring from a
+variable, naming neither class), `-negative` (a `HandsontableEditor` subclass, and `getEditor('handsontable')`),
+`-negative-names` (a list editor that names the members only in a comment and in longer names).
+
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the thirteen rules, the line "Changes with no rule, to read in the guide: 10 in
-20.0.0." and `13 rules: 0 rewrite, 13 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the sixteen rules, the line "Changes with no rule, to read in the guide: 10 in
+20.0.0." and `16 rules: 0 rewrite, 16 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error

@@ -9,10 +9,11 @@ export const FORMULA_EDITOR_ALIAS = 'formula';
 export const EDITING_CELL_CLASS = 'ht-formula-builder__editing-cell';
 export const INLINE_EDITOR_CLASS = 'ht-formula-builder__inline-editor';
 /**
- * The class the grid's text editor puts on its container. The plain-textarea fallback carries it while
- * mounted, so the textarea is styled like the text editor's (the rules are scoped to this class).
+ * The classes the grid's text editor puts on its container (`handsontableInputHolder` is the legacy alias
+ * of `ht-editor`). The plain-textarea fallback carries them while mounted, so the textarea is styled like
+ * the text editor's (the rules are scoped to these classes).
  */
-const TEXT_EDITOR_HOLDER_CLASS = 'handsontableInputHolder';
+const TEXT_EDITOR_HOLDER_CLASS = 'ht-editor handsontableInputHolder';
 
 /**
  * Marks every editor class `createFormulaCellEditor()` builds, so a copy built by another bundle on the
@@ -199,7 +200,7 @@ function resolvePlugin(editor: unknown): FormulaEditorPluginSurface | null {
 function mountFallbackTextarea(editor: FormulaHostEditor & EditorHost & { container: HTMLElement }): void {
   const textarea = editor.hot.rootDocument.createElement('textarea');
 
-  textarea.className = 'handsontableInput';
+  textarea.className = 'ht-editor__input handsontableInput';
   // A grid input, like the text editor's: the focus manager keeps the focus in it when the selection
   // changes while it is open.
   textarea.setAttribute('data-hot-input', '');

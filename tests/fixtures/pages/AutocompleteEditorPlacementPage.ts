@@ -170,4 +170,19 @@ export class AutocompleteEditorPlacementPage extends AutocompleteEditorListPage 
 
     return (await this.gridScope.getByTestId('grid').boundingBox())!.height;
   }
+
+  /**
+   * How much room the text of the open list's current option has: its content width against the width of
+   * its box, read in one evaluation. An option whose text is wider than its box scrolls sideways or is cut.
+   *
+   * @returns {Promise<{ scrollWidth: number, clientWidth: number } | null>} The widths, or `null` when no
+   * option is current.
+   */
+  async currentOptionRoom(): Promise<{ scrollWidth: number, clientWidth: number } | null> {
+    return this.page.evaluate(() => {
+      const option = document.querySelector('.ht-popup[data-ht-open] [data-ht-active]');
+
+      return option === null ? null : { scrollWidth: option.scrollWidth, clientWidth: option.clientWidth };
+    });
+  }
 }

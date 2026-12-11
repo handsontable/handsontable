@@ -99,12 +99,17 @@
     },
     {
       "level": 3,
-      "markdown": "19. A menu item object with a predefined key keeps that item's action",
+      "markdown": "19. The `autocomplete` and `dropdown` lists are a listbox",
+      "id": "the-autocomplete-and-dropdown-lists-are-a-listbox"
+    },
+    {
+      "level": 3,
+      "markdown": "20. A menu item object with a predefined key keeps that item's action",
       "id": "a-menu-item-object-with-a-predefined-key-keeps-that-items-action"
     },
     {
       "level": 3,
-      "markdown": "20. A `dropdownMenu` entry with a `render` function is a section",
+      "markdown": "21. A `dropdownMenu` entry with a `render` function is a section",
       "id": "a-dropdownmenu-entry-with-a-render-function-is-a-section"
     },
     {

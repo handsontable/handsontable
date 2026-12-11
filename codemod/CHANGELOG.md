@@ -95,7 +95,8 @@ How versions are chosen:
   release in the manifest. It reports the `browserslist` key of a `package.json` that declares Handsontable or a wrapper,
   and the `.browserslistrc` next to it, when a query targets a version below the minimum, and lists the queries it cannot
   judge (`defaults`, `last 2 versions`, `> 0.5%`, `extends`) as a spot to review. It never edits a configuration. The
-  change is no longer in the `notAutomated` list.
+  section stays in the `notAutomated` list as a partial entry, for a project with no Browserslist configuration or
+  with its targets set only in a bundler.
 - Three rules of the 19.0 draft: `19.0.0/height-auto`, `19.0.0/sizes-physical-index` (an array or a function as
   `colWidths`, `rowHeights`, or `minRowHeights`), and `19.0.0/get-copyable-source-data`. All three are `review`. The
   physical-index change is no longer in the `notAutomated` list.
@@ -243,6 +244,11 @@ How versions are chosen:
 
 ### Fixed
 
+- The 18.1 to 19.0 migration lists the sections "Undo and redo restore a recorded state" and "The minimum browser
+  versions are higher" under "Changes with no rule", as partial entries for the part their rules do not see.
+  `19.0.0/undo-false` reports only `undo: false`, and the section affects every grid with `UndoRedo` on.
+  `19.0.0/browserslist-targets` reports only a Browserslist configuration. Before, a project with none, or with its
+  targets set only in a bundler, got no entry for either section.
 - The option rules read the `settings`, `columns`, `cell`, or `cells` value that a Vue or Angular component keeps in
   its script and binds in its template (`:columns="columns"`, `[settings]="settings"`): a `const`, `ref()`, or function
   of `<script setup>`, a key of `data()` or `setup()`, or a member of the Angular class. Before, such columns were found

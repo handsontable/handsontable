@@ -32,7 +32,7 @@ visualTest(__filename, {
   await openEditor(cell);
 
   const cellEditor = tablePage.locator(helpers.findCellEditor());
-  const options = tablePage.locator('.autocompleteEditor .ht_master tbody td');
+  const options = tablePage.locator('.ht-editor__list[data-ht-open] .ht-listbox__option');
 
   await cellEditor.waitFor();
   await cellEditor.clear();
@@ -41,7 +41,7 @@ visualTest(__filename, {
   // The list re-renders after each key; the capture waits for the state the last one produces.
   await expect(cellEditor).toHaveValue('to');
   await expect(options.locator('strong')).toHaveText(['To', 'To']);
-  await expect(options.filter({ hasText: /^Toronto$/ })).toHaveClass(/\bcurrent\b/);
+  await expect(options.filter({ hasText: /^Toronto$/ })).toHaveAttribute('data-ht-active', '');
 
   await tablePage.screenshot({ path: helpers.screenshotPath() });
 });
