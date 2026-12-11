@@ -24,6 +24,10 @@
     if (window.htMessages === undefined) {
       throw new Error('Unknown ?messages= value: ' + JSON.stringify(htParams.get('messages')));
     }
+    window.htOutsideClickDeselects = ({ on: true, off: false })[htParams.get('outsideClickDeselects') ?? 'on'];
+    if (window.htOutsideClickDeselects === undefined) {
+      throw new Error('Unknown ?outsideClickDeselects= value: ' + JSON.stringify(htParams.get('outsideClickDeselects')));
+    }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
@@ -31,7 +35,8 @@
 <body>
   <!--
     A grid of 40 rows and 5 columns, 520 by 220 pixels, with comments on and `validationMessages` on
-    (`?messages=off` turns the error popup off). Validated on load:
+    (`?messages=off` turns the error popup off, `?outsideClickDeselects=off` keeps the selection on a press
+    outside the grid). Validated on load:
     - Qty (column 0): a number from 1 to 100; the validator passes 'Qty must be 1 to 100'. Row 0 holds 500.
     - Comments: (0, 0) 'Check the quantity with the warehouse.' on the invalid cell, (2, 1) 'A plain note.'
       and (3, 1) 'Another note.' on valid cells. No other cell has one.
@@ -77,6 +82,7 @@
         layoutDirection: window.htDirection,
         comments: true,
         validationMessages: window.htMessages,
+        outsideClickDeselects: window.htOutsideClickDeselects,
         columns: [{ validator: qty }, {}, {}, {}, {}],
         cell: [
           { row: 0, col: 0, comment: { value: 'Check the quantity with the warehouse.' } },

@@ -60,11 +60,17 @@ export class CommentPopupPage {
    *
    * @param options.direction `rtl` builds a right-to-left grid.
    * @param options.messages `off` turns the error popup off.
+   * @param options.outsideClickDeselects `off` keeps the selection on a press outside the grid.
    */
-  async goto(options: { direction?: 'ltr' | 'rtl', messages?: 'on' | 'off' } = {}): Promise<void> {
+  async goto(options: {
+    direction?: 'ltr' | 'rtl',
+    messages?: 'on' | 'off',
+    outsideClickDeselects?: 'on' | 'off',
+  } = {}): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/comment-popup.html?theme=${this.theme}&bundle=${this.bundle}` +
-      `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}`);
+      `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}` +
+      `&outsideClickDeselects=${options.outsideClickDeselects ?? 'on'}`);
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await this.page.waitForFunction(
@@ -168,7 +174,8 @@ export class CommentPopupPage {
   }
 
   /**
-   * Reads the boxes of the comment's text field, the error popup, a cell and the grid's root in one evaluation.
+   * Reads the boxes of the comment's text field, the comment's whole box, the error popup, a cell and the grid's
+   * root in one evaluation.
    */
   async boxes(row: number, col: number): Promise<PopupBoxes> {
     return this.page.evaluate(([r, c]) => {

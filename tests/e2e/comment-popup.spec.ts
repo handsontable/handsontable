@@ -75,6 +75,38 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
       await expect(grid.comment()).toBeVisible();
       await expect(grid.commentField()).toHaveValue('A plain note.');
     });
+
+    test('opens the comment again, read only, once the cell editor on its cell closes', async({ page }) => {
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      await page.keyboard.press('F2');
+
+      await expect(grid.comment()).toBeHidden();
+
+      await page.keyboard.press('Escape');
+
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.commentField()).toHaveValue('A plain note.');
+      await expect(grid.commentField()).not.toBeFocused();
+      await expect(grid.cell(...COMMENT_ONLY)).toBeFocused();
+    });
+
+    test('opens the comment and the error popup again together once the cell editor on their cell closes', async({ page }) => {
+      await grid.selectCell(...ERROR_AND_COMMENT);
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.errorPopup()).toBeVisible();
+
+      await page.keyboard.press('F2');
+
+      await expect(grid.comment()).toBeHidden();
+
+      await page.keyboard.press('Escape');
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.commentField()).toHaveValue('Check the quantity with the warehouse.');
+    });
   });
 
   test.describe('Escape', () => {
@@ -115,6 +147,85 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
       await expect(grid.errorPopup()).toBeHidden();
       expect((await grid.pageKeys()).at(-1)).toEqual({ key: 'Escape', defaultPrevented: false });
     });
+
+    test('keeps the comment of the selected cell hidden once the pointer rested on the cell and moves away', async({ page }) => {
+      await grid.cell(...COMMENT_ONLY).click();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+      await expect(grid.comment()).toBeVisible();
+
+      await page.keyboard.press('Escape');
+
+      await expect(grid.comment()).toBeHidden();
+
+      await grid.cell(5, 3).hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.comment()).toBeHidden();
+
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+
+      await expect(grid.comment()).toBeVisible();
+    });
+
+    test('keeps the error popup and the comment hidden together when the pointer comes back to their selected cell', async({ page }) => {
+      await grid.cell(...ERROR_AND_COMMENT).click();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.errorPopup()).toBeVisible();
+
+      await page.keyboard.press('Escape');
+
+      await expect(grid.comment()).toBeHidden();
+      await expect(grid.errorPopup()).toBeHidden();
+
+      await grid.cell(1, 3).hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+      await grid.cell(...ERROR_AND_COMMENT).hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+
+      await grid.cell(1, 3).hover();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+    });
+  });
+
+  test.describe('a press outside the grid', () => {
+    test('closes the comment the selection opened, with the selection', async({ page }) => {
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      await grid.outsideField().click();
+
+      await expect(grid.comment()).toBeHidden();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+      await expect(grid.comment()).toBeHidden();
+    });
+
+    test('keeps the comment the selection opened while outsideClickDeselects keeps the selection', async({ page }) => {
+      await grid.goto({ outsideClickDeselects: 'off' });
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      await grid.outsideField().click();
+
+      expect(await grid.comment().isVisible()).toBe(true);
+
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.commentField()).toHaveValue('A plain note.');
+
+      await grid.selectCell(5, 3);
+
+      await expect(grid.comment()).toBeHidden();
+    });
   });
 
   test.describe('placement', () => {
@@ -144,6 +255,19 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
       expect(commentBox.top).toBeGreaterThanOrEqual(0);
       expect(commentBox.bottom).toBeLessThanOrEqual(viewport.height);
       expect(await grid.savedCommentSize(...COMMENT_ONLY)).toEqual({ width: 200, height: 2000 });
+    });
+
+    test('a comment capped to the window draws its box 12px from each of its edges', async({ page }) => {
+      await grid.setCommentSize(...COMMENT_ONLY, 200, 2000);
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+
+      const { comment } = await grid.boxes(...COMMENT_ONLY);
+      const box = present(comment, 'comment');
+      const viewport = page.viewportSize()!;
+
+      expect(Math.abs(box.top - 12)).toBeLessThanOrEqual(PIXEL);
+      expect(Math.abs(box.bottom - (viewport.height - 12))).toBeLessThanOrEqual(PIXEL);
     });
   });
 
