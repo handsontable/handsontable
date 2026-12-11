@@ -39,6 +39,8 @@ test('the presence gate blocks in CI', () => {
   // revert to warn would turn "tests are required" back into a report that
   // nothing enforces once `--no-verify` skips the pre-push copy.
   assert.match(body, /^\s+GATE_MODE: block\s*$/m, 'the gate step must run with GATE_MODE: block');
+  // The verdict is piped to `tee`, which exits 0: without pipefail the step, and the gate, could never fail.
+  assert.match(body, /^\s+set -o pipefail$/m, 'the gate step pipes to tee, so it needs `set -o pipefail`');
   assert.doesNotMatch(lines[at], /\(warn\)/, 'the step name must not call a blocking gate "(warn)"');
 });
 

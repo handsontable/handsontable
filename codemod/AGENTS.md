@@ -616,6 +616,9 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
      `to: '18.1'` and `--to 18.1` cases in `test/`). A draft mechanic that those tests covered stays covered by a
      temporary manifest (`draft-manifest.test.mjs`), also the empty draft, which no shipped manifest is any more.
    - A changelog entry.
+   - The next version's draft manifest (`"status": "draft"`, with its `from`), in the same pull request or right after
+     it. The `codemod rule` gate of `checks.yml` judges a pull request against a draft only: with none, it lets every
+     breaking pull request through (`.ai/BREAKING-CHANGES.md` → Codemod rule).
    `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, heading, kind, reason }`,
    or `{ title, kind, reason }` for a change the guide has no section for (a row of the deprecation table). `heading` is
    the guide heading as plain text (no number, code span, bold, or tag), the name the Markdown report prints;
@@ -927,21 +930,27 @@ Traps of this migration:
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, nineteen numbered changes under "Changes in
-specific features" and two under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
-`include` (fourteen `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
-the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
-`test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
-outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
-rendered page once the guide is published, and cover each new section with a rule or an entry
-(`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot, and its `changes` count for
-`20.0.0` is the number of numbered changes of the snapshot). Add the rule files to the `include` list of `manifest.json`
-like any version, with a `guide` anchor on each rule (or `inGuide: false` for a change the guide does not describe), and drop
-the `notAutomated` entry of a section when a rule covers it. The id prefix of every rule is `20.0.0/` (`validateRule()`
-requires the prefix to equal the version). If the version of the release changes, rename the directory, the `version`,
-and the id prefix of every rule (also in `REVIEW` of `review-class.test.mjs` and in `draft-manifest.test.mjs`); the `from`
-line stays `19.0`. To flip it, follow step 6 of "How to add a version". No changelog entry is needed for a rule of a
-draft: the entry is part of the flip.
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, numbered changes under "Changes in specific
+features" and "TypeScript-only changes"), so the manifest has its `guide`, the rule files in `include` (the `detect`
+rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with the reason the tool has no
+rule for it). The draft grows with every pull request that changes what users of 20.0 have to do: the `codemod rule` job
+of `checks.yml` asks each one for a rule or an entry here, or for `[no codemod rule: <reason>]` in its description
+(`.ai/BREAKING-CHANGES.md` → Codemod rule, and the `codemod-rule` skill for the recipe). So the tests of the shipped
+draft pin no count: `draft-manifest.test.mjs` holds the rules that shipped first, the shape of every entry, and the
+`--list` counts against the manifest, and a new rule or entry needs no edit there. The guide is still edited by other
+people. The snapshot `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with
+`slugOf()` (every `h2` to `h6` outside a code fence; the page is not published, so there is no rendered page to read the
+ids from): refresh it from the rendered page once the guide is published, and cover each new section with a rule or an
+entry (`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot, and its `changes`
+count for `20.0.0` is a floor: the number of numbered changes the snapshot had when the map was written). A new section
+of the guide is one heading object in the snapshot (`level`, the Markdown text with its number, and the `id` that
+`slugOf()` of `test/helpers/guide-anchors.mjs` gives the heading), and the rule or entry that covers it. Add the rule
+files to the `include` list of `manifest.json` like any version, with a `guide` anchor on each rule (or `inGuide: false`
+for a change the guide does not describe), and drop the `notAutomated` entry of a section when a rule covers it. The id
+prefix of every rule is `20.0.0/` (`validateRule()` requires the prefix to equal the version). If the version of the
+release changes, rename the directory, the `version`, and the id prefix of every rule (also in `REVIEW` of
+`review-class.test.mjs` and in `draft-manifest.test.mjs`); the `from` line stays `19.0`. To flip it, follow step 6 of
+"How to add a version". No changelog entry is needed for a rule of a draft: the entry is part of the flip.
 
 The rules:
 
@@ -1081,8 +1090,8 @@ Match only the forms the guide says break, and add the new form to the fixtures 
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the fourteen rules, the line "Changes with no rule, to read in the guide: 8 in
-20.0.0." and `14 rules: 0 rewrite, 14 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the rules of the draft, the line "Changes with no rule, to read in the
+guide: N in 20.0.0." (N is the number of `notAutomated` entries), and the counts. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error
@@ -1097,6 +1106,12 @@ migration that has rules, `--to` selects it and says "has no rules yet") is pinn
 
 Add an object to `rules`, pick an existing `kind`, fill its required fields, and add a fixture. A rule of a kind
 with no registered transform is listed as "not implemented" by `--list` and skipped silently by a normal run.
+
+A pull request that is breaking, deprecates something, or adds a section to the draft guide needs a rule or a
+`notAutomated` entry in the draft, or `[no codemod rule: <reason>]` in its description: the `codemod rule` job of
+`checks.yml` blocks it otherwise (`.ai/BREAKING-CHANGES.md` → Codemod rule). The `codemod-rule` skill is the recipe: which
+of the four answers fits, the files each one touches, how to get the `output` and `report.json` of a fixture from a run of
+the tool, and the tests to run.
 
 ### Add an example to a report rule
 

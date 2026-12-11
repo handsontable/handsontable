@@ -58,6 +58,7 @@ The file is named after the GitHub PR number, so the PR must exist first (a gues
 - Describe user-visible behavior; leave internal names ("Refactored DataMap", "Updated metaSchema.js") out.
 - Never put an `@/api/...` link in a title; use an absolute `https://handsontable.com/docs/...` URL. The `@/api/...` syntax resolves only on the docs site, and `bin/changelog` renders the title verbatim into `CHANGELOG.md` and the GitHub release body, where it 404s. Reference links for new options, hooks, methods, and plugins are added later on the docs changelog page (see [`.changelogs/README.md`](../../../.changelogs/README.md)).
 - For `"breaking": true` (listed first in the generated changelog), state what breaks and what to do instead.
+- An entry with `"breaking": true` or `"type": "deprecated"` fires the `Checks / codemod rule` job: the PR also needs a rule or a `notAutomated` entry in the draft codemod (`codemod/versions/<draft>/`), or, only when users have nothing to find and the guide has no section for it, `[no codemod rule: <reason>]` in its description. A deprecation with no guide section takes an entry with `title`, never the marker. The entry lands after the PR exists, so the rule should already be in the first push. Recipe: the `codemod-rule` skill.
 
 ## CLI
 
