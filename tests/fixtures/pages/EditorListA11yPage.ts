@@ -59,7 +59,9 @@ interface FixtureWindow {
   htResolveQueries(): number;
   htPendingQueries: { resolved: boolean }[];
   htAnnouncements?: string[];
+  htGridDraws?: number;
   hot: {
+    addHook(name: string, callback: () => void): void;
     selectCell(row: number, col: number): boolean;
     getActiveEditor(): FixtureEditor | undefined;
     getCoords(element: Element): { row: number, col: number } | null;
@@ -77,11 +79,8 @@ interface FixtureWindow {
  * The open list is read through `list` (`ComboboxPage`), so a spec about the `autocomplete` or `dropdown`
  * list never touches the list's own markup. The methods that read or drive the nested grid through its
  * API (`listCellCount()`, `listRoles()`, `listSelection()`, `selectListRow()`, `scrollListToRow()`,
- * `renderList()`, `focusableListCellCount()`) are for `handsontable-editor-grid-popup.spec.ts`: the
- * `handsontable` editor keeps its nested grid. One block of that spec, `deferred active descendant`, uses
- * `selectListRow()`, `scrollListToRow()` and `listSelection()` on an `autocomplete` as a named exception
- * (the block's comment says why). The fixture `demo/autocomplete-async-source.html` keeps one more, its
- * `htArmRefocusThenClose()`.
+ * `renderList()`, `focusableListCellCount()`) are for `handsontable-editor-grid-popup.spec.ts`: the `handsontable` editor keeps
+ * its nested grid.
  *
  * Openness is read through `hot.getActiveEditor()`: a closed editor's input stays in the DOM.
  */
@@ -511,8 +510,9 @@ export class EditorListA11yPage {
   }
 
   /**
-   * Selects a list row through the list's API. With `scrollToCell: false` the list does not scroll to
-   * the row, as when strict mode highlights the choice the typed text completes to.
+   * Selects a row of the `handsontable` editor's nested list grid through the grid's API. With
+   * `scrollToCell: false` the list does not scroll to the row, so the row can be one the list has not
+   * drawn: the state the editor's wait for an undrawn cell is for, which no key or wheel reaches.
    */
   async selectListRow(row: number, scrollToCell = true): Promise<void> {
     await this.page.evaluate(([listRow, scroll]) => {
@@ -621,7 +621,7 @@ export class EditorListA11yPage {
 
     // Tab from the field, with a choice highlighted.
     await this.openEditorAt(0, 0);
-    expect(await this.displayedListCount()).toBe(1);
+    await expect.poll(() => this.displayedListCount()).toBe(1);
     await this.page.keyboard.press('ArrowDown');
     await this.page.keyboard.press('Tab');
     await expect.poll(() => this.focusTarget()).toEqual({ cell: [0, 1] });
@@ -645,7 +645,7 @@ export class EditorListA11yPage {
 
     // Escape.
     await this.openEditorAt(1, 1);
-    expect(await this.displayedListCount()).toBe(1);
+    await expect.poll(() => this.displayedListCount()).toBe(1);
     await this.cancelEditor();
     expect(await this.displayedListCount()).toBe(0);
 
@@ -691,8 +691,67 @@ export class EditorListA11yPage {
   }
 
   /**
-   * Narrows the browser window by 40 pixels, the way a user resizing it does. The grid re-renders its
-   * lists on the resize, a closed editor's list included.
+   * Starts counting the draws of the grid (`afterRender`), so a step that should redraw it can prove it did.
+   */
+  async watchGridDraws(): Promise<void> {
+    await this.page.evaluate(() => {
+      const fixtureWindow = window as unknown as FixtureWindow;
+
+      fixtureWindow.htGridDraws = 0;
+      fixtureWindow.hot.addHook('afterRender', () => {
+        fixtureWindow.htGridDraws! += 1;
+      });
+    });
+  }
+
+  /**
+   * The draws of the grid since {@link EditorListA11yPage#watchGridDraws}.
+   */
+  async gridDrawCount(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as FixtureWindow).htGridDraws ?? 0);
+  }
+
+  /**
+   * Starts counting the DOM mutations of the editor's list element (its children, attributes and text), so a
+   * step that should leave a closed list alone can prove it did, and a step that changes an open one can
+   * prove the observer sees the list's markup.
+   */
+  async watchListMutations(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as { htListMutations?: number, htListObserver?: MutationObserver };
+      const list = document.querySelector('.ht-popup.ht-editor__list ul.ht-listbox');
+
+      if (list === null) {
+        throw new Error('The editor has no list to watch');
+      }
+
+      win.htListObserver?.disconnect();
+      win.htListMutations = 0;
+      win.htListObserver = new MutationObserver((records) => {
+        win.htListMutations! += records.length;
+      });
+      win.htListObserver.observe(list, { childList: true, attributes: true, characterData: true, subtree: true });
+    });
+  }
+
+  /**
+   * The mutations of the list since {@link EditorListA11yPage#watchListMutations}. Reads the records still
+   * queued, so a mutation that has not been delivered yet is counted.
+   */
+  async listMutationCount(): Promise<number> {
+    return this.page.evaluate(() => {
+      const win = window as unknown as { htListMutations?: number, htListObserver?: MutationObserver };
+      const pending = win.htListObserver?.takeRecords().length ?? 0;
+
+      win.htListMutations = (win.htListMutations ?? 0) + pending;
+
+      return win.htListMutations;
+    });
+  }
+
+  /**
+   * Narrows the browser window by 40 pixels, the way a user resizing it does. The grid draws again on the
+   * resize.
    */
   async narrowViewport(): Promise<void> {
     const size = this.page.viewportSize();

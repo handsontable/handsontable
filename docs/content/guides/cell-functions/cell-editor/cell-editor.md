@@ -276,6 +276,8 @@ Override only the methods you need. The `PasswordEditor` below extends `TextEdit
 
 Not every built-in editor edits in a `<textarea>`. The `autocomplete`, `dropdown`, and `handsontable` editors edit in an `<input type="text">`: their `TEXTAREA` property keeps its name and holds an `HTMLInputElement`. A class that extends one of them gets that input.
 
+The `autocomplete` and `dropdown` editors extend `TextEditor`. Their list of choices is not a nested grid. It is a `div.ht-popup.ht-editor__list` in the editor's holder, which holds a `ul.ht-list.ht-listbox` of `li.ht-listbox__option` items. The `handsontable` editor still shows its list in a nested grid.
+
 ::: only-for javascript
 
 ::: example #example1 --js 1 --ts 2

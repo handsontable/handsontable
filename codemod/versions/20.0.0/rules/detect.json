@@ -30,7 +30,7 @@
       "guide": "the-multi-select-editors-search-field-has-an-id-per-grid",
       "example": {
         "before": "#ht-multi-select-editor-search-input {\n  color: #1a42e8;\n}\n\nconst searchField = document.getElementById('ht-multi-select-editor-search-input');",
-        "after": ".handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input,\n.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:hover,\n.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:focus {\n  color: #1a42e8;\n}\n\nconst searchField = hot.rootElement.querySelector('.ht-multi-select-editor-search-input');"
+        "after": ".handsontable .ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input,\n.handsontable .ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input:hover,\n.handsontable .ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input:focus {\n  color: #1a42e8;\n}\n\nconst searchField = hot.rootElement.querySelector('.ht-multi-select-editor-search-input');"
       },
       "match": {
         "anyOf": [
@@ -273,6 +273,79 @@
         "selector": "(?:^|,)\\s*(?:button)?\\.(?:ht-page-navigation-section__button|ht-page-(?:first|prev|next|last)|ht-sheets-bar__(?:button|add|all|page-prev|page-next))(?![\\w-])(?::(?!(?:before|after|first-line|first-letter)(?![\\w-]))[\\w-]+)*\\s*(?=,|$)(?=(?:[^\"'`\\[]|\\[[^\\]]*\\])*$)|(?<!\\.ht-button(?![\\w-])[^\\s,>+~]*)\\.(?:ht-page-navigation-section__button|ht-page-(?:first|prev|next|last)|ht-sheets-bar__(?:button|add|all|page-prev|page-next))(?![\\w-])(?![^\\s,>+~]*\\.ht-button(?![\\w-]))[^\\s,>+~()]*?:focus(?:-visible)?(?![\\w-])(?::(?!(?:before|after|first-line|first-letter)(?![\\w-]))[\\w-]+)*\\s*(?=,|$)(?=(?:[^\"'`\\[]|\\[[^\\]]*\\])*$)"
       },
       "message": "Check whether this rule sets the font, line height, box-sizing, transition, or focus outline of a pagination or sheets bar button. Handsontable 20.0 builds these buttons as the borderless icon button of the grid's UI (ht-button ht-button--ghost ht-button--icon-only), and the rules of .handsontable .ht-button now set those properties with more weight than one 19.0 class name alone, and with the same weight as one that adds a pseudo-class, so the stylesheet loaded last wins. The bars also take the outline off a focused button with outline: none !important, so a focus outline set here no longer shows, even when it is marked !important, unless its selector is more specific than the bar's own focus rule (.handsontable.ht-pagination .ht-page-navigation-section__button:focus, .handsontable.ht-sheets-bar .ht-sheets-bar__button:focus-visible). Give such a rule a selector more specific than those rules, for example .handsontable.ht-pagination .ht-button.ht-page-navigation-section__button:focus. A color, background, or border set here behaves as in 19.0. The migration guide has the details."
+    },
+    {
+      "id": "20.0.0/autocomplete-list-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "autocompleteEditor|\\.listbox",
+      "guide": "the-autocomplete-and-dropdown-lists-are-a-listbox",
+      "example": {
+        "before": ".handsontable.autocompleteEditor td.current { font-weight: bold; }",
+        "after": ".handsontable.ht-editor__list .ht-listbox__option[data-ht-active] { font-weight: bold; }"
+      },
+      "match": {
+        "anyOf": [
+          {
+            "selector": "(?<!\\beditors)\\.autocompleteEditor(?![\\w-])|\\.handsontable\\.listbox(?![\\w-])|\\.listbox\\.handsontable(?![\\w-])"
+          },
+          {
+            "regex": "\\bclassList\\s*\\.\\s*contains\\s*\\(\\s*(?:'autocompleteEditor'|\"autocompleteEditor\"|`autocompleteEditor`)|\\bgetElementsByClassName\\s*\\(\\s*(?:'[^']*|\"[^\"]*|`[^`]*)(?<![\\w-])autocompleteEditor(?![\\w-])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Update this selector for the new markup of the autocomplete and dropdown lists. Handsontable 20.0 draws the list as a ul.ht-listbox with one li.ht-listbox__option per choice, inside div.ht-popup.ht-editor__list, so the .autocompleteEditor class, the .listbox class of these lists, the table rows of the list, and td.current match nothing. The .handsontable.listbox selector still matches the list of the handsontable cell type, which keeps its nested grid, so leave it as it is if it is meant for that list. The highlighted choice is the option with the data-ht-active attribute, and an open list has the data-ht-open attribute. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/multi-select-editor-holder-class",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "ht-multi-select-editor",
+      "guide": "the-autocomplete-and-dropdown-lists-are-a-listbox",
+      "example": {
+        "before": ".handsontableEditor.ht-multi-select-editor { max-height: 240px; }",
+        "after": ".ht-multi-select-editor { max-height: 240px; }"
+      },
+      "match": {
+        "selector": "\\.handsontableEditor(?![\\w-])[^,{}'\"`;]*?\\.ht-multi-select-editor[\\w-]*|\\.ht-multi-select-editor(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.handsontableEditor(?![\\w-])"
+      },
+      "message": "Update this selector for the new markup of the multi-select editor. Handsontable 20.0 no longer gives its container the handsontableEditor class, so a selector that combines .handsontableEditor with .ht-multi-select-editor matches nothing. Select the editor by .ht-multi-select-editor, or its container by .ht-multi-select-editor__holder. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/list-editor-nested-grid-members",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "unlessFileMatches": "^(?![\\s\\S]*(?:\\b(?:AutocompleteEditor|DropdownEditor)\\b|\\bgetEditor\\s*\\(\\s*['\"`](?:autocomplete|dropdown)['\"`]))",
+      "guide": "the-autocomplete-and-dropdown-lists-are-a-listbox",
+      "example": {
+        "before": "const selected = this.htEditor.getSelectedLast();\n\nreturn selected ? this.htEditor.getDataAtCell(selected[0], 0) : null;",
+        "after": "const current = this.TEXTAREA_PARENT.querySelector('.ht-listbox__option[data-ht-active]');\n\nreturn current ? current.textContent : null;"
+      },
+      "match": {
+        "regex": "\\.\\s*(?:htEditor|htContainer|htOptions)(?![\\w$])|\\[\\s*['\"](?:htEditor|htContainer|htOptions)['\"]\\s*\\]|\\{[^{}]*\\b(?:htEditor|htContainer|htOptions)\\b[^{}]*\\}\\s*=\\s*[A-Za-z_$]",
+        "code": true
+      },
+      "message": "Replace this read of htEditor, htContainer, or htOptions if it is on an AutocompleteEditor or a DropdownEditor. In Handsontable 20.0, AutocompleteEditor and DropdownEditor extend TextEditor, and their lists are no nested Handsontable instance, so both editors lose these three members. Read the choices and the highlighted choice from the editor instead: the highlighted choice is the li.ht-listbox__option with the data-ht-active attribute. The handsontable editor (HandsontableEditor) keeps all three members, so leave a read from a subclass of it as it is. The migration guide has the new markup."
     }
   ]
 }

@@ -27,7 +27,7 @@ export function hasRenderedCells(hot: HotInstance): boolean {
  * `coversGridBody` only declares that the scope covers the body WHEN it is showing.
  *
  * Only the root instance has a `FocusScopeManager` - `Core#getFocusScopeManager()` throws on any
- * other - and a nested grid (the `handsontable`, `autocomplete` and `dropdown` cell types) is never
+ * other - and a nested grid (the `handsontable` cell type) is never
  * covered by one of its own.
  *
  * @param {Core} hot The Handsontable instance.
