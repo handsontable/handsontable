@@ -1005,6 +1005,7 @@ function snapshotSelectionVisibleRange(table: Table, wtOverlays: Overlays): void
     // Left open here: the bottom clone renders inside `refresh()`, after this snapshot, and its height is
     // read on the first ask after that (`Overlays#bottomCloneCoversLinedUpRow`).
     bottomCloneCoversLinedUpRow: null,
+    lastPartialRowVisibleHeight: table.deps.getWtViewport().rowsPartiallyVisibleCalculator?.endRowVisibleHeight ?? null,
   };
 }
 
