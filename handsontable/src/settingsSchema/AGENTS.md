@@ -125,9 +125,13 @@ settings object against it and against what the page registers. Guide:
   nothing checks it, so update both. Nested objects such as `filters.availableConditions` stay open. A class instance
   is not checked, so a `dataProvider` object with fields of its own passes.
 - **`pagination` and `dropdownMenu` take their key list from an interface the plugin exports.** `GridSettings`
-  declares them as `boolean | object` and `boolean | object | string[] | DropdownMenuList` (the list form: an array of strings, items and sections, or a function that returns one), so the generator reads `PaginationSettings`
+  declares them as `boolean | object` and `boolean | object | string[] | DropdownMenuList | DropdownMenuSettings` (the list form: an array of strings, items and sections, or a function that returns one), so the generator reads `PaginationSettings`
   and `DropdownMenuSettings` (`CLOSED_OPTIONS` names the file and the interface). Narrowing the public type instead
-  would be a breaking change for a typed object literal. The interface also types the values, so a type that is too
+  would be a breaking change for a typed object literal. `dropdownMenu` names its interface beside the bare `object`:
+  the interface gives a list function or a section written inline in `items` its parameter types, and `object`
+  keeps every earlier configuration compiling. The generator closes both branches and keeps one. The object form of
+  `items` maps keys to `any` on purpose: with `unknown`, an item method written inline lost its `this`
+  (`renderer() { this.key }` stopped compiling). The interface also types the values, so a type that is too
   narrow flags a valid configuration (`items` takes strings and objects mixed, and `uiContainer` takes `null`). A key
   a plugin starts to read goes in its interface in the same change, or a valid configuration is flagged.
 - **Two problem codes are warnings** (`unknownDataProperty`, `pluginDisabled`): each is a guess about intent, so it

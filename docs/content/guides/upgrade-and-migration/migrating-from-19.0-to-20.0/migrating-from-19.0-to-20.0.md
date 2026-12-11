@@ -837,7 +837,7 @@ button:focus-visible,
 
 ### 19. A menu item object with a predefined key keeps that item's action
 
-In the array form of [`contextMenu`](@/api/options.md#contextmenu) and [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry can be an object. When that object's `key` names a predefined item, or an item a plugin adds, the object now changes that item: the properties you leave out, such as the item's action, its `disabled` rule, and its submenu, stay as they are. The object form of `items` already worked this way.
+In the array form of [`contextMenu`](@/api/options.md#contextmenu) and [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry can be an object. When that object's `key` names a predefined item, or an item a plugin adds, the object now changes that item: every property you leave out stays as the item has it. That includes the item's action (`callback`), its `hidden` and `disabled` rules, its check mark (`checkable`, `checked`), and its submenu. The object form of `items` already worked this way.
 
 In 19.x, such an entry replaced the item. An object with only a `key` and a `name` drew a menu row that did nothing when you clicked it.
 
@@ -847,7 +847,18 @@ In 19.x, such an entry replaced the item. An object with only a `key` and a `nam
 dropdownMenu: [{ key: 'col_left', name: 'Add a column before' }, 'col_right'],
 ```
 
-**Do this:** if an entry reuses a predefined key for an item of your own, give that item a key of its own. Otherwise it now inherits the predefined item's properties you don't set: its `hidden` and `disabled` rules, and, for `alignment`, its submenu.
+The same applies when the menu has a `callback` of its own, in the object form of the option. In 19.x, a click on such an entry ran only the menu's `callback`. Now the predefined item's action runs first, and then the menu's `callback`.
+
+```js
+// 19.x: a click runs the menu's callback only
+// 20.0: a click inserts a row, and then runs the menu's callback
+contextMenu: {
+  callback(key) { /* ... */ },
+  items: [{ key: 'row_above', name: 'Insert' }],
+},
+```
+
+**Do this:** if an entry reuses a predefined key for an item of your own, give that item a key of its own. Otherwise it now inherits every property of the predefined item that you don't set: its action, its `hidden` and `disabled` rules, its check mark, and, for `alignment`, its submenu.
 
 ```js
 // Before: an unrelated item under the predefined `alignment` key
@@ -859,9 +870,9 @@ contextMenu: [{ key: 'align_to_grid', name: 'Align to grid', callback() { /* ...
 
 ### 20. A `dropdownMenu` entry with a `render` function is a section
 
-In the array form of [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry with a `render` function is now a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a group of controls drawn below the menu items. A section needs a `key` and a `title`. An entry with a `render` function and no `title` is left out of the menu, with a console warning.
+In the array form of [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry with a `render` function is now a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a group of controls drawn below the menu items. A section needs a `key` and a `title`. An entry with a `render` function and no `title`, or no `key`, is left out of the menu, with a console warning.
 
-In 19.x, the menu never read `render`, so an item that had this property was drawn as an item.
+In 19.x, the menu never read `render`, so an item that had this property was drawn as an item, also when it had no `key`.
 
 ```js
 // 19.x: a menu item named "Note"; `render` is not called
@@ -869,7 +880,7 @@ In 19.x, the menu never read `render`, so an item that had this property was dra
 dropdownMenu: [{ key: 'note', name: 'Note', render(element) { /* ... */ } }],
 ```
 
-**Do this:** if `render` is a property of your own on a menu item, rename it. To draw the content of an item, use `renderer`. To add a section, give the entry a `title`.
+**Do this:** if `render` is a property of your own on a menu item, rename it. To draw the content of an item, use `renderer`. To add a section, give the entry a `key` and a `title`.
 
 ## TypeScript-only changes
 
@@ -1043,6 +1054,6 @@ if (typeof settings.cells === 'function') {
 
 ### 3. The `dropdownMenu` option type includes the list forms
 
-The [`dropdownMenu`](@/api/options.md#dropdownmenu) option now also takes a function that returns the list, and an array that mixes item keys, item objects, and sections. Its type changed from `boolean | object | string[]` to `boolean | object | string[] | DropdownMenuList`. A configuration that compiled before still compiles.
+The [`dropdownMenu`](@/api/options.md#dropdownmenu) option now also takes a function that returns the list, and an array that mixes item keys, item objects, and sections. Its type changed from `boolean | object | string[]` to `boolean | object | string[] | DropdownMenuList | DropdownMenuSettings`. A configuration that compiled before still compiles. `DropdownMenuSettings` names the keys of the object form (`items`, `callback`, `uiContainer`), so a list function or a section written inline in `items` gets its parameter types.
 
-**Do this:** if your code reads the option back, for example from `getSettings().dropdownMenu`, and narrows it member by member, handle the two new forms. `DropdownMenuList`, `DropdownMenuEntry`, and `DropdownMenuSection` are exported from `handsontable/plugins/dropdownMenu`.
+**Do this:** if your code reads the option back, for example from `getSettings().dropdownMenu`, and narrows it member by member, handle the two new forms. `DropdownMenuList`, `DropdownMenuEntry`, `DropdownMenuSection`, and `DropdownMenuSettings` are exported from `handsontable/plugins/dropdownMenu`.

@@ -23,6 +23,65 @@ describe('menu sections', () => {
   });
 
   describe('getTabbableSectionElements()', () => {
+    it('should list the summary of a disclosure and an editable element', () => {
+      buildPanel(`
+        <details open>
+          <summary data-id="summary">More</summary>
+          <input data-id="inside">
+        </details>
+        <div contenteditable data-id="editable"></div>
+        <div contenteditable="true" data-id="editable-true"></div>
+        <div contenteditable="false" data-id="not-editable"></div>
+        <div contenteditable tabindex="-1" data-id="editable-off"></div>
+      `);
+
+      expect(getTabbableSectionElements(panel).map(el => el.dataset.id))
+        .toEqual(['summary', 'inside', 'editable', 'editable-true']);
+    });
+
+    it('should leave out the controls of a closed disclosure, and keep its summary', () => {
+      buildPanel(`
+        <details>
+          <summary data-id="summary"><button data-id="in-summary">Help</button></summary>
+          <input data-id="closed">
+          <details open><summary data-id="nested-summary">Nested</summary></details>
+        </details>
+        <input data-id="after">
+      `);
+
+      expect(getTabbableSectionElements(panel).map(el => el.dataset.id))
+        .toEqual(['summary', 'in-summary', 'after']);
+    });
+
+    it('should list only the first summary of a disclosure', () => {
+      buildPanel(`
+        <details open>
+          <summary data-id="first">First</summary>
+          <summary data-id="second">Second</summary>
+        </details>
+        <summary data-id="stray">Stray</summary>
+      `);
+
+      expect(getTabbableSectionElements(panel).map(el => el.dataset.id)).toEqual(['first']);
+    });
+
+    it('should keep a group of radio buttons of each form as a stop of its own', () => {
+      buildPanel(`
+        <form>
+          <input type="radio" name="a" data-id="form1-first">
+          <input type="radio" name="a" data-id="form1-second">
+        </form>
+        <form>
+          <input type="radio" name="a" data-id="form2-first">
+          <input type="radio" name="a" checked data-id="form2-checked">
+        </form>
+        <input type="radio" name="a" data-id="no-form">
+      `);
+
+      expect(getTabbableSectionElements(panel).map(el => el.dataset.id))
+        .toEqual(['form1-first', 'form2-checked', 'no-form']);
+    });
+
     it('should list the controls a Tab reaches, in document order', () => {
       buildPanel(`
         <input data-id="field">

@@ -46,6 +46,24 @@ test.describe('column menu sections on a touch device', { tag: THEMES_TAG }, () 
     expect(await grid.sectionLog()).toEqual(['save 1 tapped', 'cleanup 1']);
   });
 
+  test('Tab scrolls a control below the fold of a capped popup into view', async({ page }) => {
+    await grid.goto();
+    await page.setViewportSize(SHORT_VIEWPORT);
+    await grid.openWithTap(1);
+
+    await expect(grid.noteField, 'the section starts below the fold of the capped popup').not.toBeInViewport();
+
+    await page.keyboard.press('Tab');
+
+    await expect(grid.noteField).toBeFocused();
+    await expect(grid.noteField).toBeInViewport({ ratio: 1 });
+
+    await page.keyboard.press('Tab');
+
+    await expect(grid.saveButton).toBeFocused();
+    await expect(grid.saveButton).toBeInViewport({ ratio: 1 });
+  });
+
   test('leaves a popup that fits uncapped', async() => {
     await grid.goto();
     await grid.openWithTap(1);

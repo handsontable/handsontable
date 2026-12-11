@@ -372,6 +372,117 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.container.childElementCount).toBe(0);
   });
 
+  it('should run the hide hook and hand the keyboard back to the grid when a cleanup throws on close', () => {
+    const afterDropdownMenuHide = jest.fn();
+
+    createGrid({
+      afterDropdownMenuHide,
+      dropdownMenu: [
+        'col_left',
+        { key: 'broken', title: 'Broken', render: () => () => { throw new Error('cleanup failed'); } },
+      ],
+    });
+    openMenu();
+
+    expect(() => hot.getPlugin('dropdownMenu').close()).toThrowError('cleanup failed');
+    expect(afterDropdownMenuHide).toHaveBeenCalledTimes(1);
+    expect(hot.isListening()).toBe(true);
+  });
+
+  it('should move Tab through the controls of a menu drawn inside a shadow root', () => {
+    const host = document.createElement('div');
+    const shadowContainer = document.createElement('div');
+
+    document.body.appendChild(host);
+    host.attachShadow({ mode: 'open' }).appendChild(shadowContainer);
+
+    createGrid({
+      dropdownMenu: {
+        uiContainer: shadowContainer,
+        items: ['col_left', {
+          key: 'fields',
+          title: 'Fields',
+          render(element) {
+            ['first', 'second', 'third'].forEach((id) => {
+              const input = element.ownerDocument.createElement('input');
+
+              input.dataset.id = id;
+              element.appendChild(input);
+            });
+          },
+        }],
+      },
+    });
+
+    const menu = openMenu();
+    const pressTab = () => document.documentElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', keyCode: 9, bubbles: true, cancelable: true }));
+    const focusedId = () => host.shadowRoot.activeElement?.dataset.id;
+
+    expect(menu.enterSections(false)).toBe(true);
+    expect(focusedId()).toBe('first');
+
+    pressTab();
+
+    // The document reports the shadow host as its active element, so the focused control is read through it.
+    expect(document.activeElement).toBe(host);
+    expect(focusedId()).toBe('second');
+
+    pressTab();
+
+    expect(focusedId()).toBe('third');
+
+    hot.getPlugin('dropdownMenu').close();
+    host.remove();
+  });
+
+  it('should not call a `title` function while the grid is being built', () => {
+    const title = jest.fn(() => 'Columns');
+
+    createGrid({ dropdownMenu: ['col_left', { key: 'note', title, render() {} }] });
+
+    expect(title).not.toHaveBeenCalled();
+
+    const menu = openMenu();
+
+    expect(title).toHaveBeenCalledTimes(1);
+    expect(menu.container.querySelector('.ht-menu-section legend').textContent).toBe('Columns');
+  });
+
+  it('should leave out, with one warning, a section whose `title` function returns an empty text', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    createGrid({ dropdownMenu: ['col_left', { key: 'note', title: () => '  ', render() {} }] });
+
+    const menu = openMenu();
+
+    expect(menu.container.querySelector('.ht-menu-section')).toBeNull();
+    hot.getPlugin('dropdownMenu').close();
+    openMenu();
+
+    const messages = warn.mock.calls.map(([message]) => String(message)).filter(m => m.includes('empty text'));
+
+    warn.mockRestore();
+    expect(messages.length).toBe(1);
+    expect(messages[0]).toContain('key: "note"');
+  });
+
+  it('should not run a command of a function list built for another column', () => {
+    createGrid({ dropdownMenu: ({ column }) => (column === 0 ? ['remove_col'] : ['col_left']) });
+    openMenu(0);
+    hot.getPlugin('dropdownMenu').close();
+    hot.selectColumns(1);
+
+    // The list for column 1 holds no such command, so it is not registered, as for any command outside the list.
+    expect(() => hot.getPlugin('dropdownMenu').executeCommand('remove_col')).toThrowError('not exists');
+    expect(hot.countCols()).toBe(3);
+
+    hot.selectColumns(0);
+    hot.getPlugin('dropdownMenu').executeCommand('remove_col');
+
+    expect(hot.countCols()).toBe(2);
+  });
+
   it('should drop the group role and its name from the container when the menu closes', () => {
     createGrid({ dropdownMenu: ['col_left', inputSection('probe')] });
 

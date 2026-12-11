@@ -457,14 +457,16 @@ function assertNoIndexSignature(checker, type, name) {
  */
 function closeBranch(name, branch, listed) {
   const types = [branch.type ?? []].flat();
-  // A bare `object` (no key list yet) takes the interface's keys; a typed object keeps its own.
+  // A bare `object` (no key list yet) takes the interface's keys; a typed object keeps its own. An option can
+  // hold both: the bare `object` its type had before, and the interface itself, which gives an object written
+  // inline its key types (`dropdownMenu`).
   const hasKeyList = branch.properties !== undefined;
 
-  if (!types.includes('object') || hasKeyList === Boolean(listed)) {
+  if (!types.includes('object') || (!hasKeyList && !listed)) {
     return null;
   }
 
-  const properties = listed ? listed.properties : branch.properties;
+  const properties = hasKeyList ? branch.properties : listed.properties;
 
   if (!properties) {
     throw new Error(`${name} is in CLOSED_OPTIONS but no key list was found for it.`);
@@ -511,7 +513,13 @@ function closeOptionNode(name, node, converter, type, listedType) {
     throw new Error(`${name} is in CLOSED_OPTIONS but has no object type to close.`);
   }
 
-  const branches = (anyOf ?? [single]).flatMap((branch, index) => replaced[index] ?? [branch]);
+  const seen = new Set();
+  // The bare `object` closed with the interface's keys and the interface itself come out as one branch.
+  const branches = (anyOf ?? [single]).flatMap((branch, index) => replaced[index] ?? [branch]).filter((branch) => {
+    const text = JSON.stringify(branch);
+
+    return seen.has(text) ? false : Boolean(seen.add(text));
+  });
 
   // An open `object` branch beside a closed one matches any key, so the option would only look closed.
   if (branches.some(branch => [branch.type ?? []].flat().includes('object') && branch.additionalProperties !== false)) {

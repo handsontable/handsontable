@@ -1936,6 +1936,13 @@ export default (): Record<string, unknown> => {
      * | An array  | - Enable the [`ContextMenu`](@/api/contextMenu.md) plugin<br>- Modify [individual context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-specific-options)              |
      * | An object | - Enable the [`ContextMenu`](@/api/contextMenu.md) plugin<br>- Apply a [custom context menu configuration](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-a-fully-custom-configuration) |
      *
+     * An entry of the array is one of the following:
+     *
+     * | Entry                   | Description                                                                                                           |
+     * | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+     * | A string                | The key of a predefined item, or `'---------'` for a separator                                                        |
+     * | An object with a `name` | An item of your own. With the `key` of a predefined item, it changes that item and keeps the properties it leaves out |
+     *
      * Read more:
      * - [Context menu](@/guides/accessories-and-menus/context-menu/context-menu.md)
      * - [Context menu: Context menu with default options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-default-options)

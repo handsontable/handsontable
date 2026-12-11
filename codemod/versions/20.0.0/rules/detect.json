@@ -252,7 +252,7 @@
           {
             "property": "key",
             "in": "menu-item",
-            "valueMatches": "^(?:row_above|row_below|col_left|col_right|remove_row|remove_col|clear_column|undo|redo|make_read_only|alignment|cut|copy|copy_column_headers_only|copy_with_column_group_headers|copy_with_column_headers|freeze_column|unfreeze_column|borders|commentsAddEdit|commentsRemove|commentsReadOnly|mergeCells|add_child|detach_from_parent|hidden_columns_hide|hidden_columns_show|hidden_rows_hide|hidden_rows_show|filter_by_condition|filter_operators|filter_by_condition2|filter_by_value|filter_action_bar|export_file|row_selection_remove|row_selection_clear)$"
+            "valueMatches": "^(?:row_above|row_below|col_left|col_right|remove_row|remove_col|clear_column|undo|redo|make_read_only|alignment|cut|copy|copy_column_headers_only|copy_with_column_group_headers|copy_with_column_headers|freeze_column|unfreeze_column|borders|commentsAddEdit|commentsRemove|commentsReadOnly|mergeCells|add_child|detach_from_parent|hidden_columns_hide|hidden_columns_show|hidden_rows_hide|hidden_rows_show|filter_by_condition|filter_operators|filter_by_condition2|filter_by_value|filter_action_bar|export_file|row_selection_remove|row_selection_clear|rename_header)$"
           },
           {
             "anyOf": [
@@ -266,7 +266,7 @@
           }
         ]
       },
-      "message": "Check this menu item, whose key is the key of a predefined item or of an item a plugin adds. In the array form of contextMenu and dropdownMenu, Handsontable 20.0 reads such an object as a change to that item: the properties you leave out stay as the item has them, so the entry inherits its action, its hidden and disabled rules, and its submenu. In 19.x the object replaced the item. If you meant to change the predefined item, nothing needs to change. If the item is your own, give it a key of its own."
+      "message": "Check this menu item, whose key is the key of a predefined item or of an item a plugin adds. In the array form of contextMenu and dropdownMenu, Handsontable 20.0 reads such an object as a change to that item: every property you leave out stays as the item has it, so the entry inherits its action, its hidden and disabled rules, its check mark, and its submenu. In 19.x the object replaced the item, and with a callback on the menu a click ran only that callback; now the item's own action runs first. This rule reads the lists written inline in contextMenu and dropdownMenu: check a list kept in a variable by hand. If you meant to change the predefined item, nothing needs to change. If the item is your own, give it a key of its own."
     },
     {
       "id": "20.0.0/dropdown-menu-entry-render",
@@ -292,7 +292,7 @@
           }
         ]
       },
-      "message": "Check this render function on a menu item, in a file that builds a column menu. Handsontable 20.0 reads an entry of the dropdownMenu list with a render function as a section: a group of controls drawn below the menu items, which needs a key and a title. In 19.x the menu never read render, so the function did nothing. If the function is your own bookkeeping, rename it. If you meant to draw the item, use renderer."
+      "message": "Check this render function on a menu item, in a file that builds a column menu. Handsontable 20.0 reads an entry of the dropdownMenu list with a render function as a section: a group of controls drawn below the menu items, which needs a key and a title, and is left out of the menu without either. In 19.x the menu never read render, so the function did nothing. If the function is your own bookkeeping, rename it. If you meant to draw the item, use renderer."
     }
   ]
 }
