@@ -351,6 +351,11 @@ export class Menu {
    */
   #hoveredRowInSections = -1;
   /**
+   * The row of the item the last `mouseover` named, or `-1`. It counts as pointed at only once a `mousemove`
+   * follows.
+   */
+  #rowUnderPointer = -1;
+  /**
    * The item row that was highlighted when the focus went to the sections, so a Tab back to the items
    * highlights it again. `-1` for none.
    *
@@ -480,6 +485,17 @@ export class Menu {
     // row would still fire and close the sub-menu (DEV-66). A sub-menu container is a
     // SIBLING of this one in the portal, not a descendant, so moving into a sub-menu leaves
     // this container and cancels here too — nothing extra is needed on the sub-menu itself.
+    // A pointer that really moved over the menu. A browser also dispatches `mouseover` with no movement when a
+    // menu is laid out under a resting pointer (#12719), and WebKit does it under load on a pointer that never
+    // entered the page; only a hover that follows a `mousemove` counts as the user pointing at an item.
+    this.eventManager.addEventListener(this.container, 'mousemove', (event: Event) => {
+      const isOverItems = this.isOpened() && this.#getItemsElement().contains(event.target as Node);
+
+      // The `mouseover` of a real move comes before its `mousemove`, so the row is kept there and counted here.
+      if (this.#keyboardInSections && isOverItems && this.#rowUnderPointer >= 0) {
+        this.#hoveredRowInSections = this.#rowUnderPointer;
+      }
+    });
     // `mouseleave` (not `mouseout`) on purpose — `mouseout` also fires when moving between
     // rows inside the menu, which is exactly when the timers must survive.
     this.eventManager.addEventListener(this.container, 'mouseleave', () => {
@@ -703,9 +719,7 @@ export class Menu {
 
         this.#navigator!.setPageCursorAt(coords.row);
 
-        if (this.#keyboardInSections) {
-          this.#hoveredRowInSections = coords.row;
-        }
+        this.#rowUnderPointer = coords.row;
       },
       afterOnCellMouseOver: (event: MouseEvent, coords: { row: number; col: number }) => {
         // Dropped, not deferred: a genuine hover that lands on a new row while this
