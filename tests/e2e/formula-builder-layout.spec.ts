@@ -229,7 +229,9 @@ test.describe('formulaBuilder settings updates', { tag: [THEMES_TAG, BUNDLES_TAG
         // The plain textarea is styled and sized as the grid's text editor, not a bare browser textarea.
         await expect(plainTextarea).toBeFocused();
         await expect(plainTextarea).toHaveValue('=A1+B1');
-        await expect(plainTextarea).toHaveClass('handsontableInput');
+        // The new class name, and the legacy one an app may still style it by.
+        await expect(plainTextarea).toHaveClass(/\bht-editor__input\b/);
+        await expect(plainTextarea).toHaveClass(/\bhandsontableInput\b/);
         await expect(plainTextarea).toHaveCSS('resize', 'none');
         await expect(grid.inlineEditorContainer).toHaveClass(/\bhandsontableInputHolder\b/);
 
