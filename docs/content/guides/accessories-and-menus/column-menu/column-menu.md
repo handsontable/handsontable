@@ -225,7 +225,7 @@ The wrapper compares the old and the new `dropdownMenu` value as text, and that 
 
 ::: only-for angular
 
-A section's `render` function and the listeners it adds run outside the Angular zone. After a listener writes to state that a template reads, call `markForCheck()` on an injected `ChangeDetectorRef`.
+A section's `render` function and the listeners it adds run outside the Angular zone. When a listener writes to state that a template reads, wrap the write in `NgZone.run()`, so Angular runs change detection after it.
 
 :::
 

@@ -74,7 +74,8 @@ export interface DropdownMenuContext {
   /**
    * The visual index of the column the menu is built for, or `-1` when nothing is selected (a menu opened
    * through the API, or a command run with `executeCommand()`, with no selection). It is the column of the
-   * highlighted cell of the last selection: the column whose header button opened the menu. For a selection of
+   * highlighted cell of the active selection range: the column whose header button opened the menu. With several
+   * ranges selected, it is the range the highlight is in. For a selection of
    * several columns it is the column the selection started at, which can differ from the first column of the
    * range that an item such as `col_left` works on. For rows selected by their headers it is the first column.
    */
@@ -699,7 +700,9 @@ export class DropdownMenu extends BasePlugin {
    */
   #resolveList(callsListFunction: boolean): { itemsPattern: unknown; sections: MenuSection[] } {
     const settings = this.hot.getSettings()[PLUGIN_KEY] as unknown;
-    const column = this.hot.getSelectedRangeLast()?.highlight.col ?? -1;
+    // The active range, as Filters reads it: with several ranges selected, Enter and Tab move the highlight
+    // between them, and the last range is then no longer the one the user is in.
+    const column = this.hot.getSelectedRangeActive()?.highlight.col ?? -1;
     const declared = this.#readDeclaredList(settings);
     let list = declared;
 
@@ -721,9 +724,8 @@ export class DropdownMenu extends BasePlugin {
 
     list.forEach((entry) => {
       if (!this.#isSectionEntry(entry)) {
-        if (sections.length > 0) {
-          this.#warnAboutSectionOrder(sections[sections.length - 1]);
-        }
+        // Every section listed so far stands before this item, not only the last one.
+        sections.forEach(section => this.#warnAboutSectionOrder(section));
 
         items.push(entry);
 
