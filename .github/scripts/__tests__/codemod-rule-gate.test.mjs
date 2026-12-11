@@ -188,7 +188,11 @@ test('the marker of the pull request template is inert', () => {
 
   assert.ok(template.includes(MARKER), 'the PR template no longer documents the marker');
   assert.equal(markerReason(template), null);
-  assert.equal(markerReason(template.replace(/<!--|-->/g, '')), null, 'the placeholder alone passes nothing');
+  // The line that documents it, read as prose outside the comment: the placeholder alone passes nothing.
+  const markerLine = template.split('\n').find(line => line.includes(MARKER));
+
+  assert.ok(!markerLine.includes('<!--') && !markerLine.includes('-->'), 'the marker line must be prose on its own');
+  assert.equal(markerReason(markerLine), null, 'the placeholder alone passes nothing');
 });
 
 test('a base branch outside develop is skipped, and so is a head with no draft manifest', () => {
