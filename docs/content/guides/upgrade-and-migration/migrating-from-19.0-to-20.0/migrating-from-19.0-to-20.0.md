@@ -47,7 +47,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
 | [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 | [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
-| [The `autocomplete` and `dropdown` lists are a listbox](#the-autocomplete-and-dropdown-lists-are-a-listbox) | CSS, code, or tests that reach into the list of an `autocomplete` or `dropdown` editor: `.autocompleteEditor`, `.handsontable.listbox`, its table cells; custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `htEditor`, `htContainer`, or `htOptions`; cells that set the `handsontable` option; CSS on `.handsontableEditor` for the `multiselect` editor | Target `.ht-editor__list` and `.ht-listbox__option`; read choices from the editor, not from a nested grid |
+| [The `autocomplete` and `dropdown` lists are a listbox](#the-autocomplete-and-dropdown-lists-are-a-listbox) | CSS, code, or tests that reach into the list of an `autocomplete` or `dropdown` editor: `.autocompleteEditor`, or `.handsontable.listbox` and table cells of these two lists (the `handsontable` cell type keeps them); custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `htEditor`, `htContainer`, or `htOptions`; cells that set the `handsontable` option; CSS on `.handsontableEditor` for the `multiselect` editor | Target `.ht-editor__list` and `.ht-listbox__option`; read choices from the editor, not from a nested grid |
 
 ### 1. The list editors edit in a single-line input
 
@@ -847,8 +847,10 @@ the same place, with the same size and the same look, and the keyboard works as 
 
 **Affects:**
 
-- Stylesheets, scripts, and tests that select `.autocompleteEditor`, `.handsontable.listbox`, `td.current`, `.htCore`,
-  or the `table`, `tr`, and `td` elements of the list. Such a selector now matches nothing.
+- Stylesheets, scripts, and tests that select `.autocompleteEditor`, or that reach the list of an `autocomplete` or
+  `dropdown` editor through `.handsontable.listbox`, `td.current`, `.htCore`, or the `table`, `tr`, and `td` elements.
+  Such a selector no longer matches these two lists. The list of the `handsontable` cell type keeps this markup, so
+  the same selector still matches there.
 - Custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `this.htEditor`, `this.htContainer`, or
   `this.htOptions`. These members are gone from both editors.
 - Cells of type `autocomplete` or `dropdown` that set the `handsontable` option. Both
@@ -929,10 +931,6 @@ class CustomAutocompleteEditor extends Handsontable.editors.AutocompleteEditor {
 - The size and flip methods of `AutocompleteEditor` keep their names: `getDropdownHeight()`, `getDropdownWidth()`,
   `flipDropdownVerticallyIfNeeded()`, `flipDropdownHorizontallyIfNeeded()`, `limitDropdownIfNeeded()`,
   `updateChoicesList()`, `highlightBestMatchingChoice()`, and `queryChoices()`.
-- The protected members `expandListPopup()`, `collapseListPopup()`, `pointFieldAtListCell()`, and
-  `removeListReferences()` are gone from `AutocompleteEditor` and `DropdownEditor`. They stay on `HandsontableEditor`.
-  The protected member `exposesGridPopup()` is gone from all three editors, `HandsontableEditor` included. A subclass
-  that overrides it must drop the override.
 - The shortcuts of `AutocompleteEditor` and `DropdownEditor` belong to the `autocompleteEditor` group of the `editor`
   shortcut context. In 19.0, they belonged to the `handsontableEditor` group, which they inherited. Code that calls
   `removeShortcutsByGroup('handsontableEditor')` on that context no longer removes the shortcuts of these two editors.
