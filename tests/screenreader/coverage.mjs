@@ -136,6 +136,7 @@ export const SR_FEATURE_COVERAGE = {
   nestedRows: { scenarios: ['nested-rows'] },
   notification: { scenarios: ['notification', 'data-provider-sheets-bar'] },
   pagination: { scenarios: ['pagination'] },
+  pendingChanges: { none: 'holds edits in a pending layer and announces nothing until a later stage adds cell decorations' },
   rowSelection: { scenarios: ['row-selection', 'row-selection-corner'] },
   search: { none: 'adds a class to matching cells and announces nothing' },
   selectionHandles: { none: 'draws pointer-only handles with no role, name or focus' },

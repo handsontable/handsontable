@@ -77,6 +77,15 @@ It sorts through `sortByUser()`, like the header press in `applyHeaderClickSort(
 `runOnlyIf` requires a single, visible, header highlight. `unregisterShortcuts()` removes the group — a
 subclass that adds a shortcut must remove it in the matching override, or `disablePlugin()` leaves it live.
 
+## Committed values under PendingChanges come from the inherited gather
+
+MultiColumnSorting has no gather of its own: it inherits ColumnSorting's `#gatherBand()`, which reads
+every sorted column inside one `_runOnCommittedValues('sort', …)` call (`../columnSorting/AGENTS.md`, "The
+gather loop reads through a guarded bulk accessor"). So a multi-column sort, tie-breakers included, uses
+committed values while PendingChanges holds pending ones, and a commit re-sorts when a committed cell is in
+ANY column of the sort config. An override of the gather here must keep that wrap.
+`__tests__/committedReads.unit.js` pins it (a tie broken by the committed value of the second column).
+
 ## Where to look next
 
 - Everything inherited: `../columnSorting/AGENTS.md`.
@@ -89,4 +98,5 @@ subclass that adds a shortcut must remove it in the matching override, or `disab
 ## Testing
 
 - `npm run test:e2e --prefix handsontable -- --testPathPattern='multiColumnSorting'`
-- `npm run test:unit --prefix handsontable -- --testPathPattern='multiColumnSorting'`
+- `npm run test:unit --prefix handsontable -- --testPathPattern='multiColumnSorting'` (includes
+  `__tests__/committedReads.unit.js`).

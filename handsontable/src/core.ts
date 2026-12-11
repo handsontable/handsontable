@@ -115,6 +115,7 @@ import type { FocusScopeManager } from './focusManager/scopeManager';
 import type { SelectionTableProps } from './selection/types';
 import type { default as DataMapInstance } from './dataMap/dataMap';
 import type { default as DataSourceInstance } from './dataMap/dataSource';
+import type { CellValueOverlay, CommittedReadPurpose, KeptInPlacePurpose } from './dataMap/valueOverlay';
 import type { default as EditorManagerInstance } from './editorManager';
 import type { BaseEditor } from './editors/baseEditor';
 import type { default as MetaManagerInstance } from './dataMap/metaManager';
@@ -124,9 +125,11 @@ import { normalizeFixedColumnsAlias, withCallerFixedColumnsName } from './core/f
 import { watchFontLoads } from './core/fontLoad';
 import {
   detachValue,
+  getOverlayCellState,
   recordCellChange,
   recordMetaRowsShift,
   UNJOURNALED_META_KEYS,
+  type CellDelta,
   type ReversedCellRun,
 } from './dataMap/dataJournal';
 import DataMap from './dataMap/dataMap';
@@ -311,6 +314,32 @@ const ALTER_OPERATION_NAMES: Readonly<Record<string, string>> = Object.freeze({
   remove_row: 'remove_row',
   remove_col: 'remove_col',
 });
+
+/**
+ * A cell as it was before a write that is to be journaled.
+ */
+interface CellBeforeWrite {
+  /**
+   * Whether the value overlay held a value for the cell.
+   */
+  held: boolean;
+  /**
+   * The raw value the cell showed, by reference.
+   */
+  rawShown: unknown;
+  /**
+   * A detached copy of the value the cell showed.
+   */
+  shown: unknown;
+  /**
+   * The raw value the data source held, by reference. The shown value, unless the overlay held the cell.
+   */
+  rawCommitted: unknown;
+  /**
+   * A detached copy of the value the data source held.
+   */
+  committed: unknown;
+}
 
 /**
  * The external data source a settings update starts from, read before the payload merges.
@@ -652,6 +681,14 @@ export default function Core(
   };
   let datamap: DataMapInstance;
   let dataSource: DataSourceInstance;
+  /**
+   * The cell value layer the PendingChanges plugin registers over the data source, or `null`.
+   */
+  let valueOverlay: CellValueOverlay | null = null;
+  /**
+   * How many `_runWithoutValueOverlay()` calls are open.
+   */
+  let valueOverlaySuspendDepth = 0;
   let grid: GridHelperInstance;
   let editorManager: EditorManagerInstance;
   let focusGridManager: FocusGridManager;
@@ -733,6 +770,46 @@ export default function Core(
    * The plugins other plugins need running (see `_requirePlugin()`).
    */
   const pluginRequirements = new PluginRequirements();
+  /**
+   * The functions told about a change set whose `afterChange` call the cell value layer holds back, and
+   * about the values the layer gives up without a write (see `_addHeldChangesListener()`).
+   */
+  const heldChangesListeners: Array<{
+    listener: (changes: CellChange[], source: string) => void,
+    orderIndex: number,
+  }> = [];
+  /**
+   * Whether the `afterChange` call that runs now reports changes the listeners of the held changes have
+   * heard already (see `_reportHeldChanges()`).
+   */
+  let isReportingHeldChanges = false;
+  /**
+   * Adds a function to `heldChangesListeners`, after the ones of the same or a lower order index.
+   *
+   * @param {Function} listener The function to add.
+   * @param {number} orderIndex Its place among the listeners, as the order index of `addHook()`.
+   */
+  const addHeldChangesListener = (listener: (changes: CellChange[], source: string) => void, orderIndex: number) => {
+    if (heldChangesListeners.some(entry => entry.listener === listener)) {
+      return;
+    }
+
+    const next = heldChangesListeners.findIndex(entry => entry.orderIndex > orderIndex);
+
+    heldChangesListeners.splice(next === -1 ? heldChangesListeners.length : next, 0, { listener, orderIndex });
+  };
+  /**
+   * Takes a function out of `heldChangesListeners`.
+   *
+   * @param {Function} listener The function to remove.
+   */
+  const removeHeldChangesListener = (listener: (changes: CellChange[], source: string) => void) => {
+    const index = heldChangesListeners.findIndex(entry => entry.listener === listener);
+
+    if (index !== -1) {
+      heldChangesListeners.splice(index, 1);
+    }
+  };
   /**
    * The functions told about a change set that waited for its validators while `loadData()` replaced the
    * data, and that is therefore never applied (see `_addDroppedChangesListener()`).
@@ -4037,9 +4114,12 @@ export default function Core(
     };
 
     instance.addHook('afterChange', onAfterChange);
+    // A cell value layer holds the correction's `afterChange` back, and the correction still has to be folded.
+    addHeldChangesListener(onAfterChange, 0);
 
     waitingForValidator.onQueueEmpty = () => {
       instance.removeHook('afterChange', onAfterChange);
+      removeHeldChangesListener(onAfterChange);
 
       let removedChanges: CellChange[] = [];
 
@@ -4080,6 +4160,7 @@ export default function Core(
       // drains and the call applies nothing. Take the correction hook off now, or it outlives the call.
       waitingForValidator.onQueueEmpty = () => {};
       instance.removeHook('afterChange', onAfterChange);
+      removeHeldChangesListener(onAfterChange);
       ledger?.release();
       throw error;
     }
@@ -4229,9 +4310,11 @@ export default function Core(
    * @param {ReversedCellRun} run The `writeChangesToData()` call the write belongs to.
    * @param {number} [recordRow] The physical row of the record a change that waited for its validator was
    *   resolved to. The write goes to that row, whatever visual row (or none, for a trimmed record) it has.
+   * @param {string} [source] The change source, handed to the value overlay.
    */
   function writeChange(
     visualRow: number, prop: string | number, value: unknown, run: ReversedCellRun, recordRow?: number,
+    source?: string,
   ) {
     let physicalRow: number | null = null;
 
@@ -4240,26 +4323,115 @@ export default function Core(
     }
 
     if (physicalRow === null || !Number.isInteger(physicalRow)) {
-      writeValue(visualRow, prop, value, recordRow);
+      writeValue(visualRow, prop, value, recordRow, source);
 
       return;
     }
 
-    // The journal keeps what the SOURCE held before and after the write, read raw – see
-    // `CellDelta` for why neither the change tuple nor a hooked read would do.
-    const oldValue = detachValue(dataSource.getRawAtCellByProp(physicalRow, prop));
+    // With no value overlay every write goes to the data source, and the journal keeps what the source
+    // held before and after it, read raw – see `CellDelta` for why neither the change tuple nor a hooked
+    // read would do. Kept apart from the overlay path below: this one allocates nothing but the entry, and
+    // a bulk write journals one per cell.
+    if (instance._getValueOverlay() === null) {
+      const oldValue = detachValue(dataSource.getRawAtCellByProp(physicalRow, prop));
 
-    writeValue(visualRow, prop, value, recordRow);
+      writeValue(visualRow, prop, value, recordRow, source);
+      // `writeChangesToData()` writes its changes from the last one to the first. A write of the value
+      // the cell already held is journaled too: an edit is a step even when it changed nothing, as it
+      // always was (`UndoRedo.spec.js`).
+      recordCellChange(operationScope, {
+        physicalRow,
+        prop,
+        oldValue,
+        newValue: detachValue(dataSource.getRawAtCellByProp(physicalRow, prop)),
+      }, run);
 
-    // `writeChangesToData()` writes its changes from the last one to the first. A write of the value
-    // the cell already held is journaled too: an edit is a step even when it changed nothing, as it
-    // always was (`UndoRedo.spec.js`).
-    recordCellChange(operationScope, {
-      physicalRow,
-      prop,
-      oldValue,
-      newValue: detachValue(dataSource.getRawAtCellByProp(physicalRow, prop)),
-    }, run);
+      return;
+    }
+
+    // With an overlay the entry is made on the layer the write went to.
+    const before = readCellBeforeWrite(physicalRow, prop);
+    const takenByOverlay = writeValue(visualRow, prop, value, recordRow, source);
+
+    recordCellChange(operationScope, buildCellDelta(physicalRow, prop, takenByOverlay, before).delta, run);
+  }
+
+  /**
+   * Reads what the data source holds for a cell, past the value overlay.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @returns {*}
+   */
+  function readCommittedRaw(physicalRow: number, prop: string | number | ColumnDataGetterSetterFunction): unknown {
+    return instance._runWithoutValueOverlay(() => dataSource.getRawAtCellByProp(physicalRow, prop));
+  }
+
+  /**
+   * Reads a cell before a write that is to be journaled: whether the value overlay holds it, the raw value
+   * it shows, and the raw value the data source holds. The two values differ only under a held cell, so the
+   * second read is made only there. Each value comes with a detached copy, taken now: the write can change
+   * an object value in place.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @returns {object}
+   */
+  function readCellBeforeWrite(
+    physicalRow: number, prop: string | number | ColumnDataGetterSetterFunction,
+  ): CellBeforeWrite {
+    const held = dataSource.isHeldByOverlay(physicalRow, prop);
+    const rawShown = dataSource.getRawAtCellByProp(physicalRow, prop);
+    const shown = detachValue(rawShown);
+
+    if (!held) {
+      return { held, rawShown, shown, rawCommitted: rawShown, committed: shown };
+    }
+
+    const rawCommitted = readCommittedRaw(physicalRow, prop);
+
+    return { held, rawShown, shown, rawCommitted, committed: detachValue(rawCommitted) };
+  }
+
+  /**
+   * Builds the journal entry of one cell write, on the layer the write went to. A write the value overlay
+   * took is described by what the cell showed around it and by whether the overlay held the cell. Any other
+   * write is described by what the data source held, also under a cell the overlay holds: the cell goes on
+   * showing the overlay's value, and reading it would journal a change that says nothing.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @param {boolean} takenByOverlay Whether the value overlay took the write.
+   * @param {object} before The cell before the write (`readCellBeforeWrite()`).
+   * @returns {{delta: object, changed: boolean}} The entry, and whether the write changed the raw value of
+   *   its layer.
+   */
+  function buildCellDelta(
+    physicalRow: number, prop: string | number | ColumnDataGetterSetterFunction, takenByOverlay: boolean,
+    before: CellBeforeWrite,
+  ): { delta: CellDelta, changed: boolean } {
+    if (takenByOverlay) {
+      const shownAfter = dataSource.getRawAtCellByProp(physicalRow, prop);
+
+      return {
+        changed: shownAfter !== before.rawShown,
+        delta: {
+          physicalRow,
+          prop,
+          oldValue: before.shown,
+          newValue: detachValue(shownAfter),
+          overlay: getOverlayCellState(before.held, dataSource.isHeldByOverlay(physicalRow, prop)),
+        },
+      };
+    }
+
+    const committedAfter = before.held ?
+      readCommittedRaw(physicalRow, prop) : dataSource.getRawAtCellByProp(physicalRow, prop);
+
+    return {
+      changed: committedAfter !== before.rawCommitted,
+      delta: { physicalRow, prop, oldValue: before.committed, newValue: detachValue(committedAfter) },
+    };
   }
 
   /**
@@ -4270,14 +4442,17 @@ export default function Core(
    * @param {string|number} prop The column property.
    * @param {*} value The value to write.
    * @param {number} [recordRow] The physical row of the record, for a change that waited for its validator.
+   * @param {string} [source] The change source, handed to the value overlay.
+   * @returns {boolean} `true` when the value overlay took the write.
    */
-  function writeValue(visualRow: number, prop: string | number, value: unknown, recordRow?: number) {
+  function writeValue(
+    visualRow: number, prop: string | number, value: unknown, recordRow?: number, source?: string,
+  ): boolean {
     if (recordRow === undefined) {
-      datamap.set(visualRow, prop, value);
-
-    } else {
-      datamap.setAtPhysicalRow(recordRow, prop, value, visualRow);
+      return datamap.set(visualRow, prop, value, source);
     }
+
+    return datamap.setAtPhysicalRow(recordRow, prop, value, visualRow, source);
   }
 
   /**
@@ -4314,9 +4489,10 @@ export default function Core(
    * @param {Function} [getRecordRow] Returns the physical row of the record a change that waited for its
    *   validator was resolved to, or `undefined` for a change that is written by its visual row. Left out for a
    *   set that captured no record, so a set no validator waited on pays no lookup per change.
+   * @param {string} [source] The change source, handed to the value overlay.
    */
   function writeChangesToData(
-    changes: CellChange[], getRecordRow?: (change: CellChange) => number | undefined,
+    changes: CellChange[], getRecordRow?: (change: CellChange) => number | undefined, source?: string,
   ) {
     const run: ReversedCellRun = { op: null };
 
@@ -4382,7 +4558,53 @@ export default function Core(
         continue;
       }
 
-      writeChange(changes[i][0], changes[i][1] as string | number, changes[i][3], run, recordRow);
+      writeChange(changes[i][0], changes[i][1] as string | number, changes[i][3], run, recordRow, source);
+    }
+  }
+
+  /**
+   * Fires `afterChange` for an applied change set, unless the registered cell value layer holds the
+   * call back (the PendingChanges plugin fires it on commit instead). A held set goes to the functions
+   * `_addHeldChangesListener()` added instead.
+   *
+   * @param {Array} changes The applied changes.
+   * @param {string} source The change source.
+   * @fires Hooks#afterChange
+   */
+  function runAfterChangeUnlessHeld(changes: CellChange[], source: string) {
+    const overlay = instance._getValueOverlay();
+
+    // A change set applied while held changes are reported (a listener of the commit's `afterChange` wrote
+    // a cell) is a new one, which nobody has heard yet.
+    const wasReportingHeldChanges = isReportingHeldChanges;
+
+    isReportingHeldChanges = false;
+
+    try {
+      if (overlay === null || !overlay.holdChanges(changes, source)) {
+        instance.runHooks('afterChange', changes, source);
+
+        return;
+      }
+
+      // A cell of a `{ data: null }` column has no property and never reaches the layer: its write is in the
+      // data source, and the layer fired its `afterChange` (see `CellValueOverlay#holdChanges()`).
+      notifyHeldChanges(changes.filter(change => change[1] !== null && change[1] !== undefined), source);
+    } finally {
+      isReportingHeldChanges = wasReportingHeldChanges;
+    }
+  }
+
+  /**
+   * Tells the functions `_addHeldChangesListener()` added about changes no `afterChange` call reports, in
+   * the order they were added.
+   *
+   * @param {Array} changes The changes, in the `afterChange` format.
+   * @param {string} source The change source.
+   */
+  function notifyHeldChanges(changes: CellChange[], source: string) {
+    if (changes.length > 0) {
+      heldChangesListeners.slice().forEach(({ listener }) => listener(changes, source));
     }
   }
 
@@ -4401,7 +4623,7 @@ export default function Core(
   ) {
     // The rows and columns created to fit the changes are not an `alter()`'s own change - see
     // `runInShiftScope()`.
-    runInShiftScope(() => writeChangesToData(changes, getRecordRow), false);
+    runInShiftScope(() => writeChangesToData(changes, getRecordRow, source), false);
 
     const hasChanges = changes.length > 0;
     // The editor manager does not exist yet inside a hook that fires while the grid is being built.
@@ -4436,7 +4658,7 @@ export default function Core(
         editorManager?.prepareEditor();
       }
 
-      instance.runHooks('afterChange', changes, source || 'edit');
+      runAfterChangeUnlessHeld(changes, source || 'edit');
 
       if (!instance) {
         return;
@@ -7471,6 +7693,83 @@ export default function Core(
   };
 
   /**
+   * Adds a function that is told about the cell changes `afterChange` does not report while a cell value
+   * layer is registered (`_setValueOverlay()`): a change set the layer holds back (PendingChanges fires its
+   * `afterChange` on commit), told as soon as the set is applied, and the values the layer gives up
+   * without a write (a discard, a reverted cell, an undo of a pending edit), told by the layer through
+   * `_notifyHeldChanges()`. The function receives what `afterChange` would: the changes with visual rows
+   * and the change source. It is for a plugin that keeps state in step with the values the grid shows and
+   * learns about them from `afterChange`: add the same function here. The commit's `afterChange` reports the
+   * held changes again, under the layer's own source; a listener that must not hear a change twice skips
+   * that call (`_isReportingHeldChanges()`). Adding a function that is already there changes nothing.
+   *
+   * @private
+   * @param {Function} listener The function to add.
+   * @param {number} [orderIndex=0] Its place among the listeners, as the order index of `addHook()`: pass
+   * the one the function has as an `afterChange` listener.
+   */
+  this._addHeldChangesListener = function(
+    listener: (changes: CellChange[], source: string) => void, orderIndex: number = 0
+  ) {
+    addHeldChangesListener(listener, orderIndex);
+  };
+
+  /**
+   * Removes a function `_addHeldChangesListener()` added. Removing one that is not there changes nothing.
+   *
+   * @private
+   * @param {Function} listener The function to remove.
+   */
+  this._removeHeldChangesListener = function(listener: (changes: CellChange[], source: string) => void) {
+    removeHeldChangesListener(listener);
+  };
+
+  /**
+   * Tells the functions `_addHeldChangesListener()` added about cells whose shown value changed with no
+   * write: the cell value layer calls it when it gives values up.
+   *
+   * @private
+   * @param {Array} changes The changes, in the `afterChange` format.
+   * @param {string} source The change source.
+   */
+  this._notifyHeldChanges = function(changes: CellChange[], source: string) {
+    notifyHeldChanges(changes, source);
+  };
+
+  /**
+   * Fires `afterChange` for changes that were held back: the cell value layer calls it when it writes them
+   * to the data source. The functions `_addHeldChangesListener()` added heard these changes when they were
+   * made, and `_isReportingHeldChanges()` answers `true` while the call runs.
+   *
+   * @private
+   * @param {Array} changes The changes, in the `afterChange` format.
+   * @param {string} source The change source.
+   * @fires Hooks#afterChange
+   */
+  this._reportHeldChanges = function(changes: CellChange[], source: string) {
+    const wasReporting = isReportingHeldChanges;
+
+    isReportingHeldChanges = true;
+
+    try {
+      instance.runHooks('afterChange', changes, source);
+    } finally {
+      isReportingHeldChanges = wasReporting;
+    }
+  };
+
+  /**
+   * Tells whether the `afterChange` call that runs now reports changes that were held back, which the
+   * functions `_addHeldChangesListener()` added have heard already.
+   *
+   * @private
+   * @returns {boolean}
+   */
+  this._isReportingHeldChanges = function(): boolean {
+    return isReportingHeldChanges;
+  };
+
+  /**
    * Adds a function that is told when a change set is dropped: the set waited for its validators while
    * `loadData()` replaced the data, so it is never applied and fires no `beforeChangeRender` and no
    * `afterChange` (see `validateAndApplyChanges()`). The function receives the change array the other
@@ -9313,6 +9612,113 @@ export default function Core(
   };
 
   /**
+   * Registers the cell value layer over the data source, or removes it with `null`. While a layer is
+   * registered, the raw reads of `DataMap` and `DataSource` ask it first, their raw writes are offered
+   * to it with their change source (`CellValueOverlay#write()`), and `afterChange` of an applied change set
+   * fires only when the layer does not hold it back. A new raw write path must offer its writes too and
+   * pass its change source on, or the layer cannot decline a source it lets through.
+   *
+   * @private
+   * @param {CellValueOverlay|null} overlay The layer.
+   */
+  this._setValueOverlay = function(overlay: CellValueOverlay | null) {
+    valueOverlay = overlay;
+  };
+
+  /**
+   * Returns the cell value layer in force: `null` when none is registered or while
+   * `_runWithoutValueOverlay()` runs.
+   *
+   * @private
+   * @returns {CellValueOverlay|null}
+   */
+  this._getValueOverlay = function(): CellValueOverlay | null {
+    return valueOverlaySuspendDepth > 0 ? null : valueOverlay;
+  };
+
+  /**
+   * Runs `fn` with the cell value layer out of the way: reads and writes reach the data source. Calls
+   * nest: the layer comes back only when the outermost call returns or throws.
+   *
+   * @private
+   * @param {Function} fn The work.
+   * @returns {*} What `fn` returns.
+   */
+  this._runWithoutValueOverlay = function<T>(fn: () => T): T {
+    valueOverlaySuspendDepth += 1;
+
+    try {
+      return fn();
+    } finally {
+      valueOverlaySuspendDepth -= 1;
+    }
+  };
+
+  /**
+   * Runs `fn` on the committed values when the registered cell value layer says the feature reads them
+   * (`readsCommitted(purpose)`): reads and writes inside reach the data source, as in
+   * `_runWithoutValueOverlay()`. With no layer, or a layer that keeps the feature on its values, `fn` just
+   * runs. The sort gather, the filter column reads and ColumnSummary call it unconditionally, once per
+   * read pass, so with no layer it costs one `null` check.
+   *
+   * Inside any suspension (an outer `_runOnCommittedValues()` or `_runWithoutValueOverlay()`) the layer
+   * answers `null`, so a nested call of any purpose reads the committed values without asking
+   * `readsCommitted()`: the outermost call's answer decides for everything inside it.
+   *
+   * @private
+   * @param {string} purpose The feature: `'sort'`, `'filter'` or `'summary'`.
+   * @param {Function} fn The work.
+   * @returns {*} What `fn` returns.
+   */
+  this._runOnCommittedValues = function<T>(purpose: CommittedReadPurpose, fn: () => T): T {
+    const overlay = instance._getValueOverlay();
+
+    if (overlay === null || !overlay.readsCommitted(purpose)) {
+      return fn();
+    }
+
+    return instance._runWithoutValueOverlay(fn);
+  };
+
+  /**
+   * Returns the physical rows the registered cell value layer keeps out of a sort or a filter, or `null`
+   * when there are none. Reads the registered layer even inside `_runWithoutValueOverlay()`: the sort gather
+   * runs there, and which rows stay where they are is not a value read. With no layer: one `null` check.
+   *
+   * @private
+   * @param {string} purpose `'sort'` or `'filter'`.
+   * @returns {Set<number>|null}
+   */
+  this._getRowsKeptInPlace = function(purpose: KeptInPlacePurpose): ReadonlySet<number> | null {
+    const kept = valueOverlay?.rowsKeptInPlace?.(purpose) ?? null;
+
+    return kept !== null && kept.size > 0 ? kept : null;
+  };
+
+  /**
+   * Checks whether a physical row is one of the filler rows `minRows` / `minSpareRows` appended at the end
+   * of the data (`DataMap#isTrailingFillerRow`). A row a paste or an edit past the last row created is not.
+   *
+   * @private
+   * @param {number} physicalRow The physical row index.
+   * @returns {boolean}
+   */
+  this._isTrailingFillerRow = function(physicalRow: number): boolean {
+    return datamap.isTrailingFillerRow(physicalRow);
+  };
+
+  /**
+   * The column counterpart of `_isTrailingFillerRow()` (`minCols` / `minSpareCols`).
+   *
+   * @private
+   * @param {number} physicalColumn The physical column index.
+   * @returns {boolean}
+   */
+  this._isTrailingFillerColumn = function(physicalColumn: number): boolean {
+    return datamap.isTrailingFillerColumn(physicalColumn);
+  };
+
+  /**
    * Returns value at visual `row` and `prop` indexes.
    *
    * __Note__: If data is reordered, sorted or trimmed, the currently visible order will be used.
@@ -9647,7 +10053,7 @@ export default function Core(
         // changeProp is a physical column index, a prop name, or a `columns[].data` accessor
         // function for array-based data sources. An undo or a redo writes the prop the journal
         // recorded – a numeric one can name a key past the columns an object row declares (#5409).
-        writeSourceChange(changeRow, changeProp, newValue, isReplay);
+        writeSourceChange(changeRow, changeProp, newValue, isReplay, source);
       }
     });
 
@@ -9683,38 +10089,46 @@ export default function Core(
    * @param {*} value The value to write.
    * @param {boolean} [byProp=false] `true` to write a numeric `prop` as the key it names, past the columns
    *   the first row declares (see `DataSource#setAtCell`).
+   * @param {string} [source] The change source, handed to the value overlay.
    */
   function writeSourceChange(
     row: number | string, prop: string | number | ColumnDataGetterSetterFunction, value: unknown, byProp = false,
+    source?: string,
   ) {
     const physicalRow = Number(row);
 
     if (operationScope.getRecordingTransaction() === null || !Number.isInteger(physicalRow) || physicalRow < 0) {
-      dataSource.setAtCell(row, prop, value, byProp);
+      dataSource.setAtCell(row, prop, value, byProp, source);
 
       return;
     }
 
-    const rawOldValue = dataSource.getRawAtCellByProp(physicalRow, prop);
-    const oldValue = detachValue(rawOldValue);
-
-    dataSource.setAtCell(row, prop, value, byProp);
-
-    const rawNewValue = dataSource.getRawAtCellByProp(physicalRow, prop);
-
-    // Nothing is journaled for a write that left the source as it was – the value the cell held, or
+    // Nothing is journaled for a write that left its layer as it was – the value the cell held, or
     // a row past the end, which `setAtCell()` never reaches. These writes were never recorded before
     // the journal, so a no-op must not become a step that empties the redo stack.
-    if (rawNewValue === rawOldValue) {
+    // With no value overlay the layer is the data source (see `writeChange()` for the two paths).
+    if (instance._getValueOverlay() === null) {
+      const rawOldValue = dataSource.getRawAtCellByProp(physicalRow, prop);
+      const oldValue = detachValue(rawOldValue);
+
+      dataSource.setAtCell(row, prop, value, byProp, source);
+
+      const rawNewValue = dataSource.getRawAtCellByProp(physicalRow, prop);
+
+      if (rawNewValue !== rawOldValue) {
+        recordCellChange(operationScope, { physicalRow, prop, oldValue, newValue: detachValue(rawNewValue) });
+      }
+
       return;
     }
 
-    recordCellChange(operationScope, {
-      physicalRow,
-      prop,
-      oldValue,
-      newValue: detachValue(rawNewValue),
-    });
+    const before = readCellBeforeWrite(physicalRow, prop);
+    const takenByOverlay = dataSource.setAtCell(row, prop, value, byProp, source);
+    const { delta, changed } = buildCellDelta(physicalRow, prop, takenByOverlay, before);
+
+    if (changed) {
+      recordCellChange(operationScope, delta);
+    }
   }
 
   /**
@@ -11821,6 +12235,8 @@ export default function Core(
     }
 
     dataSource = null!;
+    valueOverlay = null;
+    valueOverlaySuspendDepth = 0;
 
     if (isRootInstance(this)) {
       uninstallAccessibilityAnnouncer(instance.rootPortalElement);

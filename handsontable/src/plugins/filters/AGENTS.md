@@ -289,7 +289,37 @@ captured when the plugin is enabled.
 - **`hasHook('modifyData')` is probed once per column read, not per row.** `_readColumn()` hoists it above the loop, so a `modifyData` listener registered from inside that read — by a `valueGetter`, or by any handler the read itself triggers — is not consulted for the rest of that read. It takes effect on the next one. Register the listener before the filter runs.
 - **`ConditionUpdateObserver` memoizes the column read twice, per state update / per `flush()` batch.** `#withColumnDataCache` opens one scope for both. `#columnDataCache` holds one `ColumnDataMap` per physical column, stored as `withMemoizedMeta()`, so a column's meta resolves at most once per row for the whole scope however many `DataFilter` passes ask for it — without that, the resolver would build a new transient on every pass and hand the same row two different objects. `#columnEntriesCache` holds that read's `toArray()` result, so `visibleDataFactory` and `columnValuesFactory` share ONE `{row, meta, value}` array per column, as they did before the read went columnar; calling `toArray()` per factory call instead builds a full-column array for every consumer on every update. `visibleDataFactory` still returns a copy (its empty-stack branch slices, its filtering branch filters), so no consumer ever holds the memoized array itself. The memo is only sound because source data cannot change inside one update and rows correlate via `entry.row`. If you add a code path that mutates source data during an update cascade, it must not run inside an active memo scope. Subset reads (`physicalRows` argument) intentionally bypass the memo.
 - **A canceled `filter()` falls back to the conditions of the last pass, not to what was imported.** The veto branch re-imports `#previousConditionStack`, and `importConditions()` does not touch it. A caller that swaps the dataset along with its filter state (SheetsBar) sets that fallback through the `@private` `importBaselineConditions()`, or a listener returning `false` lands the previous dataset's conditions on the new one. The same stack is the `previousConditionsStack` argument `beforeFilter` receives, so write it after a canceled pass rather than before a pass, or the listener sees two equal stacks. With DataProvider active, a canceled pass keeps the imported conditions instead, and the fallback is unused.
+- **`_reapplyAppliedConditions()` re-runs the APPLIED set, never the live collection.** `filter()` applies
+  whatever the collection holds, including a condition an app added with `addCondition()` and never applied.
+  The `@private` method (PendingChanges calls it after a commit) swaps `#previousConditionStack` into the
+  collection, runs `filter()`, and imports the edited collection back, so an unapplied condition stays
+  unapplied and a later `filter()` still applies it. When the two are equal it is a plain `filter()`, and with
+  nothing applied it does nothing (no hook fires). `_getAppliedConditionColumns()` answers the physical
+  columns of that same applied set, which PendingChanges compares with the committed columns. Pinned by
+  `__tests__/reapplyAppliedConditions.unit.js`.
+  - **It never reselects.** `filter()` ends with `selectCell()` on the first visible cell; while
+    `#isReapplyingAppliedConditions` is set, the pass skips that step. The caller owns the selection:
+    PendingChanges lays it again by record after the re-filter and the re-sort, and a `selectCell()` here
+    moved the selection to row 0 and scrolled there on every commit.
+  - **It keeps the applied set's reference when the pass applied the same conditions.** `captureState()`
+    compares `#previousConditionStack` by identity, so a new array with equal content would record a
+    change, and UndoRedo would restore it on undo. That restore path imports the applied set over the live
+    collection and drops a condition added and not applied yet. Do not replace the comparison with an
+    unconditional reassignment, and do not deep-clone the stack on the way out.
+
 - **Batch, don't loop, the update cascade.** `#onAfterChange` dedups changed columns per batch, and `importConditions` wraps its loop in `conditionUpdateObserver.groupChanges()`/`flush()` — the same pattern as the action-bar submit. Any new code path that adds/removes several conditions programmatically must group the same way, or every condition pays a full-dataset component update (this was a 55 s freeze for a 1,000-cell paste before DEV-2088).
+
+## Committed values under a value overlay
+
+`_readColumn()` and the unconditioned value list's `getDataAtCol()` (`#getUnconditionedValueList()`) run
+inside `this.hot._runOnCommittedValues('filter', …)`. They are the two funnels of every value the plugin
+reads; a new read must go through one of them, or it sees pending values while the conditions see committed
+ones. The overlay is asked once per column read, not per cell. With PendingChanges on (it answers `true`),
+a filter applied during a session hides and shows rows by their committed values, the "filter by value"
+list shows committed values, and the public `getDataMapAtColumn()` (a thin wrapper of `_readColumn()`)
+returns committed values. With no overlay the wrap is one `null` check. Pinned by
+`__tests__/committedReads.unit.js`. The re-filter on commit is PendingChanges' side:
+`../pendingChanges/AGENTS.md`, "Sorting, filters and summaries".
 
 ## Filter-by-value display formatting
 
@@ -411,6 +441,14 @@ fixtures.
 - Coordinate translation rules and `IndexMapper` usage: `coordinate-systems` skill and `handsontable/.ai/ARCHITECTURE.md`.
 - Plugin contract, hooks, settings validation, IndexMapper integration: `handsontable-plugin-dev` skill.
 
+## Testing
+
+- `npm run test:unit --prefix handsontable -- --testPathPattern='filters'` (includes
+  `__tests__/committedReads.unit.js` and `__tests__/reapplyAppliedConditions.unit.js`).
+- `npm run test:e2e --prefix handsontable -- --testPathPattern='filters'` (legacy, on the built bundle).
+- The re-filter on a PendingChanges commit, in a real browser:
+  `tests/e2e/pending-changes-committed-views.spec.ts`.
+
 ## The radio dot refreshes its icon on every menu show
 
 `ui/radioInput.ts` builds its `<i class="ht-icon">` once (`build()`), and the UI objects live as long as the
@@ -428,3 +466,9 @@ with the grid's `UiContext` (`createUiContext(hot, eventManager)`), whose `iconH
 so a class-list or renderer mapping reaches the ticks and a later theme switch is followed. Nothing links
 an icon source by hand: core no longer calls `linkIconSource()` (`themes/engine/icons.ts`), which stays
 as a working legacy export because 19.0 shipped it with a declaration file.
+
+## Rows a cell value layer keeps in place
+
+The trimming pass writes `false` (not trimmed) for the rows `Core#_getRowsKeptInPlace('filter')` names, next
+to the pinned fixed rows. PendingChanges names the rows inserted during a session, which have no committed
+values to test yet; its commit applies the conditions again. The plugin never names PendingChanges.

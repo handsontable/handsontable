@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "capabilities": [
+    {
+      "id": "feat:pending_changes",
+      "kind": "plugin",
+      "module": "PendingChanges",
+      "name": "Pending changes",
+      "description": "Holds edits as pending changes that you commit or discard at once.",
+      "status": "stable",
+      "since": "19.1.0",
+      "licensing": "token",
+      "gate": "enable",
+      "tiers": [
+        "professional"
+      ]
+    }
+  ]
+}

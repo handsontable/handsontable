@@ -195,6 +195,8 @@ When `onRowsUpdate` is set, Handsontable skips stacking certain edit sources on 
 
 [`trimRows`](@/api/options.md#trimrows), [`manualRowMove`](@/api/options.md#manualrowmove), [`manualColumnMove`](@/api/options.md#manualcolumnmove), and [`multiColumnSorting`](@/api/options.md#multicolumnsorting) each **block the DataProvider plugin** when the option is truthy. Those row and column features can still enable; DataProvider does not. Handsontable logs a console warning (one message for the first incompatible option the runtime reports). On the **initial** table load, if a conflict applies, your [`dataProvider`](@/api/options.md#dataprovider) setting may be cleared to `false` so the plugin stays off. If a conflict appears later through [`updateSettings`](@/api/core.md#updatesettings), the `dataProvider` object is usually left in settings; the plugin remains disabled until you turn off the incompatible option. Remove or disable the conflicting options if you need server-backed `fetchRows` and CRUD.
 
+The [`pendingChanges`](@/api/options.md#pendingchanges) option, which holds edits until a commit, stays off, with a warning, while `dataProvider` is set. See [Pending changes](@/guides/data-management/pending-changes/pending-changes.md).
+
 ## Fetch hooks and loading UI
 
 - [`beforeDataProviderFetch`](@/api/hooks.md#beforedataproviderfetch) — return `false` to cancel a fetch. The argument merges query fields with optional `skipLoading` (set on internal refetches after sort or CRUD). That flag is **not** passed to `fetchRows`.

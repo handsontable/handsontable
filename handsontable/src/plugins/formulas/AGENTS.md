@@ -242,6 +242,10 @@ changed goes into `#pendingPeerRewrites` (first `before`, last `after` per key).
   any are pending. `restoreState()` reads them from `context.other` on undo and from `state` on redo,
   and writes a text back only when the current text is still the one the step left - a formula
   edited since keeps its new text, and one `warnOnce` says so. A named expression keeps its options.
+- **Also outside a recording step, inside `_runSyncingPeers()`** (a value overlay's unrecorded discard and
+  disable removals): the candidates are listed and the peers' data is written, and nothing goes into
+  `#pendingPeerRewrites`, which the next step's capture would take. Every other unrecorded change keeps the
+  rule above.
 - **The peer grid's source data follows.** `#syncPeerSources()` finds the other grid through
   `getRegisteredHotInstances()`, checks `peer instanceof Formulas` (a grid from a second bundle is
   another class, and the `#` access would throw), and writes the engine's formulas into its source
@@ -2110,6 +2114,83 @@ destroyed right after, when this grid was its last user. The FormulaBuilder plug
 there, and that cancels an open formula edit, whose render runs this plugin's `afterRenderer`. Run after
 the `HYPERLINK` cleanup, that render wrapped the anchors again and refilled `#hyperlinkCells`. The
 listener set lives on the plugin instance across enable cycles and is cleared in `destroy()`.
+
+## A value overlay over the data source (PendingChanges)
+
+While a value overlay holds pending values, the engine holds the pending layer, which is what the grid
+shows: every write hook this plugin listens to still fires per edit (the overlay holds back `afterChange`
+only), and `getSourceDataArray()` reads through the overlay, so a resync feeds pending values too. Nothing
+in this plugin names the overlay's owner. The owner calls two `@private` methods, through
+`hot.getPlugin('formulas')` and a structural type of its own, after checking `.enabled`:
+
+- **`_writeCellsToEngine(changes)`** writes cells into the engine with no data write (`[physicalRow, prop,
+  oldValue, newValue]`, the `afterSetSourceDataAtCell` format, raw values), through the restored-write path
+  of `#writeSourceChangesToEngine(changes, true)`: one `runEngineBatch()` (so one recalculation, one
+  `valuesUpdated`, and it joins a `batchEvaluation` hold), the dependents validated once, the other grids on
+  the engine painted once. It draws a new `dataVersion` (`#markDataChanged()`). The caller changed what the
+  grid shows for those cells without a write hook: a discard, a disable or a sheet switch dropped pending
+  values, or a bypass write rebased a cell that keeps its pending value. Never replace it with
+  `engine.undo()` (the engine's stack holds entries the grid never made) or with a loop of
+  `setSourceDataAtCell()` (one recalculation per cell).
+- **`_getDependentColumns(cells)`** returns the physical columns of this grid's formulas that read the
+  cells (`[physicalRow, prop]`), directly or through other formulas and ranges, from the engine's
+  dependency graph (`#collectDependentKeys()` with its per-cell callback, a wrapper of `#walkDependents()`). Formulas on other sheets and in a
+  column the grid does not show are left out. The overlay's commit uses it to decide whether a sort or a
+  filter on a formula column is stale.
+- **`_setHeldFormulaTexts(holder)`** registers the formula text the overlay holds outside the engine (the
+  committed text under a pending value) on the plugin instance, enabled or not. After each own `after*` row
+  or column listener, `#rewriteHeldFormulaTexts()` asks this grid's holder and every other grid's on the
+  engine (`getRegisteredHotInstanceList()`, `instanceof Formulas`), places each text on a throwaway engine
+  (same class, `{ ...getConfig(), undoLimit: 0 }`, the same sheet names) at the engine address it had BEFORE
+  the change (`toIndexBeforeChange()`; another sheet's cells did not move), replays the change there, and
+  hands the cells whose text changed to `holder.rewrite()` (another grid's inside its `suppress()`). The
+  shared engine sees nothing: no event, no undo entry, no recalculation. It runs only when a holder lists a
+  cell, and skips a grid out of the physical order with one warning (`formulas.heldFormulaTextNotRewritten`).
+  A host without an overlay pays one registry walk per row or column change.
+- **`_isWritingPeerRewrites()`** answers `true` while `#syncPeerSources()` writes another grid's rewritten
+  formulas into this grid's source (`#peerRewriteWriteDepth`): such a write is structural, as this grid's own
+  write-back is, and the overlay sends it to the data source.
+- **`_runSyncingPeers(fn)`** makes the row and column changes inside `fn` list the other sheets' candidate
+  formulas and write the peers' source data even when no step records (`#unrecordedPeerSyncDepth`), and
+  records nothing then. The overlay wraps its discard and disable removals, which run unrecorded. Without it
+  the engine took a peer's `=Data!A2*3` back while the peer's data kept it.
+- **`_toEngineCells(cells)`** turns `[physicalRow, prop, value]` cells of this grid's sheet into
+  `{ address, value }` engine cells (the address by physical row, the value through the `valueGetter` and the
+  engine-bound escaping, as an edit's), and **`_writeEngineCells(cells)`** writes such cells later, in one engine
+  batch inside a plugin write scope, on whatever sheet they name (a sheet removed since, or a cell the engine
+  refuses, is skipped). The overlay reads them for a sheet while this grid still shows it, and writes them when
+  it ends the session of a sheet the sheets bar no longer shows.
+- **`_getDependentCells(cells, limit)`** returns the formula cells that depend, directly or through other
+  formulas and ranges, on `[physicalRow, prop]` cells of this grid's sheet, with their values, for the overlay's
+  `showImpact` (it keeps a dependent's committed result before its pending value reaches the engine). It flushes
+  a held recalculation first, walks with `#walkDependents()` (which `#collectDependentKeys()` now wraps, so the
+  deferred-write split and `_getDependentColumns()` walk the same way), and stops at `limit` reached cells
+  (`isComplete: false`). A cell of this grid's sheet comes back with its physical row and column (translated
+  through the axis syncers' `getPhysicalIndexFromHfIndex()`, so a trimmed row is included) and the value the
+  grid shows (`#toGridValue()`, the tail of `#onModifyData`: a date or time cell's serial as its date or time,
+  an error as its text). A cell of another sheet comes back by its engine address with the engine's raw value; a
+  named expression is left out. **`_toEngineAddresses(cells)`** and **`_fromEngineCells(cells)`** move kept
+  `[physicalRow, physicalColumn]` cells to engine addresses of the bound sheet and back (turning a `raw` value
+  into the grid's value then), for a sheets bar switch. Without the overlay nothing calls them, and a grid
+  without PendingChanges behaves as before (the walk's refactor keeps its order and its results).
+- **An engine-detach listener can still write** (`#isNotifyingEngineDetach`, which `_writeCellsToEngine()`
+  accepts): the overlay gives the engine the committed values back when this plugin is turned off first.
+  `disablePlugin()` drops a resync the settings update owes BEFORE it calls the listeners, because their
+  repaint drained it and wrote the grid's data (through the overlay) over what the listener wrote.
+
+Two rules for changes made here:
+
+- **`#syncFormulasToSourceData()` keeps its source, `'Formulas.syncSourceData'`, and runs inside the
+  `after*` hook of the row or column change that caused it.** The overlay tells a structural rewrite (the
+  text goes to the data source at once) from a cell move's (the text stays pending with the moved values)
+  by whether the listeners of `afterCreateRow`, `afterCreateCol`, `afterRemoveRow` or `afterRemoveCol` are
+  running. A write-back moved out of those listeners, or a new one added on another path, is taken for a
+  move and becomes a pending change.
+- **A read of a cell the engine holds a formula for ends in the engine, even past the overlay**
+  (`modifyData`). The overlay therefore answers the committed value of a cell whose pending value is a
+  formula from its own store, and an unchanged formula cell has no committed result while values are
+  pending: sorting, filtering and ColumnSummary over a formula column read values calculated from the
+  pending inputs. That is accepted and documented in `../pendingChanges/AGENTS.md`, "Formulas (stage 7)".
 
 ## Where to look next
 

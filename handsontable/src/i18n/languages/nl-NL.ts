@@ -272,6 +272,24 @@ const dictionary = {
     'Selectielimiet van [count] bereikt. Schakel een optie uit om een andere te ' +
     'selecteren.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Opmerking bij [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'niet-opgeslagen wijziging',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'gewijzigd van [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'beïnvloed door niet-opgeslagen wijzigingen',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'verhoogd met [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'verlaagd met [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'gemarkeerd voor verwijdering',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'nieuwe rij',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'nieuwe kolom',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 wijziging opgeslagen',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] wijzigingen opgeslagen',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Wijzigingen verworpen',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Wijzigingen niet opgeslagen: 1 cel is ongeldig',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Wijzigingen niet opgeslagen: [count] cellen zijn ongeldig',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Rij herstellen', 'Rijen herstellen'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Kolom herstellen', 'Kolommen herstellen'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Wijziging terugdraaien', 'Wijzigingen terugdraaien'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 wijziging teruggedraaid',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] wijzigingen teruggedraaid',
 };
 
 export default dictionary;

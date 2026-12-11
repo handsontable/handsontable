@@ -12,6 +12,39 @@ The plugin is unusual in two ways, and both are the source of most of its bugs:
    range bound are physical indexes, on both axes, and every Handsontable call that reads or writes a cell
    takes a visual one. See "Translate at every call" below.
 
+## Under a value overlay: calculate on committed values, write past it by source (PendingChanges)
+
+- **`calculate()` runs inside `this.hot._runOnCommittedValues('summary', …)`**, so while PendingChanges
+  holds pending values a total is the committed one (AG Grid aggregation does the same), `custom`
+  functions included, since they run inside. The total moves on `commit()`: the commit fires one
+  `afterChange` (source `'pendingChanges.commit'`) and `#onAfterChange` refreshes the changed endpoints.
+  During the session the edits' `afterChange` is held, so nothing refreshes; `discard()` leaves the total
+  where it was.
+- **The re-anchor emptiness probe reads committed values too.** On a row removal a `reversedRowCoords`
+  endpoint re-anchors only onto an empty slot (`endpoints.ts`, the `isRemoval` branch); that
+  `getSourceDataAtCell()` runs inside `_runOnCommittedValues('summary', …)`, so a pending value in the slot
+  does not decide it.
+- **The results are written with NO suspension and pass through by source.** Every write goes through
+  `setDataAtCell(…, 'ColumnSummary.set' | 'ColumnSummary.reset')`, and PendingChanges lets those two
+  sources through to the data source (`CellValueOverlay#write(…, source)` declines them, and `holdChanges()`
+  answers `false`, so their `afterChange` fires at once). A result is derived from committed values, so it
+  is committed data and never becomes a pending change. Because the overlay is not suspended, the change
+  hooks of a summary write (`beforeChange`, `afterChange`, a validator) run with the pending layer in
+  force: a listener that reacts to a summary write and writes another cell writes a pending change. Do not
+  wrap the writes in `_runWithoutValueOverlay()` / `_runOnCommittedValues()`: an earlier draft did, which
+  sent those listener writes to the data source, and a numeric (validated) destination landed after the
+  suspension ended (its validator answers a task later) and became a pending total that joined every
+  commit and went blank on `discard()`. Changing a source name breaks the pass-through
+  (`PASS_THROUGH_SOURCES` in `../pendingChanges/pendingChanges.ts`).
+- **`#writeCachedResults()` is the one batch write.** The four batch paths (`resetAllEndpoints()`,
+  `refreshAllEndpoints()`, `refreshChangedEndpoints()`, `refreshEndpointsBySourceColumns()`) write the
+  cached results through it as one `ColumnSummary.reset` change and empty the cache; the single-endpoint
+  `render` branch of `setEndpointValue()` writes with `ColumnSummary.set`. A new write site uses one of
+  those two sources, or its result becomes a pending change.
+
+Pinned by `__tests__/committedReads.unit.js` (with PendingChanges and with a test overlay). The user-visible
+side is `tests/e2e/pending-changes-committed-views.spec.ts` (text and numeric totals, commit, discard).
+
 ## Never compare an endpoint row against `countRows()`
 
 `countRows()` counts only *visible* rows, and it shrinks whenever a plugin trims — NestedRows collapsing a
@@ -509,6 +542,9 @@ and `tests/e2e/sheets-bar-column-summary-round-trip.spec.ts`.
 ## Testing
 
 - `npm run test:e2e --prefix handsontable -- --testPathPattern='columnSummary'`
+- `npm run test:unit --prefix handsontable -- --testPathPattern='columnSummary'` (includes
+  `__tests__/committedReads.unit.js`, the summaries under a value overlay).
+- Under PendingChanges, in a real browser: `tests/e2e/pending-changes-committed-views.spec.ts`.
 
 Note: the legacy Jasmine E2E runner swallows `console.log`, so debugging a calculation there needs an
 assertion, not a print.
@@ -520,3 +556,12 @@ While core's `_applySettingsAndData()` applies settings ahead of their data (`is
 refresh is skipped: run against the rows the grid still held, the endpoints were checked against the wrong
 size and their results were written into those rows. `onDataReady()` parses and computes the pending
 endpoints, or recalculates the ones already parsed, because the load replaced the rows they read.
+
+## A vetoed removal
+
+The `beforeRemoveRow` / `beforeRemoveCol` listeners run at the last order (`Number.MAX_SAFE_INTEGER`) and
+skip a removal an earlier listener vetoed (the hook then hands `false` as the index). The reset they do
+empties the function endpoints and records an offset that only the `after` hook puts right, and a vetoed
+removal fires no `after` hook: run at the default order, a function endpoint stayed empty after any veto.
+PendingChanges vetoes every removal of a session, one order before this
+(`__tests__/vetoedRemoval.unit.js`).

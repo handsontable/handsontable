@@ -161,6 +161,7 @@ Search for an option by name, or filter the list down to a single level.
 | <span data-option="dateTimeFormat" data-levels="grid columns cells cell"></span>[`dateTimeFormat`](@/api/options.md#datetimeformat) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="defaultDate" data-levels="grid columns cells cell"></span>[`defaultDate`](@/api/options.md#defaultdate) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="density" data-levels="grid"></span>[`density`](@/api/options.md#density) | Yes | No | No | No | Core |  |
+| <span data-option="dependsOn" data-levels="columns"></span>[`dependsOn`](@/api/options.md#dependson) | No | Yes | No | No | PendingChanges |  |
 | <span data-option="dialog" data-levels="grid"></span>[`dialog`](@/api/options.md#dialog) | Yes | No | No | No | Dialog |  |
 | <span data-option="disableVisualSelection" data-levels="grid columns cells cell"></span>[`disableVisualSelection`](@/api/options.md#disablevisualselection) | Yes | Yes | Yes | Yes | Core | Row and column headers read the grid-level value only, and so does the check that gates dragging a selection with `moveCells`. |
 | <span data-option="dragToScroll" data-levels="grid"></span>[`dragToScroll`](@/api/options.md#dragtoscroll) | Yes | No | No | No | DragToScroll |  |
@@ -238,6 +239,7 @@ Search for an option by name, or filter the list down to a single level.
 | <span data-option="outsideClickDeselects" data-levels="grid"></span>[`outsideClickDeselects`](@/api/options.md#outsideclickdeselects) | Yes | No | No | No | Core |  |
 | <span data-option="pagination" data-levels="grid"></span>[`pagination`](@/api/options.md#pagination) | Yes | No | No | No | Pagination |  |
 | <span data-option="parsePastedValue" data-levels="grid columns cells cell"></span>[`parsePastedValue`](@/api/options.md#parsepastedvalue) | Yes | Yes | Yes | Yes | CopyPaste |  |
+| <span data-option="pendingChanges" data-levels="grid"></span>[`pendingChanges`](@/api/options.md#pendingchanges) | Yes | No | No | No | PendingChanges |  |
 | <span data-option="placeholder" data-levels="grid columns cells cell"></span>[`placeholder`](@/api/options.md#placeholder) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="placeholderCellClassName" data-levels="grid columns cells cell"></span>[`placeholderCellClassName`](@/api/options.md#placeholdercellclassname) | Yes | Yes | Yes | Yes | Core |  |
 | <span data-option="preserveNumericLiteral" data-levels="grid columns cells cell"></span>[`preserveNumericLiteral`](@/api/options.md#preservenumericliteral) | Yes | Yes | Yes | Yes | Core |  |

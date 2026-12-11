@@ -433,6 +433,8 @@ export class CopyPaste extends BasePlugin {
     this.addHook('afterSelection', this.#onAfterSelection);
     this.addHook('afterSelectionEnd', this.#onAfterSelectionEnd);
     this.addHook('afterChange', this.#onAfterChange);
+    // A cell value layer (PendingChanges) holds `afterChange` back: the pasted range is still selected.
+    this.addHeldChangesListener(this.#onAfterChange);
     this.addHook('beforeKeyDown', this.#onBeforeKeyDown);
 
     // The same three listeners go on up to three targets, because a clipboard event reaches

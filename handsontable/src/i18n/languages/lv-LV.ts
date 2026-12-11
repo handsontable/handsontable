@@ -269,6 +269,24 @@ const dictionary = {
     'Sasniegts atlases ierobežojums: [count]. Lai atlasītu citu opciju, noņemiet atzīmi kādai no ' +
     'atlasītajām.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'nesaglabāta izmaiņa',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'mainīts no [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'ietekmē nesaglabātas izmaiņas',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'palielināts par [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'samazināts par [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'atzīmēts noņemšanai',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'jauna rinda',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'jauna kolonna',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Saglabāta 1 izmaiņa',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Saglabātās izmaiņas: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Izmaiņas atmestas',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Izmaiņas nav saglabātas: 1 šūna nav derīga',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Izmaiņas nav saglabātas. Nederīgās šūnas: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Atjaunot rindu', 'Atjaunot rindas'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Atjaunot kolonnu', 'Atjaunot kolonnas'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Atsaukt izmaiņu', 'Atsaukt izmaiņas'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 izmaiņa atsaukta',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Atsauktās izmaiņas: [count]',
 };
 
 export default dictionary;

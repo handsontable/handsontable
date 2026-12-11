@@ -374,6 +374,7 @@ The table lists the tier that includes each feature. For prices, see the
 | Nested rows | Yes |
 | Notifications | Yes |
 | Pagination | Yes |
+| Pending changes | Yes |
 | Row moving | Yes |
 | Row resizing | Yes |
 | Row selection | Yes |

@@ -1739,6 +1739,113 @@ export const REGISTERED_HOOKS = [
   'afterAsyncValuesIdle',
 
   /**
+   * Fired by the {@link PendingChanges} plugin when the first edit of a session becomes pending. It fires
+   * once per session: again only after a commit or a discard ends the session.
+   *
+   * @event Hooks#afterStartChanges
+   * @since 19.1.0
+   */
+  'afterStartChanges',
+
+  /**
+   * Fired by the {@link PendingChanges} plugin before it writes the pending changes to the data source.
+   * Return `false` to cancel the commit: the changes stay pending.
+   *
+   * @event Hooks#beforeCommitChanges
+   * @since 19.1.0
+   * @param {object} changes The pending changes, as {@link PendingChanges#getChanges} returns them.
+   * @returns {boolean|undefined} Return `false` to cancel the commit.
+   * @example
+   * ```js
+   * new Handsontable(element, {
+   *   pendingChanges: true,
+   *   // refuse a commit that changes more than 100 cells
+   *   beforeCommitChanges: (changes) => changes.cells.length <= 100,
+   * });
+   * ```
+   */
+  'beforeCommitChanges',
+
+  /**
+   * Fired by the {@link PendingChanges} plugin after it wrote the pending changes to the data source and
+   * fired `afterChange` with them.
+   *
+   * @event Hooks#afterCommitChanges
+   * @since 19.1.0
+   * @param {object} changes The changes that were committed, as {@link PendingChanges#getChanges} returned them.
+   */
+  'afterCommitChanges',
+
+  /**
+   * Fired by the {@link PendingChanges} plugin before it throws the pending changes away. Return `false`
+   * to cancel the discard: the changes stay pending.
+   *
+   * @event Hooks#beforeDiscardChanges
+   * @since 19.1.0
+   * @param {object} changes The pending changes, as {@link PendingChanges#getChanges} returns them.
+   * @returns {boolean|undefined} Return `false` to cancel the discard.
+   * @example
+   * ```js
+   * new Handsontable(element, {
+   *   pendingChanges: true,
+   *   // ask before throwing the changes away
+   *   beforeDiscardChanges: () => window.confirm('Discard your changes?'),
+   * });
+   * ```
+   */
+  'beforeDiscardChanges',
+
+  /**
+   * Fired by the {@link PendingChanges} plugin after it threw the pending changes away.
+   *
+   * @event Hooks#afterDiscardChanges
+   * @since 19.1.0
+   * @param {object} changes The changes that were discarded, as {@link PendingChanges#getChanges} returned them.
+   */
+  'afterDiscardChanges',
+
+  /**
+   * Fired by the {@link PendingChanges} plugin once per operation that changed what is pending: an edit, a
+   * value typed back to its committed value, an undo or a redo, an inserted row or column, a row or column
+   * marked for removal or restored, a `'pendingChanges.bypass'` write to a pending cell, a commit, a discard,
+   * and a session that ends on a data load, a data replacement or when the plugin is turned off. With the
+   * SheetsBar plugin a sheet switch that shows another session fires it too. A paste of many cells, or the
+   * edits of one `batch()`, fire it once, after the values that wait for a validator have landed. It never
+   * fires while the pending changes stay as they were.
+   *
+   * It fires synchronously, after the operation was recorded for undo, so an edit or a `commit()` made in the
+   * listener is an undo step of its own, after the operation's.
+   *
+   * It carries counts, not the changes: building the change set costs about as much as an edit on a large
+   * session. Call {@link PendingChanges#getChanges} for the changes themselves. A change of the validity of a
+   * pending value alone does not fire it.
+   *
+   * @event Hooks#afterUpdateChanges
+   * @since 19.1.0
+   * @param {object} summary The counts of what is pending now.
+   * @param {boolean} summary.hasChanges What {@link PendingChanges#hasChanges} answers.
+   * @param {number} summary.total The changes a commit would save: `cells` plus the inserted and removed rows
+   * and columns.
+   * @param {number} summary.cells The length of `getChanges().cells`.
+   * @param {number} summary.insertedCells The length of `getChanges().insertedCells`.
+   * @param {number} summary.insertedRows The length of `getChanges().insertedRows`.
+   * @param {number} summary.removedRows The length of `getChanges().removedRows`.
+   * @param {number} summary.insertedColumns The length of `getChanges().insertedColumns`.
+   * @param {number} summary.removedColumns The length of `getChanges().removedColumns`.
+   * @example
+   * ```js
+   * new Handsontable(element, {
+   *   pendingChanges: true,
+   *   afterUpdateChanges({ hasChanges, total }) {
+   *     saveButton.disabled = !hasChanges;
+   *     status.textContent = `${total} unsaved changes`;
+   *   },
+   * });
+   * ```
+   */
+  'afterUpdateChanges',
+
+  /**
    * Fired before aligning the cell contents.
    *
    * @event Hooks#beforeCellAlignment

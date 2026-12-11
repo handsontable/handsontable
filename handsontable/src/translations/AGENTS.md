@@ -24,3 +24,11 @@ Pointers:
 - Deep reference: `handsontable/.ai/INDEX-MAPPING.md`
 - Skill: `coordinate-systems`
 - `handsontable/AGENTS.md` — "Three Coordinate Systems"
+
+## `indexShift.ts`
+
+`getFirstInsertedIndex()` and `countLowerIndexes()` hold the one rule for following physical indexes through
+the mapper's `indexesInserted` / `indexesRemoved` local hooks: the `end` mode puts a block one index after
+the first inserted one, never past the count from before the insert. `core/recordTracker.ts` and the
+PendingChanges store both use them. `indexesInserted` fires before the maps get their new slots, and
+`indexesRemoved` before they lose the removed ones.

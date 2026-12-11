@@ -21,6 +21,7 @@ interface MetaManagerLocalHooks {
   afterGetCellMeta: (cellMeta: CellProperties) => void;
   extendTransientCellMeta: (cellMeta: CellProperties) => void;
   invalidateMetaExtensions: () => void;
+  beforeCellMetaSnapshot: () => void;
 }
 
 /**
@@ -615,6 +616,10 @@ export default class MetaManager {
    * @returns {{physicalRow: number, physicalColumn: number, key: string, value: *}[]}
    */
   getUserDefinedCellMetas() {
+    // A plugin that layers a value over a stored cell meta for a while (PendingChanges forces `readOnly` on the
+    // cells of a row marked for removal) takes it off here, so the snapshot holds what the user set.
+    this.runLocalHooks('beforeCellMetaSnapshot');
+
     return this.cellMeta.getUserDefinedMetas();
   }
 
@@ -681,6 +686,8 @@ export default class MetaManager {
    * @returns {{physicalRow: number, physicalColumn: number, key: string, value: *}[]}
    */
   getCellOptionCellMetas() {
+    this.runLocalHooks('beforeCellMetaSnapshot');
+
     return this.cellMeta.getCellOptionMetas();
   }
 

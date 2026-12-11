@@ -1,0 +1,143 @@
+import Handsontable from 'handsontable/base';
+import { registerPlugin, PendingChanges } from 'handsontable/plugins';
+import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
+
+registerPlugin(PendingChanges);
+
+describe('PendingChanges when the data is replaced', () => {
+  let container;
+  let warn;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warn.mockRestore();
+    container.remove();
+  });
+
+  function createGrid(settings = {}) {
+    return new Handsontable(container, {
+      pendingChanges: true,
+      licenseKey: TEST_LICENSE_KEY,
+      ...settings,
+    });
+  }
+
+  function makeChanges(hot) {
+    hot.setDataAtCell(0, 0, 'A');
+    hot.alter('remove_row', 1, 1);
+    hot.alter('insert_row_below', 2, 1);
+    hot.setDataAtCell(3, 0, 'new');
+  }
+
+  [
+    ['updateData()', (hot, data) => hot.updateData(data)],
+    ['updateSettings({ data })', (hot, data) => hot.updateSettings({ data })],
+  ].forEach(([name, replace]) => {
+    it(`${name} with another array ends the session: nothing pending, no row removed, one warning`, () => {
+      const hot = createGrid({ data: [['a'], ['b'], ['c']] });
+      const plugin = hot.getPlugin('pendingChanges');
+      const hooks = jest.fn();
+      const other = [['x'], ['y'], ['z'], ['w']];
+
+      makeChanges(hot);
+      ['afterDiscardChanges', 'afterCommitChanges', 'afterRemoveRow', 'afterChange'].forEach((hook) => {
+        hot.addHook(hook, (...args) => (hook === 'afterChange' && args[0] === null ? null : hooks(hook)));
+      });
+      replace(hot, other);
+
+      expect(plugin.getChanges()).toEqual({
+        cells: [],
+        insertedCells: [],
+        insertedRows: [],
+        removedRows: [],
+        insertedColumns: [],
+        removedColumns: [],
+        affected: [],
+      });
+      expect(plugin.hasChanges()).toBe(false);
+      expect(plugin.isActive()).toBe(true);
+      expect(hot.getData()).toEqual([['x'], ['y'], ['z'], ['w']]);
+      expect(hot.getCellMeta(1, 0).readOnly).toBe(false);
+      expect(hooks).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0].join(' ')).toContain('replaced the data');
+
+      // No flag is left to act on another record.
+      expect(plugin.commit()).toBe(false);
+      expect(plugin.discard()).toBe(false);
+      expect(other).toEqual([['x'], ['y'], ['z'], ['w']]);
+    });
+
+    it(`${name} with the same array keeps the session`, () => {
+      const data = [['a'], ['b'], ['c']];
+      const hot = createGrid({ data });
+      const plugin = hot.getPlugin('pendingChanges');
+
+      makeChanges(hot);
+      // The array the grid holds, with the inserted row in it: what a wrapper sends again on a render.
+      replace(hot, data);
+
+      expect(plugin.getChanges().cells.map(({ physicalRow, newValue }) => [physicalRow, newValue])).toEqual([[0, 'A']]);
+      expect(plugin.getChanges().insertedRows).toEqual([3]);
+      expect(plugin.getChanges().removedRows).toEqual([1]);
+      expect(hot.getDataAtCell(3, 0)).toBe('new');
+      expect(warn).not.toHaveBeenCalled();
+
+      expect(plugin.commit()).toBe(true);
+      expect(data).toEqual([['A'], ['c'], ['new']]);
+    });
+  });
+
+  it('does not warn when another array arrives with nothing pending', () => {
+    const hot = createGrid({ data: [['a']] });
+
+    hot.updateData([['x']]);
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps following the array a second replacement brought', () => {
+    const hot = createGrid({ data: [['a']] });
+    const plugin = hot.getPlugin('pendingChanges');
+    const second = [['x'], ['y']];
+
+    hot.updateData(second);
+    hot.setDataAtCell(0, 0, 'X');
+    hot.updateData(second);
+
+    expect(plugin.getChanges().cells.length).toBe(1);
+
+    hot.loadData(second);
+    hot.setDataAtCell(1, 0, 'Y');
+    hot.updateData(second);
+
+    expect(plugin.getChanges().cells.map(({ newValue }) => newValue)).toEqual(['Y']);
+  });
+
+  it('keeps the session when the array a load brought is sent again', () => {
+    const hot = createGrid({ data: [['a']] });
+    const loaded = [['x'], ['y']];
+
+    hot.loadData(loaded);
+    hot.setDataAtCell(0, 0, 'X');
+    hot.updateData(loaded);
+
+    expect(hot.getPlugin('pendingChanges').getChanges().cells.length).toBe(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('a commitAsync() waiting when another array arrives resolves to false', async() => {
+    const hot = createGrid({ data: [['a']] });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 0, 'A');
+    hot.updateData([['x']]);
+
+    await expect(plugin.commitAsync()).resolves.toBe(false);
+  });
+});

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture - pending changes with committed views</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the Playwright
+    // projects, mapped through fixed allowlists to LITERALS so a crafted param can never be
+    // reflected into the document. An ABSENT param keeps the default (main / plain UMD) so the
+    // fixture stays browsable by hand; an unknown value THROWS rather than falling back: a typo
+    // in the project config must be one red leg, never a silently mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    // `Object.hasOwn`, not a bare lookup: a plain object inherits `constructor`, `toString` and
+    // `__proto__`, so `?theme=constructor` would resolve to a truthy inherited value, sail past the
+    // guard below and be written into the document. Only the map's own keys are allowed.
+    const htPick = (map, value, fallback, label) => {
+      const key = value ?? fallback;
+
+      if (!Object.hasOwn(map, key)) {
+        throw new Error('Unknown ?' + label + '= value: ' + JSON.stringify(value));
+      }
+
+      return map[key];
+    };
+
+    window.htTheme = htPick(
+      { main: 'main', horizon: 'horizon', classic: 'classic' }, htParams.get('theme'), 'main', 'theme');
+    window.htBundle = htPick(
+      { umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' }, htParams.get('bundle'), 'umd', 'bundle');
+    // `?reapply=0` turns `reapplyViewOnCommit` off.
+    window.htReapply = htPick({ 0: false, 1: true }, htParams.get('reapply'), '1', 'reapply');
+    // `?total=text` types the total cell `text`, so it has no validator and the summary write is
+    // synchronous; the default keeps it `numeric`, like the rest of its column.
+    window.htTotalType = htPick({ numeric: 'numeric', text: 'text' }, htParams.get('total'), 'numeric', 'total');
+
+    // Written into <head> so the themed stylesheet is present before first render.
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    Fixture for PendingChanges with the views that read committed values. One grid over `window.appData`:
+    a text column (`name`) and a numeric one (`qty`), both sortable by their header, with ColumnSorting,
+    Filters and a ColumnSummary total of `qty` in a bottom-pinned row (`fixedRowsBottom: 1`), which is out
+    of the sort and, with `filterFixedRows: false`, out of the filter. A session is open from init
+    (`autoStart` defaults to true). `?reapply=0` sets `reapplyViewOnCommit: false`; `?total=text` types the
+    total cell `text` (default: `numeric`). `window.afterChangeCalls`
+    records the source of each `afterChange` call made after the grid was built, and
+    `window.viewPasses` each `afterColumnSort` (`'sort'`) and `afterFilter` (`'filter'`). Cells carry
+    data-testid="cell-<row>-<col>" by visual position and the top header data-testid="col-header-<col>".
+  -->
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    window.appData = [
+      { name: 'Alpha', qty: 30 },
+      { name: 'Bravo', qty: 10 },
+      { name: 'Charlie', qty: 20 },
+      { name: 'Total', qty: null },
+    ];
+    window.afterChangeCalls = [];
+
+    const container = document.getElementById('grid');
+
+    container.className = `ht-theme-${window.htTheme}`;
+
+    try {
+      const hot = new Handsontable(container, {
+        data: window.appData,
+        columns: [{ data: 'name' }, { data: 'qty', type: 'numeric' }],
+        colHeaders: ['Name', 'Qty'],
+        colWidths: [120, 80],
+        rowHeaders: true,
+        width: 400,
+        height: 220,
+        fixedRowsBottom: 1,
+        columnSorting: true,
+        filters: { filterFixedRows: false },
+        columnSummary: [{ sourceColumn: 1, destinationRow: 3, destinationColumn: 1, type: 'sum', ranges: [[0, 2]] }],
+        pendingChanges: { reapplyViewOnCommit: window.htReapply },
+        cells(physicalRow, physicalColumn) {
+          return physicalRow === 3 && physicalColumn === 1 ? { type: window.htTotalType } : {};
+        },
+        afterRenderer(td, row, col) {
+          td.setAttribute('data-testid', `cell-${row}-${col}`);
+        },
+        afterGetColHeader(col, th) {
+          if (col >= 0) {
+            th.setAttribute('data-testid', `col-header-${col}`);
+          }
+        },
+        licenseKey: window.htTestLicenseKey,
+      });
+
+      // Only the calls a test causes count: the init load and the first summary write are not among them.
+      window.afterChangeCalls = [];
+      hot.addHook('afterChange', (changes, source) => {
+        window.afterChangeCalls.push(source);
+      });
+      // Each sort and filter pass, so a test can tell "the commit applied no view" from "it applied one
+      // that happened to leave the rows where they were".
+      window.viewPasses = [];
+      hot.addHook('afterColumnSort', () => {
+        window.viewPasses.push('sort');
+      });
+      hot.addHook('afterFilter', () => {
+        window.viewPasses.push('filter');
+      });
+
+      window.hot = hot;
+    } catch (error) {
+      window.htBuildError = String(error && error.stack || error);
+    }
+  </script>
+</body>
+</html>

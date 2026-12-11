@@ -274,6 +274,24 @@ const dictionary = {
     'Se alcanzó el límite de selección de [count]. Desmarque una opción para seleccionar ' +
     'otra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comentario de [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'cambio sin guardar',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'cambiado de [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'afectado por cambios sin guardar',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'aumentó en [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'disminuyó en [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'marcado para eliminar',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'fila nueva',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'columna nueva',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 cambio guardado',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] cambios guardados',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Cambios descartados',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Cambios no guardados: 1 celda no es válida',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Cambios no guardados: [count] celdas no son válidas',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Restaurar fila', 'Restaurar filas'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Restaurar columna', 'Restaurar columnas'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Revertir cambio', 'Revertir cambios'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 cambio revertido',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] cambios revertidos',
 };
 
 export default dictionary;

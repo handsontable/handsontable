@@ -121,6 +121,11 @@ export class OperationScope {
    */
   #settleListeners = new Set<SettleListener>();
   /**
+   * Called when a transaction settled, after every settle listener (UndoRedo records the step there). A
+   * listener here can make its own changes, which open a transaction of their own, recorded after this one.
+   */
+  #afterSettleListeners = new Set<SettleListener>();
+  /**
    * The transactions that settled, so none settles twice.
    */
   #settled = new WeakSet<OperationTransaction>();
@@ -170,6 +175,16 @@ export class OperationScope {
    */
   isActive(): boolean {
     return this.current() !== null;
+  }
+
+  /**
+   * Tells whether a transaction is open, also while the scope is suppressed: a suppressed pass (a data load, a
+   * settings update) can run inside an operation, which settles after it. `isActive()` answers `false` there.
+   *
+   * @returns {boolean}
+   */
+  isOpen(): boolean {
+    return this.#stack.length > 0;
   }
 
   /**
@@ -470,12 +485,32 @@ export class OperationScope {
   }
 
   /**
+   * Registers a listener called once a transaction settled and every settle listener ran, whenever it was
+   * added. A listener that throws does not keep the others from running; the first error is thrown after them.
+   *
+   * @param {Function} listener The listener.
+   */
+  addAfterSettleListener(listener: SettleListener) {
+    this.#afterSettleListeners.add(listener);
+  }
+
+  /**
+   * Removes a listener registered by `addAfterSettleListener()`.
+   *
+   * @param {Function} listener The listener.
+   */
+  removeAfterSettleListener(listener: SettleListener) {
+    this.#afterSettleListeners.delete(listener);
+  }
+
+  /**
    * Drops every open transaction and listener. Nothing settles after this call.
    */
   destroy() {
     this.#stack.length = 0;
     this.#openListeners.clear();
     this.#settleListeners.clear();
+    this.#afterSettleListeners.clear();
     this.#journaling = false;
   }
 
@@ -550,5 +585,31 @@ export class OperationScope {
 
     this.#settled.add(transaction);
     this.#settleListeners.forEach(listener => listener(transaction));
+
+    if (this.#afterSettleListeners.size > 0) {
+      this.#runAfterSettleListeners(transaction);
+    }
+  }
+
+  /**
+   * Hands a settled transaction to the after-settle listeners. Each one runs even when one before it threw, and
+   * the first error is thrown once all of them ran.
+   *
+   * @param {OperationTransaction} transaction The transaction.
+   */
+  #runAfterSettleListeners(transaction: OperationTransaction) {
+    let firstError: { error: unknown } | null = null;
+
+    Array.from(this.#afterSettleListeners).forEach((listener) => {
+      try {
+        listener(transaction);
+      } catch (error) {
+        firstError ??= { error };
+      }
+    });
+
+    if (firstError !== null) {
+      throw (firstError as { error: unknown }).error;
+    }
   }
 }

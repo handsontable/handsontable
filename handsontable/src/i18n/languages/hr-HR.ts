@@ -275,6 +275,24 @@ const dictionary = {
     'Dosegnuto je ograničenje odabira od [count]. Poništite odabir jedne opcije da biste odabrali ' +
     'drugu.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'nespremljena promjena',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'promijenjeno s [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'pod utjecajem nespremljenih promjena',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'povećano za [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'smanjeno za [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'označeno za uklanjanje',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'novi redak',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'novi stupac',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Spremljena 1 promjena',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Spremljene promjene: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Promjene odbačene',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Promjene nisu spremljene: 1 ćelija nije valjana',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Promjene nisu spremljene. Nevaljane ćelije: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Vrati redak', 'Vrati retke'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Vrati stupac', 'Vrati stupce'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Poništi promjenu', 'Poništi promjene'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 promjena poništena',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Poništene promjene: [count]',
 };
 
 export default dictionary;

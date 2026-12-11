@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture - pending changes with formulas</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the Playwright
+    // projects, mapped through fixed allowlists to LITERALS so a crafted param can never be
+    // reflected into the document. An ABSENT param keeps the default (main / plain UMD) so the
+    // fixture stays browsable by hand; an unknown value THROWS rather than falling back: a typo
+    // in the project config must be one red leg, never a silently mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    // `Object.hasOwn`, not a bare lookup: a plain object inherits `constructor`, `toString` and
+    // `__proto__`, so `?theme=constructor` would resolve to a truthy inherited value, sail past the
+    // guard below and be written into the document. Only the map's own keys are allowed.
+    const htPick = (map, value, fallback, label) => {
+      const key = value ?? fallback;
+
+      if (!Object.hasOwn(map, key)) {
+        throw new Error('Unknown ?' + label + '= value: ' + JSON.stringify(value));
+      }
+
+      return map[key];
+    };
+
+    window.htTheme = htPick(
+      { main: 'main', horizon: 'horizon', classic: 'classic' }, htParams.get('theme'), 'main', 'theme');
+    window.htBundle = htPick(
+      { umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' }, htParams.get('bundle'), 'umd', 'bundle');
+    // `?showPrevious=1` turns the plugin's `showPrevious` option on: a pending cell shows its committed
+    // value crossed out before the new one.
+    window.htShowPrevious = htPick({ 0: false, 1: true }, htParams.get('showPrevious'), '0', 'showPrevious');
+    // `?sheets=1` puts the grid in a sheets bar workbook: the items sheet and a `Summary` sheet whose D1 reads the
+    // items' total (`=Items!D4`), both on one engine.
+    window.htSheets = htPick({ 0: false, 1: true }, htParams.get('sheets'), '0', 'sheets');
+
+    // Written into <head> so the themed stylesheet is present before first render.
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    Fixture for PendingChanges with the Formulas plugin. One grid over `window.appData`, array rows: three
+    items (Bolts 2 x 10, Nuts 3 x 20, Washers 4 x 30) whose `Value` column holds `=Qty*Price`, and a
+    `Total` row whose `Value` is `=SUM(D1:D3)` (200). HyperFormula is loaded as an external script on the
+    base-bundle leg only (the full bundle carries it), the way `auto-link.html` does it. The context menu
+    and UndoRedo are on, and a session is open from init (`autoStart` defaults to true). `?showPrevious=1`
+    sets `pendingChanges: { showPrevious: true }`. `?sheets=1` shows the grid in a sheets bar workbook of two
+    sheets on one engine: `Items` (the rows above) and `Summary` (`['Total', null, null, '=Items!D4']`). `window.afterChangeCalls` records the source and the
+    `[row, prop]` of each change of every `afterChange` call made after the grid was built. Cells carry
+    data-testid="cell-<row>-<col>" by visual position.
+  -->
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    if (window.htBundle === 'handsontable.js') {
+      document.write('<scr' + 'ipt src="/tests/node_modules/hyperformula/dist/hyperformula.full.min.js"></scr' + 'ipt>');
+    }
+  </script>
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    window.appData = [
+      ['Bolts', 2, 10, '=B1*C1'],
+      ['Nuts', 3, 20, '=B2*C2'],
+      ['Washers', 4, 30, '=B3*C3'],
+      ['Total', null, null, '=SUM(D1:D3)'],
+    ];
+    window.afterChangeCalls = [];
+
+    const container = document.getElementById('grid');
+
+    container.className = `ht-theme-${window.htTheme}`;
+
+    try {
+      const engine = window.htSheets ? HyperFormula.buildEmpty({ licenseKey: 'internal-use-in-handsontable' }) : null;
+      const workbook = window.htSheets ? {
+        sheetsBar: {
+          sheets: [
+            { name: 'Items', data: window.appData, settings: { formulas: { engine, sheetName: 'Items' } } },
+            {
+              name: 'Summary',
+              data: [['Total', null, null, '=Items!D4']],
+              settings: { formulas: { engine, sheetName: 'Summary' } },
+            },
+          ],
+        },
+      } : { data: window.appData, formulas: { engine: HyperFormula } };
+      const hot = new Handsontable(container, {
+        ...workbook,
+        colHeaders: ['Item', 'Qty', 'Price', 'Value'],
+        columns: [{}, { type: 'numeric' }, { type: 'numeric' }, { type: 'numeric' }],
+        colWidths: [120, 80, 140, 100],
+        rowHeaders: true,
+        width: 520,
+        height: 220,
+        contextMenu: true,
+        pendingChanges: { showPrevious: window.htShowPrevious },
+        afterRenderer(td, row, col) {
+          td.setAttribute('data-testid', `cell-${row}-${col}`);
+        },
+        licenseKey: window.htTestLicenseKey,
+      });
+
+      // Only the calls a test causes count.
+      window.afterChangeCalls = [];
+      hot.addHook('afterChange', (changes, source) => {
+        window.afterChangeCalls.push({ source, cells: (changes ?? []).map(([row, prop]) => [row, prop]) });
+      });
+
+      window.hot = hot;
+    } catch (error) {
+      window.htBuildError = String(error && error.stack || error);
+    }
+  </script>
+</body>
+</html>

@@ -254,12 +254,12 @@ export class ColumnSummary extends BasePlugin {
     this.addHook('beforeCreateCol', (index: number, amount: number) => {
       this.endpoints!.resetSetupBeforeStructureAlteration('insert_col', index, amount);
     });
-    this.addHook('beforeRemoveRow', (index: number, amount: number) => {
-      this.endpoints!.resetSetupBeforeStructureAlteration('remove_row', index, amount);
-    });
-    this.addHook('beforeRemoveCol', (index: number, amount: number) => {
-      this.endpoints!.resetSetupBeforeStructureAlteration('remove_col', index, amount);
-    });
+    // Last, and not at all after a veto (the hook then hands `false` as the index). The reset empties the
+    // endpoint cells and records an offset that only the `after` hook puts right, and a vetoed removal fires no
+    // `after` hook: run earlier, a function endpoint stayed empty and moved on the next structural change. The
+    // PendingChanges plugin vetoes every removal of a session, one order before this.
+    this.addHook('beforeRemoveRow', this.#onBeforeRemoveRow, Number.MAX_SAFE_INTEGER);
+    this.addHook('beforeRemoveCol', this.#onBeforeRemoveCol, Number.MAX_SAFE_INTEGER);
 
     this.addHook('afterCreateRow', (index: number, amount: number, source: string) => {
       this.endpoints!.resetSetupAfterStructureAlteration('insert_row', index, amount, null, source);
@@ -386,10 +386,23 @@ export class ColumnSummary extends BasePlugin {
   /**
    * Calculates math for a single endpoint.
    *
+   * The summaries use the committed values while a value overlay holds pending ones (PendingChanges), as
+   * AG Grid aggregation does (`Core#_runOnCommittedValues()`). A `custom` function reads them too, since
+   * it runs inside.
+   *
    * @private
    * @param {object} endpoint Contains information about the endpoint.
    */
   calculate(endpoint: SummaryEndpoint): void {
+    this.hot._runOnCommittedValues('summary', () => this.#calculateResult(endpoint));
+  }
+
+  /**
+   * The body of `calculate()`: runs the endpoint's summary type and stores the result on the endpoint.
+   *
+   * @param {object} endpoint Contains information about the endpoint.
+   */
+  #calculateResult(endpoint: SummaryEndpoint): void {
     switch (endpoint.type!.toLowerCase()) {
       case 'sum':
         endpoint.result = this.calculateSum(endpoint);
@@ -766,6 +779,32 @@ export class ColumnSummary extends BasePlugin {
 
     return { value: endpoints.resolveDependencyResult(destinationEndpoint) };
   }
+
+  /**
+   * Resets the endpoints before rows are removed. Skipped after a veto, when the hook hands `false` as the
+   * index: a vetoed removal fires no `afterRemoveRow`, which is the only hook that puts the reset right.
+   *
+   * @param {number|false} index The visual index of the first removed row, or `false` after a veto.
+   * @param {number} amount The number of removed rows.
+   */
+  #onBeforeRemoveRow = (index: number | false, amount: number) => {
+    if (index !== false) {
+      this.endpoints!.resetSetupBeforeStructureAlteration('remove_row', index, amount);
+    }
+  };
+
+  /**
+   * Resets the endpoints before columns are removed. Skipped after a veto, when the hook hands `false` as the
+   * index: a vetoed removal fires no `afterRemoveCol`, which is the only hook that puts the reset right.
+   *
+   * @param {number|false} index The visual index of the first removed column, or `false` after a veto.
+   * @param {number} amount The number of removed columns.
+   */
+  #onBeforeRemoveCol = (index: number | false, amount: number) => {
+    if (index !== false) {
+      this.endpoints!.resetSetupBeforeStructureAlteration('remove_col', index, amount);
+    }
+  };
 
   /**
    * `beforeSetCellMeta` hook callback. Vetoes any public write to the `readOnly` key of a locked

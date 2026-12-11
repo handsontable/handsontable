@@ -271,6 +271,24 @@ const dictionary = {
     'Достигнут лимит выбора: [count]. Снимите отметку с одного из вариантов, чтобы выбрать ' +
     'другой.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'несохранённое изменение',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'изменено с [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'затронуто несохранёнными изменениями',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'увеличено на [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'уменьшено на [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'помечено для удаления',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'новая строка',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'новый столбец',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Сохранено 1 изменение',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Сохранено изменений: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Изменения отменены',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Изменения не сохранены: 1 ячейка недопустима',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Изменения не сохранены. Недопустимых ячеек: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Восстановить строку', 'Восстановить строки'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Восстановить столбец', 'Восстановить столбцы'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Отменить изменение', 'Отменить изменения'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: 'Отменено 1 изменение',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Отменено изменений: [count]',
 };
 
 export default dictionary;

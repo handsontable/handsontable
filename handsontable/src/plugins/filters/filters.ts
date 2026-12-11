@@ -395,6 +395,12 @@ export class Filters extends BasePlugin {
    * @type {Array}
    */
   #previousConditionStack: ColumnConditions[] = [];
+  /**
+   * Whether `_reapplyAppliedConditions()` is running its pass. The pass then leaves the selection to the
+   * caller: the selection a user's `filter()` call ends with (`selectCell()` on the selected column, which
+   * scrolls and takes the keyboard) is not what a re-filter made as a side effect of a commit should do.
+   */
+  #isReapplyingAppliedConditions = false;
 
   /**
    * Snapshot of `#previousConditionStack` at the start of `filter()` when the DataProvider plugin is active.
@@ -779,6 +785,12 @@ export class Filters extends BasePlugin {
     }
 
     pinnedRows?.forEach((physicalRow) => {
+      trimmedRowsState[physicalRow] = false;
+    });
+
+    // The rows a cell value layer keeps in place (the rows inserted during a PendingChanges session, which
+    // have no committed values to test yet) are never trimmed.
+    this.hot._getRowsKeptInPlace('filter')?.forEach((physicalRow) => {
       trimmedRowsState[physicalRow] = false;
     });
 
@@ -2102,6 +2114,65 @@ export class Filters extends BasePlugin {
   }
 
   /**
+   * Returns the physical columns of the conditions the last {@link Filters#filter} call applied, not of the
+   * ones edited since. The PendingChanges plugin reads it to decide whether a commit changed a filtered column.
+   *
+   * @private
+   * @returns {number[]} Physical column indexes.
+   */
+  _getAppliedConditionColumns(): number[] {
+    return this.#previousConditionStack.map(({ column }) => column);
+  }
+
+  /**
+   * Filters the grid again by the conditions the last {@link Filters#filter} call applied, evaluated on
+   * the data as it is now. Conditions added or removed since and not applied yet stay as they are: they
+   * are left out of this pass and kept in the collection, so a later `filter()` call still applies them.
+   * Does nothing when no condition is applied. The PendingChanges plugin calls it after a commit, so the
+   * rows follow the committed values. Unlike `filter()`, it does not select a cell afterwards: the caller
+   * owns the selection.
+   *
+   * @private
+   */
+  _reapplyAppliedConditions(): void {
+    const applied = this.#previousConditionStack;
+
+    if (applied.length === 0) {
+      return;
+    }
+
+    const live = this.exportConditions();
+    const wasReapplying = this.#isReapplyingAppliedConditions;
+
+    this.#isReapplyingAppliedConditions = true;
+
+    try {
+      // The applied set is a plain copy taken by the last pass, so equal JSON means nothing was edited since.
+      if (JSON.stringify(live) === JSON.stringify(applied)) {
+        this.filter();
+
+      } else {
+        this.runOperation('filter', () => {
+          // `filter()` applies the collection, so the applied set goes in for the pass and the edited one
+          // comes back after it. The pass leaves `#previousConditionStack` at the applied set.
+          this.importConditions(deepClone(applied) as ColumnConditions[]);
+          this.filter();
+          this.importConditions(deepClone(live) as ColumnConditions[]);
+        });
+      }
+    } finally {
+      this.#isReapplyingAppliedConditions = wasReapplying;
+    }
+
+    // The pass applied the same conditions, so the applied set keeps its reference: `captureState()`
+    // compares by identity, and a new array would make UndoRedo restore it on undo, and that restore
+    // imports the applied set over the live one, dropping a condition added and not applied yet.
+    if (JSON.stringify(this.#previousConditionStack) === JSON.stringify(applied)) {
+      this.#previousConditionStack = applied;
+    }
+  }
+
+  /**
    * Returns the conditions the grid is filtered by – the ones the last `filter()` call applied, not
    * the ones edited since. Undo and redo restore these, so undoing a filter also drops the conditions
    * that were added for it.
@@ -2255,7 +2326,8 @@ export class Filters extends BasePlugin {
     const currentHighlightColumn = this.hot.getSelectedRangeActive()?.highlight.col;
     const columnToSelect = currentHighlightColumn ?? selectedHighlightColumn;
 
-    if (!isSelectionDropped && columnToSelect !== null && columnToSelect !== undefined) {
+    if (!isSelectionDropped && !this.#isReapplyingAppliedConditions &&
+        columnToSelect !== null && columnToSelect !== undefined) {
       this.hot.selectCell(
         navigableHeaders ? -1 : 0,
         columnToSelect,
@@ -2322,6 +2394,11 @@ export class Filters extends BasePlugin {
    * call, so a filter run never holds a whole column of those objects alive at once. Rows that
    * already store per-cell meta keep their own object, so per-cell overrides stay exact.
    *
+   * Reads the committed values while a value overlay says filters read them (`Core#_runOnCommittedValues()`):
+   * the conditions, the condition observer and the "filter by value" list all read through here, so a
+   * filter applied during a PendingChanges session hides and shows rows by their committed values. The
+   * overlay is asked once per column read, not per cell.
+   *
    * @private
    * @param {number} physicalColumn The physical column index.
    * @param {number[]} [physicalRows] When provided, only these physical rows are read (in the given
@@ -2329,6 +2406,18 @@ export class Filters extends BasePlugin {
    * @returns {ColumnDataMap} The column read.
    */
   _readColumn(physicalColumn: number, physicalRows?: number[]): ColumnDataMap {
+    return this.hot._runOnCommittedValues('filter', () => this.#readColumnValues(physicalColumn, physicalRows));
+  }
+
+  /**
+   * The body of `_readColumn()`, run on the values the overlay's answer selects.
+   *
+   * @param {number} physicalColumn The physical column index.
+   * @param {number[]} [physicalRows] When provided, only these physical rows are read (in the given
+   * order) instead of every source row.
+   * @returns {ColumnDataMap} The column read.
+   */
+  #readColumnValues(physicalColumn: number, physicalRows?: number[]): ColumnDataMap {
     const rowsCount = physicalRows ? physicalRows.length : this.hot.countSourceRows();
 
     if (rowsCount === 0) {
@@ -3097,8 +3186,11 @@ export class Filters extends BasePlugin {
    * @returns {Array<{value: *, meta: CellProperties}>}
    */
   #getUnconditionedValueList(column: number, physicalColumn: number): Record<string, unknown>[] {
-    // `getDataAtCol()` reads one `null` from a grid with no rows, which is not a value to list.
-    const visibleValues = this.hot.countRows() === 0 ? [] : this.hot.getDataAtCol(column);
+    // `getDataAtCol()` reads one `null` from a grid with no rows, which is not a value to list. The list
+    // shows the committed values while a value overlay holds pending ones, as the conditions do.
+    const visibleValues = this.hot.countRows() === 0
+      ? []
+      : this.hot._runOnCommittedValues('filter', () => this.hot.getDataAtCol(column));
 
     if (!this.#hasRowsFoldedInFilterScope()) {
       return this.#getVisibleValueList(column, visibleValues);

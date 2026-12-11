@@ -272,6 +272,24 @@ const dictionary = {
     'Auswahllimit von [count] erreicht. Heben Sie die Auswahl einer Option auf, um eine andere ' +
     'auszuwählen.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar zu [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'ungespeicherte Änderung',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'geändert von [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'von ungespeicherten Änderungen betroffen',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'erhöht um [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'verringert um [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'zum Entfernen markiert',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'neue Zeile',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'neue Spalte',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 Änderung gespeichert',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] Änderungen gespeichert',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Änderungen verworfen',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Änderungen nicht gespeichert: 1 Zelle ist ungültig',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Änderungen nicht gespeichert: [count] Zellen sind ungültig',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Zeile wiederherstellen', 'Zeilen wiederherstellen'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Spalte wiederherstellen', 'Spalten wiederherstellen'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Änderung rückgängig machen', 'Änderungen rückgängig machen'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 Änderung rückgängig gemacht',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] Änderungen rückgängig gemacht',
 };
 
 export default dictionary;

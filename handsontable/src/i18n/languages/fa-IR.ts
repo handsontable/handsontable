@@ -265,6 +265,24 @@ const dictionary = {
     'به حد انتخاب [count] رسیدید. برای انتخاب گزینه‌ای دیگر، تیک یک گزینه را ' +
     'بردارید.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'کامنت [column]، [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'تغییر ذخیره‌نشده',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'تغییر از [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'تحت تأثیر تغییرات ذخیره‌نشده',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'افزایش به میزان [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'کاهش به میزان [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'علامت‌گذاری‌شده برای حذف',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'ردیف جدید',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'ستون جدید',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '۱ تغییر ذخیره شد',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'تعداد تغییرات ذخیره‌شده: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'تغییرات لغو شد',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'تغییرات ذخیره نشد: ۱ خانه نامعتبر است',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'تغییرات ذخیره نشد. تعداد خانه‌های نامعتبر: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['بازیابی ردیف', 'بازیابی ردیف‌ها'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['بازیابی ستون', 'بازیابی ستون‌ها'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['بازگرداندن تغییر', 'بازگرداندن تغییرات'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '۱ تغییر بازگردانده شد',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'تعداد تغییرات بازگردانده‌شده: [count]',
 };
 
 export default dictionary;

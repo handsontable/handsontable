@@ -273,6 +273,24 @@ const dictionary = {
     'Valggrensen på [count] er nådd. Fjern merket for et alternativ for å velge et ' +
     'annet.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar for [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'ulagret endring',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'endret fra [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'påvirket av ulagrede endringer',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'økt med [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'redusert med [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'merket for fjerning',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'ny rad',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'ny kolonne',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 endring lagret',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] endringer lagret',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Endringer forkastet',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Endringene ble ikke lagret: 1 celle er ugyldig',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Endringene ble ikke lagret: [count] celler er ugyldige',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Gjenopprett rad', 'Gjenopprett rader'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Gjenopprett kolonne', 'Gjenopprett kolonner'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Tilbakestill endring', 'Tilbakestill endringer'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 endring tilbakestilt',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] endringer tilbakestilt',
 };
 
 export default dictionary;

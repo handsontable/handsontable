@@ -401,6 +401,17 @@ meta and the required plugin then never turns off. Outside a settings pass it ca
 `enablePlugin()`/`disablePlugin()` itself. Loading → Dialog is the only consumer (`../loading/AGENTS.md`); every
 other dependent plugin warns and stays inert when the plugin it needs is off.
 
+## A plugin that follows `afterChange`: `addHeldChangesListener()`
+
+While a cell value layer holds `afterChange` back (PendingChanges does, from the first pending change to the
+commit), a plugin that learns about the shown values from `afterChange` hears nothing. Pass the same listener
+to `addHeldChangesListener(listener, orderIndex)`: core calls it with the held change set as soon as the set
+is applied, and the layer calls it for the values it gives up with no write (a discard, an undo of a pending
+edit). It is removed with the plugin's hooks. The commit fires `afterChange` for the held changes again; a
+listener that must not act twice returns early while `this.hot._isReportingHeldChanges()` answers `true`. A
+plugin that follows the committed values (Filters, ColumnSummary) stays on `afterChange` alone. Details and the
+list of plugins that joined: `../pendingChanges/AGENTS.md`, "The plugins that follow `afterChange`".
+
 ## Hard conflicts
 
 `registerConflict(blockedKey, incompatibleSettingKeys)` declares "this plugin must never enable while that
@@ -430,6 +441,7 @@ someone reading that plugin will find it:
 | `pagination` | `nestedRows`, `mergeCells`, `fixedRowsTop`, `fixedRowsBottom` | `../pagination/pagination.ts` |
 | `dataProvider` | `manualRowMove`, `manualColumnMove`, `trimRows`, `multiColumnSorting` | `../dataProvider/dataProvider.ts` |
 | `asyncValues` | `nestedRows` | `../asyncValues/asyncValues.ts` |
+| `pendingChanges` | `nestedRows`, `dataProvider` | `../pendingChanges/pendingChanges.ts` |
 
 A hard conflict is a blunt instrument: it disables the plugin outright. Use it only for combinations that
 cannot be made to work. Anything softer belongs in the plugin's own logic.
@@ -505,6 +517,7 @@ without a priority in registration order. Registering two plugins on the same pr
 | 130 | manualColumnResize | 330 | trimRows |
 | 140 | manualRowMove | 335 | customBorders |
 | 150 | mergeCells | 340 | asyncValues |
+| | | 345 | pendingChanges |
 | 155 | stretchColumns | 350 | loading |
 | 160 | multipleSelectionHandles | 360 | dialog |
 | | | 370 | emptyDataState |
@@ -521,8 +534,8 @@ without a priority in registration order. Registering two plugins on the same pr
 
 Free slots to pick a new number from: 180 and the 401–890 range (plus the odd numbers between the rows
 above). `asyncValues` took 340, the gap between the trimming plugins (330) and the overlay plugins (350+);
-it relies on neither side, so a plugin that must enable after trimming and before the overlays can take
-345 (`customBorders` took 335, see below). `900`+ is reserved for plugins that
+it relies on neither side. `pendingChanges` took 345: it must enable after the trimming plugins and before
+UndoRedo (`customBorders` took 335, see below). `900`+ is reserved for plugins that
 must see every other plugin's state already settled (Pagination, DataProvider, UndoRedo).
 
 **Priority orders `enablePlugin()`, and nothing else.** It does *not* order hook callbacks by itself — it

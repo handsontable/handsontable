@@ -1,0 +1,241 @@
+// Handsontable PendingChanges
+
+@mixin output {
+  .handsontable {
+    // Above the row-striping rule (`tr.ht__row_even > td`), without `!important`, so the selection fill
+    // (`td.area::before`, drawn over the cell) still reads over a pending cell, and `.htInvalid` and
+    // `.htSearchResult`, which set their background with `!important`, still win.
+    tbody tr > td.htPendingCell {
+      position: relative;
+      // The fallbacks are the values the tokens hold, so a theme built from an older token set still
+      // paints the state (the AsyncValues precedent).
+      background-color: var(--ht-pending-cell-background-color, #fbe95233);
+      color: var(--ht-pending-cell-foreground-color, var(--ht-foreground-color));
+    }
+
+    // A cell whose value follows from a pending change (`showImpact`): no background, so it does not read as a
+    // changed cell. It carries the dotted marker and, in a text-like cell, the difference or the old value.
+    tbody tr > td.htPendingImpact {
+      position: relative;
+    }
+
+    // A row or column inserted during the session: the background of a changed cell on every cell and on the
+    // header. Its text keeps the cell's own color, because the row is new, not changed.
+    tbody tr > td.htPendingRow,
+    th.htPendingRow {
+      position: relative;
+      background-color: var(--ht-pending-cell-background-color, #fbe95233);
+    }
+
+    // A row or column marked for removal: the text is struck and drawn in the reserved color. The line
+    // (`.htPendingStrike`) repeats the cue for an empty cell and for forced-colors mode. `!important` on the
+    // color: a marked cell is read-only, and `.htDimmed` sets the read-only color with `!important`.
+    tbody tr > td.htPendingRemoved {
+      position: relative;
+      color: var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color)) !important;
+      text-decoration: line-through;
+    }
+
+    // On a row with an exact height the text sits in the absolutely positioned `.htCellClip`, which a
+    // decoration set on the cell does not reach, and which is inset by the cell padding and clips: the line
+    // then stopped short of the cell's edges. The wrapper reaches both inline edges here and carries that
+    // padding itself, so the text stays where it was.
+    tr.htExactRow > td.htPendingRemoved > .htCellClip {
+      inset-inline: 0;
+      padding-inline: var(--ht-cell-horizontal-padding);
+      text-decoration: line-through;
+    }
+
+    // The number or the label of a header is drawn by an inline-block (`.rowHeader`, `.colHeader`), which a
+    // decoration set on the header does not reach either.
+    th.htPendingRemoved,
+    th.htPendingRemoved .rowHeader,
+    th.htPendingRemoved .colHeader {
+      color: var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color));
+      text-decoration: line-through;
+    }
+
+    // A border, not a background, so forced-colors mode keeps it. It sits on the middle of the first text
+    // line, where the text's own strike is, in a row of any height.
+    .htPendingStrike {
+      position: absolute;
+      inset-block-start: calc(var(--ht-cell-vertical-padding) + var(--ht-line-height) / 2);
+      inset-inline: 0;
+      height: 0;
+      border-block-start: 1px solid var(--ht-pending-removed-foreground-color, var(--ht-foreground-secondary-color));
+      pointer-events: none;
+    }
+
+    // Inside the clip wrapper the block start is already below the cell's padding.
+    tr.htExactRow > td > .htCellClip > .htPendingStrike {
+      inset-block-start: calc(var(--ht-line-height) / 2);
+    }
+
+    // On a row with an exact height the engine moves the marker into the `.htCellClip` wrapper, which is
+    // then its containing block and clips it. The wrapper is inset by the cell padding, so the bar landed
+    // inside the padding, over the first letter. The wrapper reaches the cell's inline-start edge here and
+    // carries that padding itself: the content stays where it was, the bar goes to the cell edge.
+    tr.htExactRow > td.htPendingCell > .htCellClip,
+    tr.htExactRow > td.htPendingImpact > .htCellClip,
+    tr.htExactRow > td.htPendingRow > .htCellClip {
+      inset-inline-start: 0;
+      padding-inline-start: var(--ht-cell-horizontal-padding);
+    }
+
+    // A border, not a background or a shadow, so forced-colors mode keeps it (it repaints the border in
+    // the system text color).
+    .htPendingMarker {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: 0;
+      border-inline-start: 3px solid var(--ht-pending-cell-marker-color, var(--ht-accent-color));
+      pointer-events: none;
+    }
+
+    // The marker of an inserted column: a bar along the block start of its header, or of its first cell
+    // when the grid has no column headers.
+    .htPendingMarker.htPendingMarkerColumn {
+      inset-block: 0 auto;
+      inset-inline: 0;
+      width: auto;
+      height: 0;
+      border-inline-start: 0;
+      border-block-start: 3px solid var(--ht-pending-cell-marker-color, var(--ht-accent-color));
+    }
+
+    // The marker of a cell that follows from a pending change: dotted, so it differs from a changed cell's
+    // without color. Still a border, so forced-colors mode keeps it.
+    .htPendingMarker.htPendingMarkerImpact {
+      border-inline-start-style: dotted;
+    }
+
+    // The markers are drawn only in forced-colors mode. Outside it the cell background, the crossed-out
+    // old value and the difference carry the state, and the bars were visual noise (product decision,
+    // DEV-4370). In forced-colors mode the browser drops the background, so the bar is the only visible
+    // cue left there. The marker elements stay in the DOM in both modes.
+    @media not (forced-colors: active) {
+      .htPendingMarker {
+        display: none;
+      }
+    }
+
+    // The decoration appends its nodes (the marker, the strike line, the hidden messages) after the
+    // renderer's own. A checkbox without a label is the renderer's only node and takes its inline-start gap
+    // from `.htCheckboxRendererBox:last-child`, which no longer matched once a node followed it: the box
+    // moved toward the cell edge while the cell was pending or its row was marked. The rule counts the
+    // renderer's nodes only (`:has()` is not allowed here). A row with an exact height keeps the cell's
+    // nodes in a `.htCellClip` wrapper, the decoration's included, so the box is matched there too.
+    td[data-ht-pending] > .htCheckboxRendererBox:nth-last-child(
+      1 of :not(.htPendingMarker, .htPendingStrike, .htPendingPreviousMessage, .htPendingImpactMessage)
+    ),
+    td[data-ht-pending] > .htCellClip > .htCheckboxRendererBox:nth-last-child(
+      1 of :not(.htPendingMarker, .htPendingStrike, .htPendingPreviousMessage, .htPendingImpactMessage)
+    ) {
+      margin-inline-start: var(--ht-gap-size);
+    }
+
+    // The old value and the new one sit side by side in one flex box, so the line never breaks
+    // between them: an inline block followed by text could break there whenever the host (the cell, the
+    // `.htCellClip` or the `.htLineClamp` wrapper) is `pre-wrap`, which `wordWrap` makes it, and the new
+    // value then dropped to a second line that an exact-height row clips. As wide as the cell, so the
+    // percentages below resolve against the cell and not against a box sized by its own content (which
+    // left a one-digit new value 0px wide). The cell's alignment class therefore places the items, not
+    // `text-align`: `start` mirrors with `direction`, and `htLeft`/`htRight` are physical in either. The new value stays on the cell's alignment edge, in line with the unchanged values of its column, and
+    // the old value or the difference sits on its inner side (Marek, 2026-12-09): after it in a cell aligned to
+    // its start (the default, `htLeft` in LTR, `htCenter`), before it in a cell aligned to its end (`htRight`
+    // in LTR, `htLeft` in RTL). The DOM keeps the new value first, so `order` moves the extra item; both extra
+    // items are `aria-hidden`, so the order a screen reader meets does not change. `:dir()` is read on the box
+    // itself, because a renderer can set `dir` on its cell (numeric) and the flex row follows that direction.
+    // The space between the two is a `gap`, so it sits between them in either order. At least about a word
+    // space: `classic` has a 2px gap, and a struck `4` next to `5` read as `45`.
+    .htPendingValue {
+      display: flex;
+      width: 100%;
+      justify-content: flex-start;
+      column-gap: max(var(--ht-gap-size), 0.35em);
+    }
+
+    .htRight .htPendingValue:dir(ltr) > .htPendingPrevious,
+    .htRight .htPendingValue:dir(ltr) > .htPendingImpactDelta,
+    .htLeft .htPendingValue:dir(rtl) > .htPendingPrevious,
+    .htLeft .htPendingValue:dir(rtl) > .htPendingImpactDelta {
+      order: -1;
+    }
+
+    .htCenter .htPendingValue {
+      justify-content: center;
+    }
+
+    .htLeft .htPendingValue {
+      justify-content: left;
+    }
+
+    .htRight .htPendingValue {
+      justify-content: right;
+    }
+
+    // The committed value, crossed out. It never wraps and never takes more than half of the cell, and it
+    // only gets the room the new value leaves: it is the one item that shrinks, cut with an ellipsis, down
+    // to nothing when the new value needs the whole cell.
+    .htPendingPrevious {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 50%;
+      overflow: hidden;
+      color: var(--ht-foreground-secondary-color);
+      text-decoration: line-through;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    // The new value: the renderer's own nodes. It has priority and never breaks inside a word or a number.
+    // It does not shrink, so it keeps its whole width up to the cell's: a shrinking item next to a `<del>`
+    // held at its `max-width` was the one the flex algorithm shrank (`$165.00` broke after `$165.0`), and
+    // room kept back for the old value (`calc(100% - 3em)`, with `overflow-wrap: anywhere`) broke `15` into
+    // `1` over `5` in an 80px `horizon` column and clipped `$260.00` on an exact-height row. Wider than the
+    // cell, it inherits the cell's `white-space`: with `wordWrap` it wraps at the usual break points (between
+    // words), and without it is cut with an ellipsis, like a plain cell. When it fills the cell, the
+    // gap may push it into the cell's padding by that much, which stays visible.
+    .htPendingNew {
+      flex: 0 0 auto;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    // The difference a pending change makes to a cell that follows from it, on its new value's inner side. It gives way
+    // before the value does, as the old value of a changed cell does: it shrinks down to its ellipsis and to
+    // nothing. One color for a rise and a fall (`htPendingImpactUp` / `htPendingImpactDown` let an application
+    // color them apart).
+    .htPendingImpactDelta {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      color: var(--ht-pending-impact-foreground-color, var(--ht-accent-color));
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    // `textEllipsis` with a line count: the clamp wrapper does not count the lines inside a flex box, so the
+    // clamp moves to the new value's own box, with the wrapper's line count (the custom property).
+    .htLineClamp .htPendingNew {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: var(--ht-text-line-clamp);
+    }
+
+    .htPendingPreviousMessage,
+    .htPendingImpactMessage {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      // `pre`, not `nowrap`: the text starts with a space that keeps it apart from the value for a screen
+      // reader, and `nowrap` collapses a space at the start of a box.
+      white-space: pre;
+      user-select: none;
+    }
+  }
+}

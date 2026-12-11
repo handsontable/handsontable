@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../core/types';
 import type { HookCallback } from '../../core/hooks/bucket';
 import type { Events } from '../../core/settings';
+import type { CellChange } from '../../settings';
 import type { PluginLicense } from '../../utils/licenseCapabilities/types';
 import {
   defineGetter, objectEach, isObject, isPlainObject, assignObjectDefaults, getProperty, hasOwnProperty,
@@ -243,6 +244,10 @@ export class BasePlugin {
    * Collection of the reference to the plugins hooks.
    */
   #hooks: Record<string, HookCallback[]> = {};
+  /**
+   * The functions `addHeldChangesListener()` added, removed with the hooks.
+   */
+  #heldChangesListeners: Array<(changes: CellChange[], source: string) => void> = [];
   /**
    * Whether the plugin owes work to core's `onDataReady()` pass (see `deferDataWork()`).
    */
@@ -699,6 +704,20 @@ export class BasePlugin {
   }
 
   /**
+   * Adds a function that hears the cell changes `afterChange` does not report while a cell value layer
+   * holds them back (the PendingChanges plugin does, until a commit): see
+   * `Core#_addHeldChangesListener()`. A plugin that keeps state in step with the values the grid shows
+   * passes its `afterChange` listener here too. The function is removed with the plugin's hooks.
+   *
+   * @param {Function} listener The function to add. It receives the changes and the change source.
+   * @param {number} [orderIndex] Its place among the listeners, as in `addHook()`.
+   */
+  addHeldChangesListener(listener: (changes: CellChange[], source: string) => void, orderIndex?: number): void {
+    this.hot._addHeldChangesListener(listener, orderIndex);
+    this.#heldChangesListeners.push(listener);
+  }
+
+  /**
    * Remove all hooks listeners by hook name.
    *
    * @param {string} name The hook name.
@@ -717,6 +736,8 @@ export class BasePlugin {
 
     objectEach(hooks, (callbacks: unknown, name: string) => this.removeHooks(name));
     Object.keys(hooks).forEach(key => delete hooks[key]);
+    this.#heldChangesListeners.forEach(listener => this.hot._removeHeldChangesListener(listener));
+    this.#heldChangesListeners = [];
   }
 
   /**

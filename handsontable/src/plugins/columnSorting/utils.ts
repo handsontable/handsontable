@@ -264,3 +264,50 @@ export function warnAboutPerColumnSortFixedRows(scope: object, pluginKey: string
     option, because \`fixedRowsTop\` and \`fixedRowsBottom\` pin rows for the whole table. Move it to\x20
     the grid-level \`${pluginKey}\` settings.`);
 }
+
+/**
+ * Puts the kept rows back at the positions they hold on screen, with the other rows in sorted order around
+ * them. A sort never moves a row a value overlay keeps in place (the rows inserted during a PendingChanges
+ * session, `Core#_getRowsKeptInPlace()`). One pass over each sequence, whatever the number of kept rows.
+ *
+ * @param {number[]} sorted The new row sequence, kept rows included somewhere.
+ * @param {number[]} onScreen The sequence before this sort.
+ * @param {Set<number>} kept The physical rows to keep.
+ * @returns {number[]} A new sequence, or `sorted` itself when no kept row is on screen.
+ */
+export function keepRowsInPlace(sorted: number[], onScreen: number[], kept: ReadonlySet<number>): number[] {
+  const result: number[] = [];
+  const placed = new Set<number>();
+
+  // The kept rows take their slots first.
+  for (let position = 0; position < onScreen.length && position < sorted.length; position++) {
+    const physicalRow = onScreen[position];
+
+    if (kept.has(physicalRow)) {
+      result[position] = physicalRow;
+      placed.add(physicalRow);
+    }
+  }
+
+  if (placed.size === 0) {
+    return sorted;
+  }
+
+  let position = 0;
+
+  // The other rows fill the free slots in sorted order.
+  for (let i = 0; i < sorted.length; i++) {
+    const physicalRow = sorted[i];
+
+    if (!placed.has(physicalRow)) {
+      while (result[position] !== undefined) {
+        position += 1;
+      }
+
+      result[position] = physicalRow;
+      position += 1;
+    }
+  }
+
+  return result;
+}

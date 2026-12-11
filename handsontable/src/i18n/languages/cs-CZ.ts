@@ -269,6 +269,24 @@ const dictionary = {
     'Bylo dosaženo limitu výběru ([count]). Chcete-li vybrat jinou možnost, zrušte výběr některé z ' +
     'vybraných.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentář k [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'neuložená změna',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'změněno z [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'ovlivněno neuloženými změnami',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'zvýšeno o [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'sníženo o [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'označeno k odstranění',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'nový řádek',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'nový sloupec',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: 'Uložena 1 změna',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: 'Uložené změny: [count]',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Změny zahozeny',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Změny nebyly uloženy: 1 buňka je neplatná',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Změny nebyly uloženy. Neplatné buňky: [count]',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Obnovit řádek', 'Obnovit řádky'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Obnovit sloupec', 'Obnovit sloupce'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Vrátit změnu', 'Vrátit změny'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 změna vrácena',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Vrácené změny: [count]',
 };
 
 export default dictionary;

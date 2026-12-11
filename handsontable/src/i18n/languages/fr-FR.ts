@@ -273,6 +273,24 @@ const dictionary = {
     'Limite de sélection de [count] atteinte. Décochez une option pour en sélectionner une ' +
     'autre.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Commentaire de [column], [row]',
+  [C.PENDING_CHANGES_CELL_UNSAVED]: 'modification non enregistrée',
+  [C.PENDING_CHANGES_CELL_CHANGED_FROM]: 'ancienne valeur : [value]',
+  [C.PENDING_CHANGES_CELL_AFFECTED]: 'affecté par des modifications non enregistrées',
+  [C.PENDING_CHANGES_CELL_INCREASED_BY]: 'augmenté de [value]',
+  [C.PENDING_CHANGES_CELL_DECREASED_BY]: 'diminué de [value]',
+  [C.PENDING_CHANGES_CELL_REMOVED]: 'marqué pour suppression',
+  [C.PENDING_CHANGES_CELL_NEW_ROW]: 'nouvelle ligne',
+  [C.PENDING_CHANGES_CELL_NEW_COLUMN]: 'nouvelle colonne',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_ONE]: '1 modification enregistrée',
+  [C.PENDING_CHANGES_ANNOUNCE_SAVED_MANY]: '[count] modifications enregistrées',
+  [C.PENDING_CHANGES_ANNOUNCE_DISCARDED]: 'Modifications annulées',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE]: 'Modifications non enregistrées : 1 cellule non valide',
+  [C.PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_MANY]: 'Modifications non enregistrées : [count] cellules non valides',
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW]: ['Restaurer la ligne', 'Restaurer les lignes'],
+  [C.PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN]: ['Restaurer la colonne', 'Restaurer les colonnes'],
+  [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Annuler la modification', 'Annuler les modifications'],
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 modification annulée',
+  [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] modifications annulées',
 };
 
 export default dictionary;

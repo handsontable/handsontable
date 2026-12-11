@@ -2913,6 +2913,53 @@ export default (): Record<string, unknown> => {
 
     /**
      * @description
+     * The `dependsOn` option lists the columns a column's values are computed from, in the same row. Set it
+     * on a column whose values come from a [`valueGetter`](#valuegetter) or a renderer, so the
+     * [`PendingChanges`](@/api/pendingChanges.md) plugin can show what a pending change does to it (the
+     * `showImpact` setting of the [`pendingChanges`](#pendingchanges) option).
+     *
+     * Each entry is a column's [`data`](#data) property, a string or a number, as in the `dependsOn` of the
+     * AsyncValues calls. A number names the column whose `data` is that number (`columns: [{ data: 2 }]`); with
+     * array rows and no [`columns`](#columns) option, a column's property is its physical index, so there a
+     * number names the column at that index. A column that follows another computed column follows that
+     * column's columns too. An entry that names no column, or the column itself, is ignored with one warning.
+     * Without `pendingChanges.showImpact` the option is not read.
+     *
+     * Set it per column. Like any column option it cascades, so a `dependsOn` set at the grid level applies to
+     * every column, and every column then follows the columns it names.
+     *
+     * Read more:
+     * - [Pending changes](@/guides/data-management/pending-changes/pending-changes.md)
+     *
+     * @memberof Options#
+     * @type {Array<string|number>}
+     * @default undefined
+     * @since 19.1.0
+     * @category PendingChanges
+     * @configScope columns
+     *
+     * @example
+     * ```js
+     * columns: [
+     *   { data: 'quantity', type: 'numeric' },
+     *   { data: 'price', type: 'numeric' },
+     *   {
+     *     data: 'total',
+     *     type: 'numeric',
+     *     readOnly: true,
+     *     // the total follows the quantity and the price of its row
+     *     dependsOn: ['quantity', 'price'],
+     *     valueGetter(value, row) {
+     *       return this.getDataAtRowProp(row, 'quantity') * this.getDataAtRowProp(row, 'price');
+     *     },
+     *   },
+     * ],
+     * ```
+     */
+    dependsOn: undefined,
+
+    /**
+     * @description
      * The `disableVisualSelection` option configures how
      * [selection](@/guides/cell-features/selection/selection.md) is shown.
      *
@@ -6784,6 +6831,173 @@ export default (): Record<string, unknown> => {
      * ```
      */
     pagination: undefined,
+
+    /**
+     * @description
+     * The `pendingChanges` option configures the [`PendingChanges`](@/api/pendingChanges.md) plugin, which
+     * holds the user's edits as pending changes. The grid shows them right away, but your data changes only
+     * when you commit them, and you can discard them all at once.
+     *
+     * You can set the `pendingChanges` option to one of the following:
+     *
+     * | Setting           | Description                                                                      |
+     * | ----------------- | -------------------------------------------------------------------------------- |
+     * | `false` (default) | Disable the [`PendingChanges`](@/api/pendingChanges.md) plugin                   |
+     * | `true`            | Enable the [`PendingChanges`](@/api/pendingChanges.md) plugin with the defaults  |
+     * | An object         | Enable the [`PendingChanges`](@/api/pendingChanges.md) plugin and configure it   |
+     *
+     * If you set the `pendingChanges` option to an object, you can configure the following settings:
+     *
+     * | Setting                | Possible values                     | Description                                                                 |
+     * | ---------------------- | ----------------------------------- | --------------------------------------------------------------------------- |
+     * | `autoStart`            | `true` (default) or `false`         | `true`: every edit is pending until a commit. `false`: only edits made after `start()` |
+     * | `removed`              | `'strike'` (default) or `'hide'`    | How a row or column removed while changes are pending looks: struck through, or hidden (see below) |
+     * | `blockCommitOnInvalid` | `true` (default) or `false`         | Refuses a commit while a pending cell is invalid (see below)                |
+     * | `showPrevious`         | `false` (default) or `true`         | Shows a changed cell's committed value, crossed out, before its new value, in text-like cells only (see below) |
+     * | `reapplyViewOnCommit`  | `true` (default) or `false`         | Filters and sorts the rows again on commit, by the committed values (see below) |
+     * | `showImpact`           | `false` (default) or `true`         | Shows what the pending changes do to formula cells and to columns that declare [`dependsOn`](#dependson) (see below) |
+     *
+     * `showPrevious` applies to cells drawn by the `text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`
+     * and `intl-datetime` renderers. Every other cell (a checkbox, a dropdown, a password, an `html` cell, a
+     * custom renderer) gets the highlight and the description only, without the old value.
+     *
+     * `showImpact` marks every cell whose value follows from a pending change: a formula cell that depends,
+     * directly or not, on a changed cell, and a cell of a column that lists a changed cell's column in its
+     * [`dependsOn`](#dependson) option. A number in a text-like cell shows the difference next to its new value
+     * (`↑ 40,122`, in the cell's own number format); any other value in a text-like cell shows its committed
+     * value crossed out. `getChanges().affected` lists those cells. They are reported, never written: they
+     * recalculate by themselves. A formula cell is tracked from the first change that reaches it after
+     * `showImpact` is on.
+     *
+     * With `blockCommitOnInvalid: true`, `commit()` returns `false` and changes nothing while a pending cell
+     * is invalid, and the session stays open: fix the cell, then commit again. `beforeCommitChanges` does not
+     * fire for such a commit, and `getChanges()` reports which cells are invalid. With `false`, invalid values
+     * are committed like any other. The option is read on each commit. A cell with a validator (every
+     * `numeric` cell) reaches the pending changes a moment after the edit, when its validator answers. Until
+     * then `commit()` and `discard()` return `false` whatever this option says, and `commitAsync()` waits for
+     * the validator, then commits. Both `commit()` and `commitAsync()` save an open editor first.
+     *
+     * Rows and columns inserted or removed while changes are pending are pending too:
+     * - An inserted row or column is added to your data right away, and marked as new. A discard removes it.
+     *   `afterCreateRow` and `afterCreateCol` fire when it is inserted, not on commit, so save new rows from
+     *   `afterCommitChanges`, not from `afterCreateRow`.
+     * - A removed row or column stays in your data, read-only, until you commit: it is struck through
+     *   (`removed: 'strike'`) or hidden (`removed: 'hide'`). A commit removes it, and only then do
+     *   `afterRemoveRow` and `afterRemoveCol` fire, with the source `'pendingChanges.commit'`. A discard brings
+     *   it back. `beforeRemoveRow` and `beforeRemoveCol` fire when the user removes it and again on commit.
+     *   `restoreRows()` and `restoreColumns()`, and the "Restore row" and "Restore column" items of the context
+     *   menu, take the mark off before the commit.
+     * - `getChanges()` and the commit and discard hooks list them as `insertedRows`, `removedRows`,
+     *   `insertedColumns` and `removedColumns`, by the physical index each has before the commit. The values
+     *   entered into an inserted row or column are in `insertedCells`, not in `cells`, and an invalid one
+     *   blocks a commit like any other pending cell. The cells of a removed row or column are not committed
+     *   and not checked.
+     * - A sort or a filter applied during a session leaves an inserted row where it is. A commit then filters
+     *   and sorts the rows again (with `reapplyViewOnCommit: true`).
+     * - A removed row that a filter hides when you commit, or whose removal a `beforeRemoveRow` listener
+     *   refuses then, stays in your data, still marked for removal, and a warning is logged: clear the filter
+     *   and commit again. The same goes for an inserted row a discard cannot remove: it stays, still new. The
+     *   edits made to a row before it was removed are never saved, and they are dropped by that commit even
+     *   when the row stays. A commit that could save nothing returns `false`.
+     * - The plugin does not work with `nestedRows` or `dataProvider`: it stays disabled, with a warning, while
+     *   either option is set.
+     * - `updateData()` or `updateSettings({ data })` with another array drops the pending changes, with a
+     *   warning. The same array passed again keeps them.
+     * - An insert or a removal made with the change source `'pendingChanges.bypass'` changes your data right
+     *   away.
+     *
+     * A write made with the change source `'pendingChanges.bypass'` (for example, a value your server pushes)
+     * goes to your data even while changes are pending. When the user changed that cell, the grid keeps
+     * showing the user's value, and the written value becomes the value the cell is changed from: a discard
+     * goes back to it, and a commit replaces it with the user's value.
+     *
+     * Undo and redo work with pending changes:
+     * - While changes are pending, each action is its own undo step. Undoing a pending edit takes the pending
+     *   value back; your data was never written, so `afterChange` does not fire.
+     * - A commit is one undo step, which takes the place of the steps recorded since the first pending
+     *   change (a sort or a resize made while changes were pending included). Undoing it puts your data
+     *   back as it was before that change, with nothing pending: changed cells get their old values, removed
+     *   rows and columns come back, inserted ones go, and the rows are filtered and sorted as before.
+     *   Redoing it writes everything again. Neither fires `beforeCommitChanges` or `afterCommitChanges`:
+     *   `afterChange` fires with the source `UndoRedo.undo` or `UndoRedo.redo`, and `afterUndo` and
+     *   `afterRedo` get the step, whose `changeSet` is the committed change set. To keep a server in step,
+     *   save there too.
+     * - A discard cannot be undone: the steps recorded since the first pending change are removed.
+     * - A write made with the change source `'pendingChanges.bypass'` is never an undo step. Undoing the
+     *   user's edit of a cell your server wrote to afterward shows the server's value.
+     * - A removed row or column that a commit could not remove stays marked for removal when that commit is
+     *   undone or redone.
+     * - Call `discard()` after an action has finished, not inside `batch()` or from a listener that runs
+     *   inside another action, an undo or a redo: there it does nothing, logs a warning and returns `false`.
+     *   A `commit()` inside `batch()` is part of the batch's undo step.
+     *
+     * While changes are pending, sorting, filters and column summaries use the committed values, so an edited
+     * row keeps its place and stays visible until you commit. This applies to a sort or a filter you apply
+     * during a session too: it hides and orders rows by their committed values, and the "filter by value"
+     * list shows the committed values. With `reapplyViewOnCommit: true`, a commit then filters and sorts the
+     * rows again, once: it re-filters only when a committed cell is in a column with an applied filter
+     * condition, and re-sorts when a committed cell is in a sorted column or when it re-filtered (so a row
+     * the filter shows again is sorted into place). The selection stays on the same records, and the
+     * viewport and the focus stay where they are. With `false`, the rows stay where they are after a commit,
+     * as after a plain edit.
+     *
+     * With the [`Formulas`](@/api/formulas.md) plugin, formulas are calculated from the pending values: a
+     * total follows an edit right away, `discard()` puts the results back, and `commit()` keeps them. A
+     * calculated value is not a pending change: `getChanges()` lists the cells the user changed, and a commit
+     * writes the values typed into them (a formula as its text), never a calculated result. A formula typed
+     * into a cell is a pending change like any other value. Sorting, filters and column summaries of a column
+     * of formulas use the values calculated from the pending values, while those of other columns use the
+     * saved values until `commit()`. A row or column removed while changes are pending still counts in every
+     * formula until you commit. Other grids, sheets and named expressions that share the formula engine also
+     * see the pending values until you commit or discard them.
+     *
+     * When you change the option with `updateSettings()`:
+     * - An object merges into the current settings: a key the object leaves out keeps its current value.
+     *   Pass `pendingChanges: true` to bring every key back to its default.
+     * - An invalid value logs a warning and is ignored: the key keeps its current value.
+     * - A key set to `undefined` takes its default, without a warning (a framework wrapper sends a prop you
+     *   left unset that way).
+     *
+     * Read more:
+     * - [Pending changes](@/guides/data-management/pending-changes/pending-changes.md)
+     * - [Plugins: `PendingChanges`](@/api/pendingChanges.md)
+     *
+     * @memberof Options#
+     * @type {boolean|object}
+     * @default false
+     * @since 19.1.0
+     * @category PendingChanges
+     * @configScope grid
+     *
+     * @example
+     * ```js
+     * // enable the `PendingChanges` plugin
+     * pendingChanges: true,
+     *
+     * // hold edits only after `start()` is called
+     * pendingChanges: {
+     *   autoStart: false,
+     * },
+     *
+     * // show the committed value, crossed out, in every changed text-like cell
+     * // (`text`, `numeric`, `date`, `time`, `intl-date`, `intl-time`, `intl-datetime`);
+     * // other cells get the highlight and the description only
+     * pendingChanges: {
+     *   showPrevious: true,
+     * },
+     *
+     * // keep the rows where they are after a commit
+     * pendingChanges: {
+     *   reapplyViewOnCommit: false,
+     * },
+     *
+     * // show the difference in every cell that follows from a pending change
+     * pendingChanges: {
+     *   showImpact: true,
+     * },
+     * ```
+     */
+    pendingChanges: false,
 
     /**
      * The `placeholder` option lets you display placeholder text in every empty cell.

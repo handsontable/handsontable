@@ -1,6 +1,7 @@
 import type { HotInstance } from '../core/types';
 import type { default as MetaManager } from './metaManager';
-import type { DataAccessorFn } from './dataSource';
+import { toOverlayProp, type DataAccessorFn } from './dataSource';
+import { holdsNoCell, type CellProp } from './valueOverlay';
 import type { CellProperties } from '../settings';
 import { stringify } from '../3rdparty/SheetClip';
 import {
@@ -26,6 +27,22 @@ import { throwWithCause } from '../helpers/errors';
 import { recordRemovedColumns, recordRemovedRows } from './dataJournal';
 import { colToPropOrIndex } from '../helpers/columnProp';
 import { CellsFunctionReader, readsThroughCellsFunction } from './metaManager/cellsFunctionRead';
+
+/**
+ * What `DataMap#readSourceValue` (the private `#readSourceValue()`) answers for a dotted property whose
+ * path breaks off before its leaf.
+ */
+const NO_SOURCE_VALUE = Symbol('noSourceValue');
+
+/**
+ * Tells whether a property is one a write must never reach, because it would change a prototype.
+ *
+ * @param {*} prop The property.
+ * @returns {boolean}
+ */
+function isPrototypeKey(prop: unknown): boolean {
+  return prop === '__proto__' || prop === 'constructor' || prop === 'prototype';
+}
 
 /*
 This class contains open-source contributions covered by the MIT license.
@@ -1237,52 +1254,10 @@ class DataMap {
    */
   #readCell(row: number, physicalRow: number, column: ReadColumn, skipValueGetter: boolean) {
     const { prop, visualColumn, physicalColumn } = column;
-    let dataRow = this.dataSource![physicalRow] as Record<string | number, unknown>;
+    let value = this.#readRawValue(physicalRow, prop);
 
-    // TODO: To remove, use 'modifyData' hook instead (see below)
-    if (this.hot!.hasHook('modifyRowData')) {
-      const modifiedRowData = this.hot!.runHooks('modifyRowData', physicalRow);
-
-      dataRow = typeof modifiedRowData !== 'number' ? modifiedRowData as Record<string | number, unknown> : dataRow;
-    }
-
-    const { dataDotNotation } = this.hot!.getSettings();
-    let value: unknown = null;
-
-    // try to get value under property `prop` (includes dot)
-    if (dataRow && !this.#namesNoColumn(prop) && typeof prop !== 'function' &&
-        hasOwnProperty(dataRow, prop as string | number)) {
-      value = dataRow[prop as string | number];
-
-    } else if (dataDotNotation && typeof prop === 'string' && prop.indexOf('.') > -1) {
-      let out: Record<string, unknown> = dataRow;
-
-      if (!out) {
-        return null;
-      }
-
-      const sliced = prop.split('.');
-
-      for (let i = 0, ilen = sliced.length; i < ilen; i++) {
-        out = out[sliced[i]] as Record<string, unknown>;
-
-        // A `null` parent has nothing to read under it, while a `null` leaf is a value like any other.
-        if (typeof out === 'undefined' || (out === null && i < ilen - 1)) {
-          return null;
-        }
-      }
-
-      value = out;
-
-    } else if (typeof prop === 'function') {
-      // `dataRow` already reflects the `modifyRowData` hook (e.g. `nestedRows` swaps the row),
-      // so the accessor must read through it like every other branch. It is also `undefined` for
-      // a row index that is mapped but not (yet) backed by source data – e.g. mid-way through an
-      // undo of a row removal – which must read as empty instead of handing `undefined` to user
-      // code.
-      if (dataRow) {
-        value = prop(dataRow);
-      }
+    if (value === NO_SOURCE_VALUE) {
+      return null;
     }
 
     if (!skipValueGetter && typeof visualColumn === 'number' &&
@@ -1301,6 +1276,109 @@ class DataMap {
 
       if (valueHolder.isTouched()) {
         value = valueHolder.value;
+      }
+    }
+
+    return value;
+  }
+
+  /**
+   * Reads the raw value of one cell: the value overlay's for a cell it holds, otherwise the source's. The
+   * caller then runs the `valueGetter` and the `modifyData` hook on it, so a pending value displays like a
+   * committed one.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {number|string|Function|null} prop The column property.
+   * @returns {*}
+   */
+  #readRawValue(physicalRow: number, prop: string | number | DataAccessorFn | null): unknown {
+    const overlay = this.hot!._getValueOverlay();
+
+    if (holdsNoCell(overlay) || prop === null || !isUnsignedNumber(physicalRow)) {
+      return this.#readSourceValue(physicalRow, prop);
+    }
+
+    // The row is read once, through the `modifyRowData` hook, for the overlay's address and for the source.
+    const dataRow = this.#readDataRow(physicalRow);
+    const overlayProp = typeof prop === 'string' ? toOverlayProp(prop, dataRow) : prop;
+
+    if (overlay!.has(physicalRow, overlayProp)) {
+      return overlay!.get(physicalRow, overlayProp);
+    }
+
+    return this.#readSourceValue(physicalRow, prop, dataRow);
+  }
+
+  /**
+   * Returns the row object a physical index names for a read, through the `modifyRowData` hook.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @returns {Array|object}
+   */
+  #readDataRow(physicalRow: number): Record<string | number, unknown> {
+    let dataRow = this.dataSource![physicalRow] as Record<string | number, unknown>;
+
+    // TODO: To remove, use 'modifyData' hook instead
+    if (this.hot!.hasHook('modifyRowData')) {
+      const modifiedRowData = this.hot!.runHooks('modifyRowData', physicalRow);
+
+      dataRow = typeof modifiedRowData !== 'number' ? modifiedRowData as Record<string | number, unknown> : dataRow;
+    }
+
+    return dataRow;
+  }
+
+  /**
+   * Reads the stored value of one cell from the source row, through the `modifyRowData` hook. A dotted
+   * property whose path breaks off answers `NO_SOURCE_VALUE`: the cell reads as `null` and skips the
+   * `valueGetter` and the `modifyData` hook, as it always has.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {number|string|Function|null} prop The column property.
+   * @param {Array|object} [dataRow] The row, when the caller already read it through `#readDataRow()`.
+   * @returns {*}
+   */
+  #readSourceValue(
+    physicalRow: number,
+    prop: string | number | DataAccessorFn | null,
+    dataRow: Record<string | number, unknown> = this.#readDataRow(physicalRow),
+  ): unknown {
+    const { dataDotNotation } = this.hot!.getSettings();
+    let value: unknown = null;
+
+    // try to get value under property `prop` (includes dot)
+    if (dataRow && !this.#namesNoColumn(prop) && typeof prop !== 'function' &&
+        hasOwnProperty(dataRow, prop as string | number)) {
+      value = dataRow[prop as string | number];
+
+    } else if (dataDotNotation && typeof prop === 'string' && prop.indexOf('.') > -1) {
+      let out: Record<string, unknown> = dataRow;
+
+      if (!out) {
+        return NO_SOURCE_VALUE;
+      }
+
+      const sliced = prop.split('.');
+
+      for (let i = 0, ilen = sliced.length; i < ilen; i++) {
+        out = out[sliced[i]] as Record<string, unknown>;
+
+        // A `null` parent has nothing to read under it, while a `null` leaf is a value like any other.
+        if (typeof out === 'undefined' || (out === null && i < ilen - 1)) {
+          return NO_SOURCE_VALUE;
+        }
+      }
+
+      value = out;
+
+    } else if (typeof prop === 'function') {
+      // `dataRow` already reflects the `modifyRowData` hook (e.g. `nestedRows` swaps the row),
+      // so the accessor must read through it like every other branch. It is also `undefined` for
+      // a row index that is mapped but not (yet) backed by source data – e.g. mid-way through an
+      // undo of a row removal – which must read as empty instead of handing `undefined` to user
+      // code.
+      if (dataRow) {
+        value = prop(dataRow);
       }
     }
 
@@ -1435,7 +1513,10 @@ class DataMap {
     // (`ColumnMeta#_createMeta()` returns the constructor's prototype), so reading `valueGetter` off
     // it resolves exactly what `getCellMetaUncached()` would resolve for an unstored cell - without
     // allocating one object per row to find that out.
+    // A registered value overlay is asked per cell by `get()`, so the fast loop, which reads the rows
+    // directly, does not run while one holds a cell.
     const isBulkReadable = typeof prop !== 'function'
+      && holdsNoCell(this.hot!._getValueOverlay())
       && !(dataDotNotation && typeof prop === 'string' && prop.indexOf('.') > -1)
       && !this.hot!.hasHook('modifyRowData')
       && !this.hot!.hasHook('modifyData')
@@ -1504,9 +1585,14 @@ class DataMap {
    * @param {number|string|Function|null} prop The column property, a `columns[].data` accessor
    *   function, or `null` when the caller's column index named no column (see `colToProp()`).
    * @param {string} value The value to set.
+   * @param {string} [source] The change source, handed to the value overlay.
+   * @returns {boolean} `true` when the registered value overlay took the write, so the data source did not
+   *   change.
    */
-  set(row: number, prop: string | number | DataAccessorFn | null, value: unknown) {
-    this.setAtPhysicalRow(this.hot!.toPhysicalRow(row), prop, value, row);
+  set(
+    row: number, prop: string | number | DataAccessorFn | null, value: unknown, source?: string,
+  ): boolean {
+    return this.setAtPhysicalRow(this.hot!.toPhysicalRow(row), prop, value, row, source);
   }
 
   /**
@@ -1520,13 +1606,17 @@ class DataMap {
    * @param {string} value The value to set.
    * @param {number|null} row The visual row index the `modifyData` hook receives (`null` for a row the visual
    *   space does not hold).
+   * @param {string} [source] The change source, handed to the value overlay.
+   * @returns {boolean} `true` when the registered value overlay took the write, so the data source did not
+   *   change.
    */
   setAtPhysicalRow(
     physicalRow: number, prop: string | number | DataAccessorFn | null, value: unknown, row: number | null,
-  ) {
+    source?: string,
+  ): boolean {
     // No column, nothing to write. Falling through would add a literal `"null"` key to the row.
     if (this.#namesNoColumn(prop)) {
-      return;
+      return false;
     }
 
     let newValue = value;
@@ -1547,6 +1637,10 @@ class DataMap {
       }
     }
 
+    if (prop !== null && this.#writeToValueOverlay(physicalRow, prop, dataRow, newValue, source)) {
+      return true;
+    }
+
     const { dataDotNotation } = this.hot!.getSettings();
 
     // try to set value under property `prop` (includes dot)
@@ -1563,7 +1657,7 @@ class DataMap {
       for (i = 0, ilen = sliced.length - 1; i < ilen; i++) {
         if (sliced[i] === '__proto__' || sliced[i] === 'constructor' || sliced[i] === 'prototype') {
           // Security: prototype-polluting is not allowed
-          return;
+          return false;
         }
 
         if (typeof out[sliced[i]] === 'undefined' || out[sliced[i]] === null) {
@@ -1584,12 +1678,69 @@ class DataMap {
     } else {
       if (prop === '__proto__' || prop === 'constructor' || prop === 'prototype') {
         // Security: prototype-polluting is not allowed
-        return;
+        return false;
       }
 
       // An unbound column (`{ data: null }`) stores its value under a `"null"` key.
       dataRow[prop as string | number] = newValue;
     }
+
+    return false;
+  }
+
+  /**
+   * Offers a write to the registered value overlay, with the value the source holds now, read raw the
+   * way the undo journal reads it. A write the source would not take (see `#reachesSource()`) is not
+   * offered: a pending value that the commit then drops would show a change that never lands. An unbound
+   * column (`{ data: null }`) is never offered: its `null` property is not an overlay address.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {number|string|Function} prop The column property.
+   * @param {Array|object} dataRow The row the write reaches.
+   * @param {*} value The final value of the write.
+   * @param {string} [source] The change source.
+   * @returns {boolean} `true` when the overlay took the write, so the source must not be written.
+   */
+  #writeToValueOverlay(
+    physicalRow: number, prop: CellProp, dataRow: unknown, value: unknown, source?: string,
+  ): boolean {
+    const hot = this.hot!;
+    const overlay = hot._getValueOverlay();
+
+    if (overlay === null || !this.#reachesSource(dataRow, prop)) {
+      return false;
+    }
+
+    const overlayProp = toOverlayProp(prop, dataRow);
+    const committed = hot._runWithoutValueOverlay(
+      () => hot._getDataSource().getRawAtCellByProp(physicalRow, overlayProp)
+    );
+
+    return overlay.write(physicalRow, overlayProp, value, committed, source);
+  }
+
+  /**
+   * Tells whether `setAtPhysicalRow()` writes a property into a row, with the guards of its own write:
+   * a row that exists, no prototype key, and no prototype key on the way down a dotted path.
+   *
+   * @param {Array|object} dataRow The row the write reaches.
+   * @param {number|string|Function} prop The column property.
+   * @returns {boolean}
+   */
+  #reachesSource(dataRow: unknown, prop: CellProp): boolean {
+    if (!dataRow) {
+      return false;
+    }
+
+    if (typeof prop === 'function' || hasOwnProperty(dataRow, prop)) {
+      return true;
+    }
+
+    if (this.hot!.getSettings().dataDotNotation && typeof prop === 'string' && prop.indexOf('.') > -1) {
+      return !prop.split('.').slice(0, -1).some(isPrototypeKey);
+    }
+
+    return !isPrototypeKey(prop);
   }
 
   /**
