@@ -154,6 +154,19 @@ const STRUCTURE_PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * A cell whose shown value changed with no write: the cell, the value it shows now (`oldValue`, the committed
+ * one after a discard) and the value it showed before (`newValue`, the pending one given up).
+ */
+type ShownValueChange = Pick<PendingCellChange, 'physicalRow' | 'prop' | 'oldValue' | 'newValue'>;
+
+/**
+ * The sources the SheetsBar plugin writes formula text with after a sheet rename: its API and its UI source
+ * (`SOURCE_API`, `SOURCE_UI` in `sheetsBar.ts`) with `.rename`. Listed, not matched by a pattern: a source
+ * of an application that only looks alike must stay a pending change.
+ */
+const SHEET_RENAME_SOURCES: ReadonlySet<string> = new Set(['SheetsBar.api.rename', 'SheetsBar.ui.rename']);
+
+/**
  * Tells whether a change source is the SheetsBar plugin's write of formula text after a sheet rename
  * (`'SheetsBar.api.rename'`, `'SheetsBar.ui.rename'`). The text it writes is the committed text with the new
  * sheet name, which belongs in the data source: the engine no longer knows the old name.
@@ -162,7 +175,7 @@ const STRUCTURE_PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
  * @returns {boolean}
  */
 function isSheetRenameSource(source: string | undefined): boolean {
-  return source !== undefined && source.startsWith('SheetsBar.') && source.endsWith('.rename');
+  return source !== undefined && SHEET_RENAME_SOURCES.has(source);
 }
 
 /**
@@ -733,10 +746,12 @@ export class PendingChanges extends BasePlugin {
    */
   #unvalidatedWrites: Array<{ physicalRow: number, prop: CellProp }> = [];
   /**
-   * The pending values an undo or a redo put back since the last one finished (`#onOverlayRestore()`), as
-   * the tuples the listeners of the held changes get once the restore is through.
+   * The cells whose shown value an undo or a redo changed since the last one finished
+   * (`#onOverlayRestore()`), by physical row, in the shape `#toGivenUpTuples()` takes: `newValue` is the
+   * value shown before the restore, `oldValue` the one shown after it. Sent to the listeners of the held
+   * changes once the restore is through, and dropped with the session.
    */
-  #restoredChanges: CellChange[] = [];
+  #restoredChanges: ShownValueChange[] = [];
 
   /**
    * The cells the formula engine may hold another value for than the grid shows: the data source was written
@@ -1146,6 +1161,7 @@ export class PendingChanges extends BasePlugin {
     this.#removeEngineDetachListener = null;
     this.#getHistory()?._removeUnrecordedSource(BYPASS_SOURCE);
     this.#resetSession();
+    this.#restoredChanges = [];
     this.#applyShowImpact(false);
     this.#dropStepGroup();
     this.#structure?.destroy();
@@ -2225,7 +2241,7 @@ export class PendingChanges extends BasePlugin {
    * @returns {Array}
    */
   #toGivenUpTuples(
-    cells: Array<Pick<PendingCellChange, 'physicalRow' | 'prop' | 'oldValue' | 'newValue'>>
+    cells: ShownValueChange[]
   ): CellChange[] {
     return cells.reduce<CellChange[]>((changes, { physicalRow, prop, oldValue, newValue }) => {
       const visualRow = this.hot.toVisualRow(physicalRow);
@@ -2647,7 +2663,7 @@ export class PendingChanges extends BasePlugin {
       const scope = this.hot._getOperationScope();
       const engineChanges: EngineCellChange[] = [];
       const invalid: PendingCellAddress[] = [];
-      const givenUp: Array<Pick<PendingCellChange, 'physicalRow' | 'prop' | 'oldValue' | 'newValue'>> = [];
+      const givenUp: ShownValueChange[] = [];
       const hasEngine = this.#getFormulaEngine() !== null;
 
       targets.forEach(({ physicalRow, prop }) => {
@@ -4325,9 +4341,15 @@ export class PendingChanges extends BasePlugin {
     const sheets: SheetsView | undefined = this.hot.getPlugin('sheetsBar');
     const liveIds = new Set(sheets?.enabled === true ? sheets.getSheets().map(sheet => sheet.id) : []);
 
-    [...this.#sheetSessions.keys()]
+    const dropsPending = [...this.#sheetSessions.keys()]
       .filter(sheetId => !liveIds.has(sheetId))
-      .forEach(sheetId => this.#onAfterSheetTabRemove(sheetId));
+      .map(sheetId => this.#dropSheetSession(sheetId))
+      .some(wasPending => wasPending);
+
+    if (dropsPending) {
+      warn('PendingChanges: The sheets of the sheets bar were replaced or the bar was turned off while sheets ' +
+        'that are not shown held pending changes. They were dropped. Commit or discard them first.');
+    }
   }
 
   /**
@@ -4365,6 +4387,11 @@ export class PendingChanges extends BasePlugin {
       session.committedEngineCells = session.committedEngineCells
         .map(cell => ({ ...cell, value: rename(cell.value) }));
     });
+
+    // The rename wrote the committed text into the engine under every cell that holds a pending value
+    // (`#rebaseCell()` noted them): the engine gets what the grid shows back.
+    this.#syncFormulaEngine();
+    this.hot.render();
   };
 
   /**
@@ -4413,7 +4440,7 @@ export class PendingChanges extends BasePlugin {
     this.#restoredChanges = [];
     this.#syncFormulaEngine();
     // No hook reports a restored pending value: the plugins that follow the shown values hear of it here.
-    this.hot._notifyHeldChanges(restored, RESTORE_SOURCE);
+    this.hot._notifyHeldChanges(this.#toGivenUpTuples(restored), RESTORE_SOURCE);
     // Last on `afterUndo` / `afterRedo`: a restore runs unrecorded, so no operation settles after it.
     this.#reportChanges();
   };
@@ -4475,26 +4502,29 @@ export class PendingChanges extends BasePlugin {
    * @param {number} sheetId The removed sheet.
    */
   #onAfterSheetTabRemove = (sheetId: unknown) => {
-    const session = typeof sheetId === 'number' ? this.#sheetSessions.get(sheetId) : undefined;
-
-    // The committed values its session kept on the other sheets: the changes they followed are gone.
-    if (typeof sheetId === 'number') {
-      this.#getShownBaselines()?.dropOwner(sheetId);
-      this.#hiddenBaselines.forEach(baselines => baselines.dropOwner(sheetId));
-    }
-
-    this.#dropRemovedEngineSheets();
-
-    if (session === undefined) {
-      return;
-    }
-
-    this.#sheetSessions.delete(sheetId as number);
-
-    if (isSessionPending(session)) {
+    if (typeof sheetId === 'number' && this.#dropSheetSession(sheetId)) {
       warn('PendingChanges: a sheet with pending changes was removed. Its pending changes were dropped.');
     }
   };
+
+  /**
+   * Forgets what the plugin keeps for a sheet the sheets bar no longer has: its kept session, and the
+   * committed values that session kept on the other sheets.
+   *
+   * @param {number} sheetId The sheet.
+   * @returns {boolean} `true` when its kept session held pending changes.
+   */
+  #dropSheetSession(sheetId: number): boolean {
+    const session = this.#sheetSessions.get(sheetId);
+
+    // The committed values its session kept on the other sheets: the changes they followed are gone.
+    this.#getShownBaselines()?.dropOwner(sheetId);
+    this.#hiddenBaselines.forEach(baselines => baselines.dropOwner(sheetId));
+    this.#dropRemovedEngineSheets();
+    this.#sheetSessions.delete(sheetId);
+
+    return session !== undefined && isSessionPending(session);
+  }
 
   /**
    * A duplicate of a sheet starts with a copy of that sheet's session: its data is a copy of the sheet's data
@@ -4855,7 +4885,30 @@ export class PendingChanges extends BasePlugin {
 
     this.#store.insertRows(firstRow, insertedIndexes.length);
     this.#remapImpact('row', row => (row >= firstRow ? row + insertedIndexes.length : row));
+    this.#remapRestoredChanges(row => (row >= firstRow ? row + insertedIndexes.length : row));
   };
+
+  /**
+   * Moves the cells an undo or a redo restored (`#restoredChanges`) with their records, when the same restore
+   * goes on to insert or remove rows. A cell of a removed row is dropped: its row is gone from the grid.
+   *
+   * @param {Function} toRowAfter Maps a physical row to its index after the change, or to `null`.
+   */
+  #remapRestoredChanges(toRowAfter: (physicalRow: number) => number | null) {
+    if (this.#restoredChanges.length === 0) {
+      return;
+    }
+
+    this.#restoredChanges = this.#restoredChanges.reduce<ShownValueChange[]>((moved, change) => {
+      const physicalRow = toRowAfter(change.physicalRow);
+
+      if (physicalRow !== null) {
+        moved.push({ ...change, physicalRow });
+      }
+
+      return moved;
+    }, []);
+  }
 
   /**
    * Drops the pending values of removed rows and moves the later ones up.
@@ -4866,6 +4919,7 @@ export class PendingChanges extends BasePlugin {
     this.#noteShift('row', removedIndexes);
     this.#store.removeRows(removedIndexes);
     this.#remapImpact('row', toIndexAfterRemoval(removedIndexes));
+    this.#remapRestoredChanges(toIndexAfterRemoval(removedIndexes));
   };
 
   /**
@@ -5361,10 +5415,13 @@ export class PendingChanges extends BasePlugin {
       this.#store.set(physicalRow, prop, committed, value);
     }
 
-    const visualRow = this.hot.toVisualRow(physicalRow);
+    const shownBefore = wasHeld ? pendingBefore : committed;
+    const shownAfter = held ? value : committed;
 
-    if (visualRow !== null) {
-      this.#restoredChanges.push([visualRow, prop, wasHeld ? pendingBefore : committed, held ? value : committed]);
+    // By physical row: the same restore can still insert or remove rows, so the visual row is read once it
+    // is through (`#onAfterStepRestoreEngine`).
+    if (!Object.is(shownBefore, shownAfter)) {
+      this.#restoredChanges.push({ physicalRow, prop, oldValue: shownAfter, newValue: shownBefore });
     }
 
     // No hook fires for a restored pending value, so the Formulas plugin does not hear of it.

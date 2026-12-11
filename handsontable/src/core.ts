@@ -4160,6 +4160,7 @@ export default function Core(
       // drains and the call applies nothing. Take the correction hook off now, or it outlives the call.
       waitingForValidator.onQueueEmpty = () => {};
       instance.removeHook('afterChange', onAfterChange);
+      removeHeldChangesListener(onAfterChange);
       ledger?.release();
       throw error;
     }
@@ -4573,13 +4574,25 @@ export default function Core(
   function runAfterChangeUnlessHeld(changes: CellChange[], source: string) {
     const overlay = instance._getValueOverlay();
 
-    if (overlay === null || !overlay.holdChanges(changes, source)) {
-      instance.runHooks('afterChange', changes, source);
+    // A change set applied while held changes are reported (a listener of the commit's `afterChange` wrote
+    // a cell) is a new one, which nobody has heard yet.
+    const wasReportingHeldChanges = isReportingHeldChanges;
 
-      return;
+    isReportingHeldChanges = false;
+
+    try {
+      if (overlay === null || !overlay.holdChanges(changes, source)) {
+        instance.runHooks('afterChange', changes, source);
+
+        return;
+      }
+
+      // A cell of a `{ data: null }` column has no property and never reaches the layer: its write is in the
+      // data source, and the layer fired its `afterChange` (see `CellValueOverlay#holdChanges()`).
+      notifyHeldChanges(changes.filter(change => change[1] !== null && change[1] !== undefined), source);
+    } finally {
+      isReportingHeldChanges = wasReportingHeldChanges;
     }
-
-    notifyHeldChanges(changes, source);
   }
 
   /**
@@ -4590,7 +4603,9 @@ export default function Core(
    * @param {string} source The change source.
    */
   function notifyHeldChanges(changes: CellChange[], source: string) {
-    heldChangesListeners.slice().forEach(({ listener }) => listener(changes, source));
+    if (changes.length > 0) {
+      heldChangesListeners.slice().forEach(({ listener }) => listener(changes, source));
+    }
   }
 
   /**
@@ -7718,9 +7733,7 @@ export default function Core(
    * @param {string} source The change source.
    */
   this._notifyHeldChanges = function(changes: CellChange[], source: string) {
-    if (changes.length > 0) {
-      notifyHeldChanges(changes, source);
-    }
+    notifyHeldChanges(changes, source);
   };
 
   /**

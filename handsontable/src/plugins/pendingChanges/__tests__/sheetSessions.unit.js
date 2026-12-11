@@ -256,6 +256,9 @@ describe('PendingChanges with SheetsBar: one session per sheet', () => {
 
     expect(newValues()).toEqual([[0, 0, 50]]);
     expect(pending().getChanges().cells[0].oldValue).toBe('=Inputs!A1');
+    // The grid and the engine keep the pending value: the rename wrote the saved formula into the engine.
+    expect(hot.getDataAtCell(0, 0)).toBe(50);
+    expect(engineValue('Summary', 0, 0)).toBe(50);
 
     pending().discard();
 
@@ -304,7 +307,33 @@ describe('PendingChanges with SheetsBar: one session per sheet', () => {
     expect(newValues()).toEqual([[0, 1, '=\'My Inputs\'!A2+1']]);
   });
 
+  it('lets only the sheets bar\'s own rename sources through', () => {
+    sheetsBar().setActiveSheet('Summary');
+
+    hot.setDataAtCell(0, 1, 70, 'SheetsBar.custom.rename');
+
+    expect(newValues()).toEqual([[0, 1, 70]]);
+    expect(summarySheet[0][1]).toBe(7);
+  });
+
   it('drops the sessions of the sheets a new workbook replaces', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    hot.setDataAtCell(0, 0, 5);
+    sheetsBar().setActiveSheet('Summary');
+    hot.setDataAtCell(0, 1, 70);
+    sheetsBar().setActiveSheet('Plain');
+
+    hot.updateSettings({ sheetsBar: { sheets: [{ name: 'X', data: [[1]] }, { name: 'Y', data: [[2]] }] } });
+
+    expect(pending().hasChangesOnAnySheet()).toBe(false);
+    // One warning for the whole workbook, and it names what happened.
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('PendingChanges'))).toEqual([
+      [expect.stringContaining('The sheets of the sheets bar were replaced')],
+    ]);
+  });
+
+  it('drops the sessions of the sheets a new workbook replaces, hasChangesOnAnySheet() included', () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     hot.setDataAtCell(0, 0, 5);
     sheetsBar().setActiveSheet('Plain');

@@ -704,6 +704,7 @@ A value the [AsyncValues](@/api/asyncValues.md) plugin resolves during a session
 - With formulas, a formula cell edited and then discarded while the rows are sorted or moved gets its original text back, which can then read other cells.
 - With formulas, when the user changed a cell that holds a formula, its saved formula follows inserted and removed rows and columns, except while the rows or columns are sorted or moved: then a warning is logged, and a discard puts back the formula as it was before the change.
 - With the sheets bar, `pendingChanges: false` leaves the inserted rows and columns of a sheet that isn't shown in its data.
+- With the sheets bar, passing the `sheets` option again with `updateSettings()` rebuilds the workbook: the pending changes of the sheets that aren't shown are dropped, with a warning.
 - With the sheets bar and formulas, inserting or removing rows or columns on one sheet does not update the pending formulas of the other sheets, or the saved formula under a pending value there. Commit or discard the other sheets first.
 - A cell of a column with `data: null` is never pending: its edit is written at once, and `afterChange` fires for it at once.
 - A merge that a paste overwrites is split at once, as without pending changes. A discard puts the values back, not the merge. Use undo to get both back.

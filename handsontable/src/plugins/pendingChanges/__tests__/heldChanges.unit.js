@@ -97,6 +97,75 @@ describe('PendingChanges and the listeners of the held changes', () => {
     });
   });
 
+  describe('core, the edges', () => {
+    it('takes the correction fold off the list when a validation throws', () => {
+      let throws = true;
+
+      createGrid({
+        data: [['a', 'b']],
+        beforeValidate() {
+          if (throws) {
+            throw new Error('beforeValidate failed');
+          }
+        },
+        columns: [{}, { validator: (value, callback) => callback(true) }],
+      });
+
+      const toPhysicalRow = jest.spyOn(hot, 'toPhysicalRow');
+
+      const write = () => hot.setDataAtCell(0, 1, 'typed');
+
+      expect(write).toThrow('beforeValidate failed');
+      expect(write).toThrow('beforeValidate failed');
+      expect(write).toThrow('beforeValidate failed');
+
+      throws = false;
+      toPhysicalRow.mockClear();
+      // Each fold left behind would map this correction's row once more.
+      hot._notifyHeldChanges([[0, 0, 'a', 'x']], 'customValidator');
+
+      expect(toPhysicalRow).not.toHaveBeenCalled();
+    });
+
+    it('answers `false` to `_isReportingHeldChanges()` for a change made inside the commit\'s afterChange', () => {
+      const seen = [];
+
+      createGrid({ data: [['a', 'b'], ['c', 'd']] });
+      hot._addHeldChangesListener(() => seen.push(['held', hot._isReportingHeldChanges()]));
+      hot.addHook('afterChange', (changes, source) => {
+        seen.push([source, hot._isReportingHeldChanges()]);
+
+        if (source === 'pendingChanges.commit') {
+          hot.setDataAtCell(1, 1, 'nested');
+        }
+      });
+      hot.setDataAtCell(0, 0, 'x');
+      seen.length = 0;
+
+      pending().commit();
+
+      expect(seen).toEqual([['pendingChanges.commit', true], ['held', false]]);
+      expect(hot._isReportingHeldChanges()).toBe(false);
+    });
+
+    it('stops telling a plugin\'s listener once the plugin is disabled', () => {
+      createGrid({
+        data: [{ a: false }, { a: false }],
+        colHeaders: true,
+        columns: [{ data: 'a', type: 'checkbox', headerCheckbox: true }],
+        mergeCells: true,
+      });
+
+      const mergeCells = hot.getPlugin('mergeCells');
+      const recreate = jest.spyOn(mergeCells.autofillCalculations, 'recreateAfterDataPopulation');
+
+      hot.updateSettings({ mergeCells: false });
+      hot.setDataAtCell(0, 0, true, 'Autofill.fill');
+
+      expect(recreate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('the values the session gives up', () => {
     it('tells the listeners about the cells of a discard, from the pending value to the committed one', () => {
       const listener = jest.fn();
@@ -124,6 +193,23 @@ describe('PendingChanges and the listeners of the held changes', () => {
 
       expect(listener).toHaveBeenCalledTimes(1);
       expect(listener).toHaveBeenCalledWith([[1, 1, 'y', 'd']], 'pendingChanges.discard');
+    });
+
+    it('tells the listeners the row a restored value is in after the restore, not during it', () => {
+      const listener = jest.fn();
+
+      createGrid({ data: [['a'], ['b'], ['c']], undoRedo: true });
+      hot.batch(() => {
+        hot.alter('insert_row_above', 0);
+        hot.setDataAtCell(3, 0, 'X');
+      });
+      hot._addHeldChangesListener(listener);
+
+      hot.getPlugin('undoRedo').undo();
+
+      // The inserted row is gone, so the record `c` is back in row 2.
+      expect(hot.getDataAtCell(2, 0)).toBe('c');
+      expect(listener).toHaveBeenLastCalledWith([[2, 0, 'X', 'c']], 'pendingChanges.restore');
     });
 
     it('tells the listeners about a pending value an undo and a redo put back', () => {
@@ -164,12 +250,18 @@ describe('PendingChanges and the listeners of the held changes', () => {
       createGrid({ data: [{ a: 1 }], columns: [{ data: 'a' }, { data: null }], afterChange });
       afterChange.mockClear();
 
-      hot.setDataAtCell([[0, 0, 2], [0, 1, 'zz']]);
+      const held = jest.fn();
 
+      hot._addHeldChangesListener(held);
+      hot.setDataAtCell([[0, 0, 3], [0, 1, 'yy']]);
+
+      // `afterChange` reports the written cell, and the listeners of the held changes hear the held one only.
       expect(afterChange).toHaveBeenCalledTimes(1);
       expect(afterChange.mock.calls[0][0].map(([row, prop, , value]) => [row, prop, value]))
-        .toEqual([[0, null, 'zz']]);
-      expect(pending().getChanges().cells.map(({ prop, newValue }) => [prop, newValue])).toEqual([['a', 2]]);
+        .toEqual([[0, null, 'yy']]);
+      expect(held).toHaveBeenCalledTimes(1);
+      expect(held.mock.calls[0][0].map(([row, prop, , value]) => [row, prop, value])).toEqual([[0, 'a', 3]]);
+      expect(pending().getChanges().cells.map(({ prop, newValue }) => [prop, newValue])).toEqual([['a', 3]]);
     });
   });
 

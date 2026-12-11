@@ -1019,11 +1019,15 @@ validator's correction written before the validator answered.
   edit change what a cell shows with no hook. The plugin calls `Core#_notifyHeldChanges()` with tuples from
   the value shown before to the value shown after: source `'pendingChanges.discard'` for a discard and a
   revert, `'pendingChanges.restore'` for an undo or a redo (collected in `#restoredChanges`, sent once per
-  restore from `#onAfterStepRestoreEngine`). A discard with inserted or marked rows or columns sends nothing:
+  restore from `#onAfterStepRestoreEngine`). The restored cells are kept by PHYSICAL row and moved with the
+  row index hooks (`#remapRestoredChanges()`): the same restore can go on to insert or remove rows, and a
+  visual row read during it named another record once it was through. A discard with inserted or marked rows or columns sends nothing:
   the index maps change, and the listeners hear that.
 - **The commit reports the changes a second time**, as `afterChange` with `'pendingChanges.commit'`. It goes
   through `Core#_reportHeldChanges()`, and a listener that must not hear a change twice asks
-  `Core#_isReportingHeldChanges()`: AsyncValues does, or the commit canceled a request started after its
+  `Core#_isReportingHeldChanges()`. The answer is `false` again for a change set applied inside that call (a
+  listener of the commit's `afterChange` that writes a cell): `runAfterChangeUnlessHeld()` clears the flag
+  for its own run. AsyncValues does, or the commit canceled a request started after its
   cell's pending value landed, as if the cell was edited again.
 - **A new internal `afterChange` listener is the trap.** A plugin that keeps state in step with the shown
   values and listens to `afterChange` only is silent during a session. Filters, ColumnSummary and UndoRedo
@@ -1031,7 +1035,8 @@ validator's correction written before the validator answered.
   reports `afterRowSelectionChange` on the commit.
 - **A cell of a `{ data: null }` column** has no property and never reaches the overlay, so its write is in the
   data source. `#onOverlayHoldChanges` fires `afterChange` for those tuples at once (`hasNoProp()`), and holds
-  the rest of the set.
+  the rest of the set; core leaves the same tuples out of what it tells the listeners of the held changes,
+  so nobody hears them twice.
 - **AsyncValues.** A resolved value is a pending change. Its undo step (`undo: 'record'`) is recorded with
   `CellDelta#overlay` when the layer took the write (`PendingWrite#heldBefore`, read again on finalize), or the
   undo replayed a source write the session declines. `commit()`, `commitAsync()` and `discard()` neither wait
@@ -1040,7 +1045,10 @@ validator's correction written before the validator answered.
 - **A sheet rename.** The sheets bar writes the renamed committed formula text through `setDataAtCell()`
   under `'SheetsBar.api.rename'` / `'SheetsBar.ui.rename'`. Taken as pending, every formula that named the
   sheet became a changed cell, and a discard put the old name back as `#REF!`. `isSheetRenameSource()` lets
-  those writes through (a held cell is rebased) and lets their `afterChange` fire, and
+  those two sources through, by name (a held cell is rebased) and lets their `afterChange` fire. The write
+  puts the committed text into the engine under a held cell, so `#onAfterSheetTabRename` ends with
+  `#syncFormulaEngine()`: without it the grid showed the saved value while the store still held the pending
+  one. Also,
   `#onAfterSheetTabRename` renames the sheet in the pending formula text: the shown store, and the `entries`
   and `committedEngineCells` of every kept session.
 - Pinned by `heldChanges`, `asyncValues`, `rowIds` and the rename cases of `sheetSessions`.
