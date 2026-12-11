@@ -324,9 +324,8 @@ export class Dialog extends BasePlugin {
    * Check if the plugin is enabled in the handsontable settings.
    *
    * The dialog renders into the `ht-overlay` element and registers a modal focus scope, and both
-   * belong to the main Handsontable instance. In a nested grid (the one the `handsontable`,
-   * `autocomplete`, and `dropdown` cell types create) neither exists, so the plugin stays disabled
-   * there.
+   * belong to the main Handsontable instance. In a nested grid (the one the `handsontable` cell type
+   * creates) neither exists, so the plugin stays disabled there.
    *
    * The plugin is also enabled while another plugin requires it (the Loading plugin does, while it is
    * enabled), even when the `dialog` option is off.

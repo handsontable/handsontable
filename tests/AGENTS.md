@@ -725,11 +725,12 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
 ## Menus, the filter panel and editor lists: read them through MenuPage, FilterPanelPage, ComboboxPage
 
 The context, column and sheets bar menus, the Filters panel and the `autocomplete`, `dropdown` and
-`handsontable` editor lists are nested grids today and will be rebuilt as semantic DOM. A new spec reads
+`handsontable` editor lists were nested grids and are being rebuilt as semantic DOM. A new spec reads
 them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPage.ts`, never through
-`.ht_master td` selectors of its own, so the rebuild changes those three files and no spec.
+`.ht_master td` selectors of its own, so a rebuild changes those three files and no spec.
 The Filters value list was the first to move (20.0): it is `ul.ht-filters-value-list` with one `li` per
-value, and "Select all" and "Select none" are `button` elements.
+value, and "Select all" and "Select none" are `button` elements. The `autocomplete` and `dropdown` lists
+moved next. The `handsontable` editor's list is still a nested grid.
 
 - Each takes a scope: where the surface renders (a `Page`, a `FrameLocator`, or the `uiContainer`
   element as a `Locator`). `MenuPage(scope, kind)` covers `itemLabels()`, `item()`, `clickItem()`,
@@ -754,14 +755,39 @@ value, and "Select all" and "Select none" are `button` elements.
   `FilterPanelPage.conditionInput()`) and a menu `item()`. A spec asserts a state through the page
   object (`expectValueChecked()`, `expectCondition()`, `expectConditionListClosed()`), never with
   `toBeChecked()` or `toHaveText()` on a node it got from one.
-- An option's label is one thing in `ComboboxPage`: its cells joined with a tab, for `optionLabels()`,
-  `highlightedOption()` and `pickOption()`. `pickOption()` fails when no drawn option, or more than one,
-  has the label.
+- **`ComboboxPage` has two list shapes and reads both through the same methods.** It does not take the
+  shape as an argument: each read finds the option rows in the open editor's holder, and a row says which
+  shape it is (a `li` is a semantic list, a `tr` the nested grid), so `grid.combobox()` and
+  `new ComboboxPage(page)` are right for every editor type, and a spec that holds a `ComboboxPage` across an
+  editor change keeps working.
+  - `list` (the `autocomplete` and `dropdown` editors): the holder `div.ht-editor.handsontableInputHolder`
+    holds the field (`input.ht-editor__input[role=combobox]`) and the popup `div.ht-popup.ht-editor__list`
+    (`position: fixed`, open while it has `data-ht-open`, `display: none` when closed but still in the DOM,
+    one per editor class instance). The popup holds `ul.ht-list.ht-listbox[role=listbox]`, the scroll
+    container, with `li.ht-listbox__option[role=option]` options. The current option has `data-ht-active` and
+    `aria-selected="true"`; the matched phrase is `strong.ht-listbox__match`; hover is CSS only. A long list
+    is windowed: the `ul` draws a few options past its box, so `aria-setsize` and `aria-posinset` are
+    written only then, and a short wheel turn can leave the drawn options as they were.
+  - `grid` (the `handsontable` editor): the nested grid `.handsontableEditor`, a table row per option, the
+    current option's cell is `td.current`, roles `grid` and `gridcell`.
+  - What a method means in each: `optionLabels()` and every label reader return a table row's cells joined
+    with a tab, or a `li`'s trimmed text; `listAria()` and `references()` read the element `aria-controls`
+    names (the grid's root, the `ul`); `listBox()` is the table in the grid and the scrolling `ul` in a
+    list; `geometry().box` and `listContentWidth()` are the grid's root or the popup (its border box, and
+    its width without the border), while `visibleOptions`, `listFit()`, `listHeight()`, `isScrollable()` and
+    `listScrollbarWidth()` read the scrolling element (`.wtHolder`, the `ul`) and measure against its content
+    box, so a border is not room for an option; `exposedNonOptionCount()` counts the grid's table nodes, or
+    every element in the popup that is not the `ul`, an option or what an option holds; `watchRedraws()` counts
+    DOM changes inside the popup other than its own `style` (an open or a close of the popup counts, because
+    `data-ht-open` is one).
+- An option's label is one thing in `ComboboxPage`: its cells joined with a tab (a `li` is its own cell),
+  for `optionLabels()`, `highlightedOption()` and `pickOption()`. `pickOption()` fails when no drawn option,
+  or more than one, has the label.
 - `ComboboxPage` reads what the list exposes too: `references()` follows the input's `aria-controls`
   and `aria-activedescendant` to the elements they name, `listAria()` reads the list root's role and
   live region attributes, and `optionAria()` each drawn option's `id`, role, `aria-selected`,
-  `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: today's ids
-  encode the nested grid's coordinates. The input's attributes while the editor is closed come from
+  `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: the
+  nested grid's ids encode its coordinates, and a list option's id is derived from the list's. The input's attributes while the editor is closed come from
   `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
   `ListEditorGridPage.data()` reads every cell value, so a spec of an accepted or refused edit compares the
   whole data and sees a write to a neighboring cell.
@@ -842,10 +868,18 @@ value, and "Select all" and "Select none" are `button` elements.
   descendant is the highlighted option itself; `references()` is scoped to a shown holder and times out
   on a hidden list.
   The exported `COMBOBOX_LIST`, `COMBOBOX_LIST_OPTIONS`, `COMBOBOX_LIST_SCROLLER`, `COMBOBOX_OPTION_ROWS`,
-  `COMBOBOX_OPTION_CELLS`, `COMBOBOX_MATCH_MARK` and `COMBOBOX_HIGHLIGHTED_CELL` are for a page object or a
+  `COMBOBOX_OPTION_CELLS`, `COMBOBOX_MATCH_MARK`, `COMBOBOX_HIGHLIGHTED_CELL`, `COMBOBOX_HIGHLIGHTED_ROW` and
+  `COMBOBOX_HIGHLIGHTED_OPTION` are for a page object or a
   harness that must read the list in the same evaluation as other grid state (the a11y harness and
   walker, and the page objects that measure or restyle the list; `grep COMBOBOX_ tests` lists them);
-  a spec never writes them (`a11y/harness.ts` exports `EDITOR_LIST_SURFACE` for the reflow check).
+  a spec never writes them (`a11y/harness.ts` exports `EDITOR_LIST_SURFACE` for the reflow check). Each
+  matches both shapes (`:is(<grid>, <list>)`), with two limits an in-page reader must respect. First, a
+  `li` row has no cell and no `td.current` descendant: read a label as the `COMBOBOX_OPTION_CELLS` texts
+  joined with a tab, falling back to the row's own text when there are none, and find the highlighted
+  option with `COMBOBOX_HIGHLIGHTED_ROW` (the row) or `COMBOBOX_HIGHLIGHTED_OPTION` (the element that draws
+  it), never with `row.querySelector(COMBOBOX_HIGHLIGHTED_CELL)`, which is the nested grid's alone. Second,
+  `COMBOBOX_LIST` is the popup in a list and the grid's root in the nested grid, so it is the box to
+  measure and place, not the element `aria-controls` names (that is the `ul`).
   Where the grid's own editor state matters (is the editor open, what it holds), read it through the public
   API (`getActiveEditor().isOpened()`, `getDataAtCell()`), never through `getActiveEditor().htEditor`.
   The nested grid is read only where it is the thing under test: `type: 'handsontable'` specs
@@ -1217,10 +1251,10 @@ spec that empties the input and then presses arrow keys selects its text with
 can satisfy the poll while the one `Ctrl`+`A` queued still waits to reset the highlight. The
 list is virtualized and draws `visibleRows` rows, a sliver of the next one and one
 buffer row, so a 12-entry list draws all 12 only through that sliver. A spec never
-reads the editor's inner grid: it draws the list whole with `visibleRows` set to the
+reads the editor's list state directly: it draws the list whole with `visibleRows` set to the
 list's length plus one and reads it with `ComboboxPage.optionLabels()` (polled), or
 gives the length of a list too long to draw through `aria-setsize` on its options
-(`ComboboxPage.optionAria()`; the editor writes `aria-setsize` only for an array `source`), never by
+(`ComboboxPage.optionAria()`; the list writes `aria-setsize` only while it is windowed, that is when it holds more options than `visibleRows` shows, for any form of `source`), never by
 pinning the last drawn row
 (`e2e/autocomplete-choices-list.spec.ts`).
 
@@ -2236,7 +2270,7 @@ counts as lost content.
   links, checkboxes, and pending indicator in cells, and the grid shapes, the right-to-left grid among
   them), which move with the grid when it scrolls in two dimensions; the editors whose control is a
   native one in the cell (text, password, select, and the date and time editors); the dropdown editor,
-  which opens the same one-column `.handsontableEditor` list as the autocomplete editor on that fixture
+  which opens the same one-column list (the `.ht-editor__list` popup) as the autocomplete editor on that fixture
   (the handsontable editor opens a two-column list there, so it is measured); the dark pages, because a
   color scheme changes no box; and the right-to-left menu, whose fixture lays several wide grids on one
   page, so the page would scroll sideways for the fixture's sake.
