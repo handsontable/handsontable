@@ -80,6 +80,50 @@
     window.hot = hot;
 
     /**
+     * Probe, not for merge. `?probeInnerGrid=1` moves the grid's tables (the master and every overlay
+     * clone) into a plain wrapper inside the root, and moves the treegrid role, the row and column
+     * counts, `aria-multiselectable` and the accessible name from the root to that wrapper. The cell
+     * editor's holder and everything else the grid appends to the root stay outside the wrapper, so
+     * the editor's field is not a descendant of the treegrid. The grid writes the counts on its root
+     * again after a draw, so the attributes move again after every render and every change of them.
+     */
+    if (!['1', null].includes(htParams.get('probeInnerGrid'))) {
+      throw new Error('Unknown ?probeInnerGrid= value: ' + JSON.stringify(htParams.get('probeInnerGrid')));
+    }
+
+    if (htParams.get('probeInnerGrid') === '1') {
+      const htProbeRoot = hot.rootElement;
+      const htProbeWrapper = document.createElement('div');
+      const htProbeTableParts = '.ht_master, [class*="ht_clone_"], .htOverlayRail';
+      const htProbeAttributes = ['role', 'aria-rowcount', 'aria-colcount', 'aria-multiselectable', 'aria-label', 'aria-labelledby'];
+      const htProbeMoveParts = () => {
+        [...htProbeRoot.children]
+          .filter(child => child !== htProbeWrapper && child.matches(htProbeTableParts) && !child.matches('.handsontableInputHolder'))
+          .forEach(child => htProbeWrapper.appendChild(child));
+      };
+      const htProbeMoveAttributes = () => {
+        htProbeAttributes.filter(name => htProbeRoot.hasAttribute(name)).forEach((name) => {
+          htProbeWrapper.setAttribute(name, htProbeRoot.getAttribute(name));
+          htProbeRoot.removeAttribute(name);
+        });
+      };
+
+      htProbeWrapper.setAttribute('data-testid', 'probe-inner-grid');
+      window.htProbeRootChildren = [...htProbeRoot.children].map(child => child.className || child.tagName.toLowerCase());
+      htProbeRoot.insertBefore(htProbeWrapper, htProbeRoot.firstChild);
+      htProbeMoveParts();
+      htProbeMoveAttributes();
+      hot.addHook('afterRender', () => {
+        htProbeMoveParts();
+        htProbeMoveAttributes();
+      });
+      new MutationObserver(() => {
+        htProbeMoveParts();
+        htProbeMoveAttributes();
+      }).observe(htProbeRoot, { attributes: true, attributeFilter: htProbeAttributes, childList: true });
+    }
+
+    /**
      * `?huskChunkRows=<n>&huskGroupChunks=<n>` gives this instance smaller husk boxes, so a short walk
      * of a screen reader crosses the edge of a chunk and of a group. For tests only: every other grid
      * keeps 500 rows in a chunk and 50 chunks in a group. `?huskReport=1` defines `window.huskReport()`

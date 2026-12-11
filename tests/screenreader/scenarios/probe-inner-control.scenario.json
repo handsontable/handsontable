@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "id": "probe-inner-control",
+  "surface": "Probe, not for merge: what a reader says while a cell editor is open and after it closes, variant probe-inner-control.",
+  "group": "status",
+  "page": "grid",
+  "start": "page",
+  "criteria": [
+    "4.1.2"
+  ],
+  "setup": [
+    {
+      "selectCell": [
+        1,
+        1
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-editor",
+      "action": {
+        "press": "Enter"
+      },
+      "expect": []
+    },
+    {
+      "id": "select-all",
+      "action": {
+        "press": "ControlOrMeta+a"
+      },
+      "expect": []
+    },
+    {
+      "id": "type-value",
+      "action": {
+        "type": "57"
+      },
+      "expect": []
+    },
+    {
+      "id": "cancel",
+      "action": {
+        "press": "Escape"
+      },
+      "expect": []
+    },
+    {
+      "id": "open-again",
+      "action": {
+        "press": "Enter"
+      },
+      "expect": []
+    },
+    {
+      "id": "type-again",
+      "action": {
+        "type": "9"
+      },
+      "expect": []
+    },
+    {
+      "id": "commit",
+      "action": {
+        "press": "Enter"
+      },
+      "expect": []
+    },
+    {
+      "id": "arrow-right",
+      "action": {
+        "press": "ArrowRight"
+      },
+      "expect": []
+    },
+    {
+      "id": "arrow-up",
+      "action": {
+        "press": "ArrowUp"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-next-1",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-next-2",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-next-3",
+      "action": {
+        "read": "next"
+      },
+      "expect": []
+    },
+    {
+      "id": "read-previous",
+      "action": {
+        "read": "previous"
+      },
+      "expect": []
+    }
+  ]
+}

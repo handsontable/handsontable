@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "scenario": "probe-inner-control",
+  "project": "vo-webkit",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "browser": "webkit 26.5",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-09T13:27:55.581Z"
+  },
+  "steps": {
+    "open-editor": "",
+    "select-all": "",
+    "type-value": "",
+    "cancel": "",
+    "open-again": "",
+    "type-again": "",
+    "commit": "",
+    "arrow-right": "",
+    "arrow-up": "",
+    "read-next-1": "",
+    "read-next-2": "",
+    "read-next-3": "",
+    "read-previous": ""
+  }
+}
