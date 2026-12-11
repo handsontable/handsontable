@@ -8,6 +8,11 @@ import type {
   RowsCreatePayload,
   RowUpdatePayload,
 } from 'handsontable/plugins/dataProvider';
+import type { FiltersSettings } from 'handsontable/plugins/filters';
+
+// Declared outside the component, so the same object is passed on every render: a new `filters` object
+// would reset the filters that are applied.
+const filtersSettings: FiltersSettings = { panel: ['byCondition', 'buttons'], conditions: 1 };
 
 registerAllModules();
 
@@ -185,8 +190,8 @@ const ExampleComponent = () => {
         beforeRowsMutation={beforeRowsMutation}
         pagination={{ pageSize: 10 }}
         columnSorting={true}
-        filters={true}
-        dropdownMenu={['filter_by_condition', 'filter_action_bar']}
+        filters={filtersSettings}
+        dropdownMenu={['filters']}
         contextMenu={true}
         emptyDataState={true}
         notification={true}

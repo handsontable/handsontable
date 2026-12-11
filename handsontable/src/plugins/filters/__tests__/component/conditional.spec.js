@@ -25,7 +25,8 @@ describe('Filters UI Conditional component', () => {
     expect(dropdownMenuRootElement().querySelector('.htFiltersMenuCondition .htFiltersMenuLabel').textContent)
       .toBe('Filter by condition:');
     expect(dropdownMenuRootElement().querySelector('.htFiltersMenuCondition .htUISelect')).not.toBeNull();
-    expect(dropdownMenuRootElement().querySelectorAll('.htFiltersMenuCondition .htUIInput').length).toBe(2);
+    expect(dropdownMenuRootElement()
+      .querySelectorAll('.htFiltersMenuCondition:not([hidden]) .htUIInput').length).toBe(2);
 
     await waitForNextAnimationFrames(19);
 
@@ -34,7 +35,8 @@ describe('Filters UI Conditional component', () => {
     expect(dropdownMenuRootElement().querySelector('.htFiltersMenuCondition .htFiltersMenuLabel').textContent)
       .toBe('Filter by condition:');
     expect(dropdownMenuRootElement().querySelector('.htFiltersMenuCondition .htUISelect')).not.toBeNull();
-    expect(dropdownMenuRootElement().querySelectorAll('.htFiltersMenuCondition .htUIInput').length).toBe(2);
+    expect(dropdownMenuRootElement()
+      .querySelectorAll('.htFiltersMenuCondition:not([hidden]) .htUIInput').length).toBe(2);
   });
 
   it('should appear conditional options menu after UISelect element click', async() => {

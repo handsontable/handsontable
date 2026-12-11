@@ -103,6 +103,11 @@
       "id": "a-menu-item-object-with-a-predefined-key-keeps-that-items-action"
     },
     {
+      "level": 3,
+      "markdown": "20. The filter panel is a section of the column menu",
+      "id": "the-filter-panel-is-a-section-of-the-column-menu"
+    },
+    {
       "level": 2,
       "markdown": "TypeScript-only changes",
       "id": "typescript-only-changes"

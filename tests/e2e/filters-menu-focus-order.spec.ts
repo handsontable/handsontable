@@ -78,6 +78,40 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.highlightedItem).toHaveCount(0);
   });
 
+  test('Enter and Space on "Select none" and "Select all" act on the values', async({ page }) => {
+    // The two links are native buttons, so the browser presses them on Enter and on Space. The menu must not
+    // take either key from them.
+    const checked = grid.menu.locator('.ht-filters-value-list input[type="checkbox"]:checked');
+    const values = grid.menu.locator('.ht-filters-value-list input[type="checkbox"]');
+
+    await grid.openMenuWithKeyboard(0, 0);
+
+    const drawn = await values.count();
+
+    expect(drawn).toBeGreaterThan(0);
+    await expect(checked).toHaveCount(drawn);
+
+    // The condition select, the search input, "Select all", then "Select none".
+    await grid.pressTab(4);
+    await expect(grid.clearLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(checked).toHaveCount(0);
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(grid.selectAllLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(checked).toHaveCount(drawn);
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await expect(checked).toHaveCount(0);
+
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Space');
+    await expect(checked).toHaveCount(drawn);
+    await expect(grid.menu).toBeVisible();
+  });
+
   test('a condition with two inputs makes both of them Tab stops', async({ page, theme, bundle }) => {
     // A text column has no two-argument condition, so this one opens the numeric "Amount" column of
     // the value-order fixture, where "Is between" takes a lower and an upper bound.

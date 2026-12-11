@@ -127,3 +127,14 @@ configuration is flagged.
 - **A section listed before an item warns once per section** and is still drawn below the items: the list order is meant to become the drawing order once the menu can interleave, so lists should already end with their sections.
 
 Three things ride along. `registerMenuEntries()` with `inDefaults: false` reads a function list from what it built (`getBuiltKeys()` in `utils/menu/menuEntries.ts`), since the setting itself lists nothing. An item object with a known `key` starts from a copy of the known item (`ItemsFactory`, see `../../utils/menu/AGENTS.md`). And `DropdownMenuSettings` lists `items`, `callback` and `uiContainer` only: there is no `sections` key. The public option type is `boolean | object | string[] | DropdownMenuList` (`core/settings.ts`): the bare `object` stays because the settings schema generator requires it for a closed option, and `DropdownMenuList` was added because TypeScript accepts a function or a mixed array as `object` while `validateSettings()` reads the schema and rejected both (`Expected a string, got an object` on the documented example). Widening is not breaking for a configuration; a reader of `getSettings().dropdownMenu` sees one more member of the union. The roles, the keyboard and the cap are the menu library's: `../../utils/menu/AGENTS.md`, "Sections".
+
+## A plugin adds a section through the default-options hook (DEV-4275)
+
+A plugin adds a section the way it adds an item: it pushes an entry with a `render` function, a `key`, and a `title` to `options.items` in `afterDropdownMenuDefaultOptions`. `prepareMenuItems()` takes such entries out of the array after the hook, in place (a listener may add an item as a named property of that array, `items.myItem = {}`, which a copy would lose), and `#resolveList()` places them:
+
+- With no list (`dropdownMenu: true`), every plugin section is shown.
+- In a list, the section's key as a string places it (`'filters'`). The order rule is the same as for a section of the application: a key listed before an item warns once.
+- In the object form of `items`, a section is shown when the object has its key, or a string value equal to it.
+
+A plugin section may also carry `hidden()` (the section has nothing to show for this column, and its key still counts as resolved), `isTitleHidden` (the `legend` names the group and is not drawn), and `className`. These three are read only from an entry that came through the hook, never from the user's list. Filters is the one plugin that adds a section (`../filters/AGENTS.md`). Pinned by `__tests__/sections.unit.js`.
+

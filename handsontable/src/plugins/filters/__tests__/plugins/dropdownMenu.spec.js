@@ -77,7 +77,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
     const inputEl = $(dropdownMenuRootElement()).find('input')[0];
     const widthOfInput = $(inputEl).width();
-    const tdEl = $(inputEl).closest('td')[0];
+    const tdEl = $(inputEl).closest('.ht-menu-section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(inputEl, tdEl);
 
     expect(widthOfInput).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -104,7 +104,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
     const selectEl = $(conditionSelectRootElements().first)[0];
     const widthOfSelect = $(selectEl).width();
-    const tdEl = $(selectEl).closest('td')[0];
+    const tdEl = $(selectEl).closest('.ht-menu-section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(selectEl, tdEl);
 
     expect(widthOfSelect).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -131,7 +131,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
     const inputEl = $(dropdownMenuRootElement()).find('.htUIMultipleSelectSearch input')[0];
     const widthOfInput = $(inputEl).width();
-    const tdEl = $(inputEl).closest('td')[0];
+    const tdEl = $(inputEl).closest('.ht-menu-section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(inputEl, tdEl);
 
     expect(widthOfInput).toBeAroundValue(widthOfMenu - parentsPaddings, 1);

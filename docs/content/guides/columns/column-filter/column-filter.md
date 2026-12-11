@@ -173,8 +173,9 @@ const hotSettings = {
 <span style="display: none;"></span>
 
 By default, the column menu presents the filtering interface along with other default items such as
-**Insert column left**. To display only the filtering interface, pass an array of filter items in
-the configuration.
+**Insert column left**. To display only the filtering interface, list the `filters` key alone in the
+[`dropdownMenu`](@/api/options.md#dropdownmenu) option. To pick the parts of the interface, use the
+`panel` and `conditions` settings of the [`filters`](@/api/options.md#filters) option.
 
 ::: only-for javascript
 
@@ -730,14 +731,13 @@ To change the setting at runtime, pass the whole `filters` object to
 
 To hide every filter control in a column's menu, set `filters` to `false` for that column. See
 [Enable filtering for individual columns](#enable-filtering-for-individual-columns). To hide only
-the **Filter by condition** section, leave `filter_by_condition` out of the
-[`dropdownMenu`](@/api/options.md#dropdownmenu) items.
+the **Filter by condition** part, leave `byCondition` out of the `panel` setting of the
+[`filters`](@/api/options.md#filters) option.
 
-`availableConditions` changes what the condition lists contain, not which parts the menu shows. The
-[`dropdownMenu`](@/api/options.md#dropdownmenu) option decides that, through the filter item keys
-listed in [Column menu](@/guides/accessories-and-menus/column-menu/column-menu.md#filter-menu-items).
-If your `dropdownMenu` configuration leaves out or hides `filter_by_condition`, the setting has
-nothing to act on.
+`availableConditions` changes what the condition lists contain, not which parts the panel shows. The
+`panel` setting decides that. See
+[Column menu](@/guides/accessories-and-menus/column-menu/column-menu.md#filter-menu-items).
+If `panel` leaves out `byCondition`, the setting has nothing to act on.
 
 In the following demo, the **Price** column follows a grid-level rule that removes **Is not
 between** from numeric columns. The **Brand** column offers a short list of its own, and the
@@ -1479,29 +1479,13 @@ for the first column:
 
 ```js
 handsontableInstance.updateSettings({
-  // enable filtering, for all columns
-  filters: true,
-  // enable the column menu, for all columns
-  // but display only the 'Filter by value' list and the 'OK' and
+  // enable filtering for all columns
+  // and display only the 'Filter by value' list and the 'OK' and
   // 'Cancel' buttons
-  dropdownMenu: {
-    items: {
-      filter_by_value: {
-        // hide the 'Filter by value' list from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-      filter_action_bar: {
-        // hide the 'OK' and 'Cancel' buttons from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-    },
-  },
+  filters: { panel: ['byValue', 'buttons'] },
+  // enable the column menu for all columns,
+  // and show the filter in the first column's menu only
+  dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : []),
 });
 ```
 
@@ -1514,28 +1498,12 @@ const hotTableComponentRef = useRef(null);
 
 hotTableComponentRef.current.hotInstance.updateSettings({
   // enable filtering for all columns
-  filters: true,
-  // enable the column menu for all columns
-  // but display only the 'Filter by value' list and the 'OK' and
+  // and display only the 'Filter by value' list and the 'OK' and
   // 'Cancel' buttons
-  dropdownMenu: {
-    items: {
-      filter_by_value: {
-        // hide the 'Filter by value' list from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-      filter_action_bar: {
-        // hide the 'OK' and 'Cancel' buttons from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-    },
-  },
+  filters: { panel: ['byValue', 'buttons'] },
+  // enable the column menu for all columns,
+  // and show the filter in the first column's menu only
+  dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : []),
 });
 ```
 
@@ -1547,26 +1515,13 @@ hotTableComponentRef.current.hotInstance.updateSettings({
 @ViewChild(HotTableComponent, {static: false}) hotTable!: HotTableComponent;
 
 this.hotTable.hotInstance!.updateSettings({
-  // enable filtering, for all columns
-  filters: true,
-  // enable the column menu, for all columns
-  // but display only the 'Filter by value' list and the 'OK' and 'Cancel' buttons
-  dropdownMenu: {
-    items: {
-      filter_by_value: {
-        // hide the 'Filter by value' list from all columns but the first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-      filter_action_bar: {
-        // hide the 'OK' and 'Cancel' buttons from all columns but the first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-    },
-  },
+  // enable filtering for all columns
+  // and display only the 'Filter by value' list and the 'OK' and
+  // 'Cancel' buttons
+  filters: { panel: ['byValue', 'buttons'] },
+  // enable the column menu for all columns,
+  // and show the filter in the first column's menu only
+  dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : []),
 });
 ```
 
@@ -1579,28 +1534,12 @@ const hotTableRef = useTemplateRef<InstanceType<typeof HotTable>>('hotTableRef')
 
 hotTableRef.value.hotInstance.updateSettings({
   // enable filtering for all columns
-  filters: true,
-  // enable the column menu for all columns
-  // but display only the 'Filter by value' list and the 'OK' and
+  // and display only the 'Filter by value' list and the 'OK' and
   // 'Cancel' buttons
-  dropdownMenu: {
-    items: {
-      filter_by_value: {
-        // hide the 'Filter by value' list from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-      filter_action_bar: {
-        // hide the 'OK' and 'Cancel' buttons from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-    },
-  },
+  filters: { panel: ['byValue', 'buttons'] },
+  // enable the column menu for all columns,
+  // and show the filter in the first column's menu only
+  dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : []),
 });
 ```
 

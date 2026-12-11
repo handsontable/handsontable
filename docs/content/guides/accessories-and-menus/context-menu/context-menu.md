@@ -114,16 +114,10 @@ You can define the items in the menu by passing the [`contextMenu`](@/api/option
 | [`hidden_columns_show`](@/api/contextMenu.md)            | Show the hidden columns. Requires: [`HiddenColumns`](@/api/hiddenColumns.md)                                                                                             |
 | [`hidden_rows_hide`](@/api/contextMenu.md)               | Hide the selected rows, from every range selected by its row header. Requires: [`HiddenRows`](@/api/hiddenRows.md)                                                   |
 | [`hidden_rows_show`](@/api/contextMenu.md)               | Show hidden rows. Requires: [`HiddenRows`](@/api/hiddenRows.md)                                                                                                      |
-| [`filter_by_condition`](@/api/contextMenu.md)            | Add the first filter condition. Requires: [`Filters`](@/api/filters.md)                                                                                                |
-| [`filter_by_condition2`](@/api/contextMenu.md)           | Add the second filter condition. Requires: [`Filters`](@/api/filters.md)                                                                                               |
-| [`filter_operators`](@/api/contextMenu.md)               | Select a filter parameter. Requires: [`Filters`](@/api/filters.md)                                                                                                   |
-| [`filter_by_value`](@/api/contextMenu.md)                | Add a filter value. Requires: [`Filters`](@/api/filters.md)                                                                                                          |
-| [`filter_action_bar`](@/api/contextMenu.md)              | Apply the configured filter. Requires: [`Filters`](@/api/filters.md)                                                                                                 |
 | [`export_file`](@/api/contextMenu.md)                    | Open the [Export](@/guides/accessories-and-menus/export-to-excel/export-to-excel.md#context-menu) submenu with "To CSV" and "To Excel" items. Requires: [`ExportFile`](@/api/exportFile.md) and the [`exportFile`](@/api/options.md#exportfile) option. The Excel item is hidden only when `engines.xlsx` is not a recognized engine. |
 
-The `filter_by_condition`, `filter_by_condition2`, `filter_operators`, `filter_by_value`, and
-`filter_action_bar` items build the filtering interface and take effect only in the dropdown (column)
-menu, not in the context menu. See [Filter menu items](@/guides/accessories-and-menus/column-menu/column-menu.md#filter-menu-items).
+The filter panel of the [`Filters`](@/api/filters.md) plugin is shown in the dropdown (column) menu
+only, not in the context menu. See [Filter menu items](@/guides/accessories-and-menus/column-menu/column-menu.md#filter-menu-items).
 
 The table above lists every key you can use in the array form of `contextMenu`. An array key that
 matches no available item is skipped, and Handsontable DataGrid logs a console warning naming it and the

@@ -48,6 +48,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 | [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
+| [The filter panel is a section of the column menu](#the-filter-panel-is-a-section-of-the-column-menu) | `dropdownMenu` settings that list `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, or `filter_action_bar`; menu hooks that look for those keys; CSS, code, or tests that reach the filter controls as `td` cells of the menu; keyboard tests of the menu | List `'filters'` and pick the parts with `filters.panel` and `filters.conditions`; select the parts by their class names without `td` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -855,6 +856,46 @@ contextMenu: [{ key: 'alignment', name: 'Align to grid', callback() { /* ... */ 
 // After: its own key
 contextMenu: [{ key: 'align_to_grid', name: 'Align to grid', callback() { /* ... */ } }],
 ```
+
+### 20. The filter panel is a section of the column menu
+
+In 19.x, the [column filter](@/guides/columns/column-filter/column-filter.md) controls were five items of the column menu, each drawn in a menu row: `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, and `filter_action_bar`. In 20.0, they are one panel, drawn below the menu items as a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a `fieldset.ht-menu-section.htFiltersMenuSection` outside the element with the `menu` role. A form control inside a menu is invalid markup, and assistive technology did not announce these controls.
+
+The five keys are removed. The [`dropdownMenu`](@/api/options.md#dropdownmenu) option places the panel with the `filters` key, and the [`filters`](@/api/options.md#filters) option picks its parts:
+
+- `panel` lists the parts in the order they are drawn: `'byCondition'`, `'byValue'`, and `'buttons'`.
+- `conditions` is `1` or `2`. With `2`, the **And** and **Or** operators and the second condition appear after you choose the first condition.
+
+Both settings also work in a `filters` object inside [`columns`](@/api/options.md#columns).
+
+```js
+// Before
+filters: true,
+dropdownMenu: ['col_left', '---------', 'filter_by_condition', 'filter_action_bar'],
+
+// After
+filters: { panel: ['byCondition', 'buttons'], conditions: 1 },
+dropdownMenu: ['col_left', '---------', 'filters'],
+```
+
+| 19.x keys in `dropdownMenu` | 20.0 |
+| --- | --- |
+| `filter_by_condition` | `'byCondition'` in `panel`, `conditions: 1` |
+| `filter_by_condition`, `filter_operators`, `filter_by_condition2` | `'byCondition'` in `panel`, `conditions: 2` |
+| `filter_by_value` | `'byValue'` in `panel` |
+| `filter_action_bar` | `'buttons'` in `panel` |
+
+A grid with `dropdownMenu: true` and `filters: true` needs no change: the menu shows the whole panel, as before. A `dropdownMenu` list that names a removed key logs a console warning once and shows no panel for it.
+
+What else changed:
+
+- **Order.** The panel is always drawn below the menu items. A `filters` key listed before an item logs a console warning.
+- **Hooks and `hidden()`.** [`afterDropdownMenuDefaultOptions`](@/api/hooks.md#afterdropdownmenudefaultoptions) and [`beforeDropdownMenuSetItems`](@/api/hooks.md#beforedropdownmenusetitems) no longer receive the five items, and a `hidden()` function set on one of them has nothing to act on. To show different parts in different columns, set `filters` in `columns`, or pass `dropdownMenu` as a function that returns the list for a column.
+- **Markup.** The parts keep their class names (`htFiltersMenuCondition`, `htFiltersMenuOperators`, `htFiltersMenuValue`, `htFiltersMenuActionBar`), on `div` elements. They are no longer `td` cells, and the second condition and the operators stay in the document with the `hidden` attribute until you choose the first condition.
+- **Keyboard.** <kbd>Tab</kbd> moves from the menu items through the panel's controls and back to the item you left. The **And** and **Or** operators are one <kbd>Tab</kbd> stop, and the arrow keys move between them. In the menu of a column with `filters: false`, <kbd>Tab</kbd> closes the menu and moves to the next cell, as in a grid without filtering.
+- **TypeScript.** The `PredefinedMenuItemKey` type no longer includes the five keys.
+
+**Do this:** replace the removed keys with `'filters'`, and move the choice of parts to `filters.panel` and `filters.conditions`. Update selectors that start with `td.htFiltersMenu` to match the class alone.
 
 ## TypeScript-only changes
 

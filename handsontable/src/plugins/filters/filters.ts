@@ -260,6 +260,8 @@ function isPhysicalRowInRange(value: unknown, countSourceRows: number): value is
  * | `searchMode`      | `'show'`: Filter only the values shown in the list<br>`'apply'`: Apply the search term as the filter                                                         |
  * | `filterFixedRows` | `true`: Filter the whole dataset, including the frozen rows<br>`false`: Leave the rows frozen by `fixedRowsTop` and `fixedRowsBottom` out of the filter<br>Grid-level only |
  * | `availableConditions` | The operators the **Filter by condition** lists offer: an array of condition names, `{ exclude: [...] }`, or an object keyed by data type<br>Grid level and column level |
+ * | `panel`           | The parts of the filter panel the column menu shows, in drawing order: `'byCondition'`, `'byValue'`, `'buttons'`<br>Grid level and column level |
+ * | `conditions`      | `1` or `2`: how many conditions the **Filter by condition** part offers<br>Grid level and column level |
  *
  * To turn filtering off for a single column, set `filters` to `false` for that column in the
  * `columns` option. That hides the filter controls in the column's dropdown menu; the API is

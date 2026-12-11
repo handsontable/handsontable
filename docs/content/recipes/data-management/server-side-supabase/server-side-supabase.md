@@ -200,7 +200,7 @@ Create `src/InventoryGrid.tsx`. It imports the client and the filter adapter as 
 - **`onRowsCreate`** chains `.select()` after `.insert()` so PostgREST returns the inserted rows, including the server-assigned `id` and `updated_at`. Returning those values is required: Handsontable uses the `id` to track new rows for later updates and deletes.
 - **`onRowsUpdate`** receives all changes from one user action as a single array and dispatches them in parallel with `Promise.all`. This is safe because Handsontable serializes mutation calls, so there is never more than one `onRowsUpdate` in flight at once.
 - **`hiddenColumns` and `fixedColumnsStart`** work together. The `id` column is hidden (physical index 0), so `fixedColumnsStart={2}` freezes the two visible columns `sku` and `name` rather than `id` and `sku`.
-- **`dropdownMenu`** omits `filter_by_value` (the checkbox list of distinct values). In server mode the list could only be built from the loaded page, so `dataProvider` drops the menu item and ignores any `by_value` condition added in code. See [Filtering by a Set of Values](#filtering-by-a-set-of-values) for the server-side alternative.
+- **`filters.panel`** omits `byValue` (the checkbox list of distinct values). In server mode the list could only be built from the loaded page, so `dataProvider` drops that part of the filter panel and ignores any `by_value` condition added in code. See [Filtering by a Set of Values](#filtering-by-a-set-of-values) for the server-side alternative.
 
 Render the grid from your app's entry point -- for example, in `src/App.tsx`, import the component (`import InventoryGrid from './InventoryGrid'`) and return `<InventoryGrid />`.
 
@@ -312,7 +312,7 @@ When the selection changes, refetch from the first page with the plugin's `fetch
 - Why `onRowsCreate` must return the inserted rows, since Handsontable needs the server-assigned primary key to track new rows for later updates and deletes.
 - How to pass an `AbortSignal` to Supabase so stale in-flight requests are canceled when the user changes page, sort, or filter before the response arrives.
 - How to map Handsontable's filter conditions to PostgREST methods with a `switch` statement.
-- Why the built-in `filter_by_value` checkbox is unavailable server-side: the plugin omits the menu item and ignores `by_value` conditions, because the list could only reflect the loaded page. A custom multi-select backed by a `select distinct` query replaces it.
+- Why the built-in list of values is unavailable server-side: the plugin omits that part of the filter panel and ignores `by_value` conditions, because the list could only reflect the loaded page. A custom multi-select backed by a `select distinct` query replaces it.
 - How Supabase RLS policies are the real access-control layer even though the anon key is public.
 
 ## Next steps

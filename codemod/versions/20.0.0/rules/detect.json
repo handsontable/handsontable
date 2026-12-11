@@ -234,6 +234,32 @@
         "selector": "\\.htUISelectCaption(?:Label)?(?![\\w-])|\\.htUISelectDropdown(?![\\w-])|\\.htMenu\\.htFiltersConditionsMenu(?![\\w-])|\\.htFiltersConditionsMenu\\.htMenu(?![\\w-])|\\.htFiltersConditionsMenu(?![\\w-])[^,{}'\\\"`]*?(?:(?<![\\w.#-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|htItemWrapper)(?![\\w-]))"
       },
       "message": "Select the Filter by condition select and its list by the new markup. Handsontable 20.0 renders the select as a button.ht-select whose span.ht-select__value shows the chosen condition, and its list as a ul.ht-listbox with one li.ht-listbox__option per condition inside div.ht-popup.htFiltersConditionsMenu. The .htUISelectCaption, .htUISelectCaptionLabel, and .htUISelectDropdown elements are gone, the list is no menu (.htMenu) and holds no table, so this selector matches nothing. A selector by .htUISelect or .htFiltersConditionsMenu alone still matches, but the .htUISelect wrapper no longer takes the click, the tabindex, or the listbox role: the button inside it does. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/filters-panel-menu-keys",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["css", "js", "template"],
+      "requires": "none",
+      "precheck": "filter_by_condition|filter_operators|filter_by_value|filter_action_bar|td\\.htFiltersMenu",
+      "guide": "the-filter-panel-is-a-section-of-the-column-menu",
+      "example": {
+        "before": "dropdownMenu: ['col_left', 'filter_by_condition', 'filter_action_bar'],\nfilters: true,",
+        "after": "dropdownMenu: ['col_left', 'filters'],\nfilters: { panel: ['byCondition', 'buttons'], conditions: 1 },"
+      },
+      "match": {
+        "anyOf": [
+          {
+            "regex": "(?<![\\w$-])(?:filter_by_condition2?|filter_operators|filter_by_value|filter_action_bar)(?![\\w$-])",
+            "code": true
+          },
+          {
+            "selector": "(?<![\\w.#-])td\\.htFiltersMenu(?:Condition|Operators|Value|ActionBar)(?![\\w-])"
+          }
+        ]
+      },
+      "message": "Replace the Filters keys of the column menu with the 'filters' key. Handsontable 20.0 draws the filter controls as one panel, a section below the menu items, and removes the filter_by_condition, filter_operators, filter_by_condition2, filter_by_value, and filter_action_bar items. List 'filters' in dropdownMenu to place the panel, and pick its parts with filters.panel ('byCondition', 'byValue', 'buttons') and filters.conditions (1 or 2), also per column. A hidden() function or a menu hook that looked for one of these items has nothing to act on, and a part of the panel is a div, no longer a td cell, so a selector that starts with td.htFiltersMenu matches nothing. The migration guide has the mapping."
     }
   ]
 }

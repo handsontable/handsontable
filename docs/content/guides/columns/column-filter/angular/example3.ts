@@ -105,34 +105,11 @@ export class AppComponent {
       },
     ],
     // enable filtering for all columns
-    filters: true,
-    // enable the column menu for all columns
-    // but display only the 'Filter by value' list and the 'OK' and 'Cancel' buttons
-    dropdownMenu: {
-      items: {
-        filter_by_value: {
-          // hide the 'Filter by value' list from all columns but the first one
-          hidden(this: Handsontable) {
-            const col = this.getSelectedRangeLast()?.to.col;
-            return col != null && col > 0;
-          },
-        },
-        filter_action_bar: {
-          // hide the 'OK' and 'Cancel' buttons from all columns but the first one
-          hidden(this: Handsontable) {
-            const col = this.getSelectedRangeLast()?.to.col;
-            return col != null && col > 0;
-          },
-        },
-        clear_column: {
-          // hide the 'Clear column' menu item from the first column
-          hidden(this: Handsontable) {
-            const col = this.getSelectedRangeLast()?.to.col;
-            return col != null && col < 1;
-          },
-        },
-      },
-    },
+    // and display only the 'Filter by value' list and the 'OK' and 'Cancel' buttons
+    filters: { panel: ['byValue', 'buttons'] },
+    // enable the column menu for all columns:
+    // the first column's menu shows the filter, and the other menus the 'Clear column' item
+    dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : ['clear_column']),
     // `afterGetColHeader()` is a Handsontable hook
     // it's fired after Handsontable appends information about a column header to the table header
     afterGetColHeader(col: number, TH: HTMLElement) {
