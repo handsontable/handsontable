@@ -1,11 +1,8 @@
 import {
-  giveOwnedField,
   hasCellChangedSinceAnnounced,
-  isFieldOwner,
   readCellAnnouncementSignature,
   rebuildAccessibilityObject,
   rememberAnnouncedCell,
-  takeOwnedField,
 } from '../a11y';
 
 /**
@@ -203,87 +200,5 @@ describe('hasCellChangedSinceAnnounced', () => {
     rememberAnnouncedCell(TD, 1, 1, true);
 
     expect(hasCellChangedSinceAnnounced(TD, 1, 1)).toBe(true);
-  });
-});
-
-describe('giveOwnedField and takeOwnedField', () => {
-  it('lists the field in the cell\'s `aria-owns` and removes the attribute when the field is taken back', () => {
-    const TD = createCell();
-
-    giveOwnedField(TD, 'field-1');
-
-    expect(TD.getAttribute('aria-owns')).toBe('field-1');
-    expect(isFieldOwner(TD)).toBe(true);
-
-    takeOwnedField(TD);
-
-    expect(TD.hasAttribute('aria-owns')).toBe(false);
-    expect(isFieldOwner(TD)).toBe(false);
-  });
-
-  it('adds the field after the ids the cell already lists, and leaves them when the field is taken back', () => {
-    const TD = createCell();
-
-    TD.setAttribute('aria-owns', 'note-1  note-2');
-    giveOwnedField(TD, 'field-1');
-
-    expect(TD.getAttribute('aria-owns')).toBe('note-1 note-2 field-1');
-
-    takeOwnedField(TD);
-
-    expect(TD.getAttribute('aria-owns')).toBe('note-1 note-2');
-  });
-
-  it('makes no DOM write for a cell that lists the field already', () => {
-    const TD = createCell();
-
-    giveOwnedField(TD, 'field-1');
-
-    const observer = new MutationObserver(() => {});
-
-    observer.observe(TD, { attributes: true });
-    giveOwnedField(TD, 'field-1');
-
-    expect(observer.takeRecords()).toEqual([]);
-    observer.disconnect();
-  });
-
-  it('writes the field again on a cell whose renderer replaced the attribute', () => {
-    const TD = createCell();
-
-    giveOwnedField(TD, 'field-1');
-    TD.setAttribute('aria-owns', 'note-1');
-    giveOwnedField(TD, 'field-1');
-
-    expect(TD.getAttribute('aria-owns')).toBe('note-1 field-1');
-  });
-
-  it('replaces the field a cell owned before', () => {
-    const TD = createCell();
-
-    giveOwnedField(TD, 'field-1');
-    giveOwnedField(TD, 'field-2');
-
-    expect(TD.getAttribute('aria-owns')).toBe('field-2');
-  });
-
-  it('leaves a cell alone that was given no field, also one that lists ids of its own', () => {
-    const TD = createCell();
-
-    TD.setAttribute('aria-owns', 'note-1');
-    takeOwnedField(TD);
-
-    expect(TD.getAttribute('aria-owns')).toBe('note-1');
-    expect(isFieldOwner(TD)).toBe(false);
-  });
-
-  it('keeps an attribute a renderer wrote over the field', () => {
-    const TD = createCell();
-
-    giveOwnedField(TD, 'field-1');
-    TD.setAttribute('aria-owns', 'note-1');
-    takeOwnedField(TD);
-
-    expect(TD.getAttribute('aria-owns')).toBe('note-1');
   });
 });

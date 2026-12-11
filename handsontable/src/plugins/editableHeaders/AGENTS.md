@@ -58,12 +58,6 @@ option, a row header) through an input laid over the header. Read this before to
   still stores an empty name verbatim.
 - **A renamed row header follows its row** (it is stored by physical row), while a default row header
   (1, 2, 3) is positional. After a sort, "Total" stays with the row the user named.
-- **The header being renamed owns the input in the accessibility tree.** The input sits in `rootElement`,
-  outside every row, and WebKit leaves such an element out of the `treegrid`. The plugin registers
-  `#readOwnedField` with `hot.view.ownedFields` in `onGridReady()` (removed in `disablePlugin()`), and calls
-  `ownedFields.sync()` where the input opens, closes and is moved (`openEditor()`, `#closeEditor()`,
-  `#syncEditor`). `aria-owns` then goes on the copy of the header the tree exposes. The rule and its limits:
-  core `AGENTS.md`, "The cell being edited owns the editor's field".
 - **The input is mounted in `rootElement`, not in the header cell.** A header cell is rebuilt on each
   render, which would drop the input and its focus. `#syncEditor` moves the input over the header on
   `afterRender` and on `afterScroll`: a scroll inside the drawn band moves the overlays with no render, so

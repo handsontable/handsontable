@@ -2,13 +2,11 @@ import {
   clearStaleAriaAttributes,
   isClearedAriaAttribute,
   isKeptDescribedBy,
-  isKeptForAriaTree,
   NO_KEPT_ARIA_ATTRIBUTES,
   setAttributeIfChanged,
   setAttributeIfMissing,
   syncAriaAttributes,
 } from '../../../src/render/ariaAttributes';
-import { giveOwnedField, takeOwnedField } from '../../../../../helpers/a11y';
 
 /**
  * Builds a TD carrying the given attributes, in order.
@@ -86,31 +84,6 @@ describe('clearStaleAriaAttributes', () => {
 
     expect(removeSpy).not.toHaveBeenCalled();
     expect(setSpy).not.toHaveBeenCalled();
-  });
-
-  it('keeps the `aria-owns` of a cell that owns an editor field, and removes it once the field is taken back', () => {
-    const TD = createCell([['role', 'gridcell']]);
-
-    giveOwnedField(TD, 'field-1');
-    clearStaleAriaAttributes(TD, { role: 'gridcell' });
-
-    expect(attributesOf(TD)).toEqual([['role', 'gridcell'], ['aria-owns', 'field-1']]);
-    expect(isKeptForAriaTree(TD, 'aria-owns')).toBe(true);
-
-    takeOwnedField(TD);
-    TD.setAttribute('aria-owns', 'stray');
-    clearStaleAriaAttributes(TD, { role: 'gridcell' });
-
-    expect(attributesOf(TD)).toEqual([['role', 'gridcell']]);
-    expect(isKeptForAriaTree(TD, 'aria-owns')).toBe(false);
-  });
-
-  it('removes an `aria-owns` a renderer wrote on a cell that owns no editor field', () => {
-    const TH = createCell([['role', 'columnheader'], ['aria-owns', 'note-1']]);
-
-    syncAriaAttributes(TH, { role: 'columnheader' });
-
-    expect(attributesOf(TH)).toEqual([['role', 'columnheader']]);
   });
 });
 

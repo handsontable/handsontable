@@ -17,7 +17,6 @@ import {
   EDITABLE_HEADERS_RENAMED,
 } from '../../i18n/constants';
 import type { PhysicalIndexToValueMap } from '../../translations';
-import type { OwnedField } from '../../core/ownedFields';
 import { HeaderEditor, type HeaderEditorRect } from './headerEditor';
 import renameHeaderItem from './contextMenuItem/renameHeader';
 import type { HeaderAxis } from './types';
@@ -307,14 +306,13 @@ export class EditableHeaders extends BasePlugin {
   }
 
   /**
-   * Tells the view to write the renamed headers as text, and to make the header being renamed the owner of
-   * the input in the accessibility tree. Runs once the view exists, after every enable and update.
+   * Tells the view to write the renamed headers as text. Runs once the view exists, after every enable and
+   * update.
    *
    * @private
    */
   onGridReady() {
     this.hot.view.setPlainTextHeaderResolver(this.#isRenamedHeader);
-    this.hot.view.ownedFields.add(this.#readOwnedField);
   }
 
   /**
@@ -354,7 +352,6 @@ export class EditableHeaders extends BasePlugin {
     this.#unregisterShortcuts();
     // The view does not exist yet when a plugin is turned off during the first settings pass.
     this.hot.view?.setPlainTextHeaderResolver(null);
-    this.hot.view?.ownedFields.remove(this.#readOwnedField);
     this.hot.columnIndexMapper.unregisterMap(`${this.pluginName}.column`);
     this.hot.rowIndexMapper.unregisterMap(`${this.pluginName}.row`);
     this.#columnNames = null;
@@ -507,7 +504,6 @@ export class EditableHeaders extends BasePlugin {
       label: this.hot.getTranslatedPhrase(EDITABLE_HEADERS_INPUT_LABEL) as string,
       dir: this.hot.isRtl() ? 'rtl' : 'ltr',
     });
-    this.hot.view.ownedFields.sync();
     this.hot.listen();
     this.hot.getShortcutManager().setActiveContextName(SHORTCUTS_CONTEXT_NAME);
 
@@ -562,7 +558,6 @@ export class EditableHeaders extends BasePlugin {
     // Cleared first: the focus move below blurs the input, and the blur must find nothing to save.
     this.#edited = null;
     editor.close();
-    this.hot.view.ownedFields.sync();
 
     const shortcutManager = this.hot.getShortcutManager();
 
@@ -989,29 +984,6 @@ export class EditableHeaders extends BasePlugin {
     }
 
     this.#editor.reposition(rect);
-    this.hot.view.ownedFields.sync();
-  };
-
-  /**
-   * Answers for the open input in the accessibility tree: the header being renamed, as drawn now, and the
-   * input. The header owns the input while it is open (`core/ownedFields.ts`): the input is mounted in the
-   * grid root, outside every row, and WebKit leaves such an element out of the table's accessibility tree.
-   *
-   * @returns {OwnedField|null}
-   */
-  #readOwnedField = (): OwnedField | null => {
-    const edited = this.#edited;
-
-    if (edited === null || this.#editor === null) {
-      return null;
-    }
-
-    const visualIndex = this.#toVisual(edited.axis, edited.physicalIndex);
-
-    return {
-      cell: visualIndex === null ? null : this.#getHeaderElement(edited.axis, visualIndex),
-      field: this.#editor.getInputElement(),
-    };
   };
 
   /**

@@ -1,12 +1,10 @@
 import {
   A11Y_HIDDEN,
-  A11Y_OWNS,
   A11Y_PRESENTATION,
   A11Y_ROW,
   A11Y_ROWGROUP,
   A11Y_ROWINDEX,
   CELL_DESCRIPTION_ID_PREFIX,
-  isFieldOwner,
 } from '../../../../helpers/a11y';
 import { isHiddenByAriaTree } from '../overlay/ariaCells';
 
@@ -15,7 +13,6 @@ const ROW = A11Y_ROW()[1];
 const PRESENTATION = A11Y_PRESENTATION()[1];
 const ROWINDEX = A11Y_ROWINDEX(0)[0];
 const ARIA_HIDDEN = A11Y_HIDDEN()[0];
-const ARIA_OWNS = A11Y_OWNS('')[0];
 
 /**
  * The attributes the renderers write on a cell or header, by name, with the value the current draw
@@ -47,18 +44,12 @@ export function isClearedAriaAttribute(name: string): boolean {
  * leaves it in place and does not remove and write it again on each paint. An `aria-hidden` a cell renderer
  * wrote itself is not kept.
  *
- * The other attribute kept is the `aria-owns` of the cell or header that owns the field of an open editor
- * (`isFieldOwner()`). The host writes it and brings it up to date after every draw, so it takes the reference
- * off an element the draw recycled for another cell; a repaint of the edited cell leaves the reference in
- * place, and the field stays the cell's child in the accessibility tree. An `aria-owns` on any other element
- * is not kept.
- *
  * @param {HTMLElement} element The cell or header.
  * @param {string} name The attribute name.
  * @returns {boolean}
  */
 export function isKeptForAriaTree(element: HTMLElement, name: string): boolean {
-  return (name === ARIA_HIDDEN && isHiddenByAriaTree(element)) || (name === ARIA_OWNS && isFieldOwner(element));
+  return name === ARIA_HIDDEN && isHiddenByAriaTree(element);
 }
 
 /**
