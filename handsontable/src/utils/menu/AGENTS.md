@@ -494,7 +494,7 @@ no auto-close) when the focused control carries `data-hot-input`, the mark of a 
 so a press on it runs the item's command and closes the menu, as in 19.x. `beforeOnCellMouseUp` resets
 `shouldAutoCloseMenu` on every release, so a value left by an earlier one cannot close the menu. The
 highlighted item keeps its highlight. A menu opened with the mouse has no highlighted item, which is why
-only the keyboard path shows it. Pinned by `tests/e2e/filters-condition-select.spec.ts` ("a press on the
+only the keyboard path shows it. **Since the Filters panel is a section (DEV-4275), no control the grid builds sits in a menu row**, so no in-tree press reaches this guard: a press in the panel is outside the menu grid and never fires `beforeOnCellMouseUp`. The guard stays for a control an application marks with `data-hot-input` in a row of its own, and the menu rebuild decides whether to carry it over. Pinned by `tests/e2e/filters-condition-select.spec.ts` ("a press on the
 select of a menu opened by keyboard", and the custom item with an input).
 
 ## A tapped menu item runs on `touchend`, and the menu cancels that `touchend`
