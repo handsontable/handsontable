@@ -73,7 +73,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
       await grid.selectCell(...COMMENT_ONLY);
       await expect(grid.comment()).toBeVisible();
 
-      await grid.cell(5, 3).hover();
+      await grid.cell(3, 0).hover();
       await page.clock.runFor(HOVER_DELAY_MS * 2);
 
       await expect(grid.comment()).toBeVisible();
@@ -161,7 +161,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
 
       await expect(grid.comment()).toBeHidden();
 
-      await grid.cell(5, 3).hover();
+      await grid.cell(3, 0).hover();
       await page.clock.runFor(HOVER_DELAY_MS * 2);
 
       await expect(grid.comment()).toBeHidden();
@@ -447,6 +447,60 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
         await expectRestored(...ERROR_AND_COMMENT_PAST_FROZEN, before);
       });
     }
+
+    for (const pointer of ['the selected cell', 'another cell'] as const) {
+      test(`keeps both popups hidden on every small wheel step while the header covers the cell, with the pointer on ${pointer}`, async({ page }) => {
+        const STEP = 4;
+        const STEPS = 5;
+
+        await grid.selectCell(...ERROR_AND_COMMENT);
+        await expectStacked(...ERROR_AND_COMMENT);
+        await (pointer === 'the selected cell' ? grid.cell(...ERROR_AND_COMMENT) : grid.cell(3, 0)).hover();
+
+        const seen: Array<{ step: string, error: boolean, comment: boolean }> = [];
+        const record = async(step: string): Promise<void> => {
+          await page.clock.runFor(HOVER_DELAY_MS * 2);
+          seen.push({ step, ...await grid.popupsShown() });
+        };
+
+        for (let i = 1; i <= STEPS; i++) {
+          await grid.wheelGrid(STEP);
+          await record(`down ${i * STEP}`);
+        }
+
+        for (let i = STEPS - 1; i >= 0; i--) {
+          await grid.wheelGrid(-STEP);
+          await record(`up ${i * STEP}`);
+        }
+
+        await record('rest 0');
+
+        const hidden = { error: false, comment: false };
+        const shown = { error: true, comment: true };
+
+        expect(seen).toEqual([
+          ...Array.from({ length: STEPS }, (_, i) => ({ step: `down ${(i + 1) * STEP}`, ...hidden })),
+          ...Array.from({ length: STEPS - 1 }, (_, i) => ({ step: `up ${(STEPS - 1 - i) * STEP}`, ...hidden })),
+          { step: 'up 0', ...shown },
+          { step: 'rest 0', ...shown },
+        ]);
+      });
+    }
+
+    test('opens both popups hidden when the selection lands on a cell the header covers part of, and shows them once the cell is whole', async() => {
+      await grid.selectCell(...COMMENT_ONLY);
+      await expect(grid.comment()).toBeVisible();
+      await grid.nudgeGridScroll(10);
+
+      await grid.selectCellWithoutScroll(...ERROR_AND_COMMENT);
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+
+      await grid.nudgeGridScroll(-10);
+
+      await expectStacked(...ERROR_AND_COMMENT);
+    });
 
     test('keeps both popups hidden after the scroll back once Escape hid them', async({ page }) => {
       await grid.selectCell(...ERROR_AND_COMMENT);

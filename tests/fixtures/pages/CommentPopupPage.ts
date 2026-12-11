@@ -130,6 +130,15 @@ export class CommentPopupPage {
   }
 
   /**
+   * Selects a cell through the API without scrolling the viewport to it.
+   */
+  async selectCellWithoutScroll(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => {
+      (window as unknown as CommentPopupWindow).hot.selectCell(r, c, r, c, false);
+    }, [row, col]);
+  }
+
+  /**
    * Opens a cell's comment through the API.
    */
   async showCommentThroughApi(row: number, col: number): Promise<void> {
@@ -232,6 +241,28 @@ export class CommentPopupPage {
       element.scrollTop += px;
     }, pixels);
     await expect.poll(() => holder.evaluate(element => element.scrollTop)).toBe(before + pixels);
+  }
+
+  /**
+   * Turns the mouse wheel over the grid by a number of pixels, where the pointer rests, and waits for the holder
+   * to scroll by them.
+   */
+  async wheelGrid(pixels: number): Promise<void> {
+    const holder = this.page.locator('[data-testid="grid"] .ht_master .wtHolder');
+    const before = await holder.evaluate(element => element.scrollTop);
+
+    await this.page.mouse.wheel(0, pixels);
+    await expect.poll(() => holder.evaluate(element => element.scrollTop)).toBe(before + pixels);
+  }
+
+  /**
+   * Reads whether the error popup and the comment are shown.
+   */
+  async popupsShown(): Promise<{ error: boolean, comment: boolean }> {
+    return {
+      error: await this.errorPopup().isVisible(),
+      comment: await this.comment().isVisible(),
+    };
   }
 
   /**

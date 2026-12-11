@@ -473,7 +473,7 @@ export class Comments extends BasePlugin {
         this.#showSelectionComment();
       });
       this.#displaySwitch.addLocalHook('show', (row: number, col: number) => {
-        if (isSamePopupCell({ row, col }, this.#suppressedCell)) {
+        if (isSamePopupCell({ row, col }, this.#suppressedCell) || this.#isSelectionCommentOpenAt({ row, col })) {
           return;
         }
 
@@ -1665,6 +1665,17 @@ export class Comments extends BasePlugin {
    * @returns {boolean}
    */
   #isCellInView(): boolean {
+    return this.#isRangeCellInView(this.#getOpener() === 'edit');
+  }
+
+  /**
+   * Checks whether the cell of the comment's range is in the grid's view: whole, or any part of it when `partly`
+   * is set. A hidden row or column is anchored to the nearest rendered one before it.
+   *
+   * @param {boolean} partly Whether any part of the cell is enough.
+   * @returns {boolean}
+   */
+  #isRangeCellInView(partly: boolean): boolean {
     const { row, col } = this.#getRangeCoords();
     const anchorRow = this.hot.rowIndexMapper.getNearestNotHiddenIndex(row, -1);
     const anchorCol = this.hot.columnIndexMapper.getNearestNotHiddenIndex(col, -1);
@@ -1675,8 +1686,7 @@ export class Comments extends BasePlugin {
 
     const anchor = { row: anchorRow, col: anchorCol };
 
-    return this.#getOpener() === 'edit' ?
-      isPopupCellPartlyInGridView(this.hot, anchor) : isPopupCellInGridView(this.hot, anchor);
+    return partly ? isPopupCellPartlyInGridView(this.hot, anchor) : isPopupCellInGridView(this.hot, anchor);
   }
 
   /**
@@ -1758,8 +1768,25 @@ export class Comments extends BasePlugin {
   }
 
   /**
+   * Checks whether the comment the selection opened is open at a cell, shown or hidden by the scroll rule. The
+   * pointer over that cell leaves the comment to the selection, so the scroll rule keeps deciding when it shows.
+   *
+   * @param {PopupCell} cell The cell.
+   * @returns {boolean}
+   */
+  #isSelectionCommentOpenAt(cell: PopupCell): boolean {
+    if (!this.range.from || !(this.#scrollHidden || (this.#shownBySelection && this.#editor?.isVisible()))) {
+      return false;
+    }
+
+    return isSamePopupCell(cell, this.#getRangeCoords());
+  }
+
+  /**
    * Shows the comment of the cell the selection is on, read only, unless Escape hid it there, and hides a comment
-   * the selection opened when the selection left its cell. A comment the user edits is left alone.
+   * the selection opened when the selection left its cell. A comment the user edits is left alone. The comment
+   * follows the scroll rule of the cell popups here too: while a header or a frozen band covers part of its cell,
+   * it stays hidden, and the next grid scroll that leaves the cell whole in the view shows it.
    */
   #showSelectionComment(): void {
     if (this.#editor?.isFocused()) {
@@ -1769,6 +1796,15 @@ export class Comments extends BasePlugin {
     const cell = this.#getSelectionCommentCell();
 
     if (cell && !isSamePopupCell(cell, this.#suppressedCell)) {
+      this.setRange({ from: this.hot._createCellCoords(cell.row, cell.col) });
+
+      if (!this.#isRangeCellInView(false)) {
+        this.hide();
+        this.#scrollHidden = true;
+
+        return;
+      }
+
       if (this.showAtCell(cell.row, cell.col)) {
         this.#shownBySelection = true;
       }

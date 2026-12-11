@@ -419,6 +419,14 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
     the opener `selection` and the follower started), and shows again through `#showAfterScroll()` once the cell
     is whole in view, only while the selection is still on it and Escape did not hide it there; otherwise it
     closes. `show()` and `hide()` clear `#scrollHidden`. The window is not asked: the page-absolute editor moves with a window scroll.
+  - **Every path that opens the selection comment applies the same rule, not only `afterScroll`.**
+    `#showSelectionComment()` (a selection move, an editor finish, and the `DisplaySwitch` `hide` hook, which runs
+    whenever the pointer moves off a comment cell) enters the scroll-hidden state instead of showing the comment
+    while its cell is not whole in view. And the `DisplaySwitch` `show` hook skips the cell whose selection
+    comment is open, shown or scroll-hidden (`#isSelectionCommentOpenAt()`), so a hover never takes that comment
+    over. A wheel over a resting pointer moves cells under it, and the browser sends `mouseover`/`mouseout` between
+    scroll steps: before this, those two hooks showed the comment over the header on some steps and the next
+    `afterScroll` hid it again, so it flickered (`tests/e2e/comment-popup.spec.ts`, the small wheel step tests).
     `gridScrollOnly` keeps the rule off the outside sources, which follow below as before.
   - `onScroll` and `onResize` are DOM listeners that run only between `show()` (which calls `start()`) and
     `hide()` (`stop()`). Both place the editor again through `#followCell()`.
