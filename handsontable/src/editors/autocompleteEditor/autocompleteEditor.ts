@@ -16,6 +16,7 @@ import {
   setCaretPosition,
 } from '../../helpers/dom/element';
 import { isLeftClick, stopImmediatePropagation } from '../../helpers/dom/event';
+import { warnOnce } from '../../helpers/console';
 import { isDefined, stringify } from '../../helpers/mixed';
 import { stripTags, localeLowerCase } from '../../helpers/string';
 import { KEY_CODES, isPrintableChar } from '../../helpers/unicode';
@@ -47,6 +48,10 @@ import {
 export const EDITOR_TYPE = 'autocomplete';
 // How long the field waits to name the current option of a list that just opened, as the list select does.
 const ACTIVE_OPTION_DELAY = 50;
+/**
+ * The keys that alone are no input of an edit, so a held press survives them.
+ */
+const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta'];
 // The classes of an option drawn only to be measured, and how many of the longest choices are.
 const WIDTH_PROBE_CLASS_NAME = 'ht-list__item ht-listbox__option';
 const WIDTH_PROBE_COUNT = 10;
@@ -250,6 +255,11 @@ export class AutocompleteEditor extends TextEditor {
    */
   #keysReturnRemover: (() => void) | null = null;
   /**
+   * Removes the listeners that cancel a held press (a key, a drag, the window losing the focus),
+   * empty while none is armed.
+   */
+  #pressCancelRemovers: Array<() => void> = [];
+  /**
    * The text the editor opened with.
    */
   #openingText = new OpeningText();
@@ -380,6 +390,10 @@ export class AutocompleteEditor extends TextEditor {
 
     this.eventManager.addEventListener(this.#listbox.element, 'mousedown',
       (event: Event) => this.#startOptionPress(event));
+    // The list stops the default of a press on its own box only. A press on the popup's border would
+    // move the focus to the body, and the keys would stop reaching the field.
+    this.eventManager.addEventListener(this.#popup.element, 'mousedown',
+      (event: Event) => event.preventDefault());
     this.eventManager.addEventListener(this.hot.rootDocument, 'mouseup',
       (event: Event) => this.#endOptionPress(event));
     this.eventManager.addEventListener(this.#listbox.element, 'wheel',
@@ -431,6 +445,51 @@ export class AutocompleteEditor extends TextEditor {
     this.#listbox.model.setActive(index);
     this.innerSelectionOrigin = 'user';
     this.#combobox.sync();
+    this.#armPressCancel();
+  }
+
+  /**
+   * Arms the ways to abandon a held press other than a release: a key, a drag the browser starts, and
+   * the window losing the focus. They stay for the length of the press.
+   */
+  #armPressCancel(): void {
+    const { rootDocument, rootWindow } = this.hot;
+
+    this.#disarmPressCancel();
+    this.#pressCancelRemovers = [
+      this.eventManager.addEventListener<KeyboardEvent>(rootDocument, 'keydown', (event) => {
+        // A bare modifier is no key of an edit: a press can be held with Shift for a range.
+        if (!MODIFIER_KEYS.includes(event.key)) {
+          this.#cancelOptionPress();
+        }
+      }, true),
+      this.eventManager.addEventListener(rootDocument, 'dragstart', () => this.#cancelOptionPress(), true),
+      this.eventManager.addEventListener(rootWindow, 'blur', () => this.#cancelOptionPress()),
+    ];
+  }
+
+  /**
+   * Removes the listeners that abandon a held press.
+   */
+  #disarmPressCancel(): void {
+    this.#pressCancelRemovers.splice(0).forEach(remove => remove());
+  }
+
+  /**
+   * Abandons a held press: the current option returns to what it was before the press, so a key that
+   * follows acts on it, and the release that may still come picks nothing.
+   */
+  #cancelOptionPress(): void {
+    this.#disarmPressCancel();
+
+    const press = this.#pressedOption;
+
+    if (this.#pressState !== 'held' || press === null) {
+      return;
+    }
+
+    this.#pressState = 'stale';
+    this.#restoreCurrentOption(press.active, press.origin);
   }
 
   /**
@@ -441,6 +500,8 @@ export class AutocompleteEditor extends TextEditor {
    * @param {Event} event The `mouseup` in the document.
    */
   #endOptionPress(event: Event): void {
+    this.#disarmPressCancel();
+
     if (this.#pressState === null) {
       return;
     }
@@ -578,6 +639,16 @@ export class AutocompleteEditor extends TextEditor {
 
     super.prepare(row, col, prop, td, value, cellProperties);
 
+    if ((cellProperties as Record<string, unknown>).handsontable !== undefined) {
+      warnOnce(
+        this.hot.rootElement,
+        'autocompleteEditorHandsontableOption',
+        'The "handsontable" option no longer applies to the "autocomplete" and "dropdown" cell types since ' +
+        'Handsontable 20.0, because their list is not a nested grid anymore. See the migration guide: ' +
+        'https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0/'
+      );
+    }
+
     this.#combobox.sync();
   }
 
@@ -659,6 +730,7 @@ export class AutocompleteEditor extends TextEditor {
     this.#options = [];
     this.#roomRows = null;
     this.#pressState = null;
+    this.#disarmPressCancel();
     this.#listbox.model.clear();
     this.innerSelectionOrigin = null;
 
@@ -1094,6 +1166,7 @@ export class AutocompleteEditor extends TextEditor {
 
     this.removeHooksByKey('beforeKeyDown');
     this.#pressState = null;
+    this.#disarmPressCancel();
 
     // An editor that was never prepared has no list.
     if (!this.#listReady) {
@@ -1360,6 +1433,11 @@ export class AutocompleteEditor extends TextEditor {
       this.#contentWidth = 0;
       this.updateDropdownDimensions();
 
+      this.flipDropdownVerticallyIfNeeded();
+      this.flipDropdownHorizontallyIfNeeded();
+
+      // After the flips: the list is trimmed to the room by then, and the current option is scrolled
+      // into the box the list ends with, not the taller one it had.
       if (this.cellProperties.strict === true) {
         const matchedIndex = highlightIndex ?? undefined;
 
@@ -1375,9 +1453,6 @@ export class AutocompleteEditor extends TextEditor {
         // list now holds. Drop it: nothing is highlighted, as nothing will be committed.
         this.highlightBestMatchingChoice(undefined);
       }
-
-      this.flipDropdownVerticallyIfNeeded();
-      this.flipDropdownHorizontallyIfNeeded();
     } else {
       // The list is empty and hidden, so there is nothing left on screen that a pick could refer
       // to. Without this an arrow pick made against an earlier list stays authoritative.
@@ -1471,8 +1546,41 @@ export class AutocompleteEditor extends TextEditor {
     this.#roomRows = null;
     this.appliedDropdownHeight = this.getTargetEditorHeight();
     this.#popup.element.removeAttribute('data-ht-trimmed');
+
+    // A list the room cannot hold is trimmed before its first draw. Drawing every choice of a list
+    // that asks for more rows than it has, only to cut it to a few rows right after, cost a keystroke
+    // the whole list.
+    const roomHeight = this.#measureRoomHeight();
+
+    if (roomHeight !== null) {
+      this.setDropdownHeight(roomHeight);
+
+      return;
+    }
+
     this.#listbox.render();
     this.#writeListWidth();
+  }
+
+  /**
+   * Measures the height the room on the list's side of its cell leaves it, in whole rows, the way
+   * `flipDropdownVerticallyIfNeeded()` decides it, without placing anything.
+   *
+   * @returns {number|null} The height of the trimmed list, `null` for a list that fits.
+   */
+  #measureRoomHeight(): number | null {
+    const cellRect = this.getEditedCell()?.getBoundingClientRect();
+    const rowHeight = this.#getRowHeight();
+
+    if (!cellRect || rowHeight <= 0) {
+      return null;
+    }
+
+    const { flips, spaceAbove, spaceBelow } = decideEditorListBlockSide(
+      this.#readBlockPlacement(cellRect, this.getWantedDropdownHeight())
+    );
+
+    return capEditorListHeightToRows(this.getTargetEditorHeight(), flips ? spaceAbove : spaceBelow, rowHeight);
   }
 
   /**

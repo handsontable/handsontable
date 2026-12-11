@@ -66,6 +66,120 @@ test.describe('editor list behavior', { tag: THEMES_TAG }, () => {
     });
   }
 
+  test.describe('a list trimmed to the room around its cell', () => {
+    const FIFTEEN = Array.from({ length: 15 }, (_, index) => `Choice ${index + 1}`);
+    const SHORT_VIEWPORT = { width: 1280, height: 400 };
+    // Data rows above the edited one push its cell down, so the room below it is smaller than the list.
+    const DATA = [[''], [''], [''], [''], ['Choice 12'], ['']];
+
+    test('dropdown: the current option stays inside the list box after the trim', async({ page }) => {
+      await page.setViewportSize(SHORT_VIEWPORT);
+      await grid.buildGrid({ data: DATA, columns: [{ type: 'dropdown', source: FIFTEEN, visibleRows: 10 }] });
+      await grid.openEditorOf(4, 0);
+      await expect(grid.openPopup).toBeVisible();
+
+      // The precondition: the room trimmed the list below the 10 rows it wants (about 290px).
+      expect(await grid.popupHeight()).toBeLessThan(250);
+      await expect.poll(() => grid.activeOptionInsideList()).toEqual({ named: true, inside: true });
+    });
+
+    test('a press on the popup itself does not move the focus away from the field', async() => {
+      await grid.buildGrid({ columns: [{ type: 'autocomplete', source: FEW_CHOICES }] });
+      await grid.openListOf(0, 0, FEW_CHOICES.length);
+
+      expect(await grid.popupMousedownIsPrevented()).toBe(true);
+    });
+
+    test('the popup border is no place to lose the focus: a press on it keeps the keys in the field', async({ page }) => {
+      await grid.buildGrid({ columns: [{ type: 'autocomplete', source: FEW_CHOICES }] });
+      await grid.openListOf(0, 0, FEW_CHOICES.length);
+
+      // A theme without a border on the popup leaves no strip to press beside the list.
+      if (!await grid.popupHasBorder()) {
+        return;
+      }
+
+      expect(await grid.pressPopupBorder(), 'the pressed point belongs to the popup element').toBe(true);
+      expect(await grid.fieldHasFocus()).toBe(true);
+      await page.mouse.up();
+
+      await page.keyboard.type('b');
+      await expect(grid.field).toHaveValue('b');
+      await expect(grid.openPopup).toBeVisible();
+    });
+
+    test('the list takes the scrollbar colors of the theme variables', async() => {
+      await grid.buildGrid({ columns: [{ type: 'dropdown', source: CHOICES }] });
+      await grid.openEditorOf(0, 0);
+      await expect(grid.openPopup).toBeVisible();
+      await grid.setScrollbarVariables('rgb(1, 2, 3)', 'rgb(4, 5, 6)');
+
+      expect(await grid.listScrollbarColor()).toBe('rgb(1, 2, 3) rgb(4, 5, 6)');
+    });
+
+    test('a list longer than the room draws no more rows than the room holds', async({ page }) => {
+      const TEN_THOUSAND = Array.from({ length: 10000 }, (_, index) => `Item ${String(index).padStart(5, '0')}`);
+
+      await grid.buildGrid({
+        columns: [{ type: 'autocomplete', source: TEN_THOUSAND, visibleRows: 20000, filter: false }],
+      });
+      await grid.openEditorOf(0, 0);
+      await expect(grid.openPopup).toBeVisible();
+      await grid.countAddedOptions();
+
+      await page.keyboard.type('I');
+
+      // The query is answered once the typed phrase is marked in the options.
+      await expect(grid.listbox.locator('strong.ht-listbox__match').first()).toBeVisible();
+      expect(await grid.options.count()).toBeLessThan(100);
+      expect(await grid.addedOptionCount()).toBeLessThan(100);
+    });
+
+    test('a short list the room trims is windowed, so it carries its size and position', async({ page }) => {
+      await page.setViewportSize(SHORT_VIEWPORT);
+      await grid.buildGrid({
+        data: DATA,
+        columns: [{ type: 'dropdown', source: FIFTEEN, visibleRows: 20 }],
+      });
+      await grid.openEditorOf(5, 0);
+      await expect(grid.openPopup).toBeVisible();
+
+      // The precondition: the 15 choices fit the 20 rows the setting allows, and the room cut them short.
+      expect(await grid.options.count()).toBeLessThan(FIFTEEN.length);
+      await expect.poll(() => grid.firstOptionPlace()).toEqual({ setSize: '15', position: '1' });
+    });
+
+    test('a short list that fits the room carries neither size nor position', async() => {
+      await grid.buildGrid({ columns: [{ type: 'dropdown', source: FIFTEEN, visibleRows: 20 }] });
+      await grid.openListOf(0, 0, FIFTEEN.length);
+
+      expect(await grid.firstOptionPlace()).toEqual({ setSize: null, position: null });
+    });
+  });
+
+  test.describe('the field names the current option after the list opened', () => {
+    test('the reference is absent in the task that expanded the field, and arrives later', async() => {
+      await grid.buildGrid({
+        data: [['beta'], ['']],
+        columns: [{ type: 'dropdown', source: FEW_CHOICES }],
+      });
+      // The first open builds the field and lets its own delayed reference arrive, so the observer
+      // below sees nothing of it.
+      await grid.openEditorOf(0, 0);
+      await expect.poll(() => grid.fieldReferences()).toMatchObject({ named: true });
+      await grid.page.keyboard.press('Escape');
+      await expect(grid.holder).toHaveCount(0);
+      await grid.watchActiveReferenceAtOpen();
+
+      await grid.openEditorOf(0, 0);
+      await expect.poll(() => grid.activeReferenceAtOpen()).not.toBeNull();
+
+      // The current option exists at the open, so the absence is the delay and not a missing option.
+      expect(await grid.activeReferenceAtOpen()).toEqual({ described: false, hasCurrentOption: true });
+      await expect.poll(() => grid.fieldReferences()).toMatchObject({ named: true, namesOpenActiveOption: true });
+    });
+  });
+
   test.describe('wheel over the list', () => {
     test.beforeEach(async() => {
       await grid.makePageTall(TALL_PAGE_PX);

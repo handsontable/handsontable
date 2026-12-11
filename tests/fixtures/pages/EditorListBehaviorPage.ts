@@ -117,6 +117,204 @@ export class EditorListBehaviorPage extends EditorListMarkupPage {
   }
 
   /**
+   * Whether the field's `aria-activedescendant` names the current option and that option lies inside the
+   * list's own box, read in one evaluation. A list trimmed to the room scrolls to the current option for
+   * the height it has after the trim.
+   *
+   * @returns {Promise<{ named: boolean, inside: boolean }>} What the field names and where the option is.
+   */
+  async activeOptionInsideList(): Promise<{ named: boolean, inside: boolean }> {
+    return this.listbox.evaluate((list) => {
+      const field = list.ownerDocument.querySelector('.ht-editor__input.handsontableInput');
+      const activeId = field?.getAttribute('aria-activedescendant') ?? null;
+      const active = list.querySelector('[data-ht-active]');
+      const listRect = list.getBoundingClientRect();
+      const rect = active?.getBoundingClientRect();
+
+      return {
+        named: activeId !== null && active !== null && active.id === activeId,
+        inside: rect !== undefined && rect.top >= listRect.top - 1 && rect.bottom <= listRect.bottom + 1,
+      };
+    });
+  }
+
+  /**
+   * The height of the open popup's box.
+   *
+   * @returns {Promise<number>} The height in CSS pixels.
+   */
+  async popupHeight(): Promise<number> {
+    return this.openPopup.evaluate(popup => popup.getBoundingClientRect().height);
+  }
+
+  /**
+   * Whether the open popup draws a border of its own, a strip the list does not cover. The horizon theme
+   * draws none.
+   *
+   * @returns {Promise<boolean>} True when a press can land on the popup and miss the list.
+   */
+  async popupHasBorder(): Promise<boolean> {
+    return this.openPopup.evaluate((popup) => {
+      const list = popup.querySelector('ul')!.getBoundingClientRect();
+      const box = popup.getBoundingClientRect();
+
+      return list.left > box.left || list.top > box.top;
+    });
+  }
+
+  /**
+   * Dispatches a cancelable `mousedown` on the open popup element itself, as a press on its border
+   * would, and tells whether the editor cancelled the default (which would have moved the focus away).
+   *
+   * @returns {Promise<boolean>} True when the default was prevented.
+   */
+  async popupMousedownIsPrevented(): Promise<boolean> {
+    return this.openPopup.evaluate((popup) => {
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+
+      popup.dispatchEvent(event);
+
+      return event.defaultPrevented;
+    });
+  }
+
+  /**
+   * Presses the left mouse button on the 1px border of the open popup, which is the popup's own element
+   * and not its list, and keeps it down.
+   *
+   * @returns {Promise<boolean>} Whether the point pressed on belongs to the popup element itself.
+   */
+  async pressPopupBorder(): Promise<boolean> {
+    const point = await this.openPopup.evaluate((popup) => {
+      const rect = popup.getBoundingClientRect();
+      // The very first pixel column: a hit test snaps a point inside the border to the list.
+      const x = rect.left;
+      const y = rect.top + rect.height / 2;
+
+      return { x, y, onPopup: popup.ownerDocument.elementFromPoint(x, y) === popup };
+    });
+
+    await this.page.mouse.move(point.x, point.y);
+    await this.page.mouse.down();
+
+    return point.onPopup;
+  }
+
+  /**
+   * Whether the keyboard focus sits in the editor's field.
+   *
+   * @returns {Promise<boolean>} `true` when the field is the focused element.
+   */
+  async fieldHasFocus(): Promise<boolean> {
+    return this.field.evaluate(field => field.ownerDocument.activeElement === field);
+  }
+
+  /**
+   * Writes the two scrollbar variables on the open list's popup. The popup carries the theme class, which
+   * declares the variables itself, so a value written on the grid's root never reaches it.
+   *
+   * @param {string} thumb The thumb color.
+   * @param {string} track The track color.
+   */
+  async setScrollbarVariables(thumb: string, track: string): Promise<void> {
+    await this.openPopup.evaluate((popup, [thumbColor, trackColor]) => {
+      popup.style.setProperty('--ht-scrollbar-thumb-color', thumbColor);
+      popup.style.setProperty('--ht-scrollbar-track-color', trackColor);
+    }, [thumb, track]);
+  }
+
+  /**
+   * The computed `scrollbar-color` of the list.
+   *
+   * @returns {Promise<string>} The computed value.
+   */
+  async listScrollbarColor(): Promise<string> {
+    return this.listbox.evaluate(list => getComputedStyle(list).scrollbarColor);
+  }
+
+  /**
+   * Starts counting the option elements the list receives, so a draw that creates more rows than the
+   * list ends up showing is seen even when a later draw removes them again.
+   */
+  async countAddedOptions(): Promise<void> {
+    await this.listbox.evaluate((list) => {
+      const win = list.ownerDocument.defaultView as unknown as { htAddedOptions?: number };
+
+      win.htAddedOptions = 0;
+
+      new MutationObserver((records) => {
+        records.forEach((record) => {
+          record.addedNodes.forEach((node) => {
+            if (node instanceof HTMLElement && node.tagName === 'LI') {
+              win.htAddedOptions! += 1;
+            }
+          });
+        });
+      }).observe(list, { childList: true });
+    });
+  }
+
+  /**
+   * The option elements the list received since {@link EditorListBehaviorPage#countAddedOptions}.
+   *
+   * @returns {Promise<number>} The count.
+   */
+  async addedOptionCount(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as { htAddedOptions?: number }).htAddedOptions ?? 0);
+  }
+
+  /**
+   * Starts recording what the field's `aria-expanded` and `aria-activedescendant` look like at the moment the
+   * list opens. A mutation observer reads them at the end of the task that expanded the field, so the
+   * reading is of the same task as the open.
+   */
+  async watchActiveReferenceAtOpen(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as { htOpenReading?: { described: boolean, hasCurrentOption: boolean } };
+      const field = document.querySelector('.ht-editor__input.handsontableInput');
+
+      if (field === null) {
+        throw new Error('The editor has no field to watch');
+      }
+
+      const observer = new MutationObserver(() => {
+        if (win.htOpenReading === undefined && field.getAttribute('aria-expanded') === 'true') {
+          win.htOpenReading = {
+            described: field.hasAttribute('aria-activedescendant'),
+            hasCurrentOption: document.querySelector('.ht-popup[data-ht-open] [data-ht-active]') !== null,
+          };
+        }
+      });
+
+      observer.observe(field, { attributes: true, attributeFilter: ['aria-expanded', 'aria-activedescendant'] });
+    });
+  }
+
+  /**
+   * What {@link EditorListBehaviorPage#watchActiveReferenceAtOpen} read when the field expanded.
+   *
+   * @returns {Promise<{ described: boolean, hasCurrentOption: boolean } | null>} The reading, `null` before the
+   * field expanded.
+   */
+  async activeReferenceAtOpen(): Promise<{ described: boolean, hasCurrentOption: boolean } | null> {
+    return this.page.evaluate(() => (window as unknown as {
+      htOpenReading?: { described: boolean, hasCurrentOption: boolean };
+    }).htOpenReading ?? null);
+  }
+
+  /**
+   * The `aria-setsize` and `aria-posinset` of the first drawn option, `null` for an attribute it lacks.
+   *
+   * @returns {Promise<{ setSize: string | null, position: string | null }>} The two values.
+   */
+  async firstOptionPlace(): Promise<{ setSize: string | null, position: string | null }> {
+    return this.options.first().evaluate(option => ({
+      setSize: option.getAttribute('aria-setsize'),
+      position: option.getAttribute('aria-posinset'),
+    }));
+  }
+
+  /**
    * Whether the open list is scrolled to its end.
    *
    * @returns {Promise<boolean>} `true` when nothing is left to scroll to below.

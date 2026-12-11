@@ -340,15 +340,26 @@ for (const cellType of CELL_TYPES) {
         .toEqual({ expanded: 'false', controls: null, activeDescendant: null, activeText: null });
 
       // The closed list keeps its highlight, and a draw of the grid, which narrowing the window causes, must not
-      // point the field at it again.
+      // point the field at it again or draw the list.
       expect(await grid.list.renderedHighlightedOption()).toBe('Alpha');
       await grid.watchGridDraws();
+      await grid.watchListMutations();
       await grid.narrowViewport();
-      // The positive control: the grid was drawn again.
+      // The grid was drawn again, and the list element was left alone.
       await expect.poll(() => grid.gridDrawCount()).toBeGreaterThan(0);
+      expect(await grid.listMutationCount()).toBe(0);
       expect(await grid.list.renderedHighlightedOption()).toBe('Alpha');
       expect(await grid.fieldReferences())
         .toEqual({ expanded: 'false', controls: null, activeDescendant: null, activeText: null });
+
+      // The positive control: the same observer sees the list's markup change when the list is open and its
+      // choices change, so the zero above is not an observer that cannot see this list.
+      await grid.openEditorAt(0, 0);
+      await expect(grid.listbox('A, row 1')).toBeVisible();
+      await expect.poll(() => grid.listMutationCount()).toBeGreaterThan(0);
+      await grid.watchListMutations();
+      await grid.page.keyboard.press('Backspace');
+      await expect.poll(() => grid.listMutationCount()).toBeGreaterThan(0);
     });
   });
 }

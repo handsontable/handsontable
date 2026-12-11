@@ -73,6 +73,39 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
         expect(await grid.storedEntryAt(EMPTY_ROW, col)).not.toBe('entry:PL');
       });
 
+      test('a key pressed while the button is held cancels the press, so Enter does not commit the pressed option', async({ page }) => {
+        await grid.pressOption(pressed);
+        await expect.poll(() => grid.list.highlightedOptions()).toEqual([pressed]);
+
+        await page.keyboard.press('Enter');
+
+        // Enter settles the edit and closes the editor, with the option that was current before the press.
+        await expect.poll(() => grid.list.displayedListCount()).toBe(0);
+        expect(await grid.storedEntryAt(EMPTY_ROW, col)).not.toBe('entry:PL');
+
+        await grid.releaseOutsideGrid();
+
+        expect(await grid.storedEntryAt(EMPTY_ROW, col)).not.toBe('entry:PL');
+      });
+
+      test('a release that never arrived leaves nothing behind for the next unrelated mouseup to rewind', async({ page }) => {
+        await grid.pressOption(pressed);
+        await expect.poll(() => grid.list.highlightedOptions()).toEqual([pressed]);
+
+        // The window loses the focus with the button held (an alt-tab), so the release is lost.
+        await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+        await page.keyboard.press('ArrowDown');
+
+        const moved = await grid.list.highlightedOptions();
+
+        // The precondition: the arrow key made another option current, one a rewind would undo.
+        expect(moved).toHaveLength(1);
+        expect(moved).not.toEqual(restored);
+        await grid.releaseOutsideGrid();
+
+        expect(await grid.list.highlightedOptions()).toEqual(moved);
+      });
+
       test('a press by the right button picks nothing and leaves no highlight on the option', async() => {
         await grid.pressOption(pressed, 'right');
 

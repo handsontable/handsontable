@@ -19,6 +19,9 @@
       var(--ht-menu-border-color, #e5e5e9);
 
     .ht-listbox {
+      // The list scrolls itself, with the scrollbar the nested grid's holder had.
+      @include mixins.scrollbar-styles;
+
       // The list is sized by its content (`max-height` counts rows), and the line above the first
       // row, which a row of the grid carries too, is added to it.
       box-sizing: content-box;

@@ -712,6 +712,44 @@ export class EditorListA11yPage {
   }
 
   /**
+   * Starts counting the DOM mutations of the editor's list element (its children, attributes and text), so a
+   * step that should leave a closed list alone can prove it did, and a step that changes an open one can
+   * prove the observer sees the list's markup.
+   */
+  async watchListMutations(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as { htListMutations?: number, htListObserver?: MutationObserver };
+      const list = document.querySelector('.ht-popup.ht-editor__list ul.ht-listbox');
+
+      if (list === null) {
+        throw new Error('The editor has no list to watch');
+      }
+
+      win.htListObserver?.disconnect();
+      win.htListMutations = 0;
+      win.htListObserver = new MutationObserver((records) => {
+        win.htListMutations! += records.length;
+      });
+      win.htListObserver.observe(list, { childList: true, attributes: true, characterData: true, subtree: true });
+    });
+  }
+
+  /**
+   * The mutations of the list since {@link EditorListA11yPage#watchListMutations}. Reads the records still
+   * queued, so a mutation that has not been delivered yet is counted.
+   */
+  async listMutationCount(): Promise<number> {
+    return this.page.evaluate(() => {
+      const win = window as unknown as { htListMutations?: number, htListObserver?: MutationObserver };
+      const pending = win.htListObserver?.takeRecords().length ?? 0;
+
+      win.htListMutations = (win.htListMutations ?? 0) + pending;
+
+      return win.htListMutations;
+    });
+  }
+
+  /**
    * Narrows the browser window by 40 pixels, the way a user resizing it does. The grid draws again on the
    * resize.
    */

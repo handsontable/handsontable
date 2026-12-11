@@ -273,6 +273,30 @@ describe('createCombobox', () => {
       expect(cleared.owner.hasAttribute('aria-activedescendant')).toBe(false);
     });
 
+    it('lets only the wait of the latest open write, when the list closed and opened again within the delay', () => {
+      const { connection, listbox, owner, state, writes } = deferredComboboxOf();
+
+      state.isOpen = true;
+      listbox.model.setActive(1);
+      connection.sync();
+      state.isOpen = false;
+      connection.sync();
+      state.isOpen = true;
+      connection.sync();
+
+      expect(writes).toHaveLength(2);
+      expect(owner.hasAttribute('aria-activedescendant')).toBe(false);
+
+      // The wait of the first open ends first. It belongs to a list that closed, so it writes nothing.
+      writes[0]();
+
+      expect(owner.hasAttribute('aria-activedescendant')).toBe(false);
+
+      writes[1]();
+
+      expect(owner.getAttribute('aria-activedescendant')).toBe(listbox.getOptionId(1));
+    });
+
     it('names a move in a list that was already open at once', () => {
       const { connection, listbox, owner, state, writes } = deferredComboboxOf();
 
