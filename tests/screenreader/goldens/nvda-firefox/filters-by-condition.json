@@ -6,18 +6,18 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-11T10:32:40.038Z"
+    "at": "2026-12-10T10:13:13.368Z"
   },
   "steps": {
     "open-menu": "clear column 4 of 9 column menu menu",
-    "tab-to-condition": "list",
-    "open-conditions": "none 1 of 10",
+    "tab-to-condition": "filter by condition combo box none collapsed opens list",
+    "open-conditions": "expanded filter by condition list none 1 of 10",
     "arrow-down-is-empty": "is empty 2 of 10",
     "arrow-down-is-not-empty": "is not empty 3 of 10",
     "arrow-down-is-equal-to": "is equal to 4 of 10",
-    "choose-condition": "list value edit has auto complete blank",
+    "choose-condition": "handsontable e 2e fixture filters available conditions document value edit has auto complete blank",
     "type-value": "",
-    "shift-tab-to-select": "list",
+    "shift-tab-to-select": "filter by condition combo box is equal to collapsed opens list",
     "shift-tab-to-menu": "clear column 4 of 11",
     "shift-tab-to-cancel": "cancel button",
     "shift-tab-to-ok": "ok button",

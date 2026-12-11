@@ -3,13 +3,13 @@
   "scenario": "checkbox-header",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T11:01:03.450Z"
+    "at": "2026-12-10T10:40:11.675Z"
   },
   "steps": {
-    "arrow-up-to-header": "check all 1 of 5 checked done",
+    "arrow-up-to-header": "",
     "space-check-all": "check all 5 of 5 checked done",
     "space-uncheck-all": "check all 0 of 5 checked done",
     "arrow-down-to-cell": "check all 0 of 5 checked done unchecked",

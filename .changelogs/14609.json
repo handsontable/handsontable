@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the accessible names of the multi-select editor's options group and search field, so they say which cell you edit, for example \"Select options for Colors, row 2\".",
+  "type": "changed",
+  "issueOrPR": 14609,
+  "breaking": true,
+  "framework": "none"
+}

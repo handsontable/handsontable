@@ -151,7 +151,7 @@
     },
     {
       "id": "unnamed-controls",
-      "title": "Controls without an accessible name or role: the filter condition select and the filter listbox, the autocomplete and dropdown lists (rows of a sample taken before the lists were named and kept out of the focus order; they leave when the sample is next refreshed), the focus catchers a menu leaves armed, the editor inputs on the website until it ships the release that names them, and the comment editor's reader announcement",
+      "title": "Controls without an accessible name or role: the autocomplete and dropdown lists (rows of a sample taken before the lists were named and kept out of the focus order; they leave when the sample is next refreshed), the focus catchers a menu leaves armed, the editor inputs on the website until it ships the release that names them, and the comment editor's reader announcement",
       "defectClass": "C03",
       "tracker": ["DEV-3492", "DEV-2970", "DEV-3491", "DEV-4001", "DEV-2953"],
       "match": [
@@ -469,7 +469,7 @@
       "id": "target-size",
       "title": "Links and checkboxes are smaller than 24 by 24 px, or sit closer than that to their neighbors",
       "defectClass": "C08",
-      "tracker": "DEV-3495",
+      "tracker": "DEV-4117",
       "match": [
         { "source": "axe", "rules": ["target-size"] },
         { "source": "checks", "checks": ["axe-discovery"], "rules": ["target-size"] }
@@ -1023,12 +1023,12 @@
     },
     {
       "id": "website-title-differs-from-heading",
-      "title": "Page titles of handsontable.com differ from the page's main heading on the 24 pages reviewed one by one: each title names its page (the product, the listing, the form) where the heading is a marketing line, so not a defect; a page outside the list is triaged again",
+      "title": "Page titles of handsontable.com differ from the page's main heading on the 28 pages reviewed one by one: each title names its page (the product, the listing, the form) where the heading is a marketing line, so not a defect; a page outside the list is triaged again",
       "defectClass": "C17",
       "notDefect": "title-names-page",
       "match": [
         { "source": "website-checks", "kinds": ["page-title-differs-from-heading"],
-          "pages": ["blog-2", "blog", "career", "contact", "customers-2", "customers", "datagrid-demos", "datagrid-features", "datagrid", "demos", "evaluation", "home", "hyperformula-demos", "hyperformula-features", "hyperformula", "knowledge-base", "not-found", "pricing", "solutions-design-systems", "solutions-finance", "solutions-salesforce", "spreadsheet-viewer", "support-call", "support"] }
+          "pages": ["blog-2", "blog", "career", "contact", "customers-2", "customers", "datagrid-demos", "datagrid-features", "datagrid", "demos", "evaluation", "home", "hyperformula-demos", "hyperformula-features", "hyperformula-use-cases-ai-agents", "hyperformula-use-cases-excel-models", "hyperformula-use-cases-formula-fields", "hyperformula", "knowledge-base", "not-found", "pricing", "solutions-design-systems", "solutions-finance", "solutions-lovable", "solutions-salesforce", "spreadsheet-viewer", "support-call", "support"] }
       ]
     },
     {

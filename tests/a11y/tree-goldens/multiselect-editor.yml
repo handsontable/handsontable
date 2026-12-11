@@ -18,16 +18,21 @@
       - rowheader "3"
       - gridcell
       - gridcell
-  - group "Select options"
-    - textbox "Search options"
+  - group "Select options for A, row 1"
+    - LabelText
+      - text: "Search options for A, row 1"
+    - searchbox "Search options for A, row 1"
       - /placeholder: "Search..."
     - list
       - listitem [level=1]
-        - checkbox "Alpha" [checked]
+        - LabelText
+          - checkbox "Alpha" [checked]
       - listitem [level=1]
-        - checkbox "Alfa"
+        - LabelText
+          - checkbox "Alfa"
       - listitem [level=1]
-        - checkbox "Alto"
+        - LabelText
+          - checkbox "Alto"
 # portal
 - status
 - status

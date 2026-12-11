@@ -32,6 +32,8 @@
       - gridcell "A4"
       - gridcell "B4"
       - gridcell "C4"
+  - LabelText
+    - text: "Header name"
   - textbox "Header name": "Price"
 # portal
 - status

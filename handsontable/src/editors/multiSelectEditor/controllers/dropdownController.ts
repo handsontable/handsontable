@@ -5,6 +5,7 @@ import localHooks from '../../../mixins/localHooks';
 import { getCheckboxElement, includesValue } from '../utils/utils';
 import EventManager from '../../../eventManager';
 import { InputController } from './inputController';
+import type { TextInputHandle } from '../../../utils/ui/controls/types';
 import { isControlDisabled } from '../../../utils/ui/controls/state';
 import { opensAboveCell } from '../../../utils/ui/popup/placement/editorList';
 import {
@@ -15,9 +16,8 @@ import {
   selectItem,
   deselectItem,
   createSearchInputWrapper,
-  createSearchIcon,
+  createSearchField,
   refreshSearchIcon,
-  createSearchInputElement,
   applySearchInputTexts,
   createSeparatorElement,
   createListElement,
@@ -41,7 +41,7 @@ interface DropdownControllerCache {
   checkboxChangeListeners: Map<HTMLInputElement, {
     change: () => void;
     click: (event: Event) => void;
-    checkboxClick: (event: Event) => void;
+    releaseCheckbox: () => void;
   }>;
   areCheckboxesDisabled: boolean;
   ariaTags: boolean;
@@ -64,7 +64,7 @@ export class DropdownController {
   /**
    * The Handsontable instance, used to render icon elements (search, checkbox tick).
    */
-  #hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager'>;
+  #hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager' | 'getSettings'>;
   /**
    * The host div element that contains the search wrapper, separator, and list.
    */
@@ -83,9 +83,9 @@ export class DropdownController {
    */
   #itemTexts: string[] = [];
   /**
-   * The `<input>` element used for filtering dropdown entries.
+   * The search field (the shared layer's search input) used for filtering dropdown entries.
    */
-  #searchInputElement: HTMLInputElement | null = null;
+  #searchField: TextInputHandle | null = null;
   /**
    * The horizontal rule element separating the search input from the item list.
    */
@@ -151,7 +151,7 @@ export class DropdownController {
   constructor(
     containerElement: HTMLDivElement,
     instanceId: string,
-    hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager'>
+    hotInstance: Pick<HotInstance, 'rootDocument' | 'themeManager' | 'getSettings'>
   ) {
     this.#containerElement = containerElement;
     this.#rootDocument = this.#containerElement.ownerDocument;
@@ -169,24 +169,24 @@ export class DropdownController {
       return;
     }
     this.#dropdownListElement = createListElement({ root: this.#rootDocument });
-    this.#searchInputElement = createSearchInputElement({
-      root: this.#rootDocument,
+    this.#searchField = createSearchField({
+      hotInstance: this.#hotInstance,
       instanceId: this.#instanceId,
+      eventManager: this.#eventManager,
     });
 
     this.#searchInputWrapper = createSearchInputWrapper({ root: this.#rootDocument });
     this.#separatorElement = createSeparatorElement({ root: this.#rootDocument });
     this.#noResultsElement = createNoResultsElement({ root: this.#rootDocument });
 
-    this.#searchInputWrapper!.appendChild(createSearchIcon({ hotInstance: this.#hotInstance }));
-    this.#searchInputWrapper!.appendChild(this.#searchInputElement);
+    this.#searchInputWrapper.appendChild(this.#searchField.element);
     this.#containerElement.appendChild(this.#searchInputWrapper);
     this.#containerElement.appendChild(this.#separatorElement);
     this.#containerElement.appendChild(this.#dropdownListElement);
     this.#containerElement.appendChild(this.#noResultsElement);
 
     this.#inputController = new InputController({
-      input: this.#searchInputElement,
+      input: this.#searchField.control,
       eventManager: this.#eventManager,
     });
   }
@@ -201,8 +201,8 @@ export class DropdownController {
    * @param {string} texts.placeholder The search input's placeholder.
    */
   setSearchInputTexts(texts: { label: string; placeholder: string }): void {
-    if (this.#searchInputElement) {
-      applySearchInputTexts(this.#searchInputElement, texts);
+    if (this.#searchField) {
+      applySearchInputTexts(this.#searchField, texts);
     }
   }
 
@@ -256,8 +256,8 @@ export class DropdownController {
    * revision moved.
    */
   refreshIcons(): void {
-    if (this.#searchInputWrapper) {
-      refreshSearchIcon({ hotInstance: this.#hotInstance, wrapper: this.#searchInputWrapper });
+    if (this.#searchField) {
+      refreshSearchIcon({ hotInstance: this.#hotInstance, controlBox: this.#searchField.controlBox });
     }
   }
 
@@ -458,8 +458,8 @@ export class DropdownController {
    * Transfers DOM focus to the search input element.
    */
   focusSearchInput(): void {
-    if (this.#searchInputElement) {
-      this.#searchInputElement.focus();
+    if (this.#searchField) {
+      this.#searchField.focus();
     }
   }
 
@@ -471,8 +471,8 @@ export class DropdownController {
     this.setNoResultsVisibility(false);
     this.#resetCache();
 
-    if (this.#searchInputElement) {
-      this.#searchInputElement.value = '';
+    if (this.#searchField) {
+      this.#searchField.setValue('');
     }
 
     if (this.#containerElement) {
@@ -730,7 +730,7 @@ export class DropdownController {
     if (!this.#dropdownListElement || this.#instanceId === null) {
       return;
     }
-    const itemElement = createListItemElement({
+    const { itemElement, releaseCheckbox } = createListItemElement({
       rootDocument,
       instanceId: this.#instanceId,
       itemKey,
@@ -739,6 +739,7 @@ export class DropdownController {
       checked,
       disabled,
       ariaTags,
+      eventManager: this.#eventManager,
       hotInstance: this.#hotInstance,
     });
 
@@ -746,14 +747,14 @@ export class DropdownController {
       selectItem(itemElement);
     }
 
-    this.#registerEvents(itemElement);
+    this.#registerEvents(itemElement, releaseCheckbox);
     this.#dropdownListElement.appendChild(itemElement);
   }
 
   /**
    * Attaches change and click event listeners to the checkbox inside the given list item and stores them for later removal.
    */
-  #registerEvents(itemElement: HTMLLIElement): void {
+  #registerEvents(itemElement: HTMLLIElement, releaseCheckbox: () => void): void {
     const checkbox = getCheckboxElement(itemElement);
 
     if (!checkbox || !this.#dropdownListElement) {
@@ -778,10 +779,12 @@ export class DropdownController {
     const itemClickListener = (event: Event): void => {
       const target = eventTargetEl(event)!;
 
+      // A press inside the checkbox's `label` (its box, its icon, or its text) already reaches the
+      // input through the label, so toggling here as well would undo it.
       if (
         target === checkbox ||
         isControlDisabled(checkbox) ||
-        target.tagName === 'LABEL'
+        checkbox.closest('label')?.contains(target)
       ) {
         return;
       }
@@ -789,21 +792,14 @@ export class DropdownController {
       checkbox.dispatchEvent(new Event('change'));
     };
 
-    // A blocked checkbox stays focusable, so the browser still toggles it on a click, a click on its label, and
-    // Space. Cancelling that click reverts the toggle before any `change` is fired.
-    const checkboxClickListener = (event: Event): void => {
-      if (isControlDisabled(checkbox)) {
-        event.preventDefault();
-      }
-    };
-
+    // A blocked checkbox stays focusable; the shared checkbox cancels the browser's own toggle of it
+    // (a click, a click on its label, and Space), so no `change` reaches the listener above.
     this.#cache.checkboxChangeListeners.set(checkbox, {
       change: checkboxChangeListener,
       click: itemClickListener,
-      checkboxClick: checkboxClickListener,
+      releaseCheckbox,
     });
     this.#eventManager.addEventListener(checkbox, 'change', checkboxChangeListener);
-    this.#eventManager.addEventListener(checkbox, 'click', checkboxClickListener);
     this.#eventManager.addEventListener(itemElement, 'click', itemClickListener);
   }
 
@@ -820,8 +816,8 @@ export class DropdownController {
 
     if (checkboxListeners) {
       this.#eventManager.removeEventListener(checkbox, 'change', checkboxListeners.change);
-      this.#eventManager.removeEventListener(checkbox, 'click', checkboxListeners.checkboxClick);
       this.#eventManager.removeEventListener(itemElement, 'click', checkboxListeners.click);
+      checkboxListeners.releaseCheckbox();
       this.#cache.checkboxChangeListeners.delete(checkbox);
     }
   }

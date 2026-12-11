@@ -720,6 +720,103 @@ test.describe('Announcements of a rejected value, counted', () => {
       expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
       await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
     });
+
+  test('multiselect: a confirm closes on its own acceptance, not on an earlier check\'s rejection', async({
+    page,
+    theme,
+    bundle,
+  }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto();
+    await grid.selectCell(0, COLUMN.multiselectHeld);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+
+    // Check Green (Red and Green, rejected), uncheck it (Red), then confirm Red, before any answer arrives.
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectOption('Green')).not.toBeChecked();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => grid.heldAnswerCount()).toBe(3);
+    expect(await grid.isEditorWaiting()).toBe(true);
+
+    // The check's rejection is not the confirm's answer: the editor keeps waiting, unmarked and silent.
+    await grid.releaseHeldAnswer(0);
+    await settleAnnouncements(page);
+    expect(await grid.isEditorWaiting()).toBe(true);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+    await expect(grid.multiselectSearch()).not.toHaveAttribute('aria-invalid');
+
+    // Neither is the uncheck's acceptance.
+    await grid.releaseHeldAnswer(1);
+    expect(await grid.isEditorWaiting()).toBe(true);
+
+    // The confirm's own acceptance closes the editor on the value the user confirmed.
+    await grid.releaseHeldAnswer(2);
+    await expect.poll(() => grid.isEditorOpened()).toBe(false);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([]);
+    expect(await grid.sourceAt(0, COLUMN.multiselectHeld)).toEqual(['Red']);
+  });
+
+  test('multiselect: a confirm reopens on its own rejection, not closed by an earlier check\'s acceptance', async({
+    page,
+    theme,
+    bundle,
+  }) => {
+    const grid = new EditorRejectionPage(page, theme, bundle);
+
+    await recordAnnouncements(page);
+    await grid.goto();
+    await grid.selectCell(0, COLUMN.multiselectHeld);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Red')).toBeFocused();
+
+    // Uncheck Red (an empty set), check Green (Green alone, accepted), check Blue (Green and Blue, rejected),
+    // then confirm, before any answer arrives.
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Green')).toBeFocused();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.multiselectOption('Blue')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(grid.multiselectOption('Blue')).toBeChecked();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => grid.heldAnswerCount()).toBe(4);
+
+    // The acceptance of Green alone is not the confirm's answer: the editor keeps waiting.
+    await grid.releaseHeldAnswer(1);
+    await expect.poll(() => grid.sourceAt(0, COLUMN.multiselectHeld)).toEqual(['Green']);
+    expect(await grid.isEditorWaiting()).toBe(true);
+    expect(await grid.isEditorOpened()).toBe(true);
+
+    // The confirm's own rejection keeps the editor open, marked, and announced once.
+    await grid.releaseHeldAnswer(3);
+    await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
+    expect(await grid.isEditorOpened()).toBe(true);
+    expect(await grid.isEditorWaiting()).toBe(false);
+    expect(await grid.sourceAt(0, COLUMN.multiselectHeld)).toEqual(['Green']);
+
+    // The answers left to the empty set and to Green and Blue describe saves the confirm already answered for:
+    // the rejection stays announced once, and the editor stays open and marked.
+    const answersBefore = await grid.validatedCount();
+
+    await grid.releaseHeldAnswer(0);
+    await grid.releaseHeldAnswer(2);
+    await expect.poll(() => grid.validatedCount()).toBe(answersBefore + 2);
+    await settleAnnouncements(page);
+    expect(await assertiveAnnouncements(page)).toEqual([REJECTED]);
+    expect(await grid.isEditorOpened()).toBe(true);
+    await expect(grid.multiselectSearch()).toHaveAttribute('aria-invalid', 'true');
+  });
 });
 
 test.describe('A value the validator rejects, with ariaTags off', () => {

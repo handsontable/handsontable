@@ -3,16 +3,16 @@
   "scenario": "row-selection-corner",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T11:02:24.068Z"
+    "at": "2026-12-10T10:41:28.126Z"
   },
   "steps": {
-    "arrow-left-row-checkbox": "select row 1",
+    "arrow-left-row-checkbox": "",
     "space-select-row": "row 1 selected",
     "arrow-up-corner": "select all rows 1 of 5 selected",
-    "space-select-all": "5 of 5 rows selected",
+    "space-select-all": "select all rows 5 of 5 selected 5 of 5 rows selected",
     "space-clear-all": "0 of 5 rows selected",
     "arrow-down-row-header": "select row 1",
     "arrow-right-cell": "a1",

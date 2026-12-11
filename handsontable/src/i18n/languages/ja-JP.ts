@@ -109,6 +109,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'かつ',
   [C.FILTERS_LABELS_DISJUNCTION]: 'もしくは',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: '2 番目の条件',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'すべて選択',
   [C.FILTERS_BUTTONS_CLEAR]: 'すべて選択解除',
@@ -253,8 +254,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '候補が [count] 件あります。最初: [first]',
   [C.EDITOR_VALUE_REJECTED]: '無効な値です。修正するか、キャンセルするには Esc キーを押します。',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '不完全な日付は破棄されました。何も変更されていません。',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'オプションを選択',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'オプションを検索',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '[column]、行 [row] のオプションを選択',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: '[column]、[row] のオプションを選択',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '[column]、行 [row] のオプションを検索',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: '[column]、[row] のオプションを検索',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '検索...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '結果が見つかりません',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '選択の上限 ([count]) に達しました。別のオプションを選択するには、いずれかの選択を解除してください。',

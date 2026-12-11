@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-11T10:31:17.093Z"
+    "at": "2026-12-10T10:11:15.800Z"
   },
   "steps": {
     "open-editor": "a row 1 combo box collapsed has auto complete editable al expanded",

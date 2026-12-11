@@ -426,11 +426,12 @@ async function positionInRenderedWindow(table: Locator, index: number, axis: 'co
     }
 
     if (which === 'row') {
-      // The row headers are drawn by the inline-start overlay, which renders the master's rows, and the
-      // grid joins each row into the one that holds its row header: there, not in the master, a row
-      // carries its `aria-rowindex` (the master's copy has none while row headers are on).
+      // A grid row carries its `aria-rowindex` on one copy only: the master's row when there are
+      // columns between the frozen ones, otherwise the inline-start overlay's row. Both overlays render
+      // the same rows in the same order, so a position in either is a position among the row headers.
       const rowHeaderRows = [...grid.querySelectorAll('.ht_clone_inline_start tbody tr')];
-      const indexedRows = rowHeaderRows.length > 0 ? rowHeaderRows : rows;
+      const indexedRows = rows.some(row => row.hasAttribute('aria-rowindex')) || rowHeaderRows.length === 0
+        ? rows : rowHeaderRows;
       // `aria-rowindex` counts the header rows first, so the offset is how many of them there are.
       const headerRows = grid.querySelectorAll('.ht_master thead tr').length;
       const sources = indexedRows.map(row => Number(row.getAttribute('aria-rowindex')) - headerRows - 1);
@@ -628,8 +629,10 @@ export async function filterByCondition(
 ) {
   const page = getPageInstance();
 
-  await page.getByRole('listbox').locator('.htUISelectCaption').click();
-  await page.getByText(condition, { exact: true }).click();
+  // The first condition select of the open column menu. Its list keeps its options in the DOM while
+  // closed, so the option is read from the open list only.
+  await page.locator(helpers.selectors.dropdownMenu).locator('.htUISelect button').first().click();
+  await page.locator('.htFiltersConditionsMenu[data-ht-open]').getByText(condition, { exact: true }).click();
 
   if (value !== undefined) {
     const valueInput = page.getByRole('textbox', { name: 'Value', exact: true });

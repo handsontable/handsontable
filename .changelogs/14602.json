@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the DOM of the multi-select editor and the comment editor: the search field is a `searchbox` and each option a native checkbox inside a `label`, and the comment textarea sits in a new `ht-field` wrapper. Both are named by a hidden `label`, which also holds with `ariaTags` off.",
+  "type": "changed",
+  "issueOrPR": 14602,
+  "breaking": true,
+  "framework": "none"
+}

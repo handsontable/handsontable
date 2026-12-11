@@ -361,6 +361,11 @@ These changes apply only if you use the feature, option, or API the change names
 | [A sheet tab is a `<button>`](#a-sheet-tab-is-a-button-element) | CSS, code, or tests that select sheet tabs by `div.ht-sheets-bar__tab` or `[role="button"]` | Select tabs by the `.ht-sheets-bar__tab` class alone |
 | [The **Filter by value** list is a list of checkboxes](#the-filter-by-value-list-is-a-list-of-checkboxes) | CSS, code, or tests that reach into the list of the column menu: `.htUIMultipleSelectHot`, its table cells, or the `<a>` of **Select all** and **Select none** | Target `.ht-filters-value-list`, its `li` items, and the two `button` elements |
 | [Popups stay inside a reserved scrollbar gutter and follow their anchor when the page reflows](#popups-stay-inside-a-reserved-scrollbar-gutter-and-follow-their-anchor-when-the-page-reflows) | Pages with `scrollbar-gutter: stable both-edges` or a forced vertical scrollbar; code that moves the comment editor, a menu, or an editor list by hand after the page reflows; tests that assert where the `autocomplete`, `dropdown`, and `handsontable` lists flip; custom editors that override `getDropdownHeight()` | Remove the offsets and reposition code you added to work around it; override `getWantedDropdownHeight()` instead |
+| [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role or by the name "Search options", or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name, which now names the cell; find it by the `searchbox` role, with a descendant selector |
+| [The comment textarea sits in a field](#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label) | CSS, code, or tests that reach the comment textarea through a child combinator from `.htComments`, that use the textarea's `parentNode`, or that read its `aria-label` | Use descendant selectors and `closest('.htComments')`; read the textarea's accessible name |
+| [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
+| [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
+| [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -859,6 +864,293 @@ an `autocomplete`, `dropdown`, or `handsontable` list flips, and custom editors 
 **Do:** Remove the offsets and the repositioning code you added to work around it. Update any test that pins the
 scroll position of the flip. In a custom editor, move a `getDropdownHeight()` override that sizes the list for the
 flip to `getWantedDropdownHeight()`.
+### 14. The multi-select editor's search field and options are shared controls
+
+In 19.0, the `multiselect` editor drew its search field and its options with its own markup. In 20.0, both are the
+same controls the rest of the grid's UI uses. The look of the editor doesn't change.
+
+The search field:
+
+- The input is now `type="search"`, so its role is `searchbox` instead of `textbox`. It keeps its
+  `ht-multi-select-editor-search-input` class and its `id`, and also carries `ht-input` and `ht-input--search`.
+- The input sits in a new `div.ht-field`, inside a `div.ht-field__control` box. The field is inside the
+  `.ht-multi-select-editor-search-input-wrapper` element, which stays.
+- A visually hidden `<label>` names the input, instead of an `aria-label` attribute. The name now holds with
+  `ariaTags: false` too.
+- The search field and the list are named after the edited cell, as every other editor is: "Search options for
+  Colors, row 2" and "Select options for Colors, row 2", instead of "Search options" and "Select options". A cell in a
+  row with a custom row header reads that header, for example "Select options for Colors, Q2".
+- The search icon keeps its `ht-multi-select-editor-search-icon` class and also carries `ht-field__icon`.
+- <kbd>**Escape**</kbd> closes the editor, as before. The browser does not clear the field first.
+
+Each option:
+
+- The `<li>` holds a `label.ht-checkbox`, which wraps the checkbox and the option's text. The `<div>` around the
+  checkbox and the separate `label[for]` element are gone.
+- The checkbox carries `ht-checkbox__input` and keeps its `id`, `data-value`, `data-index`, and `data-key`. The text
+  sits in a `span.ht-checkbox__label`.
+- The `<li>` keeps its `ht-multi-select-editor-item-selected` and `ht-multi-select-editor-item-disabled` classes.
+- An option that the `maxSelections` limit blocks stays in the arrow key path. With `ariaTags` on, it says it is
+  disabled.
+
+With `ariaTags: false`, the editor's list container no longer gets `role="group"` or an `aria-label`. The rest of the
+editor's ARIA was already off with that setting.
+
+**Affects:** Stylesheets, scripts, and tests that reach an option through `li > div > input` or
+`.ht-multi-select-editor li label`, that follow the label's `for` attribute, that read the search field's
+`aria-label`, that find the search field by the `textbox` role, by `[type="text"]`, or as a child of
+`.ht-multi-select-editor-search-input-wrapper` (`wrapper > input`, `wrapper > .ht-multi-select-editor-search-icon`),
+or that find the search field or the list by the names "Search options" or "Select options".
+
+**Do:** Select an option's checkbox by `.ht-checkbox__input` and its text by `.ht-checkbox__label`. Read the search
+field's accessible name, not its attribute, and find it by the `searchbox` role. Reach the search field and its icon
+from the wrapper with a descendant selector, not a child combinator. Find the search field and the list by the names
+that include the cell. The four phrases of these names are new in 20.0 (`EDITOR_MULTISELECT_LIST_LABEL`,
+`EDITOR_MULTISELECT_SEARCH_LABEL`, and their `_ROW_HEADER` forms for a row with a custom row header). A custom
+language dictionary reads them in English until it translates them, with the `[column]` and `[row]` placeholders.
+
+Before:
+
+```css
+.ht-multi-select-editor li div input {
+  accent-color: #1a42e8;
+}
+
+.ht-multi-select-editor li label {
+  font-weight: 600;
+}
+```
+
+After:
+
+```css
+.ht-multi-select-editor li .ht-checkbox__input {
+  accent-color: #1a42e8;
+}
+
+.ht-multi-select-editor li .ht-checkbox__label {
+  font-weight: 600;
+}
+```
+
+### 15. The comment editor's textarea sits in a field named by a hidden label
+
+In 19.0, the comment editor's `textarea.htCommentTextArea` was a direct child of `div.htComments`, and an
+`aria-label` attribute named it. In 20.0, the textarea is the same control the rest of the grid's UI uses:
+
+- The textarea sits in a new `div.ht-field`, inside a `div.ht-field__control` box, in `div.htComments`.
+- The textarea keeps its `htCommentTextArea` class, also carries `ht-textarea`, and gets an `id`.
+- A visually hidden `<label>` names the textarea, for example "Comment for Note, row 2", instead of an `aria-label`
+  attribute. A screen reader reads the same name, and the name now holds with `ariaTags: false` too.
+
+The look of the editor, its size, and its resize grip don't change. Every class of the editor stays.
+
+**Affects:** Stylesheets, scripts, and tests that reach the textarea with a child combinator
+(`.htComments > .htCommentTextArea`), that use the textarea's `parentNode` as the `.htComments` element, or that read
+its `aria-label`.
+
+**Do:** Use a descendant selector, find the editor's box with `closest('.htComments')`, and read the textarea's
+accessible name instead of its attribute.
+
+Before:
+
+```css
+.htComments > .htCommentTextArea {
+  font-family: Georgia, serif;
+}
+```
+
+```js
+const commentBox = document.querySelector('.htCommentTextArea').parentNode;
+```
+
+After:
+
+```css
+.htComments .htCommentTextArea {
+  font-family: Georgia, serif;
+}
+```
+
+```js
+const commentBox = document.querySelector('.htCommentTextArea').closest('.htComments');
+```
+
+### 16. The toast and license popover close buttons are shared buttons
+
+In 19.0, a notification toast (`button.ht-notification__close`) and the trial license popover
+(`button.ht-license-popover__close`) each styled their close button with rules of their own. In 20.0, both close
+buttons are the borderless icon button the rest of the grid's UI uses. The toast's close button takes its colors and
+sizes from the theme variables (`--ht-icon-button-*`). The license popover's close button takes only its size and
+corner radius from them, and follows the popover's text color, so a change to `--ht-icon-button-icon-color` does not
+reach it:
+
+- Each close button also carries `ht-button`, `ht-button--ghost`, and `ht-button--icon-only`. Its icon also carries
+  `ht-button__icon`, and `ht-notification__close-icon` or `ht-license-popover__close-icon`.
+- The toast's close button looks and sizes as before. The rules of `.handsontable .ht-button--ghost` now set its
+  color, hover fill, corner radius, and focus outline. They are more specific than a rule on `.ht-notification__close`
+  alone.
+- The license popover's close button is now 24 by 24 px. In 19.0 it was 20 px, with a larger invisible pointer target
+  around it. Its glyph is an `<i class="ht-icon ht-icon-chip-close">` element, not a "✕" character in its `::before`:
+  the theme's close icon, or a close icon of the popover's own when you load a stylesheet without icons
+  (`-no-icons`). A light fill shows under the pointer. Its center doesn't move.
+
+**Affects:** Stylesheets that style `.ht-notification__close` with a selector of one class, stylesheets that style
+`.ht-license-popover__close::before` or `::after`, and visual tests of the trial license popover.
+
+**Do:** Style the toast's close button through `.handsontable .ht-button.ht-notification__close`. Style the license
+close button's icon through its `.ht-icon` element, with a selector more specific than the Handsontable stylesheet's.
+Update the baseline screenshots of the license popover.
+
+Before:
+
+```css
+.ht-notification__close {
+  color: #1a42e8;
+}
+
+.ht-license-popover__close::before {
+  font-size: 16px;
+}
+```
+
+After:
+
+```css
+.handsontable .ht-button.ht-notification__close {
+  color: #1a42e8;
+}
+
+.ht-license-badge-wrapper .ht-license-popover .ht-license-popover__close .ht-icon:not(.ht-icon--external) {
+  inline-size: 20px;
+  block-size: 20px;
+}
+```
+
+### 17. The Filter by condition select is a button with a list
+
+In 19.0, the **Filter by condition** select of the [column filter](@/guides/columns/column-filter/column-filter.md)
+menu was a `div.htUISelect` with a caption (`.htUISelectCaption`), and its list of conditions was a Handsontable
+instance of its own: a menu, `.htFiltersConditionsMenu.htMenu`, with one table row per condition. In 20.0, the
+`div.htUISelect` holds a `button.ht-select` whose `span.ht-select__value` shows the chosen condition, and the list
+is a `ul.ht-listbox` with one `li.ht-listbox__option` per condition, inside `div.ht-popup.htFiltersConditionsMenu`.
+The list keeps the `htSelectUI` and `htFiltersConditionsMenu` class names, its place under the select, and its look.
+
+With [`ariaTags`](@/api/options.md#ariatags) on, the button is a `combobox` named "Filter by condition", the second
+select is named "Second condition", and the list is a `listbox` of `option` elements. In 19.0, the select was a
+`listbox` and each condition a `menuitem`.
+
+**Affects:** Stylesheets, scripts, and tests that select `.htUISelectCaption`, `.htUISelectCaptionLabel`,
+`.htUISelectDropdown`, `.htFiltersConditionsMenu.htMenu`, or the `table`, `tr`, and `td` elements of the list. Such a
+selector now matches nothing. Code that reads the text of `.htUISelect` gets the select's name before the chosen
+condition, because the element holds a visually hidden `label`.
+
+**Do:** Select the button, its value, and the options by the new markup.
+
+Before:
+
+```css
+.htFiltersConditionsMenu td {
+  font-style: italic;
+}
+```
+
+```js
+const chosen = document.querySelector('.htFiltersMenuCondition .htUISelectCaption').textContent;
+const options = document.querySelectorAll('.htFiltersConditionsMenu tbody td');
+```
+
+After:
+
+```css
+.handsontable.htFiltersConditionsMenu .ht-listbox__option {
+  font-style: italic;
+}
+```
+
+```js
+const chosen = document.querySelector('.htFiltersMenuCondition .ht-select__value').textContent;
+const options = document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');
+```
+
+::: details Details: The Filter by condition select is a button with a list
+- <kbd>**Enter**</kbd> and <kbd>**Space**</kbd> open the list and choose a condition, and <kbd>**Escape**</kbd>
+  closes the list and leaves the menu open, as before. <kbd>**↓**</kbd> and <kbd>**↑**</kbd> on the closed select now
+  open the list. In 19.0, they did nothing there.
+- The list opens with the chosen condition highlighted. In 19.0, it opened with the first condition highlighted.
+- The `div.htUISelect` wrapper is no control any more: a click on it outside the button does not open the list, and it
+  carries no `tabindex` and, with [`ariaTags`](@/api/options.md#ariatags) on, no `role="listbox"`. The button
+  inside it takes the click, `tabindex="-1"`, and the `combobox` role.
+- A typed character moves to the next condition that starts with it.
+- Both lists stay in the document while closed, hidden, and an open list carries the `data-ht-open` attribute. In
+  19.0, a closed list held no rows. When both lists were opened, the one opened last comes last in the document.
+- A separator between two groups of conditions is a line above the first condition of the group
+  (`.ht-listbox__option--separated`). In 19.0, it was a row of its own.
+- A click on the select no longer selects the menu row around it, and opening the list no longer scrolls the window.
+- A hook added with `Handsontable.hooks.add()` no longer runs for the list, which is no Handsontable instance.
+- The conditions, their order, [`availableConditions`](@/api/options.md#filters), and the Filters API work as
+  before.
+
+:::
+
+### 18. The pagination and sheets bar buttons are shared buttons
+
+In 19.0, the four page buttons of the pagination bar (first, previous, next, last) and the four icon buttons of the
+sheets bar (add sheet, all sheets, scroll backward, scroll forward) were plain `<button>` elements with classes of their
+own. In 20.0, they are built as the borderless icon button the rest of the grid's UI uses. Their look and behavior
+don't change, but more of the grid's button rules now reach them:
+
+- Each button also carries `ht-button`, `ht-button--ghost`, and `ht-button--icon-only`. Its icon also carries
+  `ht-button__icon`.
+- The class names the buttons had in 19.0 stay: `ht-page-navigation-section__button` and `ht-page-first`,
+  `ht-page-prev`, `ht-page-next`, or `ht-page-last` on the page buttons; `ht-sheets-bar__button` and
+  `ht-sheets-bar__add`, `ht-sheets-bar__all`, `ht-sheets-bar__page-prev`, or `ht-sheets-bar__page-next` on the
+  sheets bar buttons.
+- The theme variables `--ht-pagination-button-*` still set their colors and borders. Their size, padding, corner
+  radius, and focus border don't change.
+- A rule your stylesheet sets on `.ht-button` (for example `.handsontable .ht-button`, which styled the dialog and
+  empty data state buttons in 19.0) now reaches these buttons too, for every property the bars do not set themselves.
+- A focus outline your stylesheet sets on buttons no longer shows on these buttons, even when it is marked
+  `!important`. The bars mark the focus with a border and take every outline off with `outline: none !important`, in
+  `.handsontable.ht-pagination .ht-page-navigation-section__button:focus` and
+  `.handsontable.ht-sheets-bar .ht-sheets-bar__button:focus-visible`. Both rules are more specific than a rule on the
+  element alone, such as `button:focus-visible`. To bring the outline back, set it on a more specific selector and
+  mark it `!important`, for example `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`.
+- A font, line height, `box-sizing`, or `transition` set on one 19.0 class name alone loses to the shared button's
+  rules. Give such a rule a selector more specific than `.handsontable .ht-button`.
+
+**Affects:** Stylesheets that style `.ht-button` for the whole grid; stylesheets that set a focus outline on buttons
+for the whole page; stylesheets that set the font or the transition of these buttons through one 19.0 class name;
+and code that queries `.ht-button` elements inside the grid's root and counts or changes them.
+
+**Do:** Scope a rule or query on `.ht-button` to the surface you mean, for example `.ht-dialog .ht-button`, or leave
+the bars out with `:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button)`. Restore a page-wide focus
+outline on these buttons with the selector above.
+
+Before:
+
+```css
+.handsontable .ht-button {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+}
+
+button:focus-visible {
+  outline: 2px solid #1a42e8 !important;
+}
+```
+
+After:
+
+```css
+.handsontable .ht-button:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button) {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+}
+
+button:focus-visible,
+.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible {
+  outline: 2px solid #1a42e8 !important;
+}
+```
 
 ## TypeScript-only changes
 

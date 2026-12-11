@@ -56,13 +56,21 @@ export interface ButtonOptions extends ControlOptions {
    */
   label: string;
   /**
-   * The visual weight. Any other value falls back to `secondary`.
+   * The visual weight. Any other value falls back to `secondary`. `ghost` draws no border and no
+   * fill and takes its colors from the icon button tokens (`--ht-icon-button-*`), for a borderless
+   * icon such as a close button. It belongs to the control only: it is not a `ButtonType`, so a
+   * settings value never resolves to it.
    */
-  variant?: ButtonType;
+  variant?: ButtonType | 'ghost';
   /**
    * An icon from the theme's icon set.
    */
   icon?: IconKey;
+  /**
+   * Extra class names for the icon, kept on an icon set later through `setIcon()`. For a surface
+   * that keeps the icon in step with the theme through `syncIcon()`, which finds it by one of them.
+   */
+  iconClassName?: string;
   /**
    * Where the icon sits next to the text, in logical terms. Defaults to `start`.
    */
@@ -204,6 +212,16 @@ export interface TextInputOptions extends TextareaOptions {
 export interface TextControlHandle<C extends HTMLInputElement | HTMLTextAreaElement>
   extends ControlHandle<HTMLDivElement, C> {
   /**
+   * The `label` element of the control. A surface that renames the control on every open (a hidden
+   * label that names the edited cell or header) rewrites its text.
+   */
+  label: HTMLLabelElement;
+  /**
+   * The element around the control (`ht-field__control`), where an icon drawn over the control
+   * sits.
+   */
+  controlBox: HTMLDivElement;
+  /**
    * Returns the current value.
    */
   getValue(): string;
@@ -250,6 +268,12 @@ export type CheckboxOptions = ControlOptions & CheckboxName & {
    * The initial state.
    */
   checked?: CheckedState;
+  /**
+   * Keep the checkbox in the Tab and arrow path while it is disabled. The native `disabled`
+   * attribute is not used then: the state is kept in `data-ht-disabled`, and `aria-disabled`
+   * mirrors it while `ariaTags` is on.
+   */
+  keepFocusable?: boolean;
 };
 
 /**

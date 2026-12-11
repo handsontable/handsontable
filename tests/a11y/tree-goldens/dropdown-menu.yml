@@ -41,8 +41,8 @@
   - menuitem "Alignment" [expanded=false]
   - separator
   - menuitem "Filter by condition:"
-    - listbox
-      - text: "None"
+    - LabelText
+    - combobox "Filter by condition" [expanded=false]: "None"
   - menuitem "Filter by value:"
     - group "Filter by value:"
       - search

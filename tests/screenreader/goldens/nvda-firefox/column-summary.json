@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-11T10:30:35.000Z"
+    "at": "2026-12-10T10:10:37.028Z"
   },
   "steps": {
     "arrow-down-data-row": "4 a row 5 a column 2",

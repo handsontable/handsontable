@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T11:17:27.826Z"
+    "at": "2026-12-10T10:49:39.097Z"
   },
   "steps": {
-    "arrow-right-read-only": "b read only b1",
+    "arrow-right-read-only": "",
     "enter-on-read-only": "b read only b2",
     "type-on-read-only": "",
     "delete-on-read-only": "",

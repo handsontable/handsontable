@@ -42,8 +42,8 @@ test.describe('filters: checkbox conditions', () => {
       'Begins with', 'Ends with', SEP,
       'Contains', 'Does not contain',
     ]);
-    await expect(grid.conditionsMenu.getByRole('menuitem', { name: 'Is checked', exact: true })).toBeVisible();
-    await expect(grid.conditionsMenu.getByRole('menuitem', { name: 'Is unchecked', exact: true })).toBeVisible();
+    await expect(grid.conditionsMenu.getByRole('option', { name: 'Is checked', exact: true })).toBeVisible();
+    await expect(grid.conditionsMenu.getByRole('option', { name: 'Is unchecked', exact: true })).toBeVisible();
     expect(grid.pageErrors).toEqual([]);
   });
 

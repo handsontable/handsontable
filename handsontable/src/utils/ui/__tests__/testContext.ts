@@ -30,7 +30,7 @@ export function countListeners(eventManager: EventManager, element: Element): nu
 }
 
 /**
- * An icon host whose theme manager records the icons it draws.
+ * An icon host whose theme manager records the icons it draws, at icons revision 1.
  *
  * @returns {object} The host and the mock of its `createIcon()`.
  */
@@ -45,6 +45,9 @@ export function createIconHostStub() {
 
   return {
     createIcon,
-    iconHost: { rootDocument: document, themeManager: { createIcon } } as unknown as UiContext['iconHost'],
+    iconHost: {
+      rootDocument: document,
+      themeManager: { createIcon, getIconsRevision: () => 1 },
+    } as unknown as UiContext['iconHost'],
   };
 }

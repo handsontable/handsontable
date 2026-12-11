@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the pagination and sheets bar icon buttons to the shared button control. They carry the ht-button classes, so the grid's ht-button rules reach them, and a page-wide button focus outline no longer shows on them.",
+  "type": "changed",
+  "issueOrPR": 14614,
+  "breaking": true,
+  "framework": "none"
+}

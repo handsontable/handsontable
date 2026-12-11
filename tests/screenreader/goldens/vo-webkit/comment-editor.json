@@ -3,19 +3,19 @@
   "scenario": "comment-editor",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T10:45:49.237Z"
+    "at": "2026-12-10T10:24:52.891Z"
   },
   "steps": {
-    "arrow-right-plain-cell": "b b1",
+    "arrow-right-plain-cell": "",
     "arrow-down-commented-cell": "b b2",
     "open-comment-editor": "comment for b row 2 text entry area check the totals before friday insertion on word check between characters and",
     "type-in-comment": "ana",
-    "save-with-control-enter": "b b2 table 7 columns 21 rows",
+    "save-with-control-enter": "b b2 table 7 columns",
     "reopen-saved-comment": "comment for b row 2 text entry area check the totals before friday call ana insertion on word check between characters and",
-    "close-with-escape": "b b2 table 7 columns 21 rows",
+    "close-with-escape": "b b2 table 7 columns",
     "arrow-down-after-close": "b b3",
     "arrow-down-again": "b b4",
     "arrow-left-second-comment": "a a4"

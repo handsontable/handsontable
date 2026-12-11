@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "scenario": "multiselect-editor-no-results",
+  "project": "vo-chromium",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-10T11:33:18.155Z"
+  },
+  "steps": {
+    "open-editor": "search options for a row 1 search search text field select options for a row 1 group",
+    "search-narrow": "1 choice available alto",
+    "search-no-match": "no results found",
+    "close-search": "a alpha column 2 row 1 alpha alpha"
+  }
+}

@@ -206,7 +206,7 @@ export class FiltersValueListPage {
     await this.menu.locator('.htFiltersMenuCondition .htUISelect').first().click();
 
     await expect(this.conditionsMenu).toBeVisible();
-    await this.conditionsMenu.locator('td')
+    await this.conditionsMenu.locator('li')
       .filter({ hasText: new RegExp(`^${escapeRegExp(conditionLabel)}$`) })
       .click();
     await expect(this.conditionsMenu).toBeHidden();

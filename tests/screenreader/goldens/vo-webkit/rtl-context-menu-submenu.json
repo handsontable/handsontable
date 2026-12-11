@@ -3,17 +3,17 @@
   "scenario": "rtl-context-menu-submenu",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T10:55:25.609Z"
+    "at": "2026-12-10T10:33:30.202Z"
   },
   "steps": {
-    "open-menu": "insert row above menu item group 1 of 4 menu context menu 4 items",
-    "end-to-alignment": "alignment collapsed menu item group 4 of 4",
+    "open-menu": "",
+    "end-to-alignment": "alignment collapsed menu item group 4 of 4 menu context menu 4 items",
     "open-submenu": "alignment expanded menu item group 4 of 4",
     "down-to-center": "center menu item group 2 of 7",
     "close-submenu": "alignment collapsed menu item group 4 of 4",
-    "close-menu": "name alice table 4 columns 5 rows"
+    "close-menu": "name alice table 4 columns"
   }
 }

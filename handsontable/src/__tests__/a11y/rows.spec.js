@@ -46,8 +46,8 @@ describe('Row-related a11y config', () => {
         ).length;
       };
 
-      // A grid row is a `row` in one table only: the one that draws the columns between the frozen ones.
-      // The other tables' cells of the row (row headers, frozen columns) are joined to it (`aria-owns`).
+      // A grid row is a `row` in one table only: the one that draws the columns between the frozen ones. The
+      // other tables' cells of the row (its row header, the frozen columns) are joined to it (`aria-owns`).
       // The rows between the frozen top and bottom rows.
       expect(countElementsWithAriaRow(getMaster())).toEqual(46);
 
@@ -92,7 +92,7 @@ describe('Row-related a11y config', () => {
       const withoutIndex = length => Array.from({ length }, () => null);
 
       // The row index is carried by the table row that stands for the grid row (see the test above): the
-      // rows of the inline-start clone and of its corners carry none.
+      // rows of the row header clone and its corners carry none.
       gatherIndexes(getMaster().get(0), indexes);
 
       // Its head row and its copies of the frozen top and bottom rows belong to the top and bottom clones.

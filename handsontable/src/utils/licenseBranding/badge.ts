@@ -1,4 +1,8 @@
 import { buildTemplate } from '../../helpers/dom/template';
+import EventManager from '../../eventManager';
+import { BUTTON_ICON_CLASS, createButton } from '../ui/controls/button';
+import { syncIcon } from '../../themes/engine/icons';
+import { createUiContext } from '../ui/context';
 import { CLONE_TOP_INLINE_START_CORNER } from '../../3rdparty/walkontable/src/overlay/constants';
 import { POPOVER_CONTENT } from './content';
 import type { HotInstance } from '../../core/types';
@@ -14,6 +18,7 @@ const POPOVER_DISMISSED_CLASS = 'is-dismissed';
 const CORNER_HOVER_CLASS = 'is-corner-hover';
 const CORNERLESS_CLASS = 'is-cornerless';
 const CORNER_MARKER_CLASS = 'ht-license-badge-corner';
+const CLOSE_ICON_SLOT_CLASS = `${POPOVER_CLASS}__close-icon`;
 
 /**
  * The corner-header clone's table and its header section, read through the TableView's public overlay
@@ -162,12 +167,6 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
                 attrs: { target: '_blank', rel: 'noopener noreferrer' },
               },
             ],
-          },
-          content.dismissible && {
-            tag: 'button',
-            ref: 'closeButton',
-            className: `${POPOVER_CLASS}__close`,
-            attrs: { type: 'button', 'aria-label': 'Close' },
           },
         ],
       },
@@ -320,11 +319,34 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
     // re-arms once the pointer leaves the popover and the corner, so a later corner hover reopens it
     // as a plain tooltip.
     popover.classList.add(POPOVER_OPEN_CLASS);
-    refs.closeButton.tabIndex = -1;
-    refs.closeButton.addEventListener('click', () => {
+
+    // A ghost icon-only button of the shared UI layer. The theme draws its glyph, and
+    // `_license-branding.scss` keeps a glyph of its own for a bundle that ships no icons.
+    const eventManager = new EventManager();
+    const closeButton = createButton({
+      ...createUiContext(hotInstance, eventManager),
+      label: 'Close',
+      variant: 'ghost',
+      icon: 'chipClose',
+      iconOnly: true,
+      className: `${POPOVER_CLASS}__close`,
+      iconClassName: CLOSE_ICON_SLOT_CLASS,
+    });
+
+    closeButton.element.tabIndex = -1;
+    closeButton.onActivate(() => {
       popover.classList.remove(POPOVER_OPEN_CLASS);
       wrapper.classList.add(POPOVER_DISMISSED_CLASS);
     });
+    popover.appendChild(closeButton.element);
+    // An icon built from a theme's icon mapping (a class list or a renderer, `ht-icon--external`) turns the
+    // mask off, so after a switch to another theme it would draw nothing, the fallback glyph included. The
+    // icon follows the theme the way the toasts' close icons do; a rebuilt icon carries only the classes
+    // passed here, so the button's own icon class goes too.
+    hotInstance.addHook('afterSetTheme', () => {
+      syncIcon(hotInstance, closeButton.element, CLOSE_ICON_SLOT_CLASS, 'chipClose', { className: BUTTON_ICON_CLASS });
+    });
+    hotInstance.addHook('afterDestroy', () => eventManager.destroy());
   }
 
   host.appendChild(wrapper);

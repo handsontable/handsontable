@@ -109,6 +109,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'Und',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Oder',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Zweite Bedingung',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Alles auswählen',
   [C.FILTERS_BUTTONS_CLEAR]: 'Auswahl aufheben',
@@ -261,8 +262,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] Optionen verfügbar. Erste: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Ungültiger Wert. Korrigieren Sie ihn, oder brechen Sie mit Escape ab.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Unvollständiges Datum verworfen. Es wurde nichts geändert.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Optionen auswählen',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Optionen suchen',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Optionen für [column], Zeile [row] auswählen',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Optionen für [column], [row] auswählen',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Optionen für [column], Zeile [row] suchen',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Optionen für [column], [row] suchen',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Suchen...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Keine Ergebnisse gefunden',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]:

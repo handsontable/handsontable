@@ -3,13 +3,13 @@
   "scenario": "date-editor",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T10:47:46.160Z"
+    "at": "2026-12-10T10:26:23.797Z"
   },
   "steps": {
-    "open-editor": "6 month stepper",
+    "open-editor": "",
     "type-date": "20",
     "commit-date": "start 1 5 24",
     "back-to-committed": "start 12 10 24",

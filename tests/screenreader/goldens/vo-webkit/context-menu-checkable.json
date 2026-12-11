@@ -3,16 +3,16 @@
   "scenario": "context-menu-checkable",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T10:47:21.445Z"
+    "at": "2026-12-10T10:26:08.249Z"
   },
   "steps": {
-    "open-menu": "insert row above menu item group 1 of 17 menu context menu 17 items",
-    "read-next-item": "insert row below menu item group 2 of 17",
-    "read-next-separator": "insert column left menu item group 3 of 17",
-    "end-to-borders": "borders collapsed menu item group 17 of 17",
+    "open-menu": "insert row above menu item group 1 of 17",
+    "read-next-item": "b b b1 column 3 of 6",
+    "read-next-separator": "c c c1 column 4 of 6",
+    "end-to-borders": "borders collapsed menu item group 17 of 17 menu context menu 17 items",
     "up-to-cut": "cut menu item group 15 of 17",
     "up-to-copy": "copy menu item group 14 of 17",
     "up-to-read-only-comment": "read only comment checked menu item 13 of 17"

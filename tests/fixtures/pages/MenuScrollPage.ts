@@ -29,7 +29,7 @@ export class MenuScrollPage {
     // The standalone menu opened by the "filter by condition" select. The component
     // builds one (closed, empty) container per condition select — `[role="menu"]`
     // narrows the match to the opened one.
-    this.conditionMenu = page.locator('.htFiltersConditionsMenu[role="menu"]');
+    this.conditionMenu = page.locator('.htFiltersConditionsMenu:visible');
   }
 
   /**

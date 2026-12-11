@@ -107,6 +107,7 @@ export const FILTERS_DIVS_FILTER_BY_VALUE = `${FILTERS_NAMESPACE}labels.filterBy
 
 export const FILTERS_LABELS_CONJUNCTION = `${FILTERS_NAMESPACE}labels.conjunction`;
 export const FILTERS_LABELS_DISJUNCTION = `${FILTERS_NAMESPACE}labels.disjunction`;
+export const FILTERS_LABELS_SECOND_CONDITION = `${FILTERS_NAMESPACE}labels.secondCondition`;
 
 export const FILTERS_VALUES_BLANK_CELLS = `${FILTERS_NAMESPACE}values.blankCells`;
 
@@ -289,7 +290,9 @@ export const EDITOR_CHOICES_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choices
 export const EDITOR_VALUE_REJECTED = `${EDITOR_NAMESPACE}announcement.valueRejected`;
 export const EDITOR_INCOMPLETE_DATE_DISCARDED = `${EDITOR_NAMESPACE}announcement.incompleteDateDiscarded`;
 export const EDITOR_MULTISELECT_LIST_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectList`;
+export const EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER = `${EDITOR_NAMESPACE}labels.multiSelectListWithRowHeader`;
 export const EDITOR_MULTISELECT_SEARCH_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectSearch`;
+export const EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER = `${EDITOR_NAMESPACE}labels.multiSelectSearchWithRowHeader`;
 export const EDITOR_MULTISELECT_SEARCH_PLACEHOLDER = `${EDITOR_NAMESPACE}placeholders.multiSelectSearch`;
 export const EDITOR_MULTISELECT_NO_RESULTS = `${EDITOR_NAMESPACE}labels.multiSelectNoResults`;
 export const EDITOR_MULTISELECT_LIMIT_REACHED = `${EDITOR_NAMESPACE}announcement.multiSelectLimitReached`;

@@ -3,13 +3,13 @@
   "scenario": "virtualization",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T10:39:12.624Z"
+    "at": "2026-12-10T10:18:13.507Z"
   },
   "steps": {
-    "page-down": "alpha a4",
+    "page-down": "",
     "page-down-again": "alpha a7",
     "to-last-row": "alpha a200",
     "arrow-up": "alpha a199",

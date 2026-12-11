@@ -66,6 +66,10 @@ function registryName(key) {
  * file sets a name or a `this` member from: the NodePaths of the initializer and of every assignment in any scope
  * (a write of `null`, `undefined`, or `void 0` is no value), and whether some write is one the file does not show (a compound assignment, a destructuring target, a `for`
  * head, an update). `null` for a global. A parameter, an import, a function, and a class are not `variable`.
+ * @property {(classNode: object, key: string) => ({values: object[], own: object[], opaque: boolean,
+ * variable: boolean}|null)} memberValues The history of a class member by its class and key, as `valuesOf()` gives it
+ * for a `this.<key>` expression of the class, plus `own`, the values written in the class itself. `null` when the file
+ * never sets the member.
  * @property {(path: object) => string|null} resolveNamespaceMember For a `MemberExpression`,
  * `OptionalMemberExpression`, or `TSQualifiedName` chain rooted at a namespace binding, the dotted path after
  * the root (`helper.sanitize`, `plugins.ColumnSorting.Settings`). `null` for any other expression, for a
@@ -1637,6 +1641,33 @@ export function collectHotBindings(j, root) {
   };
 
   /**
+   * Everything the file sets a member of a class from: its initializer, the writes through `this` in the class, and
+   * every write of a member of that name elsewhere (`wrapper.hot = mock` is a value of `this.hot` too).
+   *
+   * @param {object} classNode The class node.
+   * @param {string} key The member key (`static ` prefix for a static one).
+   * @returns {{values: object[], own: object[], opaque: boolean, variable: boolean}|null} The history (`own` holds
+   * the values written in the class itself), or `null` when the file never sets the member.
+   */
+  const memberValues = (classNode, key) => {
+    const history = memberHistories.get(classNode)?.get(key);
+
+    if (!history) {
+      return null;
+    }
+
+    const entry = history.member ? nameWrites.get(history.member) : null;
+    const outside = entry ? entry.values.filter(value => !history.values.some(own => own.node === value.node)) : [];
+
+    return {
+      values: outside.length > 0 ? [...history.values, ...outside] : history.values,
+      own: history.values,
+      opaque: history.opaque || unreadableClasses.has(classNode) || Boolean(entry?.opaque),
+      variable: true,
+    };
+  };
+
+  /**
    * Everything the file sets a name or a `this` member from.
    *
    * @param {object} path NodePath of an `Identifier`, or of a member expression on `this`.
@@ -1660,21 +1691,8 @@ export function collectHotBindings(j, root) {
     }
 
     const member = memberOf(target);
-    const history = member ? memberHistories.get(member.classNode)?.get(member.key) : null;
 
-    if (!history) {
-      return null;
-    }
-
-    // Every write of the name counts, wherever it is: `wrapper.hot = mock` is a value of `this.hot` too.
-    const entry = history.member ? nameWrites.get(history.member) : null;
-    const outside = entry ? entry.values.filter(value => !history.values.some(own => own.node === value.node)) : [];
-
-    return {
-      values: outside.length > 0 ? [...history.values, ...outside] : history.values,
-      opaque: history.opaque || unreadableClasses.has(member.classNode) || Boolean(entry?.opaque),
-      variable: true,
-    };
+    return member ? memberValues(member.classNode, member.key) : null;
   };
 
   /**
@@ -1815,6 +1833,7 @@ export function collectHotBindings(j, root) {
     isPartlyPlugin,
     pluginCallOf,
     valuesOf,
+    memberValues,
     resolveNamespaceMember,
     isNamespaceIdentifier,
     getComponent,

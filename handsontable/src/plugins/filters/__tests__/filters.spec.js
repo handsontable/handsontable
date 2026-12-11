@@ -429,7 +429,7 @@ describe('Filters', () => {
         await render();
         await dropdownMenu(2);
 
-        expect($(conditionSelectRootElements().first).find('.htUISelectCaption').text()).toBe('Is not empty');
+        expect($(conditionSelectRootElements().first).find('.ht-select__value').text()).toBe('Is not empty');
       });
 
       it('should display value box with proper items when column order was changed', async() => {

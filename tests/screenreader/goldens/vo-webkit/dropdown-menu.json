@@ -3,18 +3,18 @@
   "scenario": "dropdown-menu",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T10:50:56.452Z"
+    "at": "2026-12-10T10:29:09.997Z"
   },
   "steps": {
-    "open-menu": "insert column left menu item group 1 of 9 menu column menu 9 items",
-    "arrow-down-insert-right": "insert column right menu item group 2 of 9",
+    "open-menu": "",
+    "arrow-down-insert-right": "insert column right menu item group 2 of 9 menu column menu 9 items",
     "arrow-down-remove": "remove column menu item group 3 of 9",
     "arrow-down-clear": "clear column menu item group 4 of 9",
     "arrow-down-read-only": "read only menu item 5 of 9",
-    "close-menu": "color red table 3 columns 6 rows",
+    "close-menu": "color red table 3 columns",
     "arrow-down-in-grid": "color green"
   }
 }

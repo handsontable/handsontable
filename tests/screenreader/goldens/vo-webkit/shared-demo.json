@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T11:18:44.586Z"
+    "at": "2026-12-10T10:50:44.502Z"
   },
   "steps": {
-    "arrow-right-past-hidden": "sell date 1 1 20",
+    "arrow-right-past-hidden": "",
     "up-to-header": "sell date menu pop up",
     "sort-ascending": "sorted by sell date ascending",
     "right-to-in-stock": "in stock menu pop up",

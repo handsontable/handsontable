@@ -6,18 +6,18 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T10:53:11.647Z"
+    "at": "2026-12-10T10:55:51.723Z"
   },
   "steps": {
-    "tab-address-box": "c1 insertion on word c1 between characters and cell address edit text",
+    "tab-address-box": "",
     "tab-formula-input": "a1 b1 formula editor list box pop up collapsed combo box",
-    "tab-into-grid": "c 3 formula a1 b1 table 4 columns 6 rows",
+    "tab-into-grid": "c 3 formula a1 b1 table 4 columns",
     "open-editor": "a1 b1 formula editor list box pop up collapsed combo box",
     "select-formula-text": "",
-    "type-function-prefix": "su",
+    "type-function-prefix": "",
     "type-named-prefix": "m summ",
     "erase-to-function": "m",
-    "open-function-help": "sum collapsed sum",
+    "open-function-help": "collapsed sum",
     "close-function-help": "",
     "cancel-edit": "c 3 formula a1 b1",
     "move-down": "c 5 formula a2 b1",

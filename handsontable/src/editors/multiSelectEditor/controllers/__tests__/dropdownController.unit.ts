@@ -14,7 +14,8 @@ function createController(): { controller: DropdownController; container: HTMLDi
   const controller = new DropdownController(container, 'ht_test', {
     rootDocument: document,
     themeManager: undefined,
-  });
+    getSettings: () => ({ ariaTags: true }),
+  } as unknown as ConstructorParameters<typeof DropdownController>[2]);
 
   return { controller, container };
 }
@@ -71,6 +72,39 @@ describe('DropdownController item texts', () => {
 
     expect(previousTexts).toEqual(['Alpha', 'Alfa', 'Changed by the caller']);
     expect(controller.getItemTexts()).toEqual(['Alto']);
+  });
+});
+
+describe('DropdownController search field texts', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('names the search field through its label, and leaves an unchanged name alone', () => {
+    const { controller, container } = createController();
+    const input = container.querySelector<HTMLInputElement>('input.ht-multi-select-editor-search-input')!;
+    const label = input.labels![0];
+
+    controller.setSearchInputTexts({ label: 'Search options for A, row 1', placeholder: 'Search...' });
+
+    expect(label.textContent).toBe('Search options for A, row 1');
+    expect(input.placeholder).toBe('Search...');
+
+    // VoiceOver reads a focused field again on any write to its name, even of the same text.
+    const observer = new MutationObserver(() => {});
+
+    observer.observe(label, { childList: true, characterData: true, subtree: true });
+
+    controller.setSearchInputTexts({ label: 'Search options for A, row 1', placeholder: 'Search...' });
+
+    expect(observer.takeRecords().length).toBe(0);
+
+    controller.setSearchInputTexts({ label: 'Search options for A, row 2', placeholder: 'Search...' });
+
+    expect(observer.takeRecords().length).toBeGreaterThan(0);
+    expect(label.textContent).toBe('Search options for A, row 2');
+
+    observer.disconnect();
   });
 });
 

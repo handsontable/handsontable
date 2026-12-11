@@ -381,6 +381,8 @@ function wantsMarker(entry, owner) {
  * @param {import('./types.mjs').AncestorManifest[]} args.ancestors The `package.json` files above this one.
  * @param {Array<{file: string, text?: string, skipped?: string}>|null} args.browserslistrc The Browserslist files that apply to a `package.json`, or `null`.
  * @param {string} args.fileSource The text of the whole file, which a part of a Vue file shares with its other blocks.
+ * @param {import('./types.mjs').ComponentTemplate[]} [args.componentTemplates] For a `js` part, the templates of
+ * the same file (`ctx.componentTemplates`).
  * @param {boolean|null} args.projectUsesHandsontable Whether the `package.json` files above an HTML page declare
  * Handsontable, or `null` when that is not known.
  * @returns {{ctx: import('./types.mjs').Ctx, marks: Mark[]}} The context, and the markers its `manual` entries ask
@@ -388,7 +390,7 @@ function wantsMarker(entry, owner) {
  */
 function createContext({
   filePath, part, plan, entries, facts, options, catalog, ancestors, browserslistrc, projectUsesHandsontable,
-  fileSource,
+  fileSource, componentTemplates = [],
 }) {
   const merged = new Map();
   const marks = [];
@@ -468,6 +470,12 @@ function createContext({
       ...(entry.scope === 'run' ? { scope: 'run' } : {}),
       ...(Array.isArray(entry.quoted) ? { quoted: entry.quoted } : {}),
       ...(Array.isArray(entry.lines) ? { lines: entry.lines.map(line => line + part.lineOffset) } : {}),
+      ...(Array.isArray(entry.suggestions) && entry.suggestions.length > 0 ? {
+        suggestions: entry.suggestions.map(item => ({
+          line: Number.isInteger(item.line) ? item.line + part.lineOffset : null,
+          code: item.code,
+        })),
+      } : {}),
     };
 
     if (typeof key === 'string' && merged.has(key)) {
@@ -593,7 +601,7 @@ function createContext({
 
   const comment = (target, ruleId, text) => commentInto(target, ruleId, text, null);
 
-  const todo = (target, ruleId, text, shortText) => {
+  const todo = (target, ruleId, text, shortText, extra = {}) => {
     const owner = plan.rulesById.get(ruleId);
     const twinKey = twinKeyOf(owner, lineOf(target) ?? undefined, { claim: false });
 
@@ -608,8 +616,14 @@ function createContext({
 
     const sink = [];
     const inserted = commentInto(target, ruleId, shortText ?? text, sink);
-    const stored = store({ ruleId, severity: 'manual', line: lineOf(target) ?? undefined, message: text },
-      { mark: false });
+    const stored = store({
+      ruleId,
+      severity: 'manual',
+      line: lineOf(target) ?? undefined,
+      message: text,
+      // A suggestion is for the spot of the entry.
+      ...(extra.suggestions ? { suggestions: extra.suggestions.map(item => ({ ...item, line: lineOf(target) })) } : {}),
+    }, { mark: false });
 
     if (sink.length > 0) {
       written.set(stored, { ruleId, guideUrl: owner?.guide ? owner.guideUrl : null, comments: sink });
@@ -658,6 +672,7 @@ function createContext({
     browserslistrc,
     projectUsesHandsontable,
     fileSource,
+    componentTemplates: part.fileKind === 'js' ? componentTemplates : [],
     markChanged,
   };
 
@@ -858,6 +873,13 @@ export async function transformFile({
 
   const fullOptions = { aggressive: false, dryRun: false, todo: true, ...options };
 
+  // The template of a Vue file, and each inline template of an Angular component, binds names of the script.
+  // An Angular template whose decorator decorates no class (`owner: null`) has no members to bind; a Vue template has
+  // no `owner` at all.
+  const scriptSetup = handle.parts.some(part => part.setup === true);
+  const componentTemplates = handle.parts.filter(part => part.fileKind === 'template' && part.owner !== null)
+    .map(part => ({ source: part.source, owner: part.owner ?? null, scriptSetup }));
+
   try {
     for (const part of handle.parts) {
       const { ctx, marks } = createContext({
@@ -872,6 +894,7 @@ export async function transformFile({
         browserslistrc,
         projectUsesHandsontable,
         fileSource: source,
+        componentTemplates,
       });
 
       for (const step of steps) {

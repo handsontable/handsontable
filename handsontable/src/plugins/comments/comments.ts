@@ -45,7 +45,8 @@ import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import { returnFocusToGrid } from '../../utils/menu/menu/utils';
 import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/coords';
 import { LICENSE } from './feature.generated';
-import { COMMENT_EDITOR_PHRASES, setCellInputName } from '../../utils/cellInputName';
+import { COMMENT_EDITOR_PHRASES, getCellInputName } from '../../utils/cellInputName';
+import { createControlId } from '../../utils/ui/controls/ids';
 
 export const PLUGIN_KEY = 'comments';
 export const PLUGIN_PRIORITY = 60;
@@ -392,7 +393,10 @@ export class Comments extends BasePlugin {
     }
 
     if (!this.#editor) {
-      this.#editor = new CommentEditor(this.hot.rootDocument, this.hot.isRtl(), this.hot.rootPortalElement);
+      this.#editor = new CommentEditor(this.hot.rootDocument, this.hot.isRtl(), this.hot.rootPortalElement, {
+        id: createControlId(this.hot, 'comment'),
+        ariaTags: Boolean(this.hot.getSettings().ariaTags),
+      });
       this.#editor?.addLocalHook('resize',
         (width: number, height: number) => this.#onEditorResize(width, height));
       this.#resize = new CommentResize(this.hot, this.#editor);
@@ -851,11 +855,8 @@ export class Comments extends BasePlugin {
 
     this.#editor?.setValue((commentMeta ? commentMeta[META_COMMENT_VALUE] : null) ?? '');
 
-    const input = this.#editor?.getInputElement();
-
-    if (input) {
-      setCellInputName(this.hot, input, COMMENT_EDITOR_PHRASES, row, col);
-    }
+    // Through the hidden label, so the name holds with `ariaTags` off too.
+    this.#editor?.setName(getCellInputName(this.hot, COMMENT_EDITOR_PHRASES, row, col));
 
     this.#editor?.show();
 
@@ -1448,7 +1449,7 @@ export class Comments extends BasePlugin {
    * around the grid), it switches the context to `grid` at once, and the arrow keys move the selection.
    *
    * A disabled grid scope (`navigableHeaders` with no row or column headers) is left alone: the `focusin`
-   * would deactivate it at once and unlisten the grid, and the editor would lose its keys.
+   * would deactivate it at once. The scope manager keeps the grid listening for a field in that scope's area.
    */
   #giveKeyboardToGridScope(): void {
     if (!isRootInstance(this.hot) || !isFocusScopeEnabled(this.hot, GRID_SCOPE)) {

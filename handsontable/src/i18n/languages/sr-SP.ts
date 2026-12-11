@@ -114,6 +114,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'I',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Ili',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Drugi uslov',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Selektuj sve',
   [C.FILTERS_BUTTONS_CLEAR]: 'Poništi izbor',
@@ -263,8 +264,10 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Broj dostupnih izbora: [count]. Prvi: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Nevažeća vrednost. Ispravite je ili pritisnite Escape da otkažete.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepotpun datum je odbačen. Ništa nije promenjeno.',
-  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Izaberi opcije',
-  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraga opcija',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Izaberi opcije za [column], red [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Izaberi opcije za [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraga opcija za [column], red [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Pretraga opcija za [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Pretraga...',
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nema pronađenih rezultata',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]:

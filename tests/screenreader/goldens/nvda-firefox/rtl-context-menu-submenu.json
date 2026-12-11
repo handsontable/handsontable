@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-11T10:33:42.326Z"
+    "at": "2026-12-10T10:14:16.408Z"
   },
   "steps": {
     "open-menu": "insert row above 1 of 4 context menu menu",

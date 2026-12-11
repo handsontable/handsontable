@@ -7,7 +7,13 @@ import type { ButtonHandle, ButtonOptions } from './types';
 const [LABEL] = A11Y_LABEL('');
 
 const BLOCK = 'ht-button';
-const ICON_CLASS = `${BLOCK}__icon`;
+const GHOST_VARIANT = 'ghost';
+
+/**
+ * The class of a button's icon. A surface that rebuilds the icon through `syncIcon()` passes it
+ * back, because the rebuilt element carries only the classes it is given.
+ */
+export const BUTTON_ICON_CLASS = `${BLOCK}__icon`;
 const LABEL_CLASS = `${BLOCK}__label`;
 
 /**
@@ -22,10 +28,11 @@ const LABEL_CLASS = `${BLOCK}__label`;
  */
 export function createButton(options: ButtonOptions): ButtonHandle {
   const {
-    rootDocument, eventManager, ariaTags, variant, className, icon,
+    rootDocument, eventManager, ariaTags, variant, className, icon, iconClassName,
     iconPosition = 'start', iconOnly = false, flipInRtl = false, disabled = false, keepFocusable = false,
   } = options;
   const showsIconOnly = iconOnly && icon !== undefined;
+  const resolvedVariant = variant === GHOST_VARIANT ? GHOST_VARIANT : resolveButtonType(variant);
   const button = rootDocument.createElement('button');
   const disabledModel = { ariaTags, keepFocusable };
   const removeListeners: (() => void)[] = [];
@@ -34,7 +41,7 @@ export function createButton(options: ButtonOptions): ButtonHandle {
 
   button.type = 'button';
   button.className = joinClassNames(
-    `${BLOCK} ${BLOCK}--${resolveButtonType(variant)}${showsIconOnly ? ` ${BLOCK}--icon-only` : ''}`, className
+    `${BLOCK} ${BLOCK}--${resolvedVariant}${showsIconOnly ? ` ${BLOCK}--icon-only` : ''}`, className
   );
 
   const createLabel = (text: string) => {
@@ -52,7 +59,10 @@ export function createButton(options: ButtonOptions): ButtonHandle {
       return;
     }
 
-    iconElement = createControlIcon(options, name, { flipInRtl, className: ICON_CLASS });
+    iconElement = createControlIcon(options, name, {
+      flipInRtl,
+      className: joinClassNames(BUTTON_ICON_CLASS, iconClassName),
+    });
 
     if (iconPosition === 'end' && labelElement) {
       button.appendChild(iconElement);

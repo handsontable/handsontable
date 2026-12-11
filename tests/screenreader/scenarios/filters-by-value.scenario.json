@@ -19,7 +19,8 @@
       "id": "tab-to-condition",
       "action": {"press": "Tab"},
       "expect": [["none"]],
-      "note": "The first Tab leaves the menu's own highlight for the first component, the Filter by condition select: a listbox that shows its current option, `None`. The tree golden gives that listbox no name of its own (the `Filter by condition:` label is the menu item's), so only the option is required. Finding: the condition select is read as `list` (NVDA, both browsers) or `list box` (VoiceOver with Chromium), with neither its name nor its current option; only VoiceOver with WebKit reads the option."
+      "severity": {"none": "moderate"},
+      "note": "The first Tab leaves the menu's own highlight for the first component, the Filter by condition select: a listbox that shows its current option, `None`. The tree golden gives that listbox no name of its own (the `Filter by condition:` label is the menu item's), so only the option is required. Finding: the condition select is read as `list` (NVDA, both browsers) or `list box` (VoiceOver with Chromium), with neither its name nor its current option; only VoiceOver with WebKit reads the option. VoiceOver with WebKit reads the select's value cut to its first letter and says nothing when the list opens (a button with the combobox role); the group is moderate until that gap of the list select is fixed."
     },
     {
       "id": "tab-to-search",

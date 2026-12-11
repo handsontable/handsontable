@@ -71,15 +71,18 @@
         color: var(--ht-checkbox-icon-color);
       }
 
+      // The disabled states come after the focus states of the same weight, so a disabled
+      // checkbox that keeps its focus (`keepFocusable`) still looks disabled.
       &:checked {
         @include state(checked);
 
-        &:disabled {
-          @include state(checked-disabled);
-        }
-
         &:focus {
           @include state(checked-focus);
+        }
+
+        &:disabled,
+        &[data-ht-disabled] {
+          @include state(checked-disabled);
         }
       }
 
@@ -98,15 +101,25 @@
         pointer-events: none;
       }
 
+      // A checkbox disabled with `keepFocusable` stays in the Tab and arrow path, so it has no
+      // `:disabled`: the state is in `data-ht-disabled`. It looks disabled, and the checkbox factory
+      // cancels a press on it.
+      &[data-ht-disabled] {
+        @include state(disabled);
+
+        cursor: initial;
+      }
+
       &:indeterminate {
         @include state(indeterminate);
 
-        &:disabled {
-          @include state(indeterminate-disabled);
-        }
-
         &:focus {
           @include state(indeterminate-focus);
+        }
+
+        &:disabled,
+        &[data-ht-disabled] {
+          @include state(indeterminate-disabled);
         }
       }
     }
@@ -114,7 +127,8 @@
     // Forced colors paint the mark of a disabled checkbox like an enabled one's (`core/_icon.scss`
     // asks for `CanvasText`), so the disabled state would show in the box alone, or not at all.
     @media (forced-colors: active) {
-      .ht-checkbox__input:disabled + .ht-icon:not(.ht-icon--external) {
+      .ht-checkbox__input:disabled + .ht-icon:not(.ht-icon--external),
+      .ht-checkbox__input[data-ht-disabled] + .ht-icon:not(.ht-icon--external) {
         color: GrayText !important;
       }
     }

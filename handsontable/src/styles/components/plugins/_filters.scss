@@ -5,9 +5,41 @@
 
 @mixin output {
   .handsontable {
-    &.htFiltersConditionsMenu {
-      &:not(.htGhostTable) {
-        z-index: 1070;
+    // The list of a condition select (`plugins/filters/ui/select.ts`): the popup of a list select of
+    // the shared UI layer, with the box of the menu it was until 20.0. `htFiltersConditionsMenu`
+    // is the class that menu had.
+    &.ht-popup.htFiltersConditionsMenu {
+      @include mixins.menu-box-shadow;
+
+      // Above the column menu the select sits in.
+      z-index: 1070;
+      // As wide as its content, as the menu was: near the viewport's edge an absolutely positioned
+      // box would otherwise shrink to the room that is left.
+      inline-size: max-content;
+      border: var(--ht-menu-border-width, 1px) solid var(--ht-menu-border-color, #e5e5e9);
+      border-radius: var(--ht-menu-border-radius);
+      overflow: hidden;
+      padding: var(--ht-menu-vertical-padding, 8px) var(--ht-menu-horizontal-padding, 0);
+      background-color: var(--ht-background-color, #ffffff);
+
+      // A column, so a popup capped to the viewport (an inline `max-height`) shrinks its list, and
+      // the list scrolls.
+      &[data-ht-open] {
+        display: flex;
+        flex-direction: column;
+      }
+
+      // As wide as a menu is at least (`MIN_WIDTH` in `utils/menu/menu/menu.ts`).
+      .ht-listbox {
+        min-inline-size: 215px;
+        min-block-size: 0;
+      }
+
+      // An option has the metrics of a menu item: its padding, and the inset of the item's text.
+      .ht-listbox__option {
+        min-block-size: calc(var(--ht-line-height) + 2 * var(--ht-menu-item-vertical-padding, 4px) + 1px);
+        padding-block: var(--ht-menu-item-vertical-padding, 4px);
+        padding-inline: calc(var(--ht-menu-item-horizontal-padding, 8px) + 2 * var(--ht-gap-size, 4px));
       }
     }
 

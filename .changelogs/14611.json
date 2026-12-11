@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "public",
+  "title": "Fixed the page freezing on iPadOS when a web font starts loading after the grid renders.",
+  "type": "fixed",
+  "issueOrPR": 14611,
+  "breaking": false,
+  "framework": "none"
+}

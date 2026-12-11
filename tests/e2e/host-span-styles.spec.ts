@@ -284,6 +284,38 @@ test.describe('host-page span and input boxes do not resize grid UI', { tag: THE
     expectSameMetrics(clean, hostile);
   });
 
+  test('the multi-select editor search field and options keep their boxes', async({ page, theme, bundle }) => {
+    const { clean, hostile } = await renderCleanAndHostile(page, theme, bundle, {}, async(fixture) => {
+      await fixture.openMultiSelectEditor();
+
+      return fixture.boxMetrics({
+        editor: fixture.multiSelectEditor,
+        searchInput: fixture.multiSelectSearchInput,
+        searchIcon: fixture.multiSelectSearchIcon,
+        optionLabel: fixture.multiSelectOptionLabel,
+        optionInput: fixture.multiSelectOptionInput,
+        optionMark: fixture.multiSelectOptionMark,
+        optionText: fixture.multiSelectOptionText,
+      });
+    });
+
+    expectCleanBoxDiffersFromHost(clean.searchInput, 'input');
+    expectCleanBoxDiffersFromHost(clean.optionInput, 'input');
+    expectCleanBoxDiffersFromHost(clean.optionText, 'span');
+    expectSameMetrics(clean, hostile);
+  });
+
+  test('the editable header input keeps its box', async({ page, theme, bundle }) => {
+    const { clean, hostile } = await renderCleanAndHostile(page, theme, bundle, { editableHeaders: true }, async(fixture) => {
+      await fixture.openHeaderEditor();
+
+      return fixture.boxMetrics({ headerNameInput: fixture.headerNameInput });
+    });
+
+    expectCleanBoxDiffersFromHost(clean.headerNameInput, 'input');
+    expectSameMetrics(clean, hostile);
+  });
+
   test('the pagination bar and its labels keep their size', async({ page, theme, bundle }) => {
     const { clean, hostile } = await renderCleanAndHostile(page, theme, bundle, {}, readAll(fixture => ({
       paginationBar: fixture.paginationBar,

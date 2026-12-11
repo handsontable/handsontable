@@ -1,4 +1,4 @@
-import { createTestContext } from '../../__tests__/testContext';
+import { countListeners, createTestContext } from '../../__tests__/testContext';
 import { createCheckbox } from '../checkbox';
 import { createRadioGroup } from '../radioGroup';
 
@@ -75,6 +75,62 @@ describe('createCheckbox', () => {
     expect(document.activeElement).toBe(checkbox.control);
 
     checkbox.element.remove();
+  });
+
+  it('keeps a disabled checkbox focusable with keepFocusable, and mirrors the state in aria-disabled', async() => {
+    const checkbox = createCheckbox({ ...createTestContext(), label: 'A', disabled: true, keepFocusable: true });
+
+    expect(checkbox.control.disabled).toBe(false);
+    expect(checkbox.control.hasAttribute('data-ht-disabled')).toBe(true);
+    expect(checkbox.control.getAttribute('aria-disabled')).toBe('true');
+
+    checkbox.setDisabled(false);
+
+    expect(checkbox.control.hasAttribute('data-ht-disabled')).toBe(false);
+    expect(checkbox.control.hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('keeps the keepFocusable state in data-ht-disabled only, with ariaTags off', async() => {
+    const checkbox = createCheckbox({
+      ...createTestContext({ ariaTags: false }), label: 'A', disabled: true, keepFocusable: true,
+    });
+
+    expect(checkbox.control.disabled).toBe(false);
+    expect(checkbox.control.hasAttribute('data-ht-disabled')).toBe(true);
+    expect(checkbox.control.hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('does not toggle a disabled keepFocusable checkbox on a click of the box or its label', async() => {
+    const checkbox = createCheckbox({ ...createTestContext(), label: 'A', disabled: true, keepFocusable: true });
+    const onChange = jest.fn();
+
+    document.body.appendChild(checkbox.element);
+    checkbox.control.addEventListener('change', onChange);
+
+    checkbox.control.click();
+    checkbox.element.querySelector<HTMLElement>('.ht-checkbox__label')!.click();
+
+    expect(checkbox.control.checked).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+
+    checkbox.setDisabled(false);
+    checkbox.control.click();
+
+    expect(checkbox.control.checked).toBe(true);
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    checkbox.destroy();
+  });
+
+  it('removes its click listener on destroy', async() => {
+    const context = createTestContext();
+    const checkbox = createCheckbox({ ...context, label: 'A', disabled: true, keepFocusable: true });
+
+    expect(countListeners(context.eventManager, checkbox.control)).toBe(1);
+
+    checkbox.destroy();
+
+    expect(countListeners(context.eventManager, checkbox.control)).toBe(0);
   });
 });
 

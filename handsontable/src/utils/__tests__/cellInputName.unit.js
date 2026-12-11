@@ -1,4 +1,14 @@
-import { CELL_EDITOR_PHRASES, COMMENT_EDITOR_PHRASES, setCellInputName } from '../cellInputName';
+import * as cellInputName from '../cellInputName';
+import {
+  CELL_EDITOR_PHRASES,
+  COMMENT_EDITOR_PHRASES,
+  MULTISELECT_LIST_PHRASES,
+  MULTISELECT_SEARCH_PHRASES,
+  getCellInputName,
+  getCellLabels,
+  setCellInputName,
+} from '../cellInputName';
+import * as allLanguages from '../../i18n/languages';
 import { getColumnLabel, getRowLabel } from '../headerLabel';
 import { getTranslatedPhrase, registerLanguageDictionary } from '../../i18n/registry';
 import enUS from '../../i18n/languages/en-US';
@@ -164,6 +174,16 @@ describe('getRowLabel', () => {
   });
 });
 
+describe('getCellInputName', () => {
+  it('returns the name with `ariaTags` off, which names the comment editor through its label, and reads a custom row header', () => {
+    const hot = createHot({ renderedHeaders: ['Name'], ariaTags: false });
+
+    expect(getCellInputName(hot, COMMENT_EDITOR_PHRASES, 0, 0)).toBe('Comment for Name, row 1');
+    expect(getCellInputName(createHot({ renderedHeaders: ['Name'], rowHeaders: ['Q1'] }), COMMENT_EDITOR_PHRASES, 0, 0))
+      .toBe('Comment for Name, Q1');
+  });
+});
+
 describe('setCellInputName', () => {
   beforeAll(() => {
     registerLanguageDictionary(enUS);
@@ -284,4 +304,39 @@ describe('setCellInputName', () => {
 
     expect(input.hasAttribute('aria-label')).toBe(false);
   });
+
+  it('names two controls of one cell from one read of its labels', () => {
+    const modifyRowHeader = jest.fn(row => row);
+    const hot = createHot({ renderedHeaders: ['Name'], modifyRowHeader });
+    const group = document.createElement('div');
+    const labels = getCellLabels(hot, 0, 0);
+
+    setCellInputName(hot, group, MULTISELECT_LIST_PHRASES, 0, 0, labels);
+
+    expect(group.getAttribute('aria-label')).toBe('Select options for Name, row 1');
+    expect(getCellInputName(hot, MULTISELECT_SEARCH_PHRASES, 0, 0, labels)).toBe('Search options for Name, row 1');
+    expect(modifyRowHeader).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('cell input phrases', () => {
+  const phraseSets = Object.entries(cellInputName).filter(([exportName]) => exportName.endsWith('_PHRASES'));
+  const dictionaries = Object.values(allLanguages).filter(dictionary => typeof dictionary?.languageCode === 'string');
+
+  it('should have the phrase sets and the languages to check', () => {
+    expect(phraseSets.length).toBeGreaterThanOrEqual(4);
+    expect(dictionaries.length).toBeGreaterThan(20);
+  });
+
+  // A translation that drops a placeholder names every control the same, whatever cell it edits.
+  it.each(dictionaries.map(dictionary => [dictionary.languageCode, dictionary]))(
+    'should name the column and the row in every cell input phrase of %s',
+    (languageCode, dictionary) => {
+      const missing = phraseSets
+        .flatMap(([, phrases]) => [phrases.numbered, phrases.labelled])
+        .filter(key => !(String(dictionary[key]).includes('[column]') && String(dictionary[key]).includes('[row]')));
+
+      expect(missing).toEqual([]);
+    }
+  );
 });

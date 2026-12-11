@@ -117,6 +117,10 @@
           "required": ["after"],
           "additionalProperties": false
         },
+        "suggest": {
+          "enum": ["numbro-pattern", "moment-date-format", "moment-time-format", "wrapper-border-css", "wrapper-border-token"],
+          "description": "The suggester that computes a replacement for each spot of a rule that only reports, from the value it matched. The report shows it next to the entry (suggestions in --json); it is never written into a file, and a value outside the suggester's table gets none. numbro-pattern, moment-date-format, and moment-time-format serve detect rules, wrapper-border-css a cssVariable rule, wrapper-border-token a themeToken rule."
+        },
         "severity": {
           "enum": ["manual", "review", "warning"],
           "description": "The class of the entries a rule that only reports produces. manual (the default): code that stops working, throws, is removed, or is deprecated, so the user must change it. review: the behavior changed and the code may already be right, so the user must look and may change nothing. Not allowed with safe: true. Only a detect rule may say warning (see the not clause of the rule)."

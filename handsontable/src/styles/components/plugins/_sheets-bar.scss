@@ -261,7 +261,9 @@ $all-sheets-visible-items: 8;
         }
 
         &:focus-visible {
-          outline: none;
+          // The ghost button draws a focus outline with `!important`; this bar marks the focus with
+          // its border instead.
+          outline: none !important;
 
           @include mixins.control-state-colors(pagination-button, focus);
         }

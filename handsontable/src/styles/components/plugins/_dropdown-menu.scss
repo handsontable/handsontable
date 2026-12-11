@@ -114,7 +114,6 @@
     // Menu
     &.htDropdownMenu,
     &.htContextMenu,
-    &.htFiltersConditionsMenu,
     &.htSheetsBarMenu {
       & > .ht_master {
         @include mixins.menu-box-shadow;
@@ -327,7 +326,6 @@
   [dir="rtl"].handsontable {
     &.htDropdownMenu,
     &.htContextMenu,
-    &.htFiltersConditionsMenu,
     &.htSheetsBarMenu {
       table tbody tr td {
         &.htSubmenu .htItemWrapper .htSubmenuIcon,

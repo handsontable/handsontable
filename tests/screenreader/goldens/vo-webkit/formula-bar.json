@@ -3,19 +3,19 @@
   "scenario": "formula-bar",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T11:21:50.275Z"
+    "at": "2026-12-10T10:53:57.903Z"
   },
   "steps": {
-    "arrow-to-formula-cell": "c 3 formula a1 b1",
+    "arrow-to-formula-cell": "",
     "open-editor": "a1 b1 formula editor list box pop up collapsed combo box",
     "cancel-edit": "c 3 formula a1 b1",
     "home-to-first-column": "a 1",
     "shift-tab-to-bar": "1 formula editor list box pop up collapsed combo box",
     "shift-tab-to-address": "a1 insertion on word a1 between characters and cell address edit text",
     "tab-to-bar": "1 formula editor list box pop up collapsed combo box",
-    "tab-to-grid": "a 1 table 4 columns 6 rows"
+    "tab-to-grid": "a 1 table 4 columns"
   }
 }

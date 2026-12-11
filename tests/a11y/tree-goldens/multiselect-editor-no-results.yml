@@ -18,8 +18,10 @@
       - rowheader "3"
       - gridcell
       - gridcell
-  - group "Select options"
-    - textbox "Search options": "zzz"
+  - group "Select options for A, row 1"
+    - LabelText
+      - text: "Search options for A, row 1"
+    - searchbox "Search options for A, row 1": "zzz"
       - /placeholder: "Search..."
     - list
     - text: "No results found"

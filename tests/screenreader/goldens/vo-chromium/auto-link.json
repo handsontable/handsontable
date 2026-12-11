@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T11:43:46.413Z"
+    "at": "2026-12-10T11:11:52.818Z"
   },
   "steps": {
-    "arrow-up-plain-url": "b https example com optout column 3 row 1 https example com one https example com optout go https example com marked user anchor https example com memo hf label formula hyperlink https example com hf hf label https example com whole google com",
+    "arrow-up-plain-url": "",
     "arrow-left-link": "a link https example com one link column 2 row 1 https example com one https example com optout go https example com marked user anchor https example com memo hf label formula hyperlink https example com hf hf label https example com whole google com",
     "arrow-down-inline-link": "a link visit https example com two link for details column 2 row 2 visit https example com two for details b2 c2 d2 e2 https example com raw formula hyperlink https example com raw see https example com inline off www example org docs",
     "arrow-down-mailto-link": "a link someone example com link column 2 row 3 someone example com b3 c3 d3 e3 mailto hf example com formula hyperlink mailto hf example com https example com padded ana garcia example com",

@@ -42,7 +42,7 @@ export class FiltersConditionListViewportPage extends MenuViewportClampPage {
    * @returns {Locator} The list items.
    */
   items(): Locator {
-    return this.list().locator('.ht_master tbody td[role="menuitem"]');
+    return this.list().locator('.ht-listbox > li');
   }
 
   /**
@@ -51,7 +51,7 @@ export class FiltersConditionListViewportPage extends MenuViewportClampPage {
    * @returns {Locator} The caption label.
    */
   caption(): Locator {
-    return this.page.locator('.htDropdownMenu .htFiltersMenuCondition .htUISelectCaptionLabel').first();
+    return this.page.locator('.htDropdownMenu .htFiltersMenuCondition .ht-select__value').first();
   }
 
   /**

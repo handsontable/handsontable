@@ -3,18 +3,18 @@
   "scenario": "multiselect-editor-limit",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.3)",
+    "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T10:58:24.197Z"
+    "at": "2026-12-10T10:35:15.697Z"
   },
   "steps": {
-    "open-editor": "search options search search options edit text",
-    "arrow-down-checked": "alpha checked checkbox select options group",
-    "arrow-down-blocked": "alfa dimmed unchecked checkbox select options group",
+    "open-editor": "",
+    "arrow-down-checked": "alpha checked checkbox select options for a row 1 group",
+    "arrow-down-blocked": "alfa dimmed unchecked checkbox select options for a row 1 group",
     "space-on-blocked": "dimmed unchecked alfa checkbox",
-    "arrow-up-checked": "alpha checked checkbox select options group",
+    "arrow-up-checked": "alpha checked checkbox select options for a row 1 group",
     "space-uncheck": "unchecked alpha checkbox",
-    "space-check-limit": "checked alpha checkbox selection limit of 1 reached uncheck an option to select another"
+    "space-check-limit": "selection limit of 1 reached uncheck an option to select another"
   }
 }

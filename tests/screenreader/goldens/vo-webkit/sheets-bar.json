@@ -6,10 +6,10 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T11:25:24.014Z"
+    "at": "2026-12-10T10:57:39.367Z"
   },
   "steps": {
-    "tab-add-sheet": "add sheet button",
+    "tab-add-sheet": "",
     "tab-all-sheets": "all sheets menu pop up button",
     "tab-active-sheet": "alpha menu pop up current item button sheets group",
     "arrow-right-sheet": "beta button",
@@ -24,6 +24,6 @@
     "enter-refused-rename": "sheet name not changed alpha is already in use",
     "shift-tab-all-sheets": "all sheets menu pop up button",
     "shift-tab-add-sheet": "add sheet button",
-    "shift-tab-grid": "b b4 budget table 3 columns 3 rows"
+    "shift-tab-grid": "b b4 budget table 3 columns"
   }
 }

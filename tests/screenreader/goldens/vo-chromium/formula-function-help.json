@@ -6,15 +6,15 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T12:28:02.948Z"
+    "at": "2026-12-10T11:56:48.725Z"
   },
   "steps": {
     "open-editor": "formula editor list box pop up collapsed text entry area a1 b1 insertion at end of text",
     "select-all": "",
-    "type-sum": "substitute menu item 1 of 14 formula editor sum function help list box pop up collapsed text entry area sum insertion on word sum between characters and",
-    "type-range": "",
+    "type-sum": "sum",
+    "type-range": "3 a3",
     "type-comma": "",
-    "type-close": "",
+    "type-close": "1 b1",
     "commit-formula": "c formula a2 b2 7 column 4 row 2 3 4 7 formula a2 b2 tree grid 4 columns 6 rows",
     "back-to-committed": "c formula sum a1 a3 b1 11 column 4 row 1 1 2 11 formula sum a1 a3 b1"
   }

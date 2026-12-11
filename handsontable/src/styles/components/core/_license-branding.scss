@@ -17,6 +17,10 @@ $license-badge-icon: "data:image/svg+xml;charset=utf-8,%3Csvg width='11.1415' he
 // lives in the image and not behind a custom property.
 $license-badge-dot: "data:image/svg+xml;charset=utf-8,%3Csvg width='11.1415' height='16' viewBox='0 0 11.1415 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M7.96408 12.8226H11.1415V16H7.96408V12.8226Z' fill='%231A42E8'/%3E%3C/svg%3E";
 
+// The close glyph the popover falls back to when the theme ships no icons: the shape of the themes'
+// `chip-close` icon.
+$license-popover-close-icon: "data:image/svg+xml;charset=utf-8,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 4L4 12M4 4L12 12' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E";
+
 @mixin output {
   .ht-license-badge-wrapper {
     position: absolute;
@@ -213,7 +217,7 @@ $license-badge-dot: "data:image/svg+xml;charset=utf-8,%3Csvg width='11.1415' hei
 
   .ht-license-popover__title {
     margin-block-end: 8px;
-    padding-inline-end: 16px; // clear the close button
+    padding-inline-end: 18px; // clear the close button (24px, 10px from the panel's edge)
     font-weight: bold;
   }
 
@@ -231,34 +235,56 @@ $license-badge-dot: "data:image/svg+xml;charset=utf-8,%3Csvg width='11.1415' hei
     }
   }
 
-  .ht-license-popover__close {
+  // The close button is built by the shared UI layer (`createButton()` in `licenseBranding/badge.ts`,
+  // a ghost icon-only button), but the badge wrapper sits in the overlays layer, outside every
+  // `handsontable` element, so no layer rule (`ui/_button.scss`) reaches it, as with the comment
+  // editor's portal. The popover lays it out here: a square of the pointer-target token, in the
+  // panel's text color with a tint of it under the pointer, because the panel is brand chrome on a
+  // fixed dark fill and not a theme surface. The wrapper and `.ht-button` in the selectors outweigh the
+  // layer's rules (`.handsontable .ht-button--ghost.ht-button--icon-only` is three classes, and comes later)
+  // on a page whose own container carries `handsontable`.
+  .ht-license-badge-wrapper .ht-license-popover .ht-button.ht-license-popover__close {
     position: absolute;
-    inset-block-start: 12px;
-    inset-inline-end: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 20px;
-    block-size: 20px;
+    // The 24px square's center sits 22px from the panel's corner, clear of the 16px padding.
+    inset-block-start: 10px;
+    inset-inline-end: 10px;
+    box-sizing: border-box;
+    inline-size: var(--ht-icon-button-hit-area-size, 24px);
+    block-size: var(--ht-icon-button-hit-area-size, 24px);
+    min-inline-size: 0;
+    min-block-size: 0;
+    margin: 0;
     padding: 0;
-    border: 0;
+    border: none;
+    border-radius: var(--ht-icon-button-border-radius, 4px);
     background: transparent;
     color: inherit;
     cursor: pointer;
-    line-height: 1;
+    transition: none;
 
-    &::before {
-      content: "\2715"; // placeholder close glyph until the design icon ships
-      font-size: 14px;
+    &:hover {
+      background-color: color-mix(in srgb, currentColor 16%, transparent);
+      color: inherit;
     }
+  }
 
-    // The visible box is 20 px. This invisible ring makes the pointer target 24 by 24 px (WCAG 2.5.8);
-    // a press on it is a press on the button.
-    &::after {
-      content: "";
-      position: absolute;
-      inset: -2px;
-    }
+  // The theme draws the glyph. A bundle with no icons (`-no-icons`) ships no `--ht-icon-chip-close`,
+  // and a dismissible popover must never lose its visible close, so the glyph falls back to one drawn
+  // here. A block icon with auto margins is centered by the button.
+  .ht-license-popover .ht-license-popover__close .ht-icon {
+    display: block;
+    margin-block: 0;
+    margin-inline: auto;
+  }
+
+  .ht-license-popover .ht-license-popover__close .ht-icon:not(.ht-icon--external) {
+    inline-size: var(--ht-icon-size, 16px);
+    block-size: var(--ht-icon-size, 16px);
+    background-color: currentColor;
+    mask-image: var(--ht-icon-chip-close, url("#{$license-popover-close-icon}"));
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
   }
 
   // The hard-stop lock screen is Core-owned DOM (see licenseBranding/lockScreen.ts) that WEARS the

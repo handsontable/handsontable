@@ -857,8 +857,10 @@ value, and "Select all" and "Select none" are `button` elements.
   `afterScroll` hook in one task: its three-option list cannot scroll, and no route through the DOM or
   real input arms the refocus and closes the editor inside its 100 ms window in one task.
 - A menu root and the Filters panel are the visible container, so two grids in one scope work while only
-  one menu is open. The Filters condition lists are read by their order in the scope: give each grid
-  that uses Filters a scope of its own.
+  one menu is open. The open Filters condition list is read from the scope, and which select it belongs
+  to from that select's own open state (both lists stay in the DOM while closed, and the one opened last
+  moves to the end of its container, so their order says nothing): give each grid that uses Filters a scope
+  of its own.
 - `e2e/ui-hosts.spec.ts` calls every method once in the `plain` host. A new method gets a call there.
 - `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
   lists are virtualized.
@@ -3741,7 +3743,7 @@ screen readers (`docs/AGENTS.md` 2.20).
   check all header (the `editors` group filled the NVDA run step's 40 minutes), `structure` for nested and collapsible headers, merged cells and the freeze bars,
   `status` for the status messages and the bars around the grid: pagination, the sheets bar, a dialog, a
   notification, the loading and empty data overlays, and a value that resolves later, `formulas` for the
-  formula bar, its suggestions and function help, and a cell that shows a formula's result), each group is a
+  formula bar, its suggestions and function help, the formula builder, and a cell that shows a formula's result; the formula builder moved there from `editors` when that group outgrew the run step), each group is a
   matrix entry of both jobs in `.github/workflows/screenreader.yml` with its own job, `HOT_SR_GROUP`,
   artifacts (`screenreader-transcripts-<project>-<group>`, `screenreader-goldens-<project>-<group>`) and
   check run (`Screen reader / <project> <group> report`), and a run without `HOT_SR_GROUP` (a local one)
