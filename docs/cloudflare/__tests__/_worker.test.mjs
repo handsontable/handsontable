@@ -2083,3 +2083,26 @@ test('the current docs sitemaps are still served, and the latest version\'s one 
 
   await assertRedirect(worker, '/docs/99.9/sitemap.xml', '/docs/sitemap.xml');
 });
+
+test('the old-docs notice assets fall through to the static assets, with and without a framework cookie', async() => {
+  const worker = loadWorker();
+  const assets = [
+    '/docs/_old-docs-notice/notice.abc123.js',
+    '/docs/_old-docs-notice/notice.abc123.css',
+  ];
+
+  // Frozen pages link these two files by their content hash. A redirect rule that caught them (the
+  // unprefixed-page fallback, the framework cookie) would send every frozen page's script and
+  // stylesheet to a framework page.
+  for (const cookie of [undefined, 'react', 'angular']) {
+    for (const path of assets) {
+      const pagesEnv = envWithPages(assets);
+      const response = await worker.fetch(request(path, cookie), pagesEnv);
+
+      assert.equal(response.status, 200, `${path} (${cookie ?? 'no cookie'})`);
+      assert.equal(response.headers.get('location'), null, `${path} (${cookie ?? 'no cookie'})`);
+      assert.equal(await response.text(), 'static-asset-passthrough', path);
+      assert.deepEqual(pagesEnv.lookups, [path], path);
+    }
+  }
+});
