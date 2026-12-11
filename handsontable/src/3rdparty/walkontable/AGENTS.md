@@ -1261,9 +1261,10 @@ Consequences worth knowing:
   drawn on the row's own gridline, as for any row. An AutoRowSize plugin turned on through `updateSettings()`
   used to put every grid in that state: the host read `externalRowCalculator` only when it built the engine, so
   the engine kept measuring and recorded the clone's first row with its border (`syncExternalRowCalculator()`
-  in `tableView.ts`, see `src/plugins/autoRowSize/AGENTS.md`). Two limits. (1) Where the nudge is kept (no
-  column header, AutoRowSize off), the row below is one pixel inside the calculators' viewport, so the snapshot
-  does not report the row as lined up. The line is one border high there, but the selection is drawn as for any
+  in `tableView.ts`, see `src/plugins/autoRowSize/AGENTS.md`). Two limits. (1) Without a column header, the row below is
+  one pixel inside the calculators' viewport, so the snapshot does not report the row as lined up. With
+  AutoRowSize off that pixel is the nudge; with it on the nudge is dropped, but the measured row heights carry
+  the first-row pixel instead (`heightsCarryFirstRowPixel()`), and a bottom snap leaves the same shape. The line is one border high there, but the selection is drawn as for any
   row and the fill handle is partly under the bottom rows, as it was before the bottom freeze line rule. (2) The nudge cannot tell a first
   row with a height of its own from one without: `getHiderHeightCompensation()` reads settings only, and the
   hider and the layout prediction read the same helper, so it cannot be changed for the scroll target alone.
