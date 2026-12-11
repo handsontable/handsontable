@@ -47,6 +47,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
 | [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 | [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
+| [The `autocomplete` and `dropdown` lists are a listbox](#the-autocomplete-and-dropdown-lists-are-a-listbox) | CSS, code, or tests that reach into the list of an `autocomplete` or `dropdown` editor: `.autocompleteEditor`, or `.handsontable.listbox` and table cells of these two lists (the `handsontable` cell type keeps them); custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `htEditor`, `htContainer`, or `htOptions`; cells that set the `handsontable` option; CSS on `.handsontableEditor` for the `multiselect` editor | Target `.ht-editor__list` and `.ht-listbox__option`; read choices from the editor, not from a nested grid |
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
 | [A `dropdownMenu` entry with a `render` function is a section](#a-dropdownmenu-entry-with-a-render-function-is-a-section) | `dropdownMenu` arrays that hold an object with a `render` function | Rename a `render` property that is your own. To draw an item, use `renderer` |
 | [The filter panel is a section of the column menu](#the-filter-panel-is-a-section-of-the-column-menu) | `dropdownMenu` settings that list `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, or `filter_action_bar`; menu hooks that look for those keys; CSS, code, or tests that reach the filter controls as `td` cells of the menu; keyboard tests of the menu | List `'filters'` and pick the parts with `filters.panel` and `filters.conditions`; select the parts by their class names without `td` |
@@ -121,7 +122,7 @@ now matches nothing.
 
 **Do:** Select the field by its class. The `id` selector outranked every rule in the Handsontable stylesheet, and the
 class alone does not: the stylesheet styles the field with
-`.handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input`, and again for `:hover` and
+`.ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input`, and again for `:hover` and
 `:focus`, so a `color` or `border-color` rule on the class alone changes nothing. Put `.handsontable`, the class of the
 grid's root element, in front of that selector, and repeat it for each state you style. In a script, query the grid's
 root element, so a page with more than one grid finds the right field.
@@ -141,9 +142,9 @@ const searchField = document.getElementById('ht-multi-select-editor-search-input
 After:
 
 ```css
-.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input,
-.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:hover,
-.handsontable .handsontableEditor .ht-multi-select-editor input.ht-multi-select-editor-search-input:focus {
+.handsontable .ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input,
+.handsontable .ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input:hover,
+.handsontable .ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input:focus {
   color: #1a42e8;
 }
 ```
@@ -836,7 +837,120 @@ button:focus-visible,
 }
 ```
 
-### 19. A menu item object with a predefined key keeps that item's action
+### 19. The `autocomplete` and `dropdown` lists are a listbox
+
+In 19.0, the list of choices of an [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md)
+or [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) editor was a Handsontable instance of its
+own: `div.handsontableEditor.autocompleteEditor.listbox`, with one table row per choice. In 20.0, the list is a
+`ul.ht-listbox` with one `li.ht-listbox__option` per choice, inside `div.ht-popup.ht-editor__list`. The list opens in
+the same place, with the same size and the same look, and the keyboard works as before. The
+[`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) editor keeps its nested grid.
+
+`AutocompleteEditor` and `DropdownEditor` now extend `TextEditor`. In 19.0, they extended `HandsontableEditor`.
+
+**Affects:**
+
+- Stylesheets, scripts, and tests that select `.autocompleteEditor`, or that reach the list of an `autocomplete` or
+  `dropdown` editor through `.handsontable.listbox`, `td.current`, `.htCore`, or the `table`, `tr`, and `td` elements.
+  Such a selector no longer matches these two lists. The list of the `handsontable` cell type keeps this markup, so
+  the same selector still matches there.
+- Custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `this.htEditor`, `this.htContainer`, or
+  `this.htOptions`. These members are gone from both editors.
+- Cells of type `autocomplete` or `dropdown` that set the `handsontable` option. Both
+  editors now ignore it.
+- Stylesheets, scripts, and tests that reach the `multiselect` editor through `.handsontableEditor`. Its container no
+  longer carries that class; it is `.ht-multi-select-editor__holder`.
+
+**Do:** Select the list and its options by the new markup. In a custom editor, read the choices and the highlighted
+choice from the editor, not from a nested grid.
+
+Before:
+
+```css
+.handsontable.autocompleteEditor td.current {
+  font-weight: bold;
+}
+```
+
+```js
+const options = document.querySelectorAll('.autocompleteEditor tbody td');
+```
+
+After:
+
+```css
+.handsontable.ht-editor__list .ht-listbox__option[data-ht-active] {
+  font-weight: bold;
+}
+```
+
+```js
+const options = document.querySelectorAll('.ht-editor__list[data-ht-open] .ht-listbox__option');
+```
+
+Before, a custom editor read the highlighted choice from the nested grid:
+
+```js
+class CustomAutocompleteEditor extends Handsontable.editors.AutocompleteEditor {
+  getHighlightedChoice() {
+    const selected = this.htEditor.getSelectedLast();
+
+    return selected ? this.htEditor.getDataAtCell(selected[0], 0) : null;
+  }
+}
+```
+
+After, it reads the list's current option:
+
+```js
+class CustomAutocompleteEditor extends Handsontable.editors.AutocompleteEditor {
+  getHighlightedChoice() {
+    const current = this.TEXTAREA_PARENT.querySelector('.ht-listbox__option[data-ht-active]');
+
+    return current ? current.textContent : null;
+  }
+}
+```
+
+::: details Details: The `autocomplete` and `dropdown` lists are a listbox
+- The editor's holder and field gain the `ht-editor` and `ht-editor__input` class names. The
+  `handsontableInputHolder` and `handsontableInput` class names stay.
+- The highlighted choice is the option with the `data-ht-active` attribute. A matched part of a choice is a
+  `strong.ht-listbox__match` element. An open list carries the `data-ht-open` attribute, and a closed list stays in the
+  document, hidden, with the options it showed last.
+- With [`ariaTags`](@/api/options.md#ariatags) on, the list is a `listbox` of `option` elements, and the highlighted
+  option carries `aria-selected="true"`. The list holds no table markup. With `ariaTags` off, the options carry no
+  `aria-selected`.
+- `aria-setsize` and `aria-posinset` are set on a list that shows fewer rows than it holds, for every form of
+  [`source`](@/api/options.md#source). That is a list with more choices than
+  [`visibleRows`](@/api/options.md#visiblerows), and a list that Handsontable trims to the room around the cell. A list
+  that shows every choice sets neither.
+- The `id` of the list ends with a counter, for example `ht_1a2b3c4d5e6f7a8b-autocomplete-listbox-1`. Read it from
+  the field's `aria-controls` attribute.
+- The field's `aria-activedescendant` attribute is set about 50 ms after the list opens. A move of the highlight in an
+  open list sets it at once. A test that reads the attribute right after the open must wait for it.
+- The highlighted option stays in the document while it is scrolled out of view.
+- The text caret stays where it is after a scroll of the list.
+- The size and flip methods of `AutocompleteEditor` keep their names: `getDropdownHeight()`, `getDropdownWidth()`,
+  `flipDropdownVerticallyIfNeeded()`, `flipDropdownHorizontallyIfNeeded()`, `limitDropdownIfNeeded()`,
+  `updateChoicesList()`, `highlightBestMatchingChoice()`, and `queryChoices()`.
+- The shortcuts of `AutocompleteEditor` and `DropdownEditor` belong to the `autocompleteEditor` group of the `editor`
+  shortcut context. In 19.0, they belonged to the `handsontableEditor` group, which they inherited. Code that calls
+  `removeShortcutsByGroup('handsontableEditor')` on that context no longer removes the shortcuts of these two editors.
+  Pass `'autocompleteEditor'` instead. The `handsontable` editor keeps the `handsontableEditor` group.
+- A cell of type `autocomplete` or `dropdown` that sets the `handsontable` option logs a
+  one-time warning to the console, because both editors ignore the option.
+- A hook added with `Handsontable.hooks.add()` no longer runs for the list, which is no Handsontable instance.
+- On Windows, at a display scale that is not a whole number, the list is 2 px shorter than in 19.0.
+- A custom editor that extends `TextEditor` and puts a `.handsontableEditor` element in the holder works as before.
+- The [`source`](@/api/options.md#source), [`strict`](@/api/options.md#strict),
+  [`filter`](@/api/options.md#filter), [`trimDropdown`](@/api/options.md#trimdropdown),
+  [`visibleRows`](@/api/options.md#visiblerows), [`allowHtml`](@/api/options.md#allowhtml), and
+  [`sourceLabel`](@/api/options.md#sourcelabel) options work as before.
+
+:::
+
+### 20. A menu item object with a predefined key keeps that item's action
 
 In the array form of [`contextMenu`](@/api/options.md#contextmenu) and [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry can be an object. When that object's `key` names a predefined item, or an item a plugin adds, the object now changes that item: every property you leave out stays as the item has it. That includes the item's action (`callback`), its `hidden` and `disabled` rules, its check mark (`checkable`, `checked`), and its submenu. The object form of `items` already worked this way.
 
@@ -869,7 +983,7 @@ contextMenu: [{ key: 'alignment', name: 'Align to grid', callback() { /* ... */ 
 contextMenu: [{ key: 'align_to_grid', name: 'Align to grid', callback() { /* ... */ } }],
 ```
 
-### 20. A `dropdownMenu` entry with a `render` function is a section
+### 21. A `dropdownMenu` entry with a `render` function is a section
 
 In the array form of [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry with a `render` function is now a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a group of controls drawn below the menu items. A section needs a `key` and a `title`. An entry with a `render` function and no `title`, or no `key`, is left out of the menu, with a console warning.
 
@@ -883,7 +997,7 @@ dropdownMenu: [{ key: 'note', name: 'Note', render(element) { /* ... */ } }],
 
 **Do this:** if `render` is a property of your own on a menu item, rename it. To draw the content of an item, use `renderer`. To add a section, give the entry a `key` and a `title`.
 
-### 21. The filter panel is a section of the column menu
+### 22. The filter panel is a section of the column menu
 
 In 19.x, the [column filter](@/guides/columns/column-filter/column-filter.md) controls were five items of the column menu, each drawn in a menu row: `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, and `filter_action_bar`. In 20.0, they are one panel, drawn below the menu items as a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a `fieldset.ht-menu-section.htFiltersMenuSection` outside the element with the `menu` role. A form control inside a menu is invalid markup, and assistive technology did not announce these controls.
 

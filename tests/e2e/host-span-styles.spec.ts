@@ -3,6 +3,7 @@ import { type Locator, type Page } from '@playwright/test';
 import {
   HostSpanStylesPage,
   HOST_BOX_STYLES,
+  HOST_LIST_STYLES,
   HOST_SPAN_STYLES,
   TEXT_PROPERTIES,
   type BoxMetrics,
@@ -421,6 +422,33 @@ test.describe('host-page span and input boxes do not resize grid UI', { tag: THE
     expectCleanBoxDiffersFromHost(clean.mixedMark, 'span');
     expectSameMetrics(clean, hostile);
   });
+
+  // The editor list of the autocomplete and dropdown cell types is a `ul` of `li` options, with the typed
+  // phrase in a `strong`. A host rule on those bare elements must not move the list. The guard reverts the
+  // box and the text metrics, so those are the properties the comparison covers (`BOX_PROPERTIES`).
+  for (const type of ['autocomplete', 'dropdown'] as const) {
+    test(`the ${type} editor list keeps the boxes of its ul, li and strong`, async({ page, theme, bundle }) => {
+      const { clean, hostile } = await renderCleanAndHostile(page, theme, bundle, { editorList: true }, async(fixture) => {
+        await fixture.openEditorList(type);
+
+        return fixture.boxMetrics({
+          popup: fixture.editorListPopup,
+          listbox: fixture.editorListBox,
+          option: fixture.editorListOption,
+          ...(type === 'autocomplete' ? { match: fixture.editorListMatch } : {}),
+        });
+      });
+
+      for (const element of type === 'autocomplete' ? ['listbox', 'option', 'match'] : ['listbox', 'option']) {
+        const differs = Object.entries(HOST_LIST_STYLES)
+          .some(([property, value]) => clean[element][property] !== value);
+
+        expect(differs, `the clean ${element} already has the host box`).toBe(true);
+      }
+
+      expectSameMetrics(clean, hostile);
+    });
+  }
 });
 
 /**

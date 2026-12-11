@@ -27,3 +27,12 @@ const dropdownHeight: number = editor.getDropdownHeight();
 const dropdownWidth: number = editor.getDropdownWidth();
 const targetDropdownWidth: number = editor.getTargetDropdownWidth();
 const targetDropdownHeight: number = editor.getTargetDropdownHeight();
+
+// The editor edits in a text field with a list of its own, not in a nested grid: it has none of the
+// members of the nested-grid editor.
+// @ts-expect-error The editor has no nested grid.
+editor.htEditor;
+// @ts-expect-error The editor has no nested grid container.
+editor.htContainer;
+// @ts-expect-error The editor has no nested grid options.
+editor.htOptions;

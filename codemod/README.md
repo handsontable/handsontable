@@ -443,13 +443,18 @@ A draft migration is one that is not final yet. It is not in the table above, a 
 `--to` defaults to the newest released migration, or to the newest draft that has rules with `--include-draft`. To run it, or to list
 its rules, pass `--include-draft`. The rules and messages of a draft can change before its release.
 
-One migration is a draft: the next release (20.0), held under `20.0.0`. Its fourteen rules only report: a selector of the
+One migration is a draft: the next release (20.0), held under `20.0.0`. Its seventeen rules only report: a selector of the
 list editors' field as a `textarea`, the old `id` of the multi-select editor's search field, a column or cell `type`
 below a `type` set at a higher level (to review), a custom editor that extends `BaseEditor` (20.0 gives it the keyboard
-shortcuts of the editor), and selectors or queries that stop matching six controls the 20.0 markup changes: the
-pagination page size select, a sheet tab of the sheets bar, the Filter by value list of the column menu, an option or
-the search field of the multi-select editor, the comment editor's textarea, and the Filter by condition select, and stylesheets that restyle the toast or license
-popover close button with a selector the shared button outweighs. With `--include-draft` and no `--to`, a run from 19.0 ends at it.
+shortcuts of the editor), selectors or queries that stop matching after the 20.0 markup changes (the pagination page
+size select, a sheet tab of the sheets bar, the Filter by value list of the column menu, an option or the search field
+of the multi-select editor, the comment editor's textarea, the Filter by condition select, the list of the
+`autocomplete` and `dropdown` editors, which is a listbox now, and the container of the multi-select editor, which
+lost the `handsontableEditor` class), reads of `htEditor`, `htContainer`, and `htOptions` in a file that names
+`AutocompleteEditor` or `DropdownEditor` (both lost the nested grid), and stylesheets that restyle the toast or license
+popover close button with a selector the shared button outweighs, a menu item object whose `key` is a predefined key,
+a `render` function on a `dropdownMenu` entry, and the removed Filters keys of the column menu and `td.htFiltersMenu`
+selectors. With `--include-draft` and no `--to`, a run from 19.0 ends at it.
 `--list` also counts the ten sections of the 20.0 guide that have no rule ("Changes with no rule, to read in the
 guide: 10 in 20.0.0.").
 
@@ -646,8 +651,10 @@ For each configuration file the tool reports:
   `> 0.5%`, `cover 99.5%`, `since 2020`, `extends <config>`, and a query with `and`. The entry lists them and says to
   run `npx browserslist` to see which browsers they select.
 
-A message names each query once, and at most 10 of them, then "and N more". A project with no Browserslist configuration gets no entry. The tool never edits a configuration, and it does not read
-a bundler target (`target` in a Vite or webpack configuration). A `package.json` that names neither
+A message names each query once, and at most 10 of them, then "and N more". A project with no Browserslist
+configuration gets no entry from the rule. The tool never edits a configuration, and it does not read a bundler target
+(`target` in a Vite or webpack configuration). A run to 19.0 without `--only` lists the section under "Changes with no
+rule" as a partial entry, so these projects see it too. A `package.json` that names neither
 `handsontable` nor a wrapper is not checked itself (a monorepo root), but its configuration is read for the packages below
 it that do. A file the run does not read is not checked either, and the search never goes above the directory you run the tool in.
 

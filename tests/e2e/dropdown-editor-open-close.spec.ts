@@ -70,7 +70,7 @@ test.describe('dropdown editor: opening and closing', () => {
       await expect.poll(() => list.highlightedOption()).toBe('49');
     });
 
-    test('keeps the caret at the end of the field after the list was scrolled', async({ page }) => {
+    test('keeps the focus and the caret in the field after the list was scrolled', async({ page }) => {
       await grid.buildGrid({
         data: CHOICES.map(choice => [choice]),
         colWidths: 120,
@@ -83,18 +83,20 @@ test.describe('dropdown editor: opening and closing', () => {
       await list.expectOpen();
       await expect.poll(() => list.highlightedOption()).toBe('yellow');
       await expect(list.input).toHaveValue('yellow');
+      // Opening puts the caret at the end.
+      await expect(list.input).toHaveJSProperty('selectionStart', 'yellow'.length);
 
-      // Opening puts the caret at the end already, so move it to the start: only the list's scroll can
-      // bring it back (the editor refocuses its input a moment after the list scrolled).
+      // The list scrolls under the field and never takes the focus, so the caret stays where the user put it.
+      // (The nested grid it replaced took the focus on a scroll, and the editor put the caret back at the end.)
       await page.keyboard.press('Home');
       await expect(list.input).toHaveJSProperty('selectionStart', 0);
 
       await list.scrollListBy(80);
 
-      await expect(list.input).toHaveJSProperty('selectionStart', 'yellow'.length);
       await expect(list.input).toBeFocused();
+      await expect(list.input).toHaveJSProperty('selectionStart', 0);
       await page.keyboard.type('aa');
-      await expect(list.input).toHaveValue('yellowaa');
+      await expect(list.input).toHaveValue('aayellow');
     });
   });
 

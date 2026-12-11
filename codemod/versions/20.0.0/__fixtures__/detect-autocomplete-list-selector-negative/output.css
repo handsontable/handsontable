@@ -1,0 +1,31 @@
+.handsontable.ht-editor__list .ht-listbox__option[data-ht-active] {
+  font-weight: bold;
+}
+
+.ht-editor__list[data-ht-open] .ht-listbox__option {
+  color: blue;
+}
+
+.autocompleteEditorExtra {
+  color: blue;
+}
+
+.my-autocompleteEditor {
+  color: blue;
+}
+
+.handsontable.ht-listbox {
+  color: blue;
+}
+
+.handsontable.listbox-wrapper {
+  color: blue;
+}
+
+.listbox {
+  color: blue;
+}
+
+.handsontable .listbox {
+  color: blue;
+}

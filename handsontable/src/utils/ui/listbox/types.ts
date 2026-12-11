@@ -55,8 +55,19 @@ export interface ListboxOptions extends UiContext {
    * drawn option carries `aria-setsize` and `aria-posinset` while `ariaTags` is on. The row height
    * is measured from the first drawn option, so a list rendered while hidden draws its first rows
    * only, until `render()` runs again with the list shown.
+   *
+   * A function is read on every `render()`, for an owner whose list has room for fewer rows at
+   * one place than at another (an editor's list near the edge of the viewport). The owner calls
+   * `render()` after the answer changed.
    */
-  visibleRows?: number;
+  visibleRows?: number | (() => number | undefined);
+  /**
+   * Draws the content of an option, in place of the label and its `matches`. For an owner whose
+   * labels are not plain text (an editor that shows its choices as HTML). It runs for a new
+   * option element and again when the option object or its index changed, and it must replace the
+   * element's content, never add to it. The option's text content is its accessible name.
+   */
+  renderLabel?(element: HTMLLIElement, option: ListboxOption): void;
   /**
    * Tells whether an option is the chosen one. Give it for a list whose owner holds a value apart
    * from the current option: a select, where the arrows move the current option and the chosen
@@ -136,6 +147,15 @@ export interface ComboboxOptions extends Pick<UiContext, 'eventManager' | 'ariaT
    * an editor that filters its options as the user types. Ignored for a `button` owner.
    */
   autocomplete?: 'list' | 'none';
+  /**
+   * Schedules the write of `aria-activedescendant` for a popup that opened with a current option.
+   * VoiceOver reads nothing for a reference that arrives together with `aria-expanded`, so an
+   * owner whose list opens on a current option passes a timer here (50 ms is what the list select
+   * waits). The option is drawn and scrolled into view at once; only the reference waits. A move
+   * of the current option before the timer names the new option at once. Without it the reference
+   * is written with the open state.
+   */
+  deferActiveOption?(write: () => void): void;
 }
 
 /**
@@ -146,7 +166,11 @@ export interface ComboboxOptions extends Pick<UiContext, 'eventManager' | 'ariaT
  */
 export interface ComboboxConnection {
   /**
-   * Writes the current state to the owner's attributes.
+   * Writes the current state to the owner's attributes: whether the popup is open, and the current
+   * option of the list. The owner calls it after it opened or closed the popup, and after it moved
+   * the current option. The current option is drawn and scrolled into view when it changed since
+   * the last call, or when the popup opened since then, and not otherwise: the user may have
+   * scrolled the list meanwhile. That holds with `ariaTags` off too, where nothing else is done.
    */
   sync(): void;
   /**

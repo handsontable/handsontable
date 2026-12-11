@@ -52,7 +52,7 @@ test.describe('layered editor — scroll round-trip (DEV-26)', { tag: THEMES_TAG
     expect(await grid.isEditorOpen()).toBe(true);
     expect(await grid.holderOpacity()).toBe('1');
 
-    // The inner grid and the editor's ArrowDown shortcut group survived the round trip.
+    // The list and the editor's ArrowDown shortcut group survived the round trip.
     await grid.pressArrowDown();
     await expect.poll(() => grid.list.highlightedOption()).toBe('Alpha');
   });

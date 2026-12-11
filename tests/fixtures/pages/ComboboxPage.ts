@@ -113,50 +113,92 @@ export interface ComboboxListFit {
 }
 
 /**
- * The option rows of an open list, as a selector relative to the editor's holder (`.handsontableInputHolder`).
- * It is for a read that must take the rows and the editor's own state in ONE `evaluate()` (the deferred
- * autocomplete query: `AutocompleteChoicesListPage.listState()`), where two calls of this page object
- * could describe two different lists. Pass it into the evaluation as an argument, never as a literal of
- * the caller's own.
+ * The editor lists come in two shapes, and every selector below matches both, so a caller does not choose.
+ * The `autocomplete` and `dropdown` editors draw a semantic list: a popup (`.ht-editor__list`) that holds
+ * `ul.ht-listbox`, whose `li` options are the rows, with the current one marked `data-ht-active`. The
+ * `handsontable` editor still draws a nested grid (`.handsontableEditor`): each option is a table row and the
+ * current one has a `td.current`.
  */
-export const COMBOBOX_OPTION_ROWS = '.handsontableEditor .ht_master .htCore tbody tr';
+const GRID_LIST = '.handsontableEditor';
+const GRID_ROWS = `${GRID_LIST} .ht_master .htCore tbody tr`;
+const POPUP_LIST = '.ht-editor__list';
+const POPUP_OPTIONS = `${POPUP_LIST} li.ht-listbox__option`;
+/**
+ * The element the input's `aria-controls` names: the nested grid's root, or the `ul` of a semantic list.
+ */
+const LIST_ROOT = `:is(${GRID_LIST}, ${POPUP_LIST} ul.ht-listbox)`;
+/**
+ * The element that scrolls the options, relative to the list element: the nested grid's holder, or the `ul`.
+ */
+const SCROLLER = ':is(.ht_master .wtHolder, ul.ht-listbox)';
 
 /**
- * The highlighted option's mark, relative to one option row. Read with `COMBOBOX_OPTION_ROWS`.
+ * The option rows of an open list, as a selector relative to the editor's holder (`.handsontableInputHolder`):
+ * a table row of the nested grid, or a `li` of a semantic list. It is for a read that must take the rows and
+ * the editor's own state in ONE `evaluate()` (the deferred autocomplete query:
+ * `AutocompleteChoicesListPage.listState()`), where two calls of this page object could describe two
+ * different lists. Pass it into the evaluation as an argument, never as a literal of the caller's own.
+ *
+ * A row's label is the trimmed texts of its `COMBOBOX_OPTION_CELLS` joined with a tab, and a `li` row has
+ * none: its own trimmed text is the label (`ComboboxPage.#readRows()` owns the rule).
+ */
+export const COMBOBOX_OPTION_ROWS = `:is(${GRID_ROWS}, ${POPUP_OPTIONS})`;
+
+/**
+ * The mark of the highlighted option inside a ROW OF THE NESTED GRID, relative to the row. A `li` row of a
+ * semantic list carries its own mark (`data-ht-active`) and has no such descendant: read both shapes at once
+ * with `COMBOBOX_HIGHLIGHTED_ROW` or `COMBOBOX_HIGHLIGHTED_OPTION`.
  */
 export const COMBOBOX_HIGHLIGHTED_CELL = 'td.current';
 
 /**
- * The cells of one option row, relative to the row. An option's label is its cells' trimmed texts joined
- * with a tab (see `ComboboxPage.#readOptions()`, which owns that rule). Read with `COMBOBOX_OPTION_ROWS`.
+ * The highlighted option's ROW (a `tr` holding a `td.current`, or the `li` marked `data-ht-active`),
+ * relative to the editor's holder. At most one matches in a list that keeps one option current.
+ */
+export const COMBOBOX_HIGHLIGHTED_ROW = `:is(${GRID_ROWS}:has(${COMBOBOX_HIGHLIGHTED_CELL}), ${POPUP_OPTIONS}[data-ht-active])`;
+
+/**
+ * The element that draws the highlight (the `td.current` of the nested grid, or the `li` of a semantic list),
+ * relative to the editor's holder. For a read of its look (`ForcedColorsPage`).
+ */
+export const COMBOBOX_HIGHLIGHTED_OPTION =
+  `:is(${GRID_ROWS} ${COMBOBOX_HIGHLIGHTED_CELL}, ${POPUP_OPTIONS}[data-ht-active])`;
+
+/**
+ * The cells of one option row of the NESTED GRID, relative to the row. A `li` row of a semantic list has no
+ * cell: its own text is the label, so a reader of `COMBOBOX_OPTION_ROWS` falls back to the row itself when this
+ * selector finds nothing (`ComboboxPage.#readRows()` owns the rule).
  */
 export const COMBOBOX_OPTION_CELLS = 'td';
 
 /**
- * The part of an option the editor marks as the typed phrase, relative to one option row. Read with
- * `COMBOBOX_OPTION_ROWS`.
+ * The part of an option the editor marks as the typed phrase, relative to one option row (`strong` in both
+ * shapes: `strong.ht-listbox__match` in a semantic list). Read with `COMBOBOX_OPTION_ROWS`.
  */
 export const COMBOBOX_MATCH_MARK = 'strong';
 
 /**
- * The list element of an editor, relative to the editor's holder (`.handsontableInputHolder`). For a
- * measurement that must be taken together with other boxes of the page in one `evaluate()`
+ * The list element of an editor, relative to the editor's holder (`.handsontableInputHolder`): the nested
+ * grid's root, or the popup of a semantic list (`position: fixed`, `data-ht-open` while open, `display: none`
+ * while closed). It matches as a compound, so `${COMBOBOX_LIST} <descendant>` and `holder.querySelector()`
+ * work. For a measurement that must be taken together with other boxes of the page in one `evaluate()`
  * (`EditorContainerResizePage.editorState()`, `HandsontableEditorListPositionPage.geometry()`).
  */
-export const COMBOBOX_LIST = '.handsontableEditor';
+export const COMBOBOX_LIST = `:is(${GRID_LIST}, ${POPUP_LIST})`;
 
 /**
- * The option cells of an open list, relative to the list element (`COMBOBOX_LIST`). For a read that
- * measures them together with other boxes of the page in one `evaluate()`
- * (`DropdownEditorClipPage.reachableOptions()`).
+ * The option elements of an open list (a `td` of the nested grid, a `li` of a semantic list), relative to the
+ * list element (`COMBOBOX_LIST`). For a read that measures them together with other boxes of the page in one
+ * `evaluate()` (`DropdownEditorClipPage.reachableOptions()`).
  */
-export const COMBOBOX_LIST_OPTIONS = '.ht_master tbody td';
+export const COMBOBOX_LIST_OPTIONS = ':is(.ht_master tbody td, li.ht-listbox__option)';
 
 /**
- * The scrolling element of an open list, relative to the list element (`COMBOBOX_LIST`). For a read
- * that scrolls it inside one `evaluate()` (`DropdownEditorClipPage.reachableAcrossListScroll()`).
+ * The scrolling element of an open list (`.wtHolder` of the nested grid, the `ul` of a semantic list), relative
+ * to the list element (`COMBOBOX_LIST`). For a read that scrolls it inside one `evaluate()`
+ * (`DropdownEditorClipPage.reachableAcrossListScroll()`).
  */
-export const COMBOBOX_LIST_SCROLLER = '.wtHolder';
+export const COMBOBOX_LIST_SCROLLER = ':is(.wtHolder, ul.ht-listbox)';
 
 /**
  * A box in the page's coordinates, in CSS pixels.
@@ -169,11 +211,38 @@ export interface ComboboxBox {
 }
 
 /**
+ * One drawn option as `ComboboxPage` reads it from the page, in either shape.
+ */
+interface OptionRow {
+  /**
+   * `list` for a `li` of a semantic list, `grid` for a table row of the nested grid.
+   */
+  shape: 'grid' | 'list';
+  label: string;
+  highlighted: boolean;
+  hovered: boolean;
+  marks: string[];
+  tags: string[];
+  id: string | null;
+  role: string | null;
+  selected: boolean;
+  setSize: string | null;
+  posInSet: string | null;
+}
+
+/**
  * Page object for the option list of the `autocomplete`, `dropdown` and `handsontable` editors.
  *
- * Today the list is a nested Handsontable grid inside the editor's holder: each option is a table row,
- * and the highlighted option's cell carries `current`. This class hides that DOM from the specs. When the
- * list is rebuilt as semantic DOM, only this file changes.
+ * The list has two shapes, and this class reads both with the same methods, so a spec never says which:
+ *
+ * - `list`: the `autocomplete` and `dropdown` editors draw `div.ht-popup.ht-editor__list` (`position: fixed`,
+ *   `data-ht-open` while open, `display: none` while closed) holding `ul.ht-listbox`, the scroll container,
+ *   with one `li.ht-listbox__option` per drawn option. The current option has `data-ht-active`.
+ * - `grid`: the `handsontable` editor still draws a nested Handsontable grid (`.handsontableEditor`): each
+ *   option is a table row, and the highlighted option's cell carries `current`.
+ *
+ * Which shape applies is read from the DOM of the open holder at each call (the tag of an option row says
+ * it), so a caller builds `new ComboboxPage(scope)` for every editor type. An editor holder holds one shape.
  *
  * It reads the DOM only, never the grid instance, so it works in every host. The list renders inside
  * the grid's root, so its scope is the document of the grid (a frame for a grid in an iframe), also
@@ -182,9 +251,13 @@ export interface ComboboxBox {
 export class ComboboxPage {
   readonly scope: UiScope;
   readonly input: Locator;
+  readonly #holder: Locator;
   readonly #list: Locator;
+  readonly #listRoot: Locator;
   readonly #options: Locator;
+  readonly #targets: Locator;
   readonly #anyList: Locator;
+  readonly #anyOptions: Locator;
 
   /**
    * Builds the page object for the open editor's list.
@@ -193,12 +266,19 @@ export class ComboboxPage {
    */
   constructor(scope: UiScope) {
     const holder = scope.locator('.handsontableInputHolder:not(.ht_editor_hidden)');
+    const anyHolder = scope.locator('.handsontableInputHolder');
 
     this.scope = scope;
+    this.#holder = holder;
+    // The field is the same input in both shapes: `input.ht-editor__input.handsontableInput`.
     this.input = holder.locator('.handsontableInput');
-    this.#list = holder.locator('.handsontableEditor');
-    this.#options = this.#list.locator('.ht_master .htCore tbody tr');
-    this.#anyList = scope.locator('.handsontableInputHolder .handsontableEditor');
+    this.#list = holder.locator(`${GRID_LIST}, ${POPUP_LIST}`);
+    this.#listRoot = holder.locator(LIST_ROOT);
+    this.#options = holder.locator(`${GRID_ROWS}, ${POPUP_OPTIONS}`);
+    // The element a press, a hover or a tap aims at: the first cell of a table row, or the `li` itself.
+    this.#targets = holder.locator(`${GRID_ROWS} td:first-of-type, ${POPUP_OPTIONS}`);
+    this.#anyList = anyHolder.locator(`${GRID_LIST}, ${POPUP_LIST}`);
+    this.#anyOptions = anyHolder.locator(`${GRID_ROWS}, ${POPUP_OPTIONS}`);
   }
 
   /**
@@ -216,14 +296,14 @@ export class ComboboxPage {
   }
 
   /**
-   * The labels of the drawn options, top to bottom: each option's cells joined with a tab, so an
-   * option of a `handsontable` editor with several columns reads as its whole row. The list is
-   * virtualized, so a long list has options this does not return.
+   * The labels of the drawn options, top to bottom. In the nested grid an option's cells are joined with a
+   * tab, so an option of a `handsontable` editor with several columns reads as its whole row; a `li` reads as
+   * its trimmed text. The list is virtualized, so a long list has options this does not return.
    *
    * @returns {Promise<string[]>} The labels.
    */
   async optionLabels(): Promise<string[]> {
-    return (await this.#readOptions()).labels;
+    return (await this.#readRows(this.#options)).map(row => row.label);
   }
 
   /**
@@ -233,9 +313,7 @@ export class ComboboxPage {
    * @returns {Promise<string|null>} The label.
    */
   async highlightedOption(): Promise<string | null> {
-    const { labels, highlighted } = await this.#readOptions();
-
-    return highlighted.length === 0 ? null : labels[highlighted[0]];
+    return (await this.highlightedOptions())[0] ?? null;
   }
 
   /**
@@ -246,13 +324,7 @@ export class ComboboxPage {
    * @returns {Promise<string|null>} The label.
    */
   async hoveredOption(): Promise<string | null> {
-    return this.#options.evaluateAll((rows) => {
-      const row = rows.find(candidate => candidate.matches(':hover'));
-
-      return row === undefined ? null : Array.from(row.querySelectorAll('td'))
-        .map(cell => (cell.textContent ?? '').trim())
-        .join('\t');
-    });
+    return (await this.#readRows(this.#options)).find(row => row.hovered)?.label ?? null;
   }
 
   /**
@@ -262,9 +334,7 @@ export class ComboboxPage {
    * @returns {Promise<string[]>} The labels.
    */
   async highlightedOptions(): Promise<string[]> {
-    const { labels, highlighted } = await this.#readOptions();
-
-    return highlighted.map(index => labels[index]);
+    return (await this.#readRows(this.#options)).filter(row => row.highlighted).map(row => row.label);
   }
 
   /**
@@ -282,7 +352,8 @@ export class ComboboxPage {
   /**
    * How many editor lists in the scope are displayed, whether or not their editors are shown. A grid
    * has one list on screen at a time, so a count above `1` is a list left on screen by an editor that
-   * moved on.
+   * moved on. A semantic list that is closed keeps its popup in the DOM with `display: none`, which does
+   * not count.
    *
    * @returns {Promise<number>} The number of displayed lists.
    */
@@ -298,10 +369,7 @@ export class ComboboxPage {
    * @returns {Promise<string[]>} The labels.
    */
   async renderedOptionLabels(): Promise<string[]> {
-    return this.#anyList.locator('.ht_master .htCore tbody tr').evaluateAll((rows, cells) => rows.map(row =>
-      // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
-      Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t')),
-    COMBOBOX_OPTION_CELLS);
+    return (await this.#readRows(this.#anyOptions)).map(row => row.label);
   }
 
   /**
@@ -312,13 +380,7 @@ export class ComboboxPage {
    * @returns {Promise<string|null>} The label.
    */
   async renderedHighlightedOption(): Promise<string | null> {
-    return this.#anyList.locator('.ht_master .htCore tbody tr').evaluateAll((rows, [cells, highlightedCell]) => {
-      const row = rows.find(candidate => candidate.querySelector(highlightedCell) !== null);
-
-      // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
-      return row === undefined ? null
-        : Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t');
-    }, [COMBOBOX_OPTION_CELLS, COMBOBOX_HIGHLIGHTED_CELL] as const);
+    return (await this.#readRows(this.#anyOptions)).find(row => row.highlighted)?.label ?? null;
   }
 
   /**
@@ -331,21 +393,25 @@ export class ComboboxPage {
   }
 
   /**
-   * The names of every `aria-*` attribute on the editor's input, on the list itself, and on the drawn
-   * options (each name once, in the order first met). With `ariaTags: false` the editor writes none of
-   * its own.
+   * The names of every `aria-*` attribute on the editor's input, on the list itself (the nested grid's root,
+   * or the popup and the `ul` of a semantic list), and on the drawn options (each name once, in the order
+   * first met). With `ariaTags: false` the editor writes none of its own.
    *
    * @returns {Promise<{ input: string[], list: string[], options: string[] }>} The attribute names.
    */
   async ariaAttributeNames(): Promise<{ input: string[], list: string[], options: string[] }> {
     const input = await this.input.evaluate(field => field.getAttributeNames().filter(name => name.startsWith('aria-')));
-    const { list, options } = await this.#list.evaluate((root) => {
+    const list = await this.#list.evaluate((root, listRootSelector) => {
+      const ariaNames = (element: Element) => element.getAttributeNames().filter(name => name.startsWith('aria-'));
+      const inner = root.querySelector(listRootSelector);
+
+      return [...new Set([...ariaNames(root), ...(inner ? ariaNames(inner) : [])])];
+    }, LIST_ROOT);
+    const options = await this.#options.evaluateAll((rows) => {
       const ariaNames = (element: Element) => element.getAttributeNames().filter(name => name.startsWith('aria-'));
 
-      return {
-        list: ariaNames(root),
-        options: [...new Set(Array.from(root.querySelectorAll('.ht_master .htCore tbody tr td')).flatMap(ariaNames))],
-      };
+      return [...new Set(rows.flatMap(row => (row.localName === 'li' ? ariaNames(row)
+        : Array.from(row.querySelectorAll('td')).flatMap(ariaNames))))];
     });
 
     return { input, list, options };
@@ -354,38 +420,45 @@ export class ComboboxPage {
   /**
    * Each drawn option's label and marked phrases, top to bottom, in one read: the label as
    * `optionLabels()` reads it, and the text of the parts of the option the editor marks as matching what
-   * was typed (today a `strong` element). An option with no match has no marks. The label says where in
+   * was typed (a `strong` element). An option with no match has no marks. The label says where in
    * the option the phrase sits.
    *
    * @returns {Promise<{ label: string, marks: string[] }[]>} One entry per drawn option.
    */
   async markedOptions(): Promise<{ label: string, marks: string[] }[]> {
-    return this.#options.evaluateAll((rows, [cells, mark]) => rows.map(row => ({
-      // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
-      label: Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t'),
-      marks: Array.from(row.querySelectorAll(mark)).map(node => node.textContent ?? ''),
-    })), [COMBOBOX_OPTION_CELLS, COMBOBOX_MATCH_MARK] as const);
+    return (await this.#readRows(this.#options)).map(({ label, marks }) => ({ label, marks }));
   }
 
   /**
-   * How many nodes inside the open list the accessibility tree could expose besides its options: a
-   * table row, a row group, a table that is not presentational, or a wrapper `div` that is neither
-   * presentational nor hidden from the tree. A list that exposes only its options reads `0`.
+   * How many nodes inside the open list the accessibility tree could expose besides its options. In the
+   * nested grid: a table row, a row group, a table that is not presentational, or a wrapper `div` that is
+   * neither presentational nor hidden from the tree. In a semantic list: any element inside the popup other
+   * than its `ul` listbox, the option `li` and what an option holds, that is neither presentational nor
+   * hidden from the tree. A list that exposes only its options reads `0`.
    *
    * @returns {Promise<number>} The number of nodes.
    */
   async exposedNonOptionCount(): Promise<number> {
-    return this.#list.evaluate(list => list.querySelectorAll([
-      '[role="row"]',
-      '[role="rowgroup"]',
-      'table:not([role="presentation"])',
-      'div:not([role="presentation"], [aria-hidden="true"], [aria-hidden="true"] *)',
-    ].join(', ')).length);
+    return this.#list.evaluate((list) => {
+      if (list.matches('.ht-editor__list')) {
+        return Array.from(list.querySelectorAll('*')).filter(element => !element.matches('ul.ht-listbox')
+          && element.closest('li.ht-listbox__option') === null
+          && element.closest('[role="presentation"], [aria-hidden="true"]') === null).length;
+      }
+
+      return list.querySelectorAll([
+        '[role="row"]',
+        '[role="rowgroup"]',
+        'table:not([role="presentation"])',
+        'div:not([role="presentation"], [aria-hidden="true"], [aria-hidden="true"] *)',
+      ].join(', ')).length;
+    });
   }
 
   /**
    * The elements inside the open list that carry a `tabindex`, and so could take the focus, each read as
-   * its tag and first class (`td`, `div.wtHolder`). An empty list means no part of the list is a tab stop.
+   * its tag and first class (`td`, `div.wtHolder`, `li.ht-list__item`). An empty list means no part of the
+   * list is a tab stop.
    *
    * @returns {Promise<string[]>} One description per element.
    */
@@ -424,11 +497,12 @@ export class ComboboxPage {
   }
 
   /**
-   * The first cell of the one drawn option with this label, read as `optionLabels()` reads it. It waits
-   * for an option to be drawn, and throws when no drawn option, or more than one, has the label.
+   * The element to aim at for the one drawn option with this label, read as `optionLabels()` reads it: its
+   * first cell in the nested grid, the `li` in a semantic list. It waits for an option to be drawn, and
+   * throws when no drawn option, or more than one, has the label.
    *
    * @param {string} label The option's label.
-   * @returns {Promise<Locator>} The option's first cell.
+   * @returns {Promise<Locator>} The option's element.
    */
   async #uniqueOption(label: string): Promise<Locator> {
     await expect(this.#options.first()).toBeVisible();
@@ -440,7 +514,7 @@ export class ComboboxPage {
       throw new Error(`Expected one option labeled ${JSON.stringify(label)}, found ${matches.length}.`);
     }
 
-    return this.#options.nth(matches[0]).locator('td').first();
+    return this.#targets.nth(matches[0]);
   }
 
   /**
@@ -466,13 +540,14 @@ export class ComboboxPage {
   }
 
   /**
-   * The box of the table that holds the open list's options, or `null` while no list is open. It is not
-   * the box the list shows: the table can be taller than the box that shows it, which scrolls.
+   * The box that holds the open list's options, or `null` while no list is open: the table of the nested
+   * grid, which can be taller than the box that shows it, which scrolls; in a semantic list the `ul` that
+   * scrolls, which is the box that shows the options (their total height is `scrollHeight`, not a box).
    *
    * @returns {Promise<ComboboxBox|null>} The box.
    */
   async listBox(): Promise<ComboboxBox | null> {
-    return this.#list.locator('.ht_master .htCore').boundingBox();
+    return this.#holder.locator(`${GRID_LIST} .ht_master .htCore, ${POPUP_LIST} ul.ht-listbox`).boundingBox();
   }
 
   /**
@@ -481,17 +556,22 @@ export class ComboboxPage {
    * @returns {Promise<ComboboxBox|null>} The box.
    */
   async firstOptionBox(): Promise<ComboboxBox | null> {
-    return this.#options.first().locator('td').first().boundingBox();
+    return this.#targets.first().boundingBox();
   }
 
   /**
    * The height of the open list's visible area, in CSS pixels: what the editor sized the list to, which
-   * does not account for a clip above the list (`optionVisibleHeight()` does).
+   * does not account for a clip above the list (`optionVisibleHeight()` does). In a semantic list it is the
+   * height of the scrolling `ul`, without the popup's border.
    *
    * @returns {Promise<number>} The height.
    */
   async listHeight(): Promise<number> {
-    return this.#list.locator('.ht_master .wtHolder').evaluate(holder => holder.getBoundingClientRect().height);
+    return this.#list.evaluate((list, scrollerSelector) => {
+      const scroller = list.querySelector(scrollerSelector) as HTMLElement;
+
+      return scroller.getBoundingClientRect().height;
+    }, SCROLLER);
   }
 
   /**
@@ -500,11 +580,11 @@ export class ComboboxPage {
    * @returns {Promise<boolean>} `true` when the list scrolls.
    */
   async isScrollable(): Promise<boolean> {
-    return this.#list.evaluate((list) => {
-      const holder = list.querySelector('.ht_master .wtHolder');
+    return this.#list.evaluate((list, scrollerSelector) => {
+      const scroller = list.querySelector(scrollerSelector);
 
-      return holder !== null && holder.scrollHeight > holder.clientHeight;
-    });
+      return scroller !== null && scroller.scrollHeight > scroller.clientHeight;
+    }, SCROLLER);
   }
 
   /**
@@ -536,11 +616,14 @@ export class ComboboxPage {
   /**
    * Starts counting the redraws of every editor list the scope holds now, whether or not its editor is
    * shown: the DOM changes inside it (attributes, nodes and text) other than the `style` of the list's
-   * own box, which a list that follows its cell writes on every scroll. A list is created when its
-   * editor first opens, so call this after opening every editor the watched steps use:
-   * `redrawCount()` throws on a list that appeared later, which it cannot have watched. Read the count
-   * with `redrawCount()`. Pair it with a step that does redraw the list, so a count of zero cannot come
-   * from a watcher that sees nothing.
+   * own box (the nested grid's root, the popup of a semantic list), which a list that follows its cell
+   * writes on every scroll. A list is created when its editor first opens, so call this after opening every
+   * editor the watched steps use: `redrawCount()` throws on a list that appeared later, which it cannot
+   * have watched. Read the count with `redrawCount()`. Pair it with a step that does redraw the list, so a
+   * count of zero cannot come from a watcher that sees nothing.
+   *
+   * A semantic list redraws by changing the options of its `ul`, so a step that opens or closes the popup
+   * counts too (`data-ht-open` is an attribute of the popup).
    */
   async watchRedraws(): Promise<void> {
     await this.#anyList.evaluateAll((roots) => {
@@ -608,31 +691,50 @@ export class ComboboxPage {
   }
 
   /**
-   * Reads the drawn options in one pass: each row's cells joined with a tab (the label rule of this
-   * page object, which every other reader of an option's label follows), and the indexes of the rows
-   * that hold a highlighted cell, top to bottom.
+   * Reads the drawn options in one pass, whatever the shape: each option's label (a table row's cells
+   * joined with a tab, a `li`'s own text, trimmed: the label rule of this page object, which every other
+   * reader of an option's label follows), whether it is highlighted (`td.current` in a row,
+   * `data-ht-active` on a `li`) or hovered, the text of its marked phrases, the tags of the elements it
+   * draws, and its ARIA attributes.
    *
-   * @returns {Promise<{ labels: string[], highlighted: number[] }>} The options.
+   * @param {Locator} options The option rows to read (those of the open holder, or of every holder).
+   * @returns {Promise<OptionRow[]>} The options, top to bottom.
    */
-  async #readOptions(): Promise<{ labels: string[], highlighted: number[] }> {
-    return this.#options.evaluateAll((rows, [cells, highlightedCell]) => ({
-      labels: rows.map(row => Array.from(row.querySelectorAll(cells))
-        .map(cell => (cell.textContent ?? '').trim())
-        .join('\t')),
-      highlighted: rows.flatMap((row, index) => (row.querySelector(highlightedCell) !== null ? [index] : [])),
-    }), [COMBOBOX_OPTION_CELLS, COMBOBOX_HIGHLIGHTED_CELL] as const);
+  async #readRows(options: Locator): Promise<OptionRow[]> {
+    return options.evaluateAll((rows, [cells, highlightedCell, mark]) => rows.map((row) => {
+      const isList = row.localName === 'li';
+      // The option's own elements: its cells in the nested grid, the `li` itself in a semantic list.
+      const own = isList ? [row] : Array.from(row.querySelectorAll(cells));
+      const first = own[0] as Element | undefined;
+
+      return {
+        shape: isList ? 'list' as const : 'grid' as const,
+        label: own.map(cell => (cell.textContent ?? '').trim()).join('\t'),
+        highlighted: isList ? row.hasAttribute('data-ht-active') : row.querySelector(highlightedCell) !== null,
+        hovered: row.matches(':hover'),
+        marks: Array.from(row.querySelectorAll(mark)).map(node => node.textContent ?? ''),
+        tags: Array.from(row.querySelectorAll(isList ? '*' : `${cells} *`)).map(element => element.localName),
+        id: first?.getAttribute('id') || null,
+        role: first?.getAttribute('role') ?? null,
+        selected: first?.getAttribute('aria-selected') === 'true',
+        setSize: first?.getAttribute('aria-setsize') ?? null,
+        posInSet: first?.getAttribute('aria-posinset') ?? null,
+      };
+    }), [COMBOBOX_OPTION_CELLS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_MATCH_MARK] as const);
   }
 
   /**
-   * The cell of an option by its text, drawn or not: for a wait that must also see the option gone.
+   * The element of an option by its text, drawn or not: for a wait that must also see the option gone.
+   * A `td` of the nested grid, or the `li` of a semantic list.
    *
    * @param {string} label The option's label, for a single-column option.
-   * @returns {Locator} The cell.
+   * @returns {Locator} The element.
    */
   #optionCells(label: string): Locator {
     const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    return this.#list.locator('.ht_master .htCore tbody td').filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) });
+    return this.#holder.locator(`${GRID_ROWS} td, ${POPUP_OPTIONS}`)
+      .filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) });
   }
 
   /**
@@ -641,9 +743,9 @@ export class ComboboxPage {
    * @returns {Promise<ComboboxReferences>} The resolved references.
    */
   async references(): Promise<ComboboxReferences> {
-    return this.input.evaluate((input) => {
+    return this.input.evaluate((input, listRootSelector) => {
       const root = input.getRootNode() as Document | ShadowRoot;
-      const listRoot = input.closest('.handsontableInputHolder')?.querySelector('.handsontableEditor') ?? null;
+      const listRoot = input.closest('.handsontableInputHolder')?.querySelector(listRootSelector) ?? null;
       const resolve = (name: string) => {
         const id = input.getAttribute(name);
 
@@ -664,16 +766,17 @@ export class ComboboxPage {
           inList: listRoot !== null && listRoot.contains(active),
         },
       };
-    });
+    }, LIST_ROOT);
   }
 
   /**
-   * The ARIA attributes on the open list itself.
+   * The ARIA attributes on the open list itself: the nested grid's root, or the `ul` of a semantic list
+   * (the element the input's `aria-controls` names).
    *
    * @returns {Promise<ComboboxListAria>} The attributes, `null` where absent.
    */
   async listAria(): Promise<ComboboxListAria> {
-    return this.#list.evaluate(list => ({
+    return this.#listRoot.evaluate(list => ({
       role: list.getAttribute('role'),
       live: list.getAttribute('aria-live'),
       relevant: list.getAttribute('aria-relevant'),
@@ -682,24 +785,15 @@ export class ComboboxPage {
 
   /**
    * Each drawn option's label, read as `optionLabels()` reads it, its `id`, and its ARIA attributes
-   * (`selected` is `aria-selected="true"`), top to bottom, in one read. The list is virtualized, so a long list has options this does not return.
+   * (`selected` is `aria-selected="true"`), top to bottom, in one read. The list is virtualized, so a long
+   * list has options this does not return.
    *
    * @returns {Promise<ComboboxOptionAria[]>} One entry per drawn option.
    */
   async optionAria(): Promise<ComboboxOptionAria[]> {
-    return this.#options.evaluateAll((rows, cells) => rows.map((row) => {
-      const option = row.querySelector(cells);
-
-      return {
-        // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
-        label: Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t'),
-        id: option?.getAttribute('id') || null,
-        role: option?.getAttribute('role') ?? null,
-        selected: option?.getAttribute('aria-selected') === 'true',
-        setSize: option?.getAttribute('aria-setsize') ?? null,
-        posInSet: option?.getAttribute('aria-posinset') ?? null,
-      };
-    }), COMBOBOX_OPTION_CELLS);
+    return (await this.#readRows(this.#options)).map(({ label, id, role, selected, setSize, posInSet }) => ({
+      label, id, role, selected, setSize, posInSet,
+    }));
   }
 
   /**
@@ -721,29 +815,33 @@ export class ComboboxPage {
    * @returns {Promise<string[][]>} The marked text of each option.
    */
   async matchHighlights(): Promise<string[][]> {
-    return this.#options.evaluateAll(rows => rows.map(row => Array.from(row.querySelectorAll('td strong'))
-      .map(mark => mark.textContent ?? '')));
+    return (await this.#readRows(this.#options)).map(row => row.marks);
   }
 
   /**
-   * Where the open list stands and what it shows: its box in the viewport, the width of its first option,
-   * whether its content is wider than its box, the distance from one option to the next, and the labels (read as `optionLabels()` reads them) of
-   * the options that lie whole inside the list's own scroll box, top to bottom. Only that box is
-   * measured: an ancestor that clips the list (the grid's root, a modal) is not, so an option that
-   * `visibleOptions` names can still be cut off by it.
+   * Where the open list stands and what it shows: its box in the viewport (the border box of the nested
+   * grid's root, or of the popup of a semantic list), the width of its first option, whether its content is
+   * wider than its box, the distance from one option to the next, and the labels (read as `optionLabels()`
+   * reads them) of the options that lie whole inside the list's own scroll box (the content box of the
+   * scrolling element), top to bottom. Only that box is measured: an ancestor that clips the list (the
+   * grid's root, a modal) is not, so an option that `visibleOptions` names can still be cut off by it.
    *
    * @returns {Promise<ComboboxGeometry>} The geometry.
    */
   async geometry(): Promise<ComboboxGeometry> {
     // One evaluation, so the box, the pitch and the whole options describe the same draw of the list.
-    return this.#list.evaluate((list, cells) => {
-      const scroller = list.querySelector('.ht_master .wtHolder');
+    return this.#list.evaluate((list, [scrollerSelector, cells]) => {
+      const isList = list.matches('.ht-editor__list');
+      const scroller = list.querySelector(scrollerSelector);
       const holder = scroller ?? list;
       const box = list.getBoundingClientRect();
-      const scrollBox = scroller?.getBoundingClientRect();
-      const first = list.querySelector('.ht_master .htCore tbody tr td');
-      const rowElements = Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'));
+      const scrollRect = scroller?.getBoundingClientRect();
+      const rowElements = Array.from(list.querySelectorAll(isList ? 'li.ht-listbox__option' : '.ht_master .htCore tbody tr'));
+      const first = isList ? rowElements[0] : list.querySelector('.ht_master .htCore tbody tr td');
       const rows = rowElements.map(row => row.getBoundingClientRect());
+      // The scroll box is the content box of the scrolling element: a border of the `ul` is not room.
+      const scrollTop = scroller !== null && scrollRect !== undefined ? scrollRect.top + scroller.clientTop : 0;
+      const scrollBottom = scroller !== null ? scrollTop + scroller.clientHeight : 0;
       let optionPitch = 0;
 
       if (rows.length > 1) {
@@ -760,12 +858,13 @@ export class ComboboxPage {
         overflowsHorizontally: list.scrollWidth > list.clientWidth || holder.scrollWidth > holder.clientWidth,
         optionPitch,
         visibleOptions: rowElements
-          .filter((_row, index) => scrollBox !== undefined
-            && rows[index].top >= scrollBox.top - 1 && rows[index].bottom <= scrollBox.bottom + 1)
-          // The label rule is `#readOptions()`: the trimmed texts of the cells, joined with a tab.
-          .map(row => Array.from(row.querySelectorAll(cells)).map(cell => (cell.textContent ?? '').trim()).join('\t')),
+          .filter((_row, index) => scroller !== null
+            && rows[index].top >= scrollTop - 1 && rows[index].bottom <= scrollBottom + 1)
+          // The label rule is `#readRows()`: the trimmed texts of the cells, joined with a tab; a `li` is its own.
+          .map(row => (isList ? [row] : Array.from(row.querySelectorAll(cells)))
+            .map(cell => (cell.textContent ?? '').trim()).join('\t')),
       };
-    }, COMBOBOX_OPTION_CELLS);
+    }, [SCROLLER, COMBOBOX_OPTION_CELLS] as const);
   }
 
   /**
@@ -776,30 +875,34 @@ export class ComboboxPage {
    * @returns {Promise<ComboboxListFit>} The fit.
    */
   async listFit(): Promise<ComboboxListFit> {
-    return this.#list.evaluate((list) => {
-      const holder = list.querySelector('.ht_master .wtHolder') as HTMLElement;
-      const box = holder.getBoundingClientRect();
-      const rows = Array.from(list.querySelectorAll('.ht_master .htCore tbody tr'));
+    return this.#list.evaluate((list, scrollerSelector) => {
+      const isList = list.matches('.ht-editor__list');
+      const holder = list.querySelector(scrollerSelector) as HTMLElement;
+      const rect = holder.getBoundingClientRect();
+      // The visible box is the scroller's content box: a `ul`'s own border is not room for an option.
+      const boxTop = rect.top + holder.clientTop;
+      const boxBottom = isList ? boxTop + holder.clientHeight : rect.bottom;
+      const rows = Array.from(list.querySelectorAll(isList ? 'li.ht-listbox__option' : '.ht_master .htCore tbody tr'));
       const whole = rows.filter((row) => {
-        const rect = row.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
 
-        return rect.top >= box.top - 0.5 && rect.bottom <= box.bottom + 0.5;
+        return rowRect.top >= boxTop - 0.5 && rowRect.bottom <= boxBottom + 0.5;
       });
 
-      const lastWhole = whole.length > 0 ? whole[whole.length - 1].getBoundingClientRect().bottom : box.top;
+      const lastWhole = whole.length > 0 ? whole[whole.length - 1].getBoundingClientRect().bottom : boxTop;
 
       return {
         wholeOptions: whole.length,
-        slack: Math.round(box.bottom - lastWhole),
+        slack: Math.round(boxBottom - lastWhole),
         scrollsVertically: holder.scrollHeight > holder.clientHeight + 1,
         scrollsHorizontally: holder.scrollWidth > holder.clientWidth + 1,
       };
-    });
+    }, SCROLLER);
   }
 
   /**
    * The width of the content area of the list's box, in pixels: the room its options and its scrollbar
-   * share, without the box's border.
+   * share, without the box's border (the nested grid's root, or the popup of a semantic list).
    *
    * @returns {Promise<number>} The width.
    */
@@ -808,18 +911,19 @@ export class ComboboxPage {
   }
 
   /**
-   * The width of the scrollbar the list's box draws, in pixels: the box's outer width minus the width of
-   * its content area. It is 0 when the browser draws no scrollbar (a headless launch hides them) or the
-   * scrollbar overlays the content.
+   * The width of the scrollbar the list's box draws, in pixels: the scrolling element's outer width minus
+   * the width of its content area. It is 0 when the browser draws no scrollbar (a headless launch hides
+   * them) or the scrollbar overlays the content.
    *
    * @returns {Promise<number>} The width.
    */
   async listScrollbarWidth(): Promise<number> {
-    return this.#list.evaluate((list) => {
-      const holder = list.querySelector('.ht_master .wtHolder') as HTMLElement;
+    return this.#list.evaluate((list, scrollerSelector) => {
+      const holder = list.querySelector(scrollerSelector) as HTMLElement;
 
-      return holder.offsetWidth - holder.clientWidth;
-    });
+      // A border of the scroller is not a scrollbar.
+      return holder.offsetWidth - holder.clientWidth - (holder.clientLeft * 2);
+    }, SCROLLER);
   }
 
   /**
@@ -843,13 +947,13 @@ export class ComboboxPage {
   /**
    * The tag names of the elements drawn inside each option, top to bottom, in document order, so an
    * option written as markup reads as its elements and one written as text reads as none. The list is
-   * virtualized, so a long list has options this does not return.
+   * virtualized, so a long list has options this does not return. The phrase a list marks as matching
+   * the typed text is a `strong` element too.
    *
    * @returns {Promise<string[][]>} One list of tag names per drawn option.
    */
   async optionElementTags(): Promise<string[][]> {
-    return this.#options.evaluateAll(rows => rows.map(row => Array.from(row.querySelectorAll('td *'))
-      .map(element => element.localName)));
+    return (await this.#readRows(this.#options)).map(row => row.tags);
   }
 }
 
@@ -859,13 +963,14 @@ export class ComboboxPage {
  * `ComboboxPage.references()`, whose input is the one in a shown holder, it starts from the editor
  * instance's field (`window.hot`, which the fixture exposes), so it also reads while the list is hidden
  * (a grid scroll hid it, a theme change closed it): a field that keeps a reference to a hidden list reads
- * as that reference instead of as a timeout.
+ * as that reference instead of as a timeout. It reads both list shapes (a semantic list's `ul` is the list the
+ * field controls; the nested grid's root is the list of a `handsontable` editor).
  *
  * @param {Page} page The page of the fixture.
  * @returns {Promise<ComboboxFieldReferences>} The references.
  */
 export async function readActiveEditorReferences(page: Page): Promise<ComboboxFieldReferences> {
-  return page.evaluate(([listSelector, optionRows, highlightedCell]) => {
+  return page.evaluate(([listRootSelector, highlightedRowSelector]) => {
     const { hot } = window as unknown as { hot: { getActiveEditor(): { TEXTAREA?: HTMLElement } | undefined } };
     const input = hot.getActiveEditor()?.TEXTAREA;
 
@@ -875,13 +980,12 @@ export async function readActiveEditorReferences(page: Page): Promise<ComboboxFi
 
     const root = input.getRootNode() as Document | ShadowRoot;
     const holder = input.closest('.handsontableInputHolder');
-    const listRoot = holder?.querySelector(listSelector) ?? null;
+    const listRoot = holder?.querySelector(listRootSelector) ?? null;
     const controlsNamed = input.getAttribute('aria-controls');
     const activeNamed = input.getAttribute('aria-activedescendant');
     const controls = controlsNamed === null ? null : root.getElementById(controlsNamed);
     const active = activeNamed === null ? null : root.getElementById(activeNamed);
-    const highlightedRow = Array.from(holder?.querySelectorAll(optionRows) ?? [])
-      .find(row => row.querySelector(highlightedCell) !== null) ?? null;
+    const highlightedRow = holder?.querySelector(highlightedRowSelector) ?? null;
 
     return {
       controlsNamed,
@@ -898,5 +1002,5 @@ export async function readActiveEditorReferences(page: Page): Promise<ComboboxFi
       },
       activeIsHighlighted: active !== null && highlightedRow !== null && highlightedRow.contains(active),
     };
-  }, [COMBOBOX_LIST, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL] as const);
+  }, [LIST_ROOT, COMBOBOX_HIGHLIGHTED_ROW] as const);
 }

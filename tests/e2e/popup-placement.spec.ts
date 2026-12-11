@@ -158,7 +158,7 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
     ],
   },
   'autocomplete-list': {
-    code: 'handsontable/src/editors/handsontableEditor/handsontableEditor.ts (flip, #writeDropdownTop), anchored at the cell',
+    code: 'handsontable/src/editors/autocompleteEditor/autocompleteEditor.ts (flip, #writeDropdownTop), anchored at the cell',
     config: LIST_CONFIG,
     notes: [
       'The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid\'s workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport\'s inline edges the list does not flip and runs past the viewport.',
@@ -168,7 +168,7 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
     ],
   },
   'dropdown-list': {
-    code: 'handsontable/src/editors/handsontableEditor/handsontableEditor.ts (flip, #writeDropdownTop), anchored at the cell',
+    code: 'handsontable/src/editors/autocompleteEditor/autocompleteEditor.ts (flip, #writeDropdownTop), anchored at the cell',
     config: LIST_CONFIG,
     notes: [
       'The vertical flip measures the room above and below the cell against `clientHeight` (`getVerticalRoom`). The horizontal flip measures it against the grid\'s workspace (`hot.view.getWorkspaceWidth()`), or against the viewport when the window scrolls the grid horizontally (`isHorizontallyScrollableByWindow()`), so at the viewport\'s inline edges the list does not flip and runs past the viewport.',
@@ -189,14 +189,14 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
     ],
   },
   'autocomplete-list-last-column': {
-    code: 'handsontable/src/editors/handsontableEditor/handsontableEditor.ts (flip, #writeDropdownTop), anchored at a cell in the grid\'s last column',
+    code: 'handsontable/src/editors/autocompleteEditor/autocompleteEditor.ts (flip, #writeDropdownTop), anchored at a cell in the grid\'s last column',
     config: LIST_CONFIG,
     notes: [
       'The cell sits at the inline end of the grid\'s workspace, so the list has no room toward the inline end and flips.',
     ],
   },
   'dropdown-list-last-column': {
-    code: 'handsontable/src/editors/handsontableEditor/handsontableEditor.ts (flip, #writeDropdownTop), anchored at a cell in the grid\'s last column',
+    code: 'handsontable/src/editors/autocompleteEditor/autocompleteEditor.ts (flip, #writeDropdownTop), anchored at a cell in the grid\'s last column',
     config: LIST_CONFIG,
     notes: [
       'Opening the editor on a cell with a value focuses its input, wider than the cell, without `preventScroll`: when the input runs past the viewport\'s inline end, the window scrolls and the cell leaves the spot it was placed at. `reads` hold the cell where it ended up.',
@@ -211,14 +211,14 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
     ],
   },
   'autocomplete-list-holder-end': {
-    code: 'handsontable/src/editors/handsontableEditor/handsontableEditor.ts (flip, #writeDropdownTop), anchored at the last cell of a grid that scrolls its own holder',
+    code: 'handsontable/src/editors/autocompleteEditor/autocompleteEditor.ts (flip, #writeDropdownTop), anchored at the last cell of a grid that scrolls its own holder',
     config: LIST_CONFIG,
     notes: [
       'The grid scrolls its own holder on both axes, scrolled to its end: the cell sits at the workspace\'s inline end and block end. `reads.grid.holderScroll` is the holder\'s scroll.',
     ],
   },
   'dropdown-list-holder-end': {
-    code: 'handsontable/src/editors/handsontableEditor/handsontableEditor.ts (flip, #writeDropdownTop), anchored at the last cell of a grid that scrolls its own holder',
+    code: 'handsontable/src/editors/autocompleteEditor/autocompleteEditor.ts (flip, #writeDropdownTop), anchored at the last cell of a grid that scrolls its own holder',
     config: LIST_CONFIG,
     notes: [
       'The grid scrolls its own holder on both axes, scrolled to its end: the cell sits at the workspace\'s inline end and block end. `reads.grid.holderScroll` is the holder\'s scroll.',

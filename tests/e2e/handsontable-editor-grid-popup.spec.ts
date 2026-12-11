@@ -416,19 +416,17 @@ for (const cellType of LISTBOX_CELL_TYPES) {
 }
 
 /**
- * The field names an option the list has not drawn yet once the list's scroll draws it. Strict mode
- * highlights the choice the typed text completes to without scrolling the list, so that wait can
- * outlive the highlight: a later scroll must not point the field back at an option the list no longer
- * highlights.
+ * The field names the highlighted option of an `autocomplete` list while the list scrolls under it. The list keeps
+ * the highlighted option in the document when a scroll takes it out of view, so `aria-activedescendant` always
+ * names an element. A scroll that draws an option highlighted earlier must not point the field back at it: the
+ * highlight moved on.
  *
- * Named exception to reading the list through `ComboboxPage` and real input: the state under test is a
- * highlight on an option the list has not drawn, with no scroll to it. Typing cannot make it. A strict
- * `autocomplete` scrolls to the choice the typed text completes to (measured: after typing `Al 151` the
- * list has drawn `Al 141` to `Al 153`), a keyboard move scrolls too, and a wheel turn changes the drawn
- * rows without moving the highlight. Only the nested grid's own `selectCell(row, 0, ..., false)` selects
- * an undrawn row, so this block drives and reads that grid through `EditorListA11yPage`.
+ * The nested grid this block used to drive had a different state to guard: its highlight could sit on a row the
+ * grid had not drawn, and the field waited for the scroll that drew it, a wait that could outlive the highlight.
+ * The list has no such state (the current option is always drawn), so the scenario is the one a user can reach:
+ * highlight an option with the keys, move the highlight back, and wheel the list to the option highlighted first.
  */
-test.describe('deferred active descendant', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
+test.describe('active descendant while the list scrolls', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
   test('keeps the field on the current highlight when the list scrolls to an option highlighted earlier', async({
     page, theme, bundle,
   }) => {
@@ -440,19 +438,90 @@ test.describe('deferred active descendant', { tag: [THEMES_TAG, CROSS_BROWSER_TA
     const listbox = grid.listbox('A, row 1');
 
     await expect(listbox.getByRole('option').first()).toHaveText('Al 001');
-    // Precondition: the 151st entry is not drawn while the list sits at its top.
-    await expect(listbox.getByRole('option', { name: 'Al 151', exact: true })).toHaveCount(0);
+    // Precondition: the 31st entry is not drawn while the list sits at its top.
+    await expect(listbox.getByRole('option', { name: 'Al 031', exact: true })).toHaveCount(0);
+
+    // Highlight the 31st entry first, which scrolls the list to it ...
+    for (let i = 0; i < 31; i++) {
+      await page.keyboard.press('ArrowDown');
+    }
+
+    await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeText: 'Al 031' });
+
+    // ... then move the highlight back to the 2nd, which scrolls the list back.
+    for (let i = 0; i < 29; i++) {
+      await page.keyboard.press('ArrowUp');
+    }
+
+    await expect.poll(() => grid.fieldReferences()).toMatchObject({ activeText: 'Al 002' });
+    await expect(listbox.getByRole('option', { name: 'Al 031', exact: true })).toHaveCount(0);
+
+    // Wheel the list until it draws the entry highlighted first. A turn of the wheel is a scroll write that the
+    // drawn rows answer a frame later, so the turn repeats until they show it.
+    await expect(async() => {
+      await grid.wheelOverList(150);
+      await expect(listbox.getByRole('option', { name: 'Al 031', exact: true })).toHaveCount(1, { timeout: 500 });
+    }).toPass();
+
+    // The scroll drew the entry highlighted first; the field still names the highlighted one, which the list
+    // keeps in the document while it is out of view.
+    await expect.poll(() => grid.list.highlightedOption()).toBe('Al 002');
+    await expect.poll(() => grid.referencedElements()).toMatchObject({
+      activeDescendant: { role: 'option', selected: 'true', text: 'Al 002', inList: true },
+    });
+    await expect(listbox.getByRole('option', { name: 'Al 031', exact: true })).not.toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+/**
+ * The `handsontable` editor names a list cell the nested grid has not drawn yet once the list's scroll draws it,
+ * and only if the grid still highlights that cell then. A highlight can sit on an undrawn row: the grid's own
+ * `selectCell()` with no scroll makes one, and no key or wheel does, so these cases drive the nested grid through
+ * `EditorListA11yPage` (the named exception to reading the list through `ComboboxPage`). The long source draws
+ * a window of the 200 rows, so row 151 is not in the DOM while the list sits at its top.
+ */
+test.describe('deferred active descendant', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, () => {
+  let grid: EditorListA11yPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    grid = new EditorListA11yPage(page, theme, bundle, 'handsontable');
+    await grid.goto({ longSource: true });
+    await grid.openEditorAt(0, 0);
+
+    // The precondition: the list draws its top rows only.
+    await expect(grid.gridPopup('A, row 1').getByRole('gridcell').first()).toHaveText('Al 001');
+    await expect(grid.gridPopup('A, row 1').getByRole('gridcell', { name: 'Al 151', exact: true })).toHaveCount(0);
+  });
+
+  test('names the highlighted cell once the list scrolls to draw it', async() => {
+    const popup = grid.gridPopup('A, row 1');
+
+    await grid.selectListRow(150, false);
+    expect(await grid.listSelection()).toEqual([150, 0]);
+    // The highlight is on a row nobody drew, so there is no element to name yet.
+    expect((await grid.referencedElements()).activeDescendant).toBeNull();
+
+    await grid.scrollListToRow(150);
+
+    await expect(popup.getByRole('gridcell', { name: 'Al 151', exact: true })).toHaveCount(1);
+    await expect.poll(() => grid.referencedElements()).toMatchObject({
+      activeDescendant: { role: 'gridcell', selected: 'true', text: 'Al 151', inList: true },
+    });
+  });
+
+  test('keeps the field on the current highlight when the list scrolls to a cell highlighted earlier', async() => {
+    const popup = grid.gridPopup('A, row 1');
 
     await grid.selectListRow(150, false);
     await grid.selectListRow(1);
     await expect.poll(() => grid.referencedElements()).toMatchObject({
-      activeDescendant: { role: 'option', text: 'Al 002', inList: true },
+      activeDescendant: { role: 'gridcell', text: 'Al 002', inList: true },
     });
 
     await grid.scrollListToRow(150);
 
-    // The scroll drew the entry highlighted first; the field still names the highlighted one.
-    await expect(listbox.getByRole('option', { name: 'Al 151', exact: true })).toHaveCount(1);
+    // The scroll drew the cell highlighted first; the field must not point back at it.
+    await expect(popup.getByRole('gridcell', { name: 'Al 151', exact: true })).toHaveCount(1);
     expect(await grid.listSelection()).toEqual([1, 0]);
     expect((await grid.referencedElements()).activeDescendant?.text).not.toBe('Al 151');
   });

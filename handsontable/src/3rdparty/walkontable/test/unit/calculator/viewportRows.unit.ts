@@ -101,6 +101,44 @@ describe('ViewportRowsCalculator', () => {
     expect(partiallyVisibleCalc.count).toBe(6);
   });
 
+  it('should record how many pixels of the last partially visible row the viewport shows', () => {
+    const create = (scrollOffset, horizontalScrollbarHeight = 0) => createViewportRowsCalculator({
+      viewportHeight: 100,
+      scrollOffset,
+      totalRows: 1000,
+      rowHeightFn: index => allRows20(index),
+      overrideFn: undefined,
+      horizontalScrollbarHeight,
+    }).getResultsFor('partiallyVisible');
+
+    // Rows 0-4 end exactly at the viewport's bottom edge.
+    expect(create(0).endRow).toBe(4);
+    expect(create(0).endRowVisibleHeight).toBe(20);
+    // Scrolled to the middle of row 3, row 8 shows its top half.
+    expect(create(70).endRow).toBe(8);
+    expect(create(70).endRowVisibleHeight).toBe(10);
+    // One pixel past a row boundary, the next row shows that pixel.
+    expect(create(1).endRow).toBe(5);
+    expect(create(1).endRowVisibleHeight).toBe(1);
+    // A horizontal scrollbar takes its height off the viewport.
+    expect(create(1, 15).endRow).toBe(4);
+    expect(create(1, 15).endRowVisibleHeight).toBe(6);
+  });
+
+  it('should record no visible height when no row is visible', () => {
+    const partiallyVisibleCalc = createViewportRowsCalculator({
+      viewportHeight: 100,
+      scrollOffset: 0,
+      totalRows: 0,
+      rowHeightFn: index => allRows20(index),
+      overrideFn: undefined,
+      horizontalScrollbarHeight: 0,
+    }).getResultsFor('partiallyVisible');
+
+    expect(partiallyVisibleCalc.endRow).toBe(null);
+    expect(partiallyVisibleCalc.endRowVisibleHeight).toBe(null);
+  });
+
   it('should render 10 rows, starting from 1 in container scrolled to half of fourth row (with render overrides)', () => {
     const overrideFn = function(calc) {
       calc.startRow -= 2;

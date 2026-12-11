@@ -320,6 +320,37 @@ test.describe('autocomplete editor list size', { tag: THEMES_TAG }, () => {
     await expect.poll(async() => (await grid.combobox().geometry()).firstOptionWidth).toBeGreaterThan(input.width);
   });
 
+  test('is as wide as its longest choice when trimDropdown is false and that choice is not drawn yet', async({ page }) => {
+    const longest = 'The longest choice of all, far wider than the column that holds it';
+    const choices = Array.from({ length: 40 }, (_, index) => (index === 30 ? longest : `Choice ${index + 1}`));
+
+    await grid.buildGrid({
+      colWidths: [100],
+      columns: [{ editor: 'autocomplete', source: choices, visibleRows: 10, trimDropdown: false }],
+    });
+    await openList();
+
+    // The precondition: the list draws a window of the choices, and the longest one lies outside it.
+    expect(await grid.combobox().optionLabels()).not.toContain(longest);
+
+    const input = (await grid.combobox().input.boundingBox())!;
+
+    await expect.poll(async() => (await grid.combobox().geometry()).box.width).toBeGreaterThan(input.width);
+
+    // Move the current option down to the longest choice, which scrolls the list to draw it.
+    for (let step = 0; step < 31; step++) {
+      await page.keyboard.press('ArrowDown');
+    }
+
+    await expect.poll(() => grid.combobox().highlightedOption()).toBe(longest);
+    await expect.poll(async() => {
+      const room = await grid.currentOptionRoom();
+
+      return room !== null && room.scrollWidth <= room.clientWidth;
+    }).toBe(true);
+    expect((await grid.combobox().geometry()).overflowsHorizontally).toBe(false);
+  });
+
   test('is wider than the input and as tall as its matches when trimDropdown is false and the typed text matches again after it matched nothing', async({
     page,
   }) => {

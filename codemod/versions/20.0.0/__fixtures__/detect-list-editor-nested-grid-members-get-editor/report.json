@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/list-editor-nested-grid-members",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "20.0.0/list-editor-nested-grid-members",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "20.0.0/list-editor-nested-grid-members",
+      "severity": "manual",
+      "line": 8
+    }
+  ]
+}
