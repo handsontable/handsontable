@@ -1,27 +1,54 @@
 name: Docs Production Deployment
 
+# Every production deploy runs from the checkout of the LATEST prod-docs/<MAJOR.MINOR>
+# branch, so the deploy scripts of this older branch never reach the live site:
+#
+#   image     builds and pushes the Docker image of this branch (v17.1)
+#   resolve   finds the latest docs branch from the GitHub release list
+#   delegate  dispatches docs-production.yml on the latest branch with `deploy-only`,
+#             which assembles every version from the GHCR images (this one included)
+#             and publishes the site
+#
+# Manual runs take one input: `deploy-only` skips the image build and only hands the
+# deploy over. The latest branch's file also has `dry-run`; dispatch that one there.
 env:
-  GHA_DOCKER_TAG: docker.pkg.github.com/${{ github.repository }}/handsontable-documentation
+  GHA_DOCKER_TAG: ghcr.io/${{ github.repository }}/handsontable-documentation
 
 on:
   push:
     branches:
       - 'prod-docs/**'
   workflow_dispatch:
+    inputs:
+      deploy-only:
+        description: 'Skip the image build and only hand the deploy to the latest prod-docs branch'
+        type: boolean
+        default: false
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+# Concurrency is set per job. A workflow-level group with cancel-in-progress would
+# let a newer push cancel a run between its image push and its dispatch.
+
+permissions:
+  contents: read
 
 defaults:
   run:
     working-directory: ./docs/
 
 jobs:
-  docker:
+  image:
     name: Build and push Docker image
-    if: ${{ github.ref != 'refs/heads/prod-docs/latest' }} # Exclude the prod-docs-latest branch from triggering the workflow
+    # The prod-docs/latest branch never builds an image. The version is read from
+    # the ref name, so the job runs on prod-docs/<MAJOR.MINOR> refs only.
+    if: ${{ startsWith(github.ref, 'refs/heads/prod-docs/') && github.ref != 'refs/heads/prod-docs/latest' && !inputs.deploy-only }}
     runs-on: ubuntu-24.04
+    # A newer push to the same branch replaces an image build that is still running.
+    concurrency:
+      group: docs-image-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # https://github.com/actions/checkout/releases/tag/v6.0.2
 
@@ -46,7 +73,7 @@ jobs:
 
       - name: Docker login into GHCR
         run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login -u ${GITHUB_ACTOR} --password-stdin https://docker.pkg.github.com
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login -u ${GITHUB_ACTOR} --password-stdin ghcr.io
 
       - name: Install monorepo dependencies and build packages
         working-directory: .
@@ -80,81 +107,80 @@ jobs:
         run: |
           docker push $GHA_DOCKER_TAG":v${{steps.get-docs-version.outputs.result}}-${{ github.sha }}"
 
-      - name: Build and deploy the production to Netlify (from Docker images)
-        id: build_bundle
+  # The latest docs branch is the highest stable release minor, the same rule
+  # `resolveReleaseVersions()` applies in docs/src/lib/docs-versions.mjs: prereleases
+  # and drafts are out, tags are compared as numbers (9.0 < 10.0 < 19.0), and a patch
+  # released later on an older line (18.1.4 after 19.0.0) does not move the result.
+  #
+  # The job runs after a successful or a skipped image job and never after a failed
+  # one, so a branch whose image did not build never deploys.
+  resolve:
+    name: Resolve the latest docs branch
+    needs: [image]
+    if: ${{ !cancelled() && (needs.image.result == 'success' || needs.image.result == 'skipped') && github.ref != 'refs/heads/prod-docs/latest' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      latest: ${{ steps.latest.outputs.latest }}
+    # No checkout here, so the workflow's `./docs/` default directory does not exist.
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Find the latest stable release minor
+        id: latest
         env:
-          # Authenticate the GitHub releases lookup in getListOrPreviousVersions.mjs
-          # so it does not hit the unauthenticated 60-req/hour rate limit and ship
-          # an empty version list. The script exits non-zero on any failure and the
-          # script below runs under `set -euo pipefail`, so a bad build fails here.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          cd netlify
-          mkdir -p docs/docs
-          ./build_current_version.sh
+          set -euo pipefail
+          tags="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --exclude-pre-releases --exclude-drafts --json tagName --jq '.[].tagName')"
+          latest="$(printf '%s\n' "$tags" | sed 's/^v//' | { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | cut -d. -f1,2 | sort -t. -k1,1n -k2,2n | tail -n 1)"
+          if ! printf '%s' "$latest" | grep -Eq '^[0-9]+\.[0-9]+$'; then
+            echo "::error::Could not resolve the latest docs version from the GitHub release list."
+            exit 1
+          fi
+          echo "latest=prod-docs/$latest" >> "$GITHUB_OUTPUT"
+          echo "The latest docs branch is prod-docs/$latest."
 
-      - name: Publish production to Netlify
-        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # https://github.com/nick-fields/retry/releases/tag/v3.0.2
-        with:
-          timeout_seconds: 1600
-          max_attempts: 3
-          retry_on: error
-          command: |
-            cd docs
-            cd netlify
-            npm install netlify-cli -g
-            netlify deploy --prod --build --context production
+  # An older branch builds its own image above, then hands the deploy to the latest
+  # branch. The dispatched run uses that branch's workflow file and scripts, so
+  # nothing on the older branch can change what the live site looks like.
+  delegate:
+    name: Hand the deploy to the latest docs branch
+    needs: [resolve]
+    # `image` is skipped on every deploy-only run, and GitHub applies a skip
+    # to every job further down the `needs` chain unless the condition has its own
+    # status function. Without `!cancelled()` the implicit success() would skip this job
+    # on each delegated deploy. The ref guard keeps a manual dispatch on develop or a
+    # feature branch from handing a production deploy to the latest docs branch.
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && startsWith(github.ref, 'refs/heads/prod-docs/') && github.ref != 'refs/heads/prod-docs/latest' && github.ref_name != needs.resolve.outputs.latest }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Dispatch the deploy on the latest docs branch
         env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_PREVIEW_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_PROD_SITE_ID }}
-
-      # Cloudflare Pages deploy is decoupled from the Netlify *publish* (it runs
-      # even when Netlify publishing fails, so the apex handsontable-docs.pages.dev
-      # still updates) BUT it must NOT run when the bundle *build* failed - that
-      # would deploy a partial/empty docs site to production. The build_bundle
-      # gate fails closed: deploy only when the build succeeded.
-      - name: Add Cloudflare worker to production deploy
-        if: ${{ !cancelled() && steps.build_bundle.outcome == 'success' }}
-        run: cp cloudflare/_worker.js netlify/docs/_worker.js
-
-      - name: Ensure Cloudflare Pages production project exists
-        if: ${{ !cancelled() && steps.build_bundle.outcome == 'success' }}
-        run: node cloudflare/ensureProject.mjs
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_PROJECT_NAME: handsontable-docs
-          # "production" is a stable Cloudflare Pages branch label, NOT a git
-          # branch (the real prod git branch is e.g. prod-docs/17.1). The deploy
-          # below passes the same label to --branch, so the deployment is served
-          # at the apex handsontable-docs.pages.dev. Using the per-version git
-          # branch here would move the apex on every release.
-          CF_PAGES_APEX_BRANCH: production
-
-      - name: Deploy production to Cloudflare Pages
-        if: ${{ !cancelled() && steps.build_bundle.outcome == 'success' }}
-        # Install wrangler in /tmp to avoid npm failures inside the pnpm workspace
-        working-directory: /tmp
+          GH_TOKEN: ${{ github.token }}
+          LATEST_BRANCH: ${{ needs.resolve.outputs.latest }}
         run: |
-          npm install wrangler
-          ./node_modules/.bin/wrangler pages deploy \
-            "$GITHUB_WORKSPACE/docs/netlify/docs" \
-            --project-name handsontable-docs \
-            --branch production
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Algolia crawler start
-        env:
-          crawler-name: Github Crawler
-          crawler-id: 8062e3d3-ea11-422a-a31a-3b8003bef6f6
-          crawler-user-id: 61f462d3-fa0d-465f-8fc1-e39231615539
-          crawler-api-key: ${{ secrets.CRAWLER_API_KEY }}
-          site-url: 'https://handsontable.com'
-        run: |
-          wget --method POST \
-            --auth-no-challenge \
-            --user='${{ env.crawler-user-id }}' \
-            --password='${{ env.crawler-api-key}}'  \
-            'https://crawler.algolia.com/api/1/crawlers/${{ env.crawler-id }}/reindex'
+          set -euo pipefail
+          output="$(gh workflow run docs-production.yml --repo "$GITHUB_REPOSITORY" --ref "$LATEST_BRANCH" -f deploy-only=true)"
+          echo "$output"
+          # Older gh versions print no run URL, so look the newest dispatched run up.
+          # That lookup is a guess: another dispatch on the same branch can be newer.
+          label="Deploy run on $LATEST_BRANCH"
+          url="$(printf '%s\n' "$output" | grep -Eo 'https://[^ ]+/actions/runs/[0-9]+' | head -n 1 || true)"
+          if [ -z "$url" ]; then
+            sleep 5
+            url="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow docs-production.yml --branch "$LATEST_BRANCH" --event workflow_dispatch --limit 1 --json url --jq '.[0].url' || true)"
+            label="Most recent run on $LATEST_BRANCH (best effort, may be another dispatch)"
+          fi
+          if [ -n "$url" ]; then
+            echo "$label: $url"
+            echo "$label: $url" >> "$GITHUB_STEP_SUMMARY"
+          fi
