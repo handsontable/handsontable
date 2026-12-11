@@ -8,7 +8,7 @@ import {
   removeAttribute,
   setAttribute,
 } from '../../helpers/dom/element';
-import { A11Y_DESCRIBED_BY, A11Y_ERRORMESSAGE } from '../../helpers/a11y';
+import { A11Y_DESCRIBED_BY } from '../../helpers/a11y';
 import { PopupCellSources, isSamePopupCell, type PopupCell } from '../../utils/ui/popup/cellSources';
 import {
   createPopupFollower,
@@ -34,8 +34,12 @@ const POPUP_CLASS_NAME = 'htValidationMessage';
 const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';
 const POPUP_MESSAGE_CLASS_NAME = 'htValidationMessage__message';
 const DESCRIPTION_CLASS_NAME = 'htValidationMessageText';
-const ERROR_MESSAGE_ATTRIBUTE = 'aria-errormessage';
 const DESCRIBED_BY_ATTRIBUTE = 'aria-describedby';
+/**
+ * The order index of the `afterRender` listener: below the default 0 of the focus manager's, which moves the focus
+ * to the selected cell, so the cell is described before the focus reaches it.
+ */
+const AFTER_RENDER_ORDER = -1;
 
 /**
  * An edit an `allowInvalid: false` validator rejected, while its editor stays open: the cell and its message.
@@ -69,17 +73,13 @@ function isIndexInView(
 }
 
 /**
- * Removes a cell's link to the copy of the popup's text: `aria-errormessage` when it names the copy, and the
- * copy's id from `aria-describedby`, keeping every other token.
+ * Removes a cell's link to the copy of the popup's text: the copy's id in `aria-describedby`, keeping every
+ * other token.
  *
  * @param {HTMLTableCellElement} TD The cell element.
  * @param {string} id The id of the copy.
  */
 function unlinkCell(TD: HTMLTableCellElement, id: string): void {
-  if (TD.getAttribute(ERROR_MESSAGE_ATTRIBUTE) === id) {
-    removeAttribute(TD, ERROR_MESSAGE_ATTRIBUTE);
-  }
-
   const describedBy = (TD.getAttribute(DESCRIBED_BY_ATTRIBUTE) ?? '').split(' ').filter(token => token !== '');
   const otherDescriptions = describedBy.filter(token => token !== id);
 
@@ -106,10 +106,11 @@ function unlinkCell(TD: HTMLTableCellElement, id: string): void {
  * the pointer and the selection have left the cell; the key is not consumed, so the page still receives it. An
  * open editor keeps its own Escape. On a scroll it follows the shared rule of `utils/ui/popup/follower.ts`.
  *
- * The focus never moves into the popup. While the popup is shown, the cell points through `aria-errormessage` and
- * `aria-describedby` (the cell already carries `aria-invalid`) at a visually hidden copy of its text inside the grid's root
- * element, and the popup makes no announcement. The copy lives in the root, not in the portal, because an id has to
- * resolve in the tree the cell is in (a grid inside a shadow root).
+ * The focus never moves into the popup. While the popup is shown, the cell points through `aria-describedby` (the
+ * cell already carries `aria-invalid`) at a visually hidden copy of its text inside the grid's root element, and the
+ * popup makes no announcement. The link is written before the focus reaches the cell, so a screen reader reads the
+ * message when it reads the cell. The copy lives in the root, not in the portal, because an id has to resolve in the
+ * tree the cell is in (a grid inside a shadow root).
  */
 export class ValidationMessages {
   /**
@@ -222,7 +223,7 @@ export class ValidationMessages {
     const { rootElement, rootWindow } = this.hot;
     const popup = this.#popup!;
 
-    this.#addHook('afterRender', this.#onAfterRender);
+    this.#addHook('afterRender', this.#onAfterRender, AFTER_RENDER_ORDER);
     this.#addHook('afterSelectionEnd', this.#onSelectionChange);
     this.#addHook('afterDeselect', this.#onSelectionChange);
     this.#addHook('postAfterValidate', this.#onPostAfterValidate);
@@ -310,9 +311,10 @@ export class ValidationMessages {
    *
    * @param {string} name The hook name.
    * @param {Function} callback The callback.
+   * @param {number} [orderIndex] The order index of the callback.
    */
-  #addHook(name: string, callback: HookCallback): void {
-    this.hot.addHook(name, callback);
+  #addHook(name: string, callback: HookCallback, orderIndex?: number): void {
+    this.hot.addHook(name, callback, orderIndex);
     this.#hooks.push([name, callback]);
   }
 
@@ -542,10 +544,9 @@ export class ValidationMessages {
   }
 
   /**
-   * Adds or removes the link from the shown cell to the copy of the popup's text: `aria-errormessage`, and
-   * the copy's id at the end of the cell's `aria-describedby`, after the column header and the cell description.
-   * Only some screen readers read `aria-errormessage`, and an error message must also reach a reader through a
-   * technique that announces it, so the description carries it too. The link goes on the cell element drawn on
+   * Adds or removes the link from the shown cell to the copy of the popup's text: the copy's id at the end of the
+   * cell's `aria-describedby`, after the column header and the cell description. The cell carries no
+   * `aria-errormessage`: with both, NVDA read the message twice. The link goes on the cell element drawn on
    * top (a frozen column's clone, not the master cell under it), the one the focus moves to. A repaint clears the
    * cell's ARIA attributes, so the link is written again after each render. Nothing is written while `ariaTags`
    * is off.
@@ -573,8 +574,6 @@ export class ValidationMessages {
     const id = this.#writeDescription();
     const describedBy = (TD.getAttribute(DESCRIBED_BY_ATTRIBUTE) ?? '').split(' ').filter(token => token !== '');
 
-    setAttribute(TD, [A11Y_ERRORMESSAGE(id)]);
-
     if (describedBy[describedBy.length - 1] !== id) {
       setAttribute(TD, [A11Y_DESCRIBED_BY([...describedBy.filter(token => token !== id), id].join(' '))]);
     }
@@ -594,8 +593,8 @@ export class ValidationMessages {
   /**
    * Writes the popup's text into its copy in the grid's root element, making the copy the first time and again when
    * something took it out of the root, and returns its id. While a cell points at it, the copy is visually hidden
-   * but stays in the accessibility tree, because `aria-errormessage` must not name a hidden element (axe
-   * `aria-valid-attr-value`). With no cell linked it carries `hidden`, so a reader's browse mode does not read it.
+   * but stays in the accessibility tree. With no cell linked it carries `hidden`, so a reader's browse mode does
+   * not read it.
    *
    * @returns {string}
    */
@@ -796,13 +795,36 @@ export class ValidationMessages {
   };
 
   /**
+   * Returns the data cell the selection highlights, or `null` for no selection or a header.
+   *
+   * @returns {PopupCell|null}
+   */
+  #readSelectedCell(): PopupCell | null {
+    const highlight = this.hot.getSelectedRangeActive()?.highlight;
+
+    return highlight && highlight.row !== null && highlight.col !== null &&
+      highlight.row >= 0 && highlight.col >= 0 ? { row: highlight.row, col: highlight.col } : null;
+  }
+
+  /**
+   * Opens the popup for an invalid cell the selection moved to, when the selection did not hold it yet. The
+   * `afterRender` listener calls it so the cell is described before the focus reaches it; a selection that left
+   * an invalid cell is left to `afterSelectionEnd` and `afterDeselect`.
+   */
+  #openForNewSelectedCell(): void {
+    const cell = this.#readSelectedCell();
+
+    if (cell && !isSamePopupCell(cell, this.#sources.selection) && this.getMessage(cell.row, cell.col)) {
+      this.#onSelectionChange();
+    }
+  }
+
+  /**
    * `afterSelectionEnd` and `afterDeselect` hook callback. The popup opens at once for an invalid cell the
    * selection moved to, and a popup the selection held moves to the pointer's cell or closes.
    */
   #onSelectionChange = (): void => {
-    const highlight = this.hot.getSelectedRangeActive()?.highlight;
-    const cell = highlight && highlight.row !== null && highlight.col !== null &&
-      highlight.row >= 0 && highlight.col >= 0 ? { row: highlight.row, col: highlight.col } : null;
+    const cell = this.#readSelectedCell();
 
     if (isSamePopupCell(cell, this.#sources.selection)) {
       return;
@@ -827,11 +849,15 @@ export class ValidationMessages {
   };
 
   /**
-   * `afterRender` hook callback. A render can change the message of the shown cell, move the cell, or repaint
-   * it, which clears its `aria-errormessage`, so the popup is shown, placed and linked again, or closed.
+   * `afterRender` hook callback, added ahead of the focus manager's (`AFTER_RENDER_ORDER`). The render a selection
+   * move makes is where the focus reaches the new cell, so the popup opens for the selected cell here first, and
+   * a screen reader finds the message in the cell's description when the focus arrives (`afterSelectionEnd`
+   * comes after the focus). A render can also change the message of the shown cell, move the cell, or repaint it,
+   * which clears its `aria-describedby`, so the popup is shown, placed and linked again, or closed.
    */
   #onAfterRender = (): void => {
     this.#dropStaleRejection();
+    this.#openForNewSelectedCell();
 
     const cell = this.#rejected ?? this.#activeCell;
 

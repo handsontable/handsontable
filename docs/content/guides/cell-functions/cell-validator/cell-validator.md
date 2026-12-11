@@ -305,7 +305,7 @@ With the option on, Handsontable shows the message in a popup next to an invalid
 - <kbd>Escape</kbd> hides the popup until the pointer and the selection leave the cell. The key still reaches your page. In an open editor, <kbd>Escape</kbd> cancels the edit, as before.
 - A popup the pointer opened closes when the grid scrolls. A popup the keyboard or an edit opened follows its cell, and closes once the cell leaves the view.
 
-The focus stays in the grid. While the popup is shown, the cell points at it with `aria-errormessage` and `aria-describedby`, so a screen reader reads the message with the cell. The popup makes no announcement of its own.
+The focus stays in the grid. While the popup is shown, the cell points at a copy of the message with `aria-describedby`, so a screen reader reads the message with the cell. The popup makes no announcement of its own.
 
 ## Validate decimal numbers with dot or comma separators
 
