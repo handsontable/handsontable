@@ -347,6 +347,10 @@ export class Menu {
    */
   #keyboardInSections = false;
   /**
+   * The row of the item the pointer moved over last while the keyboard was in the sections, or `-1`.
+   */
+  #hoveredRowInSections = -1;
+  /**
    * The item row that was highlighted when the focus went to the sections, so a Tab back to the items
    * highlights it again. `-1` for none.
    *
@@ -698,6 +702,10 @@ export class Menu {
         }
 
         this.#navigator!.setPageCursorAt(coords.row);
+
+        if (this.#keyboardInSections) {
+          this.#hoveredRowInSections = coords.row;
+        }
       },
       afterOnCellMouseOver: (event: MouseEvent, coords: { row: number; col: number }) => {
         // Dropped, not deferred: a genuine hover that lands on a new row while this
@@ -1906,6 +1914,7 @@ export class Menu {
     }
 
     this.#rememberHighlightedItem();
+    this.#hoveredRowInSections = -1;
     this.#keyboardInSections = true;
     this.#shortcutsCtrl!.listen(SECTIONS_SHORTCUTS_CONTEXT);
     this.hotMenu!.listen();
@@ -1937,10 +1946,9 @@ export class Menu {
   #onSectionsTab(backward: boolean) {
     // The pointer moved over an item while the keyboard was in the sections: that item is the one the Tab past
     // the last control returns to (#10603).
-    const hoveredRow = this.#navigator!.getCurrentPage();
-
-    if (hoveredRow >= 0) {
-      this.#lastItemRow = hoveredRow;
+    if (this.#hoveredRowInSections >= 0) {
+      this.#lastItemRow = this.#hoveredRowInSections;
+      this.#hoveredRowInSections = -1;
     }
 
     const controls = getTabbableSectionElements(this.#mountedSections!.element);
@@ -2006,6 +2014,7 @@ export class Menu {
     }
 
     this.#rememberHighlightedItem();
+    this.#hoveredRowInSections = -1;
     this.#keyboardInSections = true;
     this.#shortcutsCtrl!.listen(SECTIONS_SHORTCUTS_CONTEXT);
     this.hotMenu!.listen();
