@@ -14,8 +14,8 @@
   "devDependencies": {
     "@playwright/test": "~1.62.1",
     "@types/node": "^22.0.0",
-    "@typescript-eslint/eslint-plugin": "^5.48.1",
-    "@typescript-eslint/parser": "^5.48.1",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "typescript": "~5.1.3"
   }
 }
