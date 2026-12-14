@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T10:14:02.074Z",
+  "generatedAt": "2026-12-14T11:02:43.371Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -566,7 +566,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 660,
       "title": "side layout slots › review follow-ups › lets a narrow window-scrolled table stretch between the panels and follow the container",
-      "count7": 1,
+      "count7": 0,
       "count30": 2,
       "countAll": 2,
       "runs30": 1,
