@@ -811,11 +811,13 @@ test.describe('Comment popup stacked under a long error popup', { tag: THEMES_TA
             await expect(grid.comment()).toBeVisible();
           }
 
-          const { comment, viewportHeight } = await readStack();
+          await expect.poll(async() => {
+            const { comment, viewportHeight } = await grid.stackState();
 
-          expect(comment.bottom - comment.top).toBeGreaterThan(0);
-          expect(comment.top).toBeGreaterThanOrEqual(0);
-          expect(comment.bottom).toBeLessThanOrEqual(viewportHeight);
+            return Boolean(comment && comment.bottom > comment.top && comment.top >= 0 &&
+              comment.bottom <= viewportHeight);
+          }).toBe(true);
+          await readStack();
           await expect.poll(() => grid.isCommentFieldOnTop()).toBe(true);
         });
     }
