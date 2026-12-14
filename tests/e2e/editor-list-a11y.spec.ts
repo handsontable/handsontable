@@ -29,7 +29,7 @@ for (const cellType of CELL_TYPES) {
 
       await expect(grid.combobox('A, row 1')).toBeFocused();
       await expect(listbox).toBeVisible();
-      await expect(listbox.getByRole('option')).toHaveText(['Alpha', 'Alfa', 'Alto']);
+      await expect(grid.drawnLabels(listbox.getByRole('option'))).toHaveText(['Alpha', 'Alfa', 'Alto']);
       // Table markup and the list's own wrappers (overlay, holder, hider, spreader, and the selection
       // borders a highlight draws) must stay out of the accessibility tree: Chromium hands an exposed
       // wrapper to VoiceOver as a group, which then reads a list of 1 item.
@@ -49,7 +49,7 @@ for (const cellType of CELL_TYPES) {
 
       const options = grid.listbox('A, row 1').getByRole('option');
 
-      await expect(options.first()).toHaveText('Al 001');
+      await expect(grid.drawnLabels(options).first()).toHaveText('Al 001');
       await expect(options.nth(0)).toHaveAttribute('aria-posinset', '1');
       await expect(options.nth(1)).toHaveAttribute('aria-posinset', '2');
       await expect(options.nth(2)).toHaveAttribute('aria-posinset', '3');
@@ -63,10 +63,10 @@ for (const cellType of CELL_TYPES) {
         // counts the list it is in, not the place `Al 100` has in `source` (100), so a count taken from the
         // source reads 100 where the list reads 1.
         await grid.page.keyboard.type(' 1');
-        await expect(options.first()).toHaveText('Al 100');
+        await expect(grid.drawnLabels(options).first()).toHaveText('Al 100');
         await expect(options.first()).toHaveAttribute('aria-setsize', '100');
         await expect(options.first()).toHaveAttribute('aria-posinset', '1');
-        await expect(options.nth(1)).toHaveText('Al 101');
+        await expect(grid.drawnLabels(options).nth(1)).toHaveText('Al 101');
         await expect(options.nth(1)).toHaveAttribute('aria-posinset', '2');
       }
     });
@@ -77,7 +77,7 @@ for (const cellType of CELL_TYPES) {
 
       const options = grid.listbox('A, row 1').getByRole('option');
 
-      await expect(options).toHaveText(['Alpha', 'Alfa', 'Alto']);
+      await expect(grid.drawnLabels(options)).toHaveText(['Alpha', 'Alfa', 'Alto']);
 
       for (let index = 0; index < 3; index += 1) {
         await expect(options.nth(index)).not.toHaveAttribute('aria-setsize');
@@ -85,21 +85,30 @@ for (const cellType of CELL_TYPES) {
       }
     });
 
-    test('names an option by its whole label while the typed text is emphasized in it', async() => {
+    test('gives assistive technology an option\'s label as one run of text while the typed text is emphasized in it', async() => {
       // The option draws the typed `Al` as `strong.ht-listbox__match` beside the rest of the label. VoiceOver with
-      // Chromium reads such content as separate runs (`Al strong fa`), so the option carries its label as its name
-      // and the emphasis takes no role of its own.
+      // Chromium reads such content as separate runs (`Al strong fa`), so the drawn label is hidden from assistive
+      // technology and a visually hidden copy of the label is what it reads.
       await grid.goto();
       await grid.openEditorAt(0, 0);
 
       const options = grid.listbox('A, row 1').getByRole('option');
 
-      await expect(options).toHaveText(['Alpha', 'Alfa', 'Alto']);
-      await expect(options.nth(1).locator('strong.ht-listbox__match')).toHaveText('Al');
-      await expect(options.nth(1).locator('strong.ht-listbox__match')).toHaveAttribute('role', 'none');
-      await expect(options.nth(0)).toHaveAttribute('aria-label', 'Alpha');
-      await expect(options.nth(1)).toHaveAttribute('aria-label', 'Alfa');
-      await expect(options.nth(2)).toHaveAttribute('aria-label', 'Alto');
+      await expect(options).toHaveCount(3);
+
+      for (const [index, label] of ['Alpha', 'Alfa', 'Alto'].entries()) {
+        const option = options.nth(index);
+        const drawn = option.locator(':scope > span.ht-listbox__label');
+
+        await expect(option).toHaveAccessibleName(label);
+        await expect(option.locator(':scope > span.ht-listbox__name')).toHaveText(label);
+        await expect(drawn).toHaveAttribute('aria-hidden', 'true');
+        await expect(drawn).toHaveText(label);
+        await expect(drawn.locator('strong.ht-listbox__match')).toHaveText('Al');
+        // The option's whole tree is its name: no `strong` and no split text under it. Compared exactly, because
+        // `toMatchAriaSnapshot()` matches children partially and would pass with them.
+        await expect.poll(() => option.ariaSnapshot()).toBe(`- option "${label}"`);
+      }
     });
 
     test('keeps the table markup hidden after typing reloads the list', async() => {
@@ -113,7 +122,7 @@ for (const cellType of CELL_TYPES) {
 
       if (cellType === 'autocomplete') {
         // `autocomplete` narrows the list to the typed `Alp`.
-        await expect(listbox.getByRole('option')).toHaveText(['Alpha']);
+        await expect(grid.drawnLabels(listbox.getByRole('option'))).toHaveText(['Alpha']);
       } else {
         // `dropdown` keeps every choice and, being strict, highlights the one the text completes to.
         await expect.poll(() => grid.referencedElements())
@@ -167,7 +176,7 @@ for (const cellType of CELL_TYPES) {
 
       const listbox = grid.listbox('A, row 1');
 
-      await expect(listbox.getByRole('option').first()).toHaveText('Al 001');
+      await expect(grid.drawnLabels(listbox.getByRole('option')).first()).toHaveText('Al 001');
       // Precondition: the 30th entry is not rendered when the list opens, so the scroll draws it.
       await expect(listbox.getByRole('option', { name: 'Al 030', exact: true })).toHaveCount(0);
 
@@ -188,7 +197,7 @@ for (const cellType of CELL_TYPES) {
 
       const listbox = grid.listbox('A, row 1');
 
-      await expect(listbox.getByRole('option').first()).toHaveText('Al 001');
+      await expect(grid.drawnLabels(listbox.getByRole('option')).first()).toHaveText('Al 001');
       // A focusable scroll holder under the presentational table markup is a child the listbox role does
       // not allow, and a stop the keyboard could reach inside a popup that keeps the focus in its field.
       expect(await grid.list.focusableElements()).toEqual([]);
@@ -290,7 +299,7 @@ for (const cellType of CELL_TYPES) {
 
       const listbox = grid.listbox('A, row 1');
 
-      await expect(listbox.getByRole('option').first()).toHaveText('Al 001');
+      await expect(grid.drawnLabels(listbox.getByRole('option')).first()).toHaveText('Al 001');
 
       for (let i = 0; i < 3; i++) {
         await grid.page.keyboard.press('ArrowDown');
@@ -453,7 +462,7 @@ test.describe('narrowed list announcement', { tag: [THEMES_TAG, CROSS_BROWSER_TA
 
     await page.keyboard.type('f');
     await page.clock.runFor(1000);
-    await expect(listbox.getByRole('option')).toHaveText(['Alfa']);
+    await expect(grid.drawnLabels(listbox.getByRole('option'))).toHaveText(['Alfa']);
 
     await page.keyboard.press('Backspace');
     await page.clock.runFor(1000);
@@ -461,7 +470,7 @@ test.describe('narrowed list announcement', { tag: [THEMES_TAG, CROSS_BROWSER_TA
 
     await page.keyboard.type('p');
     await page.clock.runFor(1000);
-    await expect(listbox.getByRole('option')).toHaveText(['Alpha']);
+    await expect(grid.drawnLabels(listbox.getByRole('option'))).toHaveText(['Alpha']);
 
     // `Alph` keeps the list `Alp` left.
     await page.keyboard.type('h');
@@ -502,7 +511,7 @@ test.describe('narrowed list announcement', { tag: [THEMES_TAG, CROSS_BROWSER_TA
     // typed text, and the live region says what is left.
     await page.keyboard.type('f');
     await page.clock.runFor(1000);
-    await expect(listbox.getByRole('option')).toHaveText(['Alfa']);
+    await expect(grid.drawnLabels(listbox.getByRole('option'))).toHaveText(['Alfa']);
     await expect.poll(() => grid.referencedElements()).toMatchObject({ activeDescendant: null });
     await expect(listbox.getByRole('option', { selected: true })).toHaveCount(0);
 
@@ -524,9 +533,9 @@ test.describe('narrowed list announcement', { tag: [THEMES_TAG, CROSS_BROWSER_TA
 
     await page.keyboard.type('f');
     await page.clock.runFor(1000);
-    await expect(listbox.getByRole('option')).toHaveText(['Alfa']);
-    // A choice drawn as markup marks no match, so its markup never reaches a name of its own.
-    await expect(listbox.getByRole('option')).not.toHaveAttribute('aria-label');
+    await expect(grid.drawnLabels(listbox.getByRole('option'))).toHaveText(['Alfa']);
+    // A choice drawn as markup marks no match, so it keeps its markup as drawn and holds no copy of its label.
+    await expect(listbox.locator('.ht-listbox__name, .ht-listbox__label')).toHaveCount(0);
 
     expect(await grid.announcements()).toEqual(['1 choice available: Alfa']);
   });
@@ -576,7 +585,7 @@ test.describe('narrowed list announcement', { tag: [THEMES_TAG, CROSS_BROWSER_TA
     await page.keyboard.type('f');
     await page.clock.runFor(1000);
 
-    await expect(grid.listbox('A, row 1').getByRole('option')).toHaveText(['Alfa']);
+    await expect(grid.drawnLabels(grid.listbox('A, row 1').getByRole('option'))).toHaveText(['Alfa']);
     await expect.poll(() => grid.referencedElements())
       .toMatchObject({ activeDescendant: { role: 'option', text: 'Alfa' } });
     expect(await grid.announcements()).toEqual([]);

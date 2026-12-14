@@ -5,7 +5,7 @@ class CustomAutocompleteEditor extends Handsontable.editors.AutocompleteEditor {
   getHighlightedChoice() {
     const current = this.TEXTAREA_PARENT.querySelector('.ht-listbox__option[data-ht-active]');
 
-    return current ? current.textContent : null;
+    return current ? (current.querySelector(':scope > .ht-listbox__label') ?? current).textContent : null;
   }
 
   open() {

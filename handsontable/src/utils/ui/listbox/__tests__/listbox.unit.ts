@@ -175,7 +175,8 @@ describe('createListbox', () => {
 
     it('emphasizes the matched ranges and keeps the label text whole', () => {
       const { listbox } = listboxOf([option('Handsontable', { matches: [[0, 4], [8, 12]] })]);
-      const li = listbox.element.children[0];
+      // What the option draws; the copy of the label beside it is the next describe's.
+      const li = listbox.element.querySelector('.ht-listbox__label')!;
 
       expect(li.textContent).toBe('Handsontable');
       expect(Array.from(li.childNodes).map(node => [node.nodeName, node.textContent])).toEqual([
@@ -186,7 +187,7 @@ describe('createListbox', () => {
 
     it('ignores ranges that overlap, run backwards, or leave the label', () => {
       const { listbox } = listboxOf([option('abcdef', { matches: [[4, 99], [1, 3], [2, 5], [3, 3], [-2, 0]] })]);
-      const li = listbox.element.children[0];
+      const li = listbox.element.querySelector('.ht-listbox__label')!;
 
       // [1,3] first; [2,5] is cut to [3,5]; [4,99] is cut to [5,6].
       expect(Array.from(li.childNodes).map(node => [node.nodeName, node.textContent])).toEqual([
@@ -631,53 +632,79 @@ describe('createListbox', () => {
       expect(onChoose).not.toHaveBeenCalled();
     });
   });
-  describe('the name of an option with emphasized matches', () => {
-    const names = (element: Element) => Array.from(element.children).map(li => li.getAttribute('aria-label'));
-
-    it('names an option with a drawn match by its whole label, and leaves the others named by their text', () => {
-      const { listbox } = listboxOf([
-        option('Alpha', { matches: [[0, 2]] }), option('Alfa', { matches: [[2, 4]] }), option('Beta'),
-      ]);
-
-      expect(names(listbox.element)).toEqual(['Alpha', 'Alfa', null]);
-      expect(listbox.element.children[1].querySelector('strong.ht-listbox__match')?.textContent).toBe('fa');
+  describe('the text an option with emphasized matches gives assistive technology', () => {
+    // The drawn content, hidden from assistive technology, and the copy of the label it reads instead.
+    const parts = (li: Element) => ({
+      drawn: li.querySelector(':scope > span.ht-listbox__label[aria-hidden="true"]')?.innerHTML ?? null,
+      name: li.querySelector(':scope > span.ht-listbox__name')?.textContent ?? null,
+      children: Array.from(li.children).map(child => child.className),
     });
 
-    it('gives the emphasis no role of its own, and writes none with ariaTags: false', () => {
+    it('hides the drawn label and gives the whole label as one run of text, first', () => {
+      const { listbox } = listboxOf([option('Alfa', { matches: [[2, 4]] }), option('Beta')]);
+      const [alfa, beta] = Array.from(listbox.element.children);
+
+      expect(parts(alfa)).toEqual({
+        drawn: 'Al<strong class="ht-listbox__match">fa</strong>',
+        name: 'Alfa',
+        children: ['ht-listbox__name', 'ht-listbox__label'],
+      });
+      expect(beta.innerHTML).toBe('Beta');
+    });
+
+    it('keeps the copy one run of text when several ranges split the label', () => {
       const { listbox } = listboxOf([option('Handsontable', { matches: [[0, 4], [8, 12]] })]);
-      const plain = listboxOf([option('Alfa', { matches: [[0, 2]] })], { ariaTags: false }).listbox;
+      const name = listbox.element.querySelector('.ht-listbox__name');
 
-      expect(Array.from(listbox.element.querySelectorAll('strong.ht-listbox__match'))
-        .map(match => match.getAttribute('role'))).toEqual(['none', 'none']);
-      expect(plain.element.querySelector('strong.ht-listbox__match')?.hasAttribute('role')).toBe(false);
+      expect(name?.childNodes.length).toBe(1);
+      expect(name?.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+      expect(name?.textContent).toBe('Handsontable');
+      expect(listbox.element.querySelectorAll('.ht-listbox__label strong.ht-listbox__match')).toHaveLength(2);
     });
 
-    it('writes no name for ranges that leave nothing to emphasize', () => {
+    it('draws ranges that leave nothing to emphasize as plain text', () => {
       const { listbox } = listboxOf([option('Alfa', { matches: [[3, 3], [9, 12]] }), option('Alto', { matches: [] })]);
 
-      expect(names(listbox.element)).toEqual([null, null]);
+      expect(Array.from(listbox.element.children).map(li => li.innerHTML)).toEqual(['Alfa', 'Alto']);
     });
 
-    it('removes the name when a re-render draws the option without a match', () => {
+    it('drops the copy when a re-render draws the option without a match', () => {
       const { listbox, state } = listboxOf([option('Alfa', { matches: [[0, 2]] })]);
       const li = listbox.element.children[0];
 
-      expect(li.getAttribute('aria-label')).toBe('Alfa');
+      expect(parts(li).name).toBe('Alfa');
 
       state.options = [option('Alfa')];
       listbox.render();
 
       expect(listbox.element.children[0]).toBe(li);
-      expect(li.hasAttribute('aria-label')).toBe(false);
+      expect(li.innerHTML).toBe('Alfa');
     });
 
-    it('writes no name with ariaTags: false', () => {
+    it('keeps one copy and one drawn label when a re-render draws the option with other matches', () => {
+      const { listbox, state } = listboxOf([option('Alfa'), option('Alto', { matches: [[0, 2]] })]);
+      const [plain, matched] = Array.from(listbox.element.children);
+
+      state.options = [option('Alfa', { matches: [[0, 2]] }), option('Alto', { matches: [[0, 3]] })];
+      listbox.render();
+
+      for (const [li, emphasized] of [[plain, 'Al'], [matched, 'Alt']] as const) {
+        expect(Array.from(li.children, child => child.className)).toEqual(['ht-listbox__name', 'ht-listbox__label']);
+        expect(li.querySelectorAll('.ht-listbox__name, .ht-listbox__label')).toHaveLength(2);
+        expect(li.querySelector('.ht-listbox__match')!.textContent).toBe(emphasized);
+      }
+
+      expect(parts(plain).name).toBe('Alfa');
+      expect(parts(matched).name).toBe('Alto');
+    });
+
+    it('draws the match as it is with ariaTags: false', () => {
       const { listbox } = listboxOf([option('Alfa', { matches: [[0, 2]] })], { ariaTags: false });
 
-      expect(listbox.element.children[0].hasAttribute('aria-label')).toBe(false);
+      expect(listbox.element.children[0].innerHTML).toBe('<strong class="ht-listbox__match">Al</strong>fa');
     });
 
-    it('names an option with matches when an owner draws the labels itself, and leaves a markup label unnamed', () => {
+    it('moves what an owner drew for an option with matches, and leaves a markup label as drawn', () => {
       const renderLabel = (li: HTMLLIElement, drawn: ListboxOption) => {
         if (drawn.matches) {
           const match = document.createElement('strong');
@@ -694,9 +721,14 @@ describe('createListbox', () => {
         }
       };
       const { listbox } = listboxOf([option('Alfa', { matches: [[0, 2]] }), option('<b>Beta</b>')], { renderLabel });
+      const [alfa, beta] = Array.from(listbox.element.children);
 
-      expect(names(listbox.element)).toEqual(['Alfa', null]);
-      expect(listbox.element.querySelector('strong.ht-listbox__match')?.getAttribute('role')).toBe('none');
+      expect(parts(alfa)).toEqual({
+        drawn: '<strong class="ht-listbox__match">Al</strong>fa',
+        name: 'Alfa',
+        children: ['ht-listbox__name', 'ht-listbox__label'],
+      });
+      expect(beta.innerHTML).toBe('<b>Beta</b>');
     });
   });
 
@@ -710,7 +742,9 @@ describe('createListbox', () => {
       });
       const { listbox } = listboxOf([option('Red', { matches: [[0, 1]] }), option('Green')], { renderLabel });
 
-      expect(Array.from(listbox.element.children).map(li => li.innerHTML)).toEqual(['<em>RED</em>', '<em>GREEN</em>']);
+      // An option with matches keeps what the owner drew in its drawn label.
+      expect(Array.from(listbox.element.children).map(li => (li.querySelector('.ht-listbox__label') ?? li).innerHTML))
+        .toEqual(['<em>RED</em>', '<em>GREEN</em>']);
       expect(listbox.element.querySelector('.ht-listbox__match')).toBe(null);
       expect(listbox.element.children[0].getAttribute('role')).toBe('option');
       expect(listbox.element.children[0].classList.contains('ht-listbox__option')).toBe(true);

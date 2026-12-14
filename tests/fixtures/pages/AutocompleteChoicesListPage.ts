@@ -218,13 +218,14 @@ export class AutocompleteChoicesListPage {
       return {
         query: editor.query,
         // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells joined with a tab, or
-        // the row's own trimmed text when it has no cell (an option of a semantic list).
+        // the row's own trimmed text when it has no cell (an option of a semantic list), read from its drawn
+        // label when it marks a match.
         labels: rows.map((row) => {
           const cells = Array.from(row.querySelectorAll(cellSelector));
 
           return cells.length > 0
             ? cells.map(cell => (cell.textContent ?? '').trim()).join('\t')
-            : (row.textContent ?? '').trim();
+            : ((row.querySelector(':scope > .ht-listbox__label') ?? row).textContent ?? '').trim();
         }),
         highlights: rows.map(row => Array.from(row.querySelectorAll(markSelector)).map(mark => mark.textContent ?? '')),
       };
@@ -302,8 +303,10 @@ export class AutocompleteChoicesListPage {
           ? null
           : cells.length > 0
             ? cells.map(cell => (cell.textContent ?? '').trim()).join('\t')
-            : (row.textContent ?? '').trim(),
-        activeDescendant: descendant ? descendant.textContent : null,
+            : ((row.querySelector(':scope > .ht-listbox__label') ?? row).textContent ?? '').trim(),
+        activeDescendant: descendant
+          ? (descendant.querySelector(':scope > .ht-listbox__label') ?? descendant).textContent
+          : null,
       };
     }, [COMBOBOX_HIGHLIGHTED_ROW, COMBOBOX_OPTION_CELLS] as const);
   }

@@ -41,7 +41,10 @@ visualTest(__filename, {
     180
   );
   // "Electronics" has no "a", so the first match the list highlights is "Fashion".
-  await expect(tablePage.locator('.ht-editor__list[data-ht-open] .ht-listbox__option[data-ht-active]'))
+  // The typed "a" is marked in the option, which then holds its label twice: read the drawn one.
+  await expect(tablePage.locator(
+    '.ht-editor__list[data-ht-open] .ht-listbox__option[data-ht-active] > .ht-listbox__label'
+  ))
     .toHaveText('Fashion');
 
   await tablePage.screenshot({ path: helpers.screenshotPath() });
