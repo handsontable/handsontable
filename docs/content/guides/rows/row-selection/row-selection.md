@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Row selection
 metaTitle: Row selection | Handsontable DataGrid for JavaScript

@@ -13,7 +13,6 @@ vue:
   metaTitle: Cell validator | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell functions
-menuTag: updated
 ---
 
 Cell validators run whenever a cell's value changes, whether a user edits, pastes, or autofills it, or your code writes it. Use them to enforce data rules such as required fields, numeric ranges, or pattern matching.

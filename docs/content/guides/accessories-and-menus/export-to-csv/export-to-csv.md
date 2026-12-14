@@ -16,7 +16,6 @@ vue:
   metaTitle: Export to CSV | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Import and export
-menuTag: updated
 ---
 
 Export your grid's values to the CSV format, as a downloadable file, a Blob, or a string. CSV holds values only: no formulas, styling, or number formatting, so a formula cell exports its computed result.

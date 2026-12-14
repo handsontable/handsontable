@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Formula calculation
 metaTitle: Formula calculation | Handsontable DataGrid for JavaScript

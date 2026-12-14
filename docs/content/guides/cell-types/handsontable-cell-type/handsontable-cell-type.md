@@ -13,7 +13,6 @@ vue:
   metaTitle: Handsontable cell type | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell types
-menuTag: updated
 ---
 Add a spreadsheet editor in a popup, by using the Handsontable cell type.
 

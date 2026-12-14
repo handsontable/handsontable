@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Themes
 metaTitle: Themes | Handsontable DataGrid for JavaScript

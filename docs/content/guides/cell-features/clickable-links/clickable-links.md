@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Clickable links
 metaTitle: Clickable links | Handsontable DataGrid for JavaScript

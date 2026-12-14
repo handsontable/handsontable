@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Column freezing
 metaTitle: Column freezing | Handsontable DataGrid for JavaScript

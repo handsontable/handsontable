@@ -18,7 +18,6 @@ vue:
   metaTitle: Option levels | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Configuration
-menuTag: new
 ---
 
 Check which configuration options take effect at the grid, column, and cell level.

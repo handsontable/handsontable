@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Async values
 metaTitle: Async values | Handsontable DataGrid for JavaScript

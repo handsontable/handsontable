@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Row heights
 metaTitle: Row heights | Handsontable DataGrid for JavaScript

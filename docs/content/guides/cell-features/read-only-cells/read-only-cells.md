@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Read-only cells
 metaTitle: Read-only cells | Handsontable DataGrid for JavaScript

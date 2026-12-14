@@ -19,7 +19,6 @@ vue:
   metaTitle: Load data from an OData service | Handsontable DataGrid for Vue
 searchCategory: Recipes
 category: Data Management
-menuTag: new
 ---
 
 In this tutorial, you will connect Handsontable DataGrid to an [OData](https://www.odata.org/) V4 service. You will learn how to turn the grid's page, sort, and filter state into OData query options, and how to fill an autocomplete cell with values from the same service.

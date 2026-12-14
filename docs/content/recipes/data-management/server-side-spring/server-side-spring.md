@@ -19,7 +19,6 @@ vue:
   metaTitle: Server-side Data with Spring Boot | Handsontable DataGrid for Vue
 searchCategory: Recipes
 category: Data Management
-menuTag: updated
 ---
 
 This tutorial shows how to connect Handsontable DataGrid's `dataProvider` plugin to a Spring Boot 3 backend. You will build a product catalog grid that loads data from a REST API with server-side pagination, sorting, and filtering, and that persists row create, update, and delete operations to a PostgreSQL database through Spring Data JPA.
