@@ -1217,7 +1217,6 @@ describe('decideCellPopupScroll', () => {
   it('closes a popup the selection or an edit opened once its cell left the view', () => {
     expect(decideCellPopupScroll('selection', 'grid', false)).toBe('close');
     expect(decideCellPopupScroll('edit', 'grid', false)).toBe('close');
-    expect(decideCellPopupScroll('selection', 'outside', false)).toBe('close');
   });
 
   it('keeps every popup at its cell on a scroll outside the grid while the cell is in view', () => {
@@ -1226,8 +1225,10 @@ describe('decideCellPopupScroll', () => {
     expect(decideCellPopupScroll('edit', 'outside', true)).toBe('follow');
   });
 
-  it('keeps a popup the pointer opened at its cell on a scroll outside the grid, also once the cell left the view', () => {
+  it('keeps every popup at its cell on a scroll outside the grid, also once the cell left the view', () => {
     expect(decideCellPopupScroll('hover', 'outside', false)).toBe('follow');
+    expect(decideCellPopupScroll('selection', 'outside', false)).toBe('follow');
+    expect(decideCellPopupScroll('edit', 'outside', false)).toBe('follow');
   });
 });
 
@@ -1354,15 +1355,15 @@ describe('createPopupFollower with `cellPopup`', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it('closes a popup whose cell a scroll outside the grid or a resize moved out of the view', () => {
+  it('keeps a popup the selection opened at its cell when a scroll outside the grid or a resize moved the cell out of the view', () => {
     const { follow, close, follower } = followCell({ openedBy: 'selection', inView: false });
 
     follower.start();
     scroll(outside);
     window.dispatchEvent(new Event('resize'));
 
-    expect(close).toHaveBeenCalledTimes(2);
-    expect(follow).not.toHaveBeenCalled();
+    expect(follow).toHaveBeenCalledTimes(2);
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('leaves a scroll inside the grid to the grid\'s own scroll hook', () => {

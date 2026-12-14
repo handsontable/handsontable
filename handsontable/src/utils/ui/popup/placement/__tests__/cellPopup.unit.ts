@@ -65,6 +65,23 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 250, top: 820 });
     });
 
+    it('stays beside its cell, with no inline-axis clamp, when the cell is before or after the window', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: -80, top: 100, width: 50, height: 23 },
+        popup,
+        viewport,
+        bounds: { left: -300, top: 50, right: 300, bottom: 500 },
+        direction: 'ltr',
+      })).toEqual({ left: -30, top: 100 });
+      expect(computeCellPopupPosition({
+        cell: { left: 1100, top: 100, width: 50, height: 23 },
+        popup,
+        viewport,
+        bounds: { left: 700, top: 50, right: 1300, bottom: 500 },
+        direction: 'ltr',
+      })).toEqual({ left: 1150, top: 100 });
+    });
+
     it('is moved back inside the limit when the grid\'s own scroll took the cell out of the grid box and the window', () => {
       expect(computeCellPopupPosition({
         cell: { left: 200, top: -40, width: 50, height: 23 },
@@ -201,6 +218,26 @@ describe('cellPopup placement', () => {
       expect(computeStackedCellPopupPosition({
         base: { left: 250, top: 100, right: 400, bottom: 140 }, popup, viewport, bounds, gap, direction: 'ltr',
       })).toEqual({ left: 250, top: 144 });
+    });
+
+    it('stays under its base, at full size and with no clamp, when the base left the window with its cell', () => {
+      expect(computeStackedCellPopupPosition({
+        base: { left: 250, top: -700, right: 400, bottom: -660 },
+        popup,
+        viewport,
+        bounds: { left: 100, top: -750, right: 700, bottom: -300 },
+        gap,
+        direction: 'ltr',
+        minHeight: 10,
+      })).toEqual({ left: 250, top: -656 });
+      expect(computeStackedCellPopupPosition({
+        base: { left: 250, top: 900, right: 400, bottom: 940 },
+        popup,
+        viewport,
+        bounds: { left: 100, top: 850, right: 700, bottom: 1300 },
+        gap,
+        direction: 'rtl',
+      })).toEqual({ left: 280, top: 944 });
     });
 
     it('lines its right edge up with the base\'s right edge in RTL', () => {

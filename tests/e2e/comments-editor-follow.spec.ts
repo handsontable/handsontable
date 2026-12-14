@@ -5,7 +5,7 @@ import { CommentsEditorFollowPage } from '../fixtures/pages/CommentsEditorFollow
  * The comment editor is placed in page coordinates, so a window scroll carries it along with its cell.
  * A scroll of an element that contains the grid, and a window resize that moves the grid, moved the
  * cell and left the editor where it was (WCAG 1.4.10, 1.4.4: a zoom is a resize). The editor now
- * follows its cell through both, hides when such a scroll takes the cell out of the window, and never
+ * follows its cell through both, also out of the window and back, and never
  * writes the size a small window shrinks it to into the comment's saved size.
  *
  * Every assertion compares the editor with its cell, read in the same state, so it holds on every
@@ -35,15 +35,23 @@ for (const dir of ['ltr', 'rtl'] as const) {
       await expect(grid.editor()).toBeVisible();
     });
 
-    test('hides when an ancestor scroll takes the cell out of the window', async({ page }) => {
+    test('stays at the cell when an ancestor scroll takes the cell out of the window and back', async({ page }) => {
       // A shorter window, so the ancestor can scroll the cell above the window's top edge.
       await page.setViewportSize({ width: 1000, height: 340 });
       await grid.showCommentAt(1, 1);
+
+      const opened = await grid.editorOffsetFromCell(1, 1);
+
       await grid.scrollAncestorTo(400);
 
       await expect.poll(async() => (await grid.box(grid.cell(1, 1))).top + (await grid.box(grid.cell(1, 1))).height)
         .toBeLessThan(0);
-      await expect(grid.editor()).toBeHidden();
+      await expect.poll(() => grid.editorOffsetFromCell(1, 1)).toEqual(opened);
+
+      await grid.scrollAncestorTo(0);
+
+      await expect(grid.editor()).toBeVisible();
+      await expect.poll(() => grid.editorOffsetFromCell(1, 1)).toEqual(opened);
     });
 
     test('is placed again on a window resize that moves the cell', async({ page }) => {

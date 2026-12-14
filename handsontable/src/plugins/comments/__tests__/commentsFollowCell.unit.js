@@ -129,13 +129,15 @@ describe('Comments: the shown editor follows its cell', () => {
     expect(isEditorVisible()).toBe(true);
   });
 
-  it('hides when an ancestor scroll takes its cell out of the window', () => {
-    showAndCountPlacements();
+  it('keeps the editor shown, placed again, when an ancestor scroll takes its cell out of the window', () => {
+    const placements = showAndCountPlacements();
+
     cellRect = { ...cellRect, top: -100 };
 
     scroll(scroller);
 
-    expect(isEditorVisible()).toBe(false);
+    expect(placements).toHaveBeenCalled();
+    expect(isEditorVisible()).toBe(true);
   });
 
   it.each([
@@ -143,23 +145,24 @@ describe('Comments: the shown editor follows its cell', () => {
     ['below', { top: 10000 }],
     ['before the inline start', { left: -100 }],
     ['past the inline end', { left: 10000 }],
-  ])('hides when a resize leaves its cell %s the window', (_, offset) => {
-    showAndCountPlacements();
+  ])('keeps the editor shown, placed again, when a resize leaves its cell %s the window', (_, offset) => {
+    const placements = showAndCountPlacements();
+
     cellRect = { ...cellRect, ...offset };
 
     window.dispatchEvent(new Event('resize'));
 
-    expect(isEditorVisible()).toBe(false);
+    expect(placements).toHaveBeenCalled();
+    expect(isEditorVisible()).toBe(true);
   });
 
-  it('hides when the scrolled ancestor no longer shows its cell', () => {
+  it('keeps the editor shown when the scrolled ancestor no longer shows its cell', () => {
     showAndCountPlacements();
-    // The cell stays inside the window, outside the ancestor's box.
     scrollerRect = { top: 300, left: 0, width: 400, height: 200 };
 
     scroll(scroller);
 
-    expect(isEditorVisible()).toBe(false);
+    expect(isEditorVisible()).toBe(true);
   });
 
   it('places a focused editor and keeps it shown when its cell leaves the window', () => {

@@ -457,10 +457,12 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
     (it shifts `scrollY` so the root's rect stays) does move the page position, and runs `#followCell()` like
     a reflow. The observer sees what moves inside the grid's own document; a reflow of a parent page moves the
     frame and not the cell, so the editor needs no follow for it.
-  - A follow hides the editor when its cell left the window, or when the scrolled ancestor no longer shows any of
-    it; otherwise the viewport clamp would pin it to the window's edge, away from its cell. A focused editor (or
-    one `#preventEditorHiding` holds) is placed and never hidden, so a resize while the user types does not end
-    the edit.
+  - A follow never hides the editor for a cell outside the window or outside the scrolled ancestor: the editor goes
+    with its cell, out of the window and back, as the error popup of the cell does (`decideCellPopupScroll()`), so
+    the stack never shows one popup without the other. The placement keeps it at a cell outside the window with no
+    clamp (`computeCellPopupPosition()`). Known limit: a scrolled ancestor smaller than the window clips the cell
+    and not the popups, which are in the portal, so both float over the ancestor's other content until the cell
+    leaves the window or comes back.
   - `#placeEditor()` returns `null` when the anchor row is no longer rendered (`wt.getCell()` answers a negative
     code), before it resets the editor's position to (0, 0), so the editor stays where it was. Every caller hides
     then, a focused editor too: `show()` (which returns `false`, where it used to throw), a follow, and the refresh.

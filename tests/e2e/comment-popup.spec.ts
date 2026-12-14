@@ -538,6 +538,91 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
     });
   });
 
+  test.describe('a scroll outside the grid', () => {
+    /**
+     * Reads which popups of a cell show, and where they sit against the cell: `stacked` when the error popup is
+     * at the cell and the comment under it, `alone` for the error popup at the cell with no comment.
+     */
+    async function readOutsideScrollState(row: number, col: number) {
+      const gap = await grid.gapSize();
+      const { cell, error, comment } = await grid.boxes(row, col);
+
+      if (!cell || !error) {
+        return { error: Boolean(error), comment: Boolean(comment), placement: 'none' };
+      }
+
+      const errorAtCell = Math.abs(error.top - cell.top) <= PIXEL;
+
+      if (!comment) {
+        return { error: true, comment: false, placement: errorAtCell ? 'alone' : 'away', top: Math.sign(cell.top) };
+      }
+
+      const commentUnder = Math.abs(comment.top - (error.bottom + gap)) <= PIXEL;
+
+      return {
+        error: true,
+        comment: true,
+        placement: errorAtCell && commentUnder ? 'stacked' : 'away',
+        top: Math.sign(cell.top),
+      };
+    }
+
+    for (const target of ['window', 'scroller'] as const) {
+      for (const opener of ['keyboard', 'hover'] as const) {
+        test(`keeps a stack ${opener === 'keyboard' ? 'a key' : 'the pointer'} opened at its cell while the ${target} scrolls the cell out and back`, async({ page }) => {
+          if (target === 'scroller') {
+            await grid.goto({ scroller: 'on' });
+          }
+
+          await pauseClock(page);
+
+          if (opener === 'keyboard') {
+            await grid.selectCellWithKey(...ERROR_AND_COMMENT);
+          } else {
+            await grid.cell(...ERROR_AND_COMMENT).hover();
+            await page.clock.runFor(HOVER_DELAY_MS + 10);
+          }
+
+          await expect.poll(() => readOutsideScrollState(...ERROR_AND_COMMENT))
+            .toEqual({ error: true, comment: true, placement: 'stacked', top: 1 });
+
+          await grid.scrollOutsideGrid(target, 800);
+
+          await expect.poll(() => readOutsideScrollState(...ERROR_AND_COMMENT))
+            .toEqual({ error: true, comment: true, placement: 'stacked', top: -1 });
+
+          await grid.scrollOutsideGrid(target, 0);
+
+          await expect.poll(() => readOutsideScrollState(...ERROR_AND_COMMENT))
+            .toEqual({ error: true, comment: true, placement: 'stacked', top: 1 });
+        });
+      }
+
+      test(`keeps an error popup alone at its cell while the ${target} scrolls the cell out and back`, async({ page }) => {
+        if (target === 'scroller') {
+          await grid.goto({ scroller: 'on' });
+        }
+
+        await grid.setValue(5, 0, 900);
+        await pauseClock(page);
+        await grid.selectCellWithKey(5, 0);
+
+        await expect.poll(() => readOutsideScrollState(5, 0))
+          .toEqual({ error: true, comment: false, placement: 'alone', top: 1 });
+
+        await grid.scrollOutsideGrid(target, 800);
+
+        await expect.poll(() => readOutsideScrollState(5, 0))
+          .toEqual({ error: true, comment: false, placement: 'alone', top: -1 });
+
+        await grid.scrollOutsideGrid(target, 0);
+
+        await expect.poll(() => readOutsideScrollState(5, 0))
+          .toEqual({ error: true, comment: false, placement: 'alone', top: 1 });
+      });
+    }
+  });
+
   test.describe('the grid\'s own scroll', () => {
     test('closes a comment the pointer opened', async({ page }) => {
       await grid.cell(...COMMENT_ONLY).hover();

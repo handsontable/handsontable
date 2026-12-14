@@ -122,12 +122,13 @@ export class CommentPopupPage {
     outsideClickDeselects?: 'on' | 'off',
     frozen?: 'on' | 'off',
     stack?: 'normal' | 'long',
+    scroller?: 'on' | 'off',
   } = {}): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/comment-popup.html?theme=${this.theme}&bundle=${this.bundle}` +
       `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}` +
       `&outsideClickDeselects=${options.outsideClickDeselects ?? 'on'}&frozen=${options.frozen ?? 'off'}` +
-      `&stack=${options.stack ?? 'normal'}`);
+      `&stack=${options.stack ?? 'normal'}&scroller=${options.scroller ?? 'off'}`);
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await this.page.waitForFunction(
@@ -222,6 +223,20 @@ export class CommentPopupPage {
    */
   async parkPointer(): Promise<void> {
     await this.page.mouse.move(1, 1);
+  }
+
+  /**
+   * Scrolls the page, or the element around the grid (`scroller: 'on'`), to a block offset. The browser sends
+   * the `scroll` event with its next frame, so read the result with a web-first wait.
+   */
+  async scrollOutsideGrid(target: 'window' | 'scroller', top: number): Promise<void> {
+    await this.page.evaluate(([where, offset]) => {
+      if (where === 'window') {
+        window.scrollTo(0, offset as number);
+      } else {
+        document.querySelector('[data-testid="scroller"]')!.scrollTop = offset as number;
+      }
+    }, [target, top] as const);
   }
 
   /**

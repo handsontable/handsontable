@@ -83,28 +83,6 @@ export {
 type ViewportBox = { left: number; top: number; width: number; height: number };
 
 /**
- * Returns the window's own box in viewport coordinates.
- *
- * @param {Window} rootWindow The window.
- * @returns {{ left: number, top: number, width: number, height: number }}
- */
-function getWindowBox(rootWindow: Window): ViewportBox {
-  return { left: 0, top: 0, width: rootWindow.innerWidth, height: rootWindow.innerHeight };
-}
-
-/**
- * Tells whether a box shows nothing inside another: it lies wholly past one of its edges.
- *
- * @param {{ left: number, top: number, width: number, height: number }} box The box.
- * @param {{ left: number, top: number, width: number, height: number }} frame The box it is tested against.
- * @returns {boolean}
- */
-function isBoxOutside(box: ViewportBox, frame: ViewportBox): boolean {
-  return box.top + box.height <= frame.top || box.top >= frame.top + frame.height ||
-    box.left + box.width <= frame.left || box.left >= frame.left + frame.width;
-}
-
-/**
  * Checks if a value is a CommentMeta object.
  *
  * @param {unknown} value The value to check.
@@ -1909,13 +1887,12 @@ export class Comments extends BasePlugin {
     // `isHTMLElement()`, not `instanceof`: a grid built in an iframe from the parent's constructor gets
     // events from another realm.
     if (isHTMLElement(target) && containsInFlatTree(target, rootElement)) {
-      this.#followCell(target);
+      this.#followCell();
     }
   };
 
   /**
-   * Places the editor again when the window is resized (a zoom is one too), and hides it when the resize left
-   * its cell outside the window.
+   * Places the editor again when the window is resized (a zoom is one too).
    */
   #onWindowResize = () => {
     this.#followCell();
@@ -1934,35 +1911,18 @@ export class Comments extends BasePlugin {
   };
 
   /**
-   * Places the shown editor at its cell again. When its cell has left the window, or the scrolled ancestor
-   * no longer shows any of it, it hides, as it does on the grid's own scroll: the viewport clamp would
-   * otherwise hold it at the window's edge, or over the ancestor's other content, away from the cell. A
-   * focused editor is placed and not hidden, so a resize while the user types (a zoom, a virtual keyboard)
-   * does not end the edit; only a cell that is no longer rendered hides it, focused or not. The placement keeps a saved size: the shrink to the window runs before
-   * `observeSize()`, as on open.
-   *
-   * @param {HTMLElement} [scroller] The ancestor whose scroll moved the cell.
+   * Places the shown editor at its cell again. A scroll outside the grid, a resize and a reflow move the cell,
+   * and the editor stays open and goes with it, out of the window and back, as the error popup of the cell
+   * does (`decideCellPopupScroll()`), so the popups of one cell never show one without the other. Only a cell
+   * that is no longer rendered hides it, focused or not. The placement keeps a saved size: the shrink to the
+   * window runs before `observeSize()`, as on open.
    */
-  #followCell(scroller?: HTMLElement): void {
+  #followCell(): void {
     if (!this.#editor?.isVisible() || !this.range.from) {
       return;
     }
 
-    const cell = this.#placeEditor();
-
-    // No cell to stay next to (its row is no longer rendered): the editor hides, focused or not.
-    if (!cell) {
-      this.hide();
-
-      return;
-    }
-
-    if (this.#preventEditorHiding || this.#editor.isFocused()) {
-      return;
-    }
-
-    if (isBoxOutside(cell, getWindowBox(this.hot.rootWindow)) ||
-        (scroller && isBoxOutside(cell, scroller.getBoundingClientRect()))) {
+    if (!this.#placeEditor()) {
       this.hide();
     }
   }

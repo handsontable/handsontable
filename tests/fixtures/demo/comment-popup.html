@@ -32,6 +32,10 @@
     if (!window.htStack) {
       throw new Error('Unknown ?stack= value: ' + JSON.stringify(htParams.get('stack')));
     }
+    window.htScroller = ({ on: true, off: false })[htParams.get('scroller') ?? 'off'];
+    if (window.htScroller === undefined) {
+      throw new Error('Unknown ?scroller= value: ' + JSON.stringify(htParams.get('scroller')));
+    }
     window.htOutsideClickDeselects = ({ on: true, off: false })[htParams.get('outsideClickDeselects') ?? 'on'];
     if (window.htOutsideClickDeselects === undefined) {
       throw new Error('Unknown ?outsideClickDeselects= value: ' + JSON.stringify(htParams.get('outsideClickDeselects')));
@@ -55,12 +59,21 @@
       (1, 0) is selected on load, so ArrowUp opens the error popup and the comment of (0, 0) as one stack. In a
       window about 300px tall the stack runs out of room: the comment shrinks first, then the error popup is
       capped.
+    - With `?scroller=on` only: the grid and the block under it sit in an element that fills the window and
+      scrolls (`data-testid="scroller"`), so the element scrolls and the window does not.
     The page records every `keydown` that reaches its document in `window.htPageKeys`, and the 600px block
     under the grid lets the window scroll.
   -->
-  <div data-testid="grid-host"></div>
-  <input data-testid="outside-field" aria-label="Outside field">
-  <div data-testid="outside" style="height: 1200px;"></div>
+  <div data-testid="scroller">
+    <div data-testid="grid-host"></div>
+    <input data-testid="outside-field" aria-label="Outside field">
+    <div data-testid="outside" style="height: 1200px;"></div>
+  </div>
+  <script>
+    if (window.htScroller) {
+      document.querySelector('[data-testid="scroller"]').style.cssText = 'position: fixed; inset: 0; overflow: auto;';
+    }
+  </script>
 
   <script>
     document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');

@@ -18,10 +18,11 @@ export type CellPopupScrollDecision = 'none' | 'follow' | 'close';
 /**
  * The shared scroll rule of a popup anchored at a cell. A popup the pointer opened closes when the grid
  * scrolls its cells, because the pointer no longer rests on the cell. A popup the selection or an edit opened
- * follows its cell, and closes once the cell has left the view. A scroll outside the grid, or a resize, moves
- * the whole grid, so every open popup follows its cell there while the cell stays in view. A popup the pointer
- * opened follows its cell there also after the cell left the view, as a comment shown by the pointer does: the
- * pointer leaving the cell closes it.
+ * follows its cell, and closes once the cell has left the grid's view. A scroll outside the grid (the page, or
+ * an element around the grid), or a resize, moves the whole grid, so every open popup follows its cell there,
+ * whatever opened it: it leaves the window with its cell and comes back with it, as a comment does. The
+ * popups of one cell therefore stay open together. A popup the pointer opened closes when the pointer leaves
+ * the cell.
  *
  * @param {CellPopupOpener|null} openedBy What opened the popup, or `null` while it is closed.
  * @param {'grid'|'outside'} source `grid` for the grid's own scroll, `outside` for a scroll around the grid
@@ -38,8 +39,12 @@ export function decideCellPopupScroll(
     return 'none';
   }
 
+  if (source === 'outside') {
+    return 'follow';
+  }
+
   if (openedBy === 'hover') {
-    return source === 'grid' ? 'close' : 'follow';
+    return 'close';
   }
 
   return isCellInView ? 'follow' : 'close';
