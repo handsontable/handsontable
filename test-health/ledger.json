@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T10:12:01.230Z",
+  "updatedAt": "2026-12-14T10:14:02.074Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-classic",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 397,
+      "title": "Comment popup › the popups of one cell open and close together › after the comments' displayDelay, which a cell with a comment only keeps too",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(locator).toBeHidden() failed",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "49253677440",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49253677440",
+      "workflow": "Tests",
+      "branch": "feature/PRO-1444_Comment-keyboard-open-and-stack",
+      "headSha": "c64ae01d104996ba295f90517e283c53bf220810",
+      "event": "pull_request",
+      "seenAt": "2026-12-14T10:13:10Z"
+    },
     {
       "tier": "jasmine",
       "leg": "UMD (theme: main)",
