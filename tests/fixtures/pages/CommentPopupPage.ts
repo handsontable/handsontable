@@ -482,6 +482,43 @@ export class CommentPopupPage {
   }
 
   /**
+   * Reads where the error popup's message ends against the popup's inner border edges, and where its scrollbar
+   * sits: `scrollbarWidth` is the message's `offsetWidth` less its `clientWidth` and borders (0 for an overlay
+   * scrollbar), and `scrollbarSide` is the side `clientLeft` puts it on.
+   */
+  async errorScrollbarEdge(): Promise<{
+    popupInnerLeft: number, popupInnerRight: number, messageLeft: number, messageRight: number,
+    scrollbarWidth: number, scrollbarSide: 'left' | 'right' | 'none', scrolls: boolean,
+  }> {
+    return this.page.evaluate(() => {
+      const popup = document.querySelector('.htValidationMessage') as HTMLElement;
+      const message = popup.querySelector('.htValidationMessage__message') as HTMLElement;
+      const popupRect = popup.getBoundingClientRect();
+      const popupStyle = getComputedStyle(popup);
+      const messageRect = message.getBoundingClientRect();
+      const messageStyle = getComputedStyle(message);
+      const borderLeft = parseFloat(messageStyle.borderLeftWidth);
+      const borders = borderLeft + parseFloat(messageStyle.borderRightWidth);
+      const scrollbarWidth = message.offsetWidth - message.clientWidth - borders;
+      let scrollbarSide: 'left' | 'right' | 'none' = 'none';
+
+      if (scrollbarWidth > 0) {
+        scrollbarSide = message.clientLeft > Math.round(borderLeft) ? 'left' : 'right';
+      }
+
+      return {
+        popupInnerLeft: popupRect.left + parseFloat(popupStyle.borderLeftWidth),
+        popupInnerRight: popupRect.right - parseFloat(popupStyle.borderRightWidth),
+        messageLeft: messageRect.left,
+        messageRight: messageRect.right,
+        scrollbarWidth,
+        scrollbarSide,
+        scrolls: message.scrollHeight > message.clientHeight + 1,
+      };
+    });
+  }
+
+  /**
    * The theme's gap (`--ht-gap-size`) in pixels, resolved on the grid's root.
    */
   async gapSize(): Promise<number> {

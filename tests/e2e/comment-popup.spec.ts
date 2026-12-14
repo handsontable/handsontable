@@ -1103,4 +1103,34 @@ test.describe('Comment popup stacked under a long error popup', { tag: THEMES_TA
       };
     }).toEqual({ atMinimum: true, pastTheEdge: true });
   });
+
+  test('keeps a one-line error popup at its own height, under the two-line minimum, while the comment shrinks', async({ page }) => {
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(grid.errorPopup()).toContainText('Answer yes or no');
+
+    const full = await readStack();
+    const errorHeight = full.error.bottom - full.error.top;
+    const commentHeight = full.comment.bottom - full.comment.top;
+
+    expect(errorHeight).toBeLessThan(full.errorMinHeight - PIXEL);
+    expect(full.errorScrolls).toBe(false);
+
+    await page.setViewportSize({ width: 1280, height: Math.ceil(full.comment.top + (commentHeight / 2)) });
+
+    await expect.poll(async() => {
+      const { error, comment } = await grid.stackState();
+      const errorNow = error ? error.bottom - error.top : 0;
+      const commentNow = comment ? comment.bottom - comment.top : 0;
+
+      return {
+        errorUnchanged: Math.abs(errorNow - errorHeight) <= PIXEL,
+        commentShrunk: commentNow < commentHeight - PIXEL && commentNow >= full.twoLinesHeight - PIXEL,
+      };
+    }).toEqual({ errorUnchanged: true, commentShrunk: true });
+    await readStack();
+  });
 });
