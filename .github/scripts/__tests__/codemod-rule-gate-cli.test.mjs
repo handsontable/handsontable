@@ -73,13 +73,14 @@ function write(root, files) {
  * @param {object} [scenario.env] Extra environment.
  * @param {Record<string, string>} [scenario.seed] Files the base commit also holds.
  * @param {string[][]} [scenario.moves] `git mv` pairs the head commit makes.
+ * @param {string[]} [scenario.removes] Files the head commit deletes.
  * @param {Record<string, string>} [scenario.later] Files the base branch commits after the head forked.
  * @param {boolean} [scenario.mergeLater] Merge that later base commit into the head.
  * @param {(fork: string) => object} [scenario.envAt] Extra environment computed from the fork commit.
  * @returns {{status: number, stdout: string, stderr: string}} The run.
  */
 function run({
-  files = {}, pr = { body: '', labels: [] }, status = 'draft', env = {}, seed = {}, moves = [], later = null,
+  files = {}, pr = { body: '', labels: [] }, status = 'draft', env = {}, seed = {}, moves = [], removes = [], later = null,
   mergeLater = false, envAt = () => ({}),
 } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'codemod-rule-gate-'));
@@ -104,6 +105,9 @@ function run({
     for (const [from, to] of moves) {
       mkdirSync(path.dirname(path.join(root, to)), { recursive: true });
       git(root, 'mv', from, to);
+    }
+    for (const file of removes) {
+      git(root, 'rm', '-q', file);
     }
     write(root, { 'src/a.ts': 'export const a = 2;\n', ...files });
     git(root, 'add', '-A');
@@ -363,6 +367,19 @@ test('a pull request that drops or repoints the draft guide still has its new he
     seed: WITH_RULE,
     files: { ...heading, [MANIFEST]: manifest({ guide: { url: 'https://example.com', source: 'docs/other.md' } }) },
   }));
+
+  // The marker answers a removed section, never an added one: repointing must not turn the new heading into a removal.
+  const marker = { body: '[no codemod rule: an earlier pull request covered it]', labels: [] };
+  const repointed = run({
+    seed: WITH_RULE, pr: marker,
+    files: { ...heading, [MANIFEST]: manifest({ guide: { url: 'https://example.com', source: 'docs/other.md' } }) },
+  });
+  const dropped = run({ seed: WITH_RULE, pr: marker, files: { ...heading, [MANIFEST]: `${JSON.stringify(noGuide)}\n` } });
+
+  assertRed(repointed);
+  assert.match(repointed.stdout, /but the guide gains a section/);
+  assertRed(dropped);
+  assert.match(dropped.stdout, /but the guide gains a section/);
 });
 
 test('a renamed guide with the same headings is no new section, and neither is a delete and an add', () => {
@@ -374,10 +391,11 @@ test('a renamed guide with the same headings is no new section, and neither is a
   assert.match(renamed.stdout, /✅ Pass: no `Breaking change` label/);
 
   // Rewritten enough that git does not pair the two files: still the same headings.
-  const rewritten = GUIDE_TEXT.replace('Text.', 'A long new paragraph that has nothing in common with the old one.');
-  const pairless = run({ seed: WITH_RULE, files: { [GUIDE]: '', [moved]: rewritten, [MANIFEST]: repointed } });
+  const rewritten = `${GUIDE_TEXT}\n${Array.from({ length: 80 }, (_, i) => `New paragraph ${i} of the moved guide.`).join('\n\n')}\n`;
+  const pairless = run({ seed: WITH_RULE, removes: [GUIDE], files: { [moved]: rewritten, [MANIFEST]: repointed } });
 
   assert.equal(pairless.status, 0, pairless.stdout);
+  assert.match(pairless.stdout, /✅ Pass: no `Breaking change` label/);
 });
 
 test('rule files of shapes the codemod loader rejects are no answer and no crash', () => {

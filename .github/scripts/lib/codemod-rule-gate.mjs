@@ -194,13 +194,16 @@ function triggersOf({ labels, changes, changelogEntries, drafts, guides }) {
 
   const draftGuides = new Set(drafts.flatMap(draft => draft.guideSources ?? [draft.guideSource]).filter(Boolean));
 
-  for (const { source, base, head } of guides) {
+  for (const { source, base, head, oldHead } of guides) {
     const before = guideHeadings(base);
     const after = guideHeadings(head);
+    // A manifest that names another guide at the head: a heading the pull request adds to the old guide, which
+    // still exists, is a new section too, or a repoint would read it as a removal, which the marker answers.
+    const kept = oldHead === undefined || oldHead === null ? [] : without(guideHeadings(oldHead), before);
 
     // Compared by anchor, as a multiset: a move or a swap changes no anchor, a code span or a number neither, and
     // a second copy of a heading is a new section.
-    const added = without(after, before);
+    const added = [...without(after, before), ...without(kept, after)];
     const removed = without(before, after);
 
     if (draftGuides.has(source) && added.length + removed.length > 0) {
@@ -228,8 +231,9 @@ function triggersOf({ labels, changes, changelogEntries, drafts, guides }) {
  * @param {{dir: string, version: string, guideSource?: string, guideSources?: string[], answered?: string[]}[]}
  *   [pr.drafts] The draft manifests at the merge-base or the head: their guide (`guideSources` when the merge-base
  *   and the head name different ones), and the rules and entries the head adds or changes when known.
- * @param {{source: string, base: string|null, head: string|null}[]} [pr.guides] Each draft guide the diff
- *   changed, at the base and the head (null when absent).
+ * @param {{source: string, base: string|null, head: string|null, oldHead?: string|null}[]} [pr.guides] Each draft
+ *   guide the diff changed, at the base and the head (null when absent); `oldHead` is the merge-base's guide file
+ *   at the head when the head's manifest names another one.
  * @returns {{pass: boolean, reason: string, triggers: {type: string, detail: string}[],
  *   drafts: object[], markerReason: string|null}} The verdict. `reason` is one of 'skipped-base',
  *   'no-draft', 'no-trigger', 'rule-changed', 'marker', or 'missing-rule'.

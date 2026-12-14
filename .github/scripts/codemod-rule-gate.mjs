@@ -286,6 +286,7 @@ const guides = drafts.flatMap(({ baseSource, guideSource: headSource }) => {
     source: headSource,
     base: tryGit(['show', `${mergeBase}:${baseSource}`]),
     head: tryGit(['show', `${headCommit}:${headSource}`]),
+    ...(baseSource === headSource ? {} : { oldHead: tryGit(['show', `${headCommit}:${baseSource}`]) }),
   }];
 });
 const { body, labels } = readPullRequest();
