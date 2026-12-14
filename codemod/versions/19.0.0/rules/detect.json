@@ -292,7 +292,7 @@
           { "regex": "\\bNON_COMMERCIAL_LICENSE\\b" }
         ]
       },
-      "message": "Replace this license key with your own before you upgrade. Handsontable 19.0 reads the non-commercial-and-evaluation key, in any letter case, and the second key of the same kind as invalid, so a lock screen covers the grid. The Angular NON_COMMERCIAL_LICENSE constant holds the first key and is deprecated. To evaluate Handsontable, get a trial key. For a non-commercial project, such as teaching or academic research, you may qualify for a free license: contact the sales team and tell them about your project. For commercial use, buy a commercial license. The codemod never inserts or changes a license key."
+      "message": "Replace this license key with your own before you upgrade. Handsontable 19.0 reads the non-commercial-and-evaluation key, in any letter case, and the second key of the same kind as invalid, so a lock screen covers the grid. The Angular NON_COMMERCIAL_LICENSE constant holds the first key and is deprecated. To evaluate Handsontable, get a trial key. For a non-commercial project, such as education, research, or a personal project, you may qualify for a free license: apply through the sponsorship program at https://handsontable.com/sponsorship/. For commercial use, buy a commercial license. The codemod never inserts or changes a license key."
     },
     {
       "id": "19.0.0/sr-sp-language-code",
