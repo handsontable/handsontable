@@ -1325,6 +1325,83 @@ test('a second night resolves what its measured targets no longer show, keeps th
   }
 });
 
+test('a resolution records whether the row was flapping, and a return keeps it for the resolution it undid', () => {
+  const focusLost = doc => doc.rows.find(row => row.kind === 'focus-lost');
+  // The walker's focus-lost gone, on a night that measured its target.
+  const goneFiles = () => nightOf(nightlyFiles({
+    [`${A11Y_EVIDENCE_ARTIFACT}/keyboard-walker.json`]: evidenceDoc('keyboard-walker', WALKER_FINDINGS.filter(item => item.kind !== 'focus-lost'),
+      [{ page: 'autocomplete-editor', theme: 'main', status: 'measured' }, { page: 'multiselect-editor', theme: 'main', status: 'measured' }]),
+  }));
+  let doc = null;
+  const merge = (files, offset) => {
+    doc = mergeA11yLedger(doc, files, runContextFromRun({ ...NIGHTLY, id: 41800000000 + offset, updated_at: night(offset) }), CATALOG,
+      { now: new Date(night(offset)) }).doc;
+
+    return focusLost(doc);
+  };
+
+  merge(nightOf(nightlyFiles()), 0);
+  assert.equal(merge(nightOf(nightlyFiles()), 1).status, 'persisting');
+  assert.equal(merge(goneFiles(), 2).resolvedWhileFlapping, false, 'a row resolved while persisting was not flapping');
+
+  const back = merge(nightOf(nightlyFiles()), 3);
+
+  assert.equal(back.status, 'flapping');
+  assert.equal(back.resolvedWhileFlapping, false, 'a return keeps what the resolution it undid recorded');
+
+  const again = merge(goneFiles(), 4);
+
+  assert.equal(again.status, 'resolved');
+  assert.equal(again.resolvedWhileFlapping, true, 'a row resolved while flapping says so');
+  assert.equal(merge(nightOf(nightlyFiles()), 5).resolvedWhileFlapping, true, 'and its return keeps it, for a re-run of that night');
+
+  for (let offset = 6; offset < 5 + A11Y_FLAP_NIGHTS; offset += 1) {
+    merge(nightOf(nightlyFiles()), offset);
+  }
+  assert.equal(focusLost(doc).status, 'persisting', 'seen A11Y_FLAP_NIGHTS nights in a row since the return');
+  assert.equal(merge(goneFiles(), 5 + A11Y_FLAP_NIGHTS).resolvedWhileFlapping, false, 'a row that settled before it was resolved was not flapping');
+});
+
+test('a return of a row resolved before the field existed infers it from the return before, so a re-run of the night reads it', () => {
+  const focusLost = doc => doc.rows.find(row => row.kind === 'focus-lost');
+  const goneFiles = () => nightOf(nightlyFiles({
+    [`${A11Y_EVIDENCE_ARTIFACT}/keyboard-walker.json`]: evidenceDoc('keyboard-walker', WALKER_FINDINGS.filter(item => item.kind !== 'focus-lost'),
+      [{ page: 'autocomplete-editor', theme: 'main', status: 'measured' }, { page: 'multiselect-editor', theme: 'main', status: 'measured' }]),
+  }));
+  let doc = null;
+  const merge = (files, offset) => {
+    doc = mergeA11yLedger(doc, files, runContextFromRun({ ...NIGHTLY, id: 41900000000 + offset, updated_at: night(offset) }), CATALOG,
+      { now: new Date(night(offset)) }).doc;
+
+    return focusLost(doc);
+  };
+  const forget = () => {
+    delete focusLost(doc).resolvedWhileFlapping;
+  };
+
+  merge(nightOf(nightlyFiles()), 0);
+  merge(goneFiles(), 1);
+  merge(nightOf(nightlyFiles()), 2);
+  merge(goneFiles(), 3);
+  forget();
+  assert.equal(merge(nightOf(nightlyFiles()), 4).resolvedWhileFlapping, true,
+    'back on night 2 and gone on night 3: seen one night, so it was flapping when it went');
+
+  for (let offset = 5; offset < 4 + A11Y_FLAP_NIGHTS; offset += 1) {
+    merge(nightOf(nightlyFiles()), offset);
+  }
+  merge(goneFiles(), 4 + A11Y_FLAP_NIGHTS);
+  forget();
+  assert.equal(merge(nightOf(nightlyFiles()), 5 + A11Y_FLAP_NIGHTS).resolvedWhileFlapping, false,
+    'seen A11Y_FLAP_NIGHTS nights from its return to its resolution: it had settled');
+
+  merge(goneFiles(), 6 + A11Y_FLAP_NIGHTS);
+  forget();
+  doc = { ...doc, nights: doc.nights.filter(entry => Date.parse(entry.seenAt) > Date.parse(night(5 + A11Y_FLAP_NIGHTS))) };
+  assert.equal(merge(nightOf(nightlyFiles()), 7 + A11Y_FLAP_NIGHTS).resolvedWhileFlapping, undefined,
+    'a return before the oldest night the ledger keeps cannot be placed, so the field stays absent and the audit counts it');
+});
+
 test('a reader night touches only reader rows, and the two sources keep their own latest night', () => {
   const a11y = mergeA11yLedger(null, nightOf(nightlyFiles()), runContextFromRun(NIGHTLY), CATALOG, { now: NOW }).doc;
   const reader = mergeA11yLedger(a11y, nightOf(readerFiles()), runContextFromRun(READER_RUN), CATALOG, { now: NOW });
