@@ -40,7 +40,7 @@
       var(--ht-menu-shadow-blur)
       color-mix(in srgb, var(--ht-menu-shadow-color) var(--ht-menu-shadow-opacity), transparent);
 
-    position: fixed;
+    position: absolute;
     z-index: 1059;
     display: flex;
     box-sizing: border-box;

@@ -3,11 +3,12 @@ import type { HotInstance } from '../types';
 import type { HookCallback } from '../hooks/bucket';
 import {
   closest,
-  getFixedContainingBlockRect,
   isHTMLElement,
   removeAttribute,
   setAttribute,
 } from '../../helpers/dom/element';
+import { containsInFlatTree } from '../../utils/ui/popup/flatTree';
+import { getViewportBox } from '../../utils/ui/popup/placement/geometry';
 import { A11Y_DESCRIBED_BY } from '../../helpers/a11y';
 import { PopupCellSources, isSamePopupCell, type PopupCell } from '../../utils/ui/popup/cellSources';
 import {
@@ -294,6 +295,13 @@ export class ValidationMessages {
         isCellInView: () => this.#isCellInView(),
         follow: () => this.#follow(),
         close: () => this.#close(),
+        gridScrollOnly: true,
+      },
+      onScroll: this.#onScrollOutsideGrid,
+      onResize: () => this.#followIfVisible(),
+      onAnchorMove: {
+        anchor: () => (this.#isVisible() ? this.hot.rootElement : null),
+        onMove: () => this.#followIfVisible(),
       },
     });
     this.#stopStackListener = onCellPopupStackChange(this.hot, this.#onCellPopupStackChange);
@@ -507,6 +515,31 @@ export class ValidationMessages {
   }
 
   /**
+   * Places the popup again when an element that contains the grid scrolls, which moves the cell and not the
+   * page-absolute popup. A scroll of the window moves the popup with the page, so it places nothing (its target is
+   * the document), and neither does a scroll of the popup's own message or of an unrelated element.
+   *
+   * @param {Event} event The `scroll` event.
+   */
+  #onScrollOutsideGrid = (event: Event) => {
+    const { target } = event;
+    const { rootElement } = this.hot;
+
+    if (isHTMLElement(target) && containsInFlatTree(target, rootElement)) {
+      this.#followIfVisible();
+    }
+  };
+
+  /**
+   * Places the shown popup at its cell again (a resize, a reflow, or a scroll of an element around the grid).
+   */
+  #followIfVisible(): void {
+    if (this.#isVisible()) {
+      this.#follow();
+    }
+  }
+
+  /**
    * Places the popup at its cell again, or closes it when the cell is no longer rendered.
    */
   #follow(): void {
@@ -582,10 +615,12 @@ export class ValidationMessages {
       minHeight,
       followsCell: follow.followsCell,
     });
-    const containingBlock = getFixedContainingBlockRect(popup);
+    // The popup is placed in page coordinates, as the comment is: page x = 0 sits at the viewport's `originX`, so a
+    // scroll of the window carries the popup with its cell and places nothing.
+    const { originX } = getViewportBox(this.hot.rootDocument, this.hot.rootWindow);
 
-    popup.style.left = `${position.left - containingBlock.left}px`;
-    popup.style.top = `${position.top - containingBlock.top}px`;
+    popup.style.left = `${position.left - originX}px`;
+    popup.style.top = `${position.top + this.hot.rootWindow.scrollY}px`;
     popup.style.maxHeight = position.maxHeight === undefined ? '' : `${position.maxHeight}px`;
     message.scrollTop = scrollTop;
     popup.style.maxWidth = position.maxWidth === undefined ? '' : `${position.maxWidth}px`;
