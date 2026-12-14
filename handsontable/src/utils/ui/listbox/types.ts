@@ -150,7 +150,7 @@ export interface ComboboxOptions extends Pick<UiContext, 'eventManager' | 'ariaT
   /**
    * Schedules the write of `aria-activedescendant` for a popup that opened with a current option.
    * VoiceOver reads nothing for a reference that arrives together with `aria-expanded`, so an
-   * owner whose list opens on a current option passes a timer here (50 ms is what the list select
+   * owner whose list opens on a current option passes a timer here (150 ms is what the list select
    * waits). The option is drawn and scrolled into view at once; only the reference waits. A move
    * of the current option before the timer names the new option at once. Without it the reference
    * is written with the open state.

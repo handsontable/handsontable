@@ -339,7 +339,7 @@ describe('Filters: the panel as a section of the column menu', () => {
 
     const section = openMenu().querySelector('.ht-filters-panel');
     const controls = Array.from(
-      section.querySelectorAll('.htUISelect button, .htUIButton input, .htUIClearAll button'));
+      section.querySelectorAll('.htUISelect .ht-select, .htUIButton input, .htUIClearAll button'));
 
     expect(controls.length).toBeGreaterThan(0);
     expect(controls.every(control => control.tabIndex === 0)).toBe(true);

@@ -1243,9 +1243,9 @@ export async function selectDropdownSubmenuOption(submenuName, optionName, cell)
  * @param {'first' | 'second'} menuName The menu name to select.
  */
 export function openDropdownByConditionMenu(menuName = 'first') {
-  // The select's control is the button inside it.
+  // The select's control is the combobox inside it (a focusable `div`, `.ht-select`).
   $(conditionSelectRootElements()[menuName])
-    .find('button')
+    .find('.ht-select')
     .simulate('mouseenter')
     .simulate('mousedown')
     .simulate('mouseup')

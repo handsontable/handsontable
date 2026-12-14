@@ -20,6 +20,11 @@ export interface SelectVariant {
    * chosen.
    */
   chooseAsUser(handle: SelectHandle, value: string): void;
+  /**
+   * Whether the control is disabled. The native variant reads the `disabled` property; the list variant, whose
+   * control is a `div`, reads its state attribute.
+   */
+  isDisabled?(control: HTMLElement): boolean;
 }
 
 const OPTIONS: SelectOption[] = [
@@ -145,11 +150,13 @@ export function describeSelectContract(variant: SelectVariant): void {
     it('enables and disables the control', async() => {
       const select = create({ disabled: true });
 
-      expect(select.control.disabled).toBe(true);
+      const isDisabled = variant.isDisabled ?? ((control: HTMLElement) => (control as HTMLSelectElement).disabled);
+
+      expect(isDisabled(select.control)).toBe(true);
 
       select.setDisabled(false);
 
-      expect(select.control.disabled).toBe(false);
+      expect(isDisabled(select.control)).toBe(false);
     });
 
     it('moves the focus to the control', async() => {

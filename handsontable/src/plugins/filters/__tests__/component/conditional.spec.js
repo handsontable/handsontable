@@ -72,7 +72,7 @@ describe('Filters UI Conditional component', () => {
     const uiSelect = dropdownMenuRootElement().querySelector('.htUISelect');
     const uiSelectRect = uiSelect.getBoundingClientRect();
 
-    $(uiSelect.querySelector('button')).simulate('click');
+    $(uiSelect.querySelector('.ht-select')).simulate('click');
 
     const condMenuRect = conditionMenuRootElements().first.getBoundingClientRect();
 

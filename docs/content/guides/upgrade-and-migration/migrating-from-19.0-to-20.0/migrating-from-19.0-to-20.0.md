@@ -718,7 +718,7 @@ After:
 In 19.0, the **Filter by condition** select of the [column filter](@/guides/columns/column-filter/column-filter.md)
 menu was a `div.htUISelect` with a caption (`.htUISelectCaption`), and its list of conditions was a Handsontable
 instance of its own: a menu, `.htFiltersConditionsMenu.htMenu`, with one table row per condition. In 20.0, the
-`div.htUISelect` holds a `button.ht-select` whose `span.ht-select__value` shows the chosen condition, and the list
+`div.htUISelect` holds a `div.ht-select` with `role="combobox"` (a `button.ht-select` when `ariaTags` is `false`) whose `span.ht-select__value` shows the chosen condition, and the list
 is a `ul.ht-listbox` with one `li.ht-listbox__option` per condition, inside `div.ht-popup.htFiltersConditionsMenu`.
 The list keeps the `htSelectUI` and `htFiltersConditionsMenu` class names, its place under the select, and its look.
 

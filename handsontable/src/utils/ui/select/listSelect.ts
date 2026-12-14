@@ -1,5 +1,5 @@
 import { createField } from '../controls/field';
-import { createControlIcon, joinClassNames, setControlDisabled } from '../controls/state';
+import { createControlIcon, FOCUSABLE_DISABLED_ATTRIBUTE, joinClassNames } from '../controls/state';
 import { getComposedEventTargetEl, getParentWindow } from '../../../helpers/dom/element';
 import { createTypeahead } from '../list/typeahead';
 import { createListbox } from '../listbox/listbox';
@@ -10,14 +10,17 @@ import type { ListSelectHandle, ListSelectOptions, SelectOption } from './types'
 const BLOCK = 'ht-select';
 const OPEN_ATTRIBUTE = 'data-ht-open';
 // How long after the list opened the button names the current option, in milliseconds: long enough
-// for the expanded state to reach the accessibility tree first, short enough to go unnoticed.
-const ACTIVE_OPTION_DELAY = 50;
+// for the expanded state to reach the accessibility tree first, short enough to go unnoticed. At 50 ms VoiceOver read
+// no option on the first open of a page, in WebKit and Chromium; at 150 ms it read the option on every open.
+const ACTIVE_OPTION_DELAY = 150;
 // The keys that only change what another key means. They travel on: the grid tracks them.
 const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'];
 
 /**
- * Creates the list variant of the select: a `button` that shows the chosen option's label, and a
- * listbox in a popup. It takes the options of the native variant plus what the popup needs, and
+ * Creates the list variant of the select: a focusable `div` that shows the chosen option's label (the
+ * select-only combobox pattern), and a listbox in a popup. It is no `button`: VoiceOver with WebKit read a
+ * `button` with the combobox role as ", N" (the character under a caret it placed in the value) in front of
+ * its name, while a `div` with the role reads "None, Filter by condition, combo box" in WebKit and Chromium. It takes the options of the native variant plus what the popup needs, and
  * returns the same handle, so a caller moves from one variant to the other without a change.
  *
  * The focus stays on the button. The list never takes it: the button names the current option
@@ -37,7 +40,9 @@ const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'
  *
  * While `ariaTags` is on, the button is `role="combobox"` with `aria-haspopup="listbox"`,
  * `aria-expanded`, and `aria-controls`; in the list, `aria-selected` marks the chosen option, not
- * the current one.
+ * the current one. The name comes from the field's label through `aria-labelledby`, because a `label` element
+ * names no `div`. The disabled state is the focusable-disabled model of the
+ * controls (`data-ht-disabled`, mirrored in `aria-disabled`), with the element taken out of the Tab order.
  *
  * @param {ListSelectOptions} options The options.
  * @returns {ListSelectHandle}
@@ -48,12 +53,13 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     visibleRows, onClose,
     disabled = false,
   } = options;
-  const button = rootDocument.createElement('button');
+  // With `ariaTags` off no role is written, so the control stays a native `button`, which a `label` element names
+  // and which keeps a button's semantics. With it on, a `div` with the combobox role (see above).
+  const button: HTMLDivElement | HTMLButtonElement = rootDocument.createElement(ariaTags ? 'div' : 'button');
   const valueElement = rootDocument.createElement('span');
   const listeners: ((value: string) => void)[] = [];
   const removeListeners: (() => void)[] = [];
   const removeOpenListeners: (() => void)[] = [];
-  const disabledModel = { ariaTags };
   const listId = `${id}-list`;
   let items: SelectOption[] = options.options;
   let chosen = -1;
@@ -89,6 +95,25 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
       button.setAttribute(name, value);
     }
   };
+
+  /**
+   * Turns the select off or on: the state in `data-ht-disabled` (and `aria-disabled`), and out of the Tab order
+   * while off, as a disabled native control is.
+   *
+   * @param {boolean} state Whether the select is disabled.
+   */
+  const setDisabled = (state: boolean) => {
+    button.toggleAttribute(FOCUSABLE_DISABLED_ATTRIBUTE, state);
+    setAria('aria-disabled', state ? 'true' : null);
+    button.tabIndex = state ? -1 : 0;
+  };
+
+  /**
+   * Tells whether the select is disabled.
+   *
+   * @returns {boolean}
+   */
+  const isDisabled = () => button.hasAttribute(FOCUSABLE_DISABLED_ATTRIBUTE);
 
   const listbox = createListbox({
     rootDocument,
@@ -287,7 +312,7 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
    */
   const open = () => {
     // Nothing to show for a select with no options.
-    if (isOpen || button.disabled || items.length === 0) {
+    if (isOpen || isDisabled() || items.length === 0) {
       return;
     }
 
@@ -453,7 +478,10 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     }
   };
 
-  button.type = 'button';
+  if (!ariaTags) {
+    (button as HTMLButtonElement).type = 'button';
+  }
+
   button.className = joinClassNames(`${BLOCK} ${BLOCK}--list`, className);
   valueElement.className = `${BLOCK}__value`;
   button.appendChild(valueElement);
@@ -461,13 +489,18 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
 
   const field = createField(button, { rootDocument, ariaTags, id, label, hideLabel });
 
+  // A `label` element names no `div`: the name is the label's text through `aria-labelledby`. With `ariaTags` off the
+  // element has no role, and a name on an element with no role is not allowed, so it gets none.
+  field.label.id = `${id}-label`;
+
   setAria('role', 'combobox');
+  setAria('aria-labelledby', field.label.id);
   setAria('aria-haspopup', 'listbox');
   setAria('aria-expanded', 'false');
   setAria('aria-controls', listId);
 
   setChosen(options.value === undefined ? firstEnabled() : items.findIndex(item => item.value === options.value));
-  setControlDisabled(button, disabled, disabledModel);
+  setDisabled(disabled);
 
   removeListeners.push(
     eventManager.addEventListener(button, 'keydown', event => onKeyDown(event as KeyboardEvent)),
@@ -485,12 +518,16 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     eventManager.addEventListener(button, 'mousedown', (event: Event) => {
       event.preventDefault();
 
-      if (!button.disabled) {
+      if (!isDisabled()) {
         button.focus();
       }
     }),
     // A pointer, and a screen reader's activation, which arrives as a click with no press.
     eventManager.addEventListener(button, 'click', () => {
+      if (isDisabled()) {
+        return;
+      }
+
       button.focus();
 
       if (isOpen) {
@@ -510,7 +547,7 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     eventManager.addEventListener(field.label, 'click', (event: Event) => {
       event.preventDefault();
 
-      if (!button.disabled) {
+      if (!isDisabled()) {
         button.focus();
       }
     }),
@@ -528,7 +565,7 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
         close();
       }
 
-      setControlDisabled(button, state, disabledModel);
+      setDisabled(state);
     },
     focus: () => button.focus(),
     setLabel: (next) => {

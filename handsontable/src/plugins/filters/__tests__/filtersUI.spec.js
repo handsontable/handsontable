@@ -305,7 +305,7 @@ describe('Filters UI', () => {
     });
 
     await dropdownMenu(0);
-    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect button')[0]);
+    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect .ht-select')[0]);
     await selectDropdownByConditionMenuOption('Contains');
 
     await sleep(208);
@@ -314,7 +314,7 @@ describe('Filters UI', () => {
     document.activeElement.value = '2';
     await keyUp('2');
 
-    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect button')[1]);
+    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect .ht-select')[1]);
     await selectDropdownByConditionMenuOption('Contains', 'second');
 
     await sleep(208);
@@ -2036,14 +2036,14 @@ describe('Filters UI', () => {
 
     const initialDropdownHeight = dropdownMenuRootElement().offsetHeight;
 
-    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect button')[0]);
+    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect .ht-select')[0]);
     await selectDropdownByConditionMenuOption('Greater than');
 
     await sleep(112);
 
     expect(dropdownMenuRootElement().offsetHeight).toBeGreaterThan(initialDropdownHeight);
 
-    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect button')[0]);
+    await simulateClick(dropdownMenuRootElement().querySelectorAll('.htUISelect .ht-select')[0]);
     await selectDropdownByConditionMenuOption('None');
 
     await sleep(112);

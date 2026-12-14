@@ -6,7 +6,7 @@
  * @returns {HTMLElement|null}
  */
 function conditionListOf(component) {
-  const button = component.getSelectElement().element.querySelector('button');
+  const button = component.getSelectElement().element.querySelector('.ht-select');
   const list = button ? button.ownerDocument.getElementById(`${button.id}-list`) : null;
 
   return list ? list.closest('.htFiltersConditionsMenu') : null;

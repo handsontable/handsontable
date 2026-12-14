@@ -196,7 +196,7 @@ export function getFilterValueLabels() {
 export function getFilterConditionLabels(n) {
   // The popup opened last is moved to the end of its container, so the DOM order of the popups is not the
   // order of the selects: the list is found through the n-th select's button, whose id names it.
-  const button = document.querySelectorAll('.htFiltersMenuCondition .htUISelect button')[n - 1];
+  const button = document.querySelectorAll('.htFiltersMenuCondition .htUISelect .ht-select')[n - 1];
   const list = button ? document.getElementById(`${button.id}-list`) : null;
   const menu = list ? list.closest('.htFiltersConditionsMenu') : null;
 
