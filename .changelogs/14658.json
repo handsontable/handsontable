@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the context menu, the column menu, their submenus, and the sheets bar menus to render as lists instead of nested grids, removed the menu's `hotMenu` property, made disabled menu items reachable with the keyboard, and deprecated the 19.x class names of the menus and the filter panel in favor of the `ht-menu` and `ht-filters-panel` class names.",
+  "type": "changed",
+  "issueOrPR": 14658,
+  "breaking": true,
+  "framework": "none"
+}
