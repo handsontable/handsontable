@@ -411,30 +411,21 @@
       "kind": "detect",
       "safe": false,
       "severity": "review",
-      "files": ["js", "template"],
+      "files": ["js"],
       "requires": "hot-file",
       "guide": "moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut",
       "example": {
-        "before": "contextMenu: true,\nmanualColumnMove: true,",
-        "after": "contextMenu: true,\nmanualColumnMove: true,\nafterContextMenuDefaultOptions(options) {\n  options.items = options.items.filter(item => !['move_column_left', 'move_column_right'].includes(item.key));\n},"
+        "before": "const hot = new Handsontable(container, {\n  contextMenu: true,\n  manualColumnMove: true,\n});",
+        "after": "const hot = new Handsontable(container, {\n  contextMenu: true,\n  manualColumnMove: true,\n});\nconst moveKeys = ['move_column_left', 'move_column_right', 'move_row_up', 'move_row_down'];\nconst withoutMoveItems = (options) => {\n  options.items = options.items.filter(item => !moveKeys.includes(item.key));\n};\n\n// A later order index runs after the plugins' own listeners, also after they restart.\nhot.addHook('afterContextMenuDefaultOptions', withoutMoveItems, 2);\nhot.addHook('afterDropdownMenuDefaultOptions', withoutMoveItems, 2);"
       },
       "match": {
-        "allOf": [
-          {
-            "anyOf": [
-              { "property": "contextMenu", "valueIs": true },
-              { "property": "dropdownMenu", "valueIs": true }
-            ]
-          },
-          {
-            "anyOf": [
-              { "property": "manualColumnMove" },
-              { "property": "manualRowMove" }
-            ]
-          }
+        "anyOf": [
+          { "property": "contextMenu", "valueIs": true, "siblingKey": "manualColumnMove" },
+          { "property": "contextMenu", "valueIs": true, "siblingKey": "manualRowMove" },
+          { "property": "dropdownMenu", "valueIs": true, "siblingKey": "manualColumnMove" }
         ]
       },
-      "message": "Check the default menu of this grid. Handsontable 20.0 adds Move column left and Move column right to the default context menu and column menu while manualColumnMove is on, and Move row up and Move row down to the default context menu while manualRowMove is on. In 19.x the default menus had no move items. If you want the 19.x menus, remove the four move keys in afterContextMenuDefaultOptions, and list the column menu's items. The grid also takes Ctrl/Cmd+Alt+G for the keyboard move."
+      "message": "Check the default menu of this grid. Handsontable 20.0 adds Move column left and Move column right to the default context menu and column menu while manualColumnMove is on, and Move row up and Move row down to the default context menu while manualRowMove is on. In 19.x the default menus had no move items. If you want the 19.x menus, remove the move keys in an afterContextMenuDefaultOptions and an afterDropdownMenuDefaultOptions listener added with hot.addHook() and order index 2, or list the menu items yourself. The grid also takes Ctrl/Cmd+Alt+G for the keyboard move."
     }
   ]
 }

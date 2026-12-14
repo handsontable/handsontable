@@ -50,7 +50,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The `autocomplete` and `dropdown` lists are a listbox](#the-autocomplete-and-dropdown-lists-are-a-listbox) | CSS, code, or tests that reach into the list of an `autocomplete` or `dropdown` editor: `.autocompleteEditor`, or `.handsontable.listbox` and table cells of these two lists (the `handsontable` cell type keeps them); custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `htEditor`, `htContainer`, or `htOptions`; cells that set the `handsontable` option; CSS on `.handsontableEditor` for the `multiselect` editor | Target `.ht-editor__list` and `.ht-listbox__option`; read choices from the editor, not from a nested grid |
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
 | [A `dropdownMenu` entry with a `render` function is a section](#a-dropdownmenu-entry-with-a-render-function-is-a-section) | `dropdownMenu` arrays that hold an object with a `render` function | Rename a `render` property that is your own. To draw an item, use `renderer` |
-| [Moving columns and rows adds menu items and a keyboard shortcut](#moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut) | Grids with `manualColumnMove` or `manualRowMove` and `contextMenu: true` or `dropdownMenu: true`; apps that use <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> themselves | Nothing, unless you want the 19.x menus: remove the four move keys in `afterContextMenuDefaultOptions`, and list the column menu's items |
+| [Moving columns and rows adds menu items and a keyboard shortcut](#moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut) | Grids with `contextMenu: true` and `manualColumnMove` or `manualRowMove`, or with `dropdownMenu: true` and `manualColumnMove`; apps that use <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> themselves | Nothing, unless you want the 19.x menus: remove the move keys in menu listeners added with `addHook()` and order index `2` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -1008,10 +1008,13 @@ Both plugins also add a [keyboard shortcut](@/guides/navigation/keyboard-shortcu
 In 19.x, `contextMenu: true` and `dropdownMenu: true` showed none of these items, and the shortcut did nothing.
 
 ```js
-// 19.x: the context menu has no move items
-// 20.0: the context menu ends with "Move column left", "Move column right", "Move row up", and "Move row down"
+// 19.x: the menus have no move items
+// 20.0: for a cell or a column selection, the context menu and the column menu end with
+// "Move column left" and "Move column right"; for a row selection, the context menu ends with
+// "Move row up" and "Move row down"
 const hot = new Handsontable(container, {
   contextMenu: true,
+  dropdownMenu: true,
   manualColumnMove: true,
   manualRowMove: true,
 });
@@ -1019,33 +1022,37 @@ const hot = new Handsontable(container, {
 
 A menu you configure as a list of items is not affected: it shows the items you list.
 
-**Do this:** nothing, unless you want the menus as they were in 19.x.
-
-- For the context menu, remove the four keys in the [`afterContextMenuDefaultOptions`](@/api/hooks.md#aftercontextmenudefaultoptions) hook. The menu drops a separator that has no item after it.
-- For the column menu, list its items. The column menu adds the move items after the `afterDropdownMenuDefaultOptions` hook runs, so the hook cannot remove them.
+**Do this:** nothing, unless you want the menus as they were in 19.x. Remove the move keys in an
+[`afterContextMenuDefaultOptions`](@/api/hooks.md#aftercontextmenudefaultoptions) and an
+[`afterDropdownMenuDefaultOptions`](@/api/hooks.md#afterdropdownmenudefaultoptions) listener that you add with
+[`addHook()`](@/api/core.md#addhook) and an order index of `2`. A listener with a higher order index runs after the
+plugins' own listeners, also after a plugin restarts on [`updateSettings()`](@/api/core.md#updatesettings). A listener
+in the settings object runs before the plugins add their items, so it cannot remove them. Each menu drops a separator
+that has no item after it.
 
 ```js
 const moveKeys = ['move_column_left', 'move_column_right', 'move_row_up', 'move_row_down'];
+const withoutMoveItems = (options) => {
+  options.items = options.items.filter(item => !moveKeys.includes(item.key));
+};
 
 const hot = new Handsontable(container, {
+  contextMenu: true,
+  dropdownMenu: true,
   manualColumnMove: true,
   manualRowMove: true,
-  contextMenu: true,
-  afterContextMenuDefaultOptions(options) {
-    options.items = options.items.filter(item => !moveKeys.includes(item.key));
-  },
-  // the 19.x default column menu (add the Filters items you use)
-  dropdownMenu: [
-    'col_left', 'col_right', '---------',
-    'remove_col', '---------',
-    'clear_column', '---------',
-    'make_read_only', '---------',
-    'alignment',
-  ],
 });
+
+hot.addHook('afterContextMenuDefaultOptions', withoutMoveItems, 2);
+hot.addHook('afterDropdownMenuDefaultOptions', withoutMoveItems, 2);
 ```
 
-If your app uses <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> for an action of its own, the grid now takes the key while it has the focus and a cell or a header is selected, and the key no longer reaches your listener. Move your action to another key.
+You can also list the items of a menu yourself, as an array.
+
+If your app uses <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> for an action of its own,
+the grid now takes the key while it has the focus and a move can start: for columns, with a cell or a column selected;
+for rows, with whole rows or a row header selected. The key then no longer reaches your listener. Move your action to
+another key.
 
 ## TypeScript-only changes
 

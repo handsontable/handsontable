@@ -57,13 +57,23 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   exceptions. Do not compute it here, or the keyboard and the drag disagree.
 - **The axis length is the drawn one** (`countCols()` / `countRows()`), not `getNotTrimmedIndexesLength()`:
   `maxCols` and `maxRows` cap the drawn tracks without trimming or hiding the rest, and a step into them made the
-  block vanish from the grid, which a pointer drop cannot do.
+  block vanish from the grid, which a pointer drop cannot do. The plugin's `dropIndexAfter()` walks past hidden
+  indexes without knowing where `maxCols` or `maxRows` ends the axis, so `getStepDropIndex()` clamps its answer to
+  the drawn length (`__tests__/stepMove.unit.ts`).
 - **`moveColumns()` and `moveRows()` leave the render to the caller**, so `#moveTo()` renders before it lays the
   selection on the moved block, as `#onMouseUp()` does.
 - **The mover's own selection does not end the mode.** `afterSelection` ends it (`onSelectionChange`), so
   `#followSelection()` sets `#relaying` around its own `selectColumns()` / `selectRows()` / `selectCell()`. A
   header selection is re-laid with `selectColumns()` / `selectRows()`, because `selectCell()` refuses a range that
-  holds headers and is not a single header.
+  holds headers and is not a single header. A selection that `updateData()` lays again (source `'updateData'`,
+  `selection.getSelectionSource()`) does not end it either: the React and Angular wrappers send `data` on every
+  render, so an app that keeps the order in its state ended the move after the first step.
+- **A cleared selection and a grid that lost the keyboard end the mode** (`onGridLeft`, on `afterDeselect` and
+  `afterUnlisten`). Neither fires `afterSelection` or a key, so the move stayed on with its undo hold open, and the
+  next undo step of an unrelated edit joined it.
+- **No keyboard move starts while a header press is held.** `canMove()` asks the drag controller
+  (`isPressed(this)`): the indexes the drag's release moves are the ones it pressed, and a keyboard move between the
+  press and the release would make the release move other tracks.
 - **One selection never starts both moves.** `ownsSelection()` splits them as the keyboard resize does
   (`isRowSelection()` in `../manualResize/axis.ts`): whole rows or a row header move rows, anything else moves
   columns. The menu items use the same rule to hide the other axis's items.
@@ -77,8 +87,12 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   both axes, the column menu for columns. That is a visible change for every grid with `contextMenu: true` or
   `dropdownMenu: true` and a move plugin on: migration guide 19.0 to 20.0, step 22, and the codemod rule
   `20.0.0/move-menu-items-in-defaults`. The column menu's entries use `AFTER_FILTERS_ORDER_INDEX`, so they are added
-  after an application's `afterDropdownMenuDefaultOptions` listener and it cannot remove them (the guide says to list
-  the column menu's items instead); the context menu's entries can be filtered there.
+  after a settings-level `afterDropdownMenuDefaultOptions` listener, and it cannot remove them. A context menu
+  listener in the settings removes them only until the plugin restarts: `updatePlugin()` adds the plugin's hooks
+  again at the end of the list, after the settings listener. The guide's recipe is `hot.addHook(name, fn, 2)` on
+  both hooks, which runs after the plugins' listeners in both menus, also after a restart; the keyboard spec pins it.
+  Do not move the menu entries to order index `-1` to make a settings listener work: they would land before Copy and
+  Cut.
 - **The labels name screen sides.** "Move column left" moves toward the higher visual indexes in a right-to-left
   grid, and the arrow keys act in the direction they point (`COLUMN_MOVE_AXIS.getArrowKeys()`).
 

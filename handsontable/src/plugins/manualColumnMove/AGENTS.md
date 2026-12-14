@@ -192,8 +192,11 @@ per press, `Enter` ends it and `Escape` puts them back. The `move_column_left` a
 the default context menu and column menu. Both are `KeyboardMove` from `../../utils/manualMove/` (read its
 `AGENTS.md`), which every step sends through `dragColumns()`, so a step fires the move hooks and records an undo
 step the way a drop does. The plugin owns the cancels: `disablePlugin()` (not inside `updatePlugin()`, as for a
-drag) and the `'init'` column sequence change end the mode. The selection change that usually comes with a new
-order ends it too; the `'init'` cancel covers a change that keeps the selection. `#getDropIndexAfter()` is the drop
+drag), the `'init'` column sequence change, a cleared selection (`afterDeselect`) and the grid losing the keyboard
+(`afterUnlisten`) end the mode. The selection change that usually comes with a new order ends it too; the `'init'`
+cancel covers a change that keeps the selection, and no spec pins that path on its own. `canMove()` answers `false`
+while a header press of this plugin is held, so the shortcut cannot start a move whose columns the drag's release
+still points at. `#getDropIndexAfter()` is the drop
 index a pointer release at a column's far edge gives (past the hidden columns after it); change it together with
 the drop resolution in `refreshPositions()`. Pinned by `tests/e2e/manual-move-keyboard.spec.ts`.
 

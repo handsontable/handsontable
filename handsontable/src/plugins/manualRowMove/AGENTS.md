@@ -168,9 +168,12 @@ context menu. Each step passes `getLowerHalfDropIndex()` of the row it steps pas
 lands rows where a lower-half drop would, with the same band and merged-cell exceptions. While NestedRows is enabled
 the mover's `canMove()` is `false`, so neither the shortcut nor the items move rows (NestedRows moves them by its
 own path and reports the drag as refused; `../../utils/manualMove/AGENTS.md`). This plugin's
-`updatePlugin()` sets `#restarting` only to keep a running keyboard move through the update cycle; a drag here
-survives that cycle without it. `beforeLoadData` and a real `disablePlugin()` end the mode. Pinned by
-`tests/e2e/manual-move-keyboard.spec.ts`.
+`updatePlugin()` sets `#restarting`, which keeps a held drag and a running keyboard move through the update cycle.
+`beforeLoadData`, a real `disablePlugin()`, a cleared selection (`afterDeselect`) and the grid losing the keyboard
+(`afterUnlisten`) end the mode. `canMove()` also answers `false` while a header press of this plugin is held, so the
+shortcut cannot start a move whose rows the drag's release still points at. The keyboard spec pins the update cycle,
+the disable, the deselect and the unlisten paths; for a data load it pins that the move ends, not that
+`beforeLoadData` is the path that ended it (`../../utils/manualMove/AGENTS.md`).
 
 ## Where to look next
 
