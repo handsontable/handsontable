@@ -1,0 +1,24 @@
+.ht-sheets-bar__tab--active[role="button"] {
+  color: red;
+}
+
+div.ht-sheets-bar__tab--active {
+  color: red;
+}
+
+[role="button"].ht-sheets-bar__tab--dragging {
+  color: red;
+}
+
+/* The modifier alone, a label, and the list of tabs are not tabs with a role or a div. */
+.ht-sheets-bar__tab--active {
+  color: blue;
+}
+
+div.ht-sheets-bar__tab-label {
+  color: blue;
+}
+
+div.ht-sheets-bar__tabs {
+  color: blue;
+}

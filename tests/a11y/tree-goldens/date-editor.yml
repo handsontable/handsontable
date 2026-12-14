@@ -1,20 +1,22 @@
 # grid
 - treegrid:
   - rowgroup:
-    - row "Conference 6/10/24 6/10/24 6/10/24 09:30 AM 06/10/2024, 09:30:00":
+    - row "Conference 6/10/24 6/10/24 6/10/24 09:30 AM 06/10/2024, 09:30:00 06/10/2024":
       - gridcell "Conference"
       - gridcell "6/10/24" [selected]
       - gridcell "6/10/24"
       - gridcell "6/10/24"
       - gridcell "09:30 AM"
       - gridcell "06/10/2024, 09:30:00"
-    - row "Kickoff 1/5/24 1/5/24 1/5/24 10:15 AM 01/05/2024, 10:15:00":
+      - gridcell "06/10/2024"
+    - row "Kickoff 1/5/24 1/5/24 1/5/24 10:15 AM 01/05/2024, 10:15:00 01/05/2024":
       - gridcell "Kickoff"
       - gridcell "1/5/24"
       - gridcell "1/5/24"
       - gridcell "1/5/24"
       - gridcell "10:15 AM"
       - gridcell "01/05/2024, 10:15:00"
+      - gridcell "01/05/2024"
     - 'row "Review #bad-value# #bad-value#"':
       - gridcell "Review"
       - gridcell
@@ -22,8 +24,9 @@
       - gridcell "#bad-value#"
       - gridcell
       - gridcell
+      - gridcell
   - rowgroup:
-    - row "Event Start Required Required lenient Time Datetime":
+    - row "Event Start Required Required lenient Time Datetime Intl date":
       - gridcell
       - columnheader "Event"
       - columnheader "Start"
@@ -31,6 +34,7 @@
       - columnheader "Required lenient"
       - columnheader "Time"
       - columnheader "Datetime"
+      - columnheader "Intl date"
   - rowgroup:
     - row "1":
       - rowheader "1"

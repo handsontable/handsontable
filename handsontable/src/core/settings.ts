@@ -22,6 +22,7 @@ import type { ThemeBuilder } from '../themes/engine/builder';
 import type { RowSelectionSettings, RowSelectionSource } from '../plugins/rowSelection';
 import type { HeaderCheckboxSettings } from '../plugins/checkboxHeader';
 import type { EditableHeadersSettings, HeaderAxis } from '../plugins/editableHeaders';
+import type { DropdownMenuList, DropdownMenuSettings } from '../plugins/dropdownMenu';
 import type { SheetsBarSettings, SheetsBarViewState } from '../plugins/sheetsBar';
 import type { ManualColumnFreezeSettings } from '../plugins/manualColumnFreeze';
 import type { FreezeBarSettings, FreezeEdge, FreezeSource } from '../plugins/freezeBar';
@@ -203,9 +204,15 @@ export interface GridSettings {
   rowId?: RowIdSetting;
   columns?: ColumnSettings[] | ((column: number) => ColumnSettings);
   cell?: object[];
-  cells?: (row: number, column: number, prop: string | number) => object;
+  /**
+   * Handsontable calls a `cells` function with the cell properties object as `this`.
+   */
+  cells?: (this: CellProperties, row: number, column: number, prop: string | number) => object;
   applyCellsToDataReads?: boolean;
-  source?: unknown[] | ((query: string, callback: (items: unknown[]) => void) => void);
+  /**
+   * Handsontable calls a `source` function with the cell properties object as `this`.
+   */
+  source?: unknown[] | ((this: CellProperties, query: string, callback: (items: unknown[]) => void) => void);
   /**
    * How an `autocomplete` or `dropdown` cell labels a `source` entry whose `value` is an object:
    * a property path, or a function that returns the label.
@@ -260,7 +267,8 @@ export interface GridSettings {
   tabMoves?: { row: number; col: number } | ((event: KeyboardEvent) => { row: number; col: number });
   trimWhitespace?: boolean;
   undo?: boolean | UndoRedoSettings;
-  validator?: string | RegExp | ((value: unknown, callback: (valid: boolean) => void) => void);
+  // Handsontable calls a function validator with the cell properties object as `this`.
+  validator?: string | RegExp | ((this: CellProperties, value: unknown, callback: (valid: boolean) => void) => void);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   valueParser?(value: any, cellProperties: CellProperties): CellValue;
   wordWrap?: boolean;
@@ -337,7 +345,7 @@ export interface GridSettings {
   dialog?: boolean | object;
   dataProvider?: DataProviderConfig | null;
   dragToScroll?: boolean | { interval?: { min?: number; max?: number }; rampDistance?: number };
-  dropdownMenu?: boolean | object | string[];
+  dropdownMenu?: boolean | object | string[] | DropdownMenuList | DropdownMenuSettings;
   editableHeaders?: boolean | EditableHeadersSettings;
   emptyDataState?: boolean | object;
   filters?: boolean | FiltersSettings;
@@ -408,6 +416,9 @@ export interface GridSettings {
   isEmptyRow?: (row: number) => boolean;
 
   // Layout
+  ariaDescribedby?: string | null;
+  ariaLabel?: string | null;
+  ariaLabelledby?: string | null;
   ariaTags?: boolean;
   injectCoreCss?: boolean;
   layout?: LayoutConfig;

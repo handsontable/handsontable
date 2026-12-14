@@ -280,7 +280,7 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   the ones written in the source.
 - **The nightly is the safety net, and a nightly-only red means an undeclared axis.** `E2E nightly`
   (`.github/workflows/e2e-nightly.yml`, weeknights on develop; the rc/stable publish path and a
-  master push do the same) runs every spec on all six legs with `HOT_E2E_FULL_MATRIX=1`. A test red
+  master or `release/**` push do the same) runs every spec on all six legs with `HOT_E2E_FULL_MATRIX=1`. A test red
   there and green on pull requests runs on a leg its spec did not declare: declare the axis, never
   quarantine it. (The same run expands the frozen Jasmine suite to its six legs, through e2e.yml's
   `jasmine-full-matrix`; a pull request runs that suite on `UMD (theme: main)` alone, so its
@@ -373,7 +373,14 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   `/tests/fixtures/demo/test-license-key.js` before the grid and passes `licenseKey: window.htTestLicenseKey`,
   and so does a grid a spec builds in `page.evaluate`. Since 19.0 a grid without a valid key mounts behind
   the license lock: API reads pass while clicks, focus, screenshots and axe scans meet the lock. The `page`
-  fixture in `fixtures/test.ts` fails a test that passed with a `.ht-license-lock` on its page, in any frame.
+  fixture in `fixtures/test.ts` fails a test that passed after its page showed a `.ht-license-lock`, in any
+  frame (`fixtures/licenseLockGuard.ts`). An init script reports each lock as it mounts, so a lock counts
+  even when the test destroyed its grid, navigated the frame away, or closed the page, once the report has
+  reached Node. The guard's `page.close()` makes one round trip first, so a report in flight lands (WebKit
+  drops it otherwise); a report sent in the test's last step can still be in flight at teardown. A frame a script built with
+  `document.open()` is read at the end instead. An error reading a frame fails the test, unless the frame
+  went away. A test that failed gets the lock as a `license-lock` annotation, not a second failure. A lock
+  inside a shadow root is not seen.
   A page asks for a license state on purpose in one of two ways: it is one of the license pages
   (`license-branding`, `license-bar`, `license-capabilities`, `xlsx-license`), or it is opened with a
   `?license=` value other than `test` (`side-layout-slots.html?license=trial`,
@@ -475,7 +482,7 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   fixture-served HyperFormula artifact + `tests/package.json`, the
   `hyperformula-ui` module the formula-builder fixture imports
   (`tests/node_modules/hyperformula-ui/dist/index.js`), and every file under
-  `fixtures/`; rebuilding a bundle or reinstalling either package re-runs
+  `fixtures/` and `placement-fixtures/`; rebuilding a bundle or reinstalling either package re-runs
   affected specs. Do not narrow that hash. `hyperformula-ui` is pinned to one
   exact version in every workspace package that loads it, which
   `lib/__tests__/hyperformula-ui-pin.test.mjs` asserts.
@@ -498,6 +505,13 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   review, because every assertion read columns and the top clone's rows, and
   nothing asked the master where its band was. Reference:
   `e2e/iframe-cross-realm-scroll.spec.ts` (`masterRowBand()`).
+- **The other cross-realm shape loads the bundle INSIDE the iframe**
+  (`demo/grid-in-iframe.html`, which frames `grid.html`). There the grid's realm is the iframe's and
+  every parent window is another realm, so an `instanceof` against the grid's own constructors rejects
+  the parent's `frameElement`. `getFrameElement()` once did exactly that, and every parent-window
+  listener (menus closing, `unlisten()` on an outside press) went dead with no spec noticing.
+  `e2e/grid-in-iframe-parent-window.spec.ts` presses the parent page and asserts both;
+  `GridInIframePage` reads the grid through the iframe's own frame.
 - **The xlsx license fixture reaches into the core package's Jest helpers.**
   `fixtures/xlsxLicenseKeys.ts` imports
   `handsontable/src/utils/entitlementLicenseKey/__tests__/xlsxLicenseKeys.js`
@@ -708,6 +722,292 @@ text instead, `span.colHeader` matched with `getByText(label, { exact: true })`,
   containment with `<=` in one coordinate system, never a strict `<`, from
   editor, cell and holder read in one evaluation.
 
+## Menus, the filter panel and editor lists: read them through MenuPage, FilterPanelPage, ComboboxPage
+
+The context, column and sheets bar menus, the Filters panel and the `autocomplete`, `dropdown` and
+`handsontable` editor lists were nested grids and are being rebuilt as semantic DOM. A new spec reads
+them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPage.ts`, never through
+`.ht_master td` selectors of its own, so a rebuild changes those three files and no spec.
+The Filters value list was the first to move (20.0): it is `ul.ht-filters-value-list` with one `li` per
+value, and "Select all" and "Select none" are `button` elements. The `autocomplete` and `dropdown` lists
+moved next. The `handsontable` editor's list is still a nested grid.
+
+- Each takes a scope: where the surface renders (a `Page`, a `FrameLocator`, or the `uiContainer`
+  element as a `Locator`). `MenuPage(scope, kind)` covers `itemLabels()`, `item()`, `clickItem()`,
+  `hoverItem()`/`submenu()`, `itemState()`, `highlightedItem()` and `separatorCount()`;
+  `FilterPanelPage(scope)` the condition selects, the operator, the value list and OK/Cancel;
+  `ComboboxPage(scope)` the open editor list and its `input`.
+- `MenuPage` also reads what the menu exposes (`menuRole()`, `hasFocus()`, `itemAttributes()`,
+  `separatorStates()`) and where it draws (`listWidth()`, `itemsInWindow()`, `checkMarkBoxes()`). A
+  page object that must read the menu and the grid in one evaluation takes the menu's container from
+  `menuRootSelector(kind)`, never from a class name of its own.
+- The column menu specs (`e2e/dropdown-menu*.spec.ts`) build their grid through
+  `DropdownMenuGridPage`, and the autocomplete and dropdown a11y, key/value and nested-dialog specs
+  through `ListEditorGridPage`,
+  both the plain host of `UiHostPage`; `UiHostPage.buildGridWith()` takes settings that hold
+  functions. A real click on a header's menu button can leave the pointer over the menu (when the
+  menu opens over the button), which moves the keyboard position to the item under it without
+  highlighting it, so the next ArrowDown starts from there. A test of the keys from an open menu
+  with nothing highlighted opens it with `openColumnMenuWithoutPointer()`
+  (`DropdownMenuKeyboardPage.ts`); `openColumnMenuWithKeyboard()` highlights the first item.
+- They read the DOM only, and they press no key: keys stay with `page.keyboard` in the spec.
+- They expose no element of today's DOM except the text inputs (`ComboboxPage.input`,
+  `FilterPanelPage.conditionInput()`) and a menu `item()`. A spec asserts a state through the page
+  object (`expectValueChecked()`, `expectCondition()`, `expectConditionListClosed()`), never with
+  `toBeChecked()` or `toHaveText()` on a node it got from one.
+- **`ComboboxPage` has two list shapes and reads both through the same methods.** It does not take the
+  shape as an argument: each read finds the option rows in the open editor's holder, and a row says which
+  shape it is (a `li` is a semantic list, a `tr` the nested grid), so `grid.combobox()` and
+  `new ComboboxPage(page)` are right for every editor type, and a spec that holds a `ComboboxPage` across an
+  editor change keeps working.
+  - `list` (the `autocomplete` and `dropdown` editors): the holder `div.ht-editor.handsontableInputHolder`
+    holds the field (`input.ht-editor__input[role=combobox]`) and the popup `div.ht-popup.ht-editor__list`
+    (`position: fixed`, open while it has `data-ht-open`, `display: none` when closed but still in the DOM,
+    one per editor class instance). The popup holds `ul.ht-list.ht-listbox[role=listbox]`, the scroll
+    container, with `li.ht-listbox__option[role=option]` options. The current option has `data-ht-active` and
+    `aria-selected="true"`; the matched phrase is `strong.ht-listbox__match`; hover is CSS only. A long list
+    is windowed: the `ul` draws a few options past its box, so `aria-setsize` and `aria-posinset` are
+    written only then, and a short wheel turn can leave the drawn options as they were.
+  - `grid` (the `handsontable` editor): the nested grid `.handsontableEditor`, a table row per option, the
+    current option's cell is `td.current`, roles `grid` and `gridcell`.
+  - What a method means in each: `optionLabels()` and every label reader return a table row's cells joined
+    with a tab, or a `li`'s trimmed text; `listAria()` and `references()` read the element `aria-controls`
+    names (the grid's root, the `ul`); `listBox()` is the table in the grid and the scrolling `ul` in a
+    list; `geometry().box` and `listContentWidth()` are the grid's root or the popup (its border box, and
+    its width without the border), while `visibleOptions`, `listFit()`, `listHeight()`, `isScrollable()` and
+    `listScrollbarWidth()` read the scrolling element (`.wtHolder`, the `ul`) and measure against its content
+    box, so a border is not room for an option; `exposedNonOptionCount()` counts the grid's table nodes, or
+    every element in the popup that is not the `ul`, an option or what an option holds; `watchRedraws()` counts
+    DOM changes inside the popup other than its own `style` (an open or a close of the popup counts, because
+    `data-ht-open` is one).
+- An option's label is one thing in `ComboboxPage`: its cells joined with a tab (a `li` is its own cell),
+  for `optionLabels()`, `highlightedOption()` and `pickOption()`. `pickOption()` fails when no drawn option,
+  or more than one, has the label.
+- `ComboboxPage` reads what the list exposes too: `references()` follows the input's `aria-controls`
+  and `aria-activedescendant` to the elements they name, `listAria()` reads the list root's role and
+  live region attributes, and `optionAria()` each drawn option's `id`, role, `aria-selected`,
+  `aria-setsize` and `aria-posinset`. A spec asserts what a reference resolves to, never the id it holds: the
+  nested grid's ids encode its coordinates, and a list option's id is derived from the list's. The input's attributes while the editor is closed come from
+  `ListEditorGridPage.fieldAria()`, which reads the active editor's input through the API.
+  `ListEditorGridPage.data()` reads every cell value, so a spec of an accepted or refused edit compares the
+  whole data and sees a write to a neighboring cell.
+- `ComboboxPage` also reads `matchHighlights()` (the fragments each drawn option marks as the typed phrase),
+  `optionElementTags()` (the tag names of the elements drawn in each option, so an `allowHtml` option reads
+  as its markup, and a stripped one as none, where `optionLabels()` reads the same text for both) and
+  `hoveredOption()` (the option the pointer is over; a hover paints it and moves no highlight).
+  A list with no option to show is hidden while its editor stays open, and its drawn rows are then stale:
+  assert `expectClosed()` for it, never an empty `optionLabels()`. Specs of the editor's behavior (what it
+  commits, its keys, what its `source` is asked) build on `AutocompleteEditorGridPage`, which adds the
+  grid's public-API reads and a recorder (`installRecorder()`, `recorded()`) for what a spec's own
+  `source`, validator and hooks receive; its `queriedText()` is the text the list was last queried with,
+  and a spec polls it to equal what it typed before it asserts what the list shows or does not show.
+  A quick-edit case starts with the character it needs, typed with a real key (`e` keeps nine of the twelve
+  colors).
+- `ComboboxPage.geometry()` reads where the open list stands (its box, the width of its first option,
+  whether its content is wider than its box) and `visibleOptions`, the labels of the options that lie whole
+  inside the list's own scroll box. Only that box is measured: an ancestor that clips the list (the grid's
+  root, a modal) is not, so the read cannot show that such an ancestor cuts an option.
+  A list the viewport cuts is still correct when what it shows is a prefix and `isScrollable()` is true,
+  and it shows as many whole options as the room on its side of the cell holds:
+  `AutocompleteEditorPlacementPage.listRoom(box)` reads that room and the side from the list's box, and a
+  spec compares `Math.floor(room / optionPitch)` (`geometry()` reads the pitch) with the count of
+  `visibleOptions`.
+  Read inner-grid state (`htEditor.getSettings()`, `countRows()`) never.
+  `AutocompleteEditorListPage` (extends `AutocompleteEditorGridPage`) builds a grid over an array or a
+  function `source` with a recorder (`buildChoiceGrid()`), counts the editor's list refreshes
+  (`trackChoiceListUpdates()`) and its `beginEditing()` calls (`trackBeginEditing()`, which sees a duplicate
+  call that `afterBeginEditing` hides). A grid that hides its first row or column, or freezes rows, waits for
+  another cell through `UiHostPage.buildGrid(settings, { row, col })`. Specs that compare boxes
+  (`AutocompleteEditorPlacementPage`: the editor against its cell, the list against the cell and the
+  viewport) declare `THEMES_TAG`. That page asks the grid for the cell the selection highlights
+  (`getCell()` with `topmost`), never the editor, so a wrong choice of cell in the editor cannot agree with
+  itself. The editor's box starts on its cell edge or 1px before it, per row and column, and every theme
+  gives the same offsets. A list that has to be cut by the viewport sets the viewport from
+  `measureRowHeight()` (`page.setViewportSize()`), so no theme leaves room for it.
+- `ComboboxPage.listFit()` reads how the list's visible box fits its options (how many show whole, the
+  room left below the last of them, and whether it overflows either way), which stands for the nested
+  grid's declared size: a box too tall for its options shows as `slack`, not as a whole-option count.
+  `listContentWidth()` reads the width of the box's content area (a spec compares it with the cell, less
+  the scrollbar), and `listScrollbarWidth()` the width of the scrollbar the box draws, which is 0 in a
+  default headless launch, so a spec of the list's scrollbar drops `--hide-scrollbars` and asserts it is above 0
+  first (`e2e/dropdown-editor-scrollbar-width.spec.ts`).
+  `scrollListBy()` waits for the drawn options, wheels over the list and waits for
+  them to change. The specs that place an editor on its cell
+  use `EditorPlacementPage` (a `ListEditorGridPage` that adds `editorOffsetFromCell()`,
+  `cellWidth()` and `buildGridFittingRows()`, kept apart because they read computed styles and boxes, which the leg sweep
+  ties to the theme axis of every spec that imports the file). `UiHostPage.buildGrid(settings, { row, col })`
+  waits for a cell other than the master table's (0, 0), which a frozen band and a hidden first row or
+  column never draw there. `ListEditorGridPage.injectedHandlerRan()` settles on an image error of its
+  own before it reads the flag an option's `onerror` handler sets, and `watchEditorFocusLoss()` counts
+  the input's `focusout` events, which a debounced refocus would hide from a focus check.
+- `ComboboxPage` also reads what a spec needs beyond the labels. An option's label is its cells' trimmed
+  texts joined with a tab (`#readOptions()` owns the rule; every other reader of a label follows it). The
+  holder-independent readers see a list whose editor already closed or scroll-hid (its holder is marked
+  `ht_editor_hidden`, which `expectOpen()` and `expectClosed()` treat as no list), so a test of a closed
+  editor's list is never vacuous: `isDisplayed()`, `displayedListCount()` (assert `1` where one list must be
+  on screen, `0` where none may be: a closed editor that still shows its list fails there and nowhere
+  else), `renderedOptionLabels()`, `renderedHighlightedOption()`, `hasFocus()`, and `watchRedraws()` with
+  `redrawCount()` (DOM changes inside the list other than its own box's `style`, to prove a step leaves
+  the list alone, or that a step did redraw it: judge each step by whether the list's height moved, and
+  pair it with a step that does redraw the list; a list exists once its editor first opened, so watch
+  after opening every editor the steps use, and `redrawCount()` throws on a list that came later). The rest read the open list: `highlightedOption()` and
+  `highlightedOptions()` (every highlighted option, for "exactly one is current"), `markedOptions()` (each
+  option's label and the phrases marked as matching), `ariaAttributeNames()`, `exposedNonOptionCount()`
+  (nodes the accessibility tree could expose besides the options), `focusableElements()`,
+  `expectOptionVisible()`, `expectOptionHidden()`, `hoverOption()` and `tapOption()` (each throws unless
+  exactly one drawn option has the label), `optionScreenshot()` (a capture of one option, to compare how it
+  looks before and after a state change), `hoverList()`, `listBox()` (the table that holds the options,
+  which can be taller than the box that shows it), `firstOptionBox()`, `listHeight()`, `isScrollable()` and
+  `optionVisibleHeight()` (what the browser counts as on screen, through an IntersectionObserver). The page
+  object exposes no element of the list: a spec that needs a state of an option gets a reader. A computed
+  style of an option (the forced-colors outline) is read by the page object of that spec
+  (`ForcedColorsPage.highlightedOptionOutlineColor()`), not by `ComboboxPage`, because a computed style in
+  `ComboboxPage` would force `THEMES_TAG` on every spec that imports it. `readActiveEditorReferences()` (a
+  function beside the class) follows the ACTIVE editor's `aria-controls` and `aria-activedescendant`
+  through the editor's own field, so it still reads while the list is hidden, and tells whether the
+  descendant is the highlighted option itself; `references()` is scoped to a shown holder and times out
+  on a hidden list.
+  The exported `COMBOBOX_LIST`, `COMBOBOX_LIST_OPTIONS`, `COMBOBOX_LIST_SCROLLER`, `COMBOBOX_OPTION_ROWS`,
+  `COMBOBOX_OPTION_CELLS`, `COMBOBOX_MATCH_MARK`, `COMBOBOX_HIGHLIGHTED_CELL`, `COMBOBOX_HIGHLIGHTED_ROW` and
+  `COMBOBOX_HIGHLIGHTED_OPTION` are for a page object or a
+  harness that must read the list in the same evaluation as other grid state (the a11y harness and
+  walker, and the page objects that measure or restyle the list; `grep COMBOBOX_ tests` lists them);
+  a spec never writes them (`a11y/harness.ts` exports `EDITOR_LIST_SURFACE` for the reflow check). Each
+  matches both shapes (`:is(<grid>, <list>)`), with two limits an in-page reader must respect. First, a
+  `li` row has no cell and no `td.current` descendant: read a label as the `COMBOBOX_OPTION_CELLS` texts
+  joined with a tab, falling back to the row's own text when there are none, and find the highlighted
+  option with `COMBOBOX_HIGHLIGHTED_ROW` (the row) or `COMBOBOX_HIGHLIGHTED_OPTION` (the element that draws
+  it), never with `row.querySelector(COMBOBOX_HIGHLIGHTED_CELL)`, which is the nested grid's alone. Second,
+  `COMBOBOX_LIST` is the popup in a list and the grid's root in the nested grid, so it is the box to
+  measure and place, not the element `aria-controls` names (that is the `ul`).
+  Where the grid's own editor state matters (is the editor open, what it holds), read it through the public
+  API (`getActiveEditor().isOpened()`, `getDataAtCell()`), never through `getActiveEditor().htEditor`.
+  The nested grid is read only where it is the thing under test: `type: 'handsontable'` specs
+  (`handsontable-editor-grid-popup.spec.ts`, `EditorListA11yPage`'s handsontable-only methods), plus two
+  named exceptions that need a state no real input reaches. The `deferred active descendant` block of
+  that spec selects an undrawn row of an `autocomplete` list with the grid's own `selectCell()`, because
+  typing and the keyboard scroll to the row they highlight. The fixture
+  `demo/autocomplete-async-source.html` keeps `htArmRefocusThenClose()`, which runs the list's
+  `afterScroll` hook in one task: its three-option list cannot scroll, and no route through the DOM or
+  real input arms the refocus and closes the editor inside its 100 ms window in one task.
+- A menu root and the Filters panel are the visible container, so two grids in one scope work while only
+  one menu is open. The open Filters condition list is read from the scope, and which select it belongs
+  to from that select's own open state (both lists stay in the DOM while closed, and the one opened last
+  moves to the end of its container, so their order says nothing): give each grid that uses Filters a scope
+  of its own.
+- `e2e/ui-hosts.spec.ts` calls every method once in the `plain` host. A new method gets a call there.
+- `FilterPanelPage.valueLabels()` and `ComboboxPage.optionLabels()` return the drawn rows only: both
+  lists are virtualized.
+- An editor list renders inside the grid's root, so `ComboboxPage` takes the grid's scope even when the
+  menus render elsewhere.
+- The older helpers (`menuItems.ts`, `filtersMenuKeyboard.ts`) and the per-fixture page objects still
+  work; moving their specs is separate work.
+- The Jasmine suite has the same readers as globals: `handsontable/test/helpers/uiSurfaces.js`.
+
+## Running a spec across hosts: UiHostPage and UI_HOSTS
+
+`fixtures/pages/UiHostPage.ts` builds one grid in each host the grid supports, from
+`fixtures/demo/ui-host.html` (`?host=`) and `ui-host-trusted-types.html`, which share `ui-host.js`.
+Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`). `goto()` builds no grid;
+`buildGrid(settings)` does, with plain JSON settings, the test key and `data-testid` cells and headers.
+
+| Host | The grid | Menus render in (`popupScope`) |
+|---|---|---|
+| `plain` | the page | the page |
+| `shadow` | an open shadow root on `[data-testid=shadow-host]` | the page's body (the portal); the page loads the core CSS too |
+| `iframe` | a same-origin iframe, built with the parent's Handsontable, styles injected | the iframe |
+| `ui-container` | the same iframe, `contextMenu.uiContainer` and `dropdownMenu.uiContainer` set | `[data-testid=ui-container]` in the page |
+| `trusted-types` | the page, under `require-trusted-types-for 'script'` with no Handsontable policy | the page |
+
+- Read cells through `gridScope` (`cell()`, `header()`, `columnCells()`, `cellText()`) and popups through
+  `menu()`, `filterPanel()` and `combobox()`, which are bound to the right scope.
+- `selectCell()` hands the grid the keyboard, as a user's click does; `selectCellWithoutListening()` selects
+  through the API with `changeListener` off, as an application does while another element has the focus.
+  `cellMeta(row, col, key)` reads one cell meta value through `getCellMeta()`. `buildGrid(settings, showing)`
+  waits for the cell `showing` names when the grid never draws cell (0, 0) in its master table.
+- In the `trusted-types` host `goto()` first writes a string through `innerHTML` and fails unless the
+  page throws, then clears the violation it raised. A typo in the fixture's `<meta>` would otherwise turn
+  the host into a second `plain` one while `expectNoViolations()` stays green.
+- A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
+  are load surfaces the minified bundle changes ("Declaring the legs").
+- In the `ui-container` host the menus render in the parent page while the grid lives in the iframe, so a
+  node the menu builds through the iframe's document keeps the iframe's realm and the menu grid cannot
+  find the cell a press lands on. `MenuPage.elementsFromAnotherRealm()` counts such nodes, and
+  `e2e/menu-ui-container-pointer.spec.ts` pins it with real presses, in both directions.
+- `fixtures/demo/menu-ui-container-placement.html` (`?layout=`, page object
+  `MenuUiContainerPlacementPage`) puts the uiContainer away from the grid's frame: two frames up, past a
+  bordered frame, in a moved `position: relative` box, and in a translated box that scrolls.
+  `e2e/menu-ui-container-placement.spec.ts` asserts that the context menu opens at the pointer and the
+  column menu against its header button, in both directions, with both boxes read in top-page coordinates
+  in one evaluation.
+- `FilterPanelPage` throws when one condition's list is open and a step opens the other select: the open
+  list can cover that select (it does in the `iframe` host). Close it in the spec first (Escape).
+
+## Popup placement fixtures
+
+`e2e/popup-placement.spec.ts` records where every popup opens today, and checks it against the record:
+the context menu (opened by the pointer and by Shift+F10), the column menu, the submenu, both sheets bar
+menus, the autocomplete, dropdown, and multi-select lists (also from the grid's last column, where they
+flip, and from the last cell of a grid that scrolls its own holder), the Filters condition list, and the
+comment editor. Each opens in four layouts (both directions,
+and a grid whose direction differs from the page's, both ways), with its anchor at five spots: four in
+the project's viewport, and `cramped`, the anchor centered in a 240 by 64px viewport where the popup fits
+on no side, so the code's clamps decide where it lands. The autocomplete and dropdown lists keep one row there,
+taller than the room below the cell, so their clamp lifts each one until its bottom meets the viewport's. The shared placement engine replays these files to
+prove it places every popup where today's code did, in both directions.
+
+- **One file per theme and popup:** `placement-fixtures/<theme>/<popup>.json`. The file holds the
+  popup's `config` (the constants its code adds and the side it prefers, as data; `IMPLEMENTATION` in the
+  spec is the source, and a recorded `config` that differs fails the check) and `recordedFrom.commit`, the
+  merge base with `develop`, which survives the squash merge. A scenario holds what the placement read
+  (`reads`: the viewport, the window scroll, the three directions, the anchor, the grid's workspace, the
+  containing block the inline style is measured from, `grid`: the root's box, the workspace width the grid
+  reports, whether the window scrolls it on each axis, the edited cell's box when an editor is open, the editor
+  holder's box (the origin of every coordinate the autocomplete and dropdown lists write; the multi-select
+  list starts from the root's box and the edited cell's), and the holder's scroll;
+  `parentMenuInsets`: the parent menu's padding and borders that move a submenu; `commentInputSize`: the
+  comment textarea's size, which the comment editor's placement computes with; and `popupSize`: the popup's box at the `open` spot of the same layout, where it
+  fits whole) and where the popup landed (`result`: its box, the inline style the code wrote, and its
+  `relation` to the anchor). Only the `cramped` spot shortens a popup; the check fails a popup whose box
+  at another spot differs from `popupSize` by more than 1px. The
+  multi-select editor writes its position on a wrapper and its vertical flip on the list, so its
+  scenarios hold both (`written`, `listWritten`). A spec test fails when a theme's folder holds a file
+  for no popup, or lacks one.
+- **Record with `HOT_PLACEMENT_UPDATE_FIXTURES=1`**, on every theme and the `umd` projects only
+  (`--project=e2e-main --project=e2e-horizon --project=e2e-classic`; a `-min` project refuses to record,
+  since both bundles write the same file), and read the diff before committing:
+  a fixture pins what the code does, defects included. Without the switch, a missing file or scenario
+  fails the run. The bundle is not part of the path: both bundles place popups the same way. The spec
+  declares `THEMES_TAG`, so a pull request checks the three `umd` legs and the nightly all six.
+- **The check compares the relation and its gap, within 1px, and the shape of the inline style the code
+  wrote (the position, and whether each side is empty, `auto` or a length), never a box or a written
+  value.** A menu's width follows its text, which the Linux runner's fonts measure differently from macOS,
+  while the side a popup opens on and its gap to the anchor do not depend on its size.
+  `classifyRelation()` in `fixtures/pages/PopupPlacementPage.ts` names the relation: `TOUCH` (8px) decides
+  adjacency and `ALIGN` (20px) alignment. In the `cramped` spot the viewport's edges are tried first:
+  both edges within 1.5px is `viewport-fill`, otherwise the nearer edge within 10px names it. Every
+  recorded relation clears those thresholds by 5px or more on all three themes, except where the code or
+  the theme sets the distance exactly: the Filters condition list fills the cramped viewport to 1.5px, the
+  comment editor's 8px clamp sits 2px inside the 10px and leaves its bottom edge 4px from the viewport's. A
+  column menu that opens above its button ends 4px above the button's top edge (`reads.trigger`), so its
+  relation to the icon it is anchored at is `above` and clears `TOUCH` by 16px or more. Check the margins
+  again after a change that moves an offset.
+- **What the fixtures do not cover:** the test browsers draw no classic scrollbars, so `innerWidth` equals
+  `clientWidth` in every scenario, and the notes that set the two against each other describe the code;
+  no scenario proves them.
+- **The anchor is placed by scrolling the window**, never by resizing (the `cramped` spot sets its own
+  viewport and the next spot restores the project's; the holder lists scroll the grid's holder to its end
+  first, and the check asserts their cell still sits at the workspace's block end and inline end): the fixture
+  (`fixtures/demo/popup-placement.html`) is a 4000 by 3000px page with the grid far from its inline start
+  and top. Opening a dropdown or strict autocomplete editor on a cell with a value scrolls the window
+  (its input takes the focus without `preventScroll`), so that anchor misses its spot. The scenario
+  records the cell where it ended up, and the spot names only where it was placed.
+- **The column menu is placed by its whole header cell, and measured by the icon in its button**, the box
+  `DropdownMenu` positions it from. A press on the button of a header the viewport cuts selects the
+  column, the selection scrolls the window, and no menu opens.
+- `e2e/sheets-bar-menu-position.spec.ts` and `e2e/popup-mixed-direction.spec.ts` state the intent the
+  fixtures only record (which side, which edge, which direction wins), through the same page object.
+
 ## Rendering away from 100% (zoom / display scaling)
 
 Reach for **CSS `zoom` on the root element**, applied by the fixture before the grid is
@@ -715,7 +1015,13 @@ constructed (`fixtures/demo/row-height-device-scale.html`). Chrome routes it thr
 effective-zoom machinery as browser page zoom, so a cell's 1px border is inflated exactly as it
 is under Ctrl+minus or Windows display scaling — `getComputedStyle` reads `1.111px` at 0.9
 either way. Assert that inflation as the test's own precondition; without it every geometry
-assertion passes on unfixed code. Above 100% the snapping goes the other way: at 1.25 the same
+assertion passes on unfixed code. **WebKit is different:** under CSS zoom it reads the border as
+`1px` at every level while the rows grow exactly as in Chromium, so a spec that runs on the engine
+legs guards on the row pitch (`RowHeightDeviceScalePage.rowPitch()`), not the border, and pins
+`deviceScaleFactor: 1` (`Desktop Safari` is 2, where a 90% border still spans a device pixel and
+nothing is inflated). WebKit does inflate the border under a context `deviceScaleFactor` below 1,
+which Chromium does not (`e2e/row-height-css-zoom-engines.spec.ts`).
+Above 100% the snapping goes the other way: at 1.25 the same
 1px border is computed as 0.8px (1.25 device pixels snapped down to one, measured on every
 theme in `overlay-alignment-css-zoom.spec.ts`), so the precondition there is a value away from
 1, not above it. `getBoundingClientRect()` is scaled by CSS zoom and `offsetWidth` is not, so
@@ -802,6 +1108,20 @@ is in
 - A negative assertion ("nothing fired") uses a bounded settle ONLY beside a
   positive control in the same test.
 
+**A `page.mouse.wheel()` does not scroll the same distance on every engine.**
+Firefox scrolls a short scroll container by one page of it per wheel event at
+most, whatever `deltaY` says: `wheel(0, 2000)` over the 110px Filters value list
+moved it 92px there and the whole distance on Chromium and WebKit. A test that
+needs the list scrolled past a row turns the wheel inside `expect(…).toPass()`
+until the state it waits for is there
+(`filters-value-list-semantics.spec.ts`), never once with a large delta.
+
+**A computed-style read in a shared page object declares the theme axis for
+every spec that imports it.** The leg sweep reads a page object as a whole, so
+one `getComputedStyle()` in `FiltersValueListPage` asked 17 specs for
+`THEMES_TAG`. Keep such a read in the spec that needs it (`toHaveCSS()` on a
+locator the page object returns).
+
 **A scroll write is answered one frame later, and a read in between sees the
 grid half-moved.** A programmatic scroll – a `scrollLeft` write, or a key press
 the grid answers by scrolling – moves the master holder at once. The browser
@@ -819,6 +1139,14 @@ already. When the test is about what the engine does while a key is **held**,
 wait before `keyboard.up()`: released earlier, the event reaches an engine whose
 key is already up, and the guard under test never runs. With that guard broken,
 the old read failed 116 of 120 runs and the held-key wait failed 120 of 120.
+A `page.mouse.wheel()` is a scroll write too, and a KEY pressed in that gap is
+the worse case: the grid moves the selection on the rows it drew before the
+scroll, scrolls nothing because the target still reads as visible, and the
+redraw then takes the target away for good. On Firefox the gap was about 24 ms,
+and `filters-value-list-semantics.spec.ts` failed its first attempt on three
+runs in one day (DEV-4251). Before a key that follows a wheel, wait for the
+redraw, never for `scrollTop`: an element of the old rows gone, when the scroll
+takes it out of the drawn rows, or a render-state probe otherwise.
 
 **`imeFastEdit` moves the browser focus after the selection, not with it.** The
 grid focuses the selected cell in `afterRender`, and
@@ -884,6 +1212,14 @@ frequent flake). Neither the fill nor the flag can stand in for the settle: poll
 the scroll range against the rows (`UnlaidOutInitPage.expectScrollRangeOfRows()`),
 with the lower bound in the polled value.
 
+**`ht-grid-width-follows-content` appears one draw before the columns it makes
+room for.** The draw that adds the class (a side panel beside a table wider than
+the window) widens the root after the engine measured its columns, so `TableView`
+queues one more draw on a timer. Until it runs, the master holds only the columns
+the window shows, and the table ends short of the root and of the end panel. Never
+read geometry on the class alone: wait for something only the second draw makes,
+such as the last column (`SideLayoutSlotsPage.waitForWidthToFollowContent()`).
+
 **A geometry read is two round trips, and the grid recycles its rows.**
 `locator.boundingBox()` and `locator.evaluate()` resolve the node in one round
 trip and act on it in another (`innerText()` and `getAttribute()` do both in one
@@ -908,11 +1244,19 @@ read an empty row text that way on the `-min` legs (`Expected '' to equal
 'cyan'`). `editor.query` holds the text the list was last queried with, so read
 it in the SAME evaluation as the rows and poll until it equals what was typed
 (`AutocompleteChoicesListPage.listState()`); that read is also the positive
-control for a negative assertion such as "the phrase is not highlighted". The
-inner grid draws `visibleRows` rows, a sliver of the next one and one buffer
-row, so a 12-entry list draws all 12 only through that sliver: compare the
-drawn rows the user sees and read the whole list from `htEditor.getData()`
-instead of pinning the last drawn row (`e2e/autocomplete-choices-list.spec.ts`).
+control for a negative assertion such as "the phrase is not highlighted".
+`Ctrl`+`A` is a printable key to the editor and queues a query like a letter, so a
+spec that empties the input and then presses arrow keys selects its text with
+`ComboboxPage.input.selectText()` (`e2e/dropdown-key-value.spec.ts`): an earlier query
+can satisfy the poll while the one `Ctrl`+`A` queued still waits to reset the highlight. The
+list is virtualized and draws `visibleRows` rows, a sliver of the next one and one
+buffer row, so a 12-entry list draws all 12 only through that sliver. A spec never
+reads the editor's list state directly: it draws the list whole with `visibleRows` set to the
+list's length plus one and reads it with `ComboboxPage.optionLabels()` (polled), or
+gives the length of a list too long to draw through `aria-setsize` on its options
+(`ComboboxPage.optionAria()`; the list writes `aria-setsize` only while it is windowed, that is when it holds more options than `visibleRows` shows, for any form of `source`), never by
+pinning the last drawn row
+(`e2e/autocomplete-choices-list.spec.ts`).
 
 **`keyboard.press()` cannot make several presses share one animation frame
 reliably.** Each press is its own round trip, so presses land a few milliseconds
@@ -1221,7 +1565,7 @@ sorts a run into six sets, each with a one-line remedy:
 
 | Set | Means | Remedy | Block mode |
 |---|---|---|---|
-| new | the key is not in the baseline | fix it, or add an entry under an issue (the report names the issue when the same rule and target are known elsewhere) | fails |
+| new | the key is not in the baseline | fix it, or add an entry under an issue (the report names the issue when the same rule and target are known elsewhere: the one the finding's own theme files them under when it has such an entry, otherwise the one most entries in any theme name) | fails |
 | grown | more nodes than recorded | fix the new ones, or raise `nodes` | fails |
 | matched | exactly the recorded count | nothing | passes |
 | improved | fewer nodes than recorded | lower `nodes` | fails |
@@ -1279,19 +1623,22 @@ deletes its entries and the issue; one that fixes some of an issue's nodes lower
 
 **On a pull request the check run judges every entry the pull request adds and every count it
 raises** (`lib/a11y-baseline-guard.mjs`, against the base commit's baseline and page list). Each is
-one of three kinds:
+one of four kinds:
 
 - **Inherited:** the entry's page is new in this pull request (not in the base commit's
   `a11y/pages.mjs`), and the base baseline has the same finding (the same issue, rule, target and
   theme) on another page. A new page shows what every grid has. Allowed.
+- **Accepted:** the entry's theme is an accepted theme (`ACCEPTED_THEMES` in `lib/a11y-baseline.mjs`: the
+  classic theme, a legacy theme the docs call not fully accessible). Allowed with no label, and listed with a
+  notice ("A11y: the verdict of a check run", the accepted-theme bullet).
 - **An approved exception:** the entry's issue names the task that owns the fix in `tracker`, and the
   `a11y-exception-approved` label covers the entry. Allowed, and listed as an exception.
 - **Own:** anything else, a raised count included. The `A11y / axe report` check run is red, whatever
   the finding's severity: a finding left out of the baseline is reported at its severity, and an entry
   must not turn it green.
 
-The match for inherited is strict because an issue alone is too wide: `classic-contrast` holds every
-text contrast failure of the classic theme, so a new page filing its own contrast failure under it
+The match for inherited is strict because an issue alone is too wide: `horizon-contrast` holds every
+text contrast failure of the horizon theme, so a new page filing its own contrast failure under it
 would pass. A new page that shows an old defect on an element no other page shows (a native time
 input the base never scanned) is therefore not inherited either: a person decides that it is old debt.
 
@@ -1360,7 +1707,7 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   as clean. The check-run step and the comment step both read the baseline at the base commit
   through the REST API (`baseCommit()`, `readBaseBaseline()`), `baselineGrowth()` lists every entry
   the pull request adds and every count it raises, and `baselineGuard()` judges each as inherited,
-  an approved exception or the pull request's own ("Baselining a finding, and fixing one" above).
+  accepted, an approved exception or the pull request's own ("Baselining a finding, and fixing one" above).
   The check run is red on an own entry and annotates it on its baseline line; the comment's headline
   says how many, ❌ when one is the pull request's own (the check run is red then) and ⚠️ otherwise,
   and a section groups them by issue and spells out the first ten, own first, each with its kind. The base commit is the first parent of the
@@ -1372,7 +1719,7 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   moves all its entries, adds no debt, and gets one line saying where they went. A base file that
   is missing or not JSON is a tooling failure of the check run and, in the comment, a ❌ headline
   and one line saying the growth is unknown, never a failed step. Approving the pull request accepts inherited
-  entries and approved exceptions only. Locally, read the base at the merge base, not at
+  entries, accepted entries and approved exceptions only. Locally, read the base at the merge base, not at
   `origin/develop`, or everything `develop` changed since the branch forked reads as this branch's:
   `git show "$(git merge-base origin/develop HEAD)":tests/a11y/axe-baseline.json > base.json` and
   the same for `tests/a11y/pages.mjs > base-pages.mjs`, then
@@ -1384,7 +1731,8 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
 - **The agent findings** (`a11y-findings.json`, `lib/a11y-findings.mjs`): the same run, concise and
   machine-readable, for an implementer agent. `needsAction` lists each finding that needs action
   with its page, theme, fixture URL, steps, rule, WCAG criteria, element, counts, remedy and up to
-  ten elements (selector, DOM path, box, markup, reason); `issues` lists every known issue with
+  ten elements (selector, DOM path, box, markup, reason), and `accepted`, true for a new or grown
+  finding on an accepted theme (listed, never to fix; "A11y: the verdict of a check run"); `issues` lists every known issue with
   every location, one locator each and the impact the scan gave it (the one the check run counts,
   which the findings ledger reads); `pages` says once how to reach each page's state;
   `reproduce` has the commands. `schema` (`FINDINGS_SCHEMA`) changes when a field is removed or
@@ -1393,9 +1741,11 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   `scripts/a11y-check-run.mjs` on the pull request's head commit, never the merge commit). It is
   the visible verdict while the job stays green, by the severity rule ("A11y: the verdict of a
   check run"): on a pull request or a push a new or grown finding counts at its impact (a tracked
-  one as a warning at most), on the nightly every open finding counts; `failure` on a critical or
+  one as a warning at most), on an audit every open finding is listed and one the findings ledger does
+  not hold as open counts (known debt is a warning at most), and one on an accepted theme is a warning at
+  most in both; `failure` on a critical or
   serious one or a tooling failure, `neutral` on a moderate or minor one, `success` otherwise, and
-  `failure` on any finding that needs action in block mode, and on a pull request `failure` on a
+  `failure` on any finding that fails the run in block mode (`blocksRun()`), and on a pull request `failure` on a
   baseline entry the pull request added as its own (the baseline guard above). The counts are in its
   title, the summary and the report link on its page, and an annotation per finding on the line to
   change (`pages.mjs` for new and grown, the baseline for known, improved and fixed, and for an own
@@ -1419,7 +1769,9 @@ to the config is pinned by `.github/scripts/__tests__/a11y-workflow.test.mjs`.
 In `warn` the run's status is Playwright's own and the check run follows the severity rule
 ("A11y: the verdict of a check run"). In `block`
 a new, grown, improved or stale finding fails the run and the check run: the ratchet then holds
-both ways, since a fixed finding whose entry was not updated is a red run too. An unverified
+both ways, since a fixed finding whose entry was not updated is a red run too. A new or grown finding on an
+accepted theme (`ACCEPTED_THEMES`, the classic theme) is the exception: it is reported and fails nothing,
+while its improved and stale entries still fail. An unverified
 entry never changes the status. The flip comes after a replay of the comparator over recent pull
 requests shows it reports what changed and nothing else (precise before blocking); it changes the
 constant, the pinned test and this section together. Both modes are covered by the tooling tests,
@@ -1603,9 +1955,12 @@ left no document gets a red tooling check run instead of none.
   from `.github/scripts/lib/a11y-ledger.mjs`, so `tests/` does not depend on `.github/scripts/`.
   `a11y-pr-ledger.mjs` reaches `tests/a11y` through `a11y-issues.mjs`, and the verdict and input-guard
   jobs load `a11y-evidence.mjs` from a sparse checkout of `tests/lib` and `tests/scripts`, so
-  `a11y-evidence.mjs` must never import it: it takes the classifier as an input (`prLedgerOf()`), which
-  the report script builds. `.github/scripts/__tests__/a11y-pr-ledger.test.mjs` holds `ledgerKey()` to
-  the ledger's `findingKey()`. Gating on a pull request waits for two clean weeks of report-only runs.
+  `a11y-evidence.mjs` and `a11y-check-run.mjs` must never import it: they take the classifier as an input
+  (`prLedgerOf()`, and `auditLedgerOf()` on an audit), which the report scripts build.
+  `.github/scripts/__tests__/a11y-pr-ledger.test.mjs` holds `ledgerKey()` to the ledger's `findingKey()` for
+  every row source, through the collector and on a frozen sample of a real audit's rows
+  (`fixtures/a11y-audit-keys.json`), and `ledgerMeasured()` to `nightMeasured()`. Gating on a pull
+  request waits for two clean weeks of report-only runs.
   Locally: `A11Y_LEDGER_FILE=<saved a11y.json> A11Y_CHANGED_FILES=<paths file>
   node scripts/a11y-evidence-report.mjs --dry-run`.
 
@@ -1705,8 +2060,8 @@ judges (`lib/keyboard-walker.mjs`, tested in `lib/__tests__/keyboard-walker.test
   move), the text of the focused text field (`focusedText`, counted as a text change only while the focus
   stays on the same element: a key that also moves the focus reads as a focus move), and a key that only
   switches a mode (`then` presses the key that shows the mode). The column menu's Filter by value list
-  is a grid of its own: the snapshot reads its highlighted item and its checked values while the menu is
-  open, because its keys change only those. The editor's text, caret and list read
+  is a list of checkboxes with a highlight of its own: the snapshot reads its highlighted value and its
+  checked values while the menu is open, because its keys change only those. The editor's text, caret and list read
   `null` while it is closed, so they count as changed only while the editor stays open: a key that
   closes the editor closed it, and a probe that expects an edit reads that as another effect.
 - **A probe's step is its id.** A probe finding has a step and no selector (`probeStep()`): the
@@ -1914,11 +2269,11 @@ counts as lost content.
   grid's own box (the freeze bars on the freeze lines and header corners, the selection handles, the
   links, checkboxes, and pending indicator in cells, and the grid shapes, the right-to-left grid among
   them), which move with the grid when it scrolls in two dimensions; the editors whose control is a
-  native one in the cell (text, password, select, and the date and time editors); the dropdown and
-  handsontable editors, which open the same one-column `.handsontableEditor` list as the autocomplete
-  editor on that fixture; the dark pages, because a color scheme changes no box; and the right-to-left
-  menu, whose fixture lays several wide grids on one page, so the page would scroll sideways for the
-  fixture's sake.
+  native one in the cell (text, password, select, and the date and time editors); the dropdown editor,
+  which opens the same one-column list (the `.ht-editor__list` popup) as the autocomplete editor on that fixture
+  (the handsontable editor opens a two-column list there, so it is measured); the dark pages, because a
+  color scheme changes no box; and the right-to-left menu, whose fixture lays several wide grids on one
+  page, so the page would scroll sideways for the fixture's sake.
 - **A grid its fixture pins wider than the viewport is measured at the page's width.** A fixture that
   sets a pixel `width` wider than the viewport gets `width: '100%'` before the state is reached (`fitted`
   in the detail). With a pixel width the bars and the overlays follow the grid's own box, so they would
@@ -2180,7 +2535,8 @@ findings" apply as written. Locally: `npm --prefix tests run test:a11y-docs`; CI
   code added), and the summary says so and names the dispatch that measures it (`gh workflow run docs-a11y.yml --ref
   develop`). The summary's grown line names the findings that count, so it never reads as if every new row were red.
   A ledger that cannot be read, or holds no docs night that read the scan, leaves
-  every finding at its severity and says why. An audit run (a dispatch) counts every open finding, drift or not.
+  every finding at its severity and says why. An audit run (a schedule or a dispatch) lists every open finding, drift
+  or not, and counts the ones the findings ledger does not hold as open ("A11y: the verdict of a check run").
 - **A pull request does not scan the pages it adds.** The staging deploy has no page the pull request adds to
   `docs/tests/paths.js`, so a scan of it would fail on every head until the merge. The `scan` job names those
   pages before the run (`tests/scripts/a11y-docs-new-pages.mjs --base <base sha>`: `newGuidePageIds()` in
@@ -2247,8 +2603,8 @@ comparator, the reports and the baseline holds; this section says what differs. 
 - **It reads production, and writes nothing to it.** `WEBSITE_A11Y_BASE_URL` names another deploy (a plain https
   origin, or `http://localhost` for a local preview; `websiteBaseUrl()` refuses the rest). `guardSite()` in
   `a11y/website/website-site.ts` routes every request the context starts and closes every WebSocket it opens: every
-  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through, and every
-  write is aborted except the one a state makes,
+  other origin is aborted (consent, analytics, error reporting, the chat), the site's own reads go through (all but
+  the support call's calendar, below), and every write is aborted except the one a state makes,
   which the runner answers on the page: the lead form's HubSpot submit (`form-sent`) and the support call's booking
   (`booker-booked`). No form is sent and no call is booked. The scan asserts that exactly that write was answered
   (the guard's positive control) and records every aborted write (`refusedWrites`) and blocked host. A state that
@@ -2256,6 +2612,27 @@ comparator, the reports and the baseline holds; this section says what differs. 
   reading its fields (`fillForm()`: production's fields come from the live HubSpot schema and change). A route sees
   only a request's first hop, so a read the site redirects to another origin reaches it; a write never gets that
   far, and the configs block service workers, whose requests no route sees.
+- **The support call's open times are the runner's, never the host's.** The booking widget reads its open times
+  from the site's Worker (`GET /api/meetings/<key>`, a month per request), which passes on the host's HubSpot
+  calendar. That calendar is a person's diary, not the site: it holds no open time while the host is away, and the
+  widget then draws one sentence where the picker was. A state that picks a time would pass or fail with the diary,
+  and the page at rest would be measured as a picker one week and as that sentence the next. So `guardSite()`
+  answers every read of the calendar on the page with three days of open times from the day after the run
+  (`supportCallCalendar()` in `a11y/website/calendar.mjs`, the calendar the website's own browser tests answer
+  with), for every page and every check, the page at rest included. The answer is recorded apart from the writes
+  (`calendar` on the guard, `answeredReads` in a scan), since a state's write is proven by counting `answered`. The
+  scan assumes three things of the widget: it reads its times from that address, it draws them in a group named
+  "Time", and the first one opens the details form. `pickTime()` checks the first two within seconds and fails with
+  the reason; a wait for a time the page never draws would otherwise end as a bare test timeout, twice per test. It
+  counts the reads of the page's latest load only (`openWebsitePage()` marks where they start): the guard lives as
+  long as its context and its list only grows, so an earlier load's read would otherwise vouch for this one. A
+  change to any of the three on the website is a change to `calendar.mjs` and `pickTime()` here. The sentence of an
+  empty calendar and the widget's load error are states no page of the list holds, so the scan says nothing about
+  them. `a11y/website/website-guard.spec.ts`, in the scan's config and job, proves the answer, the booking kept
+  apart from it, and that check, on pages with no site behind them: a page route serves each document, and it runs
+  before the context's guard, so nothing there reaches a network. The root `test:tooling` job installs no package and
+  cannot load the guard, which imports Playwright, so a behavior test of the guard is a spec, never a `node --test`
+  file.
 - **A page is measured hydrated and still.** The site's islands hydrate when visible, so an observer that reports
   every island as visible is installed before the first script (`wakeVisibleIslands()`). `settleWebsite()` waits
   until no island is server markup, no request has been in flight for half a second (one request watch per page,
@@ -2264,9 +2641,30 @@ comparator, the reports and the baseline holds; this section says what differs. 
   running finite animations ended (a paused one never ends, and holds still), and the DOM held still. A page
   that answers with a bot challenge, the wrong status, or a tab its query or hash should select that is not
   selected fails its test.
+- **A state returns only once what it opened has stopped moving.** A state of `WEBSITE_STATES` that opens something
+  (the mobile menu, the mega menu, the Ask AI panel) ends on `settled()`: an element its finished form shows has a
+  box, no finite animation or transition runs on such an element, on an ancestor of it or inside it, and every one
+  kept its opacity over `STILL_READS` reads in a row. `settleWebsite()` cannot stand in. It asks once which
+  animations run and waits for those, and the site makes its fades by script, in the task after the one that opens
+  the popup (the mobile menu's items). Asked in between, it finds none, and its wait for a still DOM passes at once,
+  because opening a popup the page already holds adds no element. axe then reads the items half faded, as a contrast
+  failure the next run does not find, and the findings ledger gets a row that resolves itself. "No animation runs"
+  and "nothing changed" are both true before the first animation starts, so one still read proves nothing: the reads
+  span several times the gap they must outlast. An item that fades in after the others has its animation from the
+  start, held back by a delay, so a stagger adds nothing to that gap. Still, not opaque: an element the site keeps
+  below full opacity (a muted link, the items of a submenu folded with `opacity: 0`) holds still like any other. A
+  wait for full opacity would fail every run after such a style change on the site, and would report as a tooling
+  failure the low contrast axe is there to find. A popup whose content arrives after it (the Ask AI panel holds one
+  line of text at first) names an element of that content. A state waits for what the popup shows, never for where
+  the focus lands: the keyboard check measures that, and a state that required it would turn a finding into a tooling
+  failure. A new state that opens something names its own elements and ends the same way.
+  `a11y/website/website-settled.spec.ts`, in the scan's config and job, proves the wait on pages of its own. Each
+  page counts the wait's reads and changes right after the read a test names, so no case waits on a clock or depends
+  on production's markup.
 - **The width is the theme.** A finding's `theme` is `phone` (390 by 844) or `desktop` (1440 by 900); the site has
-  one color scheme. Reduced motion is on for the scan, so a color is never read half faded, and axe's "needs
-  review" on `scrollable-region-focusable` counts as a violation, as the website's own scan counts it.
+  one color scheme. Reduced motion is on for the scan, as in the website's own. It does not remove every fade, which
+  is why a state waits for what it opened (above). axe's "needs review" on `scrollable-region-focusable` counts as a
+  violation, as the website's own scan counts it.
 - **A pull request is red only for what it caused.** A pull request's run reads production, which changes apart
   from this repository, so the docs scan's drift rule applies with the website's audit (`lib/a11y-docs-drift.mjs`,
   `siteAudit(ledger, 'website')`): a new finding the latest website audit saw, or a grown one it counted at least as
@@ -2298,7 +2696,8 @@ and of `.github/workflows/website-a11y.yml`.
 - **The website is opened as its scan opens it.** `WEBSITE_SITE.open()` is `openWebsitePage()` (the guard, the
   islands woken, `settleWebsite()`), at the desktop width unless the page is the phone's (the mobile menu). Its
   pages are one per address at rest: a tab a query or a hash selects is a state of its page, which the scan reads.
-  It has one color scheme and no search, so 2.4.5 rests on its navigation; a CSS module's class
+  It has one color scheme and no search, so 2.4.5 rests on its navigation, its site map (`/sitemap/`, linked from
+  the footer) and its collections' indexes (`COLLECTIONS`: a post is listed on a page of `/blog/`); a CSS module's class
   (`_input_4y8oc_15`) is read as the name its author wrote (`input`), because its hash changes with every build.
 - **The same pages, opened the same way, as the docs scan.** `SITE.open()` is `openDocsPage()`: the viewport, the
   blocked hosts, the color scheme before the first paint, the status, the password wall, the examples loaded and
@@ -2331,8 +2730,23 @@ and of `.github/workflows/website-a11y.yml`.
   accessibility tree exposes them (an element under `aria-hidden`, `inert` or `hidden`, or not rendered, is left
   out). 2.4.2's duplicates compare each title with every page's, read from the start of each page's HTML once
   per worker; the same address at another viewport is the same page. 2.4.5 counts the navigation that links the
-  page (a bare `#` or an empty href resolves to the page but goes nowhere, so it never counts) and the site's search, read once per worker from the page that holds it; a search that could not be read
-  is a problem of the reference page, and no page evaluates 2.4.5 that run. 3.2.3, 3.2.4 and 3.2.6 compare each
+  page, on the page or among the navigation landmarks of the reference page's header and footer, which every page
+  repeats (a link in the banner or the content info outside a navigation landmark does not count; a bare `#` or an empty
+  href resolves to the page but goes nowhere, so it never counts, and a link to a place on the page, such as the trial
+  form's own link to its form, does not reach it either), the site map (`SITE.siteMap`, a way only where the reference
+  page's navigation links it), the index of the collection the page belongs to (`SITE.collections`: the collection's
+  page and its numbered listing pages, followed through the pager one page at a time, from `/blog/2` to `/blog/3`
+  only, so a member whose address is a number, the demo `/datagrid/demos/2048/`, is never read as a listing page; at
+  most `INDEX_PAGES` of them), and the site's search. The search, the site map
+  and each index are read once per worker from their pages' HTML. A search that could not be read is a problem of the
+  reference page, and no page evaluates 2.4.5 that run; a site map that could not be read is a problem of the worker's
+  first page, and no page of that worker evaluates 2.4.5; an index that could not be read in full is a problem of the
+  page that needed it. A site map, or a collection's own index page, that is not there (404) is no way, not a
+  problem; a numbered listing page that is not there is an index read in part, a problem. A page whose
+  canonical names another page the run reads is that page under a second address, and 2.4.5 is judged on that page:
+  on the website, `/datagrid/demos/bulk-data-entry/` and `/hyperformula/demos/pricing-model/`, whose canonical is
+  their gallery. The canonical counts only on the page's own origin or the site's (`SITE.productionUrl`, which a
+  local preview's canonicals name), so a canonical on another site exempts nothing. 3.2.3, 3.2.4 and 3.2.6 compare each
   page with the site's reference page at the same viewport: the shared links of each header and footer
   navigation in the same order (a link added or left out keeps the order), one name per target within one
   landmark (the framework switcher's tab and the header's section link are two controls), and the help controls
@@ -2480,9 +2894,10 @@ follows its worst check run.
   `**Verdict: red, a tooling failure.**`, apart from any finding. A run that proved nothing is never
   green.
 - **What counts follows the run** (`countingScope()`, from `GITHUB_EVENT_NAME`, which a called workflow
-  reads as its caller's). An **audit** (a schedule or a dispatch: the two nightlies) counts every open
+  reads as its caller's). An **audit** (a schedule or a dispatch: the four audit workflows) lists every open
   finding, tracked or not, the axe scan's known baseline findings too, which it annotates on their
-  baseline entry: an audit says the truth about the product. A **change** (a pull request, a push, a local
+  baseline entry: an audit says the truth about the product. What turns it red is what changed since the
+  audit before (the next bullet). A **change** (a pull request, a push, a local
   run) counts what the change can act on. The axe scan counts only a finding new or grown against the
   baseline, and every check counts a finding whose cluster in `a11y/issues.json` (`clusterOf()`) has a
   tracker as a warning at most (`trackedBy()`, which reads a finding the way the ledger does, through
@@ -2491,6 +2906,57 @@ follows its worst check run.
   as the baseline), so the pages' standing debt does not count either. A finding in `needs-triage`, or
   in a cluster without a tracker, counts at its severity. A catalog that does not load tracks nothing and
   says so (`lib/a11y-verdict-inputs.mjs`): it can make a check red, never green.
+- **An audit turns red on what changed since the audit before, never on the debt that stands.** Every
+  poster reads the findings ledger as the audit before left it (`auditLedgerInput()` in
+  `lib/a11y-verdict-inputs.mjs`, the published `a11y.json`; `test-health.yml` writes it after a run ends,
+  so while the run posts it still holds the state before) and gives each finding a class by the key the
+  ledger gives its row (`ledgerKey()`, `auditClass()` in `lib/a11y-pr-ledger.mjs`, every row source):
+  **known** (an open row: listed, a warning at most), **regression** (a resolved row: counts at its
+  severity), **new** (no row: counts), and **not measured before** (no row, on a target the latest audit
+  of its source did not measure: a page, a check, a variant or a scenario added since, read from the night's
+  coverage by `ledgerMeasured()`, the ledger's own `nightMeasured()`; a warning at most, because nothing was
+  seen to work there). A tooling failure stays red, so a run that could not measure never reads green, and
+  an advisory row never counts. The title keeps the counted findings per severity and adds
+  `ledger: <n> new, <n> regressions, [<n> not measured before, ]<n> known` before the check's own headline,
+  which counts every finding; the summary lists the regressions, then the new findings, then those not
+  measured before. A ledger that does not load leaves every open finding counted, with a note, and the
+  title without the ledger counts, which is how the run verdict tells such a check run apart and says so: a
+  broken ledger can make an audit red, never green. A re-run of an audit whose earlier attempt the ledger
+  already recorded reads that attempt's rows as they were before the run (a row the run first saw is new, one
+  that came back on it a regression, one it resolved known, since the ledger resolves only an open row and an
+  attempt can miss a flaky finding), so a re-run never reads its own findings as known, nor known debt as
+  back. Two limits, stated in
+  the summary: a row is keyed by the element's selector or the step, so a class or step renamed since reads
+  as new; and an axe scan's coverage is one flag per night, not a list of pages, so a page added to a scan
+  since reads as new, not as not measured before. The rule lives in each check run's conclusion, not in the
+  run verdict alone, for three reasons. The run verdict is the only reader of a check run's conclusion on
+  the audited commit: the ledger, the digest, the test-health page and the conformance report read the
+  documents, and `test-health.yml` collects a run whatever its conclusion. The posters hold every finding
+  and its severity, while the `verdict` job has a sparse checkout and the check runs' titles alone. And red
+  then means one thing on every check run, a pull request's included: a finding the ledger does not hold as
+  open, or a run that did not measure, so the run verdict's table never shows a red check run under a run
+  that passed.
+- **A finding on an accepted theme is a warning at most, in every scope.** `ACCEPTED_THEMES` in
+  `lib/a11y-baseline.mjs` lists the themes whose findings are accepted, each with why: today the classic theme,
+  a legacy theme kept for the look of the old styles, which the docs call not fully accessible (the themes
+  guide and the accessibility guide's known limitations, from `docs/content/data/accessibility.json`). Its findings stay listed everywhere (the baseline,
+  the reports, the annotations, the findings ledger, the conformance data) and never raise a check run past a
+  warning: on a change run, on an audit, in the baseline guard (the `accepted` kind) and in block mode
+  (`compareViolations()` lets a new or grown finding on an accepted theme pass; an improved or stale entry still
+  fails, so the baseline stays true). `acceptedTheme()` is the one test: `lib/a11y-check-run.mjs` and
+  `lib/a11y-evidence.mjs` OR it into `warningOnly`, and `blocksRun()` (`lib/a11y-baseline.mjs`) is what every
+  block-mode verdict reads (the status, the headline, the check run, its annotations, the workflow commands, the
+  summary, the comment and the HTML report), never the raw count of findings that need action; `a11y-findings.json`
+  marks such a finding `accepted: true`. In the cluster catalog the theme's contrast findings sit in their own
+  cluster, `classic-theme-contrast`, marked `notDefect: accepted-legacy-theme`, so they hold no fix task open and
+  the ledger counts them apart; the `main` and `horizon` contrast rules carry `themes` so no finding matches both.
+  In the axe baseline every classic `color-contrast` entry sits under `classic-contrast`, so no fix issue waits
+  on one. The split covers contrast only, on purpose: almost every other classic finding has the same shape on
+  `main` or `horizon`, is the same defect, and resolves with the same fix, so it stays in its fix cluster. Nothing is lost for a defect the theme
+  does not cause: the axe scan, the tree snapshots and focus-contrast run every page on `main` and `horizon`
+  too, and the keyboard walker runs on `main` alone, so such a defect counts there. The screen reader report
+  does not read the theme, and no scenario runs on classic today; a scenario that does gets the rule with it.
+  Never accept a theme to make a red run green: an entry here is a product decision the docs state publicly.
 - **Below the target level is a warning at most.** A finding of a check beyond axe that names no WCAG 2.2
   A or AA criterion (an AAA criterion alone, a best-practice record of the discovery run) is a warning
   whatever its severity, because the target is A and AA (root `AGENTS.md`). One that also names an A or AA
@@ -2519,13 +2985,17 @@ follows its worst check run.
   nightly one per lane, and a subset dispatch the checks or lanes it named: `checks`, `projects`, `groups`,
   read with the ref the way the `check-inputs` job read them, so what that job refused is one line here;
   "A11y: the audit and the proof runs"), when the run posted none, or when one ended a way no poster writes. So the run's
-  conclusion says what its checks found, and a nightly stays red while its open critical and serious
-  findings stand, on the weekly schedule as on a dispatch: a red scheduled audit is the audit's answer,
-  never a broken build. Slack still hears only of a run that never reached its checks.
+  conclusion says what its checks found: on an audit, red on a new finding, a regression or a run that did
+  not measure, and a warning (which ends the run green) while only the debt the audit before knew stands.
+  Slack still hears only of a run that never reached its checks.
 
 Locally, every poster prints its payload with `--dry-run` (set `GITHUB_EVENT_NAME=schedule` to count as an
-audit), and `node scripts/a11y-run-verdict.mjs --prefix "A11y / " --dry-run <check-runs.json>` (with
-`GITHUB_RUN_ID` set to the runs' `external_id`) reads a saved list of check runs. The rule, the counting
+audit, and `A11Y_LEDGER_FILE` to a saved `a11y.json` to read that ledger instead of the published one), and
+`node scripts/a11y-run-verdict.mjs --prefix "A11y / " --dry-run <check-runs.json>` (with
+`GITHUB_RUN_ID` set to the runs' `external_id`) reads a saved list of check runs. To replay an audit without
+dispatching one, download its artifacts into the folders the posters read, save the ledger as the audit before
+left it (`git show <gh-pages commit>:test-health/a11y.json`), and run each poster with `--dry-run` under the
+audit's run id; never dispatch an audit or `test-health.yml` to try a change to the rule. The rule, the counting
 scope, the run verdict and the posters' inputs are pure or near it and tested in
 `lib/__tests__/a11y-verdict.test.mjs` and `lib/__tests__/a11y-verdict-inputs.test.mjs`, each builder's
 use of them in its own test, and both `verdict` jobs in the workflow tests.
@@ -2610,7 +3080,7 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
   different times and in no fixed order, and a cluster's trend on the page has one series per nightly for the same reason.
 - **The catalog sorts every row into one root-cause cluster, and every merge re-sorts.** `a11y/issues.json`
   extends the axe baseline's issue catalog: a cluster has a stable kebab-case `id`, a `title` that says what
-  the problem is, an optional `tracker` (a task id, or a list when several tasks own parts of the fix; code,
+  the problem is, a `defectClass` (next bullet), an optional `tracker` (a task id, or a list when several tasks own parts of the fix; code,
   never printed on the page, which says only that a cluster is tracked), or instead an optional `notDefect`
   (the class that says why its findings are not a defect), optional `formerIds` (the ids it had before a
   rename, so its history follows it: "A11y: fix progress over time" below), and `match` rules. A rule names its
@@ -2637,11 +3107,26 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
       {
         "id": "dialogs-leak-tab",
         "title": "Tab walks out of an open modal dialog to the content behind it",
+        "defectClass": "C06",
         "match": [{ "source": "checks", "checks": ["keyboard-walker"], "kinds": ["focus-leaves-modal"] }]
       }
     ]
   }
   ```
+
+- **Every cluster names its defect class, the rule its findings break.** `defectClass` is a class id of the
+  accessibility skill (`.claude/skills/handsontable-a11y/rules.json`, read as a table in its
+  `references/classes.md`): the mechanism that produces the defect, the build rule against it, and the check
+  that enforces that rule and where it runs. A fix reads the class to find the rule and the proof, and the
+  learning routine counts new findings by class. A cluster with `notDefect` takes a `record-only` class, so
+  every cluster has exactly one and the routine counts what no rule can prevent too. A class is not a cluster:
+  the classes are few and stable, the clusters many and renamed, so the skill binds its rules to classes,
+  never to cluster ids. The field is never called `class`, which is what `notDefect` holds. `lib/a11y-issues.mjs`
+  checks only its shape (`C` and two digits) and keeps it optional, because the ledger's test fixtures carry
+  none and this folder never reads the skill (the verdict jobs check out `tests/lib` alone); the root
+  `test:tooling` test `scripts/__tests__/a11y-skill-rules.test.mjs` fails on a committed cluster without one,
+  on one the skill does not list, and on a `notDefect` cluster whose class is not record-only, or the other
+  way round. A new cluster therefore picks its class in the change that adds it.
 
 - **One cluster per finding, and the triage count is exact.** A finding no rule matches lands in
   `needs-triage`, which the page lists by shape (check, kind, rule and where, widest first). A finding that
@@ -2822,6 +3307,76 @@ queue, what is outstanding per surface, and the page's headline numbers. The pur
   in it, merge one more night into a copy of `after.json` (`mergeA11yLedger()`), as
   `a11y-digest.test.mjs` does.
 
+## A11y: the learning routine
+
+The digest says what changed in the ledger; the learning routine asks what the change says about the code
+merged that week, and writes the answer back into the accessibility skill. It is a script and a skill, and
+nothing in the repository starts it: no workflow, no schedule, no key in CI. A scheduled agent or a person
+runs `node .github/scripts/a11y-learn.mjs` after the weekly audit, then follows
+`.claude/skills/handsontable-a11y-learn/SKILL.md`. The pure half is `.github/scripts/lib/a11y-learn.mjs`.
+
+- **A run ends in one of three results:** a draft pull request, nothing attributable, or refused with the
+  reasons. The script's first line says which (`result: packet`, `nothing-attributable` or `refused`), and
+  a refused run exits 3 and writes no packet.
+- **It refuses unless every audit source has a night in the last 24 hours with no problem recorded**
+  (`refusalsOf()`). A missed audit teaches nothing, and a target that was not measured makes its findings
+  new the next time it is. It also refuses when the previous audit's coverage or the commits between the
+  two audited commits cannot be read: it never guesses. `--dry-run` reports all the same, and a dry-run
+  packet never becomes a pull request.
+- **The script sorts every new finding; the agent sorts only what is left.** New means first seen in the
+  latest night of its source, or seen again there after it was resolved. A finding that comes back keeps
+  its first night in the ledger, so the script reads its return (`backAt`, or the gap count of a row
+  written before that field), sorts it like a new one, and the packet counts it apart: a pull request that
+  brings a fixed defect back is what the routine is for. Dropped and counted: **newly measured** (the source's first audit, or a page,
+  check, target, scenario or step the previous audit had not measured, or a re-keyed selector) and
+  **inherited** (newly measured, and the same defect was already open on another page). Set aside and
+  counted: what the catalog calls no defect, what awaits triage, and findings on code no pull request
+  changed. The rest is **attributable**, grouped by cluster and page, and the agent sorts each group into a
+  rule that existed and was broken, no rule, or not preventable.
+- **What the previous audit measured comes from that night's own coverage,** which only the state
+  published at the time keeps, so the script reads earlier commits of `test-health/a11y.json`. A scan keeps
+  no page list, so a page is known when any check of that night named a target on it.
+- **A finding is tied to code by rule, page and cause, never by its selector alone.** A new row whose twin
+  (the same check, kind, rule, cause and target, another selector) was resolved the same night is a
+  re-key: one class added to one element once made dozens of rows look new. An old defect on a new page is
+  told by its rule, cause and element; for a screen reader row, which names a step, by its cluster.
+- **A candidate is a pull request that touched the page's surface, not a verdict.** The surface is the
+  folders and style partials of the plugins and editors that list the page in `tests/a11y/coverage.mjs`
+  (`tests/screenreader/coverage.mjs` for a scenario; for a docs page the folder its guide's file is in,
+  found by the slug the page is served at where the docs list names a folder that does not exist): the
+  `page` tie.
+  With none of those changed, it is the code every page shares: the `shared` tie, with every candidate
+  listed. Another plugin's folder, a test, a type declaration and a generated manifest are no part of a
+  surface. The website's code is in another repository, so its findings are never tied to a commit here.
+  A group also names what changed in the range of what measures it (the page's fixture, the spec of every
+  check its rows come from, a scenario and its goldens): a flag for the agent to read, never a drop.
+- **No task id is in the packet.** A cluster is tracked or not, and a pull request title loses the ids it
+  carries, because the routine's pull request text comes from the packet and the ClickUp integration
+  attaches every id it finds. Anything shaped like an id counts, whatever its prefix, except a short list
+  of names that are none (`UTF-8`, `ISO-8601`, `SHA-256`): a prefix nobody listed would be attached for
+  good, and a name wrongly caught only costs a rewording.
+- **The packet's page escapes every value it writes,** like every report here ("Every value a report
+  writes is escaped for where it lands", above): a selector, a reason, a title and a path go through
+  `escapeMarkdownText()`, and code font is a `<code>` element, never a backtick span. The values come from
+  audits and commit subjects, and the page's lines reach a pull request body.
+- **The routine's pull request may touch `.claude/skills/handsontable-a11y/` and the `defectClass` and
+  `notDefect` fields of clusters that exist in `tests/a11y/issues.json`, nothing else.**
+  `node .github/scripts/a11y-learn.mjs --guard` reads the whole change against `origin/develop`, untracked
+  files included, and fails on any other path, a file that is not a plain file, any other catalog field, a
+  `rules.json` that is added, deleted, not readable as JSON or has another `budget`, a task id other than
+  the branch's in a commit message or the body, and a body that does not name a class that reached its
+  second strike. A file the guard cannot read is a problem, never a pass.
+- **A rule broken twice becomes a check.** A strike is a finding that broke a rule, recorded on the rule's
+  class in `rules.json`. Two distinct pull requests or two audits among a class's strikes are the second
+  strike: the pull request body then says which check the rule needs. The routine builds no check.
+- **Adding a source or a place where code lives means teaching the surface map** (`SURFACES` and
+  `surfaceMaps()` in the lib). A page whose code the map does not know reads as not on changed code, which
+  the packet lists, so a gap shows as a group there and never as a wrong candidate.
+
+Pinned by `.github/scripts/__tests__/a11y-learn.test.mjs`, over two cuts of the published ledger
+(`fixtures/a11y-learn/`): the selection, the attribution, both drops, the refusals, the packet's text, the
+guard on a scratch repository, and the script's three results.
+
 ## A11y: the audit and the proof runs
 
 The audit is four workflows: `Screen reader nightly` (`.github/workflows/screenreader-nightly.yml`),
@@ -2864,12 +3419,14 @@ workflows as nightlies. The CI mechanics are in `.ai/CI.md`; this section is the
   group shared by every ref is not the answer: GitHub keeps one pending run per group and cancels the
   others, so a third dispatch would drop the waiting audit. The other three workflows have no such limit
   and wait for nothing.
-- **A red scheduled audit is not a broken build.** Each run ends on its `verdict` job, red while a
-  critical or serious finding is open ("A11y: the verdict of a check run"), on the schedule as on a
-  dispatch. Slack hears only of a nightly that never reached its lanes or checks (a failed build, a
-  refused input, a wait that ran out), and the site workflows post to no channel. GitHub's own email for a
-  failed scheduled run goes to whoever last changed the cron line, and no workflow setting stops it: read
-  the `verdict` job before treating one as a failure.
+- **A red scheduled audit means something changed.** Each run ends on its `verdict` job, red on a finding
+  the findings ledger, as the audit before left it, does not hold as open (a new finding or a regression)
+  and on a run that did not measure; known debt is a warning at most, and a run with nothing else ends green
+  ("A11y: the verdict of a check run"), on the schedule as on a dispatch. Slack hears only of a nightly that
+  never reached its lanes or checks (a failed build, a refused input, a wait that ran out), and the site
+  workflows post to no channel. GitHub's own email for a failed scheduled run goes to whoever last changed the
+  cron line, and no workflow setting stops it: open the red check runs, whose ledger section lists what is new
+  since the audit before, before treating one as a broken build.
 - **An audit between two schedules is a dispatch on develop with no inputs, and only on develop.** Dispatch the screen reader
   workflow, then the checks (`gh workflow run screenreader-nightly.yml --ref develop`, then
   `gh workflow run a11y-nightly.yml --ref develop`), and the docs site scan when the audit covers the docs
@@ -3188,11 +3745,11 @@ screen readers (`docs/AGENTS.md` 2.20).
   scenario names its `group` (`SCENARIO_GROUPS` in `lib/screenreader-scenario.mjs`: `keyboard` for what
   a keyboard user does in the grid itself, `reading` for the reading-mode traversals, `menus` for the
   menus and the filters inside them, the comment editor, the column summary row and the links autoLink
-  draws, `editors` for the cell editors and the checkbox cell, `selection` for row selection and the
-  check all header, `structure` for nested and collapsible headers, merged cells and the freeze bars,
+  draws, `editors` for the cell editors, `selection` for row selection, the checkbox cell and the
+  check all header (the `editors` group filled the NVDA run step's 40 minutes), `structure` for nested and collapsible headers, merged cells and the freeze bars,
   `status` for the status messages and the bars around the grid: pagination, the sheets bar, a dialog, a
   notification, the loading and empty data overlays, and a value that resolves later, `formulas` for the
-  formula bar, its suggestions and function help, and a cell that shows a formula's result), each group is a
+  formula bar, its suggestions and function help, the formula builder, and a cell that shows a formula's result; the formula builder moved there from `editors` when that group outgrew the run step), each group is a
   matrix entry of both jobs in `.github/workflows/screenreader.yml` with its own job, `HOT_SR_GROUP`,
   artifacts (`screenreader-transcripts-<project>-<group>`, `screenreader-goldens-<project>-<group>`) and
   check run (`Screen reader / <project> <group> report`), and a run without `HOT_SR_GROUP` (a local one)

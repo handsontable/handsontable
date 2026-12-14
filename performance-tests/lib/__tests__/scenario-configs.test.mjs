@@ -19,8 +19,12 @@ const README = join(ROOT, 'README.md');
 
 // The short-window scenarios that run five iterations; everything else runs three.
 const FIVE_ITERATIONS = [
+  'autocomplete-open',
   'checkbox-column-set-data',
   'checkbox-header-toggle',
+  'column-menu-open-20k',
+  'column-menu-open-50k',
+  'context-menu-open',
   'filtering',
   'get-data',
   'initial-load',

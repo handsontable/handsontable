@@ -1,0 +1,52 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "18.0.0/css-wrapper-border-width",
+      "severity": "manual",
+      "line": 3,
+      "suggestions": [
+        {
+          "line": 3,
+          "code": ".ht-theme-main.ht-root-wrapper,\n.ht-theme-main-dark.ht-root-wrapper {\n  box-shadow: 0 0 0 1px #a0aec0;\n}"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/css-wrapper-border-color",
+      "severity": "manual",
+      "line": 4,
+      "suggestions": []
+    },
+    {
+      "ruleId": "18.0.0/css-wrapper-border-width",
+      "severity": "manual",
+      "line": 8,
+      "suggestions": []
+    },
+    {
+      "ruleId": "18.0.0/css-wrapper-border-color",
+      "severity": "manual",
+      "line": 12,
+      "suggestions": []
+    },
+    {
+      "ruleId": "18.0.0/css-wrapper-border-width",
+      "severity": "manual",
+      "line": 16,
+      "suggestions": []
+    },
+    {
+      "ruleId": "18.0.0/css-wrapper-border-width",
+      "severity": "manual",
+      "line": 21,
+      "suggestions": []
+    },
+    {
+      "ruleId": "18.0.0/css-wrapper-border-width",
+      "severity": "manual",
+      "line": 26,
+      "suggestions": []
+    }
+  ]
+}

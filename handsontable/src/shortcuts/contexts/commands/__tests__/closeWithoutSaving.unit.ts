@@ -5,14 +5,15 @@ import type { HotInstance } from '../../../../core/types';
  * Builds the slice of an instance the command reads, with a real focused element so the active element
  * the command inspects is a real one.
  */
-function createHot({ focusMode, hasBrowserFocus, focused }: {
+function createHot({ focusMode, hasBrowserFocus, focused, hasRefocusElement = true }: {
   focusMode: 'cell' | 'mixed',
   hasBrowserFocus: boolean,
-  focused: 'textarea' | 'td',
+  focused: 'textarea' | 'td' | 'button' | 'div',
+  hasRefocusElement?: boolean,
 }) {
   const element = document.createElement(focused);
 
-  if (focused === 'td') {
+  if (focused === 'td' || focused === 'div') {
     element.tabIndex = -1;
   }
 
@@ -24,6 +25,7 @@ function createHot({ focusMode, hasBrowserFocus, focused }: {
     getFocusMode: () => focusMode,
     hasBrowserFocus: () => hasBrowserFocus,
     focusOnHighlightedCell: jest.fn(),
+    getRefocusElement: () => (hasRefocusElement ? element : undefined),
   };
   const editorManager = {
     activeEditor: editor,
@@ -61,7 +63,7 @@ describe('editorCloseWithoutSaving', () => {
     expect(editor.focus).not.toHaveBeenCalled();
   });
 
-  it('leaves the focus alone when it is not on an input', () => {
+  it('leaves the focus alone when it is already on a cell', () => {
     const { hot, focusManager } = createHot({ focusMode: 'cell', hasBrowserFocus: true, focused: 'td' });
 
     command.callback(hot);
@@ -75,6 +77,45 @@ describe('editorCloseWithoutSaving', () => {
     command.callback(hot);
 
     expect(focusManager.focusOnHighlightedCell).not.toHaveBeenCalled();
+  });
+
+  it.each(['button', 'div'] as const)('moves the focus to the highlighted cell when a custom editor\'s %s holds it', (focused) => {
+    const { hot, focusManager } = createHot({ focusMode: 'cell', hasBrowserFocus: true, focused });
+
+    command.callback(hot);
+
+    expect(focusManager.focusOnHighlightedCell).toHaveBeenCalledTimes(1);
+  });
+
+  it('decides from the focus the editor held before it closed', () => {
+    const { hot, focusManager, editorManager, element } = createHot({
+      focusMode: 'cell',
+      hasBrowserFocus: true,
+      focused: 'button',
+    });
+
+    editorManager.closeEditorAndRestoreOriginalValue.mockImplementation(() => element.blur());
+
+    command.callback(hot);
+
+    expect(focusManager.focusOnHighlightedCell).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves the focus to the highlighted cell in the mixed focus mode when the editor has no field to refocus', () => {
+    const { hot, editor, focusManager } = createHot({
+      focusMode: 'mixed',
+      hasBrowserFocus: true,
+      focused: 'button',
+      hasRefocusElement: false,
+    });
+
+    editor.focus.mockImplementation(() => {
+      throw new Error('The editor is closed.');
+    });
+
+    expect(() => command.callback(hot)).not.toThrow();
+    expect(editor.focus).not.toHaveBeenCalled();
+    expect(focusManager.focusOnHighlightedCell).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the focus on the editor field in the mixed focus mode (imeFastEdit)', () => {

@@ -11,6 +11,8 @@ import { warn } from '../../helpers/console';
 import { isPlainObject } from '../../helpers/object';
 import { registerConflict } from '../base/conflictRegistry';
 import { LICENSE } from './feature.generated';
+import { createUiContext } from '../../utils/ui/context';
+import { createControlId } from '../../utils/ui/controls/ids';
 
 // Hard conflicts: Pagination stays off while any of these top-level settings is truthy.
 registerConflict('pagination', [
@@ -24,6 +26,11 @@ export const PLUGIN_KEY = 'pagination';
 export const PLUGIN_PRIORITY = 900;
 const SHORTCUTS_CONTEXT_NAME = `plugin:${PLUGIN_KEY}`;
 const LAYOUT_WEIGHT = 100;
+/**
+ * How long, in milliseconds, the first page state after enable stays open to layout recounts. It matches the
+ * accessibility announcer's delay: a recount that lands within it corrects a count nobody has heard yet.
+ */
+const FIRST_STATE_SETTLE_DELAY = 100;
 
 const AUTO_PAGE_SIZE_WARNING = toSingleLine`The \`auto\` page size setting requires the \`autoRowSize\`\x20
   plugin to be enabled. Set the \`autoRowSize: true\` in the configuration to ensure correct behavior.`;
@@ -287,13 +294,32 @@ export class Pagination extends BasePlugin {
    */
   #serverSideTotalCount: number | null = null;
   /**
+   * The page and page count the pager last showed, or `null` before the first state is known. A recompute
+   * announces the page only when it moves either of them. Kept here, not in the UI, because `updatePlugin()`
+   * builds a new UI each time. Kept across `updatePlugin()`, cleared on a real disable.
+   *
+   * @type {{ currentPage: number, totalPages: number } | null}
+   */
+  #announcedPageState: { currentPage: number; totalPages: number } | null = null;
+  /**
+   * Set while the first page state after enable is still settling, `null` otherwise. For
+   * `FIRST_STATE_SETTLE_DELAY` milliseconds after that state is recorded, a recompute that only follows the layout
+   * (the render-driven recount of an `'auto'` page size, an index cache update that changed no index) replaces it
+   * silently: that is the grid settling after it was built or shown, not something the user did. The timer that
+   * ends the window compares this token, so a timer left by an earlier enable cannot end a later window early.
+   * Cleared by a recompute with a cause of its own, on a real disable, and in `destroy()`.
+   *
+   * @type {object | null}
+   */
+  #firstStateSettling: object | null = null;
+  /**
    * Checks if the plugin is enabled in the handsontable settings. This method is executed in {@link Hooks#beforeInit}
    * hook and if it returns `true` than the {@link Pagination#enablePlugin} method is called.
    *
    * The pagination bar renders into the bottom slot and registers a focus scope, and the
    * `LayoutManager`, the `FocusScopeManager` and the root grid element all belong to the main
-   * Handsontable instance. In a nested grid (the one the `handsontable`, `autocomplete`, and
-   * `dropdown` cell types create) none of them exists, so the plugin stays disabled there. A custom
+   * Handsontable instance. In a nested grid (the one the `handsontable` cell type
+   * creates) none of them exists, so the plugin stays disabled there. A custom
    * `uiContainer` does not change that:
    * it replaces the bottom-slot placement only, while the focus scope and the root grid element are
    * still required.
@@ -348,13 +374,15 @@ export class Pagination extends BasePlugin {
         themeName: this.hot.getCurrentThemeName(),
         themeScopeClassName: this.hot.themeManager?.scopeClassName,
         phraseTranslator: (key: string, extraArguments?: unknown) => this.hot.getTranslatedPhrase(key, extraArguments),
-        a11yAnnouncer: (message: unknown) => announce(String(message ?? '')),
+        a11yAnnouncer: (message: unknown) => announce(String(message ?? ''), 'polite'),
         syncIcon: (
           container: HTMLElement,
           slotClass: string,
           name: Parameters<typeof syncIcon>[3],
           options?: Parameters<typeof syncIcon>[4],
         ) => syncIcon(this.hot, container, slotClass, name, options),
+        uiContext: createUiContext(this.hot, this.eventManager),
+        pageSizeSelectId: createControlId(this.hot, 'page-size'),
       });
 
       this.#updateSectionsVisibilityState();
@@ -479,6 +507,26 @@ export class Pagination extends BasePlugin {
   }
 
   /**
+   * Computes the pages again from the rows the grid holds. The DataProvider plugin calls it once it stopped backing
+   * the grid: the rows a removed `dataProvider` fetched stay, but the server's row total no longer describes them,
+   * and nothing else recomputes the pages when only `dataProvider` leaves the settings. A page past the last one
+   * is put back on the last one. Updates the pager at once and leaves the rows to the next render. While core
+   * applies settings ahead of a load that has not run yet it does nothing: the load recomputes the pages against
+   * the new rows, as `updateSettings()` with `data` does, so the page is not clamped against the rows being
+   * replaced. Does nothing while this plugin is disabled or before the grid is built (no rows to count yet).
+   * Internal; not public API.
+   *
+   * @private
+   */
+  _syncDataProviderRemoval(): void {
+    if (!this.enabled || !this.hot.view || this.isDataLoadPending()) {
+      return;
+    }
+
+    this.#computeAndApplyState();
+  }
+
+  /**
    * Puts the page and page size back to the configured `initialPage` and `pageSize` without firing the page hooks,
    * and returns the configured `initialPage`. The DataProvider plugin calls it when the grid has just changed to a
    * view that has no response yet: the page and page size the previous view left describe that view, and the new
@@ -544,12 +592,22 @@ export class Pagination extends BasePlugin {
    * Restores the page size after a failed external load.
    *
    * @param {number | 'auto'} previousPageSize Previous page size.
+   * @param {number} [previousPage] The page to restore (1-based). The attempted page size may have moved the
+   * current page to the last page it allowed; this page is put back without firing {@link Hooks#afterPageChange},
+   * as that move fired none either.
    * @category Pagination
    */
-  revertPageSizeTo(previousPageSize: number | 'auto') {
+  revertPageSizeTo(previousPageSize: number | 'auto', previousPage?: number) {
     const attemptedPageSize = this.#pageSize;
 
     this.#setPageSizeValue(previousPageSize);
+
+    if (typeof previousPage === 'number' && previousPage >= 1) {
+      // Set directly, not through `#setCurrentPage()`: this undoes the clamp of the attempted page size, which
+      // counted no page choice either.
+      this.#currentPage = previousPage;
+    }
+
     this.#refreshUI();
     this.hot.runHooks('afterPageSizeChange', attemptedPageSize, previousPageSize);
   }
@@ -644,6 +702,8 @@ export class Pagination extends BasePlugin {
 
     if (!this.#isUpdatingPlugin) {
       this.#appliedInitialPage = undefined;
+      this.#announcedPageState = null;
+      this.#firstStateSettling = null;
     }
 
     super.disablePlugin();
@@ -1119,8 +1179,10 @@ export class Pagination extends BasePlugin {
    *
    * @param {boolean} [firesExecutionHooks=true] `false` for the recompute an `'auto'` page size does on each
    * render, which stores the paged rows with no execution hooks fired.
+   * @param {boolean} [followsLayout=false] `true` for a recompute that only follows the layout, with no cause
+   * of its own (see `#firstStateSettling`).
    */
-  #computeAndApplyState(firesExecutionHooks = true) {
+  #computeAndApplyState(firesExecutionHooks = true, followsLayout = false) {
     this.#internalExecutionCall = true;
     this.#pagedRowsMap?.clear();
 
@@ -1202,6 +1264,7 @@ export class Pagination extends BasePlugin {
     const uiState: Record<string, unknown> = {
       ...paginationData,
       totalRenderedRows: externalPagedMode ? totalItems : renderableRowsLength,
+      announcePage: this.#recordPageState(this.#currentPage, totalPages ?? 1, externalPagedMode, followsLayout),
     };
 
     if (externalPagedMode) {
@@ -1213,6 +1276,78 @@ export class Pagination extends BasePlugin {
     }
 
     this.#ui?.updateState(uiState);
+  }
+
+  /**
+   * Records the page and page count the pager shows, and returns whether they differ from the ones recorded
+   * before. Call it once per recompute: a second call compares the state with itself. The first state after the plugin is enabled is recorded without being reported, so loading the
+   * grid announces nothing. While a DataProvider backs the grid and no response has given the row total, the
+   * count comes from the rows the grid holds, not from the server, so that state is neither recorded nor
+   * reported: the response brings the real one. The same holds for an `'auto'` page size before the grid has
+   * drawn: an index cache update at init (an initial sort) counts the pages against a viewport nobody measured,
+   * and the first render counts them again. That first count runs from `afterViewRender`, which Walkontable
+   * fires before it marks the grid drawn, so the recompute `#onAfterViewRender` makes counts as measured.
+   *
+   * A measured first count can still move before anyone acts: a grid built hidden is shown, and its first render
+   * counts against a root height written while the bar measured nothing, which core corrects in the same frame. So
+   * the first state stays open for `FIRST_STATE_SETTLE_DELAY` milliseconds (`#firstStateSettling`), and a recompute
+   * that only follows the layout within that time replaces it silently. After it, or after a recompute with a cause
+   * of its own, every recompute compares, so a recount that moves the page or the count (a height change, a window
+   * resize, an edit that makes a row taller) announces.
+   *
+   * @param {number} currentPage The page shown.
+   * @param {number} totalPages The number of pages.
+   * @param {boolean} externalPagedMode Whether a DataProvider backs the grid.
+   * @param {boolean} followsLayout Whether the recompute only follows the layout.
+   * @returns {boolean} `true` when the page or the page count changed.
+   */
+  #recordPageState(
+    currentPage: number,
+    totalPages: number,
+    externalPagedMode: boolean,
+    followsLayout: boolean,
+  ): boolean {
+    const isProvisional = externalPagedMode
+      ? this.#serverSideTotalCount === null
+      : this.#pageSize === 'auto' && !this.hot.view._wt.drawn && !this.#internalRenderCall;
+
+    if (isProvisional) {
+      return false;
+    }
+
+    const previous = this.#announcedPageState;
+
+    this.#announcedPageState = { currentPage, totalPages };
+
+    if (previous === null) {
+      this.#openFirstStateSettling();
+
+      return false;
+    }
+
+    if (followsLayout && this.#firstStateSettling !== null) {
+      return false;
+    }
+
+    if (!followsLayout) {
+      this.#firstStateSettling = null;
+    }
+
+    return (previous.currentPage !== currentPage || previous.totalPages !== totalPages);
+  }
+
+  /**
+   * Opens the settle window of the first page state (see `#firstStateSettling`).
+   */
+  #openFirstStateSettling() {
+    const token = {};
+
+    this.#firstStateSettling = token;
+    this.hot._registerTimeout(() => {
+      if (this.#firstStateSettling === token) {
+        this.#firstStateSettling = null;
+      }
+    }, FIRST_STATE_SETTLE_DELAY);
   }
 
   /**
@@ -1442,7 +1577,7 @@ export class Pagination extends BasePlugin {
     this.#internalRenderCall = true;
     // Only the recompute is silent. The render that follows runs listeners, and a page change one of them
     // asks for fires the execution hooks.
-    this.#computeAndApplyState(false);
+    this.#computeAndApplyState(false, true);
     this.hot.render();
   };
 
@@ -1496,10 +1631,20 @@ export class Pagination extends BasePlugin {
    *
    * The method uses arrow function to keep the reference to the class method. Necessary for
    * the `removeLocalHook` method of the row index mapper.
+   *
+   * @param {object} state Which indexes the update changed.
+   * @param {boolean} state.indexesSequenceChanged Whether the order of the indexes changed.
+   * @param {boolean} state.trimmedIndexesChanged Whether the trimmed indexes changed.
+   * @param {boolean} state.hiddenIndexesChanged Whether the hidden indexes changed.
    */
-  #onIndexCacheUpdate = () => {
+  #onIndexCacheUpdate = ({ indexesSequenceChanged, trimmedIndexesChanged, hiddenIndexesChanged }: {
+    indexesSequenceChanged: boolean;
+    trimmedIndexesChanged: boolean;
+    hiddenIndexesChanged: boolean;
+  }) => {
     if (!this.#internalExecutionCall && this.hot?.view) {
-      this.#computeAndApplyState();
+      // An update that changed no index (a forced flush) only follows the layout.
+      this.#computeAndApplyState(true, !indexesSequenceChanged && !trimmedIndexesChanged && !hiddenIndexesChanged);
     }
   };
 
@@ -1508,6 +1653,8 @@ export class Pagination extends BasePlugin {
    */
   destroy() {
     this.#pagedRowsMap = null;
+    this.#announcedPageState = null;
+    this.#firstStateSettling = null;
     this.#calcStrategy = null;
     this.#ui?.destroy();
     this.#ui = null;

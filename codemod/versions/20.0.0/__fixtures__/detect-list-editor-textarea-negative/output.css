@@ -1,0 +1,16 @@
+/* Handsontable editor field, selected by its class only. */
+.handsontable .handsontableInput {
+  font-weight: 600;
+}
+
+.handsontable input.handsontableInput {
+  color: #1a42e8;
+}
+
+.handsontable textarea.handsontableInputHolder,
+.handsontable textarea.other-field,
+.handsontable mytextarea.handsontableInput,
+.handsontable .textarea.handsontableInput,
+.handsontable #textarea.handsontableInput {
+  color: #0f172a;
+}

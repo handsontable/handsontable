@@ -31,10 +31,18 @@ export class EditableHeadersPage {
 
   /**
    * Opens the fixture in one of its modes.
+   *
+   * @param {string} [mode] The fixture's `?mode=`.
+   * @param {object} [options] Fixture options.
+   * @param {boolean} [options.ariaTags] The grid's `ariaTags` setting.
    */
-  async goto(mode: 'plain' | 'sorting' | 'frozen' | 'default' | 'wide' = 'plain'): Promise<void> {
+  async goto(
+    mode: 'plain' | 'sorting' | 'frozen' | 'default' | 'wide' = 'plain',
+    { ariaTags = true }: { ariaTags?: boolean } = {},
+  ): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/editable-headers.html?theme=${this.theme}&bundle=${this.bundle}&mode=${mode}`
+      + (ariaTags ? '' : '&ariaTags=false')
     );
 
     await awaitBundle(this.page);
@@ -70,6 +78,17 @@ export class EditableHeadersPage {
    */
   headerInput(): Locator {
     return this.page.getByRole('textbox', { name: 'Header name' });
+  }
+
+  /**
+   * The outline the header input draws while it has the focus.
+   */
+  async headerInputOutline(): Promise<{ outlineStyle: string, outlineWidth: string }> {
+    return this.headerInput().evaluate((input: HTMLInputElement) => {
+      const { outlineStyle, outlineWidth } = getComputedStyle(input);
+
+      return { outlineStyle, outlineWidth };
+    });
   }
 
   /**

@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures/test';
 import { AutocompleteAsyncSourcePage } from '../fixtures/pages/AutocompleteAsyncSourcePage';
 import { EditorHiddenCellPage } from '../fixtures/pages/EditorHiddenCellPage';
+import { ComboboxPage } from '../fixtures/pages/ComboboxPage';
 
 /**
  * `AutocompleteEditor` highlights the choice matching the typed value, and
@@ -138,8 +139,8 @@ test.describe('committing an autocomplete whose choice list is out of date', () 
 });
 
 /**
- * Non-strict autocomplete derives no highlight of its own, so the only way its inner grid gets a
- * selection is the user's own arrow keys or click. That pick still has to yield to text typed after
+ * Non-strict autocomplete derives no highlight of its own, so the only way its list gets a
+ * current option is the user's own arrow keys or click. That pick still has to yield to text typed after
  * it - the same rule as strict mode, reached without any matching involved.
  */
 test.describe('committing a non-strict autocomplete after a pick', () => {
@@ -250,13 +251,7 @@ test.describe('committing an autocomplete with a query still only scheduled', ()
     // The premise is that the list already describes `'A1'`. `open()` defers its query too, so
     // without waiting for that highlight this races the very timer the case is about - and a cold
     // run then commits the typed `'A'` for the wrong reason.
-    await expect.poll(() => page.evaluate(() => {
-      const inner = (window as unknown as { hot: { getActiveEditor(): {
-        htEditor?: { getValue(): unknown };
-      } } }).hot.getActiveEditor()?.htEditor;
-
-      return inner ? inner.getValue() : null;
-    })).toBe('A1');
+    await expect.poll(() => new ComboboxPage(page).highlightedOption()).toBe('A1');
 
     // One task: delete a character, schedule the query the keystroke defers, and commit before it
     // can run. Separate Playwright actions would round-trip past the 10 ms and let the timer fire

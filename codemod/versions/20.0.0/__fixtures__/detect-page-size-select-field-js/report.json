@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/page-size-select-field",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "20.0.0/page-size-select-field",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "20.0.0/page-size-select-field",
+      "severity": "manual",
+      "line": 5
+    }
+  ]
+}

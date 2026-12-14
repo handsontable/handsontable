@@ -1,0 +1,410 @@
+{
+  "rules": [
+    {
+      "id": "20.0.0/list-editor-textarea-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js", "css", "template"],
+      "requires": "none",
+      "precheck": "textarea\\.handsontableInput",
+      "guide": "the-list-editors-edit-in-a-single-line-input",
+      "example": {
+        "before": ".handsontable textarea.handsontableInput {\n  font-weight: 600;\n}",
+        "after": ".handsontable .handsontableInputHolder .handsontableInput {\n  font-weight: 600;\n}"
+      },
+      "match": {
+        "selector": "(?<![\\w.#/-])textarea\\.handsontableInput(?![\\w-])",
+        "flags": "i"
+      },
+      "message": "Check whether this selector is meant for the field of a list editor. If it is, select the field by its handsontableInput class. Handsontable 20.0 edits autocomplete, dropdown, and handsontable cells in an <input type=\"text\">, so textarea.handsontableInput no longer matches their field. The text and numeric editors keep the <textarea>, so the selector still matches theirs. Keep the new selector at least as specific as Handsontable's own rule for the field, .handsontableInputHolder .handsontableInput, for example .handsontable .handsontableInputHolder .handsontableInput: otherwise the order in which the stylesheets load decides which rule wins. In TypeScript, type the field of the three list editors as HTMLInputElement."
+    },
+    {
+      "id": "20.0.0/multi-select-search-field-id",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js", "css", "template"],
+      "requires": "none",
+      "precheck": "ht-multi-select-editor-search-input",
+      "guide": "the-multi-select-editors-search-field-has-an-id-per-grid",
+      "example": {
+        "before": "#ht-multi-select-editor-search-input {\n  color: #1a42e8;\n}\n\nconst searchField = document.getElementById('ht-multi-select-editor-search-input');",
+        "after": ".handsontable .ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input,\n.handsontable .ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input:hover,\n.handsontable .ht-multi-select-editor__holder .ht-multi-select-editor input.ht-multi-select-editor-search-input:focus {\n  color: #1a42e8;\n}\n\nconst searchField = hot.rootElement.querySelector('.ht-multi-select-editor-search-input');"
+      },
+      "match": {
+        "anyOf": [
+          {
+            "selector": "#ht-multi-select-editor-search-input(?![\\w-])|\\[\\s*id\\s*[~|^]?=\\s*[\"']?ht-multi-select-editor-search-input(?![\\w-])|(?<![\\w-])id=ht-multi-select-editor-search-input(?![\\w-])"
+          },
+          {
+            "regex": "\\bgetElementById\\s*\\(\\s*(?:'ht-multi-select-editor-search-input'|\"ht-multi-select-editor-search-input\"|`ht-multi-select-editor-search-input`)\\s*,?\\s*\\)",
+            "code": true
+          }
+        ]
+      },
+      "message": "Select the multi-select editor's search field by its ht-multi-select-editor-search-input class, inside the grid's root element. Handsontable 20.0 starts the id of the field with the grid's own id (hot.guid), so the id ht-multi-select-editor-search-input matches nothing. In a stylesheet, the class alone is less specific than the Handsontable rules for the field, so put .handsontable in front of their selector and repeat it for :hover and :focus."
+    },
+    {
+      "id": "20.0.0/type-under-higher-type",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js", "template"],
+      "guide": "a-column-or-cell-type-drops-the-options-of-a-higher-level-type",
+      "example": {
+        "before": "const hot = new Handsontable(container, {\n  type: 'numeric',\n  columns: [\n    { type: 'text' },\n  ],\n});",
+        "after": "const hot = new Handsontable(container, {\n  type: 'numeric',\n  columns: [\n    {\n      type: 'text',\n      validator: 'numeric',\n    },\n  ],\n});"
+      },
+      "match": {
+        "anyOf": [
+          {
+            "property": "type",
+            "in": "column",
+            "above": "type"
+          },
+          {
+            "property": "type",
+            "in": "cell",
+            "above": "type"
+          }
+        ]
+      },
+      "message": "Check that this type does not need an option of the type set above it. Set any such option next to this type. Handsontable 20.0 makes a column or cell type drop the options of a higher-level type that it does not declare itself: a text column in a numeric grid loses the numeric validator and valueSetter, and a text cell in a dropdown column loses strict and filter. The editor and the renderer do not change. A type equal to the one above it changes nothing."
+    },
+    {
+      "id": "20.0.0/editor-shortcut-context",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "a-custom-editor-built-on-baseeditor-gets-the-editors-keyboard-shortcuts",
+      "match": {
+        "regex": "extends\\s+(?:[\\w$]+\\.)*BaseEditor\\b",
+        "code": true
+      },
+      "message": "Check the keyboard handling of this custom editor. Handsontable 20.0 activates the editor shortcut context before it calls open(), so Enter saves the value, Escape cancels the edit, and other keys, such as Backspace, Delete, and Ctrl/Cmd+A, reach the field, while the grid's shortcuts stop running as long as the editor is open. Remove your own Enter and Escape handling, which now runs beside the built-in one. To keep the grid's shortcuts, call this.hot.getShortcutManager().setActiveContextName('grid') at the end of open().",
+      "example": {
+        "after": "open() {\n  // ...show the editor\n  this.hot.getShortcutManager().setActiveContextName('grid');\n}"
+      }
+    },
+    {
+      "id": "20.0.0/page-size-select-field",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "ht-page-size-section",
+      "guide": "the-pagination-page-size-select-is-wrapped-in-a-field",
+      "example": {
+        "before": ".ht-page-size-section > .ht-page-size-section__select-wrapper { outline: 1px solid #1a42e8; }",
+        "after": ".ht-page-size-section .ht-page-size-section__select-wrapper { outline: 1px solid #1a42e8; }"
+      },
+      "match": {
+        "selector": "\\.ht-page-size-section(?![\\w-])\\s*>\\s*\\.ht-page-size-section__select-wrapper(?![\\w-])|(?:\\.ht-page-size-section(?![\\w-])|\\.ht-page-size-section__select-wrapper(?![\\w-]))[^,{}'\"`;]*?\\bselect(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[aria-label|\\[name\\s*=\\s*[\"']?pageSize[\"']?\\s*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[aria-label|\\[aria-label[^\\]]*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[name\\s*=\\s*[\"']?pageSize[\"']?\\s*\\]"
+      },
+      "message": "Update this selector for the new markup of the pagination page size select. Handsontable 20.0 puts the box around the select inside a div.ht-field, so a child combinator from .ht-page-size-section to .ht-page-size-section__select-wrapper matches nothing. Use a descendant selector instead. The select no longer has an aria-label attribute, because a hidden label names it, so a selector on [aria-label] matches nothing either. Read the accessible name of the select instead. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/sheets-bar-tab-button",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "ht-sheets-bar__tab",
+      "guide": "a-sheet-tab-is-a-button-element",
+      "example": {
+        "before": "document.querySelectorAll('div.ht-sheets-bar__tab[role=\"button\"]');",
+        "after": "document.querySelectorAll('.ht-sheets-bar__tab');"
+      },
+      "match": {
+        "selector": "(?<![\\w.#:\\[-])div(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-sheets-bar__tab(?:--[\\w-]+)?(?![\\w-])|\\[role\\s*=\\s*[\"']?button[\"']?\\s*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-sheets-bar__tab(?:--[\\w-]+)?(?![\\w-])|\\.ht-sheets-bar__tab(?:--[\\w-]+)?(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[role\\s*=\\s*[\"']?button[\"']?\\s*\\]"
+      },
+      "message": "Select the sheet tab by its class alone. Handsontable 20.0 renders a tab as a button element with no role attribute, so div.ht-sheets-bar__tab and [role=\"button\"].ht-sheets-bar__tab match nothing. While a tab is renamed, it is a div that holds the name field. Find the tab again after a rename starts or ends. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/filters-value-list-checkboxes",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "htUI",
+      "guide": "the-filter-by-value-list-is-a-list-of-checkboxes",
+      "example": {
+        "before": ".htUISelectAll a { text-decoration: underline; }",
+        "after": ".handsontable .htUISelectAll button { text-decoration: underline; }"
+      },
+      "match": {
+        "selector": "\\.htUIMultipleSelectHot(?![\\w-])|\\.htUI(?:SelectAll|ClearAll)(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*(?:\\s+|\\s*>\\s*)a(?![\\w-])|\\.htUIMultipleSelect(?![\\w-])[^'\"`,{};]*?(?:\\.htCheckboxRenderer(?:Label|Input)(?![\\w-])|(?:\\s|>)(?:table|tbody|tr|td)(?![\\w-]))"
+      },
+      "message": "Update this selector for the new markup of the Filter by value list. Handsontable 20.0 draws the list as a ul.ht-filters-value-list of li.ht-filters-value-list__item elements, each with a native checkbox in a label, so .htUIMultipleSelectHot, the table cells of the list, and the .htCheckboxRendererLabel and .htCheckboxRendererInput classes inside it match nothing. Select all and Select none are button elements, so .htUISelectAll a and .htUIClearAll a match nothing either. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/multi-select-editor-shared-controls",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "ht-multi-select-editor",
+      "guide": "the-multi-select-editors-search-field-and-options-are-shared-controls",
+      "example": {
+        "before": ".ht-multi-select-editor li div input { accent-color: #1a42e8; }",
+        "after": ".ht-multi-select-editor li .ht-checkbox__input { accent-color: #1a42e8; }"
+      },
+      "match": {
+        "selector": "\\.ht-multi-select-editor(?![\\w-])[^,{}'\\\"`;]*?(?<=[\\s>])li(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\s*(?:>\\s*)?(?:div(?![\\w-])|label(?![\\w-]|\\.ht-checkbox(?![\\w-])))|\\.ht-multi-select-editor-search-input(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[aria-label(?![\\w-])|\\[aria-label(?![\\w-])[^\\]]*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-multi-select-editor-search-input(?![\\w-])|\\.ht-multi-select-editor-search-input-wrapper(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\s*>\\s*(?:input|i|\\.ht-multi-select-editor-search-input|\\.ht-multi-select-editor-search-icon|\\.ht-icon)(?![\\w-])|\\.ht-multi-select-editor-search-input(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[type\\s*=\\s*[\"']?text(?![\\w-])|\\[type\\s*=\\s*[\"']?text[\"']?\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.ht-multi-select-editor-search-input(?![\\w-])"
+      },
+      "message": "Update this selector for the new markup of the multi-select editor. Handsontable 20.0 wraps the checkbox and the text of each option in a label.ht-checkbox, with no div, so a selector through a div of the option matches nothing, and a selector on the label of the option now matches the whole option. Select the checkbox by .ht-checkbox__input and the text by .ht-checkbox__label. The search field no longer has an aria-label attribute, because a hidden label names it, so a selector on [aria-label] matches nothing. Read the accessible name of the field instead. The search field is a type=\"search\" input inside a div.ht-field, so a selector on [type=\"text\"] or a child combinator from .ht-multi-select-editor-search-input-wrapper to the input or the icon matches nothing. Use a descendant selector. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/comment-textarea-field",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "htComment",
+      "guide": "the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label",
+      "example": {
+        "before": ".htComments > .htCommentTextArea { font-family: Georgia, serif; }",
+        "after": ".htComments .htCommentTextArea { font-family: Georgia, serif; }"
+      },
+      "match": {
+        "selector": "\\.htComments(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\s*>\\s*(?:textarea(?![\\w-])|(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.htCommentTextArea(?![\\w-]))|\\.htCommentTextArea(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\[aria-label(?![\\w-])|\\[aria-label(?![\\w-])[^\\]]*\\](?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.htCommentTextArea(?![\\w-])"
+      },
+      "message": "Update this selector for the new markup of the comment editor. Handsontable 20.0 puts the textarea of the comment editor inside a div.ht-field, so a child combinator from .htComments to the textarea matches nothing. Use a descendant selector instead. The textarea no longer has an aria-label attribute, because a hidden label names it, so a selector on [aria-label] matches nothing either. Read the accessible name of the textarea instead. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/overlay-close-shared-button",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["css", "template"],
+      "requires": "none",
+      "precheck": "ht-notification__close|ht-license-popover__close",
+      "guide": "the-toast-and-license-popover-close-buttons-are-shared-buttons",
+      "example": {
+        "before": ".ht-notification__close { color: #1a42e8; }",
+        "after": ".handsontable .ht-button.ht-notification__close { color: #1a42e8; }"
+      },
+      "match": {
+        "selector": "(?:^|,)(?:[^,\"'`<{};\\[()#]|#(?!\\{)|#\\{[^{}]*\\}|\\[(?:[^\\]\"'\\\\]|\\\\[\\s\\S]|\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"|'(?:[^'\\\\]|\\\\[\\s\\S])*')*\\]|\\((?:[^()]|\\([^()]*\\))*\\))*?(?:(?<!\\.ht-button(?![\\w-])(?:[^\\s,>+~()]|\\([^()]*\\))*)\\.ht-notification__close(?![\\w-])(?!(?:[^\\s,>+~()]|\\([^()]*\\))*\\.ht-button(?![\\w-]))|\\.ht-license-popover__close(?![\\w-])\\s*::?(?:before|after)(?![\\w-]))(?:[^,\"'`<{};\\[()#]|#(?!\\{)|#\\{[^{}]*\\}|\\[(?:[^\\]\"'\\\\]|\\\\[\\s\\S]|\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"|'(?:[^'\\\\]|\\\\[\\s\\S])*')*\\]|\\((?:[^()]|\\([^()]*\\))*\\))*(?=,|$)(?=(?:[^\"'`\\[]|\\[(?:[^\\]\"'\\\\]|\\\\[\\s\\S]|\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"|'(?:[^'\\\\]|\\\\[\\s\\S])*')*\\])*$)"
+      },
+      "message": "Update this selector of the toast or license popover close button for the shared button. Handsontable 20.0 builds both as the borderless icon button of the grid's UI (ht-button ht-button--ghost ht-button--icon-only): its rules set the toast close's color, hover fill, corner radius, and focus outline with more weight than this selector, and the license close draws its glyph as an .ht-icon element, so its ::before and ::after are empty. Style the toast close through .handsontable .ht-button.ht-notification__close, and the license close's icon through its .ht-icon element. The migration guide has the details."
+    },
+    {
+      "id": "20.0.0/filters-condition-select-list",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["css", "js", "template"],
+      "requires": "none",
+      "precheck": "htUISelectCaption|htUISelectDropdown|htFiltersConditionsMenu",
+      "guide": "the-filter-by-condition-select-is-a-button-with-a-list",
+      "example": {
+        "before": "document.querySelectorAll('.htFiltersConditionsMenu tbody td');",
+        "after": "document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');"
+      },
+      "match": {
+        "selector": "\\.htUISelectCaption(?:Label)?(?![\\w-])|\\.htUISelectDropdown(?![\\w-])|\\.htMenu\\.htFiltersConditionsMenu(?![\\w-])|\\.htFiltersConditionsMenu\\.htMenu(?![\\w-])|\\.htFiltersConditionsMenu(?![\\w-])[^,{}'\\\"`]*?(?:(?<![\\w.#-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|htItemWrapper)(?![\\w-]))"
+      },
+      "message": "Select the Filter by condition select and its list by the new markup. Handsontable 20.0 renders the select as a button.ht-select whose span.ht-select__value shows the chosen condition, and its list as a ul.ht-listbox with one li.ht-listbox__option per condition inside div.ht-popup.htFiltersConditionsMenu. The .htUISelectCaption, .htUISelectCaptionLabel, and .htUISelectDropdown elements are gone, the list is no menu (.htMenu) and holds no table, so this selector matches nothing. A selector by .htUISelect or .htFiltersConditionsMenu alone still matches, but the .htUISelect wrapper no longer takes the click, the tabindex, or the listbox role: the button inside it does. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/broad-ht-button-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["css", "js", "template"],
+      "requires": "none",
+      "precheck": "ht-button",
+      "guide": "the-pagination-and-sheets-bar-buttons-are-shared-buttons",
+      "example": {
+        "before": ".handsontable .ht-button { box-shadow: 0 1px 2px rgb(0 0 0 / 20%); }",
+        "after": ".handsontable .ht-button:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button) { box-shadow: 0 1px 2px rgb(0 0 0 / 20%); }"
+      },
+      "match": {
+        "anyOf": [
+          { "selector": "(?:^|[,\"'`{}](?<!\\((?:[^()]|\\([^()]{0,100}\\)){0,200},))(?!(?:[^,\"'`{}()]|\\((?:[^()]|\\([^()]*\\))*\\))*?(?:\\.(?:ht-dialog|ht-empty-data-state|ht-notification)(?:(?:__|--)[\\w-]+)?(?![\\w-])|\\.ht-license-[\\w-]+))(?!(?=(?:[^,\"'`{}]|,(?<=\\((?:[^()]|\\([^()]{0,100}\\)){0,200},))*ht-page-navigation-section__button(?![\\w-]))(?:[^,\"'`{}]|,(?<=\\((?:[^()]|\\([^()]{0,100}\\)){0,200},))*ht-sheets-bar__button(?![\\w-]))(?:[^,\"'`{}]|,(?<=\\((?:[^()]|\\([^()]{0,100}\\)){0,200},))*?(?<![\\w-]|(?:\\.handsontable(?![\\w-])|#[\\w-]+)[^\\s,>+~]*\\s*>\\s*)(?:button)?\\.ht-button(?![\\w-])(?:::?[\\w-]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?|\\[[^\\]]*\\])*\\s*(?=[,\"'`{]|$)" },
+          { "regex": "\\bgetElementsByClassName\\(\\s*([\"'`])ht-button\\1\\s*\\)", "code": true }
+        ]
+      },
+      "message": "Check that this .ht-button selector or query should also reach the pagination and sheets bar buttons. Handsontable 20.0 builds the four page buttons of the pagination bar and the four icon buttons of the sheets bar as the borderless icon button of the grid's UI, so each of them also carries ht-button, ht-button--ghost, and ht-button--icon-only. A rule on .ht-button for the whole grid, which styled the dialog and empty data state buttons in 19.0, now reaches these buttons too for every property the bars do not set themselves, and a query of .ht-button elements in the grid's container now returns them too. Scope the selector to the surface you mean (.ht-dialog .ht-button), or leave the bars out with :not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button). The migration guide has the details."
+    },
+    {
+      "id": "20.0.0/bar-button-shared-rules",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["css", "template"],
+      "requires": "none",
+      "precheck": "ht-page-|ht-sheets-bar__",
+      "guide": "the-pagination-and-sheets-bar-buttons-are-shared-buttons",
+      "example": {
+        "before": ".ht-page-navigation-section__button:focus { outline: 2px solid #1a42e8 !important; }",
+        "after": ".handsontable.ht-pagination .ht-button.ht-page-navigation-section__button:focus { outline: 2px solid #1a42e8 !important; }"
+      },
+      "match": {
+        "selector": "(?:^|,)\\s*(?:button)?\\.(?:ht-page-navigation-section__button|ht-page-(?:first|prev|next|last)|ht-sheets-bar__(?:button|add|all|page-prev|page-next))(?![\\w-])(?::(?!(?:before|after|first-line|first-letter)(?![\\w-]))[\\w-]+)*\\s*(?=,|$)(?=(?:[^\"'`\\[]|\\[(?:[^\\]\"'\\\\]|\\\\[\\s\\S]|\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"|'(?:[^'\\\\]|\\\\[\\s\\S])*')*\\])*$)|(?<!\\.ht-button(?![\\w-])(?:[^\\s,>+~()]|\\([^()]*\\))*)\\.(?:ht-page-navigation-section__button|ht-page-(?:first|prev|next|last)|ht-sheets-bar__(?:button|add|all|page-prev|page-next))(?![\\w-])(?!(?:[^\\s,>+~()]|\\([^()]*\\))*\\.ht-button(?![\\w-]))[^\\s,>+~()]*?:focus(?:-visible)?(?![\\w-])(?::(?!(?:before|after|first-line|first-letter)(?![\\w-]))[\\w-]+)*\\s*(?=,|$)(?=(?:[^\"'`\\[]|\\[(?:[^\\]\"'\\\\]|\\\\[\\s\\S]|\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"|'(?:[^'\\\\]|\\\\[\\s\\S])*')*\\])*$)"
+      },
+      "message": "Check whether this rule sets the font, line height, box-sizing, transition, or focus outline of a pagination or sheets bar button. Handsontable 20.0 builds these buttons as the borderless icon button of the grid's UI (ht-button ht-button--ghost ht-button--icon-only), and the rules of .handsontable .ht-button now set those properties with more weight than one 19.0 class name alone, and with the same weight as one that adds a pseudo-class, so the stylesheet loaded last wins. The bars also take the outline off a focused button with outline: none !important, so a focus outline set here no longer shows, even when it is marked !important, unless its selector is more specific than the bar's own focus rule (.handsontable.ht-pagination .ht-page-navigation-section__button:focus, .handsontable.ht-sheets-bar .ht-sheets-bar__button:focus-visible). Give such a rule a selector more specific than those rules, for example .handsontable.ht-pagination .ht-button.ht-page-navigation-section__button:focus. A color, background, or border set here behaves as in 19.0. The migration guide has the details."
+    },
+    {
+      "id": "20.0.0/autocomplete-list-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "autocompleteEditor|\\.listbox",
+      "guide": "the-autocomplete-and-dropdown-lists-are-a-listbox",
+      "example": {
+        "before": ".handsontable.autocompleteEditor td.current { font-weight: bold; }",
+        "after": ".handsontable.ht-editor__list .ht-listbox__option[data-ht-active] { font-weight: bold; }"
+      },
+      "match": {
+        "anyOf": [
+          {
+            "selector": "(?<!\\beditors)\\.autocompleteEditor(?![\\w-])|\\.handsontable\\.listbox(?![\\w-])|\\.listbox\\.handsontable(?![\\w-])"
+          },
+          {
+            "regex": "\\bclassList\\s*\\.\\s*contains\\s*\\(\\s*(?:'autocompleteEditor'|\"autocompleteEditor\"|`autocompleteEditor`)|\\bgetElementsByClassName\\s*\\(\\s*(?:'[^']*|\"[^\"]*|`[^`]*)(?<![\\w-])autocompleteEditor(?![\\w-])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Update this selector for the new markup of the autocomplete and dropdown lists. Handsontable 20.0 draws the list as a ul.ht-listbox with one li.ht-listbox__option per choice, inside div.ht-popup.ht-editor__list, so the .autocompleteEditor class, the .listbox class of these lists, the table rows of the list, and td.current match nothing. The .handsontable.listbox selector still matches the list of the handsontable cell type, which keeps its nested grid, so leave it as it is if it is meant for that list. The highlighted choice is the option with the data-ht-active attribute, and an open list has the data-ht-open attribute. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/multi-select-editor-holder-class",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "ht-multi-select-editor",
+      "guide": "the-autocomplete-and-dropdown-lists-are-a-listbox",
+      "example": {
+        "before": ".handsontableEditor.ht-multi-select-editor { max-height: 240px; }",
+        "after": ".ht-multi-select-editor { max-height: 240px; }"
+      },
+      "match": {
+        "selector": "\\.handsontableEditor(?![\\w-])[^,{}'\"`;]*?\\.ht-multi-select-editor[\\w-]*|\\.ht-multi-select-editor(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*\\.handsontableEditor(?![\\w-])"
+      },
+      "message": "Update this selector for the new markup of the multi-select editor. Handsontable 20.0 no longer gives its container the handsontableEditor class, so a selector that combines .handsontableEditor with .ht-multi-select-editor matches nothing. Select the editor by .ht-multi-select-editor, or its container by .ht-multi-select-editor__holder. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/list-editor-nested-grid-members",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "unlessFileMatches": "^(?![\\s\\S]*(?:\\b(?:AutocompleteEditor|DropdownEditor)\\b|\\bgetEditor\\s*\\(\\s*['\"`](?:autocomplete|dropdown)['\"`]))",
+      "guide": "the-autocomplete-and-dropdown-lists-are-a-listbox",
+      "example": {
+        "before": "const selected = this.htEditor.getSelectedLast();\n\nreturn selected ? this.htEditor.getDataAtCell(selected[0], 0) : null;",
+        "after": "const current = this.TEXTAREA_PARENT.querySelector('.ht-listbox__option[data-ht-active]');\n\nreturn current ? current.textContent : null;"
+      },
+      "match": {
+        "regex": "\\.\\s*(?:htEditor|htContainer|htOptions)(?![\\w$])|\\[\\s*['\"](?:htEditor|htContainer|htOptions)['\"]\\s*\\]|\\{[^{}]*\\b(?:htEditor|htContainer|htOptions)\\b[^{}]*\\}\\s*=\\s*[A-Za-z_$]",
+        "code": true
+      },
+      "message": "Replace this read of htEditor, htContainer, or htOptions if it is on an AutocompleteEditor or a DropdownEditor. In Handsontable 20.0, AutocompleteEditor and DropdownEditor extend TextEditor, and their lists are no nested Handsontable instance, so both editors lose these three members. Read the choices and the highlighted choice from the editor instead: the highlighted choice is the li.ht-listbox__option with the data-ht-active attribute. The handsontable editor (HandsontableEditor) keeps all three members, so leave a read from a subclass of it as it is. The migration guide has the new markup."
+    },
+    {
+      "id": "20.0.0/menu-item-predefined-key",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "a-menu-item-object-with-a-predefined-key-keeps-that-items-action",
+      "example": {
+        "before": "contextMenu: [{ key: 'alignment', name: 'Align to grid', callback() { /* ... */ } }],",
+        "after": "contextMenu: [{ key: 'align_to_grid', name: 'Align to grid', callback() { /* ... */ } }],"
+      },
+      "match": {
+        "allOf": [
+          {
+            "property": "key",
+            "in": "menu-item",
+            "valueMatches": "^(?:row_above|row_below|col_left|col_right|remove_row|remove_col|clear_column|undo|redo|make_read_only|alignment|cut|copy|copy_column_headers_only|copy_with_column_group_headers|copy_with_column_headers|freeze_column|unfreeze_column|borders|commentsAddEdit|commentsRemove|commentsReadOnly|mergeCells|add_child|detach_from_parent|hidden_columns_hide|hidden_columns_show|hidden_rows_hide|hidden_rows_show|filter_by_condition|filter_operators|filter_by_condition2|filter_by_value|filter_action_bar|export_file|row_selection_remove|row_selection_clear|rename_header)$"
+          },
+          {
+            "anyOf": [
+              {
+                "property": "contextMenu"
+              },
+              {
+                "property": "dropdownMenu"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "Check this menu item, whose key is the key of a predefined item or of an item a plugin adds. In the array form of contextMenu and dropdownMenu, Handsontable 20.0 reads such an object as a change to that item: every property you leave out stays as the item has it, so the entry inherits its action, its hidden and disabled rules, its check mark, and its submenu. In 19.x the object replaced the item, and with a callback on the menu a click ran only that callback; now the item's own action runs first. This rule reads the lists written inline in contextMenu and dropdownMenu: check a list kept in a variable by hand. If you meant to change the predefined item, nothing needs to change. If the item is your own, give it a key of its own."
+    },
+    {
+      "id": "20.0.0/dropdown-menu-entry-render",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "a-dropdownmenu-entry-with-a-render-function-is-a-section",
+      "example": {
+        "before": "dropdownMenu: [{ key: 'note', name: 'Note', render(element) { /* ... */ } }],",
+        "after": "dropdownMenu: [{ key: 'note', title: 'Note', render(element) { /* ... */ } }],"
+      },
+      "match": {
+        "allOf": [
+          {
+            "property": "render",
+            "in": "menu-item",
+            "valueIs": "function"
+          },
+          {
+            "property": "dropdownMenu"
+          }
+        ]
+      },
+      "message": "Check this render function on a menu item, in a file that builds a column menu. Handsontable 20.0 reads an entry of the dropdownMenu list with a render function as a section: a group of controls drawn below the menu items, which needs a key and a title, and is left out of the menu without either. In 19.x the menu never read render, so the function did nothing. If the function is your own bookkeeping, rename it. If you meant to draw the item, use renderer."
+    }
+  ]
+}

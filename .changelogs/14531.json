@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the types of the `cells` and `source` functions so that `this` is typed as `CellProperties`. TypeScript code that declares another `this` on one of these functions, or calls one read back from the settings without the cell properties, no longer compiles.",
+  "type": "changed",
+  "issueOrPR": 14531,
+  "breaking": true,
+  "framework": "none"
+}

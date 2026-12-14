@@ -7,7 +7,7 @@ import { HyperFormula } from 'hyperformula';
 import plPL from 'hyperformula/commonjs/i18n/languages/plPL';
 import { ImportFile, PLUGIN_KEY, PLUGIN_PRIORITY } from '../importFile';
 import { installImportedStyles } from '../applier';
-import { mapWorkbook, resolveImportOptions, selectSheet } from '../mapper';
+import { listSheets, mapWorkbook, resolveImportOptions, selectSheet } from '../mapper';
 import { nativeAdapter } from '../../../utils/xlsxEngine/adapters/native';
 import { excelJsAdapter } from '../../../utils/xlsxEngine/adapters/exceljs';
 import { DroppedFeatures } from '../../../utils/xlsxEngine/capabilities';
@@ -3293,6 +3293,149 @@ describe('selectSheet by index on an export with dropdowns', () => {
     expect(selectSheet(workbook, 2).name).toBe('Archive');
     // By name the helper is still reachable.
     expect(selectSheet(workbook, '_HotValidation').name).toBe('_HotValidation');
+    expect(listSheets(workbook).map(({ name, index }) => [name, index])).toEqual([
+      ['First', 0], ['_HotValidation', null], ['Second', 1], ['_HotValidation1', null], ['Archive', 2],
+    ]);
+  });
+});
+
+describe('ImportFile result.sheets on a workbook with hidden and very hidden sheets', () => {
+  /**
+   * Writes a workbook whose first sheet is very hidden and whose third sheet is hidden, each sheet
+   * holding its own name in A1.
+   *
+   * @returns {Promise<ArrayBuffer>}
+   */
+  async function hiddenSheetsBytes() {
+    const wb = new ExcelJS.Workbook();
+
+    [
+      ['Saas Metrics', 'veryHidden'],
+      ['Supply chain', 'visible'],
+      ['HR', 'hidden'],
+      ['Financial', 'visible'],
+    ].forEach(([name, state]) => {
+      const sheet = wb.addWorksheet(name);
+
+      sheet.state = state;
+      sheet.getCell('A1').value = name;
+    });
+
+    return toArrayBuffer(new Uint8Array(await wb.xlsx.writeBuffer()));
+  }
+
+  const engines = [
+    ['the built-in engine', true],
+    ['ExcelJS', { engines: { xlsx: ExcelJS } }],
+  ];
+
+  it.each(engines)('should list every sheet with its state and the index that selects it (%s)', async(_, settings) => {
+    const { plugin } = pluginWithFakeHot(settings);
+    const result = await plugin.importFromArrayBuffer('xlsx', await hiddenSheetsBytes(), { apply: false });
+
+    expect(result.sheetNames).toEqual(['Saas Metrics', 'Supply chain', 'HR', 'Financial']);
+    expect(result.sheets).toEqual([
+      { name: 'Saas Metrics', state: 'veryHidden', index: null },
+      { name: 'Supply chain', state: 'visible', index: 0 },
+      { name: 'HR', state: 'hidden', index: 1 },
+      { name: 'Financial', state: 'visible', index: 2 },
+    ]);
+  });
+
+  it.each(engines)('should import, for each listed index, the sheet listed under that index (%s)', async(_, settings) => {
+    const { plugin } = pluginWithFakeHot(settings);
+    const bytes = await hiddenSheetsBytes();
+    const { sheets } = await plugin.importFromArrayBuffer('xlsx', bytes, { apply: false });
+    const indexed = sheets.filter(sheet => sheet.index !== null);
+    const imported = [];
+
+    for (const sheet of indexed) {
+      const result = await plugin.importFromArrayBuffer('xlsx', bytes, { sheet: sheet.index, apply: false });
+
+      imported.push([sheet.name, result.data[0][0]]);
+    }
+
+    expect(imported).toEqual([['Supply chain', 'Supply chain'], ['HR', 'HR'], ['Financial', 'Financial']]);
+  });
+
+  it.each(engines)('should name only the sheets an index selects when the index is out of range (%s)', async(_, settings) => {
+    const { plugin } = pluginWithFakeHot(settings);
+    const bytes = await hiddenSheetsBytes();
+
+    await expect(plugin.importFromArrayBuffer('xlsx', bytes, { sheet: 3, apply: false })).rejects.toThrow(
+      'Sheet index 3 does not select a sheet in the workbook. '
+      + 'Sheet indexes: 0 (Supply chain), 1 (HR), 2 (Financial).'
+    );
+  });
+});
+
+describe('ImportFile result.sheets on a workbook with hidden and very hidden sheets', () => {
+  /**
+   * Writes a workbook whose first sheet is very hidden and whose third sheet is hidden, each sheet
+   * holding its own name in A1.
+   *
+   * @returns {Promise<ArrayBuffer>}
+   */
+  async function hiddenSheetsBytes() {
+    const wb = new ExcelJS.Workbook();
+
+    [
+      ['Saas Metrics', 'veryHidden'],
+      ['Supply chain', 'visible'],
+      ['HR', 'hidden'],
+      ['Financial', 'visible'],
+    ].forEach(([name, state]) => {
+      const sheet = wb.addWorksheet(name);
+
+      sheet.state = state;
+      sheet.getCell('A1').value = name;
+    });
+
+    return toArrayBuffer(new Uint8Array(await wb.xlsx.writeBuffer()));
+  }
+
+  const engines = [
+    ['the built-in engine', true],
+    ['ExcelJS', { engines: { xlsx: ExcelJS } }],
+  ];
+
+  it.each(engines)('should list every sheet with its state and the index that selects it (%s)', async(_, settings) => {
+    const { plugin } = pluginWithFakeHot(settings);
+    const result = await plugin.importFromArrayBuffer('xlsx', await hiddenSheetsBytes(), { apply: false });
+
+    expect(result.sheetNames).toEqual(['Saas Metrics', 'Supply chain', 'HR', 'Financial']);
+    expect(result.sheets).toEqual([
+      { name: 'Saas Metrics', state: 'veryHidden', index: null },
+      { name: 'Supply chain', state: 'visible', index: 0 },
+      { name: 'HR', state: 'hidden', index: 1 },
+      { name: 'Financial', state: 'visible', index: 2 },
+    ]);
+  });
+
+  it.each(engines)('should import, for each listed index, the sheet listed under that index (%s)', async(_, settings) => {
+    const { plugin } = pluginWithFakeHot(settings);
+    const bytes = await hiddenSheetsBytes();
+    const { sheets } = await plugin.importFromArrayBuffer('xlsx', bytes, { apply: false });
+    const indexed = sheets.filter(sheet => sheet.index !== null);
+    const imported = [];
+
+    for (const sheet of indexed) {
+      const result = await plugin.importFromArrayBuffer('xlsx', bytes, { sheet: sheet.index, apply: false });
+
+      imported.push([sheet.name, result.data[0][0]]);
+    }
+
+    expect(imported).toEqual([['Supply chain', 'Supply chain'], ['HR', 'HR'], ['Financial', 'Financial']]);
+  });
+
+  it.each(engines)('should name only the sheets an index selects when the index is out of range (%s)', async(_, settings) => {
+    const { plugin } = pluginWithFakeHot(settings);
+    const bytes = await hiddenSheetsBytes();
+
+    await expect(plugin.importFromArrayBuffer('xlsx', bytes, { sheet: 3, apply: false })).rejects.toThrow(
+      'Sheet index 3 does not select a sheet in the workbook. '
+      + 'Sheet indexes: 0 (Supply chain), 1 (HR), 2 (Financial).'
+    );
   });
 });
 

@@ -1,0 +1,1888 @@
+{
+  "popup": "sheets-bar-tab-menu",
+  "theme": "horizon",
+  "implementation": "handsontable/src/plugins/sheetsBar/ui/menus.ts (#openMenu) with Positioner, anchored at the active tab's chevron",
+  "config": {
+    "offsets": {
+      "above": "max(-(anchor.height + 4), popup.height - anchor.bottom)",
+      "below": 3,
+      "left": "anchor.width",
+      "right": 0
+    },
+    "prefers": {
+      "block": "below",
+      "inline": "start-aligned"
+    }
+  },
+  "notes": [
+    "The positioner adds 1px below the cursor of its own (`Positioner#setPositionBelowCursor`); `config.offsets.below` does not include it.",
+    "Offsets: `below` 3px, `above` the anchor's height plus 4px, capped by the room above; `left` is the anchor's width.",
+    "Always placed in the grid's root portal; a `uiContainer` is not used."
+  ],
+  "recordedFrom": {
+    "commit": "2ea311ac7c",
+    "handsontable": "19.0.0"
+  },
+  "scenarios": [
+    {
+      "id": "doc-ltr_grid-inherit_open",
+      "layout": {
+        "doc": "ltr",
+        "grid": "inherit"
+      },
+      "spot": "open",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": 1121,
+          "y": 1447
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 640.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": 379,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": 379,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": -1121,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 640,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "1761px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "left-aligned",
+          "inlineGap": -0.2
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-inherit_right",
+      "layout": {
+        "doc": "ltr",
+        "grid": "inherit"
+      },
+      "spot": "right",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": 529,
+          "y": 1447
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 1232.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": 971,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": 971,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": -529,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 1045,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "1574px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "right-aligned",
+          "inlineGap": -0.2
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-inherit_left",
+      "layout": {
+        "doc": "ltr",
+        "grid": "inherit"
+      },
+      "spot": "left",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": 1741,
+          "y": 1447
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 20.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": -241,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": -241,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": -1741,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 20,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "1761px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "left-aligned",
+          "inlineGap": -0.2
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-inherit_bottom",
+      "layout": {
+        "doc": "ltr",
+        "grid": "inherit"
+      },
+      "spot": "bottom",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": 1121,
+          "y": 975
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 672,
+          "left": 640.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": 225,
+          "left": 379,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": 225,
+            "left": 379,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -975,
+            "left": -1121,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 458,
+          "left": 640,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1433px",
+          "left": "1761px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "above",
+          "blockGap": 4,
+          "inline": "left-aligned",
+          "inlineGap": -0.2
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-inherit_cramped",
+      "layout": {
+        "doc": "ltr",
+        "grid": "inherit"
+      },
+      "spot": "cramped",
+      "reads": {
+        "viewport": {
+          "innerWidth": 240,
+          "innerHeight": 64,
+          "clientWidth": 240,
+          "clientHeight": 64
+        },
+        "scroll": {
+          "x": 1655,
+          "y": 1629
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 18,
+          "left": 106.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -429,
+          "left": -155,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -429,
+            "left": -155,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1629,
+            "left": -1655,
+            "width": 240,
+            "height": 64
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 0,
+          "left": 0,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1629px",
+          "left": "1655px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "viewport-top",
+          "blockGap": 0,
+          "inline": "viewport-left",
+          "inlineGap": 0
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-inherit_open",
+      "layout": {
+        "doc": "rtl",
+        "grid": "inherit"
+      },
+      "spot": "open",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": -1149,
+          "y": 1447
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 639.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": -71,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": -71,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": 1149,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 452,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "-697px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "right-aligned",
+          "inlineGap": -0.8
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-inherit_right",
+      "layout": {
+        "doc": "rtl",
+        "grid": "inherit"
+      },
+      "spot": "right",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": -1741,
+          "y": 1447
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 1231.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": 521,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": 521,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": 1741,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 1044,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "-697px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "right-aligned",
+          "inlineGap": -0.8
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-inherit_left",
+      "layout": {
+        "doc": "rtl",
+        "grid": "inherit"
+      },
+      "spot": "left",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": -529,
+          "y": 1447
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 19.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": -691,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": -691,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": 529,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 19,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "-510px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "left-aligned",
+          "inlineGap": -0.8
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-inherit_bottom",
+      "layout": {
+        "doc": "rtl",
+        "grid": "inherit"
+      },
+      "spot": "bottom",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": -1149,
+          "y": 975
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 672,
+          "left": 639.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": 225,
+          "left": -71,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": 225,
+            "left": -71,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -975,
+            "left": 1149,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 458,
+          "left": 452,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1433px",
+          "left": "-697px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "above",
+          "blockGap": 4,
+          "inline": "right-aligned",
+          "inlineGap": -0.8
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-inherit_cramped",
+      "layout": {
+        "doc": "rtl",
+        "grid": "inherit"
+      },
+      "spot": "cramped",
+      "reads": {
+        "viewport": {
+          "innerWidth": 240,
+          "innerHeight": 64,
+          "clientWidth": 240,
+          "clientHeight": 64
+        },
+        "scroll": {
+          "x": -1655,
+          "y": 1629
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 18,
+          "left": 105.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -429,
+          "left": -605,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -429,
+            "left": -605,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1629,
+            "left": 1655,
+            "width": 240,
+            "height": 64
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 0,
+          "left": 25,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1629px",
+          "left": "-1630px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "viewport-top",
+          "blockGap": 0,
+          "inline": "viewport-right",
+          "inlineGap": 0
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-rtl_open",
+      "layout": {
+        "doc": "ltr",
+        "grid": "rtl"
+      },
+      "spot": "open",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": 1571,
+          "y": 1447
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 639.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": -71,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": -71,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": -1571,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 452,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "2023px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "right-aligned",
+          "inlineGap": -0.8
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-rtl_right",
+      "layout": {
+        "doc": "ltr",
+        "grid": "rtl"
+      },
+      "spot": "right",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": 979,
+          "y": 1447
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 1231.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": 521,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": 521,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": -979,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 1044,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "2023px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "right-aligned",
+          "inlineGap": -0.8
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-rtl_left",
+      "layout": {
+        "doc": "ltr",
+        "grid": "rtl"
+      },
+      "spot": "left",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": 2191,
+          "y": 1447
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 19.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": -691,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": -691,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": -2191,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 19,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "2210px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "left-aligned",
+          "inlineGap": -0.8
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-rtl_bottom",
+      "layout": {
+        "doc": "ltr",
+        "grid": "rtl"
+      },
+      "spot": "bottom",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": 1571,
+          "y": 975
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 672,
+          "left": 639.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": 225,
+          "left": -71,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": 225,
+            "left": -71,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -975,
+            "left": -1571,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 458,
+          "left": 452,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1433px",
+          "left": "2023px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "above",
+          "blockGap": 4,
+          "inline": "right-aligned",
+          "inlineGap": -0.8
+        }
+      }
+    },
+    {
+      "id": "doc-ltr_grid-rtl_cramped",
+      "layout": {
+        "doc": "ltr",
+        "grid": "rtl"
+      },
+      "spot": "cramped",
+      "reads": {
+        "viewport": {
+          "innerWidth": 240,
+          "innerHeight": 64,
+          "clientWidth": 240,
+          "clientHeight": 64
+        },
+        "scroll": {
+          "x": 2105,
+          "y": 1629
+        },
+        "direction": {
+          "document": "ltr",
+          "grid": "rtl",
+          "container": "rtl"
+        },
+        "anchor": {
+          "top": 18,
+          "left": 105.8,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -429,
+          "left": -605,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -429,
+            "left": -605,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1629,
+            "left": -2105,
+            "width": 240,
+            "height": 64
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 0,
+          "left": 25,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1629px",
+          "left": "2130px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "viewport-top",
+          "blockGap": 0,
+          "inline": "viewport-right",
+          "inlineGap": 0
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-ltr_open",
+      "layout": {
+        "doc": "rtl",
+        "grid": "ltr"
+      },
+      "spot": "open",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": -1599,
+          "y": 1447
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 640.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": 379,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": 379,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": 1599,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 640,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "-959px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "left-aligned",
+          "inlineGap": -0.2
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-ltr_right",
+      "layout": {
+        "doc": "rtl",
+        "grid": "ltr"
+      },
+      "spot": "right",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": -2191,
+          "y": 1447
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 1232.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": 971,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": 971,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": 2191,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 1045,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "-1146px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "right-aligned",
+          "inlineGap": -0.2
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-ltr_left",
+      "layout": {
+        "doc": "rtl",
+        "grid": "ltr"
+      },
+      "spot": "left",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": -979,
+          "y": 1447
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 200,
+          "left": 20.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -247,
+          "left": -241,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -247,
+            "left": -241,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1447,
+            "left": 979,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 232,
+          "left": 20,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1679px",
+          "left": "-959px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "below",
+          "blockGap": 4,
+          "inline": "left-aligned",
+          "inlineGap": -0.2
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-ltr_bottom",
+      "layout": {
+        "doc": "rtl",
+        "grid": "ltr"
+      },
+      "spot": "bottom",
+      "reads": {
+        "viewport": {
+          "innerWidth": 1280,
+          "innerHeight": 720,
+          "clientWidth": 1280,
+          "clientHeight": 720
+        },
+        "scroll": {
+          "x": -1599,
+          "y": 975
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 672,
+          "left": 640.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": 225,
+          "left": 379,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": 225,
+            "left": 379,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -975,
+            "left": 1599,
+            "width": 1280,
+            "height": 720
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 458,
+          "left": 640,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1433px",
+          "left": "-959px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "above",
+          "blockGap": 4,
+          "inline": "left-aligned",
+          "inlineGap": -0.2
+        }
+      }
+    },
+    {
+      "id": "doc-rtl_grid-ltr_cramped",
+      "layout": {
+        "doc": "rtl",
+        "grid": "ltr"
+      },
+      "spot": "cramped",
+      "reads": {
+        "viewport": {
+          "innerWidth": 240,
+          "innerHeight": 64,
+          "clientWidth": 240,
+          "clientHeight": 64
+        },
+        "scroll": {
+          "x": -2105,
+          "y": 1629
+        },
+        "direction": {
+          "document": "rtl",
+          "grid": "ltr",
+          "container": "ltr"
+        },
+        "anchor": {
+          "top": 18,
+          "left": 106.2,
+          "width": 28,
+          "height": 28
+        },
+        "workspace": {
+          "top": -429,
+          "left": -155,
+          "width": 1000,
+          "height": 442
+        },
+        "grid": {
+          "root": {
+            "top": -429,
+            "left": -155,
+            "width": 1000,
+            "height": 442
+          },
+          "workspaceWidth": 1000,
+          "scrollableByWindow": {
+            "horizontal": false,
+            "vertical": false
+          },
+          "editedCellRect": null,
+          "holderScroll": {
+            "top": 0,
+            "left": 0
+          },
+          "editorHolder": null
+        },
+        "parentMenuInsets": null,
+        "commentInputSize": null,
+        "containingBlock": {
+          "element": "initial",
+          "position": "static",
+          "rect": {
+            "top": -1629,
+            "left": 2105,
+            "width": 240,
+            "height": 64
+          }
+        },
+        "popupSize": {
+          "width": 215,
+          "height": 210
+        }
+      },
+      "result": {
+        "rect": {
+          "top": 0,
+          "left": 0,
+          "width": 215,
+          "height": 210
+        },
+        "written": {
+          "position": "absolute",
+          "top": "1629px",
+          "left": "-2105px",
+          "right": "",
+          "bottom": ""
+        },
+        "relation": {
+          "block": "viewport-top",
+          "blockGap": 0,
+          "inline": "viewport-left",
+          "inlineGap": 0
+        }
+      }
+    }
+  ]
+}

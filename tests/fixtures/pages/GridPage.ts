@@ -140,9 +140,54 @@ export class GridPage {
     return this.page.evaluate(() => (window as any).hot.getSelected() ?? null);
   }
 
+  /** Apply settings through `updateSettings()`. */
+  async updateSettings(settings: Record<string, unknown>): Promise<void> {
+    await this.page.evaluate(value => (window as any).hot.updateSettings(value), settings);
+  }
+
   /** Replace the grid's data through `loadData()`. */
   async loadData(rows: string[][]): Promise<void> {
     await this.page.evaluate(data => (window as any).hot.loadData(data), rows);
+  }
+
+  /**
+   * Appends a toolbar with a text field after the grid and registers it as a focus scope of the
+   * application's own, with no shortcuts context of its own (so it keeps the default `grid` context).
+   *
+   * @returns {Promise<Locator>} The toolbar's text field.
+   */
+  async addToolbarScopeWithField(): Promise<Locator> {
+    await this.page.evaluate(() => {
+      const toolbar = document.createElement('div');
+      const field = document.createElement('input');
+
+      field.type = 'text';
+      field.setAttribute('aria-label', 'Search');
+      field.setAttribute('data-testid', 'toolbar-field');
+      toolbar.appendChild(field);
+      document.body.appendChild(toolbar);
+      (window as any).hot.getFocusScopeManager().registerScope('app-toolbar', toolbar);
+    });
+
+    return this.page.getByTestId('toolbar-field');
+  }
+
+  /**
+   * The id of the focus scope that holds the keyboard, whether the grid listens, and whether the cell
+   * editor is open, read in one evaluation.
+   *
+   * @returns {Promise<{scope: string | null, listening: boolean, editorOpened: boolean}>}
+   */
+  async keyboardState(): Promise<{ scope: string | null; listening: boolean; editorOpened: boolean }> {
+    return this.page.evaluate(() => {
+      const { hot } = window as any;
+
+      return {
+        scope: hot.getFocusScopeManager().getActiveScopeId(),
+        listening: hot.isListening(),
+        editorOpened: hot.getActiveEditor()?.isOpened() ?? false,
+      };
+    });
   }
 
   /**

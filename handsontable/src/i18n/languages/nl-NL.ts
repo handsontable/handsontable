@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Geen opties beschikbaar',
   [C.CONTEXTMENU_LABEL]: 'Contextmenu',
   [C.DROPDOWNMENU_LABEL]: 'Kolommenu',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Kolomacties',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Rij boven invoegen',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Rij onder invoegen',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Kolom links invoegen',
@@ -113,6 +114,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'En',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Of',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Tweede conditie',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Alles selecteren',
   [C.FILTERS_BUTTONS_CLEAR]: 'Niets selecteren',
@@ -122,6 +124,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Zoeken',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Waarde',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Tweede waarde',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] van [total] waarden weergegeven',
 
   [C.PAGINATION_SECTION]: 'Paginering',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Aantal rijen',
@@ -155,6 +158,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Aangevinkt',
   [C.CHECKBOX_UNCHECKED]: 'Uitgevinkt',
 
+  [C.DIALOG_LABEL]: 'Dialoogvenster',
+  [C.DIALOG_ALERT_TITLE]: 'Melding',
+  [C.DIALOG_CONFIRM_TITLE]: 'Bevestiging',
   [C.LOADING_TITLE]: 'Laden...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Sluiten',
 
@@ -165,6 +171,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Filters resetten',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Gegevens laden',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Even geduld.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Gegevens geladen',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Gegevens konden niet worden geladen',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Rijen konden niet worden aangemaakt',
@@ -261,9 +268,23 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Fout in [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Nog [count] cel bevat nu een fout.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Nog [count] cellen bevatten nu fouten.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Bereik gestart. Klik waar het bereik eindigt.',
   [C.EDITOR_INPUT_LABEL]: '[column], rij [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Opmerking bij [column], rij [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '[count] keuze beschikbaar: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '[count] keuzes beschikbaar. Eerste: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Ongeldige waarde. Corrigeer deze of druk op Escape om te annuleren.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Onvolledige datum genegeerd. Er is niets gewijzigd.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Opties selecteren voor [column], rij [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Opties selecteren voor [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Opties zoeken voor [column], rij [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Opties zoeken voor [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Zoeken...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Geen resultaten gevonden',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Selectielimiet van [count] bereikt. Schakel een optie uit om een andere te ' +
+    'selecteren.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Opmerking bij [column], [row]',
 };
 

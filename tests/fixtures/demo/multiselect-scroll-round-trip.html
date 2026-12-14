@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture, multi-select list scroll round trip</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme, bundle, and direction come from query params mapped through fixed allowlists to
+    // literals, so a crafted param is never reflected into the document. An unknown value throws:
+    // a typo in a spec must be one red leg, never a silently mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    // ?dir= sets both the page and the grid direction.
+    window.htDir = ({ ltr: 'ltr', rtl: 'rtl' })[htParams.get('dir') ?? 'ltr'];
+    if (!window.htDir) {
+      throw new Error('Unknown ?dir= value: ' + JSON.stringify(htParams.get('dir')));
+    }
+    document.documentElement.dir = window.htDir;
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    A multi-select editor opened in a fixed-height grid whose edited cell is scrolled out of the
+    rendered range and back. Out of the range the cell has no element to place the list at, so the list
+    hides; back in it, the list must return, open, placed, and with the focus where it was.
+
+    Column 1 is a multi-select with its search field, column 2 one without it (the focus then sits on
+    an option's checkbox), column 3 one with 30 options, so its list scrolls. 100 rows, so a scroll to the
+    bottom takes a near-top cell out of the band. The field above the grid takes the focus away from the
+    hidden list.
+  -->
+  <label>Outside field <input type="text" data-testid="outside"></label>
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const OPTIONS = ['Alpha', 'Bravo', 'Charlie', 'Delta'];
+    const LONG_OPTIONS = Array.from({ length: 30 }, (_, index) => `Option ${index + 1}`);
+    const container = document.querySelector('[data-testid="grid"]');
+
+    container.className = `ht-theme-${window.htTheme}`;
+
+    window.hot = new Handsontable(container, {
+      data: Array.from({ length: 100 }, (_, row) => [`Row ${row}`, [], [], []]),
+      layoutDirection: window.htDir,
+      colWidths: [120, 180, 180, 180],
+      colHeaders: ['Text', 'With search', 'Without search', 'Long list'],
+      rowHeaders: true,
+      height: 400,
+      columns: [
+        {},
+        { type: 'multiselect', source: OPTIONS },
+        { type: 'multiselect', source: OPTIONS, searchInput: false },
+        { type: 'multiselect', source: LONG_OPTIONS },
+      ],
+      afterRenderer: (td, row, col) => {
+        td.setAttribute('data-testid', `cell-${row}-${col}`);
+      },
+      licenseKey: window.htTestLicenseKey,
+    });
+  </script>
+</body>
+</html>

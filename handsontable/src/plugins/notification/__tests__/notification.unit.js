@@ -1,6 +1,7 @@
 import { Notification } from '../notification';
 import { NotificationUI } from '../ui';
 import { NOTIFICATION_CLASS_NAME } from '../constants';
+import EventManager from '../../../eventManager';
 import { syncIcon } from '../../../themes/engine/icons';
 
 // No `themeManager` on the stub `hot` - `syncIcon()` falls back to plain glyph classes, exactly
@@ -70,16 +71,73 @@ describe('NotificationUI.getFocusables', () => {
 describe('NotificationUI icon rendering', () => {
   let ui;
 
-  const createUI = () => new NotificationUI({
+  const createUI = (eventManager = new EventManager({})) => new NotificationUI({
     overlayElement: document.createElement('div'),
     sanitizer: false,
     warnScope: document.createElement('div'),
     isRtl: false,
     syncIcon: stubSyncIcon,
+    uiContext: { rootDocument: document, eventManager, ariaTags: true },
   });
 
   afterEach(() => {
     ui?.destroy();
+  });
+
+  it('should add no listener of its own to the action buttons (the toast\'s delegated click runs the action)', () => {
+    const owner = {};
+
+    ui = createUI(new EventManager(owner));
+    ui.createToastElement({
+      id: 'htn-1',
+      variant: 'info',
+      message: 'Saved.',
+      duration: 0,
+      position: 'bottom-end',
+      closable: false,
+      actions: [{ label: 'Undo', type: 'primary', callback() {} }],
+    }, 'Close', false);
+
+    expect(owner.eventListeners ?? []).toEqual([]);
+  });
+
+  it('should render the action buttons with the markup of the shared button control', () => {
+    ui = createUI();
+
+    const { element } = ui.createToastElement({
+      id: 'htn-1',
+      variant: 'info',
+      message: 'Saved.',
+      duration: 0,
+      position: 'bottom-end',
+      closable: false,
+      actions: [
+        { label: 'Undo<img src="x">', type: 'primary', callback() {} },
+        { label: 'Details', type: 'not-a-type', callback() {} },
+      ],
+    }, 'Close', false);
+
+    // Attribute order is not observable, so the markup is compared as a tag, a set of attributes, and a text.
+    expect(Array.from(element.querySelectorAll(`.${NOTIFICATION_CLASS_NAME}__actions > *`), button => ({
+      tag: button.tagName,
+      attributes: Object.fromEntries(Array.from(button.attributes, ({ name, value }) => [name, value])),
+      text: button.innerHTML,
+    }))).toEqual([
+      {
+        tag: 'BUTTON',
+        attributes: {
+          type: 'button', class: 'ht-button ht-button--primary', 'data-ht-notification-action': '0', tabindex: '-1',
+        },
+        text: 'Undo',
+      },
+      {
+        tag: 'BUTTON',
+        attributes: {
+          type: 'button', class: 'ht-button ht-button--secondary', 'data-ht-notification-action': '1', tabindex: '-1',
+        },
+        text: 'Details',
+      },
+    ]);
   });
 
   it('should append exactly one chip-close icon to a closable toast\'s close button', () => {
@@ -128,6 +186,39 @@ describe('NotificationUI icon rendering', () => {
 
     expect(closeBtn.querySelectorAll('.ht-icon').length).toBe(1);
     expect(closeBtn.querySelector('.ht-icon').classList.contains('ht-icon-chip-close')).toBe(true);
+  });
+
+  it('should keep the button\'s icon class on a close icon that refreshIcons() rebuilds', () => {
+    ui = createUI();
+    ui.install();
+
+    const { element } = ui.createToastElement({
+      id: 'htn-1',
+      variant: 'info',
+      message: 'Saved.',
+      duration: 0,
+      position: 'bottom-end',
+      closable: true,
+      actions: [],
+    }, 'Close', false);
+
+    ui.getStack('bottom-end').appendChild(element);
+
+    const closeBtn = element.querySelector(`.${NOTIFICATION_CLASS_NAME}__close`);
+    const icon = closeBtn.querySelector('.ht-icon');
+
+    // An icon a theme manager built carries its revision stamp. With no manager left (the grid moved to a
+    // class-name theme), `syncIcon()` rebuilds it, and the new element carries only the classes it is given.
+    icon.dataset.htIconsRevision = '1';
+    ui.refreshIcons();
+
+    const rebuilt = closeBtn.querySelectorAll('.ht-icon');
+
+    expect(rebuilt.length).toBe(1);
+    expect(rebuilt[0]).not.toBe(icon);
+    expect(Array.from(rebuilt[0].classList).sort()).toEqual([
+      'ht-button__icon', 'ht-icon', 'ht-icon-chip-close', `${NOTIFICATION_CLASS_NAME}__close-icon`,
+    ]);
   });
 
   it('should do nothing when refreshIcons() runs before install()', () => {

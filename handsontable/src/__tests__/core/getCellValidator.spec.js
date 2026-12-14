@@ -135,8 +135,8 @@ describe('Core.getCellValidator', () => {
       ]
     });
 
-    expect(getCellValidator(0, 0)).toBe(getCellType('numeric').validator); // fallback to "numeric"
-    expect(getCellValidator(0, 1)).toBe(getCellType('numeric').validator); // fallback to "numeric"
+    expect(getCellValidator(0, 0)).toBeUndefined();
+    expect(getCellValidator(0, 1)).toBeUndefined();
     expect(getCellValidator(0, 2)).toBe(getCellType('numeric').validator);
     expect(getCellValidator(0, 3)).toBe(getCellType('autocomplete').validator);
     expect(getCellValidator(0, 4)).toBe(getCellType('numeric').validator);

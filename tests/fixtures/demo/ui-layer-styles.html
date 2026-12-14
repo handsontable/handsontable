@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture: shared UI layer styles</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the Playwright projects,
+    // mapped through fixed allowlists to LITERALS so a crafted param can never be reflected into
+    // the document. An absent param keeps the default; an unknown value THROWS instead of falling
+    // back, so a typo in the project config is one red leg and never a mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+    /* A computed style read during a transition is a value on the way, not the rule's value. */
+    *, *::before, *::after { transition: none !important; }
+    #layer { margin-top: 20px; width: 300px; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    The grid shows today's controls: a checkbox cell and, in the column menu of column B, the
+    Filters inputs and the operator radios. Its pagination bar's page size select is built by the
+    layer, so it is not one of them.
+
+    #layer holds the markup the shared UI layer builds (`handsontable/src/utils/ui/`), written by
+    hand: the layer is not part of the bundle's public API, and what is tested here is the
+    stylesheet. Keep it in step with the factories; their unit tests pin the markup itself.
+  -->
+  <div id="grid" data-testid="grid"></div>
+
+  <div id="layer" class="handsontable" data-testid="layer">
+    <div class="ht-field" data-testid="field-input">
+      <label class="ht-field__label ht-field__label--hidden" for="layer-input">Value</label>
+      <div class="ht-field__control"><input id="layer-input" type="text" class="ht-input" data-testid="input"></div>
+    </div>
+    <div class="ht-field">
+      <label class="ht-field__label ht-field__label--hidden" for="layer-search">Search</label>
+      <div class="ht-field__control"><i class="ht-icon ht-icon-search ht-field__icon" aria-hidden="true" data-testid="search-icon"></i><input id="layer-search" type="search" class="ht-input ht-input--search" data-testid="search"></div>
+    </div>
+    <div class="ht-field" data-testid="field-labeled">
+      <label class="ht-field__label" for="layer-search-labeled">Find</label>
+      <div class="ht-field__control" data-testid="search-box-labeled"><i class="ht-icon ht-icon-search ht-field__icon" aria-hidden="true" data-testid="search-icon-labeled"></i><input id="layer-search-labeled" type="search" class="ht-input ht-input--search" data-testid="search-labeled"></div>
+    </div>
+    <div class="ht-field">
+      <label class="ht-field__label ht-field__label--hidden" for="layer-textarea">Note</label>
+      <div class="ht-field__control"><textarea id="layer-textarea" class="ht-textarea" data-testid="textarea"></textarea></div>
+    </div>
+    <div class="ht-field" data-testid="field-select">
+      <label class="ht-field__label ht-field__label--hidden" for="layer-select">Page size</label>
+      <div class="ht-field__control ht-field__control--select" data-testid="select-box"><select id="layer-select" class="ht-select" data-testid="select"><option>5</option><option>10</option></select><i class="ht-icon ht-icon-arrow-down ht-field__icon ht-field__icon--end" aria-hidden="true"></i></div>
+    </div>
+    <div class="ht-field">
+      <label class="ht-field__label ht-field__label--hidden" for="layer-list-select">Condition</label>
+      <div class="ht-field__control"><button type="button" id="layer-list-select" class="ht-select ht-select--list" role="combobox" aria-haspopup="listbox" aria-expanded="false" data-testid="list-select"><span class="ht-select__value">None</span><i class="ht-icon ht-icon-select-arrow ht-select__icon" aria-hidden="true"></i></button></div>
+    </div>
+    <div class="ht-field">
+      <label class="ht-field__label ht-field__label--hidden" for="layer-select-disabled">Page size, disabled</label>
+      <div class="ht-field__control ht-field__control--select" data-ht-disabled data-testid="select-box-disabled"><select id="layer-select-disabled" class="ht-select" disabled data-testid="select-disabled"><option>5</option></select><i class="ht-icon ht-icon-arrow-down ht-field__icon ht-field__icon--end" aria-hidden="true"></i></div>
+    </div>
+    <div>
+      <label class="ht-checkbox" data-testid="checkbox-row"><input type="checkbox" class="ht-checkbox__input" data-testid="checkbox"><i class="ht-icon ht-icon-checkbox" aria-hidden="true"></i><span class="ht-checkbox__label">Apple</span></label>
+      <label class="ht-checkbox"><input type="checkbox" checked class="ht-checkbox__input" data-testid="checkbox-checked"><i class="ht-icon ht-icon-checkbox" aria-hidden="true"></i><span class="ht-checkbox__label">Pear</span></label>
+      <label class="ht-checkbox"><input type="checkbox" checked disabled class="ht-checkbox__input" data-testid="checkbox-checked-disabled"><i class="ht-icon ht-icon-checkbox" aria-hidden="true"></i><span class="ht-checkbox__label">Plum</span></label>
+    </div>
+    <fieldset class="ht-radio-group" disabled>
+      <legend class="ht-radio-group__legend ht-radio-group__legend--hidden">Operator, disabled</legend><label class="ht-radio"><input type="radio" name="layer-operator-disabled" class="ht-radio__input" checked data-testid="radio-checked-disabled"><i class="ht-icon ht-icon-radio" aria-hidden="true"></i><span class="ht-radio__label">And</span></label>
+    </fieldset>
+    <fieldset class="ht-radio-group">
+      <legend class="ht-radio-group__legend ht-radio-group__legend--hidden" data-testid="legend">Operator</legend><label class="ht-radio" data-testid="radio-first"><input type="radio" name="layer-operator" class="ht-radio__input" checked data-testid="radio-checked"><i class="ht-icon ht-icon-radio" aria-hidden="true"></i><span class="ht-radio__label">And</span></label><label class="ht-radio" data-testid="radio-second"><input type="radio" name="layer-operator" class="ht-radio__input" data-testid="radio"><i class="ht-icon ht-icon-radio" aria-hidden="true"></i><span class="ht-radio__label">Or</span></label>
+    </fieldset>
+    <div>
+      <button type="button" class="ht-button ht-button--primary" data-testid="button">OK</button>
+      <button type="button" class="ht-button ht-button--primary" data-testid="button-with-icon"><i class="ht-icon ht-icon-search ht-button__icon" aria-hidden="true"></i><span class="ht-button__label">OK</span></button>
+      <button type="button" class="ht-button ht-button--secondary ht-button--icon-only" aria-label="Search" data-testid="button-icon-only"><i class="ht-icon ht-icon-search ht-button__icon" aria-hidden="true"></i></button>
+      <button type="button" class="ht-button ht-button--primary" disabled data-testid="button-disabled">OK</button>
+      <button type="button" class="ht-button ht-button--primary" data-ht-disabled="true" aria-disabled="true" data-testid="button-kept-focusable"><i class="ht-icon ht-icon-search ht-button__icon" aria-hidden="true"></i><span class="ht-button__label">OK</span></button>
+      <button type="button" class="ht-button ht-button--primary" disabled data-testid="button-disabled-with-icon"><i class="ht-icon ht-icon-search ht-button__icon" aria-hidden="true"></i><span class="ht-button__label">OK</span></button>
+    </div>
+    <ul class="ht-list ht-listbox" role="listbox" aria-label="Choices" data-testid="listbox">
+      <li class="ht-list__item ht-listbox__option" role="option" data-testid="option">One</li>
+      <li class="ht-list__item ht-listbox__option" role="option" data-ht-active="true" aria-selected="true" data-testid="option-active">T<strong class="ht-listbox__match">w</strong>o</li>
+      <li class="ht-list__item ht-listbox__option" role="option" data-testid="option-empty"></li>
+      <li class="ht-list__item ht-listbox__option" role="option" data-ht-disabled aria-disabled="true" data-testid="option-disabled">Three</li>
+    </ul>
+  </div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+
+    container.className = `ht-theme-${window.htTheme}`;
+    document.querySelector('[data-testid="layer"]').classList.add(`ht-theme-${window.htTheme}`);
+
+    try {
+      const hot = new Handsontable(container, {
+        data: [[true, 'A1', 'x'], [false, 'A2', 'y'], [true, 'A3', 'z']],
+        columns: [{ type: 'checkbox' }, {}, {}],
+        colHeaders: true,
+        filters: true,
+        dropdownMenu: true,
+        pagination: { pageSize: 5 },
+        themeName: `ht-theme-${window.htTheme}`,
+        width: 500,
+        height: 300,
+        licenseKey: window.htTestLicenseKey,
+      });
+
+      // A condition on column B, so its column menu shows the condition's input and the operators.
+      hot.getPlugin('filters').addCondition(1, 'contains', ['A']);
+      hot.getPlugin('filters').filter();
+
+      window.hot = hot;
+    } catch (error) {
+      window.htBuildError = String(error && error.stack || error);
+    }
+  </script>
+</body>
+</html>

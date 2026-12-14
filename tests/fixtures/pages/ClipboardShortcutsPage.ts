@@ -111,8 +111,9 @@ export class ClipboardShortcutsPage extends GridPage {
   }
 
   /**
-   * Gives a cell an editor that extends `BaseEditor` with an empty `<input>` and nothing else. Like many custom
-   * editors, it never switches the shortcut context to `editor`, so the grid context stays active while it is open.
+   * Gives a cell an editor that extends `BaseEditor` with an empty `<input>` and nothing else. It keeps the grid's
+   * shortcuts while it is open: its `open()` ends by activating the `grid` context, the opt-out the cell editor
+   * guide documents (`beginEditing()` activates the `editor` context before it calls `open()`).
    */
   async useInputEditor(row: number, col: number): Promise<Locator> {
     await this.page.evaluate(([r, c]) => {
@@ -146,6 +147,7 @@ export class ClipboardShortcutsPage extends GridPage {
             width: `${rect.width}px`,
             height: `${rect.height}px`,
           });
+          this.hot.getShortcutManager().setActiveContextName('grid');
         }
 
         close() {

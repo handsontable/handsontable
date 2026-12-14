@@ -444,6 +444,9 @@ export class ColumnSorting extends BasePlugin {
     // cleared rather than left pending for the next release. A release over a header resolves here too,
     // so which signal arrives first does not matter.
     this.eventManager.addEventListener(this.hot.rootDocument.documentElement, 'mouseup', this.#onDocumentMouseUp);
+    this.eventManager.addEventListener(
+      this.hot.rootDocument.documentElement, 'mouseup', this.#onDocumentMouseUpCapture, true
+    );
     this.addHook('afterColumnMove', this.#onAfterColumnMove);
     this.addHook('afterColumnSequenceChange', this.#onAfterColumnSequenceChange);
 
@@ -1765,6 +1768,18 @@ export class ColumnSorting extends BasePlugin {
   };
 
   /**
+   * Callback for the document `mouseup` in the capture phase. Drops the queued press when the drag controller
+   * holds it as cancelled (Escape, a window blur or the API ended its drag while the button was down). It runs
+   * before the controller's own release listener ends that hold, so the bubbling `#onDocumentMouseUp` cannot
+   * read it any more, and a `beforeOnCellMouseUp` listener may stop the hook path.
+   */
+  #onDocumentMouseUpCapture = () => {
+    if (this.#isPressCancelled()) {
+      this.#dropPendingHeaderSort();
+    }
+  };
+
+  /**
    * Resolves a header press on release: sorts, unless ManualColumnMove turned the press into a
    * drag, or the release landed away from the pressed header. A click completes on the control it
    * started on, so a release elsewhere cancels the sort.
@@ -1788,7 +1803,7 @@ export class ColumnSorting extends BasePlugin {
     // fixed - re-enabling `columnSorting` after `manualColumnMove` appends this plugin's listener
     // last. Running first, the drag is still in progress; running second, the move has already
     // fired. Either one cancels the sort.
-    if (pending.consumedByMove || this.#isColumnBeingDragged()) {
+    if (pending.consumedByMove || this.#isColumnBeingDragged() || this.#isPressCancelled()) {
       this.#stopWaitingForEditor(pending);
 
       return;
@@ -1976,6 +1991,16 @@ export class ColumnSorting extends BasePlugin {
       this.#dropHeaderSorts();
     }
   };
+
+  /**
+   * Whether the drag controller holds the current press as cancelled. The rest of a cancelled press does
+   * nothing, so its release is not a click on the header.
+   *
+   * @returns {boolean}
+   */
+  #isPressCancelled(): boolean {
+    return this.hot._getDragController().isPressCancelled();
+  }
 
   /**
    * Whether ManualColumnMove is mid-drag. False when that plugin is absent or disabled.

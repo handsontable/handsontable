@@ -197,7 +197,8 @@ export interface FixtureHotInstance {
     isVisible(): boolean,
   };
   getPlugin(name: 'dialog'): {
-    show(options: { content: string }): void,
+    show(options: { content: string, closable?: boolean }): void,
+    hide(): void,
   };
   getFocusScopeManager(): {
     getActiveScopeId(): string | null,
@@ -214,13 +215,6 @@ export interface FixtureHotInstance {
     finishEditing(restoreOriginalValue?: boolean): void,
     /** The `<td>` currently being edited. Throws once the grid is destroyed. */
     getEditedCell(): HTMLTableCellElement,
-    /**
-     * The list's own sub-grid, on the `handsontable` / `autocomplete` / `dropdown` family. Read by
-     * `DropdownEditorClipPage#startListHeightWriteRecorder()` to record its height writes.
-     */
-    htEditor?: {
-      updateSettings(settings: Record<string, unknown>, ...rest: unknown[]): void,
-    },
     /** Whether that family's list is rendered above the edited cell. */
     isFlippedVertically?: boolean,
     /** The multiselect editor keeps its own flip state on this controller instead. */
@@ -307,6 +301,10 @@ export interface FixtureHotInstance {
   columnIndexMapper: { getIndexesSequence(): number[] };
   _createCellCoords(row: number, col: number): unknown;
   _createCellRange(highlight: unknown, from: unknown, to: unknown): unknown;
+  /**
+   * The grid's private drag controller, which owns every pointer drag and its one cancel path.
+   */
+  _getDragController(): { cancel(): boolean, isDragging(): boolean };
 }
 
 /**

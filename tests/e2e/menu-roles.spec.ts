@@ -221,13 +221,34 @@ test.describe('menu roles on a capped menu', { tag: THEMES_TAG }, () => {
     // The precondition: the list is capped, so its scroll container really scrolls.
     expect(scroll.overflowY).toBe('auto');
     expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
-    await expect(grid.list().locator(':scope > .ht_master > .wtHolder')).not.toHaveAttribute('tabindex');
-    await expect(grid.items().first()).toBeFocused();
+    await expect(grid.list().locator('.ht-listbox')).not.toHaveAttribute('tabindex');
+    // The focus stays on the select's button, which names the current option of the list.
+    await expect(select()).toBeFocused();
+    await expect(select()).toHaveAttribute('aria-activedescendant', await optionId(0));
   });
+
+  /**
+   * The button of the first condition select.
+   *
+   * @returns {Locator}
+   */
+  function select() {
+    return grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuCondition .ht-select`).first();
+  }
+
+  /**
+   * The id of an option of the open list.
+   *
+   * @param {number} index The index of the option.
+   * @returns {Promise<string>}
+   */
+  async function optionId(index: number): Promise<string> {
+    return (await grid.items().nth(index).getAttribute('id')) ?? '';
+  }
 
   test('moves the focus from the capped list to the next control of the column menu on Tab', async() => {
     await grid.page.keyboard.press('ArrowDown');
-    await expect(grid.items().nth(1)).toBeFocused();
+    await expect(select()).toHaveAttribute('aria-activedescendant', await optionId(1));
 
     await grid.page.keyboard.press('Tab');
 
@@ -235,17 +256,21 @@ test.describe('menu roles on a capped menu', { tag: THEMES_TAG }, () => {
     await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonOK input`))
       .toBeFocused();
     await expect(grid.page.locator(':focus')).not.toHaveClass(/\bwtHolder\b/);
-    await expect(grid.items()).toHaveCount(0);
+    // The list is closed. Its options stay in the DOM, hidden, until the select is destroyed.
+    await expect(select()).toHaveAttribute('aria-expanded', 'false');
+    await expect(grid.items().first()).toBeHidden();
   });
 
   test('moves the focus from the capped list back to the column menu on Shift+Tab', async() => {
     await grid.page.keyboard.press('ArrowDown');
-    await expect(grid.items().nth(1)).toBeFocused();
+    await expect(select()).toHaveAttribute('aria-activedescendant', await optionId(1));
 
     await grid.page.keyboard.press('Shift+Tab');
 
     await expect(grid.menu('dropdown')).toBeFocused();
     await expect(grid.page.locator(':focus')).not.toHaveClass(/\bwtHolder\b/);
-    await expect(grid.items()).toHaveCount(0);
+    // The list is closed. Its options stay in the DOM, hidden, until the select is destroyed.
+    await expect(select()).toHaveAttribute('aria-expanded', 'false');
+    await expect(grid.items().first()).toBeHidden();
   });
 });

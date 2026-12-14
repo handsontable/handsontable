@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/sheets-bar-tab-button",
+      "severity": "manual",
+      "line": 2
+    },
+    {
+      "ruleId": "20.0.0/sheets-bar-tab-button",
+      "severity": "manual",
+      "line": 3
+    }
+  ]
+}

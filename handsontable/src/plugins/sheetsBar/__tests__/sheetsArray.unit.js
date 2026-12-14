@@ -184,7 +184,7 @@ describe('SheetsBar: the `sheets` array works like `data`', () => {
 
       tab.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
-      const input = tab.querySelector('.ht-sheets-bar__tab-rename');
+      const input = hot.rootWrapperElement.querySelector('.ht-sheets-bar__tab-rename');
 
       input.value = 'A2';
 
@@ -196,7 +196,8 @@ describe('SheetsBar: the `sheets` array works like `data`', () => {
 
       expect(plugin.getSheets().map(sheet => sheet.name)).toEqual(['A', 'B']);
       expect(activeTab.querySelector('.ht-sheets-bar__tab-rename')).toBe(null);
-      expect(activeTab.getAttribute('role')).toBe('button');
+      expect(activeTab.tagName).toBe('BUTTON');
+      expect(activeTab.hasAttribute('role')).toBe(false);
       expect(activeTab.textContent).toContain('A');
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('frozen'));
     });

@@ -110,6 +110,20 @@ test.describe('dropdown validation with `strict: false` (DEV-2911)', () => {
     expect(await grid.dataAt(2, 3)).toBe('blue');
   });
 
+  test('marks every pasted row invalid when two rows are pasted into a dropdown column', async() => {
+    // The default dropdown column has `allowInvalid: true`, so both values are stored and marked. A
+    // fix that validated only the first row of a multi-row paste would leave the second unmarked.
+    await grid.pasteFrom(1, 2, 'bogus\nnope');
+
+    await expect.poll(() => grid.validState(1, 2)).toBe('invalid');
+    await expect.poll(() => grid.validState(2, 2)).toBe('invalid');
+    await expect(grid.cell(1, 2)).toHaveClass(/htInvalid/);
+    await expect(grid.cell(2, 2)).toHaveClass(/htInvalid/);
+
+    expect(await grid.dataAt(1, 2)).toBe('bogus');
+    expect(await grid.dataAt(2, 2)).toBe('nope');
+  });
+
   test('validates strictly when `strict: false` comes from the `cells` option', async() => {
     // Column 4 declares `strict: false` one cascade level down, through `cells`.
     expect(await grid.strictAt(2, 4)).toBe('false');

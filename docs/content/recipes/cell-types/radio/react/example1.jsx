@@ -10,7 +10,10 @@ registerAllModules();
 
 class RadioEditor extends BaseEditor {
   init() {}
-  open() {}
+  open() {
+    // The editor shows nothing, so the grid keeps its keyboard shortcuts while it is open.
+    this.hot.getShortcutManager().setActiveContextName('grid');
+  }
   close() {}
   focus() {}
   getValue() {

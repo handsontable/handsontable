@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Added `sheets` to the `ImportFile` result: each sheet's name, visibility (`state`), and the `index` that the `sheet` option takes for it. An out-of-range `sheet` index now lists only the sheets an index can select.",
+  "type": "added",
+  "issueOrPR": 14586,
+  "breaking": false,
+  "framework": "none"
+}

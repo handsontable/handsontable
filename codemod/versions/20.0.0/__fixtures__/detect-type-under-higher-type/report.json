@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/type-under-higher-type",
+      "severity": "review",
+      "line": 8
+    },
+    {
+      "ruleId": "20.0.0/type-under-higher-type",
+      "severity": "review",
+      "line": 12
+    },
+    {
+      "ruleId": "20.0.0/type-under-higher-type",
+      "severity": "review",
+      "line": 17
+    },
+    {
+      "ruleId": "20.0.0/type-under-higher-type",
+      "severity": "review",
+      "line": 21
+    }
+  ]
+}

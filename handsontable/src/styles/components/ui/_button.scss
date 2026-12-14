@@ -1,0 +1,118 @@
+@use "../../utils/mixins";
+
+// What the button of the shared UI layer (`utils/ui/controls/button.ts`) adds to the `ht-button`
+// classes (`form-elements/_button.scss`): an icon beside the text, an icon alone, and the disabled
+// state of a button that stays focusable.
+
+@mixin output {
+  .handsontable {
+    // The icon is shorter than a line of the label. Aligned to the top and padded to the line's
+    // height by its margins, it is centered on the label and does not make the button taller than
+    // a button without an icon.
+    .ht-button__label,
+    .ht-button__icon {
+      vertical-align: top;
+    }
+
+    .ht-button__icon {
+      margin-block: calc((var(--ht-line-height) - var(--ht-icon-size)) / 2);
+    }
+
+    // The icon stands before the label, or after it.
+    .ht-button__icon + .ht-button__label,
+    .ht-button__label + .ht-button__icon {
+      margin-inline-start: var(--ht-gap-size);
+    }
+
+    // The icon, the padding, and the border can add up to less than a pointer target needs (18px
+    // with the classic theme's 12px icon), so the hit-area token sets the floor, as it does for
+    // the buttons of the pagination bar. A block icon with auto margins centers itself; the button
+    // is not a flex box, because with forced colors on Chromium keeps painting the disabled border
+    // on a flex button after it is enabled again (`plugins/pagination/AGENTS.md`).
+    .ht-button--icon-only {
+      min-inline-size: var(--ht-icon-button-hit-area-size);
+      min-block-size: var(--ht-icon-button-hit-area-size);
+      padding: var(--ht-button-vertical-padding);
+
+      .ht-button__icon {
+        display: block;
+        margin-block: 0;
+        margin-inline: auto;
+      }
+    }
+
+    // The ghost variant: no border and no fill, painted from the icon button tokens, for a borderless
+    // icon such as a close button. The border stays, transparent, so a ghost button is as tall as a
+    // bordered one next to it.
+    .ht-button--ghost {
+      border-color: transparent;
+      background-color: transparent;
+      // The fallbacks are the ones the toast's own close rule had, for a theme that predates the tokens.
+      color: var(--ht-icon-button-icon-color, inherit);
+      border-radius: var(--ht-icon-button-border-radius, var(--ht-border-radius, 4px));
+      // The icon buttons of the grid change state at once. The `ht-button` transition covers `all`,
+      // which would also fade the focus outline in from the text color.
+      transition: none;
+
+      &:hover {
+        background-color: var(
+          --ht-icon-button-hover-background-color,
+          color-mix(in srgb, var(--ht-foreground-color) 8%, transparent)
+        );
+        color: var(--ht-icon-button-hover-icon-color, inherit);
+      }
+
+      // `form-elements/_button.scss` takes the outline off every `ht-button` with `!important`, and
+      // the bordered variants mark the focus with their border and a box shadow. A ghost button has
+      // neither to change, and forced colors drop a box shadow, so it gets the outline back.
+      &:focus-visible {
+        outline: 2px solid var(--ht-accent-color) !important;
+        outline-offset: 2px;
+      }
+
+      &:disabled,
+      &[data-ht-disabled] {
+        background-color: transparent;
+        color: var(--ht-disabled-color);
+      }
+    }
+
+    // An icon-only ghost button is the pointer target and nothing more: the icon with no padding,
+    // which the icon-only floor above grows to the hit-area token, the icon centered by its auto
+    // margins. It sets no size of its own, so a surface or a host rule on the button sizes it. It
+    // has no border at all, because forced colors paint a transparent one in the system's button color.
+    .ht-button--ghost.ht-button--icon-only {
+      padding: 0;
+      border-style: none;
+    }
+
+    // A disabled button that stays in the Tab order has no `disabled` attribute, so `:disabled`
+    // does not match it. Its state is `data-ht-disabled`. These rules come after the hover and the
+    // focus rules of the same weight, so a disabled button does not answer the pointer.
+    .ht-button[data-ht-disabled] {
+      cursor: default;
+    }
+
+    .ht-button--primary[data-ht-disabled] {
+      @include mixins.control-state-colors(primary-button, disabled, border-color background-color color);
+    }
+
+    .ht-button--secondary[data-ht-disabled] {
+      @include mixins.control-state-colors(secondary-button, disabled, border-color background-color color);
+    }
+
+    // Forced colors replace the token colors above with the system's button colors, and only a
+    // native `:disabled` button gets the gray text by itself (`core/_icon.scss` does the same for
+    // its icon). A disabled button that stays focusable has to ask for it.
+    @media (forced-colors: active) {
+      .ht-button[data-ht-disabled] {
+        color: GrayText;
+        border-color: GrayText;
+      }
+
+      .ht-button[data-ht-disabled] .ht-icon:not(.ht-icon--external) {
+        color: GrayText !important;
+      }
+    }
+  }
+}

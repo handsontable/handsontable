@@ -1,6 +1,7 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { assertKnownBundle, awaitBundle, awaitFixtureBuilt, BUNDLE_POLLING_MS, type Bundle } from '../bundle';
 import { afterAnimationFrames } from '../frames';
+import { COMBOBOX_LIST } from './ComboboxPage';
 
 /**
  * The grid layout the fixture builds: `height` sizes the grid with `75vh`, `width` stretches its
@@ -60,7 +61,7 @@ type ResizeWindow = {
     rootElement: HTMLElement,
   },
   htPendingValidations: Array<(valid: boolean) => void>,
-  htEditorParts(): { anchor: Element | null, popup: Element | null },
+  htEditorParts(listSelector: string): { anchor: Element | null, popup: Element | null },
   htSizeChanges: number,
 };
 
@@ -140,11 +141,11 @@ export class EditorContainerResizePage {
    * cell itself, in viewport coordinates. `cell` is `null` while the grid does not render the cell.
    */
   async editorState(row: number, col: number): Promise<EditorState> {
-    return this.page.evaluate(([r, c]) => {
+    return this.page.evaluate(([r, c, listSelector]) => {
       const { hot, htEditorParts } = window as unknown as ResizeWindow;
       const editor = hot.getActiveEditor();
       const input = editor?.TEXTAREA ?? null;
-      const { anchor, popup } = htEditorParts();
+      const { anchor, popup } = htEditorParts(listSelector);
       const box = (element: Element | null) => {
         if (!element) {
           return null;
@@ -165,7 +166,7 @@ export class EditorContainerResizePage {
         popup: box(popup),
         viewportHeight: window.innerHeight,
       };
-    }, [row, col]);
+    }, [row, col, COMBOBOX_LIST] as const);
   }
 
   /**

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "scenario": "sheets-bar-menus",
+  "project": "vo-chromium",
+  "recorded": {
+    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "browser": "chromium 151.0.7922.34",
+    "platform": "darwin 25.6.0",
+    "at": "2026-12-03T12:09:32.806Z"
+  },
+  "steps": {
+    "tab-add-sheet": "",
+    "tab-all-sheets": "all sheets menu pop up collapsed button",
+    "open-all-sheets": "alpha checked menu item group all sheets menu",
+    "down-beta": "beta menu item group",
+    "down-gamma": "gamma menu item group",
+    "close-all-sheets": "all sheets menu pop up collapsed button",
+    "tab-active-sheet": "alpha menu pop up collapsed current item button sheets group",
+    "open-sheet-menu": "rename menu item group sheet actions alpha menu",
+    "down-duplicate": "duplicate menu item group",
+    "down-delete": "delete menu item group",
+    "down-move-right": "move right menu item group",
+    "close-sheet-menu": "alpha menu pop up collapsed current item button"
+  }
+}

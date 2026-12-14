@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Nema dostupnih opcija',
   [C.CONTEXTMENU_LABEL]: 'Kontekstni meni',
   [C.DROPDOWNMENU_LABEL]: 'Meni kolone',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Radnje kolone',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Unesi red iznad',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Unesi red ispod',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Unesi kolonu levo',
@@ -110,6 +111,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'I',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Ili',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Drugi uslov',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Selektuj sve',
   [C.FILTERS_BUTTONS_CLEAR]: 'Poništi izbor',
@@ -119,6 +121,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Pretraga',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Vrednost',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Druga vrednost',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Prikazano [shown] od [total] vrednosti',
 
   [C.PAGINATION_SECTION]: 'Paginacija',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Broj redova',
@@ -152,6 +155,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Označeno',
   [C.CHECKBOX_UNCHECKED]: 'Nije označeno',
 
+  [C.DIALOG_LABEL]: 'Dijalog',
+  [C.DIALOG_ALERT_TITLE]: 'Obaveštenje',
+  [C.DIALOG_CONFIRM_TITLE]: 'Potvrda',
   [C.LOADING_TITLE]: 'Učitavanje...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Zatvori',
 
@@ -162,6 +168,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Resetuj filtere',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Učitavanje podataka',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Sačekajte.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Podaci su učitani',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Nije moguće učitati podatke',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Nije moguće kreirati redove',
@@ -253,9 +260,23 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Greška u [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Još [count] ćelija sada sadrži grešku.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Broj drugih ćelija sa greškom: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Opseg je započet. Kliknite tamo gde se opseg završava.',
   [C.EDITOR_INPUT_LABEL]: '[column], red [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Komentar za [column], red [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: 'Dostupan izbor: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: 'Broj dostupnih izbora: [count]. Prvi: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Nevažeća vrednost. Ispravite je ili pritisnite Escape da otkažete.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepotpun datum je odbačen. Ništa nije promenjeno.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Izaberi opcije za [column], red [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Izaberi opcije za [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraga opcija za [column], red [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Pretraga opcija za [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Pretraga...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nema pronađenih rezultata',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Dostignuto je ograničenje izbora od [count]. Poništite izbor jedne opcije da biste izabrali ' +
+    'drugu.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
 };
 

@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: '没有可用选项',
   [C.CONTEXTMENU_LABEL]: '上下文菜单',
   [C.DROPDOWNMENU_LABEL]: '列菜单',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: '列操作',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: '上方插入行',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: '下方插入行',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: '左方插入列',
@@ -110,6 +111,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: '且',
   [C.FILTERS_LABELS_DISJUNCTION]: '或',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: '第二个条件',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: '全选',
   [C.FILTERS_BUTTONS_CLEAR]: '取消全选',
@@ -119,6 +121,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: '搜索',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: '值',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: '第二值',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '显示 [shown]/[total] 个值',
 
   [C.PAGINATION_SECTION]: '分页',
   [C.PAGINATION_PAGE_SIZE_SECTION]: '每页行数',
@@ -152,6 +155,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: '已勾选',
   [C.CHECKBOX_UNCHECKED]: '未勾选',
 
+  [C.DIALOG_LABEL]: '对话框',
+  [C.DIALOG_ALERT_TITLE]: '提示',
+  [C.DIALOG_CONFIRM_TITLE]: '请确认',
   [C.LOADING_TITLE]: '加载中...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '关闭',
 
@@ -162,6 +168,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: '重置过滤器',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: '正在加载数据',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: '请稍候。',
+  [C.EMPTY_DATA_STATE_LOADED]: '数据已加载',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: '无法加载数据',
   [C.DATA_PROVIDER_ERRORS_CREATE]: '无法创建行',
@@ -246,9 +253,21 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: '[cell] 中出现错误: [message]。',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '另有 [count] 个单元格现在包含错误。',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '另有 [count] 个单元格现在包含错误。',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: '已开始选择范围。请单击范围的结束位置。',
   [C.EDITOR_INPUT_LABEL]: '[column]，第 [row] 行',
   [C.COMMENTS_EDITOR_LABEL]: '[column]，第 [row] 行的批注',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]，[row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '有 [count] 个选项可用：[first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '有 [count] 个选项可用。第一个：[first]',
+  [C.EDITOR_VALUE_REJECTED]: '值无效。请更正，或按 Esc 键取消。',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '已丢弃不完整的日期。未做任何更改。',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '选择 [column]，第 [row] 行的选项',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: '选择 [column]，[row] 的选项',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜索 [column]，第 [row] 行的选项',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: '搜索 [column]，[row] 的选项',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '搜索...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到结果',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已达到选择上限 [count] 项。取消选择一个选项以选择其他选项。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的批注',
 };
 

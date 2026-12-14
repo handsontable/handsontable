@@ -21,6 +21,10 @@ export class EditorInputAccessibleNamesPage {
    * The comment editor's textarea, rendered in the grid's portal.
    */
   readonly commentInput: Locator;
+  /**
+   * The multi-select editor's dropdown, the element that carries its `group` role while `ariaTags` is on.
+   */
+  readonly multiSelectDropdown: Locator;
 
   constructor(page: Page, theme = 'main', bundle: Bundle = 'umd') {
     assertKnownBundle(bundle, '(page, theme, bundle)');
@@ -30,6 +34,7 @@ export class EditorInputAccessibleNamesPage {
     this.grid = page.getByTestId('grid');
     this.editorInput = page.locator('.handsontableInput');
     this.commentInput = page.locator('textarea.htCommentTextArea');
+    this.multiSelectDropdown = page.locator('.ht-multi-select-editor');
   }
 
   /**

@@ -1,5 +1,37 @@
 import EventManager from '../../../eventManager';
+import { createDragController } from '../../../dragController';
 import { TabDrag } from '../ui/tabDrag';
+
+const controllers = [];
+
+/**
+ * Creates a real drag controller for the document the tests run in.
+ *
+ * @returns {DragController}
+ */
+function dragController() {
+  const controller = createDragController({ rootDocument: document, rootWindow: window, getPlugin: () => undefined });
+
+  controllers.push(controller);
+
+  return controller;
+}
+
+/**
+ * Dispatches a `click` on an element and tells whether it reached the element's listeners.
+ *
+ * @param {HTMLElement} element The element.
+ * @returns {boolean}
+ */
+function clickReaches(element) {
+  const listener = jest.fn();
+
+  element.addEventListener('click', listener);
+  element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  element.removeEventListener('click', listener);
+
+  return listener.mock.calls.length > 0;
+}
 
 /**
  * Builds a strip of tabs whose geometry jsdom will not compute, so each tab reports a fixed
@@ -43,9 +75,29 @@ function pointer(type, x, target, pointerId = 1, y = 0) {
 describe('TabDrag', () => {
   let host = null;
 
+  /**
+   * Dispatches a pointer event where the drag controller listens for the moves and the release.
+   *
+   * @param {Event} event The event.
+   */
+  function send(event) {
+    host.ownerDocument.documentElement.dispatchEvent(event);
+  }
+
+  /**
+   * Builds the options of a drag on the current strip.
+   *
+   * @param {object} [extra] Options that replace the defaults.
+   * @returns {object}
+   */
+  function dragOptions(extra = {}) {
+    return { host, dragRoot: host, eventManager: new EventManager({}), dragController: dragController(), ...extra };
+  }
+
   afterEach(() => {
     host?.remove();
     host = null;
+    controllers.splice(0).forEach(controller => controller.destroy());
   });
 
   it('does not start a drag before the pointer passes the threshold', () => {
@@ -53,14 +105,36 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const tab = host.children[0];
 
     tab.setPointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, tab), tab, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 52, tab));
+    send(pointer('pointermove', 52, tab));
 
     expect(tab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(false);
+
+    drag.destroy();
+  });
+
+  it('is a drag for the strip and the drag controller at the same move: 4px on the x axis', () => {
+    host = buildStrip(3);
+
+    const controller = dragController();
+    const drag = new TabDrag(dragOptions({ dragController: controller }), jest.fn());
+    const tab = host.children[0];
+
+    tab.setPointerCapture = jest.fn();
+    drag.start(pointer('pointerdown', 50, tab, 1, 10), tab, 1);
+    send(pointer('pointermove', 53, tab, 1, 40));
+
+    expect(drag.isDragging()).toBe(false);
+    expect(controller.isDragging(drag)).toBe(false);
+
+    send(pointer('pointermove', 54, tab, 1, 40));
+
+    expect(drag.isDragging()).toBe(true);
+    expect(controller.isDragging(drag)).toBe(true);
 
     drag.destroy();
   });
@@ -70,18 +144,18 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const tab = host.children[0];
 
     tab.setPointerCapture = jest.fn();
     tab.releasePointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, tab), tab, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 160, tab));
+    send(pointer('pointermove', 160, tab));
 
     expect(tab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(true);
     expect(Array.from(host.children).indexOf(tab)).toBe(1);
 
-    host.ownerDocument.dispatchEvent(pointer('pointerup', 160, tab));
+    send(pointer('pointerup', 160, tab));
 
     expect(onCommit).toHaveBeenCalledWith(1, 1);
 
@@ -93,14 +167,14 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const tab = host.children[0];
 
     tab.setPointerCapture = jest.fn();
     tab.releasePointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, tab), tab, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
-    host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab));
+    send(pointer('pointermove', 80, tab));
+    send(pointer('pointerup', 80, tab));
 
     expect(onCommit).not.toHaveBeenCalled();
 
@@ -112,13 +186,13 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const tab = host.children[0];
 
     tab.setPointerCapture = jest.fn();
     tab.releasePointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, tab), tab, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 160, tab));
+    send(pointer('pointermove', 160, tab));
 
     expect(Array.from(host.children).indexOf(tab)).toBe(1);
 
@@ -136,17 +210,17 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const tab = host.children[0];
 
     tab.setPointerCapture = jest.fn();
     tab.releasePointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, tab), tab, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 160, tab));
+    send(pointer('pointermove', 160, tab));
 
     expect(Array.from(host.children).indexOf(tab)).toBe(1);
 
-    host.ownerDocument.dispatchEvent(pointer('pointercancel', 160, tab));
+    send(pointer('pointercancel', 160, tab));
 
     expect(Array.from(host.children).indexOf(tab)).toBe(0);
     expect(onCommit).not.toHaveBeenCalled();
@@ -160,13 +234,13 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const tab = host.children[0];
 
     tab.setPointerCapture = jest.fn();
     tab.releasePointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, tab), tab, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 160, tab));
+    send(pointer('pointermove', 160, tab));
 
     expect(Array.from(host.children).indexOf(tab)).toBe(1);
 
@@ -182,7 +256,7 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const tab = host.children[0];
 
     tab.setPointerCapture = jest.fn();
@@ -193,11 +267,12 @@ describe('TabDrag', () => {
     tab.remove();
 
     expect(() => {
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 160, tab));
+      send(pointer('pointermove', 160, tab));
     }).not.toThrow();
 
-    expect(tab.setPointerCapture).not.toHaveBeenCalled();
+    expect(tab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(false);
     expect(Array.from(host.children)).not.toContain(tab);
+    expect(tab.setPointerCapture).not.toHaveBeenCalled();
 
     drag.destroy();
   });
@@ -207,12 +282,12 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const tab = host.children[0];
 
     tab.setPointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, tab), tab, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 160, tab));
+    send(pointer('pointermove', 160, tab));
 
     expect(tab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(true);
 
@@ -234,7 +309,7 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const firstTab = host.children[0];
     const secondTab = host.children[1];
 
@@ -242,7 +317,7 @@ describe('TabDrag', () => {
     firstTab.releasePointerCapture = jest.fn();
 
     drag.start(pointer('pointerdown', 50, firstTab, 1), firstTab, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 160, firstTab, 1));
+    send(pointer('pointermove', 160, firstTab, 1));
 
     expect(firstTab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(true);
     expect(Array.from(host.children).indexOf(firstTab)).toBe(1);
@@ -253,13 +328,13 @@ describe('TabDrag', () => {
     expect(secondTab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(false);
 
     // Events carrying the second pointer's id must not drive or end the first tab's gesture.
-    host.ownerDocument.dispatchEvent(pointer('pointerup', 10, secondTab, 2));
+    send(pointer('pointerup', 10, secondTab, 2));
 
     expect(onCommit).not.toHaveBeenCalled();
     expect(firstTab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(true);
 
     // The first pointer's own release still ends and commits its gesture normally.
-    host.ownerDocument.dispatchEvent(pointer('pointerup', 160, firstTab, 1));
+    send(pointer('pointerup', 160, firstTab, 1));
 
     expect(onCommit).toHaveBeenCalledWith(1, 1);
     expect(firstTab.classList.contains('ht-sheets-bar__tab--dragging')).toBe(false);
@@ -272,15 +347,15 @@ describe('TabDrag', () => {
 
     host = buildStrip(4);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const [first, second, third, fourth] = Array.from(host.children);
     const observer = new MutationObserver(() => {});
 
     first.setPointerCapture = jest.fn();
     observer.observe(host, { childList: true });
     drag.start(pointer('pointerdown', 50, first), first, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 60, first));
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 260, first));
+    send(pointer('pointermove', 60, first));
+    send(pointer('pointermove', 260, first));
 
     const removed = observer.takeRecords().flatMap(record => Array.from(record.removedNodes));
 
@@ -289,7 +364,7 @@ describe('TabDrag', () => {
     expect(Array.from(host.children)).toEqual([second, third, first, fourth]);
     expect(removed).not.toContain(first);
 
-    host.ownerDocument.dispatchEvent(pointer('pointerup', 260, first));
+    send(pointer('pointerup', 260, first));
 
     expect(onCommit).toHaveBeenCalledWith(1, 2);
 
@@ -301,15 +376,15 @@ describe('TabDrag', () => {
 
     host = buildStrip(4);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const [first, second, third, fourth] = Array.from(host.children);
     const observer = new MutationObserver(() => {});
 
     fourth.setPointerCapture = jest.fn();
     observer.observe(host, { childList: true });
     drag.start(pointer('pointerdown', 350, fourth), fourth, 4);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 340, fourth));
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 140, fourth));
+    send(pointer('pointermove', 340, fourth));
+    send(pointer('pointermove', 140, fourth));
 
     const removed = observer.takeRecords().flatMap(record => Array.from(record.removedNodes));
 
@@ -318,35 +393,47 @@ describe('TabDrag', () => {
     expect(Array.from(host.children)).toEqual([first, fourth, second, third]);
     expect(removed).not.toContain(fourth);
 
-    host.ownerDocument.dispatchEvent(pointer('pointerup', 140, fourth));
+    send(pointer('pointerup', 140, fourth));
 
     expect(onCommit).toHaveBeenCalledWith(4, 1);
 
     drag.destroy();
   });
 
-  it('keeps dragging when the capture moves from a child of the tab onto the tab', () => {
+  it('captures the pointer on the pressed child of the tab, and cancels only when that child loses it', () => {
     const onCommit = jest.fn();
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
-    const [first, second, third] = Array.from(host.children);
+    const drag = new TabDrag(dragOptions(), onCommit);
+    const tabs = Array.from(host.children);
+    const [first, second, third] = tabs;
     const label = document.createElement('span');
 
     first.appendChild(label);
-    first.setPointerCapture = jest.fn();
+    label.setPointerCapture = jest.fn();
+    label.hasPointerCapture = jest.fn(() => true);
+    label.releasePointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, label), first, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 60, label));
-    label.dispatchEvent(pointer('lostpointercapture', 60, label));
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 160, first));
+    send(pointer('pointermove', 60, label));
+    send(pointer('pointermove', 160, label));
+
+    expect(label.setPointerCapture).toHaveBeenCalledWith(1);
+    expect(Array.from(host.children)).toEqual([second, first, third]);
+
+    first.dispatchEvent(pointer('lostpointercapture', 160, first));
 
     expect(Array.from(host.children)).toEqual([second, first, third]);
     expect(host.classList.contains('ht-sheets-bar-dragging')).toBe(true);
 
-    host.ownerDocument.dispatchEvent(pointer('pointerup', 160, first));
+    label.dispatchEvent(pointer('lostpointercapture', 160, label));
 
-    expect(onCommit).toHaveBeenCalledWith(1, 1);
+    expect(Array.from(host.children)).toEqual(tabs);
+    expect(host.classList.contains('ht-sheets-bar-dragging')).toBe(false);
+
+    send(pointer('pointerup', 160, label));
+
+    expect(onCommit).not.toHaveBeenCalled();
 
     drag.destroy();
   });
@@ -356,13 +443,13 @@ describe('TabDrag', () => {
 
     host = buildStrip(3);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const [first, second, third] = Array.from(host.children);
 
     first.setPointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, first), first, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 60, first));
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 160, first));
+    send(pointer('pointermove', 60, first));
+    send(pointer('pointermove', 160, first));
 
     expect(Array.from(host.children)).toEqual([second, first, third]);
     expect(first.setPointerCapture).toHaveBeenCalledTimes(1);
@@ -373,7 +460,7 @@ describe('TabDrag', () => {
     expect(Array.from(host.children)).toEqual([first, second, third]);
     expect(host.classList.contains('ht-sheets-bar-dragging')).toBe(false);
 
-    host.ownerDocument.dispatchEvent(pointer('pointerup', 160, first));
+    send(pointer('pointerup', 160, first));
 
     expect(onCommit).not.toHaveBeenCalled();
 
@@ -385,13 +472,13 @@ describe('TabDrag', () => {
 
     host = buildStrip(2);
 
-    const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, onCommit);
+    const drag = new TabDrag(dragOptions(), onCommit);
     const [first, second] = Array.from(host.children);
 
     first.setPointerCapture = jest.fn();
     drag.start(pointer('pointerdown', 50, first), first, 1);
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 60, first));
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 155, first));
+    send(pointer('pointermove', 60, first));
+    send(pointer('pointermove', 155, first));
 
     expect(Array.from(host.children)).toEqual([second, first]);
 
@@ -408,7 +495,7 @@ describe('TabDrag', () => {
       return { ...rect, left: rect.left + 80, right: rect.right + 80 };
     };
 
-    host.ownerDocument.dispatchEvent(pointer('pointermove', 100, first));
+    send(pointer('pointermove', 100, first));
 
     expect(Array.from(host.children)).toEqual([second, first]);
     expect(host.classList.contains('ht-sheets-bar-dragging')).toBe(true);
@@ -425,7 +512,7 @@ describe('TabDrag', () => {
     function press() {
       host = buildStrip(3);
 
-      const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}) }, jest.fn());
+      const drag = new TabDrag(dragOptions(), jest.fn());
       const tab = host.children[0];
 
       tab.setPointerCapture = jest.fn();
@@ -438,8 +525,8 @@ describe('TabDrag', () => {
     it('is suppressed once when a real drag is released outside the strip', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
+      send(pointer('pointermove', 80, tab));
+      send(pointer('pointerup', 80, tab, 1, 200));
 
       expect(drag.consumeSuppressedClick()).toBe(true);
       expect(drag.consumeSuppressedClick()).toBe(false);
@@ -450,8 +537,8 @@ describe('TabDrag', () => {
     it('is not swallowed by a keyboard activation, and the flag is cleared by it', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
+      send(pointer('pointermove', 80, tab));
+      send(pointer('pointerup', 80, tab, 1, 200));
 
       expect(drag.consumeSuppressedClick(true)).toBe(false);
       expect(drag.consumeSuppressedClick()).toBe(false);
@@ -462,8 +549,8 @@ describe('TabDrag', () => {
     it('is suppressed when a real drag is released past the end of the strip', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 400, tab));
+      send(pointer('pointermove', 80, tab));
+      send(pointer('pointerup', 400, tab));
 
       expect(drag.consumeSuppressedClick()).toBe(true);
 
@@ -473,8 +560,8 @@ describe('TabDrag', () => {
     it('is kept when a real drag is released over the strip', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 10));
+      send(pointer('pointermove', 80, tab));
+      send(pointer('pointerup', 80, tab, 1, 10));
 
       expect(drag.consumeSuppressedClick()).toBe(false);
 
@@ -484,8 +571,8 @@ describe('TabDrag', () => {
     it('is kept when a press under the drag threshold is released outside the strip', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 52, tab));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 52, tab, 1, 200));
+      send(pointer('pointermove', 52, tab));
+      send(pointer('pointerup', 52, tab, 1, 200));
 
       expect(drag.consumeSuppressedClick()).toBe(false);
 
@@ -495,7 +582,7 @@ describe('TabDrag', () => {
     it('is kept for a plain click', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 50, tab));
+      send(pointer('pointerup', 50, tab));
 
       expect(drag.consumeSuppressedClick()).toBe(false);
 
@@ -505,8 +592,8 @@ describe('TabDrag', () => {
     it('is cleared by the next press', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
+      send(pointer('pointermove', 80, tab));
+      send(pointer('pointerup', 80, tab, 1, 200));
       drag.start(pointer('pointerdown', 50, tab), tab, 1);
 
       expect(drag.consumeSuppressedClick()).toBe(false);
@@ -514,148 +601,232 @@ describe('TabDrag', () => {
       drag.destroy();
     });
 
-    it('is suppressed when Escape cancels a drag and the pointer is released outside the strip', () => {
+    it('is swallowed by the drag controller when Escape cancels a drag and the pointer is released outside', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
+      send(pointer('pointermove', 80, tab));
       host.ownerDocument.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      send(pointer('pointerup', 80, tab, 1, 200));
 
-      expect(drag.consumeSuppressedClick()).toBe(false);
-
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
-
-      expect(drag.consumeSuppressedClick()).toBe(true);
-
-      drag.destroy();
-    });
-
-    it('is kept when Escape cancels a drag and the pointer is released over the strip', () => {
-      const { drag, tab } = press();
-
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
-      host.ownerDocument.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 10));
-
+      expect(clickReaches(tab)).toBe(false);
       expect(drag.consumeSuppressedClick()).toBe(false);
 
       drag.destroy();
     });
 
-    it('keeps waiting for the drag pointer when another pointer is released after Escape', () => {
+    it('is swallowed when Escape cancels a drag and the pointer is released over the strip', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
+      send(pointer('pointermove', 80, tab));
       host.ownerDocument.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 2, 200));
+      send(pointer('pointerup', 80, tab, 1, 10));
 
-      expect(drag.consumeSuppressedClick()).toBe(false);
-
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
-
-      expect(drag.consumeSuppressedClick()).toBe(true);
+      expect(clickReaches(tab)).toBe(false);
 
       drag.destroy();
     });
 
-    it('is not suppressed by a later release once the Escape wait ended', () => {
+    it('keeps waiting for the click when another pointer is released after Escape', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
+      send(pointer('pointermove', 80, tab));
       host.ownerDocument.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 10));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
+      send(pointer('pointerup', 80, tab, 2, 200));
+      send(pointer('pointerup', 80, tab, 1, 200));
 
-      expect(drag.consumeSuppressedClick()).toBe(false);
+      expect(clickReaches(tab)).toBe(false);
 
       drag.destroy();
     });
 
-    it('is suppressed when abort() ends a drag and the pointer is released outside the strip', () => {
+    it('swallows only the first click after an Escape', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
+      send(pointer('pointermove', 80, tab));
+      host.ownerDocument.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      send(pointer('pointerup', 80, tab, 1, 10));
+
+      expect(clickReaches(tab)).toBe(false);
+      expect(clickReaches(tab)).toBe(true);
+
+      drag.destroy();
+    });
+
+    it('is swallowed when abort() ends a drag and the pointer is released outside the strip', () => {
+      const { drag, tab } = press();
+
+      send(pointer('pointermove', 80, tab));
       drag.abort();
+      send(pointer('pointerup', 80, tab, 1, 200));
 
-      expect(drag.consumeSuppressedClick()).toBe(false);
-
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
-
-      expect(drag.consumeSuppressedClick()).toBe(true);
+      expect(clickReaches(tab)).toBe(false);
 
       drag.destroy();
     });
 
-    it('is kept when abort() ends a drag and the pointer is released over the strip', () => {
+    it('is swallowed when abort() ends a drag and the pointer is released over the strip', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
+      send(pointer('pointermove', 80, tab));
       drag.abort();
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 10));
+      send(pointer('pointerup', 80, tab, 1, 10));
 
-      expect(drag.consumeSuppressedClick()).toBe(false);
+      expect(clickReaches(tab)).toBe(false);
 
       drag.destroy();
     });
 
-    it('is suppressed when the window losing focus ends a drag and the pointer is released outside', () => {
+    it('is swallowed when a data load ends a drag and the strip focuses a tab before the release', () => {
+      host = buildStrip(3);
+
+      const controller = createDragController({
+        rootDocument: document,
+        rootWindow: window,
+        rootElement: host,
+        rootWrapperElement: host,
+        rootPortalElement: document.createElement('div'),
+        getPlugin: () => undefined,
+      });
+
+      controllers.push(controller);
+
+      const drag = new TabDrag(dragOptions({ dragController: controller }), jest.fn());
+      const tab = host.children[0];
+
+      tab.tabIndex = 0;
+      tab.setPointerCapture = jest.fn();
+      tab.releasePointerCapture = jest.fn();
+      drag.start(pointer('pointerdown', 50, tab), tab, 1);
+      send(pointer('pointermove', 80, tab));
+      controller.cancel('dataReplace');
+      tab.focus();
+      send(pointer('pointerup', 80, tab, 1, 10));
+
+      expect(clickReaches(tab)).toBe(false);
+
+      drag.destroy();
+    });
+
+    it('is swallowed when the window losing focus ends a drag and the focus comes back before the release', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
+      send(pointer('pointermove', 80, tab));
       host.ownerDocument.defaultView.dispatchEvent(new Event('blur'));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
+      tab.tabIndex = 0;
+      tab.focus();
+      send(pointer('pointerup', 80, tab, 1, 10));
 
-      expect(drag.consumeSuppressedClick()).toBe(true);
+      expect(clickReaches(tab)).toBe(false);
 
       drag.destroy();
     });
 
-    it('is not armed by an abort of a press that never became a drag', () => {
+    it('is swallowed when the window losing focus ends a drag and the pointer is released outside', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 52, tab));
-      drag.abort();
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 52, tab, 1, 200));
+      send(pointer('pointermove', 80, tab));
+      host.ownerDocument.defaultView.dispatchEvent(new Event('blur'));
+      send(pointer('pointerup', 80, tab, 1, 200));
 
+      expect(clickReaches(tab)).toBe(false);
+
+      drag.destroy();
+    });
+
+    it('is not swallowed after an abort of a press that moved less than the threshold', () => {
+      const { drag, tab } = press();
+
+      send(pointer('pointermove', 52, tab));
+      drag.abort();
+      send(pointer('pointerup', 50, tab, 1, 200));
+
+      expect(clickReaches(tab)).toBe(true);
       expect(drag.consumeSuppressedClick()).toBe(false);
 
       drag.destroy();
     });
 
-    it('is not armed when the browser cancels the pointer or takes the capture away', () => {
+    it('is not swallowed when the browser cancels the pointer or takes the capture away', () => {
       const first = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, first.tab));
-      host.ownerDocument.dispatchEvent(pointer('pointercancel', 80, first.tab));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, first.tab, 1, 200));
+      send(pointer('pointermove', 80, first.tab));
+      send(pointer('pointercancel', 80, first.tab));
+      send(pointer('pointerup', 80, first.tab, 1, 200));
 
       expect(first.drag.consumeSuppressedClick()).toBe(false);
+      expect(clickReaches(first.tab)).toBe(true);
 
       first.drag.destroy();
       host.remove();
 
       const second = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, second.tab));
+      send(pointer('pointermove', 80, second.tab));
       second.tab.dispatchEvent(pointer('lostpointercapture', 80, second.tab));
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, second.tab, 1, 200));
+      send(pointer('pointerup', 80, second.tab, 1, 200));
 
       expect(second.drag.consumeSuppressedClick()).toBe(false);
+      expect(clickReaches(second.tab)).toBe(true);
 
       second.drag.destroy();
     });
 
-    it('ignores the release of another pointer while it waits for the drag\'s own', () => {
+    it('keeps waiting for the click when another pointer is released after abort()', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
+      send(pointer('pointermove', 80, tab));
       drag.abort();
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 2, 200));
+      send(pointer('pointerup', 80, tab, 2, 200));
 
+      expect(clickReaches(tab)).toBe(false);
+
+      drag.destroy();
+    });
+
+    it('activates no tab when a data load cancels a press that never moved', () => {
+      host = buildStrip(3);
+
+      const controller = dragController();
+      const onCommit = jest.fn();
+      const drag = new TabDrag(dragOptions({ dragController: controller }), onCommit);
+      const tabs = Array.from(host.children);
+      const [tab] = tabs;
+
+      tab.setPointerCapture = jest.fn();
+      drag.start(pointer('pointerdown', 50, tab), tab, 1);
+      controller.cancel('dataReplace');
+      send(pointer('pointerup', 50, tab, 1, 10));
+
+      expect(Array.from(host.children)).toEqual(tabs);
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(drag.consumeSuppressedClick()).toBe(true);
       expect(drag.consumeSuppressedClick()).toBe(false);
 
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
+      drag.destroy();
+    });
 
-      expect(drag.consumeSuppressedClick()).toBe(true);
+    it('moves and activates no tab when a data load cancels a drag', () => {
+      host = buildStrip(3);
+
+      const controller = dragController();
+      const onCommit = jest.fn();
+      const drag = new TabDrag(dragOptions({ dragController: controller }), onCommit);
+      const tabs = Array.from(host.children);
+      const [first, second, third] = tabs;
+
+      first.setPointerCapture = jest.fn();
+      drag.start(pointer('pointerdown', 50, first), first, 1);
+      send(pointer('pointermove', 60, first));
+      send(pointer('pointermove', 160, first));
+
+      expect(Array.from(host.children)).toEqual([second, first, third]);
+
+      controller.cancel('dataReplace');
+      send(pointer('pointerup', 160, first, 1, 10));
+
+      expect(Array.from(host.children)).toEqual(tabs);
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(clickReaches(first)).toBe(false);
 
       drag.destroy();
     });
@@ -663,9 +834,9 @@ describe('TabDrag', () => {
     it('stops waiting for the release once destroyed', () => {
       const { drag, tab } = press();
 
-      host.ownerDocument.dispatchEvent(pointer('pointermove', 80, tab));
+      send(pointer('pointermove', 80, tab));
       drag.destroy();
-      host.ownerDocument.dispatchEvent(pointer('pointerup', 80, tab, 1, 200));
+      send(pointer('pointerup', 80, tab, 1, 200));
 
       expect(drag.consumeSuppressedClick()).toBe(false);
     });
@@ -716,7 +887,7 @@ describe('TabDrag', () => {
     function holdUntilLifted() {
       host = buildStrip(3);
 
-      const drag = new TabDrag({ host, dragRoot: host, eventManager: new EventManager({}), timers }, jest.fn());
+      const drag = new TabDrag(dragOptions({ timers }), jest.fn());
       const tab = host.children[0];
 
       tab.setPointerCapture = jest.fn();
@@ -756,12 +927,12 @@ describe('TabDrag', () => {
 
       const eventManager = new EventManager({});
       const removeEventListener = jest.spyOn(eventManager, 'removeEventListener');
-      const drag = new TabDrag({ host, dragRoot: host, eventManager, timers }, jest.fn());
+      const drag = new TabDrag(dragOptions({ eventManager, timers }), jest.fn());
       const tab = host.children[0];
 
       drag.start(finger('pointerdown', 50, tab), tab, 1);
       removeEventListener.mockClear();
-      host.ownerDocument.dispatchEvent(finger('pointerup', 50, tab));
+      send(finger('pointerup', 50, tab));
 
       expect(removeEventListener).toHaveBeenCalledWith(host, 'touchend', expect.any(Function));
 

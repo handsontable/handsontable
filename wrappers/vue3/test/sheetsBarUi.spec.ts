@@ -56,7 +56,9 @@ describe('HotTable sheets bar UI', () => {
     expect(strip.getAttribute('role')).toBe('group');
     expect(strip.getAttribute('aria-label')).toBe('Sheets');
     expect(tabs.length).toBe(3);
-    expect(tabs[0].getAttribute('role')).toBe('button');
+    expect(tabs[0].tagName).toBe('BUTTON');
+    expect((tabs[0] as HTMLButtonElement).type).toBe('button');
+    expect(tabs[0].hasAttribute('role')).toBe(false);
     expect(tabs[0].getAttribute('aria-current')).toBe('true');
     expect(tabs[1].getAttribute('aria-current')).toBe(null);
 

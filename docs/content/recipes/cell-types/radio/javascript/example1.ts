@@ -27,7 +27,10 @@ const data = [
 // Minimal editor stub — all interaction is handled by the renderer.
 class RadioEditor extends BaseEditor {
   init(): void {}
-  open(): void {}
+  open(): void {
+    // The editor shows nothing, so the grid keeps its keyboard shortcuts while it is open.
+    this.hot.getShortcutManager().setActiveContextName('grid');
+  }
   close(): void {}
   focus(): void {}
   getValue(): string { return this.originalValue as string; }

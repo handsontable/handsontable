@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the MultiSelect editor's search: a screen reader now announces the options left as you type, and a search that matches nothing shows \"No results found\".",
+  "type": "fixed",
+  "issueOrPR": 14551,
+  "breaking": false,
+  "framework": "none"
+}

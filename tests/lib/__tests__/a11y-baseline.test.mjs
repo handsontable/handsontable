@@ -7,6 +7,7 @@ import {
   A11Y_MODE,
   A11Y_MODES,
   A11Y_THEMES,
+  ACCEPTED_THEMES,
   BASELINE_FILE,
   compareViolations,
   engineVersionNote,
@@ -24,6 +25,8 @@ import {
   verdictCounts,
   wcagCriteria,
   workflowCommand,
+  acceptedOnly,
+  acceptedTheme,
 } from '../a11y-baseline.mjs';
 import { A11Y_PAGES, stateSteps } from '../../a11y/pages.mjs';
 
@@ -311,6 +314,25 @@ test('compareViolations sorts a run into new, grown, matched, improved, stale an
     'a baseline entry whose page or theme was not scanned this run is neither matched nor stale');
 });
 
+test('a new finding is suggested the issue its own theme files the rule and target under, before any other theme\'s', () => {
+  const contrast = { rule: 'color-contrast', target: 'button.ht-button.ht-button--primary[type="button"]', impact: 'serious' };
+  const baseline = [
+    entry({ ...contrast, page: 'notification', theme: 'horizon', issue: 'horizon-contrast' }),
+    entry({ ...contrast, page: 'notification', theme: 'classic', issue: 'classic-contrast' }),
+    entry({ ...contrast, page: 'dark-dialog', theme: 'horizon', issue: 'horizon-contrast' }),
+  ];
+  const suggestionFor = theme => compare(baseline, [
+    ...baseline.map(item => violation({ ...contrast, page: item.page, theme: item.theme })),
+    violation({ ...contrast, page: 'dialog', theme }),
+  ]).newViolations.map(item => item.suggestedIssue);
+
+  assert.deepEqual(suggestionFor('horizon'), ['horizon-contrast']);
+  assert.deepEqual(suggestionFor('classic'), ['classic-contrast'],
+    'the vote across themes favors horizon-contrast, and the classic finding must still get its own theme\'s issue');
+  assert.deepEqual(suggestionFor('main'), ['horizon-contrast'],
+    'a theme with no entry of its own falls back to the majority across every theme, not to the alphabetical first');
+});
+
 test('a finding that spreads to more nodes than recorded is grown, never matched (the node count is part of the ratchet)', () => {
   const result = compare([entry({ nodes: 1 })], nodes(26), 'block');
 
@@ -319,6 +341,37 @@ test('a finding that spreads to more nodes than recorded is grown, never matched
   assert.equal(result.grown[0].nodes, 26);
   assert.match(result.grown[0].remedy, /25 more nodes than the 1 recorded \(26 now\): fix the new ones, or raise "nodes" to 26/);
   assert.equal(result.status, 'failed', 'block mode fails on growth like on a new finding');
+});
+
+test('the classic theme is accepted as legacy: its new and grown findings never fail block mode, its stale and improved entries still do', () => {
+  assert.deepEqual(Object.keys(ACCEPTED_THEMES), ['classic']);
+  assert.equal(acceptedTheme('classic'), true);
+  // Inherited keys of a plain object are no theme: `in` would read them as accepted.
+  for (const theme of ['main', 'horizon', 'dark', null, undefined, 'toString', 'constructor', 'hasOwnProperty']) {
+    assert.equal(acceptedTheme(theme), false, String(theme));
+  }
+
+  const classic = { theme: 'classic', rule: 'color-contrast', target: 'a.ht-link', impact: 'serious' };
+
+  const newOne = compare([], [violation(classic)], 'block');
+  const grown = compare([entry(classic)], nodes(2, classic), 'block');
+
+  assert.equal(newOne.status, 'passed', 'a new classic finding');
+  assert.equal(newOne.newViolations.length, 1, 'and it is still listed');
+  assert.equal(grown.status, 'passed', 'a grown classic finding');
+  assert.equal(grown.grown.length, 1, 'and it is still listed');
+  assert.deepEqual(renderAnnotations(newOne).map(line => line.split(' ')[0]), ['::warning'], 'its workflow command is a warning');
+  assert.match(renderSummary(newOne), /⚠️/);
+  assert.equal(headline(newOne), '1 new (block mode, none blocks: accepted theme)');
+  assert.equal(acceptedOnly(newOne), true);
+  assert.equal(acceptedOnly(compare([entry(classic)], [violation(classic)], 'block')), false, 'a clean run is not accepted-only');
+  const onMain = compare([], [violation({ ...classic, theme: 'main' })], 'block');
+
+  assert.equal(onMain.status, 'failed', 'the positive control: the same finding on main fails');
+  assert.equal(headline(onMain), '1 new (block mode)');
+  assert.equal(headline(compare([], [violation(classic)], 'warn')), '1 new (warn mode)', 'warn mode never names the accepted theme');
+  assert.equal(compare([entry(classic)], [], 'block').status, 'failed', 'a stale classic entry still fails: the baseline stays honest');
+  assert.equal(compare([entry({ ...classic, nodes: 2 })], nodes(1, classic), 'block').status, 'failed', 'an improved classic entry still fails');
 });
 
 test('a new finding outside every known issue says how to add one, as valid JSON', () => {

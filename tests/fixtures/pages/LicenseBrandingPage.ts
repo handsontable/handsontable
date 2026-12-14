@@ -98,16 +98,18 @@ export class LicenseBrandingPage {
    * Pin the clock, then load the fixture with one license key and one grid
    * shape. The clock is fixed BEFORE navigating, so the license state is
    * resolved at the given instant during the grid's own initialization —
-   * which is the only moment the key is read.
+   * which is the only moment the key is read. `noIcons` loads the theme's
+   * `-no-icons` stylesheet.
    */
   async goto(
     instant: string,
-    { key = 'trial', variant = 'default' }: { key?: LicenseKeyName; variant?: Variant } = {},
+    { key = 'trial', variant = 'default', noIcons = false }:
+      { key?: LicenseKeyName; variant?: Variant; noIcons?: boolean } = {},
   ): Promise<void> {
     await this.page.clock.setFixedTime(new Date(instant));
     await this.page.goto(
       `/tests/fixtures/demo/license-branding.html?theme=${this.theme}&bundle=${this.bundle}` +
-      `&key=${key}&variant=${variant}`
+      `&key=${key}&variant=${variant}${noIcons ? '&noIcons=1' : ''}`
     );
     await expect(this.grid.locator('.handsontable').first()).toBeVisible();
   }
@@ -348,6 +350,31 @@ export class LicenseBrandingPage {
    */
   nestedCorner(): Locator {
     return this.page.locator('.handsontableInputHolder .ht_clone_top_inline_start_corner');
+  }
+
+  /**
+   * The close button's glyph: how many icons the button holds, the mask the
+   * first one is painted with, its paint and the button's text color, and its
+   * size. A glyph with no mask, or a paint other than the text color, is not
+   * visible as the button's own.
+   */
+  async closeGlyph(): Promise<{
+    icons: number; maskImage: string; paint: string; color: string; width: number; height: number;
+  }> {
+    return this.popoverClose.evaluate((button) => {
+      const icons = button.querySelectorAll('.ht-icon');
+      const icon = icons[0] as HTMLElement | undefined;
+      const style = icon ? getComputedStyle(icon) : null;
+
+      return {
+        icons: icons.length,
+        maskImage: style?.maskImage ?? 'none',
+        paint: style?.backgroundColor ?? '',
+        color: getComputedStyle(button).color,
+        width: icon?.offsetWidth ?? 0,
+        height: icon?.offsetHeight ?? 0,
+      };
+    });
   }
 
   /**

@@ -1,0 +1,8 @@
+/* TODO(handsontable-codemod 17.0.0/legacy-stylesheet): Replace this legacy stylesheet with a theme. See https://handsontable.com/docs/javascript-data-grid/migration-from-16.2-to-17.0#remove-legacy-styles */
+@import '~handsontable/dist/handsontable.full.min.css';
+/* TODO(handsontable-codemod 17.0.0/legacy-stylesheet): Replace this legacy stylesheet with a theme. See https://handsontable.com/docs/javascript-data-grid/migration-from-16.2-to-17.0#remove-legacy-styles */
+@import url(../node_modules/handsontable/dist/handsontable.min.css);
+
+.ht-theme-main {
+  --ht-row-height: 30px;
+}

@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the screen reader announcements of a page change, a sheet switch, and a refused sheet rename, which now wait for the screen reader to finish instead of interrupting it.",
+  "type": "fixed",
+  "issueOrPR": 14549,
+  "breaking": false,
+  "framework": "none"
+}

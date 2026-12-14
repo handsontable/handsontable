@@ -1,0 +1,255 @@
+/*
+ * Cookiebot consent banner (`#CybotCookiebotDialog`, appended to <body> by Cookiebot's uc.js).
+ *
+ * The Cookiebot admin sets one fixed theme per configuration (the docs use the white one), and
+ * nothing in Cookiebot follows the page's theme switch. So the dark theme repaints the banner
+ * here with the docs tokens, which also restyles an open banner when the reader switches theme.
+ * The light theme keeps the template as it is.
+ *
+ * Cookiebot attaches its CSS through `document.adoptedStyleSheets`, which come after every
+ * document stylesheet in the cascade, so a rule here wins only with a higher specificity:
+ * - Keep this file unlayered (no `@layer`, no `layer()` on its import). A layered rule loses to
+ *   Cookiebot's unlayered sheet at any specificity.
+ * - Each rule is the selector of the Cookiebot rule it overrides behind `:root[data-theme='dark']`,
+ *   which adds (0,2,0). That beats the copied rule, not every rule: copy each Cookiebot rule that
+ *   sets the property, also the one with more IDs (the right-to-left divider below is one).
+ * `src/lib/__tests__/cookiebot-dark-theme.test.mjs` checks the prefix on every selector.
+ */
+:root[data-theme='dark'] #CybotCookiebotDialog {
+  --cybot-fader-color: var(--sl-color-gray-6);
+
+  background-color: var(--sl-color-gray-6);
+  color: var(--sl-color-white);
+  border: 1px solid var(--sl-rapide-ui-border-color);
+  box-shadow: 0 32px 68px rgb(0 0 0 / 0.6);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialogPoweredbyCybot svg,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotBannerCloseButtonE2E,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotBannerCloseButton {
+  fill: var(--sl-color-white);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotFader {
+  background-image: linear-gradient(to top, var(--cybot-fader-color), transparent);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotFaderLeft {
+  background-image: linear-gradient(to right, var(--cybot-fader-color), transparent);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotFaderRight {
+  background-image: linear-gradient(to left, var(--cybot-fader-color), transparent);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialogHeader,
+:root[data-theme='dark'] #CybotCookiebotDialogNav,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotScrollContainer,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogGpcContainer,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotEdge.CybotMultilevel .CybotCookiebotDialogBodyBottomWrapper,
+:root[data-theme='dark'] #CybotCookiebotDialogBodyLevelButtonsSelectPane,
+:root[data-theme='dark'] #CybotCookiebotDialogBodyLevelButtonsSelectPane .CybotCookiebotDialogBodyLevelButtonWrapper,
+:root[data-theme='dark'] #CybotCookiebotDialog[dir='rtl'] #CybotCookiebotDialogBodyLevelButtonsSelectPane .CybotCookiebotDialogBodyLevelButtonWrapper:not(:last-of-type),
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBulkConsent,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBulkConsent::before,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBulkConsentListWrapper > span,
+:root[data-theme='dark'] #CybotCookiebotDialog .CookieCard,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailBodyContentIABContainer .CookieCard,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentCookieContainerTypes .CybotCookiebotDialogDetailBodyContentCookieGroup,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentCookieContainerTypes .CybotCookiebotDialogDetailBodyEmptyCategoryMessage,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentCookieContainerTypes .CybotCookiebotDialogDetailBodyContentCookieInfoFooter,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentCookieContainerTypes .CybotCookiebotDialogDetailBodyContentCookieInfoWrapper::before,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABWrapper,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABDescription,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABHeader,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABHeaderToggle {
+  border-color: var(--sl-rapide-ui-border-color);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBulkConsentListWrapper,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentCookieContainerTypes .CybotCookiebotDialogDetailBodyContentCookieInfo,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABContainer,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABContainerCollapsed {
+  background-color: var(--sl-color-gray-7);
+  border-color: var(--sl-rapide-ui-border-color);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialogTabContent .CybotCookiebotDialogDetailBulkConsentCount {
+  background-color: var(--sl-color-gray-5);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentCookieContainerTypes .CybotCookiebotDialogDetailBodyContentCookieGroup:not(.open):hover {
+  background-color: rgb(255 255 255 / 0.05);
+}
+
+/* Text that Cookiebot paints in its near-black. */
+:root[data-theme='dark'] #CybotCookiebotDialogNav .CybotCookiebotDialogNavItemLink,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBulkConsentLink,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailFooter a,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentCookieContainerTypes .CybotCookiebotDialogDetailBodyContentCookieProvider:not(.CybotCookiebotDialogDetailBodyContentCookieInfoCount),
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotEdge #CybotCookiebotDialogBodyEdgeMoreDetails a::after {
+  color: var(--sl-color-white);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialogNav .CybotCookiebotDialogNavItemLink {
+  border-bottom-color: var(--sl-color-gray-6);
+}
+
+/* Chevrons and toggle arrows drawn with borders. */
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonIABContainerToggleHide,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonIABContainerToggleShow,
+:root[data-theme='dark'] #CybotCookiebotDialog a::after,
+:root[data-theme='dark'] #CybotCookiebotDialog a::before,
+:root[data-theme='dark'] #CybotCookiebotDialog button::after,
+:root[data-theme='dark'] #CybotCookiebotDialog button::before,
+:root[data-theme='dark'] #CybotCookiebotDialogFooter #CybotCookiebotDialogBodyLevelButtonCustomize .CybotCookiebotDialogArrow {
+  border-color: var(--sl-color-white);
+}
+
+/*
+ * Links in running text. Cookiebot underlines them only on hover. The dark link color stands
+ * about 1.3:1 from the text around it, under the 3:1 that lets color alone mark a link
+ * (WCAG 1.4.1), so the dark theme underlines them.
+ */
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogBodyContentText a,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogBodyLevelButtonIABHeaderViewPartnersLink,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailBulkConsentList dt a,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailFooter a,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonIABDescription a,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogDetailBodyContentCookieLink,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogDsrFormUrlDiv a,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentTextAbout a {
+  text-decoration-line: underline;
+}
+
+/* Links and the accent: Cookiebot's blues stand under 3:1 on a dark background. */
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogBodyContentText a,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogBodyLevelButtonIABHeaderViewPartnersLink,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailBulkConsentList dt a,
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailFooter a,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonIABDescription a,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogDetailBodyContentCookieLink,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogDsrFormUrlDiv a,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentTextAbout a,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotEdge #CybotCookiebotDialogBodyEdgeMoreDetails a,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCompact #CybotCookiebotDialogBodyButtons .CybotCookiebotDialogBodyContentControlsWrapper .CybotCookiebotDialogBodyLevelButtonLabel,
+:root[data-theme='dark'] #CybotCookiebotDialogNav .CybotCookiebotDialogNavItemLink:hover,
+:root[data-theme='dark'] #CybotCookiebotDialogNav .CybotCookiebotDialogNavItemLink.CybotCookiebotDialogActive,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBulkConsentLink:hover,
+:root[data-theme='dark'] #CybotCookiebotDialogBodyLevelButtonsSelectPane label:not([for='CybotCookiebotDialogBodyLevelButtonNecessary']) .CybotCookiebotDialogBodyLevelButtonDescription:hover,
+:root[data-theme='dark'] #CybotCookiebotDialog .CookieCard .CybotCookiebotDialogDetailBodyContentCookieContainerButton:hover,
+:root[data-theme='dark'] #CybotCookiebotDialog .CookieCard .CybotCookiebotDialogDetailBodyContentIABv2Tab:hover,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentCookieContainerTypes .CybotCookiebotDialogDetailBodyContentCookieProvider:not(.CybotCookiebotDialogDetailBodyContentCookieInfoCount):hover {
+  color: var(--sl-color-accent-high);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialogNav .CybotCookiebotDialogNavItemLink.CybotCookiebotDialogActive {
+  border-bottom-color: var(--sl-color-accent-high);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog a:hover::after,
+:root[data-theme='dark'] #CybotCookiebotDialog a:hover::before,
+:root[data-theme='dark'] #CybotCookiebotDialog button:hover::after,
+:root[data-theme='dark'] #CybotCookiebotDialog button:hover::before {
+  border-color: var(--sl-color-accent-high);
+}
+
+/* Buttons. */
+:root[data-theme='dark'] #CybotCookiebotDialogFooter .CybotCookiebotDialogBodyButton,
+:root[data-theme='dark'] #CybotCookiebotDialogFooter #CybotCookiebotDialogBodyLevelButtonCustomize,
+:root[data-theme='dark'] #CybotCookiebotDialogFooter #CybotCookiebotDialogBodyLevelButtonLevelOptinAllowallSelection,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABHeaderButton,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABHeaderToggleDeselectVendorsLink {
+  border-color: var(--sl-color-accent-high);
+  color: var(--sl-color-white);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialogFooter #CybotCookiebotDialogBodyButtonAccept,
+:root[data-theme='dark'] #CybotCookiebotDialogFooter #CybotCookiebotDialogBodyLevelButtonAccept,
+:root[data-theme='dark'] #CybotCookiebotDialogFooter #CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABHeaderButton.select,
+:root[data-theme='dark'] #CybotCookiebotDialogDetailBodyContentIABv2Tabs .CybotCookiebotDialogBodyLevelButtonIABHeaderToggleSelectVendorsLink {
+  background-color: var(--sl-color-accent);
+  border-color: var(--sl-color-accent-high);
+  color: #fff;
+}
+
+/*
+ * Toggles and checkboxes. A track stands 3:1 from the banner and the white knob 3:1 from the
+ * track (WCAG 1.4.11): `gray-3` off, the focus ring blue on (the accent stands 2.9:1 there).
+ */
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonSlider {
+  background-color: var(--sl-color-gray-3);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog input:checked + .CybotCookiebotDialogBodyLevelButtonSlider {
+  background-color: var(--sl-color-focus-ring, #3b82f6);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog form input[type='checkbox'][disabled]:checked + .CybotCookiebotDialogBodyLevelButtonSlider {
+  background-color: var(--sl-color-gray-4);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialogTabContent input:focus + .CybotCookiebotDialogBodyLevelButtonSlider {
+  box-shadow: 0 0 1px var(--sl-color-focus-ring, #3b82f6);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailBodyContentIABv2Tabs input[type='checkbox'] {
+  background-color: var(--sl-color-gray-6);
+  border-color: var(--sl-color-gray-3);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailBodyContentIABv2Tabs input[type='checkbox']:not(:checked):hover {
+  border-color: var(--sl-color-white);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog #CybotCookiebotDialogDetailBodyContentIABv2Tabs input[type='checkbox']:checked {
+  background-color: var(--sl-color-focus-ring, #3b82f6);
+  border-color: var(--sl-color-accent-high);
+}
+
+/*
+ * Scrollbars. Where `scrollbar-color` is set, Chrome ignores the `::-webkit-scrollbar-*` rules
+ * below, and `base/scrollbars.css` sets it on every element (`gray-5` on a transparent track,
+ * 1.2:1 on the banner). So the dark theme sets it here too, from the reset selector Cookiebot
+ * uses for the whole banner, plus the focus rule Cookiebot gives the scroll areas. Browsers
+ * without `scrollbar-color` read the `::-webkit-scrollbar-*` rules.
+ */
+:root[data-theme='dark'] #CybotCookiebotDialog * {
+  scrollbar-color: var(--sl-color-gray-3) var(--sl-color-gray-7);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotScrollContainer > div:first-of-type:focus,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCookiebotDialogZoomedLg #CybotCookiebotDialogFooter > div:first-of-type:focus,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCookiebotDialogZoomedXl #CybotCookiebotDialogFooter > div:first-of-type:focus {
+  scrollbar-color: var(--sl-color-focus-ring, #3b82f6) var(--sl-color-gray-7);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotScrollContainer .CybotCookiebotScrollbarContainer,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCompact #CybotCookiebotDialogBody::after {
+  background-color: var(--sl-color-gray-6);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotScrollContainer > div:first-of-type::-webkit-scrollbar-track,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCompact #CybotCookiebotDialogBody > .CybotCookiebotScrollContainer::-webkit-scrollbar-track,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCookiebotDialogZoomedLg #CybotCookiebotDialogFooter > div:first-of-type::-webkit-scrollbar-track,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCookiebotDialogZoomedXl #CybotCookiebotDialogFooter > div:first-of-type::-webkit-scrollbar-track {
+  background-color: var(--sl-color-gray-7);
+}
+
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotScrollContainer > div:first-of-type::-webkit-scrollbar-thumb,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCompact #CybotCookiebotDialogBody > .CybotCookiebotScrollContainer::-webkit-scrollbar-thumb,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCookiebotDialogZoomedLg #CybotCookiebotDialogFooter > div:first-of-type::-webkit-scrollbar-thumb,
+:root[data-theme='dark'] #CybotCookiebotDialog.CybotCookiebotDialogZoomedXl #CybotCookiebotDialogFooter > div:first-of-type::-webkit-scrollbar-thumb {
+  background-color: var(--sl-color-gray-3);
+}
+
+/*
+ * Focus ring: Cookiebot's dark blue stands under 3:1 on the dark background. The fallback is the
+ * dark value of `--sl-color-focus-ring`, for a docs version that predates the token.
+ */
+:root[data-theme='dark'] #CybotCookiebotDialog:focus-visible,
+:root[data-theme='dark'] #CybotCookiebotDialog :focus-visible,
+:root[data-theme='dark'] #CybotCookiebotDialog .CybotCookiebotDialogBodyLevelButtonSliderWrapper input:focus-visible + span {
+  outline-color: var(--sl-color-focus-ring, #3b82f6);
+}

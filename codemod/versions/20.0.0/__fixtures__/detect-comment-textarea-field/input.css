@@ -1,0 +1,24 @@
+.htComments > .htCommentTextArea {
+  font-family: Georgia, serif;
+}
+
+.htCommentsContainer .htComments>textarea.htCommentTextArea:focus {
+  outline: none;
+}
+
+.htComments > textarea {
+  resize: none;
+}
+
+.htCommentTextArea[aria-label] {
+  color: red;
+}
+
+/* A descendant selector still matches the textarea. */
+.htComments .htCommentTextArea {
+  font-family: Georgia, serif;
+}
+
+.htComments > .ht-field {
+  color: blue;
+}

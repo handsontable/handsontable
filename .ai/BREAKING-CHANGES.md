@@ -45,6 +45,27 @@ When you deprecate a public API, do all of the following in the same PR:
 4. Docs: add a row to `docs/content/guides/upgrade-and-migration/deprecation-policy/deprecation-policy.md` ("List of current deprecations") and, when the release has a migration guide (minor releases usually do not), a step in it.
 5. Changelog: `.changelogs/<PR>.json` with `"type": "deprecated"`.
 6. Removal happens only in the next major release, at least 3 months later: delete the code, move the docs row to "Removed in version N.0", add a `"type": "removed", "breaking": true` changelog entry, and add a migration step.
+7. Codemod: add a rule for the replacement at deprecation time, not at removal (see [Codemod rule](#codemod-rule)), so users can migrate before the old name is gone.
+
+## Codemod rule
+
+`codemod/` holds the migration CLI that customers run on their own code. It only knows what its rule files say, so a change that users have to react to adds its rule in the same PR:
+
+- **When:** a breaking change, a deprecation, and any rename that keeps the old name working (an option, a method, a hook, an export, a type, a CSS variable, a theme token). A deprecation gets its rule when it is deprecated: the rewrite to the new name is already valid, and users who run the tool early never see the removal.
+- **Where:** `codemod/versions/<version>/rules/*.json`, in the version that ships the change. When that version has no directory yet, create its manifest with `"status": "draft"`; a draft runs only with `--include-draft`, so it does not affect users until the release flips it to `released`.
+- **Which version:** the one the change ships in, which is the next version on `develop`. Once a version has a release candidate its scope is frozen: its manifest takes corrections only, and a new change goes to the manifest of the version after it. The next release from `develop` is 20.0, so the draft is `codemod/versions/20.0.0/` with `"from": "19.0"`; if that version changes, rename the directory and the rule id prefix.
+- **What:** a rewrite rule (`safe: true`) when the old and the new form behave the same, otherwise a report rule that tells the user what to do. Add a fixture for the rule and a negative case. Kinds, fields, and the `safe` contract: `codemod/AGENTS.md`.
+- **When no rule fits:** some changes cannot be found in user code (a behavior change, a DOM structure change with no selector to match). Add a `notAutomated` entry for its guide section to the draft `manifest.json`, with one sentence of reason. A deprecation with no guide section of its own takes an entry with `title` in place of `guide`. Only when users have nothing to find in their code and the guide has no section for the change (a fix of a change that has not shipped yet), or a rule or entry of an earlier PR already covers it, write `[no codemod rule: <reason>]` in the PR description (outside an HTML comment and outside code, with a reason of at least three words of two letters or more; name the earlier PR when there is one). The migration guide step is still required.
+
+### The gate
+
+The `codemod rule` job of `checks.yml` blocks a PR whose base is not `master`, `release/*`, or `prod-docs/*`, while a manifest is a draft (at the merge-base or the head, so a PR cannot switch the gate off by flipping or deleting it), when any of these holds and the PR neither adds or changes a rule or a `notAutomated` entry of the draft nor has the marker:
+
+- the `Breaking change` label;
+- a `.changelogs/*.json` the PR adds or edits with `"breaking": true` or `"type": "deprecated"`;
+- a `##` or `###` heading added, removed, or reworded in the draft manifest's migration guide.
+
+A rename that keeps the old name working is still in the **When** list above, but the gate sees one only through its changelog entry (`deprecated` or `breaking`), so otherwise it stays a convention: add its rule without being asked. The gate compares the draft's rules and entries at the merge-base and the head, as parsed JSON: a fixture, a reformatted or reordered file, or a removed rule answers nothing, and an added or edited rule or entry does. A marker does not answer a heading the PR adds or rewords: that section takes a rule or an entry, or the snapshot would never see it. The gate proves that a rule or entry is new; the reviewer judges whether it answers the change, and a marker's reason. After the release flip no draft exists until the next one is added, and the gate lets everything through; the flip adds the next draft (`codemod/AGENTS.md` → How to add a version, step 6). Run the gate locally with `git fetch origin develop && GATE_BASE=origin/develop node .github/scripts/codemod-rule-gate.mjs`. The recipe for each answer is the `codemod-rule` skill; the CI wiring is in [`.ai/CI.md`](CI.md).
 
 ## What is NOT considered breaking
 

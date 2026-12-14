@@ -63,7 +63,7 @@ export class MenuItemPositionPage extends MenuSeparatorRolePage {
    * menu's items, Shift+Tab from the value input a chosen condition hands the focus to.
    */
   async chooseFirstConditionWithKeyboard(label: string, focusKey: 'Tab' | 'Shift+Tab'): Promise<void> {
-    const conditionSelect = this.menu(DROPDOWN_MENU).locator('.htFiltersMenuCondition .htUISelect').first();
+    const conditionSelect = this.menu(DROPDOWN_MENU).locator('.htFiltersMenuCondition .htUISelect .ht-select').first();
 
     await this.page.keyboard.press(focusKey);
     await expect(conditionSelect).toBeFocused();

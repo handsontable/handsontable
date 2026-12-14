@@ -1,0 +1,39 @@
+{
+  "rules": [
+    {
+      "id": "17.0.0/dependencies",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": true,
+      "bump": {
+        "handsontable": "17.0.0",
+        "@handsontable/react-wrapper": "17.0.0",
+        "@handsontable/angular-wrapper": "17.0.0",
+        "@handsontable/vue3": "17.0.0"
+      },
+      "replaced": {
+        "@handsontable/react": "was removed in 17.0. Use @handsontable/react-wrapper and update your imports: https://handsontable.com/docs/javascript-data-grid/migration-from-14.6-to-15.0",
+        "@handsontable/angular": "was removed in 17.0. Use @handsontable/angular-wrapper and update your imports: https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0",
+        "@handsontable/vue": "was removed in 17.0. It is the Vue 2 wrapper. For Vue 3, use @handsontable/vue3."
+      }
+    },
+    {
+      "id": "17.0.0/dependency-core-js",
+      "kind": "dependency",
+      "safe": false,
+      "guide": "core-js-dependency-removed",
+      "reportMissing": [
+        {
+          "name": "core-js",
+          "range": "^3.37.0",
+          "shippedIn": "16.2.0",
+          "whenFact": "imports-core-js",
+          "onlyIfDependsOn": ["handsontable", "@handsontable/react-wrapper", "@handsontable/angular-wrapper", "@handsontable/vue3", "@handsontable/react", "@handsontable/angular", "@handsontable/vue"]
+        }
+      ],
+      "facts": [
+        { "name": "imports-core-js", "when": { "import": "core-js" } }
+      ]
+    }
+  ]
+}

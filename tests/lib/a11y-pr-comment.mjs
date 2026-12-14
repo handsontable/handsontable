@@ -12,8 +12,9 @@
  * The scan is compared with the pull request's own baseline, so a pull request that adds entries
  * to it reads as clean. `baselineGrowth()` compares the base commit's baseline (`baseCommit()`,
  * `readBaseBaseline()`) with the pull request's, the baseline guard (`lib/a11y-baseline-guard.mjs`)
- * judges each entry it adds as inherited, an approved exception or the pull request's own, and the
- * comment lists them, by issue, own first, as the check run does; an own entry turns that check run red.
+ * judges each entry it adds as inherited, accepted (an accepted theme), an approved exception or the pull request's
+ * own, and the comment lists them, by issue, own first, as the check run does; an own entry turns that check run
+ * red.
  *
  * The ClickUp GitHub integration attaches every task id it finds in a pull request
  * comment, permanently (root `AGENTS.md`, one-id rule). The comment prints issue
@@ -21,7 +22,7 @@
  * prints also goes through `neutralizeTaskIds()`, so a task id from anywhere still
  * cannot attach a task. Every value is escaped for markdown (`escapeMarkdownText()`).
  */
-import { BASELINE_FILE, entryKey, escapeMarkdownText, findingsByRule, headline, isSafeLink, verdictCounts } from './a11y-baseline.mjs';
+import { ACCEPTED_THEMES, BASELINE_FILE, blockingCount, entryKey, escapeMarkdownText, findingsByRule, headline, isSafeLink, verdictCounts } from './a11y-baseline.mjs';
 
 export const COMMENT_MARKER = '<!-- a11y-axe-report -->';
 // Who posts the comment: a comment with the marker counts as the earlier one only from this author.
@@ -38,7 +39,7 @@ const BAR_WIDTH = 20;
 const LABELS = { new: '✖ New', grown: '▲ Grown', improved: '▼ Improved', fixed: '✔ Fixed' };
 // The baseline guard's kinds (`lib/a11y-baseline-guard.mjs`), as the comment and the check run label them. Kept here,
 // not in the guard module, because that module imports this one.
-export const KIND_LABELS = { own: '✖ Own finding', exception: '⚠ Approved exception', inherited: '✔ Inherited' };
+export const KIND_LABELS = { own: '✖ Own finding', exception: '⚠ Approved exception', accepted: '✔ Accepted theme', inherited: '✔ Inherited' };
 // The partial blocks of a text bar, one eighth of a character each.
 const EIGHTHS = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'];
 
@@ -230,12 +231,13 @@ function renderGrowth(growth, titles, text, guard) {
     `These findings are in this pull request's \`${BASELINE_PATH}\` and not in the base branch's, or with a higher count there, `
       + 'so the scan counts them as known.',
     ...(judged.length > 0
-      ? ['', `An entry is allowed when it is inherited (a page this pull request adds shows a finding the base baseline has on another page) or an `
+      ? ['', `An entry is allowed when it is inherited (a page this pull request adds shows a finding the base baseline has on another page), on an `
+        + `accepted theme (${Object.values(ACCEPTED_THEMES).join('; ')}), or an `
         + `approved exception (its issue names a tracker, and the \`${guard.label}\` label, which a person adds by hand, covers it). `
         + (own > 0
           ? `**${own} ${own === 1 ? 'entry is' : 'entries are'} this pull request's own finding${own === 1 ? '' : 's'}**, so the \`A11y / axe report\` `
             + 'check run is red: fix each one here and delete its entry.'
-          : 'Every entry here is one of the two.')]
+          : 'Every entry here is one of the three.')]
       : []),
     '', '| Known issue | Added | Raised |', '|---|--:|--:|',
   ];
@@ -311,6 +313,23 @@ function scanLine(comparison, growth, text) {
 }
 
 /**
+ * The line under the headline when a finding needs action: what the mode does with it. In block mode a run whose
+ * every such finding is on an accepted theme (`blocksRun()`) fails nothing, and the line says so.
+ *
+ * @param {object} comparison The comparison.
+ * @returns {string} Markdown.
+ */
+function modeLine(comparison) {
+  if (comparison.mode !== 'block') {
+    return 'Warn mode: these findings never block the merge. Fix them, or change the baseline as each remedy in the report says.';
+  }
+
+  return blockingCount(comparison) > 0
+    ? 'Block mode: these findings fail the job until the code or the baseline changes.'
+    : `Block mode: these findings fail nothing, because each is on an accepted theme (${Object.values(ACCEPTED_THEMES).join('; ')}).`;
+}
+
+/**
  * The comment's body, marker first.
  *
  * @param {object} comparison The reporter's comparison (a verdict with `problems`).
@@ -332,14 +351,12 @@ export function renderComment(comparison, { reportUrl, runUrl, checkUrl, growth:
   const tail = guard?.error ? ' · the baseline growth could not be judged' : growthHeadline(growth, guard?.judged);
   // Red whenever the check run is red for the baseline: an own entry, or growth the guard could not judge.
   const ownEntry = (guard?.judged ?? []).some(item => item.kind === 'own');
-  const red = problems.length > 0 || ownEntry || Boolean(guard?.error) || (counts.action > 0 && comparison.mode === 'block');
+  const red = problems.length > 0 || ownEntry || Boolean(guard?.error) || (blockingCount(comparison) > 0 && comparison.mode === 'block');
   const mark = red ? '❌' : (counts.action > 0 || tail ? '⚠️' : '✅');
   const lines = [COMMENT_MARKER, `### ♿ A11y / axe: ${mark} ${text(headline(comparison))}${tail}`, ''];
 
   if (counts.action > 0) {
-    lines.push(comparison.mode === 'block'
-      ? 'Block mode: these findings fail the job until the code or the baseline changes.'
-      : 'Warn mode: these findings never block the merge. Fix them, or change the baseline as each remedy in the report says.');
+    lines.push(modeLine(comparison));
   } else {
     lines.push('Nothing needs action: every finding is in the baseline with its recorded count.');
   }

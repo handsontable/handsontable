@@ -24,6 +24,10 @@ the grid decides its layout, and how the loading plugin renders two of its optio
 notification appear that 18.0 suppressed. The last two concern the
 [`sanitizer`](@/api/options.md#sanitizer) option and reach you only if you set one.
 
+The migration codemod automates part of this migration. It raises the version ranges in `package.json` and reports the other changes. To run it, see:
+
+- [How to run the migration codemod](@/guides/upgrade-and-migration/migration-codemod/migration-codemod.md)
+
 For a detailed list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md).
 
 [[toc]]
@@ -136,7 +140,7 @@ const hot = new Handsontable(container, {
 ::: warning
 
 Handsontable 19.0 removes this key and its second form, `'ht68e-1f2b7-47158-70b05-0842f'`. Both read as invalid, and a lock screen covers the grid. If you
-plan to upgrade to 19.0, get a trial key or a sponsored license instead. See
+plan to upgrade to 19.0, get a trial key or a license instead. See
 [The `non-commercial-and-evaluation` license key no longer works](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md#the-non-commercial-and-evaluation-license-key-no-longer-works)
 in the 18.1 to 19.0 migration guide.
 

@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-25T11:20:33.087Z"
+    "at": "2026-12-03T12:23:56.113Z"
   },
   "steps": {
     "tab-add-sheet": "add sheet button",
@@ -18,6 +18,10 @@
     "enter-rename": "sheets grouping sheet name edit has auto complete selected beta",
     "type-name": "selection removed",
     "enter-commit-rename": "budget button collapsed sub menu current",
+    "enter-sheet-menu-again": "rename 1 of 5 sheet actions budget menu",
+    "enter-rename-again": "sheets grouping sheet name edit has auto complete selected budget",
+    "type-taken-name": "selection removed",
+    "enter-refused-rename": "budget button collapsed sub menu current sheet name not changed alpha is already in use",
     "shift-tab-all-sheets": "all sheets button collapsed sub menu",
     "shift-tab-add-sheet": "add sheet button",
     "shift-tab-grid": "budget table b 4 b row 3 column 3"

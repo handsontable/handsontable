@@ -1,12 +1,12 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle } from '../bundle';
+import { ComboboxPage, readActiveEditorReferences } from './ComboboxPage';
 
 interface EditorHandle {
   isOpened(): boolean;
   state: string;
   getEditedCell(): HTMLElement | null;
   TEXTAREA?: HTMLTextAreaElement;
-  htEditor?: { getSelectedActive(): number[] | undefined };
 }
 
 interface HandsontableFixture {
@@ -28,11 +28,16 @@ export class DropdownScrollRoundTripPage {
   readonly page: Page;
   readonly theme: string;
   readonly bundle: string;
+  /**
+   * The open editor's list.
+   */
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -133,7 +138,7 @@ export class DropdownScrollRoundTripPage {
   /**
    * The computed opacity of the editor holder (`.handsontableInputHolder`). `hideEditableElement()`
    * drops it to 0 and `showEditableElement()` restores it to 1. Read it directly, since the list's own
-   * `display` (see {@link listDisplayed}) would not catch a holder left transparent.
+   * `display` (`list.expectOpen()`) would not catch a holder left transparent.
    */
   async holderOpacity(): Promise<string> {
     return this.page.getByTestId('grid').locator('.handsontableInputHolder')
@@ -150,7 +155,7 @@ export class DropdownScrollRoundTripPage {
   }
 
   /**
-   * The value currently held by the editor (its textarea), whether or not it is shown.
+   * The value currently held by the editor (its input), whether or not it is shown.
    */
   async editorValue(): Promise<string | null> {
     return this.page.evaluate(() => (
@@ -159,71 +164,63 @@ export class DropdownScrollRoundTripPage {
   }
 
   /**
-   * The inner listbox table of the open layered editor. Shared by both the dropdown and the
-   * autocomplete editor (both carry the `autocompleteEditor` container class).
-   */
-  #list(): Locator {
-    return this.page.getByTestId('grid')
-      .locator('.handsontableInputHolder .autocompleteEditor .ht_master .htCore');
-  }
-
-  /**
-   * Every option row cell currently rendered in the open list.
-   */
-  options(): Locator {
-    return this.#list().locator('tbody tr td');
-  }
-
-  /**
-   * One option row addressed by its exact label.
-   */
-  optionByText(label: string): Locator {
-    return this.options().filter({ hasText: label });
-  }
-
-  /**
-   * Whether the inner list root is displayed (not hidden with `display: none`). On the unfixed code
-   * this stays `none` after a scroll round trip; the fix restores it.
-   */
-  async listDisplayed(): Promise<boolean> {
-    return this.page.evaluate(() => {
-      const editor = (window as FixtureWindow).hot.getActiveEditor() as
-        (EditorHandle & { htEditor?: { rootElement: HTMLElement } }) | undefined;
-      const root = editor?.htEditor?.rootElement;
-
-      return root ? root.ownerDocument.defaultView!.getComputedStyle(root).display !== 'none' : false;
-    });
-  }
-
-  /**
-   * Focuses the editor textarea, so a subsequent `type()` reaches it. The autocomplete requery is
-   * driven by the textarea's own `input` event.
+   * Focuses the open editor's field (the text editor's textarea, or the input of the dropdown and
+   * autocomplete editors), so a subsequent `type()` reaches it. The autocomplete requery is driven by
+   * the field's own `input` event. Every editor keeps its holder in the DOM and only hides it when it
+   * closes, so the open editor's field is the one in a visible holder.
    */
   async focusEditor(): Promise<void> {
-    await this.page.getByTestId('grid').locator('.handsontableInputHolder textarea.handsontableInput').focus();
+    await this.page.getByTestId('grid').locator('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableInput').focus();
   }
 
   /**
-   * Types into the focused editor textarea.
+   * Types into the focused editor field.
    */
   async type(text: string): Promise<void> {
     await this.page.keyboard.type(text);
   }
 
   /**
-   * Presses ArrowDown, which the layered editor maps onto its inner grid's selection.
+   * Presses ArrowDown, which the editor maps onto the list's current option.
    */
   async pressArrowDown(): Promise<void> {
     await this.page.keyboard.press('ArrowDown');
   }
 
   /**
-   * The row selected inside the inner list grid, or null when nothing is selected. Proves the
-   * editor's ArrowUp/ArrowDown shortcut group and the inner grid survived the round trip.
+   * What the editor field's `aria-controls` names: `'list'` when it names the open editor's list,
+   * `'missing'` when it names an element that is not there or another one, and `null` without the
+   * attribute. It reads while the editor's holder is hidden.
    */
-  async innerSelectedRow(): Promise<number | null> {
-    return this.page.evaluate(() => (
-      (window as FixtureWindow).hot.getActiveEditor()?.htEditor?.getSelectedActive()?.[0] ?? null
-    ));
+  async controlsReference(): Promise<'list' | 'missing' | null> {
+    const { controlsNamed, controls } = await readActiveEditorReferences(this.page);
+
+    if (controlsNamed === null) {
+      return null;
+    }
+
+    return controls?.isList ? 'list' : 'missing';
+  }
+
+  /**
+   * The element the editor field's `aria-activedescendant` names, resolved in the page: its role, its
+   * `aria-selected`, its text, and whether it is the option the list highlights (the same element).
+   * `null` without the attribute or when the id names no element. It reads while the editor's holder is
+   * hidden.
+   */
+  async activeDescendant(): Promise<{ role: string | null, selected: string | null, text: string,
+    isSelectedCell: boolean } | null> {
+    const { activeDescendant, activeIsHighlighted } = await readActiveEditorReferences(this.page);
+
+    if (activeDescendant === null) {
+      return null;
+    }
+
+    return {
+      role: activeDescendant.role,
+      selected: activeDescendant.selected,
+      text: activeDescendant.label,
+      isSelectedCell: activeIsHighlighted,
+    };
   }
 }

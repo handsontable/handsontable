@@ -1,4 +1,4 @@
-import { isRootInstance } from '../../utils/rootInstance';
+import { isGridBodyCovered, isKeyboardInOtherScope } from '../../shortcuts/guards';
 import { isValidatorCorrection } from '../../core/writeLedger';
 import { readRowIdAtPhysicalRowOrUndefined, readRowIdOrUndefined } from './query/crud';
 import type { HotInstance } from '../../core/types';
@@ -362,13 +362,8 @@ export class OvertakenEdits {
       return false;
     }
 
-    if (isRootInstance(hot)) {
-      const scopeManager = hot.getFocusScopeManager();
-      const activeScopeId = scopeManager.getActiveScopeId();
-
-      if (scopeManager.isGridBodyCovered() || (activeScopeId !== null && activeScopeId !== 'grid')) {
-        return false;
-      }
+    if (isGridBodyCovered(hot) || isKeyboardInOtherScope(hot)) {
+      return false;
     }
 
     const highlight = this.#readHighlight();

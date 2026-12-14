@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the selection after a validated paste that covers part of a merged cell, so it no longer spreads over the merge's removed area.",
+  "type": "fixed",
+  "issueOrPR": 14532,
+  "breaking": false,
+  "framework": "none"
+}

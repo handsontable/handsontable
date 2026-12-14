@@ -241,6 +241,47 @@ describe('EditableHeaders', () => {
     destroy();
   });
 
+  it('should build the input as a shared text input named by a hidden label, with `ariaTags` off too', () => {
+    const { hot, plugin, destroy } = createGrid({ ariaTags: false });
+
+    plugin.openEditor('column', 1);
+
+    const input = hot.rootElement.querySelector('.htEditableHeaderInput') as HTMLInputElement;
+    const field = input.closest('.ht-field') as HTMLElement;
+    const label = field.querySelector('label') as HTMLLabelElement;
+
+    expect(field.classList.contains('htEditableHeaderField')).toBe(true);
+    expect(input.classList.contains('ht-input')).toBe(true);
+    expect(label.htmlFor).toBe(input.id);
+    expect(label.classList.contains('ht-field__label--hidden')).toBe(true);
+    expect(label.textContent).toBe('Header name');
+    expect(input.hasAttribute('aria-label')).toBe(false);
+    expect(input.hasAttribute('data-hot-input')).toBe(true);
+    expect(input.spellcheck).toBe(false);
+    destroy();
+  });
+
+  it('should save on a blur after the plugin was turned off and on again', () => {
+    const { hot, plugin, destroy } = createGrid();
+    const outside = document.createElement('input');
+
+    document.body.appendChild(outside);
+    // The input is built on the first open and kept across a disable, which clears the plugin's own
+    // event manager: the input's listeners must not live there.
+    plugin.openEditor('column', 1);
+    plugin.closeEditor(false);
+    hot.updateSettings({ editableHeaders: false });
+    hot.updateSettings({ editableHeaders: { columnHeaders: true, rowHeaders: true } });
+    plugin.openEditor('column', 1);
+    (hot.rootElement.querySelector('.htEditableHeaderInput') as HTMLInputElement).value = 'Blurred';
+    outside.focus();
+
+    expect(plugin.isEditorOpened()).toBe(false);
+    expect(hot.getColHeader(1)).toBe('Blurred');
+    outside.remove();
+    destroy();
+  });
+
   it('should keep a half-typed name in the input when the window loses the focus', () => {
     const { hot, plugin, destroy } = createGrid();
 

@@ -1,5 +1,6 @@
 import EventManager from '../../../eventManager';
 import { OperationScope } from '../../../core/operationScope';
+import { DragController } from '../../../dragController';
 import { ResizeGesture } from '../resizeGesture';
 
 /**
@@ -12,8 +13,10 @@ import { ResizeGesture } from '../resizeGesture';
 describe('ResizeGesture', () => {
   let rootElement;
   let eventManager;
+  let dragController;
 
   afterEach(() => {
+    dragController?.destroy();
     eventManager?.destroy();
     rootElement?.remove();
   });
@@ -37,7 +40,11 @@ describe('ResizeGesture', () => {
     const state = { rtl };
     const operationScope = new OperationScope();
     const hookCallbacks = new Map();
+
+    dragController = new DragController({ rootDocument: document, rootWindow: window, getPlugin: () => undefined });
+
     const hot = {
+      _getDragController: () => dragController,
       _getOperationScope: () => operationScope,
       runOperation: (name, callback, source) => operationScope.run(name, source, callback),
       rootDocument: document,
@@ -162,14 +169,14 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 10 });
-      mouse('mousemove', window, { pageY: 40 });
+      mouse('mousemove', document.documentElement, { pageY: 40 });
 
       // Nothing is stored before the release, so a step that settles during the drag records none
       // of it.
       expect(owner.clampSize).toHaveBeenLastCalledWith(30);
       expect(owner.setManualSize).not.toHaveBeenCalled();
 
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize.mock.calls).toEqual([[2, 30]]);
       expect(hot.runHooks).toHaveBeenCalledWith('beforeTestResize', 35, 2, false);
@@ -198,12 +205,12 @@ describe('ResizeGesture', () => {
       expect(opened).toHaveBeenCalledTimes(1);
       expect(settled).not.toHaveBeenCalled();
 
-      mouse('mousemove', window, { pageY: 20 });
-      mouse('mousemove', window, { pageY: 40 });
+      mouse('mousemove', document.documentElement, { pageY: 20 });
+      mouse('mousemove', document.documentElement, { pageY: 40 });
 
       expect(settled).not.toHaveBeenCalled();
 
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(opened).toHaveBeenCalledTimes(1);
       expect(settled).toHaveBeenCalledTimes(1);
@@ -219,10 +226,43 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 10 });
-      mouse('mousemove', window, { pageY: 40 });
+      mouse('mousemove', document.documentElement, { pageY: 40 });
       mouse('contextmenu', handle());
 
       expect(settled).toHaveBeenCalledTimes(1);
+    });
+
+    it('should store nothing and keep the start size when Escape cancels a drag', () => {
+      const { th, owner, handle, guide } = createGesture();
+
+      mouse('mouseover', th);
+      mouse('mousedown', handle(), { pageY: 10 });
+      mouse('mousemove', document.documentElement, { pageY: 40 });
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      mouse('mouseup', document.documentElement);
+
+      expect(owner.setManualSize).not.toHaveBeenCalled();
+      expect(guide()).toBeNull();
+    });
+
+    it('should end the press, storing nothing, when the release comes after the owner was disabled', () => {
+      const { th, owner, handle } = createGesture();
+
+      mouse('mouseover', th);
+      mouse('mousedown', handle(), { pageY: 10 });
+      mouse('mousemove', document.documentElement, { pageY: 40 });
+      owner.isActive.mockReturnValue(false);
+      mouse('mouseup', document.documentElement);
+
+      expect(owner.setManualSize).not.toHaveBeenCalled();
+
+      owner.isActive.mockReturnValue(true);
+      mouse('mouseover', th);
+      mouse('mousedown', handle(), { pageY: 10 });
+      mouse('mousemove', document.documentElement, { pageY: 40 });
+      mouse('mouseup', document.documentElement);
+
+      expect(owner.setManualSize).toHaveBeenCalledWith(2, 30);
     });
 
     it('should close a step left by a press with no release, and record the next drag in a step of its own', () => {
@@ -241,7 +281,7 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 10 });
-      mouse('mousemove', window, { pageY: 30 });
+      mouse('mousemove', document.documentElement, { pageY: 30 });
       // The mouseup of that drag never arrives. The next press closes its step, empty.
       mouse('mousedown', handle(), { pageY: 10 });
 
@@ -250,8 +290,8 @@ describe('ResizeGesture', () => {
       expect(settled.mock.calls[0][0]).toBe(opened.mock.calls[0][0]);
       expect(settled.mock.calls[0][0].journal).toEqual([]);
 
-      mouse('mousemove', window, { pageY: 40 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageY: 40 });
+      mouse('mouseup', document.documentElement);
 
       expect(opened).toHaveBeenCalledTimes(2);
       expect(settled).toHaveBeenCalledTimes(2);
@@ -268,8 +308,8 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 0 });
-      mouse('mousemove', window, { pageY: 25 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageY: 25 });
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize.mock.calls).toEqual([[1, 25], [2, 25], [3, 25]]);
     });
@@ -285,8 +325,8 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 0 });
-      mouse('mousemove', window, { pageY: 25 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageY: 25 });
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize.mock.calls).toEqual([[2, 25]]);
     });
@@ -305,8 +345,8 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 0 });
-      mouse('mousemove', window, { pageY: 25 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageY: 25 });
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize.mock.calls).toEqual([[2, 25]]);
     });
@@ -328,8 +368,8 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 0 });
-      mouse('mousemove', window, { pageY: 25 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageY: 25 });
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize.mock.calls).toEqual([[1, 25], [2, 25], [3, 25], [4, 25]]);
     });
@@ -338,10 +378,35 @@ describe('ResizeGesture', () => {
       const { hot, th } = createGesture();
 
       mouse('mouseover', th);
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(hot.runHooks).not.toHaveBeenCalled();
     });
+
+    it.each([['middle', 1], ['right', 2]])(
+      'should open no step, arm no timer and count no double-click on a %s press of the handle', (_name, button) => {
+        const { hot, th, handle } = createGesture();
+
+        mouse('mouseover', th);
+
+        const press = () => handle().dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button }));
+
+        press();
+        press();
+
+        expect(hot._registerTimeout).not.toHaveBeenCalled();
+        expect(hot.listen).not.toHaveBeenCalled();
+        expect(hot._getDragController().isPressed()).toBe(false);
+
+        mouse('mousedown', handle(), { pageY: 10 });
+
+        expect(hot._registerTimeout).toHaveBeenCalledTimes(1);
+
+        mouse('mouseup', document.documentElement, { pageY: 10 });
+        mouse('mousedown', handle(), { pageY: 10 });
+
+        expect(afterResizeCalls(hot)).toHaveLength(0);
+      });
 
     it('should listen when the handle is pressed', () => {
       const { hot, th, handle } = createGesture();
@@ -386,7 +451,7 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 10 });
-      mouse('mousemove', window, { pageY: 40 });
+      mouse('mousemove', document.documentElement, { pageY: 40 });
 
       expect(handle().style.top).toBe('124px');
 
@@ -395,7 +460,7 @@ describe('ResizeGesture', () => {
 
       expect(handle().style.top).toBe('124px');
 
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize).toHaveBeenCalledWith(2, 30);
     });
@@ -493,8 +558,8 @@ describe('ResizeGesture', () => {
       mouse('mouseover', horizontal.th);
       mouse('mousedown', horizontal.handle(), { pageX: 100 });
       // Moving towards the inline start (left under RTL) widens the column.
-      mouse('mousemove', window, { pageX: 70 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageX: 70 });
+      mouse('mouseup', document.documentElement);
 
       expect(horizontal.owner.setManualSize).toHaveBeenLastCalledWith(3, 30);
     });
@@ -527,12 +592,12 @@ describe('ResizeGesture', () => {
 
         mouse('mouseover', th);
         mouse('mousedown', handle(), { pageX: 100 });
-        mouse('mousemove', window, { pageX: 70 });
+        mouse('mousemove', document.documentElement, { pageX: 70 });
 
         expect(owner.clampSize).toHaveBeenLastCalledWith(110);
         expect(handle().style.left).toBe('14px');
 
-        mouse('mouseup', window);
+        mouse('mouseup', document.documentElement);
 
         expect(owner.setManualSize).toHaveBeenLastCalledWith(3, 110);
       });
@@ -542,8 +607,8 @@ describe('ResizeGesture', () => {
 
         mouse('mouseover', th);
         mouse('mousedown', handle(), { pageX: 100 });
-        mouse('mousemove', window, { pageX: 130 });
-        mouse('mouseup', window);
+        mouse('mousemove', document.documentElement, { pageX: 130 });
+        mouse('mouseup', document.documentElement);
 
         expect(owner.setManualSize).toHaveBeenLastCalledWith(3, 50);
       });
@@ -556,11 +621,11 @@ describe('ResizeGesture', () => {
         expect(handle().style.right).toBe('44px');
 
         mouse('mousedown', handle(), { pageX: 100 });
-        mouse('mousemove', window, { pageX: 130 });
+        mouse('mousemove', document.documentElement, { pageX: 130 });
 
         expect(handle().style.right).toBe('14px');
 
-        mouse('mouseup', window);
+        mouse('mouseup', document.documentElement);
 
         expect(owner.setManualSize).toHaveBeenLastCalledWith(3, 110);
       });
@@ -580,8 +645,8 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', vertical.th);
       mouse('mousedown', vertical.handle(), { pageY: 100 });
-      mouse('mousemove', window, { pageY: 130 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageY: 130 });
+      mouse('mouseup', document.documentElement);
 
       expect(vertical.owner.setManualSize).toHaveBeenLastCalledWith(2, 30);
     });
@@ -683,11 +748,11 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageX: 100 });
-      mouse('mousemove', window, { pageX: 130 });
+      mouse('mousemove', document.documentElement, { pageX: 130 });
 
       expect(owner.clampSize).toHaveBeenLastCalledWith(95);
 
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize).toHaveBeenLastCalledWith(3, 95);
       expect(hot.runHooks).toHaveBeenCalledWith('afterTestResize', 95, 3, false);
@@ -702,7 +767,7 @@ describe('ResizeGesture', () => {
       expect(handle().style.left).toBe('124px');
 
       mouse('mousedown', handle(), { pageX: 100 });
-      mouse('mousemove', window, { pageX: 130 });
+      mouse('mousemove', document.documentElement, { pageX: 130 });
 
       expect(handle().style.left).toBe('154px');
       // The guide follows the handle, and the size the pointer describes is the rendered one.
@@ -715,7 +780,7 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageX: 100 });
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize).not.toHaveBeenCalled();
     });
@@ -725,12 +790,12 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageX: 100 });
-      mouse('mousemove', window, { pageX: 70 });
+      mouse('mousemove', document.documentElement, { pageX: 70 });
 
       // The handle stays on the inline-start edge, which moves with the pointer.
       expect(handle().style.left).toBe('14px');
 
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize).toHaveBeenLastCalledWith(3, 95);
     });
@@ -740,8 +805,8 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageX: 100 });
-      mouse('mousemove', window, { pageX: 70 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageX: 70 });
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize).toHaveBeenLastCalledWith(3, 95);
     });
@@ -752,8 +817,8 @@ describe('ResizeGesture', () => {
       hot.runHooks.mockImplementation(hookName => (hookName === 'beforeTestResize' ? false : undefined));
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageX: 100 });
-      mouse('mousemove', window, { pageX: 130 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageX: 130 });
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize).toHaveBeenLastCalledWith(3, 65);
     });
@@ -779,7 +844,7 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 0 });
-      mouse('mousemove', window, { pageY: 20 });
+      mouse('mousemove', document.documentElement, { pageY: 20 });
 
       // The premise: a drag attaches both elements, so the detach below has something to remove.
       expect(handle().parentNode).toBe(rootElement);
@@ -793,7 +858,7 @@ describe('ResizeGesture', () => {
       expect(settled).toHaveBeenCalledTimes(1);
       expect(settled.mock.calls[0][0].journal).toEqual([]);
 
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(afterResizeCalls(hot)).toEqual([['afterTestResize', 20, 2, false]]);
       // The release records the drag in a step of its own.
@@ -807,8 +872,8 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 0 });
-      mouse('mousemove', window, { pageY: 20 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageY: 20 });
+      mouse('mouseup', document.documentElement);
 
       expect(handle().parentNode).toBe(rootElement);
       expect(guide().parentNode).toBe(rootElement);
@@ -821,7 +886,7 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 0 });
-      mouse('mousemove', window, { pageY: 20 });
+      mouse('mousemove', document.documentElement, { pageY: 20 });
 
       const handleElement = handle();
 
@@ -829,7 +894,7 @@ describe('ResizeGesture', () => {
 
       expect(rootElement.querySelector('.testResizer')).toBe(null);
 
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(hot.runHooks).not.toHaveBeenCalled();
 
@@ -848,9 +913,9 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle());
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
       mouse('mousedown', handle());
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       // the double-click window, and the announcement of the pick that the first release armed
       expect(hot._registerTimeout).toHaveBeenCalledTimes(2);
@@ -880,7 +945,7 @@ describe('ResizeGesture', () => {
     function arm({ th, handle }) {
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageX: 30, pageY: 30 });
-      mouse('mouseup', window, { pageX: 30, pageY: 30 });
+      mouse('mouseup', document.documentElement, { pageX: 30, pageY: 30 });
     }
 
     function placeHeader(th) {
@@ -935,8 +1000,8 @@ describe('ResizeGesture', () => {
       placeHeader(context.th);
       mouse('mouseover', context.th);
       mouse('mousedown', context.handle(), { pageX: 30 });
-      mouse('mousemove', window, { pageX: 50 });
-      mouse('mouseup', window, { pageX: 50 });
+      mouse('mousemove', document.documentElement, { pageX: 50 });
+      mouse('mouseup', document.documentElement, { pageX: 50 });
       context.owner.setManualSize.mockClear();
       press(context.th, { clientX: 260 });
 
@@ -951,8 +1016,8 @@ describe('ResizeGesture', () => {
       placeHeader(context.th);
       mouse('mouseover', context.th);
       mouse('mousedown', context.handle(), { pageX: 30 });
-      mouse('mousemove', window, { pageX: 15 });
-      mouse('mouseup', window, { pageX: 15 });
+      mouse('mousemove', document.documentElement, { pageX: 15 });
+      mouse('mouseup', document.documentElement, { pageX: 15 });
       context.owner.setManualSize.mockClear();
       press(context.th, { clientX: 260 });
 
@@ -967,7 +1032,7 @@ describe('ResizeGesture', () => {
       mouse('mousedown', context.handle(), { pageX: 30 });
       // 500ms later the window ends and the count is back to 0
       context.gesture.afterMouseDownTimeout();
-      mouse('mouseup', window, { pageX: 30 });
+      mouse('mouseup', document.documentElement, { pageX: 30 });
       press(context.th, { clientX: 260 });
 
       expect(context.owner.setManualSize.mock.calls).toEqual([[3, 160]]);
@@ -1024,7 +1089,7 @@ describe('ResizeGesture', () => {
       placeHeader(context.th);
       arm(context);
       mouse('mousedown', context.handle(), { pageX: 30 });
-      mouse('mouseup', window, { pageX: 30 });
+      mouse('mouseup', document.documentElement, { pageX: 30 });
       press(context.th, { clientX: 260 });
 
       expect(context.owner.setManualSize).not.toHaveBeenCalled();
@@ -1039,9 +1104,9 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle());
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
       mouse('mousedown', handle());
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       timeouts[0]();
 
@@ -1054,9 +1119,9 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle());
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
       mouse('mousedown', handle());
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       owner.setManualSize.mockClear();
       hot.runHooks.mockClear();
@@ -1072,7 +1137,7 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle());
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       timeouts[0]();
 
@@ -1091,7 +1156,7 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle());
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
       mouse('mousedown', handle());
 
       expect(handle().classList.contains('active')).toBe(true);
@@ -1108,8 +1173,8 @@ describe('ResizeGesture', () => {
 
       owner.setManualSize.mockClear();
       hot.runHooks.mockClear();
-      mouse('mousemove', window, { pageY: 40 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageY: 40 });
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize).not.toHaveBeenCalled();
       expect(hot.runHooks).not.toHaveBeenCalled();
@@ -1129,8 +1194,8 @@ describe('ResizeGesture', () => {
       expect(handle().classList.contains('active')).toBe(true);
       expect(guide().classList.contains('active')).toBe(true);
 
-      mouse('mousemove', window, { pageY: 40 });
-      mouse('mouseup', window);
+      mouse('mousemove', document.documentElement, { pageY: 40 });
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize).toHaveBeenCalledWith(2, 30);
     });
@@ -1147,9 +1212,9 @@ describe('ResizeGesture', () => {
 
       mouse('mouseover', th);
       mouse('mousedown', handle(), { pageY: 10 });
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
       mouse('mousedown', handle(), { pageY: 10 });
-      mouse('mousemove', window, { pageY: 40 });
+      mouse('mousemove', document.documentElement, { pageY: 40 });
 
       expect(owner.clampSize).toHaveBeenLastCalledWith(30);
       expect(owner.setManualSize).not.toHaveBeenCalled();
@@ -1163,12 +1228,12 @@ describe('ResizeGesture', () => {
 
       owner.setManualSize.mockClear();
       hot.runHooks.mockReset();
-      mouse('mousemove', window, { pageY: 70 });
+      mouse('mousemove', document.documentElement, { pageY: 70 });
 
       expect(owner.clampSize).toHaveBeenLastCalledWith(60);
       expect(owner.setManualSize).not.toHaveBeenCalled();
 
-      mouse('mouseup', window);
+      mouse('mouseup', document.documentElement);
 
       expect(owner.setManualSize.mock.calls).toEqual([[2, 60]]);
       expect(hot.runHooks).toHaveBeenCalledWith('beforeTestResize', 60, 2, false);

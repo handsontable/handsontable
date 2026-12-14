@@ -60,7 +60,24 @@ class MyEditor extends BaseEditor { ... }
 
 Handsontable calls a validator with the cell's properties object as `this`. That object holds the cell position and the Handsontable instance.
 
-When you define the column object outside a typed settings object, TypeScript infers `this` from that column object. It then reports an error such as `Property 'instance' does not exist on type '{ data: string; ... }'`. To fix it, declare `this` as the first parameter and type it as `CellProperties`:
+Inside a typed settings object, TypeScript types `this` as `CellProperties` for you. That covers `new Handsontable(container, { ... })`, an object typed as `GridSettings` or `ColumnSettings`, and a column array annotated as `ColumnSettings[]` or checked with `satisfies ColumnSettings[]`:
+
+```typescript
+import type { ColumnSettings } from 'handsontable';
+
+const columns: ColumnSettings[] = [{
+  data: 'sku',
+  type: 'text',
+  validator(value, callback) {
+    const skus = this.instance.getDataAtCol(this.visualCol);
+    const isDuplicate = skus.some((sku, visualRow) => visualRow !== this.visualRow && sku === value);
+
+    callback(!isDuplicate);
+  },
+}];
+```
+
+When you define the column object without a type, TypeScript infers `this` from that column object. It then reports an error such as `Property 'instance' does not exist on type '{ data: string; ... }'`. To fix it, annotate the array as in the example above, or declare `this` as the first parameter and type it as `CellProperties`:
 
 ```typescript
 import type { CellProperties } from 'handsontable';

@@ -153,12 +153,18 @@ The MultiSelect editor is a dropdown with selectable items. You can select items
 
 When the dropdown opens, the initial focus depends on the [**`searchInput`**](@/api/options.md#searchinput) option: if filtering is enabled, the search input is focused by default; if filtering is disabled, the first item in the list is focused.
 
+When a keystroke in the search input changes the list, a screen reader announces how many items are left and reads the first one. A search that matches no item shows a "No results found" message below the input, and a screen reader announces it once. Both messages use the grid's [`language`](@/api/options.md#language). With [`ariaTags`](@/api/options.md#ariatags) set to `false`, the editor announces nothing, but still shows the message.
+
 - <kbd>**↑**</kbd><kbd>**↓**</kbd> – Move the focus between items in the dropdown list. When the search input is visible, use <kbd>**↓**</kbd> to move focus from the search input into the list, and <kbd>**↑**</kbd> to move focus back into the search input.
 - <kbd>**Space**</kbd> or <kbd>**Enter**</kbd> – Toggle the selection of the focused item. The behavior depends on the [**`enterCommits`**](@/api/options.md#entercommits) option:
   - When `enterCommits` is `true` (default): <kbd>**Enter**</kbd> closes the editor and commits the selection; <kbd>**Space**</kbd> toggles the focused item's selection.
   - When `enterCommits` is `false`: <kbd>**Enter**</kbd> toggles the focused item's selection; <kbd>**Space**</kbd> has no effect.
 
 Each selection (or deselection) immediately updates the underlying cell data.
+
+When the number of selected items reaches [`maxSelections`](@/api/options.md#maxselections), the editor blocks the unselected items. They stay in the list, and you can still move the focus to them. They look dimmed, and a click, <kbd>**Space**</kbd>, or <kbd>**Enter**</kbd> with `enterCommits: false` doesn't select them. A screen reader reads them as unavailable, and announces once, in the grid's [`language`](@/api/options.md#language), that the limit is reached. An editor that opens with the limit already reached announces nothing. Deselect an item to unblock the rest. With [`ariaTags`](@/api/options.md#ariatags) set to `false`, the items are still blocked and dimmed, but the editor announces nothing. In a [custom language pack](@/guides/internationalization/language/language.md#create-custom-languages), the message is the `Editor:announcement.multiSelectLimitReached` phrase, and `[count]` in it stands for the limit.
+
+With a [validator](@/guides/cell-functions/cell-validator/cell-validator.md) and [`allowInvalid: false`](@/api/options.md#allowinvalid), the cell doesn't store a selection the validator rejects. The item stays selected in the list. With [`ariaTags`](@/api/options.md#ariatags) set to `true` (default), a screen reader announces the rejection, and the search input, when shown, gets `aria-invalid="true"`. <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, and a click outside the list validate the selection again and keep the list open while the validator rejects it. Change the selection until the validator accepts it, or press <kbd>**Escape**</kbd> to close the list. The cell keeps the last selection the validator accepted, and its chips show that selection, with no sign of the rejection.
 
 For the full list of default keyboard shortcuts, see [keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#multiselect-editor-keyboard-shortcuts).
 

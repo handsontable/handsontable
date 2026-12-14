@@ -1,7 +1,10 @@
-import { A11Y_LABEL } from '../../helpers/a11y';
-import { getDeepActiveElement, setAttribute } from '../../helpers/dom/element';
+import EventManager from '../../eventManager';
+import { getDeepActiveElement } from '../../helpers/dom/element';
+import { createTextInput } from '../../utils/ui/controls/textInput';
+import type { TextInputHandle } from '../../utils/ui/controls/types';
 
 const INPUT_CLASS = 'htEditableHeaderInput';
+const FIELD_CLASS = 'htEditableHeaderField';
 
 /**
  * The box the input is laid over, in pixels, relative to the element the input is mounted in.
@@ -26,6 +29,14 @@ export interface HeaderEditorOptions {
    */
   container: HTMLElement;
   /**
+   * The grid's `ariaTags` setting, passed to the shared text input.
+   */
+  ariaTags: boolean;
+  /**
+   * The id of the input, unique in the document.
+   */
+  id: string;
+  /**
    * Called when the input loses the focus while open. The host decides whether that commits.
    */
   onBlur: () => void;
@@ -41,9 +52,14 @@ export class HeaderEditor {
    */
   #options: HeaderEditorOptions;
   /**
-   * The input, created on the first open.
+   * The labeled field that holds the input, created on the first open.
    */
-  #input: HTMLInputElement | null = null;
+  #field: TextInputHandle | null = null;
+  /**
+   * The editor's own listeners. Not the plugin's: the plugin clears its event manager on disable and
+   * keeps this editor for the next enable.
+   */
+  #eventManager: EventManager = new EventManager(this);
   /**
    * Whether the input is shown.
    */
@@ -84,7 +100,7 @@ export class HeaderEditor {
    * @returns {HTMLInputElement|null}
    */
   getInputElement(): HTMLInputElement | null {
-    return this.#input;
+    return this.#field?.control ?? null;
   }
 
   /**
@@ -93,7 +109,7 @@ export class HeaderEditor {
    * @returns {string}
    */
   getValue(): string {
-    return this.#input?.value ?? '';
+    return this.#field?.getValue() ?? '';
   }
 
   /**
@@ -102,17 +118,19 @@ export class HeaderEditor {
    * @param {HeaderEditorRect} rect The header's box.
    * @param {string} value The text to start from.
    * @param {object} a11y The accessible name and the text direction.
-   * @param {string} a11y.label The accessible name of the input.
+   * @param {string} a11y.label The accessible name of the input, written as its hidden label.
    * @param {string} a11y.dir The text direction, `'ltr'` or `'rtl'`.
    */
   open(rect: HeaderEditorRect, value: string, { label, dir }: { label: string; dir: 'ltr' | 'rtl' }) {
-    const input = this.#ensureInput();
+    const field = this.#ensureField();
+    const input = field.control;
 
-    input.value = value;
+    field.setValue(value);
     input.dir = dir;
-    setAttribute(input, [A11Y_LABEL(label)]);
+    // The label is the name with `ariaTags` off too, and follows a language change on the next open.
+    field.label.textContent = label;
     this.reposition(rect);
-    input.style.display = '';
+    field.element.style.display = '';
     this.#opened = true;
     input.focus({ preventScroll: true });
     input.select();
@@ -124,16 +142,16 @@ export class HeaderEditor {
    * @param {HeaderEditorRect} rect The header's box.
    */
   reposition(rect: HeaderEditorRect) {
-    const input = this.#input;
+    const element = this.#field?.element;
 
-    if (input === null) {
+    if (element === undefined) {
       return;
     }
 
-    input.style.top = `${rect.top}px`;
-    input.style.left = `${rect.left}px`;
-    input.style.width = `${rect.width}px`;
-    input.style.height = `${rect.height}px`;
+    element.style.top = `${rect.top}px`;
+    element.style.left = `${rect.left}px`;
+    element.style.width = `${rect.width}px`;
+    element.style.height = `${rect.height}px`;
   }
 
   /**
@@ -143,8 +161,8 @@ export class HeaderEditor {
     this.#opened = false;
     this.#composing = false;
 
-    if (this.#input) {
-      this.#input.style.display = 'none';
+    if (this.#field) {
+      this.#field.element.style.display = 'none';
     }
   }
 
@@ -153,37 +171,45 @@ export class HeaderEditor {
    */
   destroy() {
     this.close();
-    this.#input?.remove();
-    this.#input = null;
+    this.#eventManager.destroy();
+    this.#field?.destroy();
+    this.#field = null;
   }
 
   /**
-   * Creates the input on the first open.
+   * Creates the field on the first open: a shared text input named by a hidden label.
    *
-   * @returns {HTMLInputElement}
+   * @returns {TextInputHandle}
    */
-  #ensureInput(): HTMLInputElement {
-    if (this.#input !== null) {
-      return this.#input;
+  #ensureField(): TextInputHandle {
+    if (this.#field !== null) {
+      return this.#field;
     }
 
-    const { rootDocument, container } = this.#options;
-    const input = rootDocument.createElement('input');
+    const { rootDocument, container, ariaTags, id } = this.#options;
+    const field = createTextInput({
+      rootDocument,
+      eventManager: this.#eventManager,
+      ariaTags,
+      id,
+      label: '',
+      hideLabel: true,
+      className: INPUT_CLASS,
+    });
+    const input = field.control;
 
-    input.type = 'text';
-    input.className = INPUT_CLASS;
-    input.autocomplete = 'off';
+    field.element.classList.add(FIELD_CLASS);
+    field.element.style.display = 'none';
     input.spellcheck = false;
     // Marks the input as the grid's own, so the grid keeps listening while it holds the focus.
     input.setAttribute('data-hot-input', '');
-    input.style.display = 'none';
-    input.addEventListener('compositionstart', this.#onCompositionStart);
-    input.addEventListener('compositionend', this.#onCompositionEnd);
-    input.addEventListener('blur', this.#onBlur);
-    container.appendChild(input);
-    this.#input = input;
+    this.#eventManager.addEventListener(input, 'compositionstart', this.#onCompositionStart);
+    this.#eventManager.addEventListener(input, 'compositionend', this.#onCompositionEnd);
+    this.#eventManager.addEventListener(input, 'blur', this.#onBlur);
+    container.appendChild(field.element);
+    this.#field = field;
 
-    return input;
+    return field;
   }
 
   /**
@@ -205,7 +231,7 @@ export class HeaderEditor {
    * window lost the focus (another window, the browser's developer tools): the user is not done typing.
    */
   #onBlur = () => {
-    if (this.#opened && getDeepActiveElement(this.#options.rootDocument) !== this.#input) {
+    if (this.#opened && getDeepActiveElement(this.#options.rootDocument) !== this.#field?.control) {
       this.#options.onBlur();
     }
   };

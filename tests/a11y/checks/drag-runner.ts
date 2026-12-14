@@ -78,7 +78,8 @@ export async function resolvePoint(page: Page, root: string, point: Point): Prom
       // The smallest element whose text starts with it: a list's text starts with its first item's too.
       const area = (node: Element) => node.getBoundingClientRect().width * node.getBoundingClientRect().height;
 
-      el = [...document.querySelectorAll(`${spec.within} td, ${spec.within} [role]`)]
+      // A native `button` has its role without the attribute (a sheet tab is one).
+      el = [...document.querySelectorAll(`${spec.within} td, ${spec.within} [role], ${spec.within} button`)]
         .filter(node => shown(node) && (node.textContent ?? '').trim().startsWith(spec.text))
         .sort((left, right) => area(left) - area(right))[0];
     }

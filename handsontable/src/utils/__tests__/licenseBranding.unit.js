@@ -400,6 +400,29 @@ describe('licenseBranding', () => {
       expect(getPoweredByBar(hotInstance)).toBeNull();
     });
 
+    // The mirror of the loop above: the bar follows the flag, whatever state the license is in. That
+    // includes a perpetual key on a build past its maintenance date (`release_expired`) and a subscription
+    // past its grace period (`usage_hard_stop`), which renders nothing else. The legacy, `invalid` and
+    // `missing` states are left out, because `_getLicenseState` never gives their keys the flag.
+    it.each([
+      'usage_valid', 'usage_notice', 'usage_soft_stop', 'usage_hard_stop', 'release_valid', 'release_expired',
+    ].flatMap(state => [
+      [state, 'both channels open', { console: true, ui: true }],
+      [state, '`no-ui-warns`', { console: true, ui: false }],
+    ]))('should mount the bar for the "%s" state of a key with the `attribution-bar` flag and %s', (
+      state, _label, channels,
+    ) => {
+      setLifecycle(state, { licensedUntil: '2027-11-04' }, channels, true);
+      const hotInstance = createMockHotInstanceWithBottomSlot();
+
+      initLicenseBranding(hotInstance);
+
+      expect(getPoweredByBar(hotInstance)).not.toBeNull();
+      // The bar is all these states show: no lock and no corner badge.
+      expect(hotInstance.rootOverlaysElement.children).toHaveLength(0);
+      expect(hotInstance.rootElement.classList.contains('ht-license-badge-on')).toBe(false);
+    });
+
     it('should render one link to handsontable.com, named by its visible text, with a decorative logomark', () => {
       setLifecycle('trial_valid', { daysRemaining: 5 }, { console: true, ui: true }, true);
       const hotInstance = createMockHotInstanceWithBottomSlot();
@@ -674,6 +697,61 @@ describe('licenseBranding', () => {
       // ...and re-armed once it leaves, so the next corner hover shows the tooltip again.
       roamPointerOver(hotInstance.rootElement);
       expect(wrapper.classList.contains('is-dismissed')).toBe(false);
+    });
+
+    it('should build the close as a ghost icon-only button of the shared UI layer', () => {
+      setLifecycle('trial_soft_stop');
+      const hotInstance = createMockHotInstance();
+
+      initLicenseBranding(hotInstance);
+
+      const closeButton = hotInstance.rootOverlaysElement.querySelector('.ht-license-popover__close');
+      const icons = closeButton.querySelectorAll('.ht-icon');
+
+      expect(closeButton.tagName).toBe('BUTTON');
+      expect(closeButton.getAttribute('type')).toBe('button');
+      expect(closeButton.getAttribute('aria-label')).toBe('Close');
+      expect([...closeButton.classList].sort())
+        .toEqual(['ht-button', 'ht-button--ghost', 'ht-button--icon-only', 'ht-license-popover__close']);
+      expect(icons.length).toBe(1);
+      expect([...icons[0].classList].sort())
+        .toEqual(['ht-button__icon', 'ht-icon', 'ht-icon-chip-close', 'ht-license-popover__close-icon']);
+    });
+
+    it('should stop answering the close button once the grid is destroyed', () => {
+      setLifecycle('trial_soft_stop');
+      const hotInstance = createMockHotInstance();
+
+      initLicenseBranding(hotInstance);
+
+      const popover = hotInstance.rootOverlaysElement.querySelector('.ht-license-popover');
+
+      hotInstance.hooks.addHook.afterDestroy();
+      popover.querySelector('.ht-license-popover__close').click();
+
+      expect(popover.classList.contains('is-open')).toBe(true);
+    });
+
+    it('should keep one close icon with the button\'s classes when a theme change rebuilds it', () => {
+      setLifecycle('trial_soft_stop');
+      const hotInstance = createMockHotInstance();
+
+      initLicenseBranding(hotInstance);
+
+      const closeButton = hotInstance.rootOverlaysElement.querySelector('.ht-license-popover__close');
+      const builtIcon = closeButton.querySelector('.ht-icon');
+
+      // An icon built from a theme's icon mapping carries the revision stamp; with no theme manager left,
+      // the re-sync rebuilds it as the plain glyph.
+      builtIcon.dataset.htIconsRevision = '1';
+      hotInstance.hooks.addHook.afterSetTheme();
+
+      const icons = closeButton.querySelectorAll('.ht-icon');
+
+      expect(icons.length).toBe(1);
+      expect(icons[0]).not.toBe(builtIcon);
+      expect([...icons[0].classList].sort())
+        .toEqual(['ht-button__icon', 'ht-icon', 'ht-icon-chip-close', 'ht-license-popover__close-icon']);
     });
   });
 

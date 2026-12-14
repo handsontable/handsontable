@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the core stylesheet being injected again for every grid built in a document of another window, such as a grid in an iframe built from the parent page.",
+  "type": "fixed",
+  "issueOrPR": 14578,
+  "breaking": false,
+  "framework": "none"
+}

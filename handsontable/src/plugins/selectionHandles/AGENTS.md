@@ -22,17 +22,32 @@ guarantees this plugin's state is already settled when that guard reads it. See
 
 ## The drag session is one object, cleared in one place
 
-`#drag` holds the edge, layer, the four range bounds and the focus cell. Alongside it: `#lastCoords`,
+`#drag` holds the edge, layer, the four range bounds, and the focus cell. Alongside it: `#lastCoords`,
 `#bodyCursor` (the host cursor, saved so it can be restored) and `#pointerPosition` (so an auto-scroll can
 continue the resize without a new pointer event).
 
-`#endDrag()` is the single teardown, and `disablePlugin()` calls it **and** clears the hovered layer
+`#endDrag()` is the single teardown, and `disablePlugin()` calls it, then `cancelOwner(this)`, **and** clears the hovered layer
 (`selection.setHandlesHoveredLayer(null)`). Clearing fields by hand instead leaves the host cursor stuck or
 a handle painted as hovered.
 
+## The drag runs on the drag controller
+
+`#onHandleMouseDown` hands the press to `hot._getDragController().press()` (`../../dragController/AGENTS.md`) with
+threshold `DRAG_THRESHOLD` and the plugin as the owner. The plugin binds no `mousemove` or `mouseup` for the drag:
+`onStart` sets `#pressMoved`, `onMove` is `#onMouseMove` (called only past the threshold), and `onRelease` and
+`onClick` are `#onHandleMouseUp`, so a sub-threshold release arms the pick. `#onDragCancel` handles the cancel
+for every reason (Escape, `contextmenu`, `blur`, `pointercancel`, `lostcapture`, `api`, `dataReplace`, `replaced`,
+`destroy`): it runs `#endDrag()`, which restores the body cursor and the `ht__resizing-selection--*` class, and
+keeps the range as the drag left it. That matches a cancelled range selection drag (TableView
+`#onRangeDragCancel`), which keeps the range grown so far. The rest of the press does nothing, because the
+controller ignores it after a cancel. `disablePlugin()` and `destroy()` end the drag (`#endDrag()`) before
+`cancelOwner(this)`.
+
+Pinned by `__tests__/dragCancel.unit.js`.
+
 ## A click on a handle arms a pick: "click, then click" (WCAG 2.5.7)
 
-A press and release on a handle that move less than `DRAG_THRESHOLD` (3px) are a click. `#onHandleMouseUp` (the document `mouseup` of a session, which replaces `#endDrag` there) arms `armPick()` (`../../utils/armedPick.ts`) with the session as it was when the handle was pressed, and the next click on the grid runs `#resizeSelection()` with that session and the click's position, so a pick moves the edge exactly as the drag's last `mousemove` would, `clampEdge()` included. `#resizeSelection()` takes the session as an argument for that reason: `#drag` is already `null` when the pick runs. The pick does nothing when the layer's range is no longer the one the handle was clicked on (a key moved it). A second click on the same handle ends the pick (`#pressedWhileArmed`); another handle starts its own. The armed handle gets the root class `ht__picking-selection--<edge>` and the held style. `#onMouseMove` (and `#onAfterScroll`) resize only once the press has moved past the threshold: the handle is a 4px strip on a cell border, and a pointer that slips onto the next cell during a click would otherwise change the selection the pick is armed for. A press or click outside the grid ends the pick and goes to the page (`armPick()`'s `root`). A change of the selection ends it too (`#onAfterSelection`, on `afterSelection`): after a key moved the selection the armed handle is gone, and a pick that stayed would swallow the next click. While a pick waits, the hover is frozen (`!this.#pick` in `#onCellMouseOver`, `#onRootMouseLeave` and `#onDocumentMouseUp`), because the target cell lies outside the selection and a hover that followed the pointer would take the armed handle away; `#pointerInside` keeps where the pointer is meanwhile, and `#syncHoveredLayer()` hands the hover back when the pick ends. The pick is cancelled in `disablePlugin()` and `destroy()`. A handle is thin (4px), so a release that lands beside it is possible: `armPick()` picks only with a click whose press it saw, which keeps that click from picking at once.
+A press and release on a handle that move less than `DRAG_THRESHOLD` (3px) are a click. `#onHandleMouseUp` (the drag controller's release of a session, which replaces `#endDrag` there) arms `armPick()` (`../../utils/armedPick.ts`) with the session as it was when the handle was pressed, and the next click on the grid runs `#resizeSelection()` with that session and the click's position, so a pick moves the edge exactly as the drag's last `mousemove` would, `clampEdge()` included. `#resizeSelection()` takes the session as an argument for that reason: `#drag` is already `null` when the pick runs. The pick does nothing when the layer's range is no longer the one the handle was clicked on (a key moved it). A second click on the same handle ends the pick (`#pressedWhileArmed`); another handle starts its own. The armed handle gets the root class `ht__picking-selection--<edge>` and the held style. `#onMouseMove` (and `#onAfterScroll`) resize only once the press has moved past the threshold (the controller's `threshold`, and `#pressMoved` for the scroll): the handle is a 4px strip on a cell border, and a pointer that slips onto the next cell during a click would otherwise change the selection the pick is armed for. A press or click outside the grid ends the pick and goes to the page (`armPick()`'s `root`). A change of the selection ends it too (`#onAfterSelection`, on `afterSelection`): after a key moved the selection the armed handle is gone, and a pick that stayed would swallow the next click. While a pick waits, the hover is frozen (`!this.#pick` in `#onCellMouseOver`, `#onRootMouseLeave` and `#onDocumentMouseUp`), because the target cell lies outside the selection and a hover that followed the pointer would take the armed handle away; `#pointerInside` keeps where the pointer is meanwhile, and `#syncHoveredLayer()` hands the hover back when the pick ends. The pick is cancelled in `disablePlugin()` and `destroy()`. A handle is thin (4px), so a release that lands beside it is possible: `armPick()` picks only with a click whose press it saw, which keeps that click from picking at once.
 
 ## `clampEdge()` — an edge may not cross its opposite
 
@@ -66,10 +81,12 @@ layer-to-layer hover, and zero cell repaints across a hover in and out (the last
 ## Two input rules
 
 - **A right-press must not start a resize.** It opens the context menu; without the guard the release would
-  also commit a resize.
-- **`mouseleave` on the root element and `mouseup` on `documentElement`** are raw listeners, not hooks —
-  a drag that ends outside the grid still has to end. They go through `this.eventManager`, so
-  `disablePlugin()` removes them.
+  also commit a resize. The guard is the drag controller's: `press()` starts no session for another button
+  than the primary one, and the plugin then sets nothing up.
+- **`mouseleave` on the root element and `mouseup` on `documentElement`** are raw listeners for the hover, not
+  hooks. They go through `this.eventManager`, so `disablePlugin()` removes them. The drag's own release comes
+  from the drag controller, which also listens on `documentElement`, so a drag that ends outside the grid still
+  ends.
 
 Mouse events are narrowed without `instanceof MouseEvent`, because the grid may live in an iframe whose
 constructor is a different realm's. MoveCells narrows identically.

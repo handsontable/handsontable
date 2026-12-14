@@ -14,9 +14,19 @@ export interface IconOptions {
    * Extra site-specific classes, e.g. a slot marker for `syncIcon`.
    */
   className?: string;
+  /**
+   * The document that creates the element: the one the icon is shown in. Defaults to the
+   * instance's `rootDocument`. A menu rendered in a `uiContainer` of another document passes its
+   * own, so an icons renderer that fills the element later (a framework root, a custom element)
+   * fills the element the menu shows, not a copy of it.
+   */
+  document?: Document;
 }
 
-type IconHost = Pick<HotInstance, 'rootDocument' | 'themeManager'>;
+/**
+ * What `createIcon()` needs from a Handsontable instance.
+ */
+export type IconHost = Pick<HotInstance, 'rootDocument' | 'themeManager'>;
 
 /**
  * Nested Handsontable instances that draw their icons with another instance's theme, keyed by
@@ -29,6 +39,9 @@ const iconSources = new WeakMap<object, Pick<HotInstance, 'themeManager'>>();
 
 /**
  * Makes a nested Handsontable instance draw its icons with another instance's theme mapping.
+ * Legacy: nothing in core calls it since the Filters by-value list stopped being a nested
+ * instance (20.0). It stays, and works, for code that imports it: the module ships a declaration
+ * file.
  * The source's `themeManager` is read on every call, so a later theme switch on the source is
  * followed. The nested instance's own `themeManager` still wins when it has one.
  *
@@ -82,7 +95,7 @@ export function createIcon(
     return themeManager.createIcon(name, options);
   }
 
-  const element = hot.rootDocument.createElement('i');
+  const element = (options.document ?? hot.rootDocument).createElement('i');
   const classes = [ICON_CLASS, getIconClassName(name)];
 
   if (options.flipInRtl) {
@@ -97,6 +110,22 @@ export function createIcon(
   element.setAttribute('aria-hidden', 'true');
 
   return element;
+}
+
+/**
+ * Marks an icon element with the revision of the theme's icon mapping it was built with, so a later
+ * `syncIcon()` on the same slot keeps it until the mapping moves. Does nothing when the instance has
+ * no theme manager: a plain glyph carries no stamp.
+ *
+ * @param {object} hot The Handsontable instance the icon was built for.
+ * @param {HTMLElement} icon The icon element `createIcon()` returned.
+ */
+export function stampIconRevision(hot: IconHost, icon: HTMLElement): void {
+  const themeManager = resolveThemeManager(hot);
+
+  if (themeManager) {
+    icon.dataset.htIconsRevision = String(themeManager.getIconsRevision());
+  }
 }
 
 /**
@@ -167,11 +196,7 @@ export function syncIcon(
     className: [options.className, slotClass].filter(Boolean).join(' '),
   });
 
-  const themeManager = resolveThemeManager(hot);
-
-  if (themeManager) {
-    icon.dataset.htIconsRevision = String(themeManager.getIconsRevision());
-  }
+  stampIconRevision(hot, icon);
 
   if (existing) {
     existing.replaceWith(icon);

@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "rtl-context-menu-submenu",
+  "surface": "The Alignment submenu of the context menu in a right-to-left grid: End to its parent item, ArrowLeft into the submenu and ArrowRight back, as the direction swaps the keys, and Escape back to the cell.",
+  "group": "menus",
+  "fixture": "screenreader-menus.html",
+  "catalogPages": ["context-menu-submenu"],
+  "query": "dir=rtl",
+  "criteria": ["1.3.1", "1.3.2", "2.1.1", "2.4.3", "4.1.2"],
+  "setup": [{"selectCell": [0, 0]}],
+  "steps": [
+    {
+      "id": "open-menu",
+      "action": {"press": "Shift+F10"},
+      "after": {"visible": ".htContextMenu .ht_master .htCore tbody td"},
+      "expect": [["insert row above"], ["menu"]],
+      "note": "Shift+F10 on Alice, in the right-to-left grid and document, opens the context menu with its first item highlighted."
+    },
+    {
+      "id": "end-to-alignment",
+      "action": {"press": "End"},
+      "expect": [["alignment"], ["submenu", "sub menu", "collapsed"]],
+      "note": "End highlights the last item, Alignment, the parent of a submenu (`aria-haspopup`, `aria-expanded=\"false\"`)."
+    },
+    {
+      "id": "open-submenu",
+      "action": {"press": "ArrowLeft"},
+      "expect": [["left"]],
+      "note": "In a right-to-left grid ArrowLeft opens the submenu, toward the side it opens on, with its first item, Left, highlighted. VoiceOver read only the parent item again on the same key in the left-to-right context menu and in the right-to-left column menu (context-menu-submenu, rtl-dropdown-menu)."
+    },
+    {
+      "id": "down-to-center",
+      "action": {"press": "ArrowDown"},
+      "expect": [["center"]]
+    },
+    {
+      "id": "close-submenu",
+      "action": {"press": "ArrowRight"},
+      "expect": [["alignment"]],
+      "note": "ArrowRight closes the submenu, and the focus returns to its parent item, Alignment."
+    },
+    {
+      "id": "close-menu",
+      "action": {"press": "Escape"},
+      "after": {"hidden": ".htContextMenu .ht_master .htCore tbody td"},
+      "expect": [["alice"]],
+      "note": "Escape closes the context menu and the focus returns to Alice, the cell it opened on."
+    }
+  ]
+}

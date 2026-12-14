@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "18.0.0/core-undo-methods",
+      "severity": "manual",
+      "line": 8
+    },
+    {
+      "ruleId": "18.0.0/core-undo-methods",
+      "severity": "manual",
+      "line": 15
+    }
+  ]
+}

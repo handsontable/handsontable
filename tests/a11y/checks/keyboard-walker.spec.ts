@@ -73,7 +73,7 @@ const INVENTORY_LINES = inventoryLines(readFileSync(new URL('./keyboard-shortcut
 const DOCS_ROWS = parseShortcutTables(readFileSync(new URL('../../../docs/content/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md', import.meta.url), 'utf8'));
 const WALK_CRITERIA = ['2.1.1', '2.1.2', '2.4.3', '3.2.1', '3.2.2'];
 const POPUP_STATES = new Set([
-  'context-menu', 'context-menu-submenu', 'dropdown-menu', 'editor', 'comment', 'formula-suggestions', 'formula-function-help',
+  'context-menu', 'context-menu-submenu', 'dropdown-menu', 'editor', 'editor-no-match', 'comment', 'formula-suggestions', 'formula-function-help',
   'formula-named-suggestion', 'header-editor',
 ]);
 const REST_STATES = new Set(['none', 'selection', 'data-provider']);

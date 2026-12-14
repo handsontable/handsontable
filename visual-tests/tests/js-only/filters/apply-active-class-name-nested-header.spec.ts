@@ -28,8 +28,8 @@ visualTest(__filename, {
 
   const cell = await selectCell(0, 2);
   const dropdownMenu = tablePage.locator(helpers.selectors.dropdownMenu);
-  const conditionsMenu = tablePage.locator('.htFiltersConditionsMenu .ht_master table');
-  const conditionCaption = dropdownMenu.getByRole('listbox').first().locator('.htUISelectCaption');
+  const conditionsMenu = tablePage.locator('.htFiltersConditionsMenu[data-ht-open]');
+  const conditionCaption = dropdownMenu.locator('.htUISelect .ht-select__value').first();
   const okButton = dropdownMenu.getByRole('button', { name: 'OK', exact: true });
   const topHeader = tablePage.locator('.ht_clone_top thead');
   const leafHeader = topHeader.locator('tr:last-child > th').filter({ hasText: 'Pricing' });

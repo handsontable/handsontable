@@ -173,6 +173,21 @@ export class MenuViewportClampPage {
    */
   async scrollState(kind: MenuKind): Promise<MenuScroll> {
     return this.page.evaluate((selector) => {
+      // The condition list is a listbox of the shared UI layer, not a menu grid: its `ul` scrolls. It is a scroll
+      // container whether or not it is capped, so what tells a capped list is the height limit written on its popup,
+      // reported here in the terms of a menu holder: `auto` when capped, `visible` when not.
+      const list = document.querySelector<HTMLElement>(`${selector}[data-ht-open] .ht-listbox`);
+
+      if (list) {
+        return {
+          clientHeight: list.clientHeight,
+          scrollHeight: list.scrollHeight,
+          scrollTop: list.scrollTop,
+          overflowY: (list.parentElement?.style.maxHeight ?? '') === '' ? 'visible' : 'auto',
+          overscrollBehavior: list.style.overscrollBehavior,
+        };
+      }
+
       const holder = document.querySelector<HTMLElement>(`${selector} .ht_master .wtHolder`);
 
       if (!holder) {
@@ -197,7 +212,9 @@ export class MenuViewportClampPage {
    */
   async lastItemBox(kind: MenuKind): Promise<{ top: number; bottom: number }> {
     return this.page.evaluate((selector) => {
-      const items = document.querySelectorAll(`${selector} .ht_master tbody td[role="menuitem"]`);
+      const items = document.querySelectorAll(
+        `${selector} .ht_master tbody td[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
+      );
       const { top, bottom } = items[items.length - 1].getBoundingClientRect();
 
       return { top, bottom };
@@ -278,7 +295,9 @@ export class MenuViewportClampPage {
    */
   async lastItemText(kind: MenuKind): Promise<string> {
     return this.page.evaluate((selector) => {
-      const items = document.querySelectorAll(`${selector} .ht_master tbody td[role="menuitem"]`);
+      const items = document.querySelectorAll(
+        `${selector} .ht_master tbody td[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
+      );
 
       return items[items.length - 1].textContent ?? '';
     }, MENU_SELECTOR[kind]);

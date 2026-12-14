@@ -28,7 +28,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('block');
+      expect(editor.closest('.htComments').style.display).toBe('block');
       expect(editor.value).toBe('');
       expect(document.activeElement).toBe(editor);
       expect(plugin.range).toEqualCellRange('highlight: 1,1 from: 1,1 to: 1,1');
@@ -60,7 +60,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('block');
+      expect(editor.closest('.htComments').style.display).toBe('block');
       expect(editor.value).toBe('');
       expect(document.activeElement).toBe(editor);
       expect(plugin.range).toEqualCellRange('highlight: 1,1 from: 1,1 to: 2,2');
@@ -110,7 +110,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('block');
+      expect(editor.closest('.htComments').style.display).toBe('block');
       expect(editor.value).toBe('');
       expect(document.activeElement).toBe(editor);
       expect(plugin.range).toEqualCellRange('highlight: 400,40 from: 400,40 to: 400,40');
@@ -149,7 +149,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('block');
+      expect(editor.closest('.htComments').style.display).toBe('block');
       expect(editor.value).toBe('Hello world!');
       expect(document.activeElement).toBe(editor);
       expect(plugin.range).toEqualCellRange('highlight: 1,1 from: 1,1 to: 1,1');
@@ -187,7 +187,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('block');
+      expect(editor.closest('.htComments').style.display).toBe('block');
       expect(document.activeElement).toBe(editor);
     });
 
@@ -206,7 +206,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('block');
+      expect(editor.closest('.htComments').style.display).toBe('block');
       expect(editor.value).toBe('');
       expect(document.activeElement).toBe(editor);
       expect(plugin.range).toEqualCellRange('highlight: 3,3 from: 3,3 to: 2,1');
@@ -233,7 +233,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('none');
+      expect(editor.closest('.htComments').style.display).toBe('none');
       expect(document.activeElement).not.toBe(editor);
       expect(getShortcutManager().getActiveContextName()).toBe('grid');
     });
@@ -254,7 +254,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('none');
+      expect(editor.closest('.htComments').style.display).toBe('none');
       expect(document.activeElement).not.toBe(editor);
       expect(getShortcutManager().getActiveContextName()).toBe('grid');
     });
@@ -276,7 +276,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const editor = plugin.getEditorInputElement();
 
-      expect(editor.parentNode.style.display).toBe('none');
+      expect(editor.closest('.htComments').style.display).toBe('none');
       expect(document.activeElement).not.toBe(editor);
       expect(getShortcutManager().getActiveContextName()).toBe('grid');
     });
@@ -477,7 +477,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const commentsInput = plugin.getEditorInputElement();
 
-      expect(commentsInput.parentNode.style.display).toEqual('block');
+      expect(commentsInput.closest('.htComments').style.display).toEqual('block');
 
       commentsInput.value = 'Test comment';
 
@@ -485,7 +485,7 @@ describe('Comments keyboard shortcut', () => {
       await waitForNextAnimationFrames(2);
 
       expect(getCellMeta(1, 1).comment).toEqual({ value: 'Test comment' });
-      expect(commentsInput.parentNode.style.display).toEqual('none');
+      expect(commentsInput.closest('.htComments').style.display).toEqual('none');
       expect(getSelectedRange()).toEqualCellRange(['highlight: 1,2 from: 1,2 to: 1,2']);
       expect(document.activeElement).toBe(getCell(1, 2));
     });
@@ -515,7 +515,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const commentsInput = plugin.getEditorInputElement();
 
-      expect(commentsInput.parentNode.style.display).toEqual('block');
+      expect(commentsInput.closest('.htComments').style.display).toEqual('block');
 
       commentsInput.value = 'Test comment';
 
@@ -523,7 +523,7 @@ describe('Comments keyboard shortcut', () => {
       await waitForNextAnimationFrames(2);
 
       expect(getCellMeta(2, 2).comment).toEqual({ value: 'Test comment' });
-      expect(commentsInput.parentNode.style.display).toEqual('none');
+      expect(commentsInput.closest('.htComments').style.display).toEqual('none');
       expect(getSelectedRange()).toEqualCellRange([
         'highlight: 2,3 from: 1,1 to: 2,3',
         'highlight: 3,3 from: 3,3 to: 4,5',
@@ -549,14 +549,14 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const commentsInput = plugin.getEditorInputElement();
 
-      expect(commentsInput.parentNode.style.display).toEqual('block');
+      expect(commentsInput.closest('.htComments').style.display).toEqual('block');
       commentsInput.value = 'Test comment';
 
       await keyDownUp(['SHIFT', 'TAB']);
       await waitForNextAnimationFrames(2);
 
       expect(getCellMeta(1, 1).comment).toEqual({ value: 'Test comment' });
-      expect(commentsInput.parentNode.style.display).toEqual('none');
+      expect(commentsInput.closest('.htComments').style.display).toEqual('none');
       expect(getSelectedLast()).toEqual([1, 0, 1, 0]);
       expect(document.activeElement).toBe(getCell(1, 0));
     });
@@ -582,7 +582,7 @@ describe('Comments keyboard shortcut', () => {
       const plugin = getPlugin('comments');
       const commentsInput = plugin.getEditorInputElement();
 
-      expect(commentsInput.parentNode.style.display).toEqual('block');
+      expect(commentsInput.closest('.htComments').style.display).toEqual('block');
 
       commentsInput.value = 'Test comment';
 
@@ -590,7 +590,7 @@ describe('Comments keyboard shortcut', () => {
       await waitForNextAnimationFrames(2);
 
       expect(getCellMeta(4, 4).comment).toEqual({ value: 'Test comment' });
-      expect(commentsInput.parentNode.style.display).toEqual('none');
+      expect(commentsInput.closest('.htComments').style.display).toEqual('none');
       expect(getSelectedRange()).toEqualCellRange([
         'highlight: 1,1 from: 1,1 to: 2,3',
         'highlight: 4,3 from: 3,3 to: 4,5',

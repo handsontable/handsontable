@@ -13,6 +13,7 @@ const CM_ALIAS = CONTEXT_MENU_ITEMS_NAMESPACE;
 
 export const CONTEXTMENU_LABEL = 'ContextMenu:label';
 export const DROPDOWNMENU_LABEL = 'DropdownMenu:label';
+export const DROPDOWNMENU_ITEMS_LABEL = 'DropdownMenu:itemsLabel';
 
 export const CONTEXTMENU_ITEMS_NO_ITEMS = `${CM_ALIAS}.noItems`;
 export const CONTEXTMENU_ITEMS_ROW_ABOVE = `${CM_ALIAS}.insertRowAbove`;
@@ -111,6 +112,7 @@ export const FILTERS_DIVS_FILTER_BY_VALUE = `${FILTERS_NAMESPACE}labels.filterBy
 
 export const FILTERS_LABELS_CONJUNCTION = `${FILTERS_NAMESPACE}labels.conjunction`;
 export const FILTERS_LABELS_DISJUNCTION = `${FILTERS_NAMESPACE}labels.disjunction`;
+export const FILTERS_LABELS_SECOND_CONDITION = `${FILTERS_NAMESPACE}labels.secondCondition`;
 
 export const FILTERS_VALUES_BLANK_CELLS = `${FILTERS_NAMESPACE}values.blankCells`;
 
@@ -122,6 +124,8 @@ export const FILTERS_BUTTONS_CANCEL = `${FILTERS_NAMESPACE}buttons.cancel`;
 export const FILTERS_BUTTONS_PLACEHOLDER_SEARCH = `${FILTERS_NAMESPACE}buttons.placeholder.search`;
 export const FILTERS_BUTTONS_PLACEHOLDER_VALUE = `${FILTERS_NAMESPACE}buttons.placeholder.value`;
 export const FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE = `${FILTERS_NAMESPACE}buttons.placeholder.secondValue`;
+
+export const FILTERS_ANNOUNCEMENT_VALUES_SHOWN = `${FILTERS_NAMESPACE}announcement.valuesShown`;
 
 export const PAGINATION_NAMESPACE = 'Pagination:';
 export const PAGINATION_SECTION = `${PAGINATION_NAMESPACE}section.pagination`;
@@ -159,6 +163,11 @@ export const CHECKBOX_CHECKED = `${CHECKBOX_RENDERER_NAMESPACE}checked`;
 export const CHECKBOX_UNCHECKED = `${CHECKBOX_RENDERER_NAMESPACE}unchecked`;
 export const CHECKBOX_HEADER_CHECK_ALL = `${CHECKBOX_RENDERER_NAMESPACE}headerCheckAll`;
 
+export const DIALOG_NAMESPACE = 'Dialog:';
+export const DIALOG_LABEL = `${DIALOG_NAMESPACE}labels.dialog`;
+export const DIALOG_ALERT_TITLE = `${DIALOG_NAMESPACE}titles.alert`;
+export const DIALOG_CONFIRM_TITLE = `${DIALOG_NAMESPACE}titles.confirm`;
+
 export const LOADING_NAMESPACE = 'Loading:';
 export const LOADING_TITLE = `${LOADING_NAMESPACE}title`;
 
@@ -176,6 +185,7 @@ export const EMPTY_DATA_STATE_DESCRIPTION_FILTERS = `${EMPTY_DATA_STATE_NAMESPAC
 export const EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET = `${EMPTY_DATA_STATE_NAMESPACE}buttons.filters.reset`;
 export const EMPTY_DATA_STATE_TITLE_LOADING = `${EMPTY_DATA_STATE_NAMESPACE}title.loading`;
 export const EMPTY_DATA_STATE_DESCRIPTION_LOADING = `${EMPTY_DATA_STATE_NAMESPACE}description.loading`;
+export const EMPTY_DATA_STATE_LOADED = `${EMPTY_DATA_STATE_NAMESPACE}loaded`;
 
 export const DATA_PROVIDER_NAMESPACE = 'DataProvider:';
 export const DATA_PROVIDER_ERRORS_FETCH = `${DATA_PROVIDER_NAMESPACE}errors.fetch`;
@@ -282,10 +292,22 @@ export const FORMULA_BUILDER_CELL_UNAVAILABLE = `${FORMULA_BUILDER_NAMESPACE}ann
 export const FORMULA_BUILDER_CELL_ERROR = `${FORMULA_BUILDER_NAMESPACE}announce.cellError`;
 export const FORMULA_BUILDER_DEPENDENT_ERROR = `${FORMULA_BUILDER_NAMESPACE}announce.dependentCellError`;
 export const FORMULA_BUILDER_DEPENDENT_ERRORS = `${FORMULA_BUILDER_NAMESPACE}announce.dependentCellErrors`;
+export const FORMULA_BUILDER_RANGE_PICK_STARTED = `${FORMULA_BUILDER_NAMESPACE}announce.rangePickStarted`;
 
 export const EDITOR_NAMESPACE = 'Editor:';
 export const EDITOR_INPUT_LABEL = `${EDITOR_NAMESPACE}labels.cellInput`;
 export const EDITOR_INPUT_LABEL_ROW_HEADER = `${EDITOR_NAMESPACE}labels.cellInputWithRowHeader`;
+export const EDITOR_CHOICE_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choiceAvailable`;
+export const EDITOR_CHOICES_AVAILABLE = `${EDITOR_NAMESPACE}announcement.choicesAvailable`;
+export const EDITOR_VALUE_REJECTED = `${EDITOR_NAMESPACE}announcement.valueRejected`;
+export const EDITOR_INCOMPLETE_DATE_DISCARDED = `${EDITOR_NAMESPACE}announcement.incompleteDateDiscarded`;
+export const EDITOR_MULTISELECT_LIST_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectList`;
+export const EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER = `${EDITOR_NAMESPACE}labels.multiSelectListWithRowHeader`;
+export const EDITOR_MULTISELECT_SEARCH_LABEL = `${EDITOR_NAMESPACE}labels.multiSelectSearch`;
+export const EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER = `${EDITOR_NAMESPACE}labels.multiSelectSearchWithRowHeader`;
+export const EDITOR_MULTISELECT_SEARCH_PLACEHOLDER = `${EDITOR_NAMESPACE}placeholders.multiSelectSearch`;
+export const EDITOR_MULTISELECT_NO_RESULTS = `${EDITOR_NAMESPACE}labels.multiSelectNoResults`;
+export const EDITOR_MULTISELECT_LIMIT_REACHED = `${EDITOR_NAMESPACE}announcement.multiSelectLimitReached`;
 
 export const COMMENTS_NAMESPACE = 'Comments:';
 export const COMMENTS_EDITOR_LABEL = `${COMMENTS_NAMESPACE}labels.editor`;

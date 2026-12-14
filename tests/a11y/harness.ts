@@ -1,6 +1,7 @@
 import { expect, devices, type Page } from '@playwright/test';
 import { awaitBundle } from '../fixtures/bundle';
 import { isLicensePreset, presetLicenseQuery } from '../fixtures/licenseTiers';
+import { COMBOBOX_LIST, COMBOBOX_OPTION_ROWS } from '../fixtures/pages/ComboboxPage';
 import { fixtureUrl as catalogFixtureUrl, type A11yPage, type A11yState } from './pages.mjs';
 
 /**
@@ -32,6 +33,12 @@ export function fixtureUrl(page: Pick<A11yPage, 'fixture' | 'query' | 'licensePr
 
   return `${url}&${presetLicenseQuery(page.licensePreset)}`;
 }
+
+/**
+ * The selector of the list an editor draws: the option list of the `autocomplete`, `dropdown` and
+ * `handsontable` editors (the page object's selector), and the multiselect editor's own list.
+ */
+export const EDITOR_LIST_SURFACE = `${COMBOBOX_LIST}, .ht-multi-select-editor`;
 
 export const DEFAULT_ROOT = '[data-testid="grid"]';
 export const DEFAULT_CELL: [number, number] = [1, 1];
@@ -71,7 +78,7 @@ export type HotInstance = {
   selectCells(ranges: number[][]): boolean;
   getSelectedRangeLast(): { highlight: { row: number; col: number }; from: { row: number; col: number }; to: { row: number; col: number } } | undefined;
   getSelected(): number[][] | undefined;
-  getActiveEditor(): { isOpened(): boolean; htEditor?: { countRenderedRows(): number } } | undefined;
+  getActiveEditor(): { isOpened(): boolean; TEXTAREA?: HTMLElement } | undefined;
   isListening(): boolean;
   isRtl(): boolean;
   countRows(): number;
@@ -230,19 +237,22 @@ export async function highlightMenuItem(page: Page, menu: string, label: string)
  * @param root The root container selector.
  */
 export async function expectEditorOpen(page: Page, root: string): Promise<void> {
-  await expect.poll(() => page.evaluate((selector) => {
+  await expect.poll(() => page.evaluate(([selector, listSelector, optionRows]) => {
     const hot = (document.querySelector(selector)?.querySelector('.ht-root-wrapper') as RootWrapper | null)?.__hotInstance;
     const editor = hot?.getActiveEditor();
 
     if (!editor?.isOpened()) {
       return 'closed';
     }
-    if (editor.htEditor && editor.htEditor.countRenderedRows() <= 0) {
+    // A list editor's holder holds a list; it is drawn once it holds an option.
+    const holder = editor.TEXTAREA?.closest('.handsontableInputHolder');
+
+    if (holder?.querySelector(listSelector) && holder.querySelectorAll(optionRows).length <= 0) {
       return 'list not drawn';
     }
 
     return 'open';
-  }, root), { message: 'the editor opened from the keyboard' }).toBe('open');
+  }, [root, COMBOBOX_LIST, COMBOBOX_OPTION_ROWS] as const), { message: 'the editor opened from the keyboard' }).toBe('open');
 }
 
 /**
@@ -307,6 +317,12 @@ export const STATES: Record<A11yState, (page: Page, entry: A11yPage, root: strin
     await selectCell(page, root, cell);
     await page.keyboard.press('Enter');
     await expectEditorOpen(page, root);
+  },
+  // A search that matches nothing: the list is empty and the editor shows its "no results" text.
+  'editor-no-match': async(page, entry, root, cell) => {
+    await STATES.editor(page, entry, root, cell);
+    await page.keyboard.type('zzz');
+    await expect(page.locator(`${root} .ht-multi-select-editor-no-results`)).toBeVisible();
   },
   comment: async(page, _entry, root, cell) => {
     // Ctrl+Alt+M on the grid context shows the comment editor and focuses it, which is the state a

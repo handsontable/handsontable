@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the pagination bar announcing the page to screen readers after actions that did not change the page or the page count.",
+  "type": "fixed",
+  "issueOrPR": 14544,
+  "breaking": false,
+  "framework": "none"
+}

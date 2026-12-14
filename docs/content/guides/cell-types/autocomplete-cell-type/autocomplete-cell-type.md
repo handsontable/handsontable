@@ -40,6 +40,8 @@ In all three modes, the `source` option can be provided in two formats:
 
 In all three modes, validation runs when a value is written to a cell. Values that are already in the data source when the grid loads are not validated. To check and mark them, call [`validateCells()`](@/api/core.md#validatecells) after the grid is created.
 
+The editor's text field is a single-line `<input type="text">`, so it holds one line of text. A stored value with a line break opens without it. If you confirm such a value without typing, the cell keeps it, line break included. If you edit the text, the saved value has no line break. Keep the `source` labels on one line, and use the [`text`](@/guides/cell-types/text-cell-type/text-cell-type.md) cell type for values that need line breaks. Before 20.0 the field was a `<textarea>`; see the [migration guide](@/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/migrating-from-19.0-to-20.0.md#the-list-editors-edit-in-a-single-line-input).
+
 ## Autocomplete flexible mode
 
 This example uses the `autocomplete` feature in the default flexible mode. In this mode, the user can choose one of the suggested options while typing or enter a custom value that is not included in the suggestions.
@@ -93,10 +95,10 @@ The [`trimDropdown`](@/api/options.md#trimdropdown) option controls the dropdown
 
 ## Autocomplete strict mode
 
-This is the same example as above, the difference being that `autocomplete` now runs in strict mode. In this mode, the autocomplete cells will only accept values that are defined in the source array. The mouse and keyboard bindings are identical to the [`handsontable` cell type](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) but with the differences below:
+This is the same example as above, the difference being that `autocomplete` now runs in strict mode. In this mode, the autocomplete cells will only accept values that are defined in the source array. The keyboard shortcuts are the same as without strict mode, with these differences:
 
-- If there is at least one option visible, there always is a selection in HOT-in-HOT
-- When the first row is selected, pressing <kbd>**Arrow Up**</kbd> does not deselect HOT-in-HOT. Instead, it behaves as the <kbd>**Enter**</kbd> key but moves the selection in the main HOT upwards
+- When you type, the first option that matches your text becomes the current option, and <kbd>**Enter**</kbd> commits it.
+- When you open a cell that holds a value no option equals, the list has no current option until you type or press an arrow key.
 
 In strict mode, the [`allowInvalid`](@/api/options.md#allowinvalid) option determines the behavior in the case of manual user input:
 
@@ -587,6 +589,8 @@ After configuring the autocomplete cell type, cells display a text input that sh
 ## Keyboard shortcuts
 
 The autocomplete cell editor shares its keyboard shortcuts with the [`handsontable` editor](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#handsontable-editor-keyboard-shortcuts). In strict mode, a few of these shortcuts behave differently -- see [Autocomplete strict mode](#autocomplete-strict-mode).
+
+When <kbd>**Enter**</kbd> confirms a choice, the selection moves to the next cell, as it does after any edit. [`enterMoves`](@/api/options.md#entermoves) decides where it moves, for every cell of the grid: set it to `{ row: 0, col: 0 }` to keep the selection on the edited cell after any edit, a choice included.
 
 ## Related articles
 

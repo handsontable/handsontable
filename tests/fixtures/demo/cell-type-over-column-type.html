@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture - text cell inside a date column</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } h2 { font-size: .9rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    A `type: 'text'` cell inside a `type: 'date'` column. The first row holds a header label, not
+    a date, so the cell's own type must drop the formatter and the validators the column's type
+    supplies. Two grids set the cell type two ways:
+
+      option   - the `cell` option, at construction
+      runtime  - setCellMeta(0, 0, 'type', 'text') and render() after construction
+
+    Cells are stamped with data-testid="<grid>-<row>-<col>" by the afterRenderer hook, so the
+    date column keeps its type's own renderer.
+  -->
+  <h2>Cell type from the cell option</h2>
+  <div id="option" data-testid="option"></div>
+
+  <h2>Cell type from setCellMeta()</h2>
+  <div id="runtime" data-testid="runtime"></div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const settings = (name, extra) => ({
+      data: [['Last check date', 'Name'], ['2026-01-15', 'A']],
+      columns: [{ type: 'date', locale: 'en-US' }, {}],
+      colHeaders: true,
+      rowHeaders: true,
+      afterRenderer(td, row, col) {
+        td.setAttribute('data-testid', `${name}-${row}-${col}`);
+      },
+      licenseKey: window.htTestLicenseKey,
+      ...extra,
+    });
+
+    const mount = (name) => {
+      const container = document.querySelector(`[data-testid="${name}"]`);
+
+      container.className = `ht-theme-${window.htTheme}`;
+
+      return container;
+    };
+
+    try {
+      window.hotOption = new Handsontable(mount('option'), settings('option', {
+        cell: [{ row: 0, col: 0, type: 'text' }],
+      }));
+
+      window.hotRuntime = new Handsontable(mount('runtime'), settings('runtime'));
+      window.hotRuntime.setCellMeta(0, 0, 'type', 'text');
+      window.hotRuntime.render();
+    } catch (error) {
+      window.htBuildError = String(error && error.stack || error);
+      document.body.setAttribute('data-init-error', window.htBuildError);
+    }
+  </script>
+</body>
+</html>

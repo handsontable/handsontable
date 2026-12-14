@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: '利用可能なオプションはありません',
   [C.CONTEXTMENU_LABEL]: 'コンテキストメニュー',
   [C.DROPDOWNMENU_LABEL]: '列メニュー',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: '列の操作',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: '行を上に挿入',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: '行を下に挿入',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: '列を左に挿入',
@@ -113,6 +114,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'かつ',
   [C.FILTERS_LABELS_DISJUNCTION]: 'もしくは',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: '2 番目の条件',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'すべて選択',
   [C.FILTERS_BUTTONS_CLEAR]: 'すべて選択解除',
@@ -122,6 +124,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: '検索',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: '値',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: '値2',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[total] 件中 [shown] 件の値を表示中',
 
   [C.PAGINATION_SECTION]: 'ページネーション',
   [C.PAGINATION_PAGE_SIZE_SECTION]: '行数',
@@ -155,6 +158,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'チェック済み',
   [C.CHECKBOX_UNCHECKED]: '未チェック',
 
+  [C.DIALOG_LABEL]: 'ダイアログ',
+  [C.DIALOG_ALERT_TITLE]: 'お知らせ',
+  [C.DIALOG_CONFIRM_TITLE]: '確認',
   [C.LOADING_TITLE]: '読み込み中...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: '閉じる',
 
@@ -165,6 +171,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'フィルターをリセット',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'データを読み込み中',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'お待ちください。',
+  [C.EMPTY_DATA_STATE_LOADED]: 'データを読み込みました',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'データを読み込めませんでした',
   [C.DATA_PROVIDER_ERRORS_CREATE]: '行を作成できませんでした',
@@ -249,9 +256,21 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: '[cell] のエラー: [message]。',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'ほかに [count] 個のセルがエラーになりました。',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'ほかに [count] 個のセルがエラーになりました。',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: '範囲を開始しました。範囲の終わりをクリックしてください。',
   [C.EDITOR_INPUT_LABEL]: '[column]、行 [row]',
   [C.COMMENTS_EDITOR_LABEL]: '[column]、行 [row] のコメント',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]、[row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '候補が [count] 件あります: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '候補が [count] 件あります。最初: [first]',
+  [C.EDITOR_VALUE_REJECTED]: '無効な値です。修正するか、キャンセルするには Esc キーを押します。',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '不完全な日付は破棄されました。何も変更されていません。',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: '[column]、行 [row] のオプションを選択',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: '[column]、[row] のオプションを選択',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '[column]、行 [row] のオプションを検索',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: '[column]、[row] のオプションを検索',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: '検索...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: '結果が見つかりません',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '選択の上限 ([count]) に達しました。別のオプションを選択するには、いずれかの選択を解除してください。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]、[row] のコメント',
 };
 

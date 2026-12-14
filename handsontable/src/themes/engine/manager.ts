@@ -415,11 +415,12 @@ export class ThemeManager {
    *
    * @param {string} name The icon slot name (camelCase `IconKey`).
    * @param {object} [options] `flipInRtl` mirrors the glyph under `[dir="rtl"]`; `className`
-   * adds site-specific classes.
+   * adds site-specific classes; `document` is the document that creates the element (the one the
+   * icon is shown in), the instance's `rootDocument` when left out.
    * @returns {HTMLElement}
    */
   createIcon(name: IconKey, options: IconOptions = {}): HTMLElement {
-    const element = this.hot.rootDocument.createElement('i');
+    const element = (options.document ?? this.hot.rootDocument).createElement('i');
 
     element.setAttribute('aria-hidden', 'true');
     this.applyIcon(element, name, options);

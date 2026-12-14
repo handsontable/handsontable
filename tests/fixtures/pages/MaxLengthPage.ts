@@ -1,5 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt } from '../bundle';
+import { ComboboxPage } from './ComboboxPage';
 
 /**
  * Page object for the `maxLength` fixture (`demo/max-length.html`): a small grid that is rebuilt per
@@ -18,6 +19,10 @@ export class MaxLengthPage {
   readonly bundle: string;
   /** The open cell editor's input. */
   readonly editor: Locator;
+  /**
+   * The open list editor's option list.
+   */
+  readonly list: ComboboxPage;
 
   /**
    * Wires up the page object for one theme/bundle leg.
@@ -29,6 +34,7 @@ export class MaxLengthPage {
     // Every editor class keeps its own holder in the DOM for good and only hides it when it closes
     // (`ht_editor_hidden`), so the input of the editor that is open now is the one in a visible holder.
     this.editor = page.locator('.handsontableInputHolder:not(.ht_editor_hidden) .handsontableInput');
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -99,16 +105,11 @@ export class MaxLengthPage {
   }
 
   /**
-   * The options the open list editor (autocomplete, dropdown, handsontable) is showing right now,
-   * read from the sub-grid's data. Reading the data rather than the DOM sidesteps the hidden list
-   * elements that match a selector first.
+   * The options the open list editor (autocomplete, dropdown, handsontable) is showing right now, read
+   * through `ComboboxPage`. The lists of these cases are short, so every option is drawn.
    */
   async suggestions(): Promise<string[]> {
-    return this.page.evaluate(() => {
-      const editor = window.hot.getActiveEditor() as unknown as { htEditor: { getData(): unknown[][] } };
-
-      return editor.htEditor.getData().map(row => String(row[0]));
-    });
+    return this.list.optionLabels();
   }
 
   /**
@@ -130,16 +131,11 @@ export class MaxLengthPage {
     await this.page.keyboard.press('Enter');
   }
 
-  /** The row of the open list that the keyboard highlight is on, or `null` while nothing is highlighted. */
-  async highlightedOption(): Promise<number | null> {
-    return this.page.evaluate(() => {
-      const editor = window.hot.getActiveEditor() as unknown as {
-        htEditor?: { getSelectedLast(): number[] | undefined }
-      } | undefined;
-      const selected = editor?.htEditor?.getSelectedLast();
-
-      return selected ? selected[0] : null;
-    });
+  /**
+   * The label of the option of the open list that the keyboard highlight is on, or `null` while nothing is highlighted.
+   */
+  async highlightedOption(): Promise<string | null> {
+    return this.list.highlightedOption();
   }
 
   /** The editor's caret, as the UTF-16 offsets of the selection. */

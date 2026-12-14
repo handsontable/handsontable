@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable grid inside a form e2e fixture</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    E2E fixture for grids placed inside a host <form>. Two empty containers sit in the form, followed
+    by the form's own submit button, as an application's form has one; the page object builds the
+    grids each test needs. The form's submit listener cancels the submission and counts it in
+    `window.htFormSubmits`, so a control that submits the host form shows up as a count instead of a
+    page reload. The pl-PL language pack is loaded for the translated-name checks.
+    The closing script tags are split so the HTML parser does not end the writing script block.
+  -->
+  <form data-testid="host-form" action="/submitted" method="get">
+    <div id="grid" data-testid="grid"></div>
+    <div id="grid-2" data-testid="grid-2"></div>
+    <button type="submit" data-testid="host-submit">Save</button>
+  </form>
+
+  <script>
+    window.htFormSubmits = 0;
+    window.htButtonPresses = 0;
+    document.querySelector('[data-testid="host-form"]').addEventListener('submit', (event) => {
+      event.preventDefault();
+      window.htFormSubmits += 1;
+    });
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="/handsontable/dist/languages/pl-PL.js"></scr' + 'ipt>');
+  </script>
+  <script>
+    document.querySelector('[data-testid="grid"]').className = `ht-theme-${window.htTheme}`;
+    document.querySelector('[data-testid="grid-2"]').className = `ht-theme-${window.htTheme}`;
+  </script>
+</body>
+</html>

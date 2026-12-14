@@ -1,0 +1,23 @@
+.htUISelect {
+  color: blue;
+}
+
+.htFiltersConditionsMenu {
+  color: blue;
+}
+
+.htFiltersConditionsMenu .ht-listbox__option {
+  color: blue;
+}
+
+.htFiltersConditionsMenu, .my-table td {
+  color: blue;
+}
+
+.htUISelectCaptionExtra {
+  color: blue;
+}
+
+.htDropdownMenu td {
+  color: blue;
+}

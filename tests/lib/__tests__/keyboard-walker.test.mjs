@@ -138,7 +138,7 @@ test('a key that leaves no element focused from inside the grid lost the focus; 
     .map(item => [item.kind, item.criteria, item.severity, item.selector, item.step]), [['focus-lost', ['2.4.3'], 'serious', 'td', 'Tab 2']]);
 
   // The multiselect editor's popup walk: the search field, then nothing.
-  const popup = [stop('start'), stop('grid', { role: 'textbox', name: 'Search options', ref: 1, locator: 'input' }), stop('body')];
+  const popup = [stop('start'), stop('grid', { role: 'searchbox', name: 'Search options for A, row 1', ref: 1, locator: 'input' }), stop('body')];
 
   assert.deepEqual(walkFindings({ walk: walkVerdict({ direction: 'forward', stops: popup }), stops: popup, direction: 'forward', opened: true })
     .map(item => [item.kind, item.step]), [['focus-lost', 'Tab 1']], 'a popup walk counts from where the popup put the focus');

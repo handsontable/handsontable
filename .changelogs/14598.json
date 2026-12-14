@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed popups that opened into a reserved scrollbar gutter or under a forced vertical scrollbar, editor lists that flipped up to one row of scrolling late, and popups that stayed behind when the page reflowed or a resize moved the grid. An open context or column menu now closes when its grid leaves the page or is hidden.",
+  "type": "fixed",
+  "issueOrPR": 14598,
+  "breaking": false,
+  "framework": "none"
+}

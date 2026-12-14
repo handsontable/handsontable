@@ -24,7 +24,7 @@ describe('Comments theme handling', () => {
     });
 
     await selectCell(1, 1);
-    const $editorElement = $(getPlugin('comments').getEditorInputElement().parentElement);
+    const $editorElement = $(getPlugin('comments').getEditorInputElement().closest('.htComments'));
 
     expect($editorElement.parent().parent().hasClass('ht-theme-sth')).toBe(true);
   });
@@ -40,7 +40,7 @@ describe('Comments theme handling', () => {
     }, true);
 
     await selectCell(1, 1);
-    const $editorElement = $(getPlugin('comments').getEditorInputElement().parentElement);
+    const $editorElement = $(getPlugin('comments').getEditorInputElement().closest('.htComments'));
 
     expect($editorElement.parent().parent().hasClass('ht-theme-sth-else')).toBe(true);
   });

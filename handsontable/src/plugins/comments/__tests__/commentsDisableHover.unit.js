@@ -235,7 +235,7 @@ describe('Comments hover armed before the grid\'s data changes', () => {
 
     plugin.showAtCell(0, 0);
 
-    expect(plugin.getEditorInputElement().parentElement.style.display).toBe('block');
+    expect(plugin.getEditorInputElement().closest('.htComments').style.display).toBe('block');
 
     jest.useFakeTimers();
     hover(hot.getCell(1, 1));
@@ -243,7 +243,7 @@ describe('Comments hover armed before the grid\'s data changes', () => {
     hot.updateSettings({ data });
     jest.advanceTimersByTime(600);
 
-    expect(plugin.getEditorInputElement().parentElement.style.display).not.toBe('block');
+    expect(plugin.getEditorInputElement().closest('.htComments').style.display).not.toBe('block');
   });
 
   it('drops the show when `loadData()` leaves the hovered cell without a comment', () => {
@@ -295,7 +295,7 @@ describe('Comments hover armed before the grid\'s data changes', () => {
 
     plugin.showAtCell(0, 0);
 
-    expect(plugin.getEditorInputElement().parentElement.style.display).toBe('block');
+    expect(plugin.getEditorInputElement().closest('.htComments').style.display).toBe('block');
 
     jest.useFakeTimers();
     hover(hot.getCell(1, 1));
@@ -303,7 +303,7 @@ describe('Comments hover armed before the grid\'s data changes', () => {
     hot.loadData([['e', 'f'], ['g', 'h']]);
     jest.advanceTimersByTime(600);
 
-    expect(plugin.getEditorInputElement().parentElement.style.display).not.toBe('block');
+    expect(plugin.getEditorInputElement().closest('.htComments').style.display).not.toBe('block');
   });
 });
 

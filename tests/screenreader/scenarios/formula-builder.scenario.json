@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "formula-builder",
   "surface": "The formula builder from the keyboard: Tab from the page through the formula bar's address box and formula input into the grid, the formula editor opened on a cell, its function suggestions with a named expression among them, the function help, and a formula error cell's description.",
-  "group": "editors",
+  "group": "formulas",
   "fixture": "formula-builder.html",
   "catalogPages": ["formula-builder", "formula-builder-suggestions", "formula-builder-function-help", "formula-builder-tokens", "formula-builder-named-expression"],
   "query": "variant=design-colors",

@@ -267,6 +267,17 @@
       clipboardEventsSeenAtDocument: () => window.__clipboardAtDocument,
       pasteHookCalls: () => window.__pasteHookCalls,
       beforePasteParseCalls: () => window.__beforePasteParseCalls,
+      // Turns the Notification plugin on and shows one toast that closes after `duration` ms, with one action.
+      showTimedToast: (duration) => {
+        hot.updateSettings({ notification: true });
+
+        return hot.getPlugin('notification').showMessage({
+          message: 'Timed toast.',
+          duration,
+          actions: [{ label: 'Undo', callback: () => {} }],
+        });
+      },
+      toastShown: id => hot.getPlugin('notification').isVisible(id),
     };
   </script>
 </body>

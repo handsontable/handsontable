@@ -1,0 +1,42 @@
+div.ht-sheets-bar__tab {
+  color: red;
+}
+
+[role="button"].ht-sheets-bar__tab {
+  color: red;
+}
+
+.ht-sheets-bar__tab[role="button"] {
+  color: red;
+}
+
+.ht-sheets-bar__tab--active[role=button],
+.ht-sheets-bar__tab.ht-sheets-bar__tab--active[role='button'] {
+  color: red;
+}
+
+.ht-sheets-bar__tabs > div.ht-sheets-bar__tab:hover {
+  color: red;
+}
+
+/* A selector by the class alone still matches. */
+.ht-sheets-bar__tab {
+  color: blue;
+}
+
+.ht-sheets-bar__tab:hover {
+  color: blue;
+}
+
+.ht-sheets-bar__tab--active {
+  color: blue;
+}
+
+/* A neighbor of the tab keeps its role. */
+.ht-sheets-bar [role="button"] {
+  color: blue;
+}
+
+div.ht-sheets-bar__tab-label {
+  color: blue;
+}

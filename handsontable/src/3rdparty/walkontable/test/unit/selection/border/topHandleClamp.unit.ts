@@ -37,6 +37,8 @@ function createBorder({ rtl = false, firstRenderedRow = 0, firstRenderedColumn =
   return Object.assign(Object.create(Border.prototype), {
     wot: {
       wtSettings: { getSetting: (key: string) => (key === 'rtlMode' ? rtl : undefined) },
+      // No merged block: the bottom handle's corner lookup answers nothing.
+      getSetting: () => undefined,
       wtTable: {
         getFirstRenderedRow: () => firstRenderedRow,
         getFirstRenderedColumn: () => firstRenderedColumn,

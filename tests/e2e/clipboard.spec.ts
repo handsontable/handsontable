@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { GridPage } from '../fixtures/pages/GridPage';
 
@@ -105,6 +106,52 @@ test.describe('clipboard', () => {
 
     await grid.expectCell(0, 0, 'x');
     await expect.poll(() => grid.pasteHookCalls()).toBe(1);
+  });
+
+  /**
+   * A paste into a selection larger than the clipboard repeats the clipboard over the whole
+   * selection, unless the `copyPaste.populateData` option is `false`. The selection is built with
+   * the keyboard and starts away from the corner, so the paste origin is the selection's own
+   * top-start cell, not cell A1.
+   */
+  test.describe('populateData', () => {
+    const selectRangeB2toC4 = async (page: Page) => {
+      await grid.selectCell(1, 1);
+      await page.keyboard.press('Shift+ArrowDown');
+      await page.keyboard.press('Shift+ArrowDown');
+      await page.keyboard.press('Shift+ArrowRight');
+      await expect.poll(() => grid.selected()).toEqual([[1, 1, 3, 2]]);
+    };
+
+    test('repeats one copied cell over the whole selection by default', async ({ page }) => {
+      const pasted = `filled-${randomUUID()}`;
+
+      await selectRangeB2toC4(page);
+      await grid.writeClipboardText(pasted);
+      await page.keyboard.press('ControlOrMeta+v');
+
+      await grid.expectCell(1, 1, pasted);
+      await grid.expectCell(1, 2, pasted);
+      await grid.expectCell(3, 1, pasted);
+      await grid.expectCell(3, 2, pasted);
+      await expect.poll(() => grid.selected()).toEqual([[1, 1, 3, 2]]);
+    });
+
+    test('pastes one copied cell once when set to `false`', async ({ page }) => {
+      const pasted = `once-${randomUUID()}`;
+
+      await grid.updateSettings({ copyPaste: { populateData: false } });
+      await selectRangeB2toC4(page);
+      await grid.writeClipboardText(pasted);
+      await page.keyboard.press('ControlOrMeta+v');
+
+      await grid.expectCell(1, 1, pasted);
+      // The rest of the selection keeps its values.
+      await grid.expectCell(1, 2, 'C2');
+      await grid.expectCell(2, 1, 'B3');
+      await grid.expectCell(3, 2, 'C4');
+      await expect.poll(() => grid.selected()).toEqual([[1, 1, 1, 1]]);
+    });
   });
 
   /**

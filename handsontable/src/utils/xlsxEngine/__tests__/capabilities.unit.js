@@ -60,6 +60,60 @@ describe('DroppedFeatures', () => {
     warnSpy.mockRestore();
   });
 
+  it('should copy the counts and the file-driven names into an independent instance', () => {
+    const dropped = new DroppedFeatures();
+
+    dropped.record('cellStyles');
+    dropped.recordUnsupported('numFmt', '0.0"x"');
+
+    const copy = dropped.copy();
+
+    copy.record('comments');
+
+    expect(copy.list()).toEqual(['cellStyles', 'numFmt:0.0"x"', 'comments']);
+    expect(dropped.list()).toEqual(['cellStyles', 'numFmt:0.0"x"']);
+  });
+
+  it('should add the counts of another instance when merged', () => {
+    const total = new DroppedFeatures();
+    const sheet = new DroppedFeatures();
+
+    total.record('cellStyles');
+    sheet.record('cellStyles');
+    sheet.record('comments');
+    total.merge(sheet);
+
+    expect(total.list()).toEqual(['cellStyles', 'comments']);
+    expect(total.count('cellStyles')).toBe(2);
+  });
+
+  it('should keep the bound on file-driven names across merged instances', () => {
+    const total = new DroppedFeatures();
+
+    for (let index = 0; index < 40; index += 1) {
+      const sheet = new DroppedFeatures();
+
+      sheet.recordUnsupported('numFmt', `0.${'0'.repeat(index + 1)}`);
+      total.merge(sheet);
+    }
+
+    expect(total.list().filter(name => name.startsWith('numFmt:'))).toHaveLength(33);
+    expect(total.count('numFmt:other')).toBe(8);
+  });
+
+  it('should not spend the bound twice on a file-driven name both instances hold', () => {
+    const total = new DroppedFeatures();
+    const sheet = new DroppedFeatures();
+
+    total.recordUnsupported('numFmt', '0.0"x"');
+    sheet.recordUnsupported('numFmt', '0.0"x"');
+    total.merge(total.copy());
+    total.merge(sheet);
+
+    expect(total.count('numFmt:0.0"x"')).toBe(3);
+    expect(total.list()).toEqual(['numFmt:0.0"x"']);
+  });
+
   it('should count repeated features once in the list', () => {
     const dropped = new DroppedFeatures();
 

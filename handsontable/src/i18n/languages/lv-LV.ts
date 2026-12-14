@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Nav pieejamu opciju',
   [C.CONTEXTMENU_LABEL]: 'Konteksta izvēlne',
   [C.DROPDOWNMENU_LABEL]: 'Kolonnas izvēlne',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Kolonnas darbības',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Ievietot rindu augšā',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Ievietot rindu apakšā',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Ievietot kolonnu pa kreisi',
@@ -110,6 +111,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'Un',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Vai',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Otrais nosacījums',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Izvēlēties visu',
   [C.FILTERS_BUTTONS_CLEAR]: 'Noņemt izvēli',
@@ -119,6 +121,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Meklēt',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Vērtība',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Otra vērtība',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Rādītas [shown] no [total] vērtībām',
 
   [C.PAGINATION_SECTION]: 'Paginācija',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Rindu skaits',
@@ -152,6 +155,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Atzīmēts',
   [C.CHECKBOX_UNCHECKED]: 'Nav atzīmēts',
 
+  [C.DIALOG_LABEL]: 'Dialoglodziņš',
+  [C.DIALOG_ALERT_TITLE]: 'Paziņojums',
+  [C.DIALOG_CONFIRM_TITLE]: 'Apstiprinājums',
   [C.LOADING_TITLE]: 'Ielādē...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Aizvērt',
 
@@ -162,6 +168,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Atiestatīt filtrus',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Ielādē datus',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Lūdzu, uzgaidiet.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Dati ielādēti',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Nevarēja ielādēt datus',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Nevarēja izveidot rindas',
@@ -257,9 +264,23 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Kļūda šūnā [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Vēl [count] šūnā tagad ir kļūda.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Citu šūnu ar kļūdām skaits: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Diapazons sākts. Noklikšķiniet tur, kur diapazons beidzas.',
   [C.EDITOR_INPUT_LABEL]: '[column], [row]. rinda',
   [C.COMMENTS_EDITOR_LABEL]: 'Komentārs: [column], [row]. rinda',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: 'Pieejama izvēle: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: 'Pieejamo izvēļu skaits: [count]. Pirmā: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Nederīga vērtība. Izlabojiet to vai nospiediet Escape, lai atceltu.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepilnīgs datums atmests. Nekas netika mainīts.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Atlasīt opcijas: [column], [row]. rinda',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Atlasīt opcijas: [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Meklēt opcijas: [column], [row]. rinda',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Meklēt opcijas: [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Meklēt...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Rezultāti nav atrasti',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Sasniegts atlases ierobežojums: [count]. Lai atlasītu citu opciju, noņemiet atzīmi kādai no ' +
+    'atlasītajām.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
 };
 

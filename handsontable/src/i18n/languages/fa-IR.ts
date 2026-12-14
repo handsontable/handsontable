@@ -17,6 +17,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'هیچ گزینه ای در دسترس نیست',
   [C.CONTEXTMENU_LABEL]: 'منوی زمینه',
   [C.DROPDOWNMENU_LABEL]: 'منوی ستون',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'عملیات ستون',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'درج ردیف در بالا',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'درج ردیف در پایین',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'درج ستون در چپ',
@@ -111,6 +112,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'و',
   [C.FILTERS_LABELS_DISJUNCTION]: 'یا',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'شرط دوم',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'انتخاب همه',
   [C.FILTERS_BUTTONS_CLEAR]: 'لغو انتخاب همه',
@@ -120,6 +122,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'جستجو',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'مقدار',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'مقدار دوم',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] از [total] مقدار نمایش داده شده',
 
   [C.PAGINATION_SECTION]: 'صفحه‌بندی',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'تعداد سطرها',
@@ -153,6 +156,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'چک شده',
   [C.CHECKBOX_UNCHECKED]: 'چک نشده',
 
+  [C.DIALOG_LABEL]: 'کادر گفتگو',
+  [C.DIALOG_ALERT_TITLE]: 'اعلان',
+  [C.DIALOG_CONFIRM_TITLE]: 'درخواست تایید',
   [C.LOADING_TITLE]: 'در حال بارگذاری...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'بستن',
 
@@ -163,6 +169,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'بازنشانی فیلترها',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'در حال بارگذاری داده‌ها',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'لطفاً صبر کنید.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'داده‌ها بارگذاری شد',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'بارگذاری داده‌ها ناموفق بود',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'ایجاد ردیف‌ها ناموفق بود',
@@ -252,9 +259,23 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'خطا در [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '[count] سلول دیگر اکنون خطا دارد.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '[count] سلول دیگر اکنون خطا دارند.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'محدوده شروع شد. جایی را که محدوده تمام می‌شود کلیک کنید.',
   [C.EDITOR_INPUT_LABEL]: '[column]، ردیف [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'کامنت [column]، ردیف [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]، [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '[count] گزینه موجود است: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '[count] گزینه موجود است. اولی: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'مقدار نامعتبر است. آن را اصلاح کنید، یا برای لغو، کلید Escape را فشار دهید.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'تاریخ ناقص نادیده گرفته شد. چیزی تغییر نکرد.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'انتخاب گزینه‌ها برای [column]، ردیف [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'انتخاب گزینه‌ها برای [column]، [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'جستجوی گزینه‌ها برای [column]، ردیف [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'جستجوی گزینه‌ها برای [column]، [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'جستجو...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'هیچ نتیجه‌ای یافت نشد',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'به حد انتخاب [count] رسیدید. برای انتخاب گزینه‌ای دیگر، تیک یک گزینه را ' +
+    'بردارید.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'کامنت [column]، [row]',
 };
 

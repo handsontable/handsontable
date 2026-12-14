@@ -1,23 +1,30 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt } from '../bundle';
+import { ComboboxPage } from './ComboboxPage';
 
 export type NestedGridSurface = 'editor' | 'contextMenu' | 'dropdownMenu' | 'contextMenuInFrame';
 export type InjectCoreCssMode = 'off' | 'default';
 
 /**
- * Page Object for the nested-grid-inject-core-css fixture: a grid whose dropdown, autocomplete and
- * handsontable columns, context menu, or dropdown menu with Filters each build a nested grid. One
+ * Page Object for the nested-grid-inject-core-css fixture: a grid whose handsontable column, context menu, or
+ * dropdown menu with Filters each build a nested grid (its dropdown and autocomplete columns open a listbox that
+ * builds none, and stay as the check that a list injects nothing). One
  * surface is enabled per page, because the core stylesheet is injected at most once per document.
  */
 export class NestedGridInjectCoreCssPage {
   readonly page: Page;
   readonly theme: string;
   readonly bundle: string;
+  /**
+   * The open list editor's list.
+   */
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -39,8 +46,8 @@ export class NestedGridInjectCoreCssPage {
   }
 
   /**
-   * Open the nested grid of a surface: the dropdown editor's list, the context menu with a submenu, or the
-   * dropdown menu with its Filters value list.
+   * Open the list or nested grid of a surface: the dropdown editor's list (a listbox, no nested grid), the
+   * context menu with a submenu, or the dropdown menu with its Filters value list.
    */
   async openNestedGrid(surface: NestedGridSurface): Promise<void> {
     if (surface === 'editor') {
@@ -98,7 +105,8 @@ export class NestedGridInjectCoreCssPage {
    */
   async openListEditor(row: number, col: number): Promise<void> {
     await this.cell(row, col).dblclick();
-    await expect(this.page.locator('.handsontableEditor:visible .ht_master .htCore')).toBeVisible();
+    await this.list.expectOpen();
+    await expect.poll(() => this.list.optionLabels()).not.toEqual([]);
   }
 
   /**
@@ -106,7 +114,9 @@ export class NestedGridInjectCoreCssPage {
    */
   async closeEditor(): Promise<void> {
     await this.page.keyboard.press('Escape');
-    await expect(this.page.locator('.handsontableEditor:visible')).toBeHidden();
+    await this.list.expectClosed();
+    // A holder marked hidden counts as closed above, so also require that no list element is displayed.
+    await expect.poll(() => this.list.displayedListCount()).toBe(0);
   }
 
   /**
@@ -123,7 +133,7 @@ export class NestedGridInjectCoreCssPage {
   }
 
   /**
-   * Open a column's dropdown menu and wait for the Filters value list, a nested grid inside it.
+   * Open a column's dropdown menu and wait for the Filters value list inside it.
    */
   async openDropdownMenuWithValueList(col: number): Promise<void> {
     await this.page.locator('.ht_clone_top thead th').nth(col).locator('.changeType').click();
@@ -131,6 +141,6 @@ export class NestedGridInjectCoreCssPage {
     const menu = this.page.locator('.htDropdownMenu:visible');
 
     await expect(menu).toBeVisible();
-    await expect(menu.locator('.htUIMultipleSelectHot .ht_master .htCore')).toBeVisible();
+    await expect(menu.locator('.ht-filters-value-list > li').first()).toBeVisible();
   }
 }

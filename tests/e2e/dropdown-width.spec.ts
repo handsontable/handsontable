@@ -20,8 +20,8 @@ test.describe('dropdown list width', { tag: THEMES_TAG }, () => {
     await grid.openDropdownAt(0, 1);
 
     const cellBox = await grid.cell(0, 1).boundingBox();
-    const listBox = await grid.dropdownList().boundingBox();
-    const rowBox = await grid.firstListRowCell().boundingBox();
+    const listBox = await grid.list.listBox();
+    const rowBox = await grid.list.firstOptionBox();
 
     if (!cellBox || !listBox || !rowBox) {
       throw new Error('cell, list, or list row is not rendered');
@@ -38,7 +38,7 @@ test.describe('dropdown list width', { tag: THEMES_TAG }, () => {
     await grid.openDropdownAt(0, 2);
 
     const cellBox = await grid.cell(0, 2).boundingBox();
-    const listBox = await grid.dropdownList().boundingBox();
+    const listBox = await grid.list.listBox();
 
     if (!cellBox || !listBox) {
       throw new Error('cell or list is not rendered');
@@ -51,7 +51,7 @@ test.describe('dropdown list width', { tag: THEMES_TAG }, () => {
     await grid.openDropdownAt(0, 3);
 
     const cellBox = await grid.cell(0, 3).boundingBox();
-    const listBox = await grid.dropdownList().boundingBox();
+    const listBox = await grid.list.listBox();
 
     if (!cellBox || !listBox) {
       throw new Error('cell or list is not rendered');

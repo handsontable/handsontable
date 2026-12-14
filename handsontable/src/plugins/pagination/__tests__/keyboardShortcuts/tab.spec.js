@@ -347,7 +347,7 @@ describe('Pagination keyboard shortcut', () => {
         expect(document.activeElement).toBe(bottomInput[0]);
       });
 
-      it('should move the focus through the grid component (dialog is opened and pagination UI is detached)', async() => {
+      it('should keep the focus inside the opened dialog (pagination UI is detached)', async() => {
         const { topInput, bottomInput } = createTestInputs();
 
         spec().$container.after('<div><br/><div id="uiContainer"></div></div>');
@@ -385,23 +385,15 @@ describe('Pagination keyboard shortcut', () => {
         expect(getShortcutManager().getActiveContextName()).toBe('plugin:dialog');
         expect(document.activeElement).toBe(getDialogContentContainerElement().querySelector('#cancelButton'));
 
+        // The open modal keeps Tab inside it, so the press from its last button wraps to the first one
+        // instead of reaching the detached pagination UI.
         await keyDownUp('tab');
 
-        const focusableElements = getPaginationFocusableElements();
-
         expect(isListening()).toBe(true);
-        expect(getShortcutManager().getActiveContextName()).toBe('plugin:pagination');
-        expect(focusableElements.length).toBe(3);
-
-        for await (const element of focusableElements) {
-          expect(document.activeElement).toBe(element);
-
-          await keyDownUp('tab');
-        }
-
-        expect(isListening()).toBe(false);
-        expect(getShortcutManager().getActiveContextName()).toBe('plugin:pagination');
-        expect(document.activeElement).toBe(bottomInput[0]);
+        expect(getShortcutManager().getActiveContextName()).toBe('plugin:dialog');
+        expect(document.activeElement).toBe(getDialogContentContainerElement().querySelector('#okButton'));
+        expect(getPaginationFocusableElements()).not.toContain(document.activeElement);
+        expect(document.activeElement).not.toBe(bottomInput[0]);
 
         document.getElementById('uiContainer').parentElement.remove();
       });

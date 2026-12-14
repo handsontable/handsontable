@@ -528,7 +528,7 @@ export default (): Record<string, unknown> => {
      * | Setting          | Description                                                                                                                                                                        |
      * | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
      * | `true` (default) | - Accept `invalid` values<br>- Allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Save `invalid` values into the data source                   |
-     * | `false`          | - Don't accept `invalid` values<br>- Don't allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Don't save `invalid` values into the data source |
+     * | `false`          | - Don't accept `invalid` values<br>- Don't allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Don't save `invalid` values into the data source<br>- Announce each rejected value to screen readers and mark the editor's field with `aria-invalid="true"` (with [`ariaTags`](#ariatags) on) |
      *
      * Setting the `allowInvalid` option to `false` can be useful when used with the [Autocomplete strict mode](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md#autocomplete-strict-mode).
      *
@@ -615,13 +615,108 @@ export default (): Record<string, unknown> => {
     allowRemoveRow: true,
 
     /**
+     * The `ariaDescribedby` option gives the grid an accessible description. Set it to the `id` of an element
+     * on the page, or to several `id`s separated by spaces. Handsontable writes the value to the `aria-describedby`
+     * attribute of the grid's root element, and a screen reader reads the text of those elements after the grid's name.
+     *
+     * The option needs [`ariaTags`](#ariatags) set to `true`, which is its default. With `ariaTags: false`,
+     * the grid has no role, so it writes no `aria-describedby` either.
+     *
+     * You can change the option with the [`updateSettings()`](@/api/core.md#updatesettings) method. An empty
+     * string, `null`, or `undefined` removes the `aria-describedby` attribute that the grid wrote. An
+     * `aria-describedby` attribute that your own code wrote on the grid's root element stays.
+     *
+     * Read more:
+     * - [Accessibility](@/guides/accessibility/accessibility/accessibility.md#name-and-describe-the-grid)
+     *
+     * @memberof Options#
+     * @type {string|null}
+     * @default undefined
+     * @category Core
+     * @configScope grid
+     * @since 19.1.0
+     *
+     * @example
+     * ```js
+     * // describe the grid with the text of the element with the `sales-help` id
+     * ariaDescribedby: 'sales-help',
+     * ```
+     */
+    ariaDescribedby: undefined,
+
+    /**
+     * The `ariaLabel` option gives the grid an accessible name. Handsontable writes the value to the `aria-label`
+     * attribute of the grid's root element, and a screen reader reads it when the focus enters the grid.
+     *
+     * When a heading or another element on the page already names the grid, use [`ariaLabelledby`](#arialabelledby)
+     * instead, so the visible text and the accessible name stay the same.
+     *
+     * The option needs [`ariaTags`](#ariatags) set to `true`, which is its default. With `ariaTags: false`,
+     * the grid has no role, so it writes no `aria-label` either.
+     *
+     * You can change the option with the [`updateSettings()`](@/api/core.md#updatesettings) method. An empty
+     * string, `null`, or `undefined` removes the `aria-label` attribute that the grid wrote. An
+     * `aria-label` attribute that your own code wrote on the grid's root element stays.
+     *
+     * Read more:
+     * - [Accessibility](@/guides/accessibility/accessibility/accessibility.md#name-and-describe-the-grid)
+     *
+     * @memberof Options#
+     * @type {string|null}
+     * @default undefined
+     * @category Core
+     * @configScope grid
+     * @since 19.1.0
+     *
+     * @example
+     * ```js
+     * // name the grid
+     * ariaLabel: 'Quarterly sales',
+     * ```
+     */
+    ariaLabel: undefined,
+
+    /**
+     * The `ariaLabelledby` option names the grid with the text of other elements on the page. Set it to the `id`
+     * of an element, or to several `id`s separated by spaces. Handsontable writes the value to the `aria-labelledby`
+     * attribute of the grid's root element.
+     *
+     * A screen reader uses `aria-labelledby` before [`ariaLabel`](#arialabel) when you set both.
+     *
+     * The option needs [`ariaTags`](#ariatags) set to `true`, which is its default. With `ariaTags: false`,
+     * the grid has no role, so it writes no `aria-labelledby` either.
+     *
+     * You can change the option with the [`updateSettings()`](@/api/core.md#updatesettings) method. An empty
+     * string, `null`, or `undefined` removes the `aria-labelledby` attribute that the grid wrote. An
+     * `aria-labelledby` attribute that your own code wrote on the grid's root element stays.
+     *
+     * Read more:
+     * - [Accessibility](@/guides/accessibility/accessibility/accessibility.md#name-and-describe-the-grid)
+     *
+     * @memberof Options#
+     * @type {string|null}
+     * @default undefined
+     * @category Core
+     * @configScope grid
+     * @since 19.1.0
+     *
+     * @example
+     * ```js
+     * // name the grid with the text of the element with the `sales-title` id
+     * ariaLabelledby: 'sales-title',
+     * ```
+     */
+    ariaLabelledby: undefined,
+
+    /**
      * The `ariaTags` option decides whether Handsontable adds the ARIA roles and attributes that describe
      * the grid to assistive technologies: `role="treegrid"` on the grid, `role="row"` on each row,
      * `role="gridcell"` on each cell, the header roles, `aria-sort`, `aria-expanded`, and the rest.
      * It defaults to `true`. Set it to `false` only when you add your own ARIA markup. The option also
      * removes the `tabindex` the grid puts on cells, headers, and menu items, so browser focus no longer
      * moves onto them. The menu styles read `aria-expanded` too, so a menu item keeps its focus outline
-     * while its submenu is open.
+     * while its submenu is open. With the option off, a value the validator rejects under
+     * [`allowInvalid: false`](#allowinvalid) is neither announced nor marked with `aria-invalid` either.
      *
      * You can set the `ariaTags` option only at Handsontable's [initialization](@/guides/getting-started/installation/installation.md#initialize-handsontable). Any change of it after the initialization (e.g. using the [`updateSettings()`](@/api/core.md#updatesettings) method) throws an error, even when you didn't set the option at initialization.
      *
@@ -1525,7 +1620,7 @@ export default (): Record<string, unknown> => {
      * | `indicator`              | `true`: Display the arrow icon in the column header, to indicate a sortable column<br>`false`: Don't display the arrow icon in the column header  |
      * | `headerAction`           | `true`: Enable clicking on the column header to sort the column<br>`false`: Disable clicking on the column header to sort the column             |
      * | `sortEmptyCells`         | `true`: Sort empty cells as well<br>`false`: Place empty cells at the end                                                                        |
-     * | `sortFixedRows`          | `true`: Sort the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Keep the pinned rows in place<br>Grid-level only |
+     * | `sortFixedRows`          | `true`: Sort the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Keep the pinned rows in place<br>Not available per column |
      * | `compareFunctionFactory` | A [custom compare function](@/guides/rows/rows-sorting/rows-sorting.md#add-a-custom-comparator)                                                                |
      *
      * If you set the `columnSorting` option to an object,
@@ -1841,6 +1936,13 @@ export default (): Record<string, unknown> => {
      * | An array  | - Enable the [`ContextMenu`](@/api/contextMenu.md) plugin<br>- Modify [individual context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-specific-options)              |
      * | An object | - Enable the [`ContextMenu`](@/api/contextMenu.md) plugin<br>- Apply a [custom context menu configuration](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-a-fully-custom-configuration) |
      *
+     * An entry of the array is one of the following:
+     *
+     * | Entry                   | Description                                                                                                           |
+     * | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+     * | A string                | The key of a predefined item, or `'---------'` for a separator                                                        |
+     * | An object with a `name` | An item of your own. With the `key` of a predefined item, it changes that item and keeps the properties it leaves out |
+     *
      * Read more:
      * - [Context menu](@/guides/accessories-and-menus/context-menu/context-menu.md)
      * - [Context menu: Context menu with default options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-default-options)
@@ -1974,6 +2076,7 @@ export default (): Record<string, unknown> => {
      * | `columnsLimit`           | A number (default: `Infinity`)                     | The maximum number of columns that can be copied                                                                                                                                                    |
      * | `rowsLimit`              | A number (default: `Infinity`)                     | The maximum number of columns that can be copied                                                                                                                                                    |
      * | `pasteMode`              | `'overwrite'` \| `'shift_down'` \| `'shift_right'` | When pasting:<br>`'overwrite'`: overwrite the currently-selected cells<br>`'shift_down'`: move the currently-selected cells down<br>`'shift_right'`: move the currently-selected cells to the right |
+     * | `populateData`           | Boolean (default: `true`)                          | `true`: repeat the pasted data to fill a larger selection<br>`false`: paste the data once, starting at the top-left cell of the selection (top-right in a right-to-left layout) |
      * | `copyColumnHeaders`      | Boolean (default: `false`)                         | `true`: add a context menu option for copying cells along with their nearest column headers                                                                                                         |
      * | `copyColumnGroupHeaders` | Boolean (default: `false`)                         | `true`: add a context menu option for copying cells along with all their related columns headers                                                                                                    |
      * | `copyColumnHeadersOnly`  | Boolean (default: `false`)                         | `true`: add a context menu option for copying column headers nearest to the selected cells (without copying cells)                                                                    |
@@ -2010,6 +2113,9 @@ export default (): Record<string, unknown> => {
      *
      *   // set the paste behavior
      *   pasteMode: 'shift_down',
+     *
+     *   // paste the copied data once, without repeating it over a larger selection
+     *   populateData: false,
      *
      *   // add the option to copy cells along with their nearest column headers
      *   copyColumnHeaders: true,
@@ -2901,7 +3007,7 @@ export default (): Record<string, unknown> => {
      * | `closable`               | Boolean (default: `false`)                                                                                                      | Whether to make the dialog closable     |
      * | `a11y`                   | Object with accessibility options (default: `{ role: 'dialog', ariaLabel: 'Dialog', ariaLabelledby: '', ariaDescribedby: '' }`) | Accessibility options for the dialog    |
      * | `a11y.role`              | The role of the dialog (`'dialog'` \| `'alertdialog'`)                                                                          | The role of the dialog                  |
-     * | `a11y.ariaLabel`         | The label of the dialog                                                                                                         | The label of the dialog                 |
+     * | `a11y.ariaLabel`         | The label of the dialog. The default `'Dialog'` is translated to the grid's [`language`](#language)                             | The label of the dialog                 |
      * | `a11y.ariaLabelledby`    | The ID of the element that labels the dialog                                                                                    | The ID of the element that labels the dialog |
      * | `a11y.ariaDescribedby`   | The ID of the element that describes the dialog                                                                                 | The ID of the element that describes the dialog |
      *
@@ -2912,9 +3018,7 @@ export default (): Record<string, unknown> => {
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
      *
      * The dialog is available on the main grid only. In a grid nested in a cell, that is a cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.1.0
@@ -3113,16 +3217,42 @@ export default (): Record<string, unknown> => {
      * | `true`    | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Use the [default context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-default-options)    |
      * | An array  | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Modify [individual context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-specific-options) |
      * | An object | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Apply a custom dropdown menu configuration                                                                                  |
+     * | A function | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Build the list each time the menu opens: the function gets `{ hot, column }` and returns an array                              |
+     *
+     * An entry of the array is one of the following:
+     *
+     * | Entry                                   | Description                                                                                                                    |
+     * | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+     * | A string                                | The key of a predefined item, or `'---------'` for a separator                                                                 |
+     * | An object with a `name`                 | An item of your own. With the `key` of a predefined item, it changes that item and keeps the properties it leaves out          |
+     * | An object with a `render` function      | A section: a group of your own controls, drawn below the items in the same popup (see the table below)                        |
+     *
+     * A section takes these keys:
+     *
+     * | Key      | Description                                                                                                                                              |
+     * | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+     * | `key`    | A string that identifies the section. Required.                                                                                                          |
+     * | `title`  | The section's title (a string, or a function returning one), drawn as the `legend` that names the group. Required.                                       |
+     * | `render` | A function `(element, { hot, column, close })` that draws the section's controls into `element` on each open. A function it returns runs on close. Required. |
+     *
+     * The object form takes these keys:
+     *
+     * | Key           | Description                                                                                         |
+     * | ------------- | --------------------------------------------------------------------------------------------------- |
+     * | `items`       | The list: an array of entries, a function returning one, or an object that maps keys to items       |
+     * | `callback`    | A function called after any menu item runs                                                          |
+     * | `uiContainer` | The element the menu renders in                                                                     |
      *
      * This option can only be set at the [grid level](@/guides/configuration/configuration-options/configuration-options.md#set-grid-options).
      * It is not possible to show or hide the dropdown menu icon for individual columns using this option.
      *
      * Read more:
      * - [Context menu](@/guides/accessories-and-menus/context-menu/context-menu.md)
+     * - [Column menu: Add your own controls to the column menu](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu)
      * - [Plugins: `DropdownMenu`](@/api/dropdownMenu.md)
      *
      * @memberof Options#
-     * @type {boolean|object|string[]}
+     * @type {boolean|object|string[]|Function}
      * @default undefined
      * @category DropdownMenu
      * @configScope grid
@@ -3161,6 +3291,31 @@ export default (): Record<string, unknown> => {
      *     }
      *   }
      * },
+     *
+     * // enable the `DropdownMenu` plugin
+     * // and add a section of your own controls below the items
+     * dropdownMenu: [
+     *   'make_read_only',
+     *   '---------',
+     *   'alignment',
+     *   {
+     *     key: 'renameColumn',
+     *     title: 'Rename column',
+     *     render(element, { hot, column, close }) {
+     *       const label = element.ownerDocument.createElement('label');
+     *       const input = element.ownerDocument.createElement('input');
+     *
+     *       input.value = String(hot.getColHeader(column));
+     *       input.addEventListener('change', close);
+     *       label.append('Header', input);
+     *       element.append(label);
+     *     },
+     *   },
+     * ],
+     *
+     * // enable the `DropdownMenu` plugin
+     * // and build the list for each column
+     * dropdownMenu: ({ column }) => (column === 0 ? ['col_right'] : ['col_left', 'col_right', 'remove_col']),
      * ```
      */
     dropdownMenu: undefined,
@@ -3403,9 +3558,7 @@ export default (): Record<string, unknown> => {
      *
      * The empty data state is available on the main grid only. In a grid nested in a cell, that is a
      * cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.2.0
@@ -5371,9 +5524,7 @@ export default (): Record<string, unknown> => {
      *
      * The loading indicator is available on the main grid only. In a grid nested in a cell, that is a
      * cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.1.0
@@ -5424,9 +5575,7 @@ export default (): Record<string, unknown> => {
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
      *
      * Notifications are available on the main grid only. In a grid nested in a cell, that is a cell of
-     * the [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * the [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 17.1.0
@@ -5819,6 +5968,9 @@ export default (): Record<string, unknown> => {
     /**
      * The `maxSelections` option sets a maximum number of selections for the [`multiSelect`](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md)-typed cells.
      *
+     * Once the editor holds that many items, the other items stay in the list, but they look dimmed and can't
+     * be selected, and a screen reader reads them as unavailable.
+     *
      * @since 17.0.0
      * @memberof Options#
      * @type {number}
@@ -6141,7 +6293,7 @@ export default (): Record<string, unknown> => {
      * | `indicator`              | `true`: Display the arrow icon in the column header, to indicate a sortable column<br>`false`: Don't display the arrow icon in the column header |
      * | `headerAction`           | `true`: Enable clicking on the column header to sort the column<br>`false`: Disable clicking on the column header to sort the column             |
      * | `sortEmptyCells`         | `true`: Sort empty cells as well<br>`false`: Place empty cells at the end                                                                        |
-     * | `sortFixedRows`          | `true`: Sort the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Keep the pinned rows in place<br>Grid-level only |
+     * | `sortFixedRows`          | `true`: Sort the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Keep the pinned rows in place<br>Not available per column |
      * | `compareFunctionFactory` | A [custom compare function](@/guides/rows/rows-sorting/rows-sorting.md#add-a-custom-comparator)                                                               |
      *
      * If you set the `multiColumnSorting` option to an object,
@@ -6663,9 +6815,7 @@ export default (): Record<string, unknown> => {
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
      *
      * Pagination is available on the main grid only. In a grid nested in a cell, that is a cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.1.0
@@ -7902,13 +8052,14 @@ export default (): Record<string, unknown> => {
      *
      * | Option        | Possible settings                                  | Description                                                                                 |
      * | ------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-     * | `sheets`      | An array of `{ name, data, settings }` objects, or `null` | Defines the workbook. When omitted, the grid's own data becomes a single `Sheet1`. When omitted and the [`formulas`](#formulas) option's `engine` is a HyperFormula instance that holds sheets, the bar shows one tab per engine sheet instead, plus one tab for the grid's `data` when it is set. Like the [`data`](#data) option, the plugin writes into the array: renames, added and duplicated sheets, and removals. Tab order and [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings) changes aren't written. Keep the array, its entries, and their `data` mutable and stable: the same array passed again keeps the workbook, while an array that describes other sheets rebuilds it. On a frozen array or entry, those changes are refused with a console warning |
+     * | `sheets`      | An array of `{ name, data, settings, tabMenu }` objects, or `null` | Defines the workbook. When omitted, the grid's own data becomes a single `Sheet1`. When omitted and the [`formulas`](#formulas) option's `engine` is a HyperFormula instance that holds sheets, the bar shows one tab per engine sheet instead, plus one tab for the grid's `data` when it is set. Like the [`data`](#data) option, the plugin writes into the array: renames, added and duplicated sheets, and removals. Tab order and [`updateSheetSettings()`](@/api/sheetsBar.md#updatesheetsettings) changes aren't written. Keep the array, its entries, and their `data` mutable and stable: the same array passed again keeps the workbook, while an array that describes other sheets rebuilds it. On a frozen array or entry, those changes are refused with a console warning |
      * | `activeSheet` | A number (default: `0`)                              | The position, within `sheets` (not in the tab order), of the sheet to activate on initialization. To switch sheets later, call [`setActiveSheet()`](@/api/sheetsBar.md#setactivesheet). With `sheetsBar: true`, which declares no `sheets`, it counts in the tab order |
-     * | `controls`    | Boolean (default: `true`)                            | Controls visibility of the add-sheet and all-sheets menu controls                             |
+     * | `controls`    | Boolean, or an object of booleans (default: `true`) | Shows or hides the bar's buttons. `false` hides both the **+** (add sheet) button and the all-sheets menu button. An object hides single buttons: `addSheet` (the **+** button) and `allSheets` (the all-sheets menu button). A key you leave out or set to `undefined` stays shown. A hidden button is also left out of the <kbd>**Tab**</kbd> order. The API methods, such as [`addSheet()`](@/api/sheetsBar.md#addsheet), still work. An invalid value is ignored with a console warning, and the previous value stays in force |
+     * | `tabMenu`     | Boolean (default: `true`)                            | Controls the sheet menu on each tab (Rename, Duplicate, Delete, Move left, Move right) and the gestures that do the same: rename on double-click and reorder by drag. `false` removes the menu chevron and turns off the menu, the double-click rename, and the drag, so the tabs only switch sheets. To set it for one sheet, add `tabMenu` to that sheet's entry in `sheets`: the entry's value wins over this one. A copy of a sheet keeps its `tabMenu`. The [`readOnly`](#readonly) option doesn't change it. The API methods, such as [`renameSheet()`](@/api/sheetsBar.md#renamesheet), still work |
      * | `paging`      | Boolean (default: `true`)                            | Controls visibility of the tab-scrolling controls, shown when tabs overflow the bar's width    |
      * | `position`    | `'top'` \| `'bottom'` (default: `'bottom'`)          | The edge of the grid the bar renders on                                                        |
      * | `uiContainer` | An HTML element (default: `null`)                    | An element of your page to render the bar in, instead of the grid's edge. `position` and the [`layout`](#layout) option then don't apply to the bar. If not provided, the bar renders on the edge of the grid that `position` names |
-     * | `animation`   | Boolean, or an object of booleans (default: `true`) | Turns the tab animations on or off. `false` makes every tab change instant. An object turns single animations off: `switch` (the active tab marker's slide), `add` (a new or duplicated tab's entrance), `remove` (a removed tab's exit and the tabs closing the gap), and `move` (the tabs sliding to new places after a move, and the tabs a drag pushes aside). A key you leave out stays on. Reduced motion and a theme with `--ht-table-transition: 0s` make every tab change instant whatever this option says. The hover color fade is CSS only and is not affected. An invalid value is ignored with a console warning, and the previous value stays in force |
+     * | `animation`   | Boolean, or an object of booleans (default: `true`) | Turns the tab animations on or off. `false` makes every tab change instant. An object turns single animations off: `switch` (the active tab marker's slide), `add` (a new or duplicated tab's entrance), `remove` (a removed tab's exit and the tabs closing the gap), and `move` (the tabs sliding to new places after a move, and the tabs a drag pushes aside). A key you leave out or set to `undefined` stays on. Reduced motion and a theme with `--ht-table-transition: 0s` make every tab change instant whatever this option says. The hover color fade is CSS only and is not affected. An invalid value is ignored with a console warning, and the previous value stays in force |
      *
      * Read more:
      * - [Plugins: `SheetsBar`](@/api/sheetsBar.md)
@@ -7937,6 +8088,11 @@ export default (): Record<string, unknown> => {
      *   activeSheet: 0,
      * },
      *
+     * // hide the add-sheet button, keep the all-sheets menu button
+     * sheetsBar: {
+     *   controls: { addSheet: false },
+     * },
+     *
      * // animate every tab change (the default)
      * sheetsBar: {
      *   animation: true,
@@ -7945,6 +8101,20 @@ export default (): Record<string, unknown> => {
      * // make every tab change instant
      * sheetsBar: {
      *   animation: false,
+     * },
+     *
+     * // a read-only workbook: tabs switch sheets, with no menu, rename, or reorder
+     * sheetsBar: {
+     *   controls: false,
+     *   tabMenu: false,
+     * },
+     *
+     * // lock one sheet's tab only
+     * sheetsBar: {
+     *   sheets: [
+     *     { name: 'Summary', data: summaryData, tabMenu: false },
+     *     { name: 'Draft', data: draftData },
+     *   ],
      * },
      *
      * // keep the tab animations, except the slide after a move
@@ -8189,6 +8359,11 @@ export default (): Record<string, unknown> => {
      * - An array of string values
      * - An array of objects with `key` and `value` properties
      * - A function
+     *
+     * Handsontable calls a `source` function with the cell properties object as `this`, so the function
+     * can read `this.row` and `this.col` (physical indexes), `this.visualRow` and `this.visualCol` (visual
+     * indexes), and `this.instance`. To read them, use a regular function or a method: an arrow function
+     * has no `this` of its own.
      *
      * Note: When defining the `source` option as an array of objects with `key` and `value` properties, the data format for that cell
      * needs to be an object with `key` and `value` properties as well.
@@ -9031,6 +9206,15 @@ export default (): Record<string, unknown> => {
      * and validator. A grid-level `editor`, `renderer`, or `validator` set earlier, or in the same call,
      * keeps winning over the type.
      *
+     * A `type` set on a column or a cell replaces the type set at a higher level. The options the higher-level
+     * type supplies and the new type doesn't declare (for example, the `valueFormatter` and `validator` of a
+     * `date` column) don't reach the column or the cell. For example, a `text` cell in a `date` column renders
+     * its value as text. An option set next to the higher-level `type` (for example, a column's own
+     * `valueFormatter`) still applies. A custom cell type that declares no `editor` or `renderer` keeps the ones
+     * it inherits. An option set next to the higher-level `type` to the same value that type declares (the same
+     * function, for example) counts as supplied by the type, so it doesn't reach the column or the cell either.
+     * To keep such an option, set it next to the lower-level `type`.
+     *
      * Read more:
      * - [Cell type](@/guides/cell-types/cell-type/cell-type.md)
      * - [Cell renderer](@/guides/cell-functions/cell-renderer/cell-renderer.md)
@@ -9198,6 +9382,10 @@ export default (): Record<string, unknown> => {
      * | `'numeric'`         | `NumericValidator`                                                      |
      * | `'time'`            | `TimeValidator`                                                         |
      * | `'intl-time'`       | `IntlTimeValidator`                                                     |
+     *
+     * Handsontable calls a validator function with the cell properties object as `this`, so the function
+     * can read `this.row`, `this.col`, `this.visualRow`, `this.visualCol`, and `this.instance`. To read
+     * them, use a regular function or a method: an arrow function has no `this` of its own.
      *
      * To set the [`editor`](#editor), [`renderer`](#renderer), and [`validator`](#validator)
      * options all at once, use the [`type`](#type) option.

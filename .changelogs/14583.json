@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the Filter by value list of the column menu from a nested grid to a list of native checkboxes: Select all and Select none are buttons, a long value ends with an ellipsis, Home, End, Page Up, and Page Down move through the list, and a search announces how many values the list shows.",
+  "type": "changed",
+  "issueOrPR": 14583,
+  "breaking": true,
+  "framework": "none"
+}

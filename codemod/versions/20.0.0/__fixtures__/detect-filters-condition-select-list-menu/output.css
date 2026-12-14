@@ -1,0 +1,9 @@
+/* TODO(handsontable-codemod 20.0.0/filters-condition-select-list): Select the Filter by condition select and its list by the new markup. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-filter-by-condition-select-is-a-button-with-a-list */
+.htMenu.htFiltersConditionsMenu {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/filters-condition-select-list): Select the Filter by condition select and its list by the new markup. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-filter-by-condition-select-is-a-button-with-a-list */
+.htFiltersConditionsMenu.htMenu .htItemWrapper {
+  color: red;
+}

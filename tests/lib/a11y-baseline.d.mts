@@ -1,8 +1,13 @@
 export const A11Y_MODES: readonly ['warn', 'block'];
 export const A11Y_MODE: 'warn' | 'block';
 export const A11Y_THEMES: readonly ['main', 'horizon', 'classic'];
+export const ACCEPTED_THEMES: Readonly<{ classic: string }>;
+export function acceptedTheme(theme: string | null | undefined): boolean;
 export const BASELINE_FILE: string;
 export const ACTION_SETS: readonly ['newViolations', 'grown', 'improved', 'stale'];
+export function blocksRun(set: string, item: { theme?: string | null }): boolean;
+export function blockingCount(sets: Partial<Record<(typeof ACTION_SETS)[number], ReadonlyArray<{ theme?: string | null }>>>): number;
+export function acceptedOnly(sets: Partial<Record<(typeof ACTION_SETS)[number], ReadonlyArray<{ theme?: string | null }>>>): boolean;
 export const VOLATILE_CLASSES: ReadonlySet<string>;
 
 export type A11yMode = 'warn' | 'block';

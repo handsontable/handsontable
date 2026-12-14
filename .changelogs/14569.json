@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the multi-select editor's options blocked by `maxSelections`: they now look dimmed, read as unavailable to screen readers, and reaching the limit is announced.",
+  "type": "fixed",
+  "issueOrPR": 14569,
+  "breaking": false,
+  "framework": "none"
+}

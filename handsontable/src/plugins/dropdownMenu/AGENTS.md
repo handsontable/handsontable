@@ -39,6 +39,39 @@ Pinned by `tests/e2e/menu-unresolved-key-warning.spec.ts` and `utils/menu/__test
 
 Opening the column menu selects the whole column, so the focus returns to the first cell of that column, not to the cell the shortcut was pressed on. The refocus runs before `afterDropdownMenuHide`, so a hook listener finds the focus on that cell. Rule and limits: `../../utils/menu/AGENTS.md`, "Closing a menu returns the browser focus to the grid".
 
+## A press on the button blocks the selection's whole scroll, and only for the length of the press
+
+The button opens the menu on `click`, but the `mousedown` before it selects the column, and the column
+header scroll strategy then scrolls the grid AND the browser window to the header
+(`scrollViewportThenWindow()` in `core/viewportScroll/utils.ts`). `#onBeforeViewportScrollHorizontally`
+vetoes the grid step only (issue 10724); the window step (`scrollWindowToCell()`) runs outside that hook. On
+a page the window scrolls, a header the viewport cut was scrolled into view before `mouseup`, the button
+left the pointer, and the click landed on the header's wrapper, so `#onTableClick` found no button and the
+first press opened nothing. `#onAfterSelection` therefore sets `preventScrolling.value` for the selection
+that press makes, which skips the scroll strategy entirely. On a window-scrolled grid only the horizontal
+cut is reachable: the column headers stick to the top of the viewport.
+
+- **`#isButtonClicked` covers the `mousedown` handling only.** `#onBeforeOnCellMouseDown` sets it for a press
+  on the button and clears it for any other; `#onAfterOnCellMouseDown` clears it once the press's selection is
+  made. A drag that starts on the button therefore extends the selection and scrolls as usual.
+- **The clear runs last among the `afterOnCellMouseDown` listeners (`PRESS_END_ORDER_INDEX`).** The press's
+  selection is not always made before that hook: NestedHeaders selects the columns under a header in its own
+  `afterOnCellMouseDown`, and DropdownMenu (priority 230) registers before it, so a clear with the default order
+  index ran first and a window-cut header under a nested group still scrolled and missed the click. A
+  `mouseup` listener on `rootDocument` (`#onDocumentMouseUp`, `registerEvents()`) and `disablePlugin()`
+  clear it too, as a fallback for a press whose `afterOnCellMouseDown` never ran. Tied to
+  `preventScrolling`, a flag left set would block the scroll of every later selection, keyboard included.
+  `#onTableClick` never reads the flag, so clearing it before `click` is safe.
+- **Do not move the fix into `scrollViewportThenWindow()`** by dropping the window step when the viewport
+  hook vetoes: that changes what a `null` from `beforeViewportScrollHorizontally` means for every listener.
+- Other header buttons (CollapsibleColumns, the checkbox header, row selection, NestedRows) claim the press
+  (`isImmediatePropagationEnabled = false`, or `stopImmediatePropagation()` in NestedRows) and act on
+  release through `armPressRelease()`, so they select nothing and never had this defect. DropdownMenu keeps its selecting `mousedown` because opening the menu selects the column.
+
+Pinned by `tests/e2e/dropdown-menu-button-window-scroll.spec.ts` (real pointer presses on a header cut at
+either edge, in both directions, with and without nested headers, the press released off the button, the drag
+from the button, and a press a `beforeOnCellMouseDown` listener stopped, which only the `mouseup` clear ends).
+
 ## Where to look next
 
 - Full ContextMenu vs Column Menu comparison: `handsontable/src/plugins/contextMenu/AGENTS.md`.
@@ -84,3 +117,13 @@ the `dropdownMenu` object, and reports any other key as `unknownOption`. The plu
 `uiContainer` reads in `enablePlugin()` with it. `ItemsFactory` reads `items` untyped. A key the plugin starts to read
 must be added there in the same change, with a type that accepts every value the plugin tolerates, or a valid
 configuration is flagged.
+
+## The `dropdownMenu` list is flat: items and sections in one array, or a function that returns it (DEV-4275)
+
+`#resolveList()` reads the setting on every build (`prepareMenuItems()`): an array, a function, or the `items` of the object form. A function is called with `{ hot, column }`; `column` is `getSelectedRangeLast()?.highlight.col ?? -1`. **The quiet enable-time build never calls it** (`#resolveList(false)` reads such a list as empty): plugins enable before the grid has its data, so a function that reads the instance (`hot.countCols()`) threw from the constructor. A function list therefore registers no command until the first open or the first `executeCommand()`, which rebuilds for a name it does not know. A result that is no array warns once and reads as an empty list. The entries are then split:
+
+- **An entry with a `render` function is a section** (an item takes `renderer`, never `render`). It needs a non-empty string `key` and a `title` (a non-empty string or a function), or it is left out with one warning: an untitled `fieldset` is an unnamed group. The sections go to `Menu` through its `sections` option (`#sections`, set by the same build, so the user's function runs once per build), with `render(element)` wrapped to pass `{ hot, column, close }` and a function `title` called then.
+- **Every other entry is the item pattern** handed to `ItemsFactory#getItems()`, so both menu hooks see items only. The object form of `items` (keys mapped to items) holds no section and is passed on untouched.
+- **A section listed before an item warns once per section** and is still drawn below the items: the list order is meant to become the drawing order once the menu can interleave, so lists should already end with their sections.
+
+Three things ride along. `registerMenuEntries()` with `inDefaults: false` reads a function list from what it built (`getBuiltKeys()` in `utils/menu/menuEntries.ts`), since the setting itself lists nothing. An item object with a known `key` starts from a copy of the known item (`ItemsFactory`, see `../../utils/menu/AGENTS.md`). And `DropdownMenuSettings` lists `items`, `callback` and `uiContainer` only: there is no `sections` key. The public option type is `boolean | object | string[] | DropdownMenuList` (`core/settings.ts`): the bare `object` stays because the settings schema generator requires it for a closed option, and `DropdownMenuList` was added because TypeScript accepts a function or a mixed array as `object` while `validateSettings()` reads the schema and rejected both (`Expected a string, got an object` on the documented example). Widening is not breaking for a configuration; a reader of `getSettings().dropdownMenu` sees one more member of the union. The roles, the keyboard and the cap are the menu library's: `../../utils/menu/AGENTS.md`, "Sections".

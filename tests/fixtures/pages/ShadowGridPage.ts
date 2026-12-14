@@ -128,6 +128,57 @@ export class ShadowGridPage {
   }
 
   /**
+   * Turns the Notification plugin on and shows one toast that closes on its own after `duration` ms, with one action
+   * and the close button (fixture probe).
+   *
+   * @param {number} duration The toast's countdown, in ms.
+   * @returns {Promise<string>} The toast's id.
+   */
+  async showTimedToast(duration: number): Promise<string> {
+    return this.page.evaluate(ms => (window as unknown as {
+      __hotProbe: { showTimedToast(ms: number): string };
+    }).__hotProbe.showTimedToast(ms), duration);
+  }
+
+  /**
+   * Whether the toast is shown (fixture probe).
+   *
+   * @param {string} id The toast's id.
+   * @returns {Promise<boolean>}
+   */
+  async toastShown(id: string): Promise<boolean> {
+    return this.page.evaluate(toastId => (window as unknown as {
+      __hotProbe: { toastShown(id: string): boolean };
+    }).__hotProbe.toastShown(toastId), id);
+  }
+
+  /**
+   * Where the focus is, read through every shadow root: on a notification control (with its text), on a grid cell,
+   * or elsewhere.
+   *
+   * @returns {Promise<{ place: 'notification' | 'cell' | 'other', text: string }>}
+   */
+  async deepFocus(): Promise<{ place: 'notification' | 'cell' | 'other'; text: string }> {
+    return this.page.evaluate(() => {
+      let element = document.activeElement;
+
+      while (element?.shadowRoot?.activeElement) {
+        element = element.shadowRoot.activeElement;
+      }
+
+      if (element?.closest('.ht-notification')) {
+        return { place: 'notification' as const, text: element.textContent?.trim() ?? '' };
+      }
+
+      if (element?.closest('td')) {
+        return { place: 'cell' as const, text: element.textContent?.trim() ?? '' };
+      }
+
+      return { place: 'other' as const, text: element?.tagName ?? '' };
+    });
+  }
+
+  /**
    * Swap `outsideClickDeselects` for a recording callback (fixture probe). The callback keeps
    * the selection when the clicked element is the focus-mover button and records the test id
    * of every element it receives.

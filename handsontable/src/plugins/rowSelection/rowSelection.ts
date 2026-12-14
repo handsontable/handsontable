@@ -9,14 +9,11 @@ import {
   getCellContentRoot,
   hasClass,
   isBottomMostColumnHeader,
-  removeAttribute,
   removeClass,
-  setAttribute,
 } from '../../helpers/dom/element';
 import { hasTouchList, isLeftClick } from '../../helpers/dom/event';
 import { isLongPressReplay } from '../../helpers/dom/longPress';
 import { armPressRelease, getCoordsWithinGrid } from '../../helpers/dom/pointerRelease';
-import { A11Y_CHECKED, A11Y_LABEL } from '../../helpers/a11y';
 import { canAccessCellContent } from '../../shortcuts/guards';
 import { isUndoRedoSource } from '../../utils/undoRedoSource';
 import { EDITOR_EDIT_GROUP as SHORTCUTS_GROUP_EDITOR } from '../../shortcuts/contexts';
@@ -51,7 +48,7 @@ import {
   type CheckboxMeta,
 } from '../../utils/checkboxColumn';
 import { warn } from '../../helpers/console';
-import { syncIcon } from '../../themes/engine/icons';
+import { removeCheckboxControl, syncCheckboxControl } from '../../utils/checkboxControl';
 import type { PhysicalIndexToValueMap } from '../../translations';
 import { LICENSE } from './feature.generated';
 
@@ -71,6 +68,12 @@ const CORNER_CELL_CLASS = 'htRowSelectionCorner';
 const CHECKBOX_ONLY_CELL_CLASS = 'htRowSelectionCheckboxOnly';
 const SELECTED_ROW_CLASS = 'htRowSelected';
 const HIDDEN_CHECKBOX_CLASS = 'htRowSelectionCheckboxHidden';
+const CHECKBOX_CLASSES = {
+  box: CHECKBOX_BOX_CLASS,
+  input: CHECKBOX_CLASS,
+  icon: CHECKBOX_ICON_CLASS,
+  hidden: HIDDEN_CHECKBOX_CLASS,
+};
 const ROW_HEADER_CONTAINER_CLASS = 'htRowSelectionRowHeaderContainer';
 const DEFAULT_CHECKBOX_SIZE = 16;
 const DEFAULT_CELL_PADDING = 8;
@@ -2183,39 +2186,7 @@ export class RowSelection extends BasePlugin {
     state: { checked: boolean; indeterminate: boolean; disabled: boolean; hidden: boolean; label: string },
     before: Node | null = container.firstChild,
   ) {
-    let box = container.querySelector<HTMLElement>(`:scope > .${CHECKBOX_BOX_CLASS}`);
-    let input = box?.querySelector<HTMLInputElement>(`:scope > .${CHECKBOX_CLASS}`) ?? null;
-
-    // The tick is an `<i class="ht-icon">` sibling of the input (an `<input>` holds no children),
-    // so the input and the icon share the checkbox renderer's `span.htCheckboxRendererBox` wrapper,
-    // which lays the icon over the input's box.
-    if (!box || !input) {
-      box?.remove();
-      box = this.hot.rootDocument.createElement('span');
-      box.className = `htCheckboxRendererBox ${CHECKBOX_BOX_CLASS}`;
-      input = this.hot.rootDocument.createElement('input');
-      input.type = 'checkbox';
-      input.tabIndex = -1;
-      input.className = `htCheckboxRendererInput ${CHECKBOX_CLASS}`;
-      box.appendChild(input);
-      container.insertBefore(box, before);
-    }
-
-    syncIcon(this.hot, box, CHECKBOX_ICON_CLASS, state.indeterminate ? 'collapseOff' : 'checkbox');
-
-    input.checked = state.checked;
-    input.indeterminate = state.indeterminate;
-    input.disabled = state.disabled;
-    input.classList.toggle(HIDDEN_CHECKBOX_CLASS, state.hidden);
-
-    if (this.hot.getSettings().ariaTags) {
-      setAttribute(input, [
-        A11Y_LABEL(state.label),
-        A11Y_CHECKED(state.indeterminate ? 'mixed' : state.checked),
-      ]);
-    } else {
-      removeAttribute(input, ['aria-label', 'aria-checked']);
-    }
+    syncCheckboxControl(this.hot, container, CHECKBOX_CLASSES, state, this.hot.getSettings().ariaTags, before);
   }
 
   /**
@@ -2224,7 +2195,7 @@ export class RowSelection extends BasePlugin {
    * @param {HTMLElement|null} container The element to clean.
    */
   #removeCheckbox(container: HTMLElement | null) {
-    container?.querySelector(`:scope > .${CHECKBOX_BOX_CLASS}`)?.remove();
+    removeCheckboxControl(container, CHECKBOX_BOX_CLASS);
   }
 
   /**

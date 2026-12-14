@@ -1,0 +1,28 @@
+/* TODO(handsontable-codemod 20.0.0/comment-textarea-field): Update this selector for the new markup of the comment editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label */
+.htComments > .htCommentTextArea {
+  font-family: Georgia, serif;
+}
+
+/* TODO(handsontable-codemod 20.0.0/comment-textarea-field): Update this selector for the new markup of the comment editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label */
+.htCommentsContainer .htComments>textarea.htCommentTextArea:focus {
+  outline: none;
+}
+
+/* TODO(handsontable-codemod 20.0.0/comment-textarea-field): Update this selector for the new markup of the comment editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label */
+.htComments > textarea {
+  resize: none;
+}
+
+/* TODO(handsontable-codemod 20.0.0/comment-textarea-field): Update this selector for the new markup of the comment editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label */
+.htCommentTextArea[aria-label] {
+  color: red;
+}
+
+/* A descendant selector still matches the textarea. */
+.htComments .htCommentTextArea {
+  font-family: Georgia, serif;
+}
+
+.htComments > .ht-field {
+  color: blue;
+}

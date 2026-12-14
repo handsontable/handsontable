@@ -17,6 +17,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'لا توجد خيارات متوفرة',
   [C.CONTEXTMENU_LABEL]: 'قائمة السياق',
   [C.DROPDOWNMENU_LABEL]: 'قائمة العمود',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'إجراءات العمود',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'إدراج صف للأعلى',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'إدراج صف للأسفل',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'إدراج عمود لليسار',
@@ -111,6 +112,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'و',
   [C.FILTERS_LABELS_DISJUNCTION]: 'أو',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'الشرط الثاني',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'اختيار الكل',
   [C.FILTERS_BUTTONS_CLEAR]: 'إلغاء اختيار الكل',
@@ -120,6 +122,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'البحث',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'القيمة',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'القيمة الثانية',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'يتم عرض [shown] من [total] قيم',
 
   [C.PAGINATION_SECTION]: 'ترقيم الصفحات',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'عدد الصفوف',
@@ -153,6 +156,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'محدد',
   [C.CHECKBOX_UNCHECKED]: 'غير محدد',
 
+  [C.DIALOG_LABEL]: 'مربع حوار',
+  [C.DIALOG_ALERT_TITLE]: 'تنبيه',
+  [C.DIALOG_CONFIRM_TITLE]: 'تأكيد',
   [C.LOADING_TITLE]: 'جاري التحميل...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'إغلاق',
 
@@ -163,6 +169,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'إعادة تعيين المرشحات',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'جارٍ تحميل البيانات',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'يرجى الانتظار.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'تم تحميل البيانات',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'تعذر تحميل البيانات',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'تعذر إنشاء الصفوف',
@@ -254,9 +261,21 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'خطأ في [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'تحتوي خلية أخرى الآن على خطأ.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'عدد الخلايا الأخرى التي تحتوي على أخطاء: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'بدأ النطاق. انقر حيث ينتهي النطاق.',
   [C.EDITOR_INPUT_LABEL]: '[column]، الصف [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'تعليق على [column]، الصف [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column]، [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: 'خيار واحد متاح: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: 'عدد الخيارات المتاحة: [count]. الأول: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'قيمة غير صالحة. صححها، أو اضغط Escape للإلغاء.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'تم تجاهل التاريخ غير المكتمل. لم يتم تغيير أي شيء.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'اختر الخيارات: [column]، الصف [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'اختر الخيارات: [column]، [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'البحث في الخيارات: [column]، الصف [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'البحث في الخيارات: [column]، [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'البحث...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'لم يتم العثور على نتائج',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'تم بلوغ حد التحديد وهو [count]. ألغِ تحديد خيار لتحديد خيار آخر.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'تعليق على [column]، [row]',
 };
 

@@ -47,6 +47,25 @@ test('agentFindings lists what needs action with where to open it and the elemen
     steps: 'select cell (2, 1) (hot.selectCell(2, 1)), then press Shift+F10', surface: null });
 });
 
+test('agentFindings marks a new or grown finding on an accepted theme, and never a stale one or one on main', () => {
+  const classicScanned = [...scanned, { page: 'grid', theme: 'classic' }];
+  const verdict = compareViolations({
+    baseline: [entry({ theme: 'classic', rule: 'label', target: 'textarea' }), entry({ theme: 'horizon' })],
+    issues: ISSUES,
+    violations: [finding({ theme: 'classic' }), finding()],
+    scanned: classicScanned,
+    mode: 'block',
+  });
+  const document = agentFindings({ verdict, pages: PAGES });
+
+  assert.deepEqual(document.needsAction.map(item => [item.status, item.theme, item.rule, item.accepted]), [
+    ['new', 'classic', 'aria-required-children', true],
+    ['new', 'main', 'aria-required-children', false],
+    ['fixed', 'classic', 'label', false],
+    ['fixed', 'horizon', 'aria-required-children', false],
+  ]);
+});
+
 test('agentFindings links a page with a license preset to the URL its scan opened, and any other page to the catalog URL', () => {
   const pages = [...PAGES, { id: 'license', fixture: 'license-capabilities.html', query: 'plugins=filters', licensePreset: 'tier-base', state: 'none' }];
   const scannedUrl = '/tests/fixtures/demo/license-capabilities.html?theme=main&plugins=filters&presets=%7B%7D&licenseKey=abc';

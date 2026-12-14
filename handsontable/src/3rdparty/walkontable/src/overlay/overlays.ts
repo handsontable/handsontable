@@ -174,12 +174,15 @@ class Overlays {
    * `createVisibleCalculators()` in between. Reading the live range there would let the clones and the
    * master decide on different ranges, drawing a handle twice or not at all. `null` until the first
    * snapshot. `bottomCloneCoversLinedUpRow` belongs to the same draw, and is `null` until the first ask
-   * (see {@link Overlays#bottomCloneCoversLinedUpRow}).
+   * (see {@link Overlays#bottomCloneCoversLinedUpRow}). `lastPartialRowVisibleHeight` is how many pixels of
+   * the last partially visible row the row calculators count as shown, `null` when they show none.
    *
-   * @type {{row: AxisVisibleRange, column: AxisVisibleRange, bottomCloneCoversLinedUpRow: boolean|null}|null}
+   * @type {{row: AxisVisibleRange, column: AxisVisibleRange, bottomCloneCoversLinedUpRow: boolean|null,
+   *   lastPartialRowVisibleHeight: number|null}|null}
    */
   selectionVisibleRange: {
     row: AxisVisibleRange, column: AxisVisibleRange, bottomCloneCoversLinedUpRow: boolean | null,
+    lastPartialRowVisibleHeight: number | null,
   } | null = null;
 
   /**

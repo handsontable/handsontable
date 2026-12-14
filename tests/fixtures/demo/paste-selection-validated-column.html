@@ -57,13 +57,27 @@
       throw new Error('Unknown ?afterPasteMove= value: ' + JSON.stringify(htParams.get('afterPasteMove')));
     }
 
+    // `on` installs an `afterChange` listener (default order, added after the grid was built) that
+    // records the selection it finds in `htAfterChangeSelected` and then reselects the paste origin as
+    // a single cell. The deferred correction runs before such a listener, so a case can prove the
+    // listener reads the corrected range and keeps the selection it set.
+    window.htAfterChangeMove = ({ on: true, off: false })[htParams.get('afterChangeMove') ?? 'off'];
+    if (window.htAfterChangeMove === undefined) {
+      throw new Error('Unknown ?afterChangeMove= value: ' + JSON.stringify(htParams.get('afterChangeMove')));
+    }
+
     // `on` merges a 2x2 area over rows 3-4 (`{ row: 3, col: 0, rowspan: 2, colspan: 2 }`), so the
     // merge STRADDLES the paste boundary: it overlaps the paste origin (row 4) and extends one row
     // above it. `mergeCells` is active and its `beforeSetRangeStart` snapping and post-paste unmerge
     // run alongside the re-select. It is the interaction case for a paste over a merged area with a
-    // validated column, and pins the ROW axis, where both paths agree (the column axis does not; see
-    // the plugin AGENTS.md "Scope" note (c)).
-    window.htMerge = ({ on: true, off: false })[htParams.get('merge') ?? 'off'];
+    // validated column, and pins the ROW axis.
+    //
+    // `sideways` pins the COLUMN axis. The grid gets five columns, the validated column moves to
+    // column 2, and a 1x2 merge sits on the last row at columns 3-4
+    // (`{ row: 4, col: 3, rowspan: 1, colspan: 2 }`). A two-column paste at (4, 2) overlaps the merge
+    // at column 3 without containing it, so no pre-paste snap moves the anchor, and only the order of
+    // the deferred re-select and the post-paste unmerge decides whether column 4 ends up selected.
+    window.htMerge = ({ on: 'straddle', sideways: 'sideways', off: false })[htParams.get('merge') ?? 'off'];
     if (window.htMerge === undefined) {
       throw new Error('Unknown ?merge= value: ' + JSON.stringify(htParams.get('merge')));
     }
@@ -93,8 +107,17 @@
       ['A3', 'B3'],
       ['A4', 'B4'],
     ];
+    const SIDEWAYS_DATA = [
+      ['A0', 'B0', 'C0', 'D0', 'E0'],
+      ['A1', 'B1', 'C1', 'D1', 'E1'],
+      ['A2', 'B2', 'C2', 'D2', 'E2'],
+      ['A3', 'B3', 'C3', 'D3', 'E3'],
+      ['A4', 'B4', 'C4', 'D4', 'E4'],
+    ];
+    const isSideways = window.htMerge === 'sideways';
 
-    // The four labels a spec pastes into column 0, all inside the dropdown source below. Under a
+    // The four labels a spec pastes into the validated column (column 0, or column 2 with
+    // `?merge=sideways`), all inside the dropdown source below. Under a
     // dropdown's default `allowInvalid: false`, an invalid value would be stripped in
     // `validateChanges` and could empty the batch, so `afterChange` would never fire and the fix's
     // hook would never run - a case would then fail for a reason unrelated to the bug. Keeping the
@@ -105,6 +128,7 @@
     // selection. `expect.poll` on the selection alone passes on its first sample and proves nothing
     // about a clamp that a deferred validator would only have undone a microtask later.
     window.htChanges = [];
+    window.htAfterChangeSelected = null;
 
     // Callbacks parked by the async validator, and the release valve for them. `applyChanges` (and
     // with it the deferred re-select) cannot run until every validator in the batch has called back,
@@ -134,7 +158,11 @@
     if (window.htValidatorMode === 'async') {
       firstColumn = { validator: asyncColumnValidator };
     } else if (window.htValidated) {
-      firstColumn = { type: 'dropdown', source: ['A0', 'A1', 'A2', 'A3', 'A4'].concat(PASTED_LABELS) };
+      // The `sideways` mode puts this column at index 2, so the source lists that column's values too.
+      firstColumn = {
+        type: 'dropdown',
+        source: ['A0', 'A1', 'A2', 'A3', 'A4', 'C0', 'C1', 'C2', 'C3', 'C4'].concat(PASTED_LABELS),
+      };
     } else {
       firstColumn = {};
     }
@@ -143,9 +171,9 @@
 
     try {
       const settings = {
-        data: DATA,
-        columns: [firstColumn, {}],
-        colHeaders: ['A', 'B'],
+        data: isSideways ? SIDEWAYS_DATA : DATA,
+        columns: isSideways ? [{}, {}, firstColumn, {}, {}] : [firstColumn, {}],
+        colHeaders: isSideways ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B'],
         rowHeaders: true,
         // The clamp-invariant axis. Default is `true`; `?allowInsertRow=off` stops a paste from
         // growing the grid past the last row.
@@ -163,8 +191,10 @@
         licenseKey: window.htTestLicenseKey,
       };
 
-      if (window.htMerge) {
+      if (window.htMerge === 'straddle') {
         settings.mergeCells = [{ row: 3, col: 0, rowspan: 2, colspan: 2 }];
+      } else if (isSideways) {
+        settings.mergeCells = [{ row: 4, col: 3, rowspan: 1, colspan: 2 }];
       }
 
       if (window.htAfterPasteMove) {
@@ -177,6 +207,17 @@
       }
 
       hot = new Handsontable(container, settings);
+
+      if (window.htAfterChangeMove) {
+        // Added through `addHook`, not `settings.afterChange`, which already records the changes.
+        hot.addHook('afterChange', (changes, source) => {
+          if (source === 'CopyPaste.paste') {
+            // Records the selection this listener finds, before it moves it.
+            window.htAfterChangeSelected = hot.getSelected();
+            hot.selectCell(4, 0);
+          }
+        });
+      }
     } catch (error) {
       // Fail loud. Without this a settings error surfaces as "element(s) not found" from the page
       // object's first locator, on all six theme x bundle legs, with the real exception only in the

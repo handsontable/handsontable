@@ -189,3 +189,31 @@ test('tooling problems and notes are shown at the top', () => {
 
   assert.match(html, /<section class="problems"[^>]*><ul><li><strong>Tooling problem:<\/strong> the baseline is &#60;broken&#62;<\/li><li><strong>Note:<\/strong> axe-core 4\.15\.0 ran<\/li>/);
 });
+
+test('in block mode the header fails only on a finding that blocks: one on an accepted theme is a warning', () => {
+  const renderBlock = (theme) => {
+    const scans = [scan('grid', theme)];
+    const verdict = compareViolations({ baseline: [], issues: ISSUES, violations: [finding({ theme })], scanned: scans, mode: 'block' });
+
+    return renderHtmlReport({ verdict, scans, pages: PAGES, run: { generatedAt: '2026-10-20T08:00:00Z', engines: ['4.14.0'] } });
+  };
+  const classic = renderBlock('classic');
+  const main = renderBlock('main');
+
+  assert.match(classic, /<p class="headline t-warn">/);
+  assert.match(classic, /Block mode: no finding fails the job, because each is on an accepted theme/);
+  assert.match(classic, /A new or grown finding on an accepted theme \(classic\) is listed and fails nothing\./);
+  // The positive control: the same finding on main fails the job.
+  assert.match(main, /<p class="headline t-fail">/);
+  assert.match(main, /Block mode: a finding that needs action fails the job/);
+
+  // A clean block run names no accepted theme.
+  const scans = [scan('grid', 'main')];
+  const clean = renderHtmlReport({
+    verdict: compareViolations({ baseline: [entry()], issues: ISSUES, violations: [finding()], scanned: scans, mode: 'block' }),
+    scans, pages: PAGES, run: { generatedAt: '2026-10-20T08:00:00Z', engines: ['4.14.0'] },
+  });
+
+  assert.match(clean, /<span class="mode">Block mode: a finding that needs action fails the job<\/span>/);
+  assert.doesNotMatch(clean, /because each is on an accepted theme/);
+});

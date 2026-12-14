@@ -49,6 +49,11 @@ describe('sheets bar animation settings', () => {
       expect(resolveAnimationSetting({ ...ALL_OFF })).toEqual(ALL_OFF);
     });
 
+    it('keeps a key set to `undefined` on', () => {
+      expect(resolveAnimationSetting({ switch: false, move: undefined }))
+        .toEqual({ switch: false, add: true, remove: true, move: true });
+    });
+
     it('keeps every motion on for a missing value', () => {
       expect(resolveAnimationSetting(undefined)).toEqual(ALL_ON);
     });
@@ -80,7 +85,11 @@ describe('sheets bar animation settings', () => {
       expect(validate({ move: 0 })).toBe(false);
       expect(validate({ switch: 'false' })).toBe(false);
       expect(validate({ add: null })).toBe(false);
-      expect(validate({ remove: undefined })).toBe(false);
+    });
+
+    it.each(validators)('%s accepts a key set to `undefined`, as a key left out', (name, validate) => {
+      expect(validate({ remove: undefined })).toBe(true);
+      expect(validate({ switch: false, move: undefined })).toBe(true);
     });
 
     it.each(validators)('%s rejects an array, null, a string, and a number', (name, validate) => {

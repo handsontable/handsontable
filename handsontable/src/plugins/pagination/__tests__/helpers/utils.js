@@ -6,7 +6,7 @@ export function filterByValueBoxRootElement() {
   let root;
 
   if (plugin) {
-    root = filterByValueMultipleSelect().getItemsBox().rootElement;
+    root = filterByValueMultipleSelect().getListElement();
   }
 
   return root;

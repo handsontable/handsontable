@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the Loading overlay staying on the grid, invisible, and blocking clicks after overlapping `show()` and `hide()` calls.",
+  "type": "fixed",
+  "issueOrPR": 14584,
+  "breaking": false,
+  "framework": "none"
+}

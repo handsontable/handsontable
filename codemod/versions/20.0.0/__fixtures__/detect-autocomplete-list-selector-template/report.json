@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/autocomplete-list-selector",
+      "severity": "manual",
+      "line": 14
+    },
+    {
+      "ruleId": "20.0.0/autocomplete-list-selector",
+      "severity": "manual",
+      "line": 18
+    }
+  ]
+}

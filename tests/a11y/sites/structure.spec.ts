@@ -1,6 +1,7 @@
 import { test, type Browser } from '@playwright/test';
 import { SITE_CHECKS, siteCheckId, siteOf } from '../../lib/a11y-site-checks.mjs';
-import { consistencyFindings, duplicateTitleFindings, pageFindings, waysFindings } from '../../lib/site-structure.mjs';
+import { aliasOf, consistencyFindings, duplicateTitleFindings, fetchMainLinks, indexLinks, navigationTargets, pageFindings, pageKey,
+  pathKey, waysFindings } from '../../lib/site-structure.mjs';
 import { attachEvidence, readEnvironment } from '../evidence';
 import { declareSiteTarget } from './harness';
 import { readStructure, type StructureRead } from './structure-read';
@@ -16,7 +17,10 @@ import { siteDefinition, type SitePage } from './sites';
  * - 2.4.2's duplicates are judged against the title of every page of the site, read once per worker from the start
  *   of each page's HTML (`siteTitles()`); 2.4.5's search, once per worker from the page that holds it
  *   (`siteSearch()`). A search that could not be read is a problem of the reference page, and no page evaluates
- *   2.4.5 that run.
+ *   2.4.5 that run. The site map's links are read once per worker the same way (`siteMapLinks()`), and a
+ *   collection's index (its page and its numbered listing pages) once per worker that reads one of its pages
+ *   (`indexLinks()`); the reference page's navigation counts for every page at its viewport. A page whose canonical
+ *   is another page the run reads is that page under a second address, judged there.
  * - 3.2.3, 3.2.4 and 3.2.6 compare each page with the site's reference page at the same viewport, read once per
  *   worker; a page at another viewport (the phone header) evaluates none of them.
  *
@@ -30,10 +34,23 @@ const THEME = 'light';
 // How many pages' titles a worker reads at once, and how much of each page it reads before giving up on a title.
 const TITLE_CONCURRENCY = 8;
 const TITLE_BYTES = 64 * 1024;
+// How many listing pages of one collection's index a worker reads at most.
+const INDEX_PAGES = 100;
+// The address of every page the run reads, to tell a canonical that names one of them (`aliasOf()`).
+const PAGE_KEYS = new Set(SITE.pages.map(entry => pageKey(entry.path, entry.baseUrl ?? SITE.baseUrl)).filter((key): key is string => key !== null));
+// The site map's own page, which the reference page's navigation must link for the site map to be a way.
+// The origins a canonical may name besides the page's own: the run's and production's (`aliasOf()`).
+const SITE_ORIGINS = new Set([SITE.baseUrl, SITE.productionUrl, ...SITE.pages.map(entry => entry.baseUrl ?? SITE.baseUrl)]
+  .map(url => new URL(url).origin));
+const SITE_MAP_PAGE = SITE.siteMap === null ? null : pageKey(SITE.siteMap.page.path, SITE.siteMap.page.baseUrl ?? SITE.baseUrl);
 
 let titles: Promise<Array<{ id: string; path: string; title: string }>> | null = null;
 let search: Promise<boolean | null> | null = null;
+let siteMap: Promise<Set<string> | false | null> | null = null;
+const indexes = new Map<string, Promise<Set<string> | false | null>>();
 let reference: Promise<StructureRead> | null = null;
+// Whether this worker has reported that its site map read failed: once per worker, on its first page.
+let siteMapProblemReported = false;
 
 for (const entry of SITE.pages) {
   test(entry.id, async({ page, browser }, testInfo) => {
@@ -49,22 +66,44 @@ for (const entry of SITE.pages) {
     const hasSearch = await (search ??= siteSearch());
     const sameViewport = (entry.viewport ?? 'desktop') === (SITE.reference.viewport ?? 'desktop');
     const compared = !sameViewport ? null : entry.id === SITE.reference.id ? read : await (reference ??= readReference(browser));
-    // The not-found page is reached by a wrong address, never from the navigation: 2.4.5 does not apply to it.
-    const ways = entry.status !== undefined && entry.status !== 200 ? null : hasSearch;
+    const mapped = await (siteMap ??= siteMapLinks());
+    const key = pathKey(read.url);
+    const collection = SITE.collections.find(prefix => key !== null && key.startsWith(`${pageKey(prefix, SITE.baseUrl)}/`));
+    const listed = collection === undefined ? false : await indexLinksOf(collection);
+    // The not-found page is reached by a wrong address, never from the navigation: 2.4.5 does not apply to it, nor to
+    // a page that is another under a second address, nor to any page when a way could not be read.
+    const alias = aliasOf(read, PAGE_KEYS, SITE_ORIGINS);
+    const applies = (entry.status === undefined || entry.status === 200) && alias === null;
+    const ways = !applies || hasSearch === null || mapped === null || listed === null ? null : {
+      search: hasSearch,
+      navigation: compared === null ? null : navigationTargets(compared),
+      siteMap: mapped || null,
+      siteMapPage: SITE_MAP_PAGE,
+      index: listed || null,
+    };
     const findings = [
       ...pageFindings(read, { name: SITE.name, home: entry.id === SITE.home }),
       ...duplicateTitleFindings({ id: entry.id, path: entry.path, title: read.title }, index),
-      ...(ways === null ? [] : waysFindings(read, { search: ways })),
+      ...(ways === null ? [] : waysFindings(read, ways)),
       ...(compared === null ? [] : consistencyFindings(read, compared, (href, here) => SITE.normalizeHref(href, here))),
     ];
     const criteria = CRITERIA.filter(id => (ways !== null || id !== '2.4.5') && (compared !== null || !['3.2.3', '3.2.4', '3.2.6'].includes(id)));
-    const problems = hasSearch === null && entry.id === SITE.reference.id
-      ? [`the site search could not be read from ${SITE.search?.page.baseUrl ?? SITE.baseUrl}${SITE.search?.page.path ?? ''}, so no page evaluated 2.4.5`]
-      : [];
+    const problems = [
+      ...(hasSearch === null && entry.id === SITE.reference.id
+        ? [`the site search could not be read from ${SITE.search?.page.baseUrl ?? SITE.baseUrl}${SITE.search?.page.path ?? ''}, so no page evaluated 2.4.5`]
+        : []),
+      ...(mapped === null && !siteMapProblemReported
+        ? [`the site map could not be read from ${SITE.siteMap?.page.baseUrl ?? SITE.baseUrl}${SITE.siteMap?.page.path ?? ''}, so no page of this worker evaluated 2.4.5`]
+        : []),
+      ...(listed === null && applies ? [`the index of ${collection} could not be read, so the page did not evaluate 2.4.5`] : []),
+    ];
+
+    siteMapProblemReported ||= mapped === null;
 
     await attachEvidence(testInfo, {
       target, startedAt, environment, findings, criteria, problems, pageErrors,
-      detail: { read, titles: index.length, search: hasSearch, comparedWith: compared === null ? null : SITE.reference.id },
+      detail: { read, titles: index.length, search: hasSearch, siteMap: mapped === false || mapped === null ? mapped : mapped.size,
+        index: collection ?? null, aliasOf: alias, comparedWith: compared === null ? null : SITE.reference.id },
     });
   });
 }
@@ -189,6 +228,45 @@ async function siteSearch(): Promise<boolean | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The pages the site map links (`fetchMainLinks()`); `false` for a site with no site map, or whose site map is not
+ * there (404).
+ *
+ * @returns The links.
+ */
+async function siteMapLinks(): Promise<Set<string> | false | null> {
+  if (SITE.siteMap === null) {
+    return false;
+  }
+
+  const entry = SITE.siteMap.page;
+
+  return fetchMainLinks(`${(entry.baseUrl ?? SITE.baseUrl).replace(/\/+$/, '')}${entry.path}`, SITE.name);
+}
+
+/**
+ * The pages a collection's index links (`indexLinks()`), read once per worker.
+ *
+ * @param prefix The collection (`/blog/`).
+ * @returns The links.
+ */
+function indexLinksOf(prefix: string): Promise<Set<string> | false | null> {
+  const known = indexes.get(prefix);
+
+  if (known) {
+    return known;
+  }
+
+  const base = SITE.baseUrl.replace(/\/+$/, '');
+  const basePath = new URL(SITE.baseUrl).pathname.replace(/\/+$/, '');
+  const read = indexLinks(pageKey(prefix, SITE.baseUrl) ?? '',
+    page => fetchMainLinks(`${base}${page.slice(basePath.length)}/`, SITE.name), INDEX_PAGES);
+
+  indexes.set(prefix, read);
+
+  return read;
 }
 
 /**

@@ -193,7 +193,10 @@ describe('Pagination', () => {
 
     const container = getPaginationContainerElement();
 
-    expect(container.querySelector('[name="pageSize"]').getAttribute('aria-label')).toBe('Liczba wierszy');
+    const pageSizeSelect = container.querySelector('[name="pageSize"]');
+
+    expect(pageSizeSelect.labels[0].textContent).toBe('Liczba wierszy');
+    expect(pageSizeSelect.hasAttribute('aria-label')).toBe(false);
     expect(container.querySelector('.ht-page-navigation-section').getAttribute('aria-label')).toBe('Paginacja');
     expect(container.querySelector('.ht-page-first').getAttribute('aria-label')).toBe('Przejdź do pierwszej strony');
     expect(container.querySelector('.ht-page-prev').getAttribute('aria-label')).toBe('Przejdź do poprzedniej strony');
@@ -221,7 +224,10 @@ describe('Pagination', () => {
 
     const container = getPaginationContainerElement();
 
-    expect(container.querySelector('[name="pageSize"]').getAttribute('aria-label')).toBe('Liczba wierszy');
+    const pageSizeSelect = container.querySelector('[name="pageSize"]');
+
+    expect(pageSizeSelect.labels[0].textContent).toBe('Liczba wierszy');
+    expect(pageSizeSelect.hasAttribute('aria-label')).toBe(false);
     expect(container.querySelector('.ht-page-navigation-section').getAttribute('aria-label')).toBe('Paginacja');
     expect(container.querySelector('.ht-page-first').getAttribute('aria-label')).toBe('Przejdź do pierwszej strony');
     expect(container.querySelector('.ht-page-prev').getAttribute('aria-label')).toBe('Przejdź do poprzedniej strony');

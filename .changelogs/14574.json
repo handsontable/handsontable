@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed menus in a `uiContainer` of another document: a press on an item now runs it, and the menu opens at its anchor from nested iframes and inside positioned containers. A grid loaded inside an iframe listens to its parent page again.",
+  "type": "fixed",
+  "issueOrPR": 14574,
+  "breaking": false,
+  "framework": "none"
+}

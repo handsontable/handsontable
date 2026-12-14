@@ -223,23 +223,37 @@ test.describe('sheets bar UI and accessibility', { tag: THEMES_TAG }, () => {
     await expect(politeRegion).toContainText('Sheet Sheet 1 moved to position 2 of 4');
   });
 
-  test('a refused rename is announced for the reason it was refused', async({ page, theme, bundle }) => {
+  test('a sheet switch made with the pointer is announced politely', async({ page, theme, bundle }) => {
     const fixture = new SheetsBarUiPage(page, theme, bundle);
-    const assertiveRegion = page.locator('[aria-live="assertive"]');
+    const politeRegion = page.locator('.ht-portal > [role="status"][aria-live="polite"]');
+    const assertiveRegion = page.locator('.ht-portal > [role="status"][aria-live="assertive"]');
+
+    await fixture.goto();
+    await fixture.tab(1).click();
+
+    await expect(politeRegion).toHaveText('Sheet Sheet 2 activated');
+    await expect(assertiveRegion).toBeEmpty();
+  });
+
+  test('a refused rename is announced politely, for the reason it was refused', async({ page, theme, bundle }) => {
+    const fixture = new SheetsBarUiPage(page, theme, bundle);
+    const politeRegion = page.locator('.ht-portal > [role="status"][aria-live="polite"]');
+    const assertiveRegion = page.locator('.ht-portal > [role="status"][aria-live="assertive"]');
 
     await fixture.goto();
     await fixture.tab(0).locator('.ht-sheets-bar__tab-label').dblclick();
     await fixture.renameInput.fill('Sheet 2');
     await page.keyboard.press('Enter');
 
-    await expect(assertiveRegion).toContainText('Sheet name not changed: Sheet 2 is already in use');
+    await expect(politeRegion).toHaveText('Sheet name not changed: Sheet 2 is already in use');
 
     await page.evaluate(() => (window as any).hot.addHook('beforeSheetTabRename', () => false));
     await fixture.tab(0).locator('.ht-sheets-bar__tab-label').dblclick();
     await fixture.renameInput.fill('Fresh');
     await page.keyboard.press('Enter');
 
-    await expect(assertiveRegion).toHaveText('Sheet name not changed');
+    await expect(politeRegion).toHaveText('Sheet name not changed');
+    await expect(assertiveRegion).toBeEmpty();
     await expect(fixture.tab(0)).toHaveText('Sheet 1');
   });
 

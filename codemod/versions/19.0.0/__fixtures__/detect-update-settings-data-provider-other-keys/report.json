@@ -1,0 +1,30 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "19.0.0/update-settings-data-provider",
+      "severity": "review",
+      "line": 14
+    },
+    {
+      "ruleId": "19.0.0/update-settings-data-provider",
+      "severity": "review",
+      "line": 15
+    },
+    {
+      "ruleId": "19.0.0/update-settings-data-provider",
+      "severity": "review",
+      "line": 16
+    },
+    {
+      "ruleId": "19.0.0/update-settings-data-provider",
+      "severity": "review",
+      "line": 17
+    },
+    {
+      "ruleId": "19.0.0/update-settings-data-provider",
+      "severity": "review",
+      "line": 22
+    }
+  ]
+}

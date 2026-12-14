@@ -1,0 +1,27 @@
+.ht-theme-main,
+.ht-theme-main-dark {
+  --ht-wrapper-border-width: 1px;
+  --ht-wrapper-border-color: #a0aec0;
+}
+
+:root {
+  --ht-wrapper-border-width: 2px;
+}
+
+.app {
+  --ht-wrapper-border-color: red;
+}
+
+.ht-theme-horizon {
+  --ht-wrapper-border-width: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ht-theme-main {
+    --ht-wrapper-border-width: 1px;
+  }
+}
+
+.ht-theme-classic {
+  --ht-wrapper-border-width: 1px;
+}

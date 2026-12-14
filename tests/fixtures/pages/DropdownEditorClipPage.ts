@@ -1,5 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle } from '../bundle';
+import { ComboboxPage, COMBOBOX_LIST, COMBOBOX_LIST_OPTIONS, COMBOBOX_LIST_SCROLLER } from './ComboboxPage';
 
 /**
  * A box in viewport coordinates.
@@ -39,13 +40,18 @@ export class DropdownEditorClipPage {
   readonly grid: Locator;
   /** The option list of the `handsontable`-family editors and of `multiselect` alike. */
   readonly list: Locator;
+  /**
+   * The open editor's list, read through the page object every spec shares.
+   */
+  readonly combobox: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
     this.grid = page.getByTestId('grid');
-    this.list = page.locator('.handsontableEditor').first();
+    this.list = page.locator(COMBOBOX_LIST).first();
+    this.combobox = new ComboboxPage(page);
   }
 
   /**
@@ -94,7 +100,7 @@ export class DropdownEditorClipPage {
 
   /** The rendered option elements: table cells for the autocomplete family, `li` for multiselect. */
   optionCells(): Locator {
-    return this.page.locator('.handsontableEditor .ht_master tbody td, .ht-multi-select-editor li');
+    return this.page.locator(`${COMBOBOX_LIST} ${COMBOBOX_LIST_OPTIONS}, .ht-multi-select-editor li`);
   }
 
   /**
@@ -105,13 +111,13 @@ export class DropdownEditorClipPage {
    * build. Only `elementFromPoint()` tells the two apart.
    */
   async reachableOptions(): Promise<number> {
-    return this.page.evaluate(() => {
+    return this.page.evaluate(([listSelector, optionSelector]) => {
       // `querySelector('a, b')` returns the first element matching EITHER, in DOCUMENT order,
-      // not in selector order - and the multiselect's outer wrapper also carries
-      // `.handsontableEditor` and comes first, while being the wrong box to measure (it is
+      // not in selector order - and the multiselect's outer wrapper carries the list class too and comes
+      // first, while being the wrong box to measure (it is
       // zero-height, because the list inside it is positioned). Ask for the specific one first.
       const list = document.querySelector('.ht-multi-select-editor')
-        ?? document.querySelector('.handsontableEditor');
+        ?? document.querySelector(listSelector);
 
       if (!list) {
         return 0;
@@ -119,7 +125,7 @@ export class DropdownEditorClipPage {
 
       let reached = 0;
 
-      list.querySelectorAll('.ht_master tbody td, li').forEach((option) => {
+      list.querySelectorAll(`${optionSelector}, li`).forEach((option) => {
         const r = option.getBoundingClientRect();
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
 
@@ -129,7 +135,7 @@ export class DropdownEditorClipPage {
       });
 
       return reached;
-    });
+    }, [COMBOBOX_LIST, COMBOBOX_LIST_OPTIONS] as const);
   }
 
   /**
@@ -145,9 +151,9 @@ export class DropdownEditorClipPage {
    * sub-grid renders its rows on the scroll event rather than on the assignment.
    */
   async reachableAcrossListScroll(): Promise<number> {
-    return this.page.evaluate(async () => {
+    return this.page.evaluate(async([listSelector, optionSelector, scrollerSelector]) => {
       const list = document.querySelector('.ht-multi-select-editor')
-        ?? document.querySelector('.handsontableEditor');
+        ?? document.querySelector(listSelector);
 
       if (!list) {
         return 0;
@@ -158,7 +164,7 @@ export class DropdownEditorClipPage {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       });
       const collect = () => {
-        list.querySelectorAll('.ht_master tbody td, li').forEach((option) => {
+        list.querySelectorAll(`${optionSelector}, li`).forEach((option) => {
           const r = option.getBoundingClientRect();
 
           if (r.width === 0 || r.height === 0) {
@@ -172,7 +178,7 @@ export class DropdownEditorClipPage {
           }
         });
       };
-      const holder = list.querySelector('.wtHolder');
+      const holder = list.querySelector(scrollerSelector);
 
       if (!holder) {
         collect();
@@ -195,7 +201,7 @@ export class DropdownEditorClipPage {
       collect();
 
       return seen.size;
-    });
+    }, [COMBOBOX_LIST, COMBOBOX_LIST_OPTIONS, COMBOBOX_LIST_SCROLLER] as const);
   }
 
   /**
@@ -203,7 +209,7 @@ export class DropdownEditorClipPage {
    * coordinates.
    */
   async boxes(): Promise<PlacementBoxes> {
-    return this.page.evaluate(() => {
+    return this.page.evaluate(([listSelector]) => {
       const toBox = (r: DOMRect) => ({
         top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height,
       });
@@ -215,7 +221,7 @@ export class DropdownEditorClipPage {
 
       // The specific selector first - see `reachableOptions()` for why document order bites here.
       const listEl = document.querySelector('.ht-multi-select-editor')
-        ?? document.querySelector('.handsontableEditor');
+        ?? document.querySelector(listSelector);
       const container = document.getElementById('container');
 
       if (!listEl || !container) {
@@ -228,7 +234,7 @@ export class DropdownEditorClipPage {
         root: toBox(window.hot.rootElement.getBoundingClientRect()),
         container: toBox(container.getBoundingClientRect()),
       };
-    });
+    }, [COMBOBOX_LIST] as const);
   }
 
   /** Scrolls the window and waits two frames. */
@@ -275,47 +281,6 @@ export class DropdownEditorClipPage {
     return this.page.evaluate(() => (window as unknown as { htDocumentScrolls: number }).htDocumentScrolls);
   }
 
-  /**
-   * Records every height written to the list's own sub-grid from now on.
-   *
-   * The scroll follow re-clamps the list on every scroll event, and the free space usually changes
-   * by less than one row between two of them - so the clamp keeps landing on the height already
-   * applied. Each such write is a full sub-grid `updateSettings()` render that changes nothing,
-   * which is why the editors gate the write on the height they last wrote.
-   */
-  async startListHeightWriteRecorder(): Promise<void> {
-    await this.page.evaluate(() => {
-      const probe = window as unknown as { htListHeightWrites: number[] };
-      const subGrid = window.hot.getActiveEditor()?.htEditor;
-
-      // Fail loudly rather than record nothing. A recorder that silently misses the sub-grid - a
-      // renamed field, a moved reference - leaves the write list empty for an unrelated reason, and
-      // a "no write repeats" assertion then passes forever while testing nothing.
-      if (!subGrid) {
-        throw new Error('startListHeightWriteRecorder: no open editor with a sub-grid to record');
-      }
-
-      const original = subGrid.updateSettings.bind(subGrid);
-
-      probe.htListHeightWrites = [];
-
-      subGrid.updateSettings = function record(settings: Record<string, unknown>, ...rest: unknown[]) {
-        if (settings && Object.prototype.hasOwnProperty.call(settings, 'height')) {
-          probe.htListHeightWrites.push(settings.height as number);
-        }
-
-        return original(settings, ...rest);
-      };
-    });
-  }
-
-  /** The heights written to the sub-grid since `startListHeightWriteRecorder()`. */
-  async listHeightWrites(): Promise<number[]> {
-    return this.page.evaluate(
-      () => (window as unknown as { htListHeightWrites: number[] }).htListHeightWrites
-    );
-  }
-
   /** Scrolls the multiselect's option list inside its own box. */
   async scrollListTo(top: number): Promise<void> {
     await this.page.evaluate((t) => {
@@ -330,13 +295,13 @@ export class DropdownEditorClipPage {
 
   /** Whether the list is on screen - its wrapper is `display: none` once the editor hides it. */
   async isListShown(): Promise<boolean> {
-    return this.page.evaluate(() => {
+    return this.page.evaluate(([listSelector]) => {
       // The specific selector first - see `reachableOptions()` for why document order bites here.
       const list = document.querySelector('.ht-multi-select-editor')
-        ?? document.querySelector('.handsontableEditor');
+        ?? document.querySelector(listSelector);
 
       return list !== null && list.getClientRects().length > 0;
-    });
+    }, [COMBOBOX_LIST] as const);
   }
 
   /** Whether the editor reports itself flipped above the edited cell. */

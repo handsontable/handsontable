@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the cell editor and the comment editor losing their keyboard shortcuts when they opened while no element of the grid held the focus (for example, after a cell was selected through the API with `ariaTags` set to `false`), and the comment editor losing them while an application's own focus scope held the keyboard.",
+  "type": "fixed",
+  "issueOrPR": 14592,
+  "breaking": false,
+  "framework": "none"
+}

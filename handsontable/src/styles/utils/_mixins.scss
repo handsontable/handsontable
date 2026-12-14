@@ -1,4 +1,5 @@
 @use "sass:list";
+@use "sass:map";
 
 @mixin user-select-none {
   user-select: none;
@@ -77,6 +78,40 @@ $font-family-stack: var(--ht-font-family), -apple-system, BlinkMacSystemFont, "S
   box-shadow: box-shadow-value();
 }
 
+// The mark of a menu or list item the pointer is over or the keyboard moved to, in forced colors
+// (Windows contrast themes). Forced colors drops `box-shadow` and repaints every background with the
+// canvas color, so the inset shadow and the hover background that mark the item outside it vanish
+// there. An outline survives, in the system highlight color.
+@mixin forced-colors-item-mark {
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+// The focus mark of a text control in forced colors. The themes mark focus with a border color
+// and a background, which forced colors repaints, so the focused control looked like any other.
+@mixin forced-colors-focus-outline {
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+// Hides an element from the eye and keeps it in the accessibility tree: the name of a control
+// whose label is not shown. Out of flow, so it takes no room in its parent's layout.
+@mixin visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 $text-metrics-properties: font-size, line-height, font-weight, letter-spacing, font-family;
 
 @mixin inherit-text-metrics($except: ()) {
@@ -105,6 +140,28 @@ $host-guard-weight: ":not(p):not(p)";
 @mixin revert-host-element {
   @include revert-host-box;
   @include revert-host-text-metrics;
+}
+
+// The token part that each color property of a bordered control reads.
+$control-state-tokens: (
+  border-color: border,
+  color: foreground,
+  background-color: background,
+);
+
+// The colors of one state (`hover`, `disabled`, `focus`) of a bordered control, from the tokens
+// `--ht-<family>-<state>-<border|foreground|background>-color`. `$family` is an existing token
+// family, such as `input` or `primary-button`. `$properties` lists the properties to write, in
+// the order they are written. A property the map does not know fails the build, because it would
+// otherwise compile to a token with an empty part (`--ht-input-hover--color`).
+@mixin control-state-colors($family, $state, $properties: border-color color background-color) {
+  @each $property in $properties {
+    @if not map.has-key($control-state-tokens, $property) {
+      @error "control-state-colors: unsupported property `#{$property}`. Use one of: #{map.keys($control-state-tokens)}.";
+    }
+
+    #{$property}: var(--ht-#{$family}-#{$state}-#{map.get($control-state-tokens, $property)}-color);
+  }
 }
 
 @mixin scrollbar-styles {

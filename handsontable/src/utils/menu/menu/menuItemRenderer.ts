@@ -80,7 +80,8 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
     prop: string, value: unknown, cellProperties: Record<string, unknown>
   ) => {
     const item = menuHot.getSourceDataAtRow(row) as MenuItemLike;
-    const wrapper = mainTableHot.rootDocument.createElement('div');
+    const menuDocument = TD.ownerDocument;
+    const wrapper = menuDocument.createElement('div');
     const itemValue: string = (typeof value === 'function' ? value.call(mainTableHot) : value) as string;
     const ariaLabel: string = (typeof (item as Record<string, unknown>).ariaLabel === 'function'
       ? ((item as Record<string, unknown>).ariaLabel as (...args: unknown[]) => unknown).call(mainTableHot)
@@ -164,11 +165,11 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
         // carries the check glyph's mask from the icons stylesheet, and is what the active-row
         // background matches on. A partly-on item is neither, so it opts out of both.
         const isMixed = checkedState === MENU_ITEM_MIXED;
-        const checkMark = mainTableHot.rootDocument.createElement('span');
+        const checkMark = menuDocument.createElement('span');
 
         checkMark.className = isMixed ? 'htMixed' : 'selected';
         checkMark.textContent = isMixed ? MIXED_MARK : CHECK_MARK;
-        checkMark.appendChild(createIcon(mainTableHot, isMixed ? 'collapseOff' : 'check'));
+        checkMark.appendChild(createIcon(mainTableHot, isMixed ? 'collapseOff' : 'check', { document: menuDocument }));
 
         wrapper.insertBefore(checkMark, wrapper.firstChild);
       }
@@ -182,7 +183,11 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
 
     } else if (isItemSubMenu(item)) {
       addClass(TD, 'htSubmenu');
-      wrapper.appendChild(createIcon(mainTableHot, 'arrowRight', { flipInRtl: true, className: 'htSubmenuIcon' }));
+      wrapper.appendChild(createIcon(mainTableHot, 'arrowRight', {
+        flipInRtl: true,
+        className: 'htSubmenuIcon',
+        document: menuDocument,
+      }));
     }
   };
 }

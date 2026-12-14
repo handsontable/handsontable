@@ -11,16 +11,20 @@ import {
   runWithSelectedContendEditableElement,
   makeElementContentEditableAndSelectItsContent,
   getDeepActiveElement,
+  getShadowHostChain,
   isHTMLElement,
   isInternalElement,
   isShadowRoot,
+  setAttribute,
 } from '../../helpers/dom/element';
 import { sanitizeHTML } from '../../utils/sanitizer';
 import { warnOnce } from '../../helpers/console';
 import { extractText, getTextExtractor } from '../../utils/textExtractor';
 import { isSafari, isMacOS } from '../../helpers/browser';
+import { A11Y_HIDDEN } from '../../helpers/a11y';
 import { GRID_SCOPE, GRID_CLIPBOARD_KEYS } from '../../shortcuts/contexts/constants';
 import { normalizeKeys, getEventKeyCombinations } from '../../shortcuts/utils';
+import { isKeyboardInOtherScope } from '../../shortcuts/guards';
 import copyItem from './contextMenuItem/copy';
 import copyColumnHeadersOnlyItem from './contextMenuItem/copyColumnHeadersOnly';
 import copyWithColumnGroupHeadersItem from './contextMenuItem/copyWithColumnGroupHeaders';
@@ -28,6 +32,7 @@ import copyWithColumnHeadersItem from './contextMenuItem/copyWithColumnHeaders';
 import cutItem from './contextMenuItem/cut';
 import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import PasteEvent from './pasteEvent';
+import { hasOpenFocusLayer } from '../../utils/ui/popup/focusLayer';
 import { PasteClipboardSnapshot, SOURCE_DATA_HTML_MIME_TYPE, type PasteClipboardSource } from './pasteClipboardData';
 import {
   CopyableRangesFactory,
@@ -193,6 +198,7 @@ function readPlainText(clipboardData: PasteClipboardSnapshot): unknown {
  *   columnsLimit: 25,
  *   rowsLimit: 50,
  *   pasteMode: 'shift_down',
+ *   populateData: false,
  *   copyColumnHeaders: true,
  *   copyColumnGroupHeaders: true,
  *   copyColumnHeadersOnly: true,
@@ -241,6 +247,7 @@ export class CopyPaste extends BasePlugin {
   static get DEFAULT_SETTINGS() {
     return {
       pasteMode: 'overwrite',
+      populateData: true,
       rowsLimit: Infinity,
       columnsLimit: Infinity,
       copyColumnHeaders: false,
@@ -323,6 +330,13 @@ export class CopyPaste extends BasePlugin {
    * @type {WeakSet<object>}
    */
   #processedClipboardEvents: WeakSet<object> = new WeakSet();
+  /**
+   * The cell or header the Safari `mouseleave` workaround made editable, until the workaround is taken
+   * off it. A render drops the `aria-hidden` the workaround set, and this is the element it is put back on.
+   *
+   * @type {HTMLElement | null}
+   */
+  #safariEditableElement: HTMLElement | null = null;
   /**
    * Flag that is used to prevent copying when the native shortcut was not pressed.
    *
@@ -470,6 +484,9 @@ export class CopyPaste extends BasePlugin {
       );
 
       this.addHook('afterSelection', this.#onSafariAfterSelection);
+      // `afterViewRender`, not `afterRender`: a scroll draws the cells without a full render, and
+      // only this hook follows every draw.
+      this.addHook('afterViewRender', this.#onSafariAfterViewRender);
     }
 
     super.enablePlugin();
@@ -484,8 +501,17 @@ export class CopyPaste extends BasePlugin {
    *  - [`fragmentSelection`](@/api/options.md#fragmentselection)
    */
   updatePlugin(): void {
+    // The Safari `mouseleave` workaround outlives an update: the pointer is still outside the body, so
+    // no `mouseleave` would put it back, and the draw that follows has to find the element it restores
+    // `aria-hidden` on. `disablePlugin()` would take the workaround off.
+    const safariEditableElement = this.#safariEditableElement;
+
+    this.#safariEditableElement = null;
+
     this.disablePlugin();
     this.enablePlugin();
+
+    this.#safariEditableElement = safariEditableElement;
 
     super.updatePlugin();
   }
@@ -498,6 +524,15 @@ export class CopyPaste extends BasePlugin {
 
     this.#pastePlan = null;
     this.#appliedPasteRange = null;
+
+    // The listeners that take the Safari `mouseleave` workaround off are gone, so it is taken off here.
+    const safariEditableElement = this.#safariEditableElement;
+
+    this.#safariEditableElement = null;
+
+    if (safariEditableElement?.hasAttribute('contenteditable')) {
+      removeContentEditableFromElementAndDeselect(safariEditableElement);
+    }
   }
 
   /**
@@ -800,6 +835,11 @@ export class CopyPaste extends BasePlugin {
       return [null, null, null, null];
     }
 
+    // With `populateData: false` the pasted data is written once, so the selection's end corner
+    // never extends the loops below.
+    const fillsSelection = this.getSetting<boolean>('populateData') !== false;
+    const endRowToFill = fillsSelection ? endRowFromSelection : -Infinity;
+    const endColumnToFill = fillsSelection ? endColumnFromSelection : -Infinity;
     let visualRowForPopulatedData: number = startRow;
     let visualColumnForPopulatedData: number = startColumn;
     let lastVisualRow: number = startRow;
@@ -808,7 +848,7 @@ export class CopyPaste extends BasePlugin {
     // We try to populate just all copied data or repeat copied data within a selection. Please keep in mind that we
     // don't know whether populated data is bigger than selection on start as there are some cells for which values
     // should be not inserted (it's known right after getting cell meta).
-    while (newRows.length < populatedRowsLength || visualRowForPopulatedData <= endRowFromSelection) {
+    while (newRows.length < populatedRowsLength || visualRowForPopulatedData <= endRowToFill) {
       const { skipRowOnPaste, visualRow } = this.hot.getCellMeta<{ skipRowOnPaste: boolean, visualRow: number }>(
         visualRowForPopulatedData, startColumn);
 
@@ -825,7 +865,7 @@ export class CopyPaste extends BasePlugin {
       const newRow = [];
       const insertedRow = newRows.length % populatedRowsLength;
 
-      while (newRow.length < populatedColumnsLength || visualColumnForPopulatedData <= endColumnFromSelection) {
+      while (newRow.length < populatedColumnsLength || visualColumnForPopulatedData <= endColumnToFill) {
         const {
           skipColumnOnPaste,
           visualCol,
@@ -924,10 +964,37 @@ export class CopyPaste extends BasePlugin {
   }
 
   /**
+   * Checks whether another focus scope holds the keyboard and the focus sits on an element of its own, outside
+   * the grid, such as a control in the notification region after F6. The grid still listens there, and selecting
+   * the highlighted cell's content would take that element's focus. A scope that stays active after its control
+   * dropped the focus to the body (a pagination button that got disabled) is not one: there is no focus to take,
+   * and the Safari workaround still has to run. Neither is a focus inside the grid's root, a control in a shadow
+   * root a cell hosts included (`contains()` stops at the shadow boundary, so the host chain is asked too).
+   *
+   * @returns {boolean}
+   */
+  #isFocusHeldByOtherScope() {
+    if (!isKeyboardInOtherScope(this.hot)) {
+      return false;
+    }
+
+    const activeElement = getDeepActiveElement(this.hot.rootDocument);
+
+    if (activeElement === null || activeElement === this.hot.rootDocument.body) {
+      return false;
+    }
+
+    const { rootElement } = this.hot;
+
+    return !rootElement.contains(activeElement) &&
+      !getShadowHostChain(activeElement).some(host => rootElement.contains(host));
+  }
+
+  /**
    * Add the `contenteditable` attribute to the highlighted cell and select its content.
    */
   #addContentEditableToHighlightedCell() {
-    if (this.hot.isListening() && !this.#isTypingIntoFormControl()) {
+    if (this.hot.isListening() && !this.#isFocusHeldByOtherScope() && !this.#isTypingIntoFormControl()) {
       const activeSelectedRange = this.hot.getSelectedRangeActive();
 
       if (activeSelectedRange) {
@@ -940,34 +1007,124 @@ export class CopyPaste extends BasePlugin {
         const currentlySelectedCell = this.hot.getCell(highlightRow, highlightColumn, true);
 
         if (currentlySelectedCell) {
+          const previousElement = this.#safariEditableElement;
+
+          // A selection change made while the grid did not listen leaves the workaround on the cell it
+          // was on. Nothing tracks that cell once the reference moves, so it is cleaned here.
+          if (previousElement && previousElement !== currentlySelectedCell &&
+              previousElement.hasAttribute('contenteditable')) {
+            removeContentEditableFromElementAndDeselect(previousElement);
+          }
+
           makeElementContentEditableAndSelectItsContent(currentlySelectedCell);
+          this.#safariEditableElement = currentlySelectedCell;
         }
       }
     }
   }
 
   /**
-   * Remove the `contenteditable` attribute from the highlighted cell and deselect its content.
+   * Remove the `contenteditable` attribute from the highlighted cell and deselect its content. The cell
+   * the workaround made editable is cleaned as well: after a selection change it is no longer the
+   * highlighted one, and it would stay editable with nothing left to take the workaround off it.
    */
   #removeContentEditableFromHighlightedCell() {
     // If the instance is not listening, the workaround is not needed.
-    if (this.hot.isListening()) {
-      const activeSelectedRange = this.hot.getSelectedRangeActive();
-
-      if (activeSelectedRange) {
-        const { row: highlightRow, col: highlightColumn } = activeSelectedRange.highlight;
-
-        if (highlightRow === null || highlightColumn === null) {
-          return;
-        }
-
-        const currentlySelectedCell = this.hot.getCell(highlightRow, highlightColumn, true);
-
-        if (currentlySelectedCell?.hasAttribute('contenteditable')) {
-          removeContentEditableFromElementAndDeselect(currentlySelectedCell);
-        }
-      }
+    if (!this.hot.isListening()) {
+      return;
     }
+
+    const editableElement = this.#safariEditableElement;
+
+    this.#safariEditableElement = null;
+
+    if (editableElement?.hasAttribute('contenteditable')) {
+      removeContentEditableFromElementAndDeselect(editableElement);
+    }
+
+    const highlight = this.hot.getSelectedRangeActive()?.highlight;
+
+    if (!highlight || highlight.row === null || highlight.col === null) {
+      return;
+    }
+
+    const currentlySelectedCell = this.hot.getCell(highlight.row, highlight.col, true);
+
+    if (currentlySelectedCell?.hasAttribute('contenteditable')) {
+      removeContentEditableFromElementAndDeselect(currentlySelectedCell);
+    }
+  }
+
+  /**
+   * Puts the `aria-hidden` of the Safari `mouseleave` workaround back on the highlighted cell after a
+   * draw. The draw clears the attribute and keeps `contenteditable`, so until the pointer came back
+   * into the body the cell was exposed to assistive technology as an editable region. Only the element
+   * the workaround itself made editable is touched: a cell an application's renderer made editable is
+   * left alone.
+   *
+   * An element that is no longer the highlighted cell loses the workaround. The grid reuses its
+   * elements, so after a scroll the kept one can draw another cell, which would stay editable and
+   * exposed. The selection of the document goes with it while it still lies in that element, because
+   * without the marker attribute the workaround's selection would show. A selection made elsewhere is
+   * kept.
+   */
+  #restoreAriaHiddenOnEditableCell() {
+    const element = this.#safariEditableElement;
+
+    // Most draws have no kept element. This runs on every draw in Safari, scroll draws included.
+    if (!element) {
+      return;
+    }
+
+    if (!element.hasAttribute('contenteditable')) {
+      this.#safariEditableElement = null;
+
+      return;
+    }
+
+    if (this.#getHighlightedElement() !== element) {
+      this.#safariEditableElement = null;
+      removeContentEditableFromElementAndDeselect(element, true, this.#isSelectionInside(element));
+
+      return;
+    }
+
+    if (!element.hasAttribute('aria-hidden')) {
+      setAttribute(element, [A11Y_HIDDEN()]);
+    }
+  }
+
+  /**
+   * Checks whether the selection of the document starts or ends inside the provided element. The
+   * Safari `mouseleave` workaround selects the element's contents, and a draw that reuses the element
+   * for another cell keeps that selection on the new contents.
+   *
+   * @param {HTMLElement} element The element to check.
+   * @returns {boolean}
+   */
+  #isSelectionInside(element: HTMLElement): boolean {
+    const selection = element.ownerDocument.defaultView?.getSelection();
+
+    if (!selection || selection.rangeCount === 0) {
+      return false;
+    }
+
+    return element.contains(selection.anchorNode) || element.contains(selection.focusNode);
+  }
+
+  /**
+   * Gets the element of the highlighted cell or header, when it is rendered.
+   *
+   * @returns {HTMLElement | null}
+   */
+  #getHighlightedElement(): HTMLElement | null {
+    const highlight = this.hot.getSelectedRangeActive()?.highlight;
+
+    if (!highlight || highlight.row === null || highlight.col === null) {
+      return null;
+    }
+
+    return this.hot.getCell(highlight.row, highlight.col, true);
   }
 
   /**
@@ -1026,7 +1183,7 @@ export class CopyPaste extends BasePlugin {
     const eventTarget = this.#resolveClipboardEventTarget(event);
 
     if (
-      !this.hot.isListening() && !this.#isTriggeredByCopy ||
+      !this.#isTriggeredByCopy && (!this.hot.isListening() || hasOpenFocusLayer(this.hot)) ||
       this.isEditorOpened() ||
       !this.#isGridClipboardTarget(eventTarget)
     ) {
@@ -1082,7 +1239,7 @@ export class CopyPaste extends BasePlugin {
     const eventTarget = this.#resolveClipboardEventTarget(event);
 
     if (
-      !this.hot.isListening() && !this.#isTriggeredByCut ||
+      !this.#isTriggeredByCut && (!this.hot.isListening() || hasOpenFocusLayer(this.hot)) ||
       this.isEditorOpened() ||
       !this.#isGridClipboardTarget(eventTarget)
     ) {
@@ -1137,6 +1294,8 @@ export class CopyPaste extends BasePlugin {
 
     if (
       !this.hot.isListening() ||
+      // A native paste under an open popup; `paste()` called through the API still writes.
+      !(event instanceof PasteEvent) && hasOpenFocusLayer(this.hot) ||
       this.isEditorOpened() ||
       !this.hot.getSelected() ||
       !this.#isGridClipboardTarget(eventTarget)
@@ -1787,6 +1946,13 @@ export class CopyPaste extends BasePlugin {
    */
   #onSafariAfterSelection = () => {
     this.#removeContentEditableFromHighlightedCell();
+  };
+
+  /**
+   * `afterViewRender` hook callback triggered only on Safari.
+   */
+  #onSafariAfterViewRender = () => {
+    this.#restoreAriaHiddenOnEditableCell();
   };
 
   /**

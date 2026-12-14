@@ -1,0 +1,30 @@
+{
+  "rules": [
+    {
+      "id": "17.0.0/core-undo-methods",
+      "kind": "methodMove",
+      "inGuide": false,
+      "safe": true,
+      "receiver": "instance",
+      "via": {
+        "method": "getPlugin",
+        "args": [
+          "undoRedo"
+        ]
+      },
+      "methods": {
+        "undo": "undo",
+        "redo": "redo",
+        "clearUndo": "clear",
+        "isUndoAvailable": "isUndoAvailable",
+        "isRedoAvailable": "isRedoAvailable"
+      },
+      "properties": {
+        "undoRedo": null
+      },
+      "undefinedWhen": "on 16.x whenever the undoRedo plugin was off, because the plugin removed {name} from the core when it was disabled",
+      "message": "Move this call to the undoRedo plugin. 17.0 removed the undo methods and the undoRedo property of the core, and the plugin has the same methods.",
+      "advice": "Call them on the plugin: hot.getPlugin('undoRedo'). 17.0 removed the undo methods and the undoRedo property of the core."
+    }
+  ]
+}

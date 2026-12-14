@@ -47,34 +47,12 @@ describe('Filters UI Conditional component', () => {
       height: 300
     });
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).toBeNull();
+    expect(isConditionMenuOpened()).toBe(false);
 
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).not.toBeNull();
-  });
-
-  it('should have no rendered overlays visible', async() => {
-    handsontable({
-      data: getDataForFilters(),
-      columns: getColumnsForFilters(),
-      filters: true,
-      dropdownMenu: true,
-      width: 500,
-      height: 300
-    });
-
-    await dropdownMenu(1);
-    await openDropdownByConditionMenu();
-
-    const conditionalMenu = $(conditionMenuRootElements().first);
-
-    expect(conditionalMenu.find('.ht_clone_top:visible').length).toBe(0);
-    expect(conditionalMenu.find('.ht_clone_bottom:visible').length).toBe(0);
-    expect(conditionalMenu.find('.ht_clone_inline_start:visible').length).toBe(0);
-    expect(conditionalMenu.find('.ht_clone_top_inline_start_corner:visible').length).toBe(0);
-    expect(conditionalMenu.find('.ht_clone_bottom_inline_start_corner:visible').length).toBe(0);
+    expect(isConditionMenuOpened()).toBe(true);
   });
 
   it('should appear conditional options menu in the proper place after UISelect element click', async() => {
@@ -94,10 +72,9 @@ describe('Filters UI Conditional component', () => {
     const uiSelect = dropdownMenuRootElement().querySelector('.htUISelect');
     const uiSelectRect = uiSelect.getBoundingClientRect();
 
-    $(uiSelect).simulate('click');
+    $(uiSelect.querySelector('button')).simulate('click');
 
-    const condMenuRect = document
-      .querySelector('.htFiltersConditionsMenu.handsontable table').getBoundingClientRect();
+    const condMenuRect = conditionMenuRootElements().first.getBoundingClientRect();
 
     // The conditional menu should appear vertically aligned with the UISelect element
     expect(Math.abs(condMenuRect.top - uiSelectRect.top)).toBeLessThan(15);
@@ -118,9 +95,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
-      return this.textContent;
-    }).toArray();
+    const menuItems = conditionMenuItems('first');
 
     expect(menuItems).toEqual([
       'None',
@@ -152,9 +127,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(5);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
-      return this.textContent;
-    }).toArray();
+    const menuItems = conditionMenuItems('first');
 
     expect(menuItems).toEqual([
       'None',
@@ -187,9 +160,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(3);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
-      return this.textContent;
-    }).toArray();
+    const menuItems = conditionMenuItems('first');
 
     expect(menuItems).toEqual([
       'None',
@@ -230,9 +201,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(3);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
-      return this.textContent;
-    }).toArray();
+    const menuItems = conditionMenuItems('first');
 
     expect(menuItems).toEqual([
       'None',
@@ -268,9 +237,7 @@ describe('Filters UI Conditional component', () => {
     });
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
-      return this.textContent;
-    }).toArray();
+    const menuItems = conditionMenuItems('first');
 
     expect(menuItems).toEqual([
       'None',
@@ -300,9 +267,7 @@ describe('Filters UI Conditional component', () => {
     });
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
-      return this.textContent;
-    }).toArray();
+    const menuItems = conditionMenuItems('first');
 
     expect(menuItems).toEqual([
       'None',
@@ -347,8 +312,9 @@ describe('Filters UI Conditional component', () => {
     await keyDownUp('arrowup');
     await keyDownUp('arrowup');
 
-    // The menu item is frozen on the lastly selected item
-    expect(getPlugin('dropdownMenu').menu.getSelectedItem().key).toBe('filter_by_condition');
+    // The keys stay in the input: they move no item of the menu around it, and the input keeps its value.
+    expect(getPlugin('dropdownMenu').menu.getSelectedItem()).toBe(null);
+    expect(document.activeElement.value).toBe('123');
   });
 
   it('should appear specified conditional options menu depends on cell types when table has all filtered rows', async() => {
@@ -370,9 +336,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(3);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
-      return this.textContent;
-    }).toArray();
+    const menuItems = conditionMenuItems('first');
 
     expect(menuItems).toEqual([
       'None',
@@ -408,7 +372,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).not.toBeNull();
+    expect(isConditionMenuOpened()).toBe(true);
 
     $(document.body).simulate('mousedown');
 
@@ -428,7 +392,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).not.toBeNull();
+    expect(isConditionMenuOpened()).toBe(true);
 
     $(document.querySelector('.htDropdownMenu.handsontable table tr td')).simulate('mousedown');
 
@@ -449,7 +413,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(1);
     await openDropdownByConditionMenu();
 
-    expect(document.querySelector('.htFiltersConditionsMenu.handsontable table')).not.toBeNull();
+    expect(isConditionMenuOpened()).toBe(true);
 
     await selectDropdownMenuOption('Clear column');
 
@@ -743,27 +707,6 @@ describe('Filters UI Conditional component', () => {
     });
   });
 
-  it('should not select separator from conditional menu', async() => {
-    handsontable({
-      data: getDataForFilters(),
-      columns: getColumnsForFilters(),
-      filters: true,
-      dropdownMenu: true,
-      width: 500,
-      height: 300
-    });
-
-    await dropdownMenu(1);
-    await openDropdownByConditionMenu();
-    // menu separator click
-    $(conditionMenuRootElements().first.querySelector('tbody :nth-child(2) td'))
-      .simulate('mouseenter')
-      .simulate('mousedown')
-      .simulate('mouseup');
-
-    expect($(conditionSelectRootElements().first).find('.htUISelectCaption').text()).toBe('None');
-  });
-
   it('should save state of applied filter for specified column', async() => {
     handsontable({
       data: getDataForFilters(),
@@ -787,7 +730,7 @@ describe('Filters UI Conditional component', () => {
 
     await dropdownMenu(0);
 
-    expect(dropdownMenuRootElement().querySelector('.htUISelectCaption').textContent).toBe('Is equal to');
+    expect(dropdownMenuRootElement().querySelector('.ht-select__value').textContent).toBe('Is equal to');
 
     let inputs = dropdownMenuRootElement().querySelectorAll('.htFiltersMenuCondition .htUIInput input');
 
@@ -808,7 +751,7 @@ describe('Filters UI Conditional component', () => {
 
     await dropdownMenu(5);
 
-    expect(dropdownMenuRootElement().querySelector('.htUISelectCaption').textContent).toBe('Is between');
+    expect(dropdownMenuRootElement().querySelector('.ht-select__value').textContent).toBe('Is between');
 
     inputs = dropdownMenuRootElement().querySelectorAll('.htFiltersMenuCondition .htUIInput input');
 
@@ -837,7 +780,7 @@ describe('Filters UI Conditional component', () => {
 
     await waitForNextAnimationFrames(13);
 
-    expect(dropdownMenuRootElement().querySelector('.htUISelectCaption').textContent)
+    expect(dropdownMenuRootElement().querySelector('.ht-select__value').textContent)
       .toBe('Greater than or equal to');
 
     {
@@ -855,7 +798,7 @@ describe('Filters UI Conditional component', () => {
 
     await waitForNextAnimationFrames(13);
 
-    expect(dropdownMenuRootElement().querySelector('.htUISelectCaption').textContent).toBe('None');
+    expect(dropdownMenuRootElement().querySelector('.ht-select__value').textContent).toBe('None');
 
     {
       const inputs = dropdownMenuRootElement().querySelectorAll('.htFiltersMenuCondition .htUIInput input');
@@ -907,9 +850,7 @@ describe('Filters UI Conditional component', () => {
     await dropdownMenu(0);
     await openDropdownByConditionMenu();
 
-    const menuItems = $(conditionMenuRootElements().first).find('.htCore tr').map(function() {
-      return this.textContent;
-    }).toArray();
+    const menuItems = conditionMenuItems('first');
 
     expect(menuItems).toEqual([
       'None',

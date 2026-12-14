@@ -204,6 +204,7 @@ const technicalSpecificationItems = [
 
 const changelogItems = [
   { path: 'guides/upgrade-and-migration/changes-between-versions/changes-between-versions' },
+  { path: 'guides/upgrade-and-migration/changelog-19/changelog-19' },
   { path: 'guides/upgrade-and-migration/changelog-18/changelog-18' },
   { path: 'guides/upgrade-and-migration/changelog-17/changelog-17' },
   { path: 'guides/upgrade-and-migration/changelog-16/changelog-16' },
@@ -224,6 +225,8 @@ const upgradeAndMigrationItems = [
   { path: 'guides/upgrade-and-migration/versioning-policy/versioning-policy' },
   { path: 'guides/upgrade-and-migration/deprecation-policy/deprecation-policy' },
   { path: 'guides/upgrade-and-migration/long-term-support/long-term-support' },
+  { path: 'guides/upgrade-and-migration/migration-codemod/migration-codemod' },
+  { path: 'guides/upgrade-and-migration/migrating-from-19.0-to-20.0/migrating-from-19.0-to-20.0' },
   { path: 'guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0' },
   { path: 'guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1' },
   { path: 'guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0' },

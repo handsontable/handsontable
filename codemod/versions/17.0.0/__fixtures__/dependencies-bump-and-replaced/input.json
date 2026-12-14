@@ -1,0 +1,8 @@
+{
+  "name": "grid-app",
+  "dependencies": {
+    "@handsontable/react": "^16.2.0",
+    "handsontable": "^16.2.0",
+    "react": "^18.3.0"
+  }
+}

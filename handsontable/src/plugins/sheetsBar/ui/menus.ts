@@ -1,6 +1,6 @@
 import { Menu } from '../../../utils/menu/menu';
 import { SEPARATOR } from '../../../utils/menu/predefinedItems';
-import { getDocumentOffsetByElement } from '../../../utils/menu/utils';
+import { getDocumentOffsetByElement, getRectInViewportOf } from '../../../utils/menu/utils';
 import { setAttribute, getDeepActiveElement } from '../../../helpers/dom/element';
 import { A11Y_LABEL } from '../../../helpers/a11y';
 import * as C from '../../../i18n/constants';
@@ -312,7 +312,7 @@ export class SheetsBarMenus {
     menu.setOffset('right', 0);
     menu.setPosition(
       { left: rect.left + offset.left, top: rect.bottom + offset.top },
-      () => (positionTarget.isConnected ? positionTarget.getBoundingClientRect() : null),
+      () => (positionTarget.isConnected ? getRectInViewportOf(positionTarget, menu.container) : null),
     );
 
     // Only a keyboard opening preselects an item, which is what the header's menu button does

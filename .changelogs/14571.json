@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the column menu covering its header button when it opened above the button. The menu now ends 4px above the button.",
+  "type": "fixed",
+  "issueOrPR": 14571,
+  "breaking": false,
+  "framework": "none"
+}

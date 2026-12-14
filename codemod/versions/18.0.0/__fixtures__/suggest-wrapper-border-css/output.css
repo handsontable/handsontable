@@ -1,0 +1,34 @@
+.ht-theme-main,
+.ht-theme-main-dark {
+  /* TODO(handsontable-codemod 18.0.0/css-wrapper-border-width): Draw the outer border with a box-shadow on the root wrapper, because 18.0 removed this variable. See https://handsontable.com/docs/javascript-data-grid/migration-from-17.1-to-18.0#update-theme-wrapper-border-variables */
+  --ht-wrapper-border-width: 1px;
+  /* TODO(handsontable-codemod 18.0.0/css-wrapper-border-color): Draw the outer border with a box-shadow on the root wrapper, because 18.0 removed this variable. See https://handsontable.com/docs/javascript-data-grid/migration-from-17.1-to-18.0#update-theme-wrapper-border-variables */
+  --ht-wrapper-border-color: #a0aec0;
+}
+
+:root {
+  /* TODO(handsontable-codemod 18.0.0/css-wrapper-border-width): Draw the outer border with a box-shadow on the root wrapper, because 18.0 removed this variable. See https://handsontable.com/docs/javascript-data-grid/migration-from-17.1-to-18.0#update-theme-wrapper-border-variables */
+  --ht-wrapper-border-width: 2px;
+}
+
+.app {
+  /* TODO(handsontable-codemod 18.0.0/css-wrapper-border-color): Draw the outer border with a box-shadow on the root wrapper, because 18.0 removed this variable. See https://handsontable.com/docs/javascript-data-grid/migration-from-17.1-to-18.0#update-theme-wrapper-border-variables */
+  --ht-wrapper-border-color: red;
+}
+
+.ht-theme-horizon {
+  /* TODO(handsontable-codemod 18.0.0/css-wrapper-border-width): Delete this line. If you draw the border with a box-shadow, turn it off here with box-shadow: none. See https://handsontable.com/docs/javascript-data-grid/migration-from-17.1-to-18.0#update-theme-wrapper-border-variables */
+  --ht-wrapper-border-width: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ht-theme-main {
+    /* TODO(handsontable-codemod 18.0.0/css-wrapper-border-width): Draw the outer border with a box-shadow on the root wrapper, because 18.0 removed this variable. See https://handsontable.com/docs/javascript-data-grid/migration-from-17.1-to-18.0#update-theme-wrapper-border-variables */
+    --ht-wrapper-border-width: 1px;
+  }
+}
+
+.ht-theme-classic {
+  /* TODO(handsontable-codemod 18.0.0/css-wrapper-border-width): Draw the outer border with a box-shadow on the root wrapper, because 18.0 removed this variable. See https://handsontable.com/docs/javascript-data-grid/migration-from-17.1-to-18.0#update-theme-wrapper-border-variables */
+  --ht-wrapper-border-width: 1px;
+}

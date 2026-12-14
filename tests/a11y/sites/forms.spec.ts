@@ -32,7 +32,8 @@ import { siteDefinition, type SitePage } from './sites';
  * **No write leaves the runner.** The guard answers a HubSpot submit and a booking on the page and aborts every other
  * write (`a11y/website/website-site.ts`, `guardSite()`), and the test asserts that only the filled-in submit was
  * answered, once; a form that posted earlier is a finding (`submitted-with-errors`). The page's clock is installed so
- * the filled-in submit can pass the spam guard's minimum (`fillForm()`).
+ * the filled-in submit can pass the spam guard's minimum (`fillForm()`). The support call's time is picked from the
+ * calendar the guard answers, never from the host's own (`a11y/website/calendar.mjs`).
  *
  * Report-only: a test fails for tooling only. Policy: `tests/AGENTS.md`, "A11y: the site checks beyond axe".
  */

@@ -42,6 +42,38 @@ describe('Comments plugin lifecycle', () => {
     expect(hot.getPlugin('comments').enabled).toBe(true);
   });
 
+  it('builds the textarea in a shared field and names it through the hidden label, with `ariaTags` off too', () => {
+    hot = new Handsontable(container, {
+      data: [['a', 'b'], ['c', 'd']],
+      colHeaders: ['Name', 'Note'],
+      rowHeaders: true,
+      comments: true,
+      ariaTags: false,
+      licenseKey: TEST_LICENSE_KEY,
+    });
+
+    const plugin = hot.getPlugin('comments');
+
+    plugin.showAtCell(1, 1);
+
+    const textarea = plugin.getEditorInputElement();
+    const field = textarea.parentElement.parentElement;
+    const label = field.querySelector('label');
+
+    expect(textarea.classList.contains('htCommentTextArea')).toBe(true);
+    expect(textarea.parentElement.classList.contains('ht-field__control')).toBe(true);
+    expect(field.classList.contains('ht-field')).toBe(true);
+    expect(field.parentElement.classList.contains('htComments')).toBe(true);
+    expect(textarea.closest('.htCommentsContainer').classList.contains('handsontable')).toBe(false);
+    expect(label.htmlFor).toBe(textarea.id);
+    expect(label.textContent).toBe('Comment for Note, row 2');
+    expect(textarea.hasAttribute('aria-label')).toBe(false);
+
+    plugin.showAtCell(0, 0);
+
+    expect(label.textContent).toBe('Comment for Name, row 1');
+  });
+
   it('leaves one copy of its shortcuts behind after a re-enable', () => {
     hot = new Handsontable(container, {
       data: [['a']],
@@ -176,7 +208,7 @@ describe('Comments plugin lifecycle', () => {
       plugin.setRange({ from: hot._createCellCoords(-1, 0) });
 
       expect(() => hot.runHooks('afterUndo', {})).not.toThrow();
-      expect(plugin.getEditorInputElement().parentNode.style.display).toBe('none');
+      expect(plugin.getEditorInputElement().closest('.htComments').style.display).toBe('none');
     });
 
     it('still returns the comment of a regular cell', () => {

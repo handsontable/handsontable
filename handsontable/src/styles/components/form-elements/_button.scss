@@ -1,3 +1,5 @@
+@use "../../utils/mixins";
+
 // Handsontable Button
 //  Used in Dropdown Menu
 
@@ -26,21 +28,16 @@
       color: var(--ht-secondary-button-foreground-color);
 
       &:hover {
-        border-color: var(--ht-secondary-button-hover-border-color);
-        background-color: var(--ht-secondary-button-hover-background-color);
-        color: var(--ht-secondary-button-hover-foreground-color);
+        @include mixins.control-state-colors(secondary-button, hover, border-color background-color color);
       }
 
       &:disabled {
-        border-color: var(--ht-secondary-button-disabled-border-color);
-        background-color: var(--ht-secondary-button-disabled-background-color);
-        color: var(--ht-secondary-button-disabled-foreground-color);
+        @include mixins.control-state-colors(secondary-button, disabled, border-color background-color color);
       }
 
       &:focus {
-        border-color: var(--ht-secondary-button-focus-border-color);
-        background-color: var(--ht-secondary-button-focus-background-color);
-        color: var(--ht-secondary-button-focus-foreground-color);
+        @include mixins.control-state-colors(secondary-button, focus, border-color background-color color);
+
         box-shadow: 0 0 0 1px var(--ht-accent-color);
       }
     }
@@ -52,21 +49,16 @@
     color: var(--ht-primary-button-foreground-color);
 
     &:hover {
-      border-color: var(--ht-primary-button-hover-border-color);
-      background-color: var(--ht-primary-button-hover-background-color);
-      color: var(--ht-primary-button-hover-foreground-color);
+      @include mixins.control-state-colors(primary-button, hover, border-color background-color color);
     }
 
     &:disabled {
-      border-color: var(--ht-primary-button-disabled-border-color);
-      background-color: var(--ht-primary-button-disabled-background-color);
-      color: var(--ht-primary-button-disabled-foreground-color);
+      @include mixins.control-state-colors(primary-button, disabled, border-color background-color color);
     }
 
     &:focus {
-      border-color: var(--ht-primary-button-focus-border-color);
-      background-color: var(--ht-primary-button-focus-background-color);
-      color: var(--ht-primary-button-focus-foreground-color);
+      @include mixins.control-state-colors(primary-button, focus, border-color background-color color);
+
       box-shadow: 0 0 0 1px var(--ht-accent-color);
     }
   }

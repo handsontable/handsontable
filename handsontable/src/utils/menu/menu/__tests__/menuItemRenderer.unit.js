@@ -588,4 +588,57 @@ describe('menuItemRenderer', () => {
       expect(TD.getAttribute('role')).toBe('menuitem');
     });
   });
+
+  describe('the icons of an item in a menu of another document', () => {
+    /**
+     * Renders one item into a cell of another document, with a theme manager whose icons renderer
+     * records every element it is handed, as a renderer that fills the element later (a React root,
+     * a custom element) keeps it.
+     *
+     * @param {object} item The menu item definition under test.
+     * @returns {{ TD: HTMLTableCellElement, rendered: HTMLElement[], menuDocument: Document }}
+     */
+    function renderInAnotherDocument(item) {
+      const menuDocument = document.implementation.createHTMLDocument('menu');
+      const rendered = [];
+      const themeManager = {
+        createIcon: jest.fn((name, options = {}) => {
+          const element = (options.document ?? document).createElement('i');
+
+          rendered.push(element);
+
+          return element;
+        }),
+      };
+      const mainTableHot = {
+        rootDocument: document,
+        rootElement: document.createElement('div'),
+        getSettings: () => ({}),
+        themeManager,
+      };
+      const TD = menuDocument.createElement('td');
+
+      menuDocument.body.appendChild(TD);
+      createMenuItemRenderer(mainTableHot)(createMenuHot([item]), TD, 0, 0, '0', item.name, {});
+
+      return { TD, rendered, menuDocument };
+    }
+
+    it('should show the very element the icons renderer filled for a submenu arrow', () => {
+      const item = { key: 'a', name: 'More', submenu: { items: [] } };
+      const { TD, rendered, menuDocument } = renderInAnotherDocument(item);
+
+      expect(rendered).toHaveLength(1);
+      expect(rendered[0].ownerDocument === menuDocument).toBe(true);
+      expect(TD.querySelector('.htItemWrapper i') === rendered[0]).toBe(true);
+    });
+
+    it('should show the very element the icons renderer filled for a check mark', () => {
+      const { TD, rendered, menuDocument } = renderInAnotherDocument({ key: 'a', name: 'On', checked: true });
+
+      expect(rendered).toHaveLength(1);
+      expect(rendered[0].ownerDocument === menuDocument).toBe(true);
+      expect(TD.querySelector('span.selected i') === rendered[0]).toBe(true);
+    });
+  });
 });

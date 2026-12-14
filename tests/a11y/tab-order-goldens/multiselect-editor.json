@@ -6,8 +6,8 @@
     "popup": [
       {
         "region": "grid",
-        "role": "textbox",
-        "name": "Search options"
+        "role": "searchbox",
+        "name": "Search options for A, row 1"
       },
       {
         "region": "grid",

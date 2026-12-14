@@ -122,6 +122,26 @@ export class EmptyDataStateLayoutPage {
   }
 
   /**
+   * Presses Tab until the target holds the focus, at most `maxPresses` times, and fails when it never does.
+   * The path to the target is the user's: every Tab stop before it is passed with a real key press.
+   *
+   * @param {Locator} target The element to reach.
+   * @param {number} [maxPresses] How many presses to try before failing.
+   * @returns {Promise<number>} The number of presses it took.
+   */
+  async tabTo(target: Locator, maxPresses = 30): Promise<number> {
+    for (let presses = 1; presses <= maxPresses; presses++) {
+      await this.page.keyboard.press('Tab');
+
+      if (await target.evaluate(element => element.ownerDocument.activeElement === element)) {
+        return presses;
+      }
+    }
+
+    throw new Error(`The target did not take the focus within ${maxPresses} Tab presses.`);
+  }
+
+  /**
    * The grid's selection, as `getSelected()` returns it.
    *
    * @returns {Promise<number[][] | undefined>}

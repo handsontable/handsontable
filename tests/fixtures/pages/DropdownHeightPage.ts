@@ -1,4 +1,5 @@
 import { type Page, type Locator, expect } from '@playwright/test';
+import { ComboboxPage } from './ComboboxPage';
 
 /**
  * Page Object for the dropdown-height fixture (#8872 / DEV-1656): an autocomplete
@@ -10,11 +11,16 @@ export class DropdownHeightPage {
   readonly page: Page;
   readonly theme: string;
   readonly bundle: string;
+  /**
+   * The open editor's list, whichever of the fixture's grids opened it.
+   */
+  readonly list: ComboboxPage;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
     this.theme = theme;
     this.bundle = bundle;
+    this.list = new ComboboxPage(page);
   }
 
   /**
@@ -45,39 +51,7 @@ export class DropdownHeightPage {
    */
   async openDropdownAt(row: number, col: number, gridTestId = 'grid'): Promise<void> {
     await this.cell(row, col, gridTestId).dblclick();
-    await expect(this.options(gridTestId).first()).toBeAttached();
-  }
-
-  /**
-   * The inner listbox table of the open dropdown editor.
-   */
-  dropdownList(gridTestId = 'grid'): Locator {
-    return this.page.getByTestId(gridTestId)
-      .locator('.handsontableInputHolder .autocompleteEditor .ht_master .htCore');
-  }
-
-  /**
-   * The scrollable holder that clips the option rows — the element whose height
-   * decides how much of the list the user actually sees.
-   */
-  dropdownHolder(gridTestId = 'grid'): Locator {
-    return this.page.getByTestId(gridTestId)
-      .locator('.handsontableInputHolder .autocompleteEditor .ht_master .wtHolder');
-  }
-
-  /**
-   * Every option row cell currently rendered in the open list. The list is
-   * virtualized, so a trimmed list renders only the rows near the viewport.
-   */
-  options(gridTestId = 'grid'): Locator {
-    return this.dropdownList(gridTestId).locator('tbody tr td');
-  }
-
-  /**
-   * One option row addressed by its label.
-   */
-  optionByText(label: string, gridTestId = 'grid'): Locator {
-    return this.options(gridTestId).filter({ hasText: label });
+    await expect.poll(() => this.list.optionLabels()).not.toEqual([]);
   }
 
   /**
@@ -89,75 +63,6 @@ export class DropdownHeightPage {
     for (let i = 0; i < times; i++) {
       await this.page.keyboard.press('ArrowDown');
     }
-  }
-
-  /**
-   * How much of the option row is genuinely on screen, in CSS pixels.
-   *
-   * The row is intersected with every clipping ancestor up to the nearest `position: fixed`
-   * one, then with the viewport. A clip only reaches descendants whose containing block sits
-   * under it, and a `fixed` box's containing block is the viewport - so the list (positioned
-   * `fixed` since #8688) is bounded by its own holder and the window, never by the grid root's
-   * `overflow: clip`, which still sits above it in the DOM. Walking past the `fixed` element
-   * would intersect the row with that root and call an option the user can read clipped away.
-   * Playwright's `toBeVisible()` has the opposite blind spot: it only needs a non-empty
-   * bounding box.
-   */
-  async visibleHeightOfOption(label: string, gridTestId = 'grid'): Promise<number> {
-    return this.optionByText(label, gridTestId).evaluate((element: Element) => {
-      const view = element.ownerDocument.defaultView;
-
-      if (!view) {
-        throw new Error('the option is not attached to a rendered document');
-      }
-
-      const rect = element.getBoundingClientRect();
-      let top = rect.top;
-      let bottom = rect.bottom;
-      let ancestor = element.parentElement;
-
-      while (ancestor && ancestor !== element.ownerDocument.body) {
-        const style = view.getComputedStyle(ancestor);
-
-        if (style.overflowY !== 'visible') {
-          const box = ancestor.getBoundingClientRect();
-
-          top = Math.max(top, box.top);
-          bottom = Math.min(bottom, box.bottom);
-        }
-
-        // A `fixed` box escapes every ancestor above it; only the viewport bounds it from here.
-        if (style.position === 'fixed') {
-          top = Math.max(top, 0);
-          bottom = Math.min(bottom, view.innerHeight);
-          break;
-        }
-
-        ancestor = ancestor.parentElement;
-      }
-
-      return Math.max(0, bottom - top);
-    });
-  }
-
-  /**
-   * The height the editor gave the option list, in CSS pixels.
-   *
-   * This is the holder's own box, so it does NOT account for the grid root clipping
-   * the list - use `visibleHeightOfOption()` for what the user can actually read.
-   * Kept separate because the two answer different questions: this one pins the size
-   * the editor computed, which is where the zero-height regression originated.
-   */
-  async listHeight(gridTestId = 'grid'): Promise<number> {
-    return this.dropdownHolder(gridTestId).evaluate((el: Element) => el.getBoundingClientRect().height);
-  }
-
-  /**
-   * True when the list is taller than its holder, so the user can scroll to the
-   * options that do not fit.
-   */
-  async listCanScroll(gridTestId = 'grid'): Promise<boolean> {
-    return this.dropdownHolder(gridTestId).evaluate((el: Element) => el.scrollHeight > el.clientHeight);
   }
 
   /**

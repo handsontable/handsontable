@@ -166,7 +166,7 @@ is in progress – `fillIn()` legitimately zeroes the counter through `resetSele
 
 That matters because the corner double-click is not a native `dblclick`: Walkontable synthesizes it
 from the mousedown/mouseup pairs and fires it from its `mouseup` listener on the **holder**, which runs
-before this plugin's `mouseup` listener on the `documentElement` (bubble order). On a copy-down that
+before the drag controller's release listener on the `documentElement` (bubble order). On a copy-down that
 applies, `fillIn()` has therefore already zeroed the counter when `#onMouseUp` runs. Gating the teardown
 on the counter skipped it and left `mouseDownOnCellCorner` stuck, so `#onMouseMove` kept redrawing the
 fill border under a released pointer. Gate any teardown on the flag, never on the counter.
@@ -175,9 +175,9 @@ fill border under a released pointer. Gate any teardown on the flag, never on th
 **The teardown rule covers the lifecycle path, not just `mouseup` (DEV-2782).** `disablePlugin()` is the
 second way a gesture ends: `updateSettings({ fillHandle: false })` routes through
 `BasePlugin.onUpdateSettings`, which calls `disablePlugin()` **alone** – no `enablePlugin()` follows, the
-way it does inside `updatePlugin()`. The base class then clears the event manager, so the
-`documentElement` `mouseup` listener that owns the teardown is gone before the button is released and
-`#onMouseUp` never runs. Both teardown paths therefore share `#resetDragState()`, and any new field that
+way it does inside `updatePlugin()`. A release that still came would fill with a plugin that is off, so
+`disablePlugin()` ends the gesture through `#endDrag()` (`cancelOwner(this)`, whose `onCancel` is
+`#resetDragState()`). All teardown paths share `#resetDragState()`, and any new field that
 belongs to a live corner gesture belongs in it. One field deliberately stays out: `addingStarted` mirrors
 a pending `addRow()` timeout registered through `_registerTimeout`, that timeout still fires after the
 plugin is disabled and clears the flag itself, so resetting it early lets a re-enabled drag schedule a
@@ -191,7 +191,7 @@ every declared prop on every re-render (`fillHandle` is not in its `DEEP_COMPARA
 sibling state change re-sends it, mid-drag included. Resetting unconditionally in `disablePlugin()`
 therefore cancelled a live drag on an ordinary re-render. `#isReconfiguring` is the carve-out:
 `updatePlugin()` raises it around its disable/enable pair, and the reset is skipped while it is set,
-because the `mouseup` listener is re-registered in the same tick and the gesture is genuinely still
+because the drag controller's session keeps running through the pair and the gesture is genuinely still
 live. Any future teardown added to `disablePlugin()` has to respect that flag, or it re-creates the
 regression.
 
@@ -200,12 +200,16 @@ The carve-out is scoped to a reconfiguration that **changes nothing**, and that 
 as well, or `#onMouseUp` commits it under the rules it was drawn with: drag down with both axes
 allowed, send `fillHandle: 'horizontal'`, release without moving, and the abandoned vertical drag
 fills anyway. So `updatePlugin()` compares the **resolved** configuration (`directions`,
-`autoInsertRow`) across its disable/enable pair and resets when it moved. Resolved, not raw, because
+`autoInsertRow`) across its disable/enable pair and ends the drag (`#endDrag()`) when it moved. Resolved, not raw, because
 `'vertical'` and `{ direction: 'vertical' }` are the same configuration and neither should end a
 drag. `tests/e2e/fill-handle-disable-mid-drag.spec.ts` pins all three outcomes: the disable ends the
 gesture, the same-value re-send does not, the direction change does.
 
 ## The `documentElement` listeners outlive a failed init (DEV-2874)
+
+**Since the drag moved onto the drag controller this plugin binds no document listener**: the moves reach
+`#onMouseMove` only during a corner gesture, so the window below cannot open any more. The guard stays,
+because it costs nothing. The history:
 
 `enablePlugin()` runs on `afterPluginsInitialized`, which fires **while `Core#init`'s
 `runHooks('beforeInit')` executes**. `hot.table` is assigned later and exactly once, by
@@ -343,13 +347,26 @@ the key order differed. Compare object cells by content, never by key order or b
 
 ## Auto-scroll while dragging is a different plugin
 
-The fill handle arms DragToScroll through `afterOnCellCornerMouseDown`, and DragToScroll deliberately does
+The fill handle arms DragToScroll through `afterOnCellCornerMouseDown`, only while this plugin's session runs, and DragToScroll deliberately does
 **not** extend the selection for a corner drag — this plugin owns that continuation via its own
 `afterScroll` listener. See `../dragToScroll/AGENTS.md`.
 
+## Where the drag runs: the drag controller
+
+`#onAfterCellCornerMouseDown` hands the press to `hot._getDragController().press()` with threshold `0` and the
+plugin as the owner (`../../dragController/AGENTS.md`). A press that starts no session (another button than the
+primary one) arms no gesture (`__tests__/cornerButton.unit.js`). `onMove` is `#onMouseMove`, `onRelease` and `onClick` are `#onMouseUp`, `onCancel`
+is `#onDragCancel`, which runs `#resetDragState()` and, when a fill preview was drawn, `view.render()`: nothing else
+redraws the grid after Escape, a lost window focus or an `api` cancel, so the dashed border stayed on screen
+(`tests/e2e/drag-cancel.spec.ts`). A data replace, a newer press and a destroy skip that render. The gesture is cancelled, with no fill, by Escape while dragging, a lost window focus
+(`blur`), the browser's context menu (a right press on top of the held button), `pointercancel`, a data replace (`dataReplace`, see below), `disablePlugin()` and `destroy()`
+(`cancelOwner(this)`), a reconfiguration that changes the fill rules, and another press (`replaced`).
+`addingStarted` still stays out of the reset (see above).
+
 ## A corner gesture ends when the data is replaced
 
-`beforeLoadData` runs `#resetDragState()` while `mouseDownOnCellCorner` is set. A switch clears
+The drag controller cancels the session with `dataReplace` on `beforeLoadData`, before any plugin listener, and
+its `onCancel` runs `#resetDragState()`. The plugin has no `beforeLoadData` listener of its own any more. A switch clears
 the fill preview, but the next `mouseover` redrew it on the arriving sheet's restored selection, and the release
 filled that sheet. Gated on the flag, per the rule above. Not on `updateData()`: the React wrapper sends `data` on every re-render, so a parent re-render would cancel the gesture. Pinned by `tests/e2e/sheets-bar-in-flight-drags.spec.ts`.
 

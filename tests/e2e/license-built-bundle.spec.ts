@@ -91,6 +91,11 @@ test.describe('License checks on the built bundle', { tag: BUNDLES_TAG }, () => 
 
     expect(tiers.length).toBeGreaterThan(0);
 
+    // The tiers that include both plugins the page turns on. No real tier leaves either out today, so a branch
+    // for that case would never run; the next test covers its console message and bar with a tier the build
+    // does not know. The count below fails the day a real tier leaves one out, so this test gains that case.
+    let tiersWithBoth = 0;
+
     for (const [index, tier] of tiers.entries()) {
       await grid.goto({ licenseKey: keyWithTier([tier]) });
 
@@ -103,12 +108,14 @@ test.describe('License checks on the built bundle', { tag: BUNDLES_TAG }, () => 
       await expect(grid.lock, label).toHaveCount(0);
 
       if (filtersIncluded && columnMenuIncluded) {
+        tiersWithBoth += 1;
         expect(grid.licenseMessages(), label).toEqual([]);
         await expect(grid.bar, label).toHaveCount(0);
-      } else {
-        await expect.poll(() => grid.licenseMessages().join('\n'), label).toMatch(/does not include these features/);
       }
     }
+
+    expect(tiersWithBoth, 'A tier of the manifest leaves Filters or DropdownMenu out: assert its console message '
+      + 'and its bar here.').toBe(tiers.length);
   });
 
   test('a key that names only a tier this build does not know turns the sold plugins off', async() => {
@@ -145,6 +152,28 @@ test.describe('License checks on the built bundle', { tag: BUNDLES_TAG }, () => 
     expect(await grid.isPluginEnabled('filters')).toBe(true);
   });
 
+  test('a perpetual `attribution-bar` key keeps the Powered by bar on a build released after it', async() => {
+    // Ends the day before this build was released, so only the date the build inlined makes it expired.
+    const lapsed = isoDay(new Date(buildReleaseDate().getTime() - DAY_MS));
+
+    await grid.goto({ licenseKey: releaseKeyUntil(lapsed, ['attribution-bar']) });
+
+    // Both bars: the maintenance warning, and the "Powered by" bar last in the bottom slot.
+    await expect(grid.bar).toBeVisible();
+    await expect(grid.bar).toContainText('expired');
+    await expect(grid.poweredBy).toBeVisible();
+    expect(await grid.bottomSlotItems()).toEqual(['warning', 'powered-by']);
+    await expect(grid.lock).toHaveCount(0);
+    await expect.poll(() => grid.licenseMessages().join('\n')).toMatch(/license key for Handsontable expired/);
+
+    // `no-ui-warns` hides the warning bar and not the "Powered by" bar, which is branding, not a warning.
+    await grid.goto({ licenseKey: releaseKeyUntil(lapsed, ['attribution-bar', 'no-ui-warns']) });
+
+    await expect(grid.poweredBy).toBeVisible();
+    expect(await grid.bottomSlotItems()).toEqual(['powered-by']);
+    await expect(grid.lock).toHaveCount(0);
+  });
+
   test('a grid on a handsontable.com host needs no key', async() => {
     for (const host of ['handsontable.com', 'www.handsontable.com', 'demos.handsontable.com']) {
       await grid.goto({ host });
@@ -165,6 +194,21 @@ test.describe('License checks on the built bundle', { tag: BUNDLES_TAG }, () => 
       await expect(grid.lock, host).toHaveCount(1);
       await expect.poll(() => grid.licenseMessages().join('\n'), host).toMatch(/license key for Handsontable is missing/);
     }
+  });
+
+  test('on a handsontable.com host an `attribution-bar` key shows no Powered by bar', async() => {
+    const licenseKey = releaseKeyUntil(isoDay(buildReleaseDate()), ['attribution-bar']);
+
+    // The same key on the test server's own host shows the bar, so the key carries the flag.
+    await grid.goto({ licenseKey });
+    await expect(grid.poweredBy).toBeVisible();
+
+    await grid.goto({ host: 'demos.handsontable.com', licenseKey });
+
+    expect(await grid.host()).toBe('demos.handsontable.com');
+    await expect(grid.poweredBy).toHaveCount(0);
+    await expect(grid.bar).toHaveCount(0);
+    await expect(grid.lock).toHaveCount(0);
   });
 
   test('on a handsontable.com host a key that names an unknown tier restricts nothing', async() => {

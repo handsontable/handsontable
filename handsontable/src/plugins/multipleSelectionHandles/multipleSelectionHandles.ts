@@ -8,6 +8,7 @@ import { isMobileOrIpadOS } from '../../helpers/browser';
 import { BasePlugin } from '../base';
 import type { default as CellRange } from '../../3rdparty/walkontable/src/cell/range';
 import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/coords';
+import type { CancelReason, DragSession } from '../../dragController/types';
 
 export const PLUGIN_KEY = 'multipleSelectionHandles';
 export const PLUGIN_PRIORITY = 160;
@@ -82,6 +83,21 @@ export class MultipleSelectionHandles extends BasePlugin {
    * The handle that armed the pick in progress.
    */
   #pickHandle: string | null = null;
+  /**
+   * The drag controller session of the gesture, or `null`. The first finger that grabs a handle presses it, and
+   * a second finger on the other handle joins it: the controller runs one session per grid. It is released when
+   * the last gripping finger lifts.
+   */
+  #dragSession: DragSession | null = null;
+  /**
+   * The `Touch.identifier` of the finger the session is keyed to, or `null`.
+   */
+  #sessionTouchId: number | null = null;
+  /**
+   * The `touchstart` of each finger that holds a handle, keyed by `Touch.identifier`. The session is pressed
+   * again with one of them when the finger it is keyed to leaves the gesture.
+   */
+  #pressEvents: Map<number, TouchEvent> = new Map();
 
   /**
    * Check if the plugin is enabled. There is no setting: the plugin turns on for a mobile
@@ -116,6 +132,7 @@ export class MultipleSelectionHandles extends BasePlugin {
    */
   disablePlugin() {
     this.#pick?.cancel();
+    this.hot._getDragController().cancelOwner(this);
     this.#resetDrag();
 
     super.disablePlugin();
@@ -127,6 +144,7 @@ export class MultipleSelectionHandles extends BasePlugin {
    */
   destroy() {
     this.#pick?.cancel();
+    this.hot._getDragController().cancelOwner(this, 'destroy');
     this.#resetDrag();
 
     super.destroy();
@@ -184,6 +202,12 @@ export class MultipleSelectionHandles extends BasePlugin {
         return false;
       }
 
+      this.#pressEvents.set(touch.identifier, event as TouchEvent);
+
+      if (this.#dragSession === null) {
+        this.#pressSession(touch.identifier);
+      }
+
       this.#dragTouches.set(touch.identifier, handle);
       this.dragged.push(handle);
       this.#presses.set(touch.identifier, {
@@ -221,6 +245,7 @@ export class MultipleSelectionHandles extends BasePlugin {
           }
 
           this.#presses.delete(identifier);
+          this.#pressEvents.delete(identifier);
           this.#dragTouches.delete(identifier);
           removeFromDragged(handle);
           released = true;
@@ -236,6 +261,10 @@ export class MultipleSelectionHandles extends BasePlugin {
 
       if (this.dragged.length === 0) {
         this.touchStartRange = undefined;
+        this.#settleDragSession(event);
+
+      } else if (this.#sessionTouchId !== null && !this.#dragTouches.has(this.#sessionTouchId)) {
+        this.#handOverSession();
       }
 
       if (tappedHandle !== null && startRange !== undefined) {
@@ -352,6 +381,7 @@ export class MultipleSelectionHandles extends BasePlugin {
 
       this.#lastTouchPosition = point;
 
+      this.#dragSession?.move(event as TouchEvent);
       this.#extendSelection(point.clientX, point.clientY);
 
       event.preventDefault();
@@ -551,12 +581,112 @@ export class MultipleSelectionHandles extends BasePlugin {
   }
 
   /**
+   * Presses a drag controller session keyed to one gripping finger, with the `touchstart` of that finger.
+   *
+   * @param {number} identifier The `Touch.identifier` of the finger.
+   */
+  #pressSession(identifier: number): void {
+    const event = this.#pressEvents.get(identifier);
+
+    if (event === undefined) {
+      return;
+    }
+
+    const session = this.hot._getDragController().press(event, {
+      owner: this,
+      trackMove: false,
+      onRelease: () => this.#onDragSettle(session),
+      onClick: () => this.#onDragSettle(session),
+      onCancel: reason => this.#onDragCancel(session, reason),
+    });
+
+    this.#dragSession = session;
+    this.#sessionTouchId = session === null ? null : identifier;
+  }
+
+  /**
+   * Keys the session to another gripping finger once the finger it is keyed to left the gesture, so the
+   * controller follows a finger that is still down: its `touchcancel`, and not the one of a finger that lifted
+   * (Chrome on Android hands the lifted finger's identifier to the next one). Pressing again ends the old session
+   * with the `replaced` reason, which the plugin ignores for a session it no longer holds.
+   */
+  #handOverSession(): void {
+    const next = [...this.#dragTouches.keys()].find(identifier => identifier !== this.#sessionTouchId);
+
+    this.#dragSession = null;
+    this.#sessionTouchId = null;
+
+    if (next !== undefined) {
+      this.#pressSession(next);
+    }
+  }
+
+  /**
+   * Ends the drag controller session once no finger holds a handle: a release for `touchend`, a cancel for
+   * `touchcancel`. The controller sees the `touchcancel` of the session's finger only, so the plugin's own
+   * listener ends the session when another finger was the last one.
+   *
+   * @param {Event} event The `touchend` or `touchcancel` event.
+   */
+  #settleDragSession(event: Event): void {
+    const session = this.#dragSession;
+
+    if (session === null) {
+      return;
+    }
+
+    if (event.type === 'touchcancel') {
+      this.hot._getDragController().cancelOwner(this, 'pointercancel');
+    } else {
+      session.release(event as TouchEvent);
+    }
+  }
+
+  /**
+   * Forgets the session after its release. The `touchend` listener already released every finger.
+   *
+   * @param {DragSession|null} session The session that settled.
+   */
+  #onDragSettle(session: DragSession | null): void {
+    if (session === this.#dragSession) {
+      this.#dragSession = null;
+      this.#sessionTouchId = null;
+    }
+  }
+
+  /**
+   * Ends the gesture when the drag controller cancels it (Escape, the window losing the focus, a data load, a
+   * newer press). A `touchcancel` of the session's finger (the `pointercancel` reason) ends that finger only
+   * while another one still holds a handle: the session moves to that finger, and the plugin's own
+   * `touchcancel` listener releases the cancelled one.
+   *
+   * @param {DragSession|null} session The session that was cancelled.
+   * @param {string} reason Why the controller cancelled it.
+   */
+  #onDragCancel(session: DragSession | null, reason: CancelReason): void {
+    if (session !== this.#dragSession) {
+      return;
+    }
+
+    if (reason === 'pointercancel' && this.#dragTouches.size > 1) {
+      this.#handOverSession();
+
+      return;
+    }
+
+    this.#dragSession = null;
+    this.#sessionTouchId = null;
+    this.#resetDrag();
+  }
+
+  /**
    * Forgets every finger and the range the gesture started from.
    */
   #resetDrag(): void {
     this.dragged.splice(0, this.dragged.length);
     this.#dragTouches.clear();
     this.#presses.clear();
+    this.#pressEvents.clear();
     this.touchStartRange = undefined;
     this.#lastTouchPosition = null;
     this.#lastTargetCoords = null;

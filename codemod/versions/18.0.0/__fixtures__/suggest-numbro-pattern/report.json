@@ -1,0 +1,44 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "18.0.0/numbro-pattern",
+      "severity": "manual",
+      "line": 4,
+      "suggestions": [
+        {
+          "line": 4,
+          "code": "{\n  style: 'percent',\n  minimumFractionDigits: 1,\n  maximumFractionDigits: 1,\n  useGrouping: false,\n  roundingMode: 'halfCeil',\n  signDisplay: 'negative',\n}"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/numbro-pattern",
+      "severity": "manual",
+      "line": 8,
+      "suggestions": [
+        {
+          "line": 8,
+          "code": "locale: 'de-DE',\nnumericFormat: {\n  style: 'currency',\n  currency: 'EUR',\n  minimumFractionDigits: 2,\n  maximumFractionDigits: 2,\n  useGrouping: true,\n  roundingMode: 'halfCeil',\n  signDisplay: 'negative',\n},"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/numbro-pattern",
+      "severity": "manual",
+      "line": 9,
+      "suggestions": [
+        {
+          "line": 9,
+          "code": "numericFormat: {\n  minimumFractionDigits: 0,\n  maximumFractionDigits: 2,\n  useGrouping: true,\n  roundingMode: 'halfCeil',\n  signDisplay: 'negative',\n},"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/numbro-pattern",
+      "severity": "manual",
+      "line": 10,
+      "suggestions": []
+    }
+  ]
+}

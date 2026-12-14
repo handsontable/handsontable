@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the close button of the trial license popover to show the theme's close icon in a 24px box, matching the close button of notification toasts.",
+  "type": "changed",
+  "issueOrPR": 14610,
+  "breaking": false,
+  "framework": "none"
+}

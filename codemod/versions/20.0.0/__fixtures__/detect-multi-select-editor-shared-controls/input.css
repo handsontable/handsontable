@@ -1,0 +1,28 @@
+.ht-multi-select-editor li div input {
+  accent-color: #1a42e8;
+}
+
+.ht-multi-select-editor ul > li > div > input[type="checkbox"]:checked {
+  outline: 1px solid #1a42e8;
+}
+
+.ht-multi-select-editor li.ht-multi-select-editor-item-selected label {
+  font-weight: 600;
+}
+
+.ht-multi-select-editor li label[for] {
+  cursor: pointer;
+}
+
+.ht-multi-select-editor-search-input[aria-label="Search options"] {
+  color: red;
+}
+
+/* The new markup of an option. */
+.ht-multi-select-editor li .ht-checkbox__input {
+  accent-color: #1a42e8;
+}
+
+.ht-multi-select-editor li label.ht-checkbox {
+  font-weight: 600;
+}

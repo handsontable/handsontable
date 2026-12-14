@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Added the `populateData` option to the `copyPaste` setting. Set it to `false` to paste the copied content once, without repeating it to fill a larger selection.",
+  "type": "added",
+  "issueOrPR": 14530,
+  "breaking": false,
+  "framework": "none"
+}

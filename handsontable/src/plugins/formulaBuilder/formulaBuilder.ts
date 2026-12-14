@@ -8,6 +8,7 @@ import { warnOnce } from '../../helpers/console';
 import { isObject } from '../../helpers/object';
 import * as C from '../../i18n/constants';
 import { isRootInstance } from '../../utils/rootInstance';
+import { announce } from '../../utils/a11yAnnouncer';
 import { A11Y_INVALID } from '../../helpers/a11y';
 import { getDeepActiveElement, isShadowRoot, setAttribute } from '../../helpers/dom/element';
 import type { HotInstance } from '../../core/types';
@@ -2210,6 +2211,10 @@ export class FormulaBuilder extends BasePlugin {
         this.hot.getFirstRenderedVisibleColumn()
       ),
       deferTask: callback => this.hot._registerTimeout(callback, 0),
+      announceRangeStart: () => announce(
+        String(this.hot.getTranslatedPhrase(C.FORMULA_BUILDER_RANGE_PICK_STARTED) ?? ''),
+        'polite',
+      ),
     });
 
     this.addHook('afterRenderer', this.#onAfterRenderer);

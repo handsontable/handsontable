@@ -33,7 +33,7 @@ describe('Pagination integration with Filters', () => {
 
     await dropdownMenu(1);
 
-    expect($(filterByValueBoxRootElement()).find('td:first-child').map((_, td) => $(td).text().trim()).get()).toEqual([
+    expect($(filterByValueBoxRootElement()).find('li').map((_, td) => $(td).text().trim()).get()).toEqual([
       'Brown',
       'Evans',
       'Jones',

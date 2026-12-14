@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "editor-rejection",
+  "group": "editors",
+  "surface": "A value the validator rejects under allowInvalid: false: the editor stays open, marks its field invalid, and announces the rejection; Escape cancels.",
+  "fixture": "editor-rejection.html",
+  "catalogPages": ["text-editor"],
+  "criteria": ["3.3.1", "4.1.2", "4.1.3"],
+  "setup": [{"selectCell": [0, 0]}],
+  "steps": [
+    {
+      "id": "open-editor",
+      "action": {"press": "Enter"},
+      "expect": [["code"]],
+      "note": "Enter opens the text editor on the Code cell, which holds `ab`, with the caret after the text. The field is named after its cell (`Code, row 1`). The Code column accepts values shorter than three characters."
+    },
+    {
+      "id": "type-too-long",
+      "action": {"type": "c"},
+      "expect": [],
+      "note": "Typing `c` makes the value `abc`, which the validator rejects. A reader echoes the character, which this step does not assert."
+    },
+    {
+      "id": "confirm-rejected",
+      "action": {"press": "Enter"},
+      "expect": [["invalid value"], ["escape"]],
+      "note": "Enter confirms `abc`. The validator rejects it, so the editor stays open with the focus in its field, the field gets `aria-invalid=\"true\"`, and the assertive live region says `Invalid value. Correct it, or press Escape to cancel.` (3.3.1, 4.1.3). The editor leaves the field, its caret and its name untouched: VoiceOver read the field again on a caret move or a name rewrite, and that read cut the message off after its first words."
+    },
+    {
+      "id": "confirm-rejected-again",
+      "action": {"press": "Enter"},
+      "expect": [["invalid value"]],
+      "note": "A second Enter on the same value is rejected again, and the message is announced again: one announcement per rejected confirm. The announcer writes the repeat with a trailing no-break space, because VoiceOver says nothing for the text it read last, and read the field instead."
+    },
+    {
+      "id": "cancel",
+      "action": {"press": "Escape"},
+      "expect": [["ab"]],
+      "note": "Escape cancels the edit. The editor closes, the field loses its invalid mark, the focus returns to the cell, and a reader reads the stored value, `ab`."
+    },
+    {
+      "id": "move-next-row",
+      "action": {"press": "ArrowDown"},
+      "expect": [["cd"]],
+      "note": "ArrowDown moves to the next row's Code cell, which holds `cd`."
+    },
+    {
+      "id": "open-next-editor",
+      "action": {"press": "Enter"},
+      "expect": [["code"]],
+      "note": "Enter opens the editor on that cell."
+    },
+    {
+      "id": "type-next-too-long",
+      "action": {"type": "c"},
+      "expect": [],
+      "note": "Typing `c` makes the value `cdc`, which the validator rejects."
+    },
+    {
+      "id": "confirm-rejected-next-cell",
+      "action": {"press": "Enter"},
+      "expect": [["invalid value"], ["escape"]],
+      "note": "The rejection in another cell is announced as in the first one. Before the announcer marked a repeated message, VoiceOver said nothing here, because the region got the text it had read last, and read the field with `invalid data` instead."
+    },
+    {
+      "id": "cancel-next",
+      "action": {"press": "Escape"},
+      "expect": [["cd"]],
+      "note": "Escape cancels the edit, and the cell keeps `cd`."
+    }
+  ]
+}

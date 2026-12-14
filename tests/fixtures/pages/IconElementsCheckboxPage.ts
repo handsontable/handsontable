@@ -138,7 +138,7 @@ export class IconElementsCheckboxPage extends IconElementsPage {
     await this.page.evaluate(() => (window as unknown as { hot: any }).hot.selectCell(0, 3));
     await this.page.keyboard.press('Enter');
 
-    const dropdown = this.page.locator('.handsontableEditor.ht_editor_visible .ht-multi-select-editor');
+    const dropdown = this.page.locator('.ht-multi-select-editor__holder.ht_editor_visible .ht-multi-select-editor');
 
     await expect(dropdown).toBeVisible();
 
@@ -152,7 +152,8 @@ export class IconElementsCheckboxPage extends IconElementsPage {
   async multiSelectLabelGap(dropdown: Locator): Promise<{ gap: number; distance: number; textAfterBox: boolean }> {
     return dropdown.locator('li').first().evaluate((li) => {
       const input = li.querySelector('input[type="checkbox"]')!;
-      const label = li.querySelector('label')!;
+      // The text of the option, not the `label` that wraps the box and the text.
+      const label = li.querySelector('.ht-checkbox__label')!;
       const range = document.createRange();
 
       range.selectNodeContents(label);

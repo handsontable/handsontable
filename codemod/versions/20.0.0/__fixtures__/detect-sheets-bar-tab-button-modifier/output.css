@@ -1,0 +1,27 @@
+/* TODO(handsontable-codemod 20.0.0/sheets-bar-tab-button): Select the sheet tab by its class alone. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#a-sheet-tab-is-a-button-element */
+.ht-sheets-bar__tab--active[role="button"] {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/sheets-bar-tab-button): Select the sheet tab by its class alone. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#a-sheet-tab-is-a-button-element */
+div.ht-sheets-bar__tab--active {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/sheets-bar-tab-button): Select the sheet tab by its class alone. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#a-sheet-tab-is-a-button-element */
+[role="button"].ht-sheets-bar__tab--dragging {
+  color: red;
+}
+
+/* The modifier alone, a label, and the list of tabs are not tabs with a role or a div. */
+.ht-sheets-bar__tab--active {
+  color: blue;
+}
+
+div.ht-sheets-bar__tab-label {
+  color: blue;
+}
+
+div.ht-sheets-bar__tabs {
+  color: blue;
+}

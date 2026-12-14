@@ -1,0 +1,33 @@
+/* TODO(handsontable-codemod 20.0.0/multi-select-editor-shared-controls): Update this selector for the new markup of the multi-select editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-multi-select-editors-search-field-and-options-are-shared-controls */
+.ht-multi-select-editor li div input {
+  accent-color: #1a42e8;
+}
+
+/* TODO(handsontable-codemod 20.0.0/multi-select-editor-shared-controls): Update this selector for the new markup of the multi-select editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-multi-select-editors-search-field-and-options-are-shared-controls */
+.ht-multi-select-editor ul > li > div > input[type="checkbox"]:checked {
+  outline: 1px solid #1a42e8;
+}
+
+/* TODO(handsontable-codemod 20.0.0/multi-select-editor-shared-controls): Update this selector for the new markup of the multi-select editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-multi-select-editors-search-field-and-options-are-shared-controls */
+.ht-multi-select-editor li.ht-multi-select-editor-item-selected label {
+  font-weight: 600;
+}
+
+/* TODO(handsontable-codemod 20.0.0/multi-select-editor-shared-controls): Update this selector for the new markup of the multi-select editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-multi-select-editors-search-field-and-options-are-shared-controls */
+.ht-multi-select-editor li label[for] {
+  cursor: pointer;
+}
+
+/* TODO(handsontable-codemod 20.0.0/multi-select-editor-shared-controls): Update this selector for the new markup of the multi-select editor. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-multi-select-editors-search-field-and-options-are-shared-controls */
+.ht-multi-select-editor-search-input[aria-label="Search options"] {
+  color: red;
+}
+
+/* The new markup of an option. */
+.ht-multi-select-editor li .ht-checkbox__input {
+  accent-color: #1a42e8;
+}
+
+.ht-multi-select-editor li label.ht-checkbox {
+  font-weight: 600;
+}

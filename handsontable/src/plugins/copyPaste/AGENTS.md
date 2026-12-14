@@ -57,8 +57,9 @@ that `#isGridClipboardTarget()` rejects (the same predicate `onCopy`, `onCut` an
   put back a shortcut the application removed.
 - **The group is not `gridDefault`**, so `removeShortcutsByGroup('gridDefault')` keeps its old meaning.
 - **Only the keydown is cancelled.** The context menu items, `copy()`, `cut()` and `paste()` never touch a
-  keydown, so they keep working. A custom editor that keeps the `grid` context (a plain `BaseEditor`
-  subclass) is covered by the `isEditorOpened()` check, not by the context.
+  keydown, so they keep working. `BaseEditor#beginEditing()` activates the `editor` context, so a custom
+  editor keeps the `grid` context only when its `open()` activates it again (the documented opt-out) or it overrides
+  `beginEditing()` without calling super. Such an editor is covered by the `isEditorOpened()` check, not by the context.
 - **The active context follows the fallback chain.** `#isGridShortcutContextActive()` walks
   `getFallbackContext()` from the active context until it reaches `grid`, so the empty data state overlay
   (`plugin:emptyDataState`, which falls back to `grid`) is covered. Do not hardcode context names.
@@ -94,6 +95,16 @@ The browser clipboard outlives a test (each test gets a fresh context, not a fre
 clipboard test must copy a value no other test in the file copies.** Otherwise a broken copy still pastes
 the leftover from an earlier test and the assertion passes.
 
+### A popup with a focus layer keeps the native events off the cells
+
+A popup of the shared UI layer that takes the keyboard makes the grid listen, with the cells out of the
+keyboard's reach. `onCopy()`, `onCut()` and `onPaste()` therefore return while `hasOpenFocusLayer(hot)`
+(`../../utils/ui/popup/focusLayer.ts`) answers `true`, before `preventDefault()`, so a field of the popup
+keeps its own copy and paste. Exempt: a copy or a cut a command asked for (`#isTriggeredByCopy`,
+`#isTriggeredByCut`: `copy()`, `cut()`, the context menu items), and `paste()` through the API (a
+`PasteEvent`). Do not widen the guard to `isKeyboardInOtherScope()` or `isGridBodyCovered()`: both stop the
+copy that works under the empty data state overlay. Pinned by `__tests__/openPopup.unit.ts`.
+
 ## Two Safari workarounds, both still needed
 
 Tested on Safari 16.5.2:
@@ -127,6 +138,36 @@ test, so the `mouseleave` no longer takes the focus from the editor the user is 
   class turns it red) and `tests/e2e/undo-gestures.spec.ts` (WebKit leg, sends the `mouseleave` itself because
   a real one lands on a frame the layout decides, which is why the old test passed on a race).
 
+**The `mouseleave` workaround also stands aside while another focus scope holds the focus.**
+`#addContentEditableToHighlightedCell()` returns while `#isFocusHeldByOtherScope()` answers `true`: another
+scope is active (`isKeyboardInOtherScope()` in `shortcuts/guards.ts`) AND an element outside the grid's root
+has the focus. F6 into the notification region calls `hot.listen()`, so the listening check passes, and a
+toast's button is not a text control, so the check above passes too. The workaround then took the focus from
+the toast, and a timed toast's countdown started again. Every other scope is covered the same way: the
+pagination bar (a Tab or a click into it calls `hot.listen()`), the sheets bar, the Dialog, the empty data
+state, the license bars and lock screen, and a scope an application registers. While a control in one of them
+has the focus, Safari's Edit → Copy copies nothing from the grid, as a keyboard copy from there does not.
+
+- **The scope id alone is not enough.** Nothing moves the active scope when its focused control drops the
+  focus to the body: a pagination "Last page" button the press disabled, a control the scope removed. The
+  scope stays active, the grid keeps listening, Cmd+C still copies the selection, and a scope-only check left
+  Edit → Copy dead. So the workaround runs when the focus is on the body (there is nothing to take) or inside
+  the grid's root, a control in a shadow root a cell hosts included: `contains()` stops at the shadow boundary,
+  so the check also asks the hosts from `getShadowHostChain()`, as `scopeContains()` does.
+- **Keep the text-control check beside it.** An open cell editor and the comment editor sit inside the grid
+  scope, so the scope check alone would let the workaround take the focus from them again.
+- **The button rule above still holds inside the grid scope.** Do not replace the scope check with "the focus
+  is outside the grid's cells": a focused button that belongs to no other scope must keep the workaround.
+- **Not covered, on purpose:** the workaround runs only on a `mouseleave`. When the keyboard goes back to the
+  grid while the pointer is already outside the body (F6 into the region, pointer to the menu bar, Escape),
+  Edit → Copy stays off until the pointer comes back and leaves again, the same as for the listening and
+  text-control checks.
+- **Pinned by** the "while another focus scope holds the keyboard" cases of `__tests__/safariMouseLeave.unit.ts`
+  (a button in the scope and in a shadow root it hosts, the focus dropped to the body, a button inside the grid's root, a control in a cell's shadow root, the
+  grid scope back) and the real-pointer case of
+  `tests/e2e/notification-focus-pause.spec.ts` (WebKit leg: it moves the real pointer out of the body, waits for
+  the body's `mouseleave`, and ends on a positive control that runs the workaround with the focus in the grid).
+
 **The selection the `mouseleave` workaround makes must never show, and the cell's class cannot hide it
 alone.** `makeElementContentEditableAndSelectItsContent()` adds the `invisibleSelection` class and the
 `data-ht-invisible-selection` attribute, and `_base.scss` paints that selection transparent through either.
@@ -135,7 +176,7 @@ Two things defeat a rule keyed on the class and the cell's own text:
 - **A render rewrites the cell's `className`** and drops the class, while the cell's other attributes and the
   selection stay. The pointer can stay outside the body for any length of time, so a render lands in between
   (the container's `ResizeObserver` after a filter shrank the grid is one). The same render also drops the
-  `aria-hidden` the helper set, which nothing puts back.
+  `aria-hidden` the helper set; the plugin puts it back (below).
 - **Text in a nested element is not covered by the cell's own `::selection`**: WebKit does not apply an
   ancestor's `::selection` to descendants. Every header label is a nested `span.colHeader` (the highlighted
   cell is a header after a header click with `navigableHeaders`, and after a column's dropdown menu closes),
@@ -147,6 +188,43 @@ editable for inline editing, and a selection the user makes there must show. Kee
 Safari's Edit → Copy needs it. Pinned by `tests/e2e/clipboard-safari-invisible-selection.spec.ts` (the header
 and nested-markup cases on the WebKit leg, the editable cell on every engine; a mutant of each part of the
 rule fails one of them) and the helper's unit tests in `helpers/dom/__tests__/element.unit.ts`.
+
+**A draw must not expose the editable cell to assistive technology (DEV-4132).** The helper sets
+`aria-hidden="true"` with `contenteditable`, and a draw clears every `aria-*` attribute of a cell or a
+header while `contenteditable` stays. Until the pointer came back into the body, the highlighted cell was
+exposed as an editable region. `#addContentEditableToHighlightedCell()` keeps the element in
+`#safariEditableElement`, and an `afterViewRender` listener, registered in Safari only, writes the attribute
+back. Six rules, pinned in `__tests__/safariMouseLeave.unit.ts`:
+
+- **`afterViewRender`, not `afterRender`.** A scroll draws the cells through Walkontable without a full
+  render, and `afterRender` does not fire for it. The listener runs on every draw in Safari, so it returns
+  before it reads the selection when no element is kept.
+- **Only the element the workaround made editable.** A cell an application's renderer made editable is not
+  the workaround's, and hiding it would hide a working control. The test highlights that cell without a
+  `mouseleave`: a renderer-editable cell that is not highlighted is never reached, whatever the rule.
+- **A kept element that is no longer the highlighted cell loses the workaround on the next draw**
+  (`getCell(highlight) !== element`, or no highlight). The grid reuses its elements: after a scroll the
+  kept `TD` draws a cell of another row (row 205 in a WebKit probe), which stayed `contenteditable`
+  without `aria-hidden`. The draw removes `contenteditable`, the class and the marker attribute, and
+  removes the selection of the document only while its anchor or focus still lies in the element
+  (`#isSelectionInside()`). The reused `TD` keeps its text node (`fastInnerText` rewrites it in place), so
+  the workaround's selection covers the new cell's text, and without the marker it shows. A selection
+  the user made elsewhere on the page is kept. Until the next `mouseleave` Safari's own Copy command has
+  no selection to copy for that cell.
+- **Taking the workaround off cleans the kept element, not only the highlighted cell.**
+  `afterSelection` runs after the highlight moved, so the lookup finds the new cell. The old one stayed
+  editable, and the next draw exposed it.
+- **Moving the workaround to another cell cleans the previous one first.** A selection change made while
+  the grid does not listen leaves the workaround on the old cell, and the next `mouseleave` would
+  overwrite the only reference to it.
+- **`updatePlugin()` carries the kept element across its `disablePlugin()`, and a real disable takes the
+  workaround off.** `updateSettings({ fragmentSelection })` or `({ copyPaste })` updates the plugin, and
+  the draw that follows needs the element. The pointer is still outside the body, so no `mouseleave`
+  would put the workaround back. When the plugin is disabled no listener is left to clean the cell.
+
+A grid that does not listen leaves the workaround where it is until its next draw: `mouseenter` and a
+selection change do nothing there. The WebKit cases are in
+`tests/e2e/clipboard-safari-invisible-selection.spec.ts`.
 
 ## Ragged clipboard payloads (DEV-2615, #7389)
 
@@ -387,13 +465,21 @@ synchronous validator (its microtask drains before any next user paste event); a
 the index-mapper does) is the fix if async-validated paste interleaving ever
 needs to be correct.
 
-(c) A **merge partially overlapping the paste and extending outside it, on the COLUMN axis**, ends the
-validated (deferred) paste on a wider selection than the validator-free (synchronous) one (raised in review,
-measured, scoped out). The mechanism: the deferred correction re-selects at CopyPaste's `afterChange` priority
-(80), which runs BEFORE MergeCells' `#unmergeAfterPaste` (150) in the same cycle, so `Selection#applyCellBlocks`
-grows the corrected selection over a merge that overlaps it but extends outside it, and pulls the outside
-cells in. A validator-free paste unmerges first (its inline `selectCell` runs after `#unmergeAfterPaste`,
-so the merge is already gone) and selects clean. The two axes behave differently:
+**The deferred correction runs after the paste's unmerge, because MergeCells unmerges at order index -1.**
+A paste that covers part of a merge unmerges it in a MergeCells `afterChange` listener of its own
+(`#onAfterPasteChange`, calling `#unmergeAfterPaste`). Plugin listeners run in plugin priority, CopyPaste (80)
+before MergeCells (150), so with that listener at the default order the correction re-selected while the merge
+still existed, and `Selection#applyCellBlocks` grew the selection over the merge's whole area, cells outside the
+paste included. A validator-free paste never had the problem: its `afterChange` fires inside
+`populateFromArray()`, so the unmerge runs before the inline `selectCell`. The fix moves the unmerge, not the
+correction. `#onAfterChange` stays at the default order, so it still runs before every application `afterChange`
+listener: such a listener reads the corrected range from `getSelected()`, a listener that throws does not skip
+the correction, and a paste started from a listener gets its own correction (the first is pinned by `runs the
+correction before an afterChange listener that moves the selection`). Registering the correction with a
+positive order index fixed the merge too and changed all three; do not move it there. Do not replace the order
+with a microtask or `_registerTimeout` hop either, which adds a window for the user to move the selection first.
+
+The two axes of a merge at a paste's edge:
 
 - **Row axis: closed by construction.** The DEV-38 bug is a paste that starts at the last row and runs past
   it, so the paste's bottom corner is the grid's last row after the grow and there is no row below it for a
@@ -404,28 +490,35 @@ so the merge is already gone) and selects clean. The two axes behave differently
   the boundary gives `[[3, 0, 6, 1]]` on both the validated and the validator-free paste. That is the case
   `tests/e2e/paste-selection-validated-column.spec.ts` `corrects the selection when the paste covers a merged
   area` pins.
-- **Column axis: open, and the fix introduces the divergence.** A paste narrower than the grid can overlap a
-  merge that extends sideways out of it without containing the paste origin, so no pre-paste snap fires.
-  Measured on a five-column grid, paste into cols 2-3 starting at the last row, merge `{ row: 4, col: 3,
-  rowspan: 1, colspan: 2 }` (overlaps the paste at col 3, extends to col 4): the synchronous paste ends on
-  `[[4, 2, 7, 3]]`, the validated one on `[[4, 2, 7, 4]]`.
+- **Column axis: the case the unmerge order fixes.** A paste narrower than the grid can overlap a merge that
+  extends sideways out of it without containing the paste origin, so no pre-paste snap fires. On a
+  five-column grid, a paste into cols 2-3 starting at the last row over merge `{ row: 4, col: 3, rowspan: 1,
+  colspan: 2 }` ended on `[[4, 2, 7, 4]]` when validated and `[[4, 2, 7, 3]]` without a validator; both now
+  end on `[[4, 2, 7, 3]]`. Pinned by the `selects only the pasted block when the paste covers part of a merge
+  sideways` cases of the same spec: the validated one fails with the unmerge at the default order, and the validator-free
+  one is the control.
 
-Not fixed here on purpose. The hook round's priority order is fixed (CopyPaste 80 before MergeCells 150), and
-both alternatives are worse than this narrow defect: a `queueMicrotask`/`_registerTimeout` hop to run the
-correction after `#unmergeAfterPaste` adds a new race and a new window for the user to move the selection
-first, and a post-`selectCell` shrink-back fights MergeCells' own documented selection expansion. This is a
-two-plugin hook-ordering interaction on a narrow shape (validated column AND a merge partially overlapping the
-paste sideways AND the paste extending past the last row). Unlike (a) and (b), which the fix merely fails to
-cover, this one the fix introduces, because the deferred correction did not exist before.
+## Paste options
+
+`pasteMode` (`'overwrite'` | `'shift_down'` | `'shift_right'`, default `'overwrite'`) is **not** a header
+option. It is handed straight to `populateFromArray()` as the paste method, so it only decides how pasted
+data lands relative to the selection.
+
+`populateData` (default `true`) decides whether a paste repeats the clipboard to fill a larger selection.
+`false` removes only the selection-end bound from the two loops in `populateValues()`, read when the paste
+runs. The clipboard-length bound stays, so a clipboard bigger than the selection is still pasted in full and
+`skipRowOnPaste`/`skipColumnOnPaste` still skip. The paste still starts at the selection's top-start corner,
+and `lastVisualRow`/`lastVisualColumn` then describe the pasted block only, so the selection after the paste
+(and the DEV-38 `#pastePlan`) shrinks to that block.
+
+A validated paste that cuts a merged cell ends on the pasted block too, like the validator-free one: with
+`false` a clipboard smaller than the selection can cover part of a merge, and the deferred correction runs
+after the unmerge (the unmerge order above). Pinned by `__tests__/populateData.unit.ts`.
 
 ## Header copying
 
 Three options control it — `copyColumnHeaders`, `copyColumnGroupHeaders` and `copyColumnHeadersOnly` —
 and all three default to `false`. `rowsLimit` / `columnsLimit` default to `Infinity`.
-
-`pasteMode` (`'overwrite'` | `'shift_down'` | `'shift_right'`, default `'overwrite'`) is **not** a header
-option. It is handed straight to `populateFromArray()` as the paste method, so it only decides how pasted
-data lands relative to the selection.
 
 In the header path, the `row` argument doubles as the **header level** — a signature quirk worth knowing
 before reading `copyableRanges.ts`.

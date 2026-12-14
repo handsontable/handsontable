@@ -187,6 +187,25 @@ describe('utils/menu/registerMenuEntries', () => {
       expect(buildMenu(plugin, 'dropdownMenu', true, ['col_left', 'col_right'])).toEqual(['col_left', 'col_right']);
     });
 
+    it('adds an entry a function list names, read from the stand-in the first build made for its key', () => {
+      const plugin = pluginMock({ dropdownMenu: () => ['a'] });
+
+      registerMenuEntries(plugin, () => [entry('a')], { dropdownMenu: { inDefaults: false } });
+
+      // A key the menu does not know yet is built as a stand-in: its `name` is the key, its `key` the list index.
+      expect(runHook(plugin, 'afterDropdownMenuDefaultOptions', [{ name: 'a', key: '0' }]).items
+        .filter(item => typeof item.callback === 'function' || item.key === 'a').length).toBe(1);
+    });
+
+    it('does not read the label of an item with an action of its own as a key of a function list', () => {
+      const plugin = pluginMock({ dropdownMenu: () => [{ key: 'custom', name: 'a', callback() {} }] });
+
+      registerMenuEntries(plugin, () => [entry('a')], { dropdownMenu: { inDefaults: false } });
+
+      expect(runHook(plugin, 'afterDropdownMenuDefaultOptions', [{ key: 'custom', name: 'a', callback() {} }])
+        .items.map(item => item.key)).toEqual(['custom']);
+    });
+
     it('keeps an application item with the same key in the `true` list', () => {
       const plugin = pluginMock();
       const addAppItem = (options) => {

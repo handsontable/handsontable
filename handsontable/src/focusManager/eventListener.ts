@@ -7,12 +7,15 @@ import { getParentWindow } from '../helpers/dom/element';
  * @param {object} hooks A callback functions.
  * @param {function(Event)} hooks.onFocus A callback function for focusin events.
  * @param {function(Event)} hooks.onClick A callback function for click events.
+ * @param {function(Event)} hooks.onClickCapture A callback function for click events, run in the capture phase
+ * on the window, before the clicked element's own handlers.
  * @param {function(Event)} hooks.onTabKeyDown A callback function for tab key down events.
  * @returns {{mount: function(), unmount: function()}}
  */
 export function useEventListener(ownerWindow: Window, hooks: {
   onFocus?: (event: Event) => void;
   onClick?: (event: Event) => void;
+  onClickCapture?: (event: Event) => void;
   onTabKeyDown?: (event: Event) => void;
 } = {}) {
   let mouseDown = false;
@@ -35,6 +38,15 @@ export function useEventListener(ownerWindow: Window, hooks: {
    */
   function handleClick(event: Event) {
     hooks.onClick?.(event);
+  }
+
+  /**
+   * A callback function for click events in the capture phase on the window.
+   *
+   * @param {Event} event The event object.
+   */
+  function handleClickCapture(event: Event) {
+    hooks.onClickCapture?.(event);
   }
 
   /**
@@ -63,6 +75,13 @@ export function useEventListener(ownerWindow: Window, hooks: {
   }
 
   /**
+   * The windows `mount()` reached, kept so that `unmount()` removes the listeners from exactly those.
+   * A parent page that removes the grid's frame before the grid is destroyed detaches the frame, and a
+   * walk up from it then stops at its own window.
+   */
+  let mountedWindows: Window[] = [];
+
+  /**
    * Adds event listeners to the starting window and its parents' windows.
    */
   const mount = () => {
@@ -76,26 +95,29 @@ export function useEventListener(ownerWindow: Window, hooks: {
       documentElement.addEventListener('keydown', handleKeyDown);
       documentElement.addEventListener('mousedown', handleMouseDown);
       documentElement.addEventListener('mouseup', handleMouseUp);
+      frameWindow.addEventListener('click', handleClickCapture, true);
+      mountedWindows.push(frameWindow);
       frameWindow = getParentWindow(frameWindow);
     }
   };
 
   /**
-   * Removes event listeners from the starting window and its parents' windows.
+   * Removes event listeners from the windows `mount()` added them to.
    */
   const unmount = () => {
-    let frameWindow: Window | null = ownerWindow;
+    const windows = mountedWindows;
 
-    while (frameWindow) {
-      const { documentElement } = frameWindow.document;
+    mountedWindows = [];
+    windows.forEach((frameWindow) => {
+      const documentElement = frameWindow.document?.documentElement;
 
-      documentElement.removeEventListener('focusin', handleFocus);
-      documentElement.removeEventListener('click', handleClick);
-      documentElement.removeEventListener('keydown', handleKeyDown);
-      documentElement.removeEventListener('mousedown', handleMouseDown);
-      documentElement.removeEventListener('mouseup', handleMouseUp);
-      frameWindow = getParentWindow(frameWindow);
-    }
+      documentElement?.removeEventListener('focusin', handleFocus);
+      documentElement?.removeEventListener('click', handleClick);
+      documentElement?.removeEventListener('keydown', handleKeyDown);
+      documentElement?.removeEventListener('mousedown', handleMouseDown);
+      documentElement?.removeEventListener('mouseup', handleMouseUp);
+      frameWindow.removeEventListener('click', handleClickCapture, true);
+    });
   };
 
   return {

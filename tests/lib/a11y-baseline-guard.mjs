@@ -3,7 +3,7 @@
  *
  * The axe scan compares a run with the pull request's own baseline, so a pull request that adds its own
  * finding to the baseline reads clean. This guard compares the pull request's baseline with the base
- * commit's (`baselineGrowth()`) and sorts every entry it adds, and every count it raises, into one of three
+ * commit's (`baselineGrowth()`) and sorts every entry it adds, and every count it raises, into one of four
  * kinds:
  *
  * - **inherited**: the entry's page is new in this pull request, and the base baseline has the same finding
@@ -12,6 +12,8 @@
  *   request carries the `a11y-exception-approved` label, added by a person, which covers the entry: the
  *   baseline at the head the pull request had when the label went on holds the entry with at least as many
  *   nodes. An entry added or a count raised after the label went on is not covered.
+ * - **accepted**: the entry's theme is an accepted theme (`ACCEPTED_THEMES`: the classic theme, a legacy theme
+ *   documented as not fully accessible). Allowed with no label; listed with a notice.
  * - **own**: anything else. The `A11y / axe report` check run is red.
  *
  * An agent never adds the label: it records a person's decision, and an agent pushing with that person's
@@ -21,12 +23,12 @@
  * an injected client, as `readBaseBaseline()` does, so the check run and the pull request comment judge the
  * same way. Never import from `tests/a11y/` here: the verdict jobs check out `tests/lib` alone.
  */
-import { entryKey } from './a11y-baseline.mjs';
+import { ACCEPTED_THEMES, acceptedTheme, entryKey } from './a11y-baseline.mjs';
 import { baseCommit, baselineGrowth, readBaseBaseline } from './a11y-pr-comment.mjs';
 
 export const EXCEPTION_LABEL = 'a11y-exception-approved';
 export const PAGES_FILE = 'tests/a11y/pages.mjs';
-export const KINDS = ['own', 'exception', 'inherited'];
+export const KINDS = ['own', 'exception', 'accepted', 'inherited'];
 
 /**
  * The comma-separated logins of `A11Y_EXCEPTION_APPROVERS`, trimmed and lowercased; empty when the variable is
@@ -40,8 +42,8 @@ export function approverList(value) {
 }
 
 /**
- * Sorts what the pull request adds to the baseline into inherited entries, approved exceptions and its own
- * findings.
+ * Sorts what the pull request adds to the baseline into inherited entries, entries on an accepted theme, approved
+ * exceptions and its own findings.
  *
  * @param {object} input The input.
  * @param {{added: object[], raised: object[]}} input.growth What `baselineGrowth()` returned.
@@ -64,6 +66,10 @@ export function judgeGrowth({ growth, base, head, basePages, approval }) {
 
     if (inherited.ok) {
       return { ...item, kind: 'inherited', reason: inherited.reason };
+    }
+
+    if (acceptedTheme(item.theme)) {
+      return { ...item, kind: 'accepted', reason: ACCEPTED_THEMES[item.theme] };
     }
 
     const exception = exceptionOf(item, { approval, issue: headIssues.get(item.issue) });
@@ -364,7 +370,7 @@ async function approvedBaseline({ request, repoApi, repository, headRef, at }) {
  * How many judged entries are of each kind.
  *
  * @param {object[]} judged The judged entries.
- * @returns {{own: number, exception: number, inherited: number}} The counts.
+ * @returns {{own: number, exception: number, accepted: number, inherited: number}} The counts.
  */
 export function kindCounts(judged) {
   return Object.fromEntries(KINDS.map(kind => [kind, judged.filter(item => item.kind === kind).length]));

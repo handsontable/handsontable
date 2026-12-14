@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../core/types';
 import type { CellProperties } from '../../settings';
 import { BaseEditor, EDITOR_STATE } from '../baseEditor';
+import { clearInvalidMark } from '../baseEditor/invalidMark';
 import EventManager from '../../eventManager';
 import { isEdge, isIOS } from '../../helpers/browser';
 import {
@@ -12,7 +13,6 @@ import {
   removeClass,
   setAttribute,
 } from '../../helpers/dom/element';
-import { rangeEach } from '../../helpers/number';
 import { createInputElementResizer } from '../../utils/autoResize';
 import { isDefined, stringify } from '../../helpers/mixed';
 import { getCharacterLength, removeCharactersBefore } from '../../helpers/string';
@@ -355,6 +355,15 @@ export class TextEditor extends BaseEditor {
   }
 
   /**
+   * Returns the text field, which is marked invalid while the validator rejects its value.
+   *
+   * @returns {HTMLElement}
+   */
+  getInvalidStateElement(): HTMLElement {
+    return this.TEXTAREA;
+  }
+
+  /**
    * Creates an editor's elements and adds necessary CSS classnames.
    *
    * @param {string} type The type of the element to create.
@@ -371,7 +380,8 @@ export class TextEditor extends BaseEditor {
       A11Y_TABINDEX(-1),
     ]);
 
-    addClass(this.TEXTAREA, 'handsontableInput');
+    // `handsontableInput` is a legacy alias of `ht-editor__input`, kept for existing application styles.
+    addClass(this.TEXTAREA, 'ht-editor__input handsontableInput');
 
     this.textareaStyle = this.TEXTAREA.style;
     this.textareaStyle.width = '0';
@@ -379,7 +389,8 @@ export class TextEditor extends BaseEditor {
     this.textareaStyle.overflowY = 'visible';
 
     this.TEXTAREA_PARENT = rootDocument.createElement('DIV');
-    addClass(this.TEXTAREA_PARENT, 'handsontableInputHolder');
+    // `handsontableInputHolder` is a legacy alias of `ht-editor`, kept for existing application styles.
+    addClass(this.TEXTAREA_PARENT, 'ht-editor handsontableInputHolder');
 
     if (hasClass(this.TEXTAREA_PARENT, this.layerClass)) {
       removeClass(this.TEXTAREA_PARENT, this.layerClass);
@@ -425,24 +436,11 @@ export class TextEditor extends BaseEditor {
 
     this.textareaStyle.textIndent = '';
 
-    const childNodes = this.TEXTAREA_PARENT.childNodes;
-    let hasClassHandsontableEditor = false;
-
-    rangeEach(childNodes.length - 1, ((index: number) => {
-      const childNode = childNodes[index];
-
-      if (hasClass(childNode as HTMLElement, 'handsontableEditor')) {
-        hasClassHandsontableEditor = true;
-
-        return false;
-      }
-    }));
-
     if (hasClass(this.TEXTAREA_PARENT, EDITOR_HIDDEN_CLASS_NAME)) {
       removeClass(this.TEXTAREA_PARENT, EDITOR_HIDDEN_CLASS_NAME);
     }
 
-    if (hasClassHandsontableEditor) {
+    if (this.usesListLayer()) {
       this.layerClass = EDITOR_VISIBLE_CLASS_NAME;
 
       addClass(this.TEXTAREA_PARENT, this.layerClass);
@@ -452,6 +450,19 @@ export class TextEditor extends BaseEditor {
 
       addClass(this.TEXTAREA_PARENT, this.layerClass);
     }
+  }
+
+  /**
+   * Tells whether the editor shows a list under its field. Such an editor is drawn on the layer above
+   * the grid's overlays, so its list is not covered by them. The built-in list editors answer `true`.
+   * Here the answer is read from the holder, for a custom editor that marks its own list with the
+   * `handsontableEditor` class (legacy).
+   *
+   * @private
+   * @returns {boolean}
+   */
+  protected usesListLayer(): boolean {
+    return Array.from(this.TEXTAREA_PARENT.children).some(child => child.classList.contains('handsontableEditor'));
   }
 
   /**
@@ -514,6 +525,9 @@ export class TextEditor extends BaseEditor {
       if (!force) {
         // Hide the editor for now; the edit stays alive. A layered editor keeps its list state so it
         // can be re-shown, still populated, once the cell scrolls back (see the tail of this method).
+        // The hidden field stays in the accessibility tree (it is only transparent), so a rejection's
+        // `aria-invalid` mark goes with it; the next rejected confirm marks it again.
+        clearInvalidMark(this);
         this.#hiddenByScroll = this.hideForScroll();
       }
 
@@ -551,8 +565,8 @@ export class TextEditor extends BaseEditor {
     // UI too. Restoring `_opened` here is required: `hideForScroll()` cleared it, and while it is false
     // `Core#applyChanges()` treats the live edit as closed - the next data change runs `prepareEditor()`,
     // which resets the editor to `VIRGIN` and blanks the value the user typed. It must be set on the way
-    // back, not inside the overrides, because `AutocompleteEditor#showAfterScroll()` does not call
-    // `super`. `open()` clears `#hiddenByScroll` up front, so its own `refreshDimensions()` cannot
+    // back, not inside the overrides, because `AutocompleteEditor#showAfterScroll()` calls `super` only
+    // for a list that holds choices. `open()` clears `#hiddenByScroll` up front, so its own `refreshDimensions()` cannot
     // trigger this; the `!force` gate covers `prepare()`, which calls `refreshDimensions(true)` before
     // any scroll-hide can occur.
     if (!force && this.#hiddenByScroll) {

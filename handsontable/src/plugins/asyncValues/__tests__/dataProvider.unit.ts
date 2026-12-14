@@ -1,4 +1,5 @@
 import Handsontable from 'handsontable/base';
+import type { CellProperties } from 'handsontable/settings';
 import { registerAllModules } from 'handsontable/registry';
 import { products, settle } from './helpers/grid';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
@@ -313,7 +314,7 @@ describe('AsyncValues: saveToDataProvider', () => {
           { data: 'sku' },
           {
             data: 'name',
-            validator(this: { visualRow: number; prop: string }, value: unknown, done: (valid: boolean) => void) {
+            validator(this: CellProperties, value: unknown, done: (valid: boolean) => void) {
               if (typeof value === 'string' && value !== value.trim()) {
                 hotRef.setDataAtRowProp(this.visualRow, this.prop, value.trim(), 'trimValidator');
               }

@@ -330,6 +330,30 @@ The [`beforePaste`](@/api/hooks.md#beforepaste) and [`afterPaste`](@/api/hooks.m
 receive the content already squared off to the widest row, so what they report matches what the grid
 writes. To paste only the cells that were present, drop the empty ones in `beforePaste`.
 
+### Paste without filling the selection
+
+When you select more cells than the clipboard holds, the paste repeats the clipboard content until
+it fills the selection. Copy one cell, select nine, and paste: all nine cells get the value.
+
+To paste the clipboard content once, set the `populateData` option of the
+[`copyPaste`](@/api/options.md#copypaste) setting to `false`:
+
+```js
+copyPaste: {
+  populateData: false,
+},
+```
+
+The paste then starts at the top-left cell of the selection (top-right in a right-to-left layout)
+and writes no other cells of the selection. Afterwards, only the pasted cells are selected. Content
+larger than the selection is pasted in full, whatever this option is set to.
+
+The [`beforePaste`](@/api/hooks.md#beforepaste) and [`afterPaste`](@/api/hooks.md#afterpaste) hooks
+still receive the coordinates of the selection, not of the pasted cells.
+
+When the pasted cells cover only part of a [merged cell](@/guides/cell-features/merge-cells/merge-cells.md),
+the paste unmerges it, and the selection afterwards covers only the pasted cells.
+
 ### Pasting wider than the grid
 
 A paste that runs past the last column adds the columns it needs when the

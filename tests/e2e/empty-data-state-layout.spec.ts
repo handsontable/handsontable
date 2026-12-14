@@ -168,13 +168,13 @@ test.describe('empty data state layout', { tag: THEMES_TAG }, () => {
 
     // The condition select, the search input, Select all, Select none.
     await page.keyboard.press('Tab');
-    await expect(menu.locator('.htFiltersMenuCondition .htUISelect')).toBeFocused();
+    await expect(menu.locator('.htFiltersMenuCondition .htUISelect .ht-select')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(menu.locator('.htUIMultipleSelectSearch input')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(menu.locator('.htUISelectAll a')).toBeFocused();
+    await expect(menu.locator('.htUISelectAll button')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(menu.locator('.htUIClearAll a')).toBeFocused();
+    await expect(menu.locator('.htUIClearAll button')).toBeFocused();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
     await expect(menu.locator('.htUIButtonOK input')).toBeFocused();

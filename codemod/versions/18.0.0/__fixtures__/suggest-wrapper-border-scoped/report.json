@@ -1,0 +1,11 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "18.0.0/css-wrapper-border-width",
+      "severity": "manual",
+      "line": 7,
+      "suggestions": []
+    }
+  ]
+}

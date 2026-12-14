@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed a column or cell `type` to drop the options of a `type` set at a higher level that it does not declare, such as the `valueFormatter` and validators of a `date` column. A text cell in a date column no longer renders as `#bad-value#`.",
+  "type": "changed",
+  "issueOrPR": 14573,
+  "breaking": true,
+  "framework": "none"
+}

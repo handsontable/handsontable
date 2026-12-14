@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Ingen tilgjengelige alternativer',
   [C.CONTEXTMENU_LABEL]: 'Kontekstmeny',
   [C.DROPDOWNMENU_LABEL]: 'Kolonnemeny',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Kolonnehandlinger',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Sett inn over',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Sett inn under',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Sett inn til venstre',
@@ -113,6 +114,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'Og',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Eller',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Andre betingelse',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Velg alle',
   [C.FILTERS_BUTTONS_CLEAR]: 'Velg bort alle',
@@ -122,6 +124,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Søk',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Verdi',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Andre verdi',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] av [total] verdier vises',
 
   [C.PAGINATION_SECTION]: 'Paginering',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Antall rader',
@@ -155,6 +158,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Avmerket',
   [C.CHECKBOX_UNCHECKED]: 'Ikke avmerket',
 
+  [C.DIALOG_LABEL]: 'Dialogboks',
+  [C.DIALOG_ALERT_TITLE]: 'Varsel',
+  [C.DIALOG_CONFIRM_TITLE]: 'Bekreftelse',
   [C.LOADING_TITLE]: 'Laster...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Lukk',
 
@@ -165,6 +171,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Tilbakestill filtre',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Laster inn data',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Vennligst vent.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Data lastet inn',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Kunne ikke laste inn data',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Kunne ikke opprette rader',
@@ -261,9 +268,23 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Feil i [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '[count] celle til inneholder nå en feil.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '[count] celler til inneholder nå feil.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Området er startet. Klikk der området slutter.',
   [C.EDITOR_INPUT_LABEL]: '[column], rad [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Kommentar for [column], rad [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '[count] valg tilgjengelig: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '[count] valg tilgjengelige. Første: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Ugyldig verdi. Rett den, eller trykk Escape for å avbryte.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Ufullstendig dato forkastet. Ingenting ble endret.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Velg alternativer for [column], rad [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Velg alternativer for [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Søk i alternativer for [column], rad [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Søk i alternativer for [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Søk...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Ingen resultater funnet',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Valggrensen på [count] er nådd. Fjern merket for et alternativ for å velge et ' +
+    'annet.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar for [column], [row]',
 };
 

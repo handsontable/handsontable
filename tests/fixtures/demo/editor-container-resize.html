@@ -101,8 +101,8 @@
     }
 
     // The element the open editor places on its cell, and the list it opens next to the cell (if
-    // any), read the same way for every editor.
-    window.htEditorParts = () => {
+    // any), read the same way for every editor. `listSelector` finds the dropdown's list under its holder.
+    window.htEditorParts = (listSelector) => {
       const editor = window.hot.getActiveEditor();
 
       if (!editor) {
@@ -115,7 +115,7 @@
         case 'multiselect':
           return { anchor: null, popup: document.querySelector('.ht-multi-select-editor') };
         case 'dropdown':
-          return { anchor: editor.TEXTAREA_PARENT, popup: editor.htContainer };
+          return { anchor: editor.TEXTAREA_PARENT, popup: editor.TEXTAREA_PARENT.querySelector(listSelector) };
         default:
           return { anchor: editor.TEXTAREA_PARENT, popup: null };
       }

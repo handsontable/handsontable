@@ -109,42 +109,6 @@ describe('MultipleSelectionHandles', () => {
     expect(bottomSelectionHandleHitArea.size()).toBe(0);
   });
 
-  it('should not show the selection handlers on the autocomplete dropdown', async() => {
-    handsontable({
-      data: createSpreadsheetData(5, 1),
-      columns: [
-        {
-          type: 'autocomplete',
-          source: ['1', '2', '3'],
-          filter: false,
-          strict: true
-        }
-      ]
-    });
-
-    await selectCell(0, 0);
-
-    await keyDownUp('enter');
-
-    await waitForNextAnimationFrames(2);
-
-    getActiveEditor().htEditor.selectCell(0, 0);
-
-    const topSelectionHandle = $('.autocompleteEditor').eq(0)
-      .find('.ht_master .htBorders div:first-child .topSelectionHandle');
-    const topSelectionHandleHitArea = $('.autocompleteEditor').eq(0)
-      .find('.ht_master .htBorders div:first-child .topSelectionHandle-HitArea');
-    const bottomSelectionHandle = $('.autocompleteEditor').eq(0)
-      .find('.ht_master .htBorders div:first-child .bottomSelectionHandle');
-    const bottomSelectionHandleHitArea = $('.autocompleteEditor').eq(0)
-      .find('.ht_master .htBorders div:first-child .bottomSelectionHandle-HitArea');
-
-    expect(topSelectionHandle.size()).toBe(0);
-    expect(topSelectionHandleHitArea.size()).toBe(0);
-    expect(bottomSelectionHandle.size()).toBe(0);
-    expect(bottomSelectionHandleHitArea.size()).toBe(0);
-  });
-
   it('should not show the selection handlers on the dropdown menu', async() => {
     handsontable({
       data: createSpreadsheetData(5, 1),

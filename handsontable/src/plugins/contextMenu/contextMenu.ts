@@ -8,7 +8,7 @@ import {
   Menu,
 } from '../../utils/menu/menu';
 import type { MenuAnchorRectProvider } from '../../utils/menu/menu';
-import { getDocumentOffsetByElement } from '../../utils/menu/utils';
+import { getDocumentOffsetByElement, getRectInViewportOf } from '../../utils/menu/utils';
 import { returnFocusToGrid } from '../../utils/menu/menu/utils';
 import type { PredefinedMenuItemKey, MenuItemConfig } from '../../utils/menu/types';
 import { eventTargetEl, hasClass, isHTMLElement } from '../../helpers/dom/element';
@@ -266,7 +266,7 @@ export class ContextMenu extends BasePlugin {
           }, () => {
             const anchorCell = this.hot.getCell(highlight.row!, highlight.col!, true);
 
-            return anchorCell ? anchorCell.getBoundingClientRect() : null;
+            return anchorCell ? getRectInViewportOf(anchorCell, this.menu!.container) : null;
           });
           // Make sure the first item is selected (role=menuitem). Otherwise, screen readers
           // will block the Esc key for the whole menu.
@@ -480,7 +480,7 @@ export class ContextMenu extends BasePlugin {
         anchorRectProvider = () => {
           const cell = this.hot.getCell(row, col, true);
 
-          return cell ? cell.getBoundingClientRect() : null;
+          return cell ? getRectInViewportOf(cell, this.menu!.container) : null;
         };
       }
     }

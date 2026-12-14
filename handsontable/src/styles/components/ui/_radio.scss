@@ -1,0 +1,126 @@
+@use "../../utils/mixins";
+
+// The radio group of the shared UI layer (`utils/ui/controls/radioGroup.ts`): a `fieldset` with a
+// `legend` and one `label` per choice. A choice renders as a radio of the Filters panel does
+// today, from the same tokens.
+
+// The colors of one state: the ring (the input's `::before`) and the dot (the icon after it).
+@mixin state($state) {
+  &::before {
+    border-color: var(--ht-radio-#{$state}-border-color);
+    background-color: var(--ht-radio-#{$state}-background-color);
+  }
+
+  + .ht-icon {
+    color: var(--ht-radio-#{$state}-icon-color);
+  }
+}
+
+@mixin output {
+  .handsontable {
+    // A `fieldset` without the browser's frame.
+    .ht-radio-group {
+      min-inline-size: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .ht-radio-group__legend {
+      padding: 0;
+      color: inherit;
+    }
+
+    .ht-radio-group__legend--hidden {
+      @include mixins.visually-hidden;
+    }
+
+    .ht-radio {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--ht-gap-size);
+      margin: 0;
+      padding-block: var(--ht-gap-size) 0;
+      padding-inline: calc(2 * var(--ht-gap-size));
+      color: inherit;
+      cursor: pointer;
+    }
+
+    // The first choice lines up with the edge of the group. The legend comes before it.
+    .ht-radio-group__legend + .ht-radio {
+      padding-inline-start: 0;
+    }
+
+    .ht-radio__label {
+      color: inherit;
+    }
+
+    .ht-radio__input {
+      position: relative;
+      flex: none;
+      inline-size: var(--ht-radio-size);
+      block-size: var(--ht-radio-size);
+      margin: 0;
+      appearance: none;
+      cursor: pointer;
+      border-radius: calc(0.5 * var(--ht-radio-size));
+      outline: none;
+
+      // The ring.
+      &::before {
+        @include mixins.pseudo;
+
+        position: absolute;
+        inset: 0;
+        border-radius: calc(0.5 * var(--ht-radio-size));
+        border: 1px solid var(--ht-radio-border-color);
+        background-color: var(--ht-radio-background-color);
+      }
+
+      // The dot is the icon after the input, placed as the checkbox's mark is (`_checkbox.scss`).
+      + .ht-icon {
+        position: absolute;
+        z-index: 1;
+        color: var(--ht-radio-icon-color);
+      }
+
+      &:checked {
+        @include state(checked);
+
+        &:disabled {
+          @include state(checked-disabled);
+
+          cursor: initial;
+        }
+
+        &:focus {
+          @include state(checked-focus);
+        }
+      }
+
+      // A disabled group disables its inputs: they match `:disabled` with the `fieldset` disabled.
+      &:disabled {
+        @include state(disabled);
+
+        cursor: initial;
+      }
+
+      &:focus {
+        @include state(focus);
+
+        &::before {
+          outline: 1px solid var(--ht-radio-focus-ring-color);
+        }
+      }
+    }
+
+    // Forced colors paint the mark of a disabled radio like an enabled one's (`core/_icon.scss`
+    // asks for `CanvasText`), so the disabled state would show in the box alone, or not at all.
+    @media (forced-colors: active) {
+      .ht-radio__input:disabled + .ht-icon:not(.ht-icon--external) {
+        color: GrayText !important;
+      }
+    }
+  }
+}

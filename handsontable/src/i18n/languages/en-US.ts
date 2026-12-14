@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'No available options',
   [C.CONTEXTMENU_LABEL]: 'Context menu',
   [C.DROPDOWNMENU_LABEL]: 'Column menu',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Column actions',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Insert row above',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Insert row below',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Insert column left',
@@ -110,6 +111,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'And',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Or',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Second condition',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Select all',
   [C.FILTERS_BUTTONS_CLEAR]: 'Select none',
@@ -119,6 +121,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Search',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Value',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Second value',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: '[shown] of [total] values shown',
 
   [C.PAGINATION_SECTION]: 'Pagination',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Page size',
@@ -152,6 +155,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Checked',
   [C.CHECKBOX_UNCHECKED]: 'Unchecked',
 
+  [C.DIALOG_LABEL]: 'Dialog',
+  [C.DIALOG_ALERT_TITLE]: 'Alert',
+  [C.DIALOG_CONFIRM_TITLE]: 'Confirm',
   [C.LOADING_TITLE]: 'Loading...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Close',
 
@@ -162,6 +168,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Reset filters',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Loading data',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Please wait.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Data loaded',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Could not load data',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Could not create rows',
@@ -252,9 +259,21 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Error in [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: '[count] more cell now contains an error.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: '[count] more cells now contain errors.',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Range started. Click where the range ends.',
   [C.EDITOR_INPUT_LABEL]: '[column], row [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Comment for [column], row [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: '[count] choice available: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: '[count] choices available. First: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Invalid value. Correct it, or press Escape to cancel.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Incomplete date discarded. Nothing was changed.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Select options for [column], row [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Select options for [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Search options for [column], row [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Search options for [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Search...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'No results found',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'Selection limit of [count] reached. Uncheck an option to select another.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comment for [column], [row]',
 };
 

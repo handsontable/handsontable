@@ -130,6 +130,86 @@ Browsers in the last audit: {{$a11y.browsers.sentence}}.
 
 {{$a11y.notes.automation}}
 
+## Name and describe the grid
+
+A screen reader reads the name of the grid when the focus enters it. Without a name, it reads only the role, so give each grid a name that says what data it holds. Pick one of these options:
+
+- [`ariaLabelledby`](@/api/options.md#arialabelledby): the `id` of a visible heading or another element that names the grid. Use it when the page already shows a title for the grid.
+- [`ariaLabel`](@/api/options.md#arialabel): the name as text. Use it when the page shows no title for the grid.
+
+To add a longer description, such as instructions or a note about the data, set [`ariaDescribedby`](@/api/options.md#ariadescribedby) to the `id` of the element that holds it. A screen reader reads the description after the name.
+
+::: only-for javascript
+
+```html
+<h2 id="sales-title">Quarterly sales</h2>
+<p id="sales-help">Amounts in US dollars. Press Enter to edit a cell.</p>
+<div id="example"></div>
+```
+
+```js
+const hot = new Handsontable(container, {
+  ariaLabelledby: 'sales-title',
+  ariaDescribedby: 'sales-help',
+});
+```
+
+:::
+
+::: only-for react
+
+```jsx
+<h2 id="sales-title">Quarterly sales</h2>
+<p id="sales-help">Amounts in US dollars. Press Enter to edit a cell.</p>
+<HotTable
+  ariaLabelledby="sales-title"
+  ariaDescribedby="sales-help"
+/>
+```
+
+:::
+
+::: only-for angular
+
+```ts
+import {GridSettings, HotTableModule} from '@handsontable/angular-wrapper';
+
+const configurationOptions: GridSettings = {
+  ariaLabelledby: 'sales-title',
+  ariaDescribedby: 'sales-help',
+};
+```
+
+```html
+<h2 id="sales-title">Quarterly sales</h2>
+<p id="sales-help">Amounts in US dollars. Press Enter to edit a cell.</p>
+<hot-table [settings]="configurationOptions"></hot-table>
+```
+
+:::
+
+::: only-for vue
+
+```ts
+const hotSettings = ref({
+  ariaLabelledby: 'sales-title',
+  ariaDescribedby: 'sales-help',
+});
+```
+
+```html
+<h2 id="sales-title">Quarterly sales</h2>
+<p id="sales-help">Amounts in US dollars. Press Enter to edit a cell.</p>
+<HotTable :settings="hotSettings" />
+```
+
+:::
+
+- Handsontable writes the options to the `aria-label`, `aria-labelledby`, and `aria-describedby` attributes of the grid's root element.
+- The options work only while the [`ariaTags`](@/api/options.md#ariatags) option is `true`, which is its default.
+- You can change them with [`updateSettings()`](@/api/core.md#updatesettings). An empty string removes the attribute.
+- Handsontable removes only an attribute it wrote. An attribute that your own code wrote on the grid's root element stays.
+
 ## Cell descriptions for screen readers
 
 A screen reader reads the value of the cell it moves onto. Some cells hold more than a value, and the focus stays on the cell, so Handsontable gives the cell an accessible description that a screen reader reads together with the value and the column header. Where the description falls in the announcement depends on the screen reader:
@@ -148,6 +228,40 @@ A cell that has several of these reads them in the order of the table, separated
 - A frozen cell is in the DOM twice, in the grid and in its overlay, so a screen reader can read it twice, the way it reads the value.
 - A screen reader that already says `link` for an anchor in the cell says it twice.
 - Each phrase is translated with the grid [language](@/guides/internationalization/language/language.md). To change one, register a dictionary with the `CellDescription:readOnly`, `CellDescription:link`, or `CellDescription:merged` key. The `CellDescription:merged` phrase uses the `[row]` and `[column]` placeholders.
+
+## Values the validator rejects
+
+With [`allowInvalid: false`](@/api/options.md#allowinvalid), a value the [validator](@/guides/cell-functions/cell-validator/cell-validator.md) rejects keeps the editor open. Handsontable then tells a screen reader user that the value is invalid:
+
+- The screen reader announces `Invalid value. Correct it, or press Escape to cancel.` It announces it again on each rejected confirm.
+- The editor's field gets `aria-invalid="true"` until the user enters a value the validator accepts, presses <kbd>**Escape**</kbd>, or scrolls the cell out of view.
+
+Both need the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.valueRejected` key in the grid [language](@/guides/internationalization/language/language.md). A custom editor gets the announcement without any code. To mark its field too, override [`getInvalidStateElement()`](@/guides/cell-functions/cell-editor/cell-editor.md) in a class that extends `BaseEditor`. A React or Angular component editor gets the announcement only. The grid shows no visible message next to the cell.
+
+A [multiselect](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md) cell saves each selection right away. Handsontable announces a selection the validator rejects as soon as the user makes it, without a confirm, and marks the search input when the editor shows one. The selection stays in the list.
+
+## Incomplete dates
+
+A native date input can hold a date the user did not finish typing, for example only the month. When the user leaves the [`date`](@/guides/cell-types/date-cell-type/date-cell-type.md) or `intl-date` editor with <kbd>**Enter**</kbd>, <kbd>**Tab**</kbd>, <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd>, or a click on another cell, the editor closes without saving the incomplete date. A cell with a date keeps it, and an empty cell stays empty. Once the screen reader has read the cell, it announces `Incomplete date discarded. Nothing was changed.` <kbd>**Escape**</kbd> cancels the edit without the announcement.
+
+<kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd> from a cell with a date fills nothing. From an empty cell, it fills nothing only when the browser reports the date as incomplete. Otherwise, for example in Firefox or when the user typed only the key that opened the editor, it writes the empty value to the selected cells and announces nothing.
+
+When the validator rejects the empty value and `allowInvalid` is `false`, for example in a column with both `allowEmpty: false` and `allowInvalid: false`, the editor stays open with the typed date instead. The screen reader then announces that the value is invalid, and not that the date was discarded (see [Values the validator rejects](#values-the-validator-rejects)).
+
+The announcement is made only when the cell still holds the value it had. An edit that changes the stored value announces nothing, for example when an empty cell that held `null` is saved as an empty string, or when a custom validator accepts the empty value in a column with `allowEmpty: false` and `allowInvalid: false`.
+
+The announcement needs the [`ariaTags`](@/api/options.md#ariatags) option set to `true`, which is its default. To change the message, register a dictionary with the `Editor:announcement.incompleteDateDiscarded` key in the grid [language](@/guides/internationalization/language/language.md).
+
+## Work with many cells at once
+
+A user selects a range with <kbd>**Shift**</kbd> and the arrow keys, and a screen reader announces it, for example `Selection from column A, row 1 to column C, row 3`. Reading, comparing, or checking many values one cell at a time still takes a long time with a screen reader. For these tasks, let your users export the data to CSV. They can open the file in a tool they already use with their assistive technology, such as a spreadsheet application or a text editor.
+
+You can offer the export in two ways:
+
+- To export the whole grid, add a native `<button>` with a visible label, such as **Download CSV**, outside the grid, so users reach it with <kbd>**Tab**</kbd>. Its click handler calls the `downloadFile('csv', options)` method of the [`ExportFile`](@/api/exportFile.md) plugin. Do not read the selection in that handler: the grid clears it when the focus leaves the grid. See [Export to CSV](@/guides/accessories-and-menus/export-to-csv/export-to-csv.md) for examples and every option.
+- To export the selected cells, turn on the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md) and set `exportFile: true` to add the **Export** item. With a custom `contextMenu` item list, include `'export_file'`. A user selects a range, opens the context menu (see [Context menu keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#context-menu-keyboard-shortcuts)), and chooses **Export** > **To CSV**. The export covers the selected range, or the last one when there are several, or the whole grid when a single cell is selected. See [Export to Excel](@/guides/accessories-and-menus/export-to-excel/export-to-excel.md#context-menu). Some screen readers announce the context menu as a table (see [Known limitations](#known-limitations)), so offer the button as well.
+
+A spreadsheet application can run a value that starts with `=`, `+`, `-`, or `@` as a formula. If the data comes from other people, see [Prevent CSV injection](@/guides/accessories-and-menus/export-to-csv/export-to-csv.md#prevent-csv-injection).
 
 ## Accessible data grid demo
 
@@ -307,7 +421,7 @@ The quality of custom Handsontable modifications can impact your application's a
 
 Handsontable keeps the grid accessible with the following measures:
 
-- An automated [axe-core](https://github.com/dequelabs/axe-core) scan with the WCAG 2.2 Level A and AA rule tags runs in CI on every change to the grid, on the three built-in themes, and reports every new finding.
+- An automated [axe-core](https://github.com/dequelabs/axe-core) scan with the WCAG 2.2 Level A and AA rule tags runs in CI on every change to the grid, on the three built-in themes, and reports every new finding. The `classic` theme is a legacy theme that is not fully accessible (see [Known limitations](#known-limitations)).
 - Keyboard-only end-to-end tests cover the keyboard path of the grid's controls, and every change to a control adds one that also checks its accessible name.
 - The {{$a11y.report.link}} states the result per success criterion. {{$a11y.report.next.sentence}}
 - Screen-reader testing with the matrix listed under [Support for screen readers](#support-for-screen-readers).
@@ -320,7 +434,7 @@ The {{$a11y.report.link}} lists the ones that carry a reference and a success cr
 
 ## Result
 
-Your grid now supports keyboard navigation and carries ARIA attributes on its interactive elements. Screen readers announce the focused cell, a sort that a user makes, and a range, whole columns or rows, or every cell that a user selects. Some screen readers announce the menus as a table (see [Known limitations](#known-limitations)).
+Your grid now supports keyboard navigation and carries ARIA attributes on its interactive elements. Screen readers announce the focused cell, a sort that a user makes, and a range, whole columns or rows, or every cell that a user selects. For tasks that span many cells, you can let your users export the data to CSV. Some screen readers announce the menus as a table (see [Known limitations](#known-limitations)).
 
 ## API reference
 
@@ -330,6 +444,10 @@ For the list of [options](@/guides/configuration/configuration-options/configura
 
 <div class="boxes-list">
 
+- [`ariaDescribedby`](@/api/options.md#ariadescribedby)
+- [`ariaLabel`](@/api/options.md#arialabel)
+- [`ariaLabelledby`](@/api/options.md#arialabelledby)
+- [`ariaTags`](@/api/options.md#ariatags)
 - [`autoWrapCol`](@/api/options.md#autowrapcol)
 - [`autoWrapRow`](@/api/options.md#autowraprow)
 - [`enterBeginsEditing`](@/api/options.md#enterbeginsediting)

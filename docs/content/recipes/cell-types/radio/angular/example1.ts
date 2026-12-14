@@ -25,7 +25,10 @@ interface RadioCellProperties extends CellProperties {
 
 class RadioEditor extends BaseEditor {
   override init(): void {}
-  override open(): void {}
+  override open(): void {
+    // The editor shows nothing, so the grid keeps its keyboard shortcuts while it is open.
+    this.hot.getShortcutManager().setActiveContextName('grid');
+  }
   override close(): void {}
   override focus(): void {}
   override getValue(): string { return this.originalValue as string; }

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture - grid hosts</title>
+  <!--
+    One page, four hosts (`?host=`): `plain` (the grid in the page), `shadow` (the grid in an open
+    shadow root), `iframe` (the grid in a same-origin iframe, built with this page's Handsontable),
+    and `ui-container` (the same iframe, with `contextMenu.uiContainer` and `dropdownMenu.uiContainer`
+    set to an element of this page). The `trusted-types` host has its own page,
+    `ui-host-trusted-types.html`, because its policy must sit in the static head.
+    The core and theme stylesheets are linked here too: menus mount on this document's body in the
+    `shadow` host and in the `ui-container` element in the `ui-container` host.
+    `window.buildGrid(settings)` (`ui-host.js`) builds the grid; the page builds none on load.
+  -->
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htHost = ({
+      plain: 'plain',
+      shadow: 'shadow',
+      iframe: 'iframe',
+      'ui-container': 'ui-container',
+    })[htParams.get('host') ?? 'plain'];
+    if (!window.htHost) {
+      throw new Error('Unknown ?host= value: ' + JSON.stringify(htParams.get('host')));
+    }
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+    [data-testid="grid-frame"] { width: 640px; height: 360px; border: 0; display: block; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <div data-testid="host-mount"></div>
+  <script>
+    if (window.htHost === 'iframe' || window.htHost === 'ui-container') {
+      const frame = document.createElement('iframe');
+
+      frame.setAttribute('data-testid', 'grid-frame');
+      frame.title = 'Grid frame';
+      document.querySelector('[data-testid="host-mount"]').appendChild(frame);
+    }
+    if (window.htHost === 'ui-container') {
+      const uiContainer = document.createElement('div');
+
+      uiContainer.setAttribute('data-testid', 'ui-container');
+      document.body.appendChild(uiContainer);
+    }
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script src="/tests/fixtures/demo/ui-host.js"></script>
+</body>
+</html>

@@ -115,6 +115,8 @@ JS camelCase maps to CSS kebab-case with the `--ht-` prefix by convention (no ge
 
 Reference the variable from the component SCSS under `src/styles/components/` (e.g. `_pagination.scss`) as `var(--ht-<name>)`. Use the `var(--ht-<name>, <fallback>)` form only for a legacy compatibility fallback, because a fallback masks missing-variable bugs.
 
+The state colors of a bordered control are the exception: a `--ht-<family>-<state>-<border|foreground|background>-color` token (`--ht-input-focus-border-color`, `--ht-pagination-button-hover-background-color`) is written through `@include mixins.control-state-colors(<family>, <state>, ...)` (`src/styles/utils/_mixins.scss`), so its full name does not appear in the component SCSS. When you rename or remove such a token, search for `control-state-colors(<family>` as well as for the full name, or the usages through the mixin are missed.
+
 ### Pre-flight
 
 1. Variable in Figma (every theme mode, aliased, scoped, with code syntax), in this PR.

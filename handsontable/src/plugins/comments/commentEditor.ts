@@ -1,7 +1,24 @@
+import EventManager from '../../eventManager';
 import { addClass, getDeepActiveElement, outerWidth, outerHeight } from '../../helpers/dom/element';
 import { mixin } from '../../helpers/object';
 import localHooks from '../../mixins/localHooks';
+import { createTextarea } from '../../utils/ui/controls/textInput';
+import type { TextareaHandle } from '../../utils/ui/controls/types';
 import { EditorResizeObserver } from './editorResizeObserver';
+
+/**
+ * What the comment editor needs to build its field.
+ */
+export interface CommentEditorFieldOptions {
+  /**
+   * The id of the textarea, unique in the document.
+   */
+  id: string;
+  /**
+   * The grid's `ariaTags` setting, passed to the shared textarea.
+   */
+  ariaTags: boolean;
+}
 
 /**
  * Comment editor for the Comments plugin.
@@ -82,12 +99,31 @@ class CommentEditor {
    * @type {EditorResizeObserver}
    */
   #resizeObserver = new EditorResizeObserver();
+  /**
+   * The labeled field around the textarea.
+   */
+  #field: TextareaHandle | null = null;
+  /**
+   * The field's options.
+   */
+  #fieldOptions: CommentEditorFieldOptions;
+  /**
+   * The event manager the shared field is built with. The field registers no listener today; it is
+   * destroyed with the editor.
+   */
+  #eventManager: EventManager = new EventManager(this);
 
   /**
    * Initializes the comment editor, builds its DOM structure, and attaches the resize observer.
    */
-  constructor(rootDocument: Document, isRtl: boolean, rootPortalElement: HTMLElement) {
+  constructor(
+    rootDocument: Document,
+    isRtl: boolean,
+    rootPortalElement: HTMLElement,
+    fieldOptions: CommentEditorFieldOptions,
+  ) {
     this.#rootDocument = rootDocument;
+    this.#fieldOptions = fieldOptions;
     this.#rootPortalElement = rootPortalElement;
     this.#isRtl = isRtl;
     this.#editor = this.createEditor();
@@ -254,7 +290,19 @@ class CommentEditor {
    */
   createEditor() {
     const editor = this.#rootDocument.createElement('div');
-    const textarea = this.#rootDocument.createElement('textarea');
+    const { id, ariaTags } = this.#fieldOptions;
+    // The container is not a `.handsontable` element, so the layer's look does not reach the
+    // textarea: `_comments.scss` draws it, and lays the field out as a plain block.
+    const field = createTextarea({
+      rootDocument: this.#rootDocument,
+      eventManager: this.#eventManager,
+      ariaTags,
+      id,
+      label: '',
+      hideLabel: true,
+      className: CommentEditor.CLASS_INPUT,
+    });
+    const textarea = field.control;
 
     editor.style.display = 'none';
 
@@ -266,15 +314,27 @@ class CommentEditor {
     this.#rootPortalElement.appendChild(this.#container);
 
     addClass(editor, CommentEditor.CLASS_EDITOR);
-    addClass(textarea, CommentEditor.CLASS_INPUT);
     textarea.dataset.hotInput = 'true';
 
-    editor.appendChild(textarea);
+    editor.appendChild(field.element);
     this.#container.appendChild(editor);
 
+    this.#field = field;
     this.#input = textarea;
 
     return editor;
+  }
+
+  /**
+   * Names the textarea through its hidden label. An `aria-label` an application set on the textarea
+   * still wins, as the accessible name computation reads it first.
+   *
+   * @param {string} name The accessible name.
+   */
+  setName(name: string) {
+    if (this.#field && this.#field.label.textContent !== name) {
+      this.#field.label.textContent = name;
+    }
   }
 
   /**
@@ -310,6 +370,8 @@ class CommentEditor {
     this.#editor = null;
     this.#editorStyle = null;
     this.#input = null;
+    this.#field = null;
+    this.#eventManager.destroy();
     this.#resizeObserver.destroy();
 
     if (containerParentElement && this.#container) {

@@ -1941,10 +1941,13 @@ Use keyboard and pointer interactions together to control the filtering UI:
 - When the search input is focused, press <kbd>**Arrow up**</kbd> and <kbd>**Arrow down**</kbd> to move through the **Filter by value** list.
 - When **Select all** or **Select none** is focused, press <kbd>**Enter**</kbd> or <kbd>**Space**</kbd> to run the action.
 - If you hover a non-filter menu item (for example, **Clear column**), the filter-components focus order resets. The next <kbd>**Tab**</kbd> focuses the first filter component.
+- When the column menu holds [sections](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu), <kbd>**Tab**</kbd> moves from the last filtering component to the first control of the sections, and <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> moves back.
 
 For a reference list of filter-related shortcuts, see [Keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#column-filter-keyboard-shortcuts).
 
 ## Related keyboard shortcuts
+
+The filters are part of the [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md). To open it, press <kbd>**Shift**</kbd>+<kbd>**Alt**</kbd>+<kbd>**↓**</kbd> from a data cell, or <kbd>**Ctrl**</kbd>/<kbd>⌘</kbd>+<kbd>**Enter**</kbd> from a focused column header. To let users move focus onto the headers with the arrow keys, set [`navigableHeaders: true`](@/api/options.md#navigableheaders), as the [Filtering demo](#filtering-demo) does. For more details, see [Keyboard navigation](@/guides/accessibility/accessibility/accessibility.md#keyboard-navigation).
 
 | Windows                             | macOS                                  | Action            |  Excel  | Sheets  |
 | ----------------------------------- | -------------------------------------- | ----------------- | :-----: | :-----: |

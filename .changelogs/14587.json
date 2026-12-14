@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Added the `sheetsBar.tabMenu` option and a per-sheet `tabMenu` key, which turn off the sheet tab menu, the double-click rename, and the tab drag.",
+  "type": "added",
+  "issueOrPR": 14587,
+  "breaking": false,
+  "framework": "none"
+}

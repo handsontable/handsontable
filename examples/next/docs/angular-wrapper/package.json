@@ -10,6 +10,8 @@
   ],
   "overrides": {
     "webpack-dev-middleware@8": "^8.3.0",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "http-proxy-middleware@4": "^4.2.2",
+    "terser@5": "^5.51.4"
   }
 }

@@ -1,0 +1,240 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "17.0.0/css-color-accent-300",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "17.0.0/css-color-accent-350",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "17.0.0/css-color-accent-400",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "17.0.0/css-color-accent-400-12",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "17.0.0/css-color-accent-400-40",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "17.0.0/css-color-accent-400-8",
+      "severity": "manual",
+      "line": 8
+    },
+    {
+      "ruleId": "17.0.0/css-color-accent-450",
+      "severity": "manual",
+      "line": 9
+    },
+    {
+      "ruleId": "17.0.0/css-color-accent-500",
+      "severity": "manual",
+      "line": 10
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-100",
+      "severity": "manual",
+      "line": 11
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-100",
+      "severity": "manual",
+      "line": 52
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-200",
+      "severity": "manual",
+      "line": 12
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-250",
+      "severity": "manual",
+      "line": 13
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-275",
+      "severity": "manual",
+      "line": 14
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-300",
+      "severity": "manual",
+      "line": 15
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-350",
+      "severity": "manual",
+      "line": 16
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-400",
+      "severity": "manual",
+      "line": 17
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-500",
+      "severity": "manual",
+      "line": 18
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-800",
+      "severity": "manual",
+      "line": 19
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-800-25",
+      "severity": "manual",
+      "line": 20
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-800-4",
+      "severity": "manual",
+      "line": 21
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-800-40",
+      "severity": "manual",
+      "line": 22
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-800-8",
+      "severity": "manual",
+      "line": 23
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-850",
+      "severity": "manual",
+      "line": 24
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-850-4",
+      "severity": "manual",
+      "line": 25
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-850-6",
+      "severity": "manual",
+      "line": 26
+    },
+    {
+      "ruleId": "17.0.0/css-color-gray-900",
+      "severity": "manual",
+      "line": 27
+    },
+    {
+      "ruleId": "17.0.0/css-color-notification-error",
+      "severity": "manual",
+      "line": 28
+    },
+    {
+      "ruleId": "17.0.0/css-color-notification-informational",
+      "severity": "manual",
+      "line": 29
+    },
+    {
+      "ruleId": "17.0.0/css-color-notification-search",
+      "severity": "manual",
+      "line": 30
+    },
+    {
+      "ruleId": "17.0.0/css-color-notification-success",
+      "severity": "manual",
+      "line": 31
+    },
+    {
+      "ruleId": "17.0.0/css-color-notification-warning",
+      "severity": "manual",
+      "line": 32
+    },
+    {
+      "ruleId": "17.0.0/css-color-transparent-0",
+      "severity": "manual",
+      "line": 33
+    },
+    {
+      "ruleId": "17.0.0/css-color-transparent-80",
+      "severity": "manual",
+      "line": 34
+    },
+    {
+      "ruleId": "17.0.0/css-common-accent",
+      "severity": "manual",
+      "line": 35
+    },
+    {
+      "ruleId": "17.0.0/css-common-active-header-background",
+      "severity": "manual",
+      "line": 36
+    },
+    {
+      "ruleId": "17.0.0/css-common-active-header-border",
+      "severity": "manual",
+      "line": 37
+    },
+    {
+      "ruleId": "17.0.0/css-common-background",
+      "severity": "manual",
+      "line": 38
+    },
+    {
+      "ruleId": "17.0.0/css-common-background-secondary",
+      "severity": "manual",
+      "line": 39
+    },
+    {
+      "ruleId": "17.0.0/css-common-border",
+      "severity": "manual",
+      "line": 40
+    },
+    {
+      "ruleId": "17.0.0/css-common-disabled",
+      "severity": "manual",
+      "line": 41
+    },
+    {
+      "ruleId": "17.0.0/css-common-foreground",
+      "severity": "manual",
+      "line": 42
+    },
+    {
+      "ruleId": "17.0.0/css-common-foreground",
+      "severity": "manual",
+      "line": 51
+    },
+    {
+      "ruleId": "17.0.0/css-common-foreground-secondary",
+      "severity": "manual",
+      "line": 43
+    },
+    {
+      "ruleId": "17.0.0/css-common-overlay",
+      "severity": "manual",
+      "line": 44
+    },
+    {
+      "ruleId": "17.0.0/css-common-placeholder",
+      "severity": "manual",
+      "line": 45
+    },
+    {
+      "ruleId": "17.0.0/css-common-read-only",
+      "severity": "manual",
+      "line": 46
+    },
+    {
+      "ruleId": "17.0.0/css-common-shadow",
+      "severity": "manual",
+      "line": 47
+    }
+  ]
+}

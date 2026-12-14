@@ -14,8 +14,8 @@ import { ContextMenuCheckedItemsPage } from '../fixtures/pages/ContextMenuChecke
  *
  * Nothing else covers those five in a real browser. The Trusted Types fixture configures
  * `contextMenu: ['make_read_only']` only and counts marks, not ARIA; the legacy a11y specs assert
- * `menuitemcheckbox` for "Read only" alone and pin the count at 1; and the four positioning specs
- * that measure `span.selected` query "Read only" too. The unit suite reaches all six factories but
+ * `menuitemcheckbox` for "Read only" alone and pin the count at 1; and the positioning specs that
+ * measure the check mark query "Read only" too. The unit suite reaches all six factories but
  * against a stub, so it cannot see the renderer.
  */
 test.describe('context menu items that draw a check mark', { tag: THEMES_TAG }, () => {

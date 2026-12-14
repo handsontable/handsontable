@@ -1,21 +1,15 @@
-import type { WindowScrollInlineMetrics } from '../../utils/windowScrollInlineMetrics';
+import type { WindowScrollInlineMetrics } from '../../../utils/ui/popup/placement/geometry';
+import {
+  getInlineStartFlipOffset,
+  measureEditorListInlineRoom,
+  opensTowardInlineStart,
+} from '../../../utils/ui/popup/placement/editorList';
 
 /**
- * Horizontal placement helpers for the `MultiSelectEditor` dropdown.
- *
- * Vertical flipping lives on `DropdownController`. Horizontal flipping uses the
- * same space comparison as `HandsontableEditor.flipDropdownHorizontallyIfNeeded()`
- * and is applied to the editor wrapper, which already owns `left` / `right`.
- *
- * These helpers stay local: `HandsontableEditor` applies a relative offset on a
- * nested container, not an absolute wrapper offset, so sharing the pair would
- * change four editors (autocomplete / dropdown inherit that class). The
- * window-scroll viewport both measure against is shared, though:
- * `getWindowScrollInlineMetrics()` (`editors/utils/windowScrollInlineMetrics.ts`).
- *
- * The flip decision is evaluated when the editor opens or the grid scrolls —
- * not on filter keystrokes or check/uncheck. Re-running it as the list width
- * changes would jump the dropdown from one side to the other while the user types.
+ * Horizontal placement helpers of the `MultiSelectEditor` dropdown, from before the editor placed its list
+ * through the placement engine (`utils/ui/popup/placement/`). The editor no longer calls them; they stay,
+ * with no warning, because their declaration file ships and code may import them, and each one is the
+ * engine's rule under its old name, so the two cannot drift apart.
  */
 
 /**
@@ -47,7 +41,7 @@ export function shouldFlipDropdownHorizontally(
   spaceInlineStart: number,
   spaceInlineEnd: number
 ): boolean {
-  return dropdownWidth > spaceInlineEnd && spaceInlineStart > spaceInlineEnd;
+  return opensTowardInlineStart(dropdownWidth, spaceInlineStart, spaceInlineEnd);
 }
 
 /**
@@ -63,7 +57,7 @@ export function getFlippedInlineStartOffset(
   dropdownWidth: number,
   cellWidth: number
 ): number {
-  return start - (dropdownWidth - cellWidth);
+  return start + getInlineStartFlipOffset(dropdownWidth, cellWidth);
 }
 
 /**
@@ -87,16 +81,10 @@ export function getDropdownInlineSpace(
   workspaceWidth: number,
   windowScroll?: WindowScrollInlineMetrics
 ): { spaceInlineStart: number; spaceInlineEnd: number } {
-  let spaceInlineStart = cellRect.start + cellRect.width;
-  let resolvedWorkspaceWidth = workspaceWidth;
-
-  if (windowScroll) {
-    spaceInlineStart = Math.max(spaceInlineStart + windowScroll.inlineStartOffset, 0);
-    resolvedWorkspaceWidth = windowScroll.viewportWidth;
-  }
-
-  return {
-    spaceInlineStart,
-    spaceInlineEnd: resolvedWorkspaceWidth - spaceInlineStart + cellRect.width,
-  };
+  return measureEditorListInlineRoom({
+    cellStart: cellRect.start,
+    cellWidth: cellRect.width,
+    workspaceWidth,
+    windowScroll,
+  });
 }

@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Žádné volby nejsou dostupné',
   [C.CONTEXTMENU_LABEL]: 'Kontextová nabídka',
   [C.DROPDOWNMENU_LABEL]: 'Nabídka sloupce',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Akce sloupce',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Vložit řádek nad',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Vložit řádek pod',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Vložit sloupec vlevo',
@@ -113,6 +114,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'A',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Nebo',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Druhá podmínka',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Vybrat vše',
   [C.FILTERS_BUTTONS_CLEAR]: 'Odznačit vše',
@@ -122,6 +124,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Hledat',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Hodnota',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Druhá hodnota',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Zobrazeno [shown] z [total] hodnot',
 
   [C.PAGINATION_SECTION]: 'Stránkování',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Počet řádků',
@@ -155,6 +158,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Zaškrtnuto',
   [C.CHECKBOX_UNCHECKED]: 'Nezaškrtnuto',
 
+  [C.DIALOG_LABEL]: 'Dialogové okno',
+  [C.DIALOG_ALERT_TITLE]: 'Oznámení',
+  [C.DIALOG_CONFIRM_TITLE]: 'Potvrzení',
   [C.LOADING_TITLE]: 'Načítání...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Zavřít',
 
@@ -165,6 +171,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Resetovat filtry',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Načítání dat',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Čekejte prosím.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Data načtena',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Data se nepodařilo načíst',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Řádky se nepodařilo vytvořit',
@@ -256,9 +263,23 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Chyba v [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Další [count] buňka nyní obsahuje chybu.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Počet dalších buněk s chybou: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Oblast začala. Klikněte tam, kde oblast končí.',
   [C.EDITOR_INPUT_LABEL]: '[column], řádek [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Komentář k [column], řádek [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: 'Dostupná volba: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: 'Počet dostupných voleb: [count]. První: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Neplatná hodnota. Opravte ji, nebo ji stisknutím klávesy Escape zrušte.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Neúplné datum bylo zahozeno. Nic nebylo změněno.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Vybrat možnosti pro [column], řádek [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Vybrat možnosti pro [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Hledat možnosti pro [column], řádek [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Hledat možnosti pro [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Hledat...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Nebyly nalezeny žádné výsledky',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Bylo dosaženo limitu výběru ([count]). Chcete-li vybrat jinou možnost, zrušte výběr některé z ' +
+    'vybraných.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentář k [column], [row]',
 };
 

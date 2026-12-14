@@ -161,7 +161,7 @@ test.describe('confirming a strict choice cell without typing', () => {
 
         // The list shows both entries (each contains the value), so a highlight is possible here, and
         // a screen reader is not pointed at an option the commit will not write.
-        await expect.poll(async() => (await grid.listState()).data).toEqual([['Metric ton'], ['Metric']]);
+        await expect.poll(async() => (await grid.listState()).labels).toEqual(['Metric ton', 'Metric']);
         await expectNothingHighlighted('Met');
 
         await confirm(grid);

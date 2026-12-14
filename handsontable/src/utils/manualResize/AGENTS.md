@@ -182,11 +182,10 @@ header, the guide on `mousedown` over the handle. Four traps come with that, and
   `updateSettings()` carrying the plugin's own key, which a framework wrapper sends on every re-render.
   Resetting the pressed flag in the teardown made the `mouseup` ending an in-flight drag take the idle branch:
   the drag was dropped with no after-resize hook and the size never confirmed. The reset lives in the context
-  menu handler only, where aborting the drag is the point. Known cost, pre-existing: on a *real* disable the
-  `mouseup` never arrives, so the flag latches true and a later re-enable reads plain pointer movement as a
-  drag. An `event.buttons === 0` check in `#onMouseMove` would close it, but the frozen Jasmine helpers
-  simulate `mousemove` without `buttons`, so it reds 41 of the 147 specs across the two plugin suites - it
-  needs a sweep of those helpers, not a drive-by.
+  menu handler only, where aborting the drag is the point. The drag's moves and release come from the drag
+  controller, which `disablePlugin()` does not touch, so they keep arriving through the cycle. On a *real*
+  disable the release finds `owner.isActive()` false and only ends the press (no size, no hook), so the flag
+  no longer latches. Do not add `cancelOwner()` to `disablePlugin()`: it would end the drag on every re-init.
 - **Build the gesture in the plugin constructor, never in `enablePlugin()`.** The rule above only holds
   because a single `ResizeGesture` spans the whole `disablePlugin(); enablePlugin();` cycle, carrying
   `#pressed`, `#startSize`, `#startOffset` and `#selectedIndexes` across it. Moving the `new ResizeGesture()`
@@ -286,10 +285,30 @@ so a difference of `<= 1` is reported as unscaled (factor `1`). Without it, `nor
 every resize one layout pixel short. Both helpers also fail safe to `1` on a non-finite or non-positive
 measurement, which is what a grid built inside a `display: none` container measures.
 
+## Where the drag runs: the drag controller
+
+`#onMouseDown` hands the press to `hot._getDragController().press()` (`../../dragController/AGENTS.md`), with the
+owning plugin as the owner (`ResizeGestureOwner#plugin`), so `cancelOwner(plugin)` ends it. The gesture binds no
+`mousemove` or `mouseup` of its own; `#onMouseMove` is `onMove`, `#onMouseUp` is both `onRelease` and `onClick`.
+
+- **Threshold `0`.** The handle and the guide follow the pointer from the first pixel and a 2px drag still stores
+  2px, as before. `CLICK_TOLERANCE` keeps telling a click (which arms the pick) from a drag through `#pointerMoved`.
+- **Only the primary button presses.** `press()` returns `null` for any other button, and the gesture then sets
+  nothing up: a right press no longer counts towards the double-click or opens a step; the `contextmenu` handler
+  still ends whatever runs.
+- **Cancel** (`#onDragCancel`): Escape while dragging, `blur`, `pointercancel`, `beforeLoadData` (`dataReplace`,
+  before the plugin's own `beforeLoadData`), `api` and `destroy` run `abort()`, which stores nothing and keeps the
+  start size. `replaced` (a new press while a release never arrived) only drops the press and closes its step,
+  like the old stale-step path, so it does not reset the double-click count. `destroy()` calls `cancelOwner()`.
+- The keyboard resize and its Escape shortcut do not go through the controller.
+- The unit spec builds a real `DragController` into its stand-in grid and dispatches the moves and the release on
+  `document.documentElement`, where the controller listens.
+
 ## `abort()` ends a drag the owner's data left
 
 `abort()` ends a pressed drag the way the context menu does (`detach()`, which closes the held step, then
-`#pressed = false`), and stores no size. Both resize plugins call it on `beforeLoadData`: the
+`#pressed = false`), and stores no size. It is the drag controller's `onCancel` too. Both resize plugins also call it on `beforeLoadData` (after the
+controller already cancelled the drag, so there it only ends the pick, the keyboard resize and the double-click window): the
 drag's indexes belong to the data that left, and the release resized the tracks of the data that replaced it (a
 sheets bar switch). Not on `updateData()`: the React wrapper sends `data` on every re-render, so a parent re-render would cancel the gesture. It is not called from `detach()` - see the fourth teardown trap. It also
 resets the double-click count, even with no press held: a double-click leaves the 500ms timer armed after its second

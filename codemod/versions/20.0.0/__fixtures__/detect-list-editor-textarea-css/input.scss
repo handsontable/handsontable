@@ -1,0 +1,15 @@
+.handsontable textarea.handsontableInput {
+  font-weight: 600;
+}
+
+.handsontable {
+  textarea {
+    &.handsontableInput {
+      color: #1a42e8;
+    }
+  }
+}
+
+.handsontable .handsontableInput {
+  border-radius: 2px;
+}

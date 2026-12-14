@@ -118,6 +118,11 @@ export const SHORTCUT_PROBES = [
   { section: 'handsontable editor keyboard shortcuts', keys: '↑',
     probe: { page: 'handsontable-editor', setup: 'editor', at: [0, 0], prepare: ['ArrowDown', 'ArrowDown'], press: 'ArrowUp', expect: 'list-moves' } },
   { section: 'handsontable editor keyboard shortcuts', keys: '↓', probe: { page: 'handsontable-editor', setup: 'editor', at: [0, 0], press: 'ArrowDown', expect: 'list-moves' } },
+  // Both keys move across the list's columns only while a row is highlighted, so ArrowDown highlights one first.
+  { section: 'handsontable editor keyboard shortcuts', keys: '←',
+    probe: { page: 'handsontable-editor', setup: 'editor', at: [0, 0], prepare: ['ArrowDown', 'ArrowRight'], press: 'ArrowLeft', expect: 'list-moves', forbid: ['caret-moves'] } },
+  { section: 'handsontable editor keyboard shortcuts', keys: '→',
+    probe: { page: 'handsontable-editor', setup: 'editor', at: [0, 0], prepare: ['ArrowDown'], press: 'ArrowRight', expect: 'list-moves', forbid: ['caret-moves'] } },
   // The select starts with no option chosen when the cell's value is not one of them, so ArrowUp starts two options down.
   { section: 'Select editor keyboard shortcuts', keys: '↑',
     probe: { page: 'select-editor', setup: 'editor', at: [0, 3], prepare: ['ArrowDown', 'ArrowDown'], press: 'ArrowUp', expect: 'text-changes' } },
@@ -181,20 +186,34 @@ export const SHORTCUT_PROBES = [
   { section: 'Column menu keyboard shortcuts', keys: 'Escape', probe: { setup: 'dropdown-menu', at: [5, 5], press: 'Escape', expect: 'menu-closes' } },
   { section: 'Column menu keyboard shortcuts', keys: 'Enter or Space',
     probe: { setup: 'dropdown-menu', at: [5, 5], prepare: ['ArrowDown'], press: ['Enter', 'Space'], expect: ['menu-closes', 'menu-opens', 'value-changes'] } },
+  // The walker's column menu has the Filters controls, so its Tab press is the one of the column filter section below;
+  // a second probe of the same key on the same page would share that step.
+  { section: 'Column menu keyboard shortcuts', keys: 'Tab',
+    notProbed: 'The column filter section presses Tab in this menu; the walk through a section and back is pressed by e2e/dropdown-menu-sections.spec.ts' },
+  { section: 'Column menu keyboard shortcuts', keys: 'Shift+Tab',
+    notProbed: 'The column filter section presses Shift+Tab in this menu; the walk through a section and back is pressed by e2e/dropdown-menu-sections.spec.ts' },
   { section: 'Column filter keyboard shortcuts', keys: 'Alt+A', probe: { setup: 'cell', at: [5, 5], prepare: [{ api: 'filter' }], press: 'Alt+a', expect: 'filters' } },
   { section: 'Column filter keyboard shortcuts', keys: 'Tab', probe: { setup: 'dropdown-menu', at: [5, 5], press: 'Tab', expect: 'focus-moves' } },
   { section: 'Column filter keyboard shortcuts', keys: 'Shift+Tab', probe: { setup: 'dropdown-menu', at: [5, 5], press: 'Shift+Tab', expect: 'focus-moves' } },
-  // The Filter by value list (column F: F1 to F60, all checked) is a grid of its own in the menu. ArrowDown from the search
-  // field highlights its first item and one more the second, so ArrowUp has an item above it; moving ticks nothing.
+  // The Filter by value list (column F: F1 to F60, all checked) is a list of checkboxes in the menu. ArrowDown from the search
+  // field moves to its first value and one more to the second, so ArrowUp has a value above it; moving ticks nothing.
   { section: 'Column filter keyboard shortcuts', keys: '↑ / ↓',
     probe: { setup: 'dropdown-menu', at: [5, 5], prepare: [{ focus: '.htUIMultipleSelectSearch input' }, 'ArrowDown', 'ArrowDown'], press: ['ArrowDown', 'ArrowUp'],
+      expect: 'filter-list-moves', forbid: ['filter-checked-changes'] } },
+  // From the second value Home has a value to go back to, and End and the page keys have 58 values below.
+  { section: 'Column filter keyboard shortcuts', keys: 'Home / End',
+    probe: { setup: 'dropdown-menu', at: [5, 5], prepare: [{ focus: '.htUIMultipleSelectSearch input' }, 'ArrowDown', 'ArrowDown'], press: ['Home', 'End'],
+      expect: 'filter-list-moves', forbid: ['filter-checked-changes'] } },
+  { section: 'Column filter keyboard shortcuts', keys: 'Page Up / Page Down',
+    probe: { setup: 'dropdown-menu', at: [5, 5], prepare: [{ focus: '.htUIMultipleSelectSearch input' }, 'ArrowDown', 'ArrowDown'],
+      press: ['PageDown', { key: 'PageUp', prepare: ['End'] }],
       expect: 'filter-list-moves', forbid: ['filter-checked-changes'] } },
   // Select none unticks every value of the full list; Select all ticks them again after an Enter on Select none. Neither
   // applies the filter or closes the menu: that is the OK button's.
   { section: 'Column filter keyboard shortcuts', keys: 'Enter / Space',
-    probe: { setup: 'dropdown-menu', at: [5, 5], prepare: [{ focus: '.htUISelectionControls .htUIClearAll a' }],
-      press: ['Enter', 'Space', { key: 'Enter', prepare: ['Enter', { focus: '.htUISelectionControls .htUISelectAll a' }] },
-        { key: 'Space', prepare: ['Enter', { focus: '.htUISelectionControls .htUISelectAll a' }] }],
+    probe: { setup: 'dropdown-menu', at: [5, 5], prepare: [{ focus: '.htUISelectionControls .htUIClearAll button' }],
+      press: ['Enter', 'Space', { key: 'Enter', prepare: ['Enter', { focus: '.htUISelectionControls .htUISelectAll button' }] },
+        { key: 'Space', prepare: ['Enter', { focus: '.htUISelectionControls .htUISelectAll button' }] }],
       expect: 'filter-checked-changes', forbid: ['filters', 'menu-closes'] } },
   { section: 'Comments keyboard shortcuts', keys: 'Ctrl+Alt+M', probe: { setup: 'cell', at: [5, 5], press: 'Control+Alt+m', expect: 'comment-opens' } },
   // Ctrl+Enter saves what was typed; Escape closes the editor and puts the comment back as it was.

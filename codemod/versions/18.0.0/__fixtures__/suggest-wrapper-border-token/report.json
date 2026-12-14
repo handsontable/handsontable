@@ -1,0 +1,39 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "18.0.0/theme-token-wrapper-border-width",
+      "severity": "manual",
+      "line": 5,
+      "suggestions": [
+        {
+          "line": 5,
+          "code": ".ht-theme-my-theme.ht-root-wrapper {\n  box-shadow: 0 0 0 1px light-dark(var(--ht-colors-palette-200), var(--ht-colors-palette-700));\n}"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/theme-token-wrapper-border-width",
+      "severity": "manual",
+      "line": 13,
+      "suggestions": [
+        {
+          "line": 13,
+          "code": ".ht-theme-brand.ht-root-wrapper {\n  box-shadow: 0 0 0 2px var(--ht-border-color);\n}"
+        }
+      ]
+    },
+    {
+      "ruleId": "18.0.0/theme-token-wrapper-border-width",
+      "severity": "manual",
+      "line": 19,
+      "suggestions": []
+    },
+    {
+      "ruleId": "18.0.0/theme-token-wrapper-border-width",
+      "severity": "manual",
+      "line": 26,
+      "suggestions": []
+    }
+  ]
+}

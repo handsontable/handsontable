@@ -193,6 +193,18 @@ function getItems(
     arrayEach(pattern as string[], (name: string, key: number) => {
       let item: Record<string, unknown> = items[name];
 
+      // An item object that names a known item by its `key` changes that item: it starts from a copy of the
+      // known one, so the properties it leaves out (the callback, `disabled`, a submenu) stay. Without the copy
+      // such an entry drew an item that ran nothing.
+      if (isObject(name)) {
+        const knownItem = items[String((name as unknown as Record<string, unknown>).key)];
+
+        if (knownItem && knownItem.name !== SEPARATOR) {
+          item = extend(Object.create(Object.getPrototypeOf(knownItem) as object | null), knownItem) as
+            Record<string, unknown>;
+        }
+      }
+
       // An array entry may be a full item definition object instead of a key. It is merged in
       // below, so it must never be treated as an unresolved key.
       if (!item && !isObject(name)) {

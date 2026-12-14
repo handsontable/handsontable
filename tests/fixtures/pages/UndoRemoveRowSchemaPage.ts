@@ -59,9 +59,18 @@ export class UndoRemoveRowSchemaPage {
     await expect(menu).toBeHidden();
   }
 
-  /** Undo with the keyboard shortcut (the grid must own focus – a cell click does that). */
-  async undoWithKeyboard(grid: SchemaGrid): Promise<void> {
-    await this.cell(grid, 0, 0).click();
+  /**
+   * Undo with the keyboard shortcut (the grid must own focus – a cell click does that). A second click
+   * on the cell the previous call clicked is a double click, which opens the editor, and Ctrl+Z then
+   * undoes the editor's text instead of the grid's action: a second call passes another cell, and the
+   * editor is checked closed before the key.
+   */
+  async undoWithKeyboard(grid: SchemaGrid, row = 0, col = 0): Promise<void> {
+    await this.cell(grid, row, col).click();
+    expect(await this.page.evaluate(
+      key => (key === 'getter' ? window.hotGetter : window.hotAccessor).getActiveEditor()?.isOpened() ?? false,
+      grid,
+    )).toBe(false);
     await this.page.keyboard.press('ControlOrMeta+z');
   }
 

@@ -23,7 +23,8 @@ test.describe('nested grids follow the parent grid\'s injectCoreCss', { tag: BUN
     await grid.goto('editor');
     expect(await grid.injectedCoreStylesCount()).toBe(0);
 
-    // The three editor types share one build site; each is opened in turn so a later split of them stays covered.
+    // Only the handsontable editor's list is a nested grid. The dropdown and autocomplete lists are a listbox that
+    // builds no grid, so their cases guard that a list never injects the stylesheet; all three are opened in turn.
     for (const col of [0, 1, 2]) {
       await grid.openListEditor(0, col);
       expect(await grid.injectedCoreStylesCount()).toBe(0);

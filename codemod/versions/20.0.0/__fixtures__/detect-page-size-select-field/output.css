@@ -1,0 +1,38 @@
+/* TODO(handsontable-codemod 20.0.0/page-size-select-field): Update this selector for the new markup of the pagination page size select. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-page-size-select-is-wrapped-in-a-field */
+.ht-page-size-section > .ht-page-size-section__select-wrapper {
+  outline: 1px solid #1a42e8;
+}
+
+/* TODO(handsontable-codemod 20.0.0/page-size-select-field): Update this selector for the new markup of the pagination page size select. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-page-size-select-is-wrapped-in-a-field */
+.ht-pagination .ht-page-size-section>.ht-page-size-section__select-wrapper:hover {
+  outline: none;
+}
+
+/* TODO(handsontable-codemod 20.0.0/page-size-select-field): Update this selector for the new markup of the pagination page size select. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-page-size-select-is-wrapped-in-a-field */
+.ht-page-size-section__select-wrapper select[aria-label] {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/page-size-select-field): Update this selector for the new markup of the pagination page size select. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-page-size-select-is-wrapped-in-a-field */
+.ht-page-size-section select[name="pageSize"][aria-label="Page size"] {
+  color: blue;
+}
+
+/* A descendant selector still matches the box. */
+.ht-page-size-section .ht-page-size-section__select-wrapper {
+  outline: 1px solid #1a42e8;
+}
+
+.ht-page-size-section__select-wrapper > select {
+  color: red;
+}
+
+/* Other controls of the bar keep their aria-label. */
+.ht-page-size-section button[aria-label] {
+  color: red;
+}
+
+/* A longer class name is another element. */
+.ht-page-size-section > .ht-page-size-section__select-wrapper-extra {
+  color: red;
+}

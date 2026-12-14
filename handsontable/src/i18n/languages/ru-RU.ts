@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Нет доступных опций',
   [C.CONTEXTMENU_LABEL]: 'Контекстное меню',
   [C.DROPDOWNMENU_LABEL]: 'Меню столбца',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Действия со столбцом',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Вставить строку выше',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Вставить строку ниже',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Вставить столбец слева',
@@ -113,6 +114,7 @@ const dictionary = {
 
   [C.FILTERS_LABELS_CONJUNCTION]: 'И',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Или',
+  [C.FILTERS_LABELS_SECOND_CONDITION]: 'Второе условие',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Выбрать все',
   [C.FILTERS_BUTTONS_CLEAR]: 'Отменить выбор',
@@ -122,6 +124,7 @@ const dictionary = {
   [C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH]: 'Поиск',
   [C.FILTERS_BUTTONS_PLACEHOLDER_VALUE]: 'Значение',
   [C.FILTERS_BUTTONS_PLACEHOLDER_SECOND_VALUE]: 'Второе значение',
+  [C.FILTERS_ANNOUNCEMENT_VALUES_SHOWN]: 'Показано [shown] из [total] значений',
 
   [C.PAGINATION_SECTION]: 'Пагинация',
   [C.PAGINATION_PAGE_SIZE_SECTION]: 'Количество строк',
@@ -155,6 +158,9 @@ const dictionary = {
   [C.CHECKBOX_CHECKED]: 'Отмечено',
   [C.CHECKBOX_UNCHECKED]: 'Не отмечено',
 
+  [C.DIALOG_LABEL]: 'Диалоговое окно',
+  [C.DIALOG_ALERT_TITLE]: 'Уведомление',
+  [C.DIALOG_CONFIRM_TITLE]: 'Подтверждение',
   [C.LOADING_TITLE]: 'Загрузка...',
   [C.NOTIFICATION_BUTTONS_CLOSE]: 'Закрыть',
 
@@ -165,6 +171,7 @@ const dictionary = {
   [C.EMPTY_DATA_STATE_BUTTONS_FILTERS_RESET]: 'Сбросить фильтры',
   [C.EMPTY_DATA_STATE_TITLE_LOADING]: 'Загрузка данных',
   [C.EMPTY_DATA_STATE_DESCRIPTION_LOADING]: 'Подождите.',
+  [C.EMPTY_DATA_STATE_LOADED]: 'Данные загружены',
 
   [C.DATA_PROVIDER_ERRORS_FETCH]: 'Не удалось загрузить данные',
   [C.DATA_PROVIDER_ERRORS_CREATE]: 'Не удалось создать строки',
@@ -258,9 +265,23 @@ const dictionary = {
   [C.FORMULA_BUILDER_CELL_ERROR]: 'Ошибка в [cell]: [message].',
   [C.FORMULA_BUILDER_DEPENDENT_ERROR]: 'Ещё [count] ячейка теперь содержит ошибку.',
   [C.FORMULA_BUILDER_DEPENDENT_ERRORS]: 'Число других ячеек с ошибкой: [count].',
+  [C.FORMULA_BUILDER_RANGE_PICK_STARTED]: 'Диапазон начат. Щелкните там, где диапазон заканчивается.',
   [C.EDITOR_INPUT_LABEL]: '[column], строка [row]',
   [C.COMMENTS_EDITOR_LABEL]: 'Комментарий к [column], строка [row]',
   [C.EDITOR_INPUT_LABEL_ROW_HEADER]: '[column], [row]',
+  [C.EDITOR_CHOICE_AVAILABLE]: 'Доступен вариант: [first]',
+  [C.EDITOR_CHOICES_AVAILABLE]: 'Число доступных вариантов: [count]. Первый: [first]',
+  [C.EDITOR_VALUE_REJECTED]: 'Недопустимое значение. Исправьте его или нажмите Escape, чтобы отменить.',
+  [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Неполная дата не сохранена. Ничего не изменено.',
+  [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты для [column], строка [row]',
+  [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Выбрать варианты для [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов для [column], строка [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_LABEL_ROW_HEADER]: 'Поиск вариантов для [column], [row]',
+  [C.EDITOR_MULTISELECT_SEARCH_PLACEHOLDER]: 'Поиск...',
+  [C.EDITOR_MULTISELECT_NO_RESULTS]: 'Результаты не найдены',
+  [C.EDITOR_MULTISELECT_LIMIT_REACHED]:
+    'Достигнут лимит выбора: [count]. Снимите отметку с одного из вариантов, чтобы выбрать ' +
+    'другой.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
 };
 

@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the selection of a merged cell next to frozen rows or columns: its border on the freeze line spanned only one row or column of the block, and its fill handle was half covered by the frozen pane.",
+  "type": "fixed",
+  "issueOrPR": 14622,
+  "breaking": false,
+  "framework": "none"
+}
