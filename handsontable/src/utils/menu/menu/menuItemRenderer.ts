@@ -28,6 +28,7 @@ import {
   A11Y_TABINDEX,
   A11Y_CHECKED,
   A11Y_POSINSET,
+  A11Y_PRESENTATION,
   A11Y_SEPARATOR,
   A11Y_SETSIZE,
 } from '../../../helpers/a11y';
@@ -113,6 +114,12 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
     removeClass(element, ITEM_STATE_CLASSES);
     addClass(element, MENU_ITEM_CLASS);
     addClass(wrapper, [MENU_LABEL_CLASS, LEGACY_LABEL_CLASS]);
+
+    // The label's `div` is layout only. WebKit exposed it as a group, so VoiceOver read every item as
+    // "menu item, group"; with no role of its own the item reads as "menu item".
+    if (ariaTags) {
+      setAttribute(wrapper, [A11Y_PRESENTATION()]);
+    }
 
     if (ariaTags && isItemSeparator(item)) {
       removeAttribute(element, SEPARATOR_DROPPED_ATTRIBUTES);

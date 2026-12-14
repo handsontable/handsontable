@@ -572,6 +572,8 @@ describe('menuItemRenderer: class names', () => {
       .toEqual(expect.arrayContaining(['ht-menu__item--custom', 'htCustomMenuRenderer']));
     expect([...byText('Parent').classList]).toEqual(expect.arrayContaining(['ht-menu__item--submenu', 'htSubmenu']));
     expect(byText('Plain').querySelector('.ht-menu__label.htItemWrapper')).not.toBeNull();
+    // Layout only: WebKit exposed the label's `div` as a group, read as "menu item, group".
+    expect(byText('Plain').querySelector('.ht-menu__label').getAttribute('role')).toBe('presentation');
     expect(byText('Checked').querySelector('.ht-menu__mark.ht-menu__mark--checked.selected')).not.toBeNull();
     expect(byText('Parent').querySelector('.ht-menu__submenu-icon.htSubmenuIcon')).not.toBeNull();
 

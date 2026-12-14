@@ -2155,7 +2155,7 @@ describe('ContextMenu', () => {
       await sleep(10);
 
       expect($('.htContextMenu .ht-menu__list').find('> li').html())
-        .toBe('<div class="ht-menu__label htItemWrapper"><img src=""> XSS item</div>');
+        .toBe('<div class="ht-menu__label htItemWrapper" role="presentation"><img src=""> XSS item</div>');
       expect(window.__testFunction).not.toHaveBeenCalled();
 
       delete window.__testFunction;
