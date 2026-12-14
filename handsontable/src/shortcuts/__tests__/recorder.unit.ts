@@ -1,4 +1,4 @@
-import { useRecorder, isKeyDownInProgress } from '../recorder';
+import { useRecorder } from '../recorder';
 
 describe('shortcuts useRecorder', () => {
   it('should remove the listeners of the parent window after the parent page removed the grid\'s frame', () => {
@@ -54,19 +54,19 @@ describe('shortcuts useRecorder', () => {
 });
 
 describe('isKeyDownInProgress', () => {
-  it('is true while a recorder handles a `keydown`, from the before hook to the after hook, and false outside it', () => {
+  it('is true while the recorder handles a `keydown`, from the before hook to the after hook, and false outside it', () => {
     const seen: Record<string, boolean> = {};
     const recorder = useRecorder(
       window,
       () => true,
       () => {
-        seen.before = isKeyDownInProgress();
+        seen.before = recorder.isKeyDownInProgress();
       },
       () => {
-        seen.after = isKeyDownInProgress();
+        seen.after = recorder.isKeyDownInProgress();
       },
       () => {
-        seen.callback = isKeyDownInProgress();
+        seen.callback = recorder.isKeyDownInProgress();
 
         return false;
       },
@@ -74,12 +74,55 @@ describe('isKeyDownInProgress', () => {
 
     recorder.mount();
 
-    expect(isKeyDownInProgress()).toBe(false);
+    expect(recorder.isKeyDownInProgress()).toBe(false);
 
     document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
 
     expect(seen).toEqual({ before: true, callback: true, after: true });
-    expect(isKeyDownInProgress()).toBe(false);
+    expect(recorder.isKeyDownInProgress()).toBe(false);
+
+    recorder.unmount();
+  });
+
+  it('is false for another recorder while one recorder handles the `keydown`', () => {
+    const seen: Record<string, boolean> = {};
+    const recorderB = useRecorder(window, () => true, () => {}, () => {}, () => false);
+    const recorderA = useRecorder(window, () => true, () => {}, () => {}, () => {
+      seen.own = recorderA.isKeyDownInProgress();
+      seen.other = recorderB.isKeyDownInProgress();
+
+      return false;
+    });
+
+    recorderA.mount();
+    recorderB.mount();
+    document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+
+    expect(seen).toEqual({ own: true, other: false });
+
+    recorderA.unmount();
+    recorderB.unmount();
+  });
+
+  it('stays true after a `keydown` that a shortcut dispatches inside its own `keydown` ends', () => {
+    const seen: boolean[] = [];
+    let nested = false;
+    const recorder = useRecorder(window, () => true, () => {}, () => {
+      seen.push(recorder.isKeyDownInProgress());
+    }, () => {
+      if (!nested) {
+        nested = true;
+        document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      }
+
+      return false;
+    });
+
+    recorder.mount();
+    document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+
+    expect(seen).toEqual([true, true]);
+    expect(recorder.isKeyDownInProgress()).toBe(false);
 
     recorder.unmount();
   });
@@ -87,7 +130,7 @@ describe('isKeyDownInProgress', () => {
   it('is true while a recorder whose grid does not listen dispatches the global shortcuts', () => {
     let seen = false;
     const recorder = useRecorder(window, () => false, () => {}, () => {}, () => false, () => {
-      seen = isKeyDownInProgress();
+      seen = recorder.isKeyDownInProgress();
 
       return false;
     });
@@ -96,7 +139,7 @@ describe('isKeyDownInProgress', () => {
     document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6', bubbles: true }));
 
     expect(seen).toBe(true);
-    expect(isKeyDownInProgress()).toBe(false);
+    expect(recorder.isKeyDownInProgress()).toBe(false);
 
     recorder.unmount();
   });
@@ -112,10 +155,9 @@ describe('isKeyDownInProgress', () => {
     document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
 
     expect(onError).toHaveBeenCalled();
-    expect(isKeyDownInProgress()).toBe(false);
+    expect(recorder.isKeyDownInProgress()).toBe(false);
 
     recorder.unmount();
     window.removeEventListener('error', onError);
   });
-
 });

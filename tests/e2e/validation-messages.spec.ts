@@ -552,6 +552,27 @@ test.describe('Validation message popup, two grids on one page', { tag: THEMES_T
     await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
   });
 
+  test('a key in the first grid that makes it select an invalid cell of the second grid opens nothing there, and a key in the second grid does', async({ page, theme, bundle }) => {
+    const grid = new ValidationMessagesPage(page, theme, bundle);
+
+    await grid.goto({ second: 'on' });
+    await grid.selectCell(2, COLUMN.note);
+    await grid.selectSecondGridCellOnNextSelection(0, COLUMN.qty);
+    await page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => grid.secondGridSelectedCell()).toEqual([0, COLUMN.qty]);
+    await expect(grid.shownPopups()).toHaveCount(0);
+    await expect(grid.secondGridCell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+
+    await grid.selectSecondGridCell(1, COLUMN.qty);
+    await page.keyboard.press('ArrowUp');
+
+    await expect.poll(() => grid.secondGridSelectedCell()).toEqual([0, COLUMN.qty]);
+    await expect(grid.shownPopups()).toHaveCount(1);
+    await expect(grid.shownPopups()).toContainText(QTY_MESSAGE);
+    await expect(grid.secondGridCell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
+  });
+
   test('Escape hides the first grid\'s popup opened by the pointer while the second grid has the keyboard', async({ page, theme, bundle }) => {
     const grid = new ValidationMessagesPage(page, theme, bundle);
 

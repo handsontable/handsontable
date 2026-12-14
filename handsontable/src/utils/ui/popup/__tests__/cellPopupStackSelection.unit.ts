@@ -10,10 +10,6 @@ import type { PopupCell } from '../cellSources';
 
 const keyboard = { keyDown: false };
 
-jest.mock('../../../../shortcuts/recorder', () => ({
-  isKeyDownInProgress: () => keyboard.keyDown,
-}));
-
 /**
  * The grid state a test sets on the stub grid: the selected cell and the first and last rows the view shows.
  */
@@ -60,6 +56,7 @@ function createHost(state: GridState): SelectionCellPopupHost & { editor: StubEd
   return {
     editor,
     getActiveEditor: () => editor,
+    getShortcutManager: () => ({ isKeyDownInProgress: () => keyboard.keyDown }),
     rootDocument: document,
     rowIndexMapper: {
       getRenderableFromVisualIndex: (index: number) => (isHidden(index) ? null : index),
