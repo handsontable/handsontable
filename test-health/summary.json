@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T15:21:05.930Z",
+  "generatedAt": "2026-12-14T15:58:46.859Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -254,7 +254,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 11,
+      "count7": 10,
       "count30": 55,
       "countAll": 55,
       "runs30": 46,
