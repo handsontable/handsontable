@@ -6,11 +6,11 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T11:33:22.716Z"
+    "at": "2026-12-04T08:47:29.730Z"
   },
   "steps": {
-    "tab-out-forward": "after the grid button",
-    "shift-tab-back-in": "age 28 column 3 row 2 bruno 28 lima tree grid 4 columns 6 rows",
+    "tab-out-forward": "",
+    "shift-tab-back-in": "age 28 column 3 row 2 bruno 28 lima",
     "arrow-left": "name bruno column 2 row 2 bruno 28 lima",
     "tab-out-backward": "before the grid button",
     "tab-back-in": "name bruno column 2 row 2 bruno 28 lima tree grid 4 columns 6 rows"

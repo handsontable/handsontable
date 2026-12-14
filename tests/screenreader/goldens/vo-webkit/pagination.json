@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.2)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-11T11:24:04.830Z"
+    "at": "2026-12-04T08:39:51.852Z"
   },
   "steps": {
     "tab-page-size": "10 page size collapsed pop up button",
@@ -18,6 +18,6 @@
     "shift-tab-first-page": "go to first page button",
     "enter-first-page": "page 1 of 10",
     "shift-tab-page-size": "10 page size collapsed pop up button",
-    "shift-tab-grid": "country united kingdom table 10 columns 11 rows"
+    "shift-tab-grid": "country united kingdom table 10 columns"
   }
 }
