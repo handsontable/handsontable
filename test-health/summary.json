@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T09:32:19.867Z",
+  "generatedAt": "2026-12-14T09:48:18.594Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 499,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2453
+    "entries": 2452
   },
   "rows": [
     {
@@ -53,7 +53,7 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 10,
+      "count7": 9,
       "count30": 12,
       "countAll": 12,
       "runs30": 8,
@@ -187,7 +187,7 @@
       "file": "e2e/editor-rejection-a11y.spec.ts",
       "line": 583,
       "title": "Announcements of a rejected value, counted › multiselect: a rejection taken back before it is announced is not announced",
-      "count7": 3,
+      "count7": 2,
       "count30": 3,
       "countAll": 3,
       "runs30": 3,
@@ -5051,7 +5051,7 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the detached container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 25,
+      "countAll": 24,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
