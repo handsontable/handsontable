@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T09:58:01.774Z",
+  "updatedAt": "2026-12-14T10:04:08.534Z",
   "retentionDays": 90,
   "entries": [
     {
@@ -51431,48 +51431,6 @@
       "headSha": "c9115ac6841019b7466f9f65032590d3de8fcfef",
       "event": "pull_request",
       "seenAt": "2026-09-15T11:28:59Z"
-    },
-    {
-      "tier": "playwright",
-      "leg": "e2e-classic-min",
-      "file": "e2e/unlaid-out-init-scroll-sync.spec.ts",
-      "line": 65,
-      "title": "grid built into a container that has no layout yet › fills its container without any interaction once the detached container is laid out",
-      "status": "flaky",
-      "attempts": 2,
-      "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-      "isolation": null,
-      "quarantine": null,
-      "source": "ci",
-      "runId": "34954201316",
-      "runAttempt": 1,
-      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/34954201316",
-      "workflow": "Tests",
-      "branch": "feature/DEV-2917_EmptyDataState-keyboard-shortcuts",
-      "headSha": "f4047847504ab2d1e1c1e6c8a6744f112d222ecd",
-      "event": "pull_request",
-      "seenAt": "2026-09-15T10:03:25Z"
-    },
-    {
-      "tier": "playwright",
-      "leg": "e2e-classic-min",
-      "file": "e2e/unlaid-out-init-scroll-sync.spec.ts",
-      "line": 65,
-      "title": "grid built into a container that has no layout yet › fills its container without any interaction once the unslotted container is laid out",
-      "status": "flaky",
-      "attempts": 2,
-      "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-      "isolation": null,
-      "quarantine": null,
-      "source": "ci",
-      "runId": "34954201316",
-      "runAttempt": 1,
-      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/34954201316",
-      "workflow": "Tests",
-      "branch": "feature/DEV-2917_EmptyDataState-keyboard-shortcuts",
-      "headSha": "f4047847504ab2d1e1c1e6c8a6744f112d222ecd",
-      "event": "pull_request",
-      "seenAt": "2026-09-15T10:03:25Z"
     }
   ]
 }
