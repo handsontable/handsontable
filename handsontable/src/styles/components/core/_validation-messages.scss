@@ -13,9 +13,9 @@
 @mixin output {
   .htValidationMessage {
     /*
-     * TEMPORARY: the --ht-validation-message-* variables below take the sources of the Formula
-     * Builder error popup. They may change before merge, when the Handsontable Figma design of
-     * this popup lands, and then move to theme tokens with the same names.
+     * TEMPORARY and internal: the --ht-validation-message-* variables below take the sources of
+     * the Formula Builder error popup. They are not public theme tokens. A follow-up maps them to
+     * the Figma design tokens, and this popup ships in no release before that follow-up is done.
      *
      * Raw values, where the Formula Builder has no Handsontable token:
      * - #fa4d56: hyperformula-ui `--hfe-color-error` (src/styles/tokens.scss, light and dark).
