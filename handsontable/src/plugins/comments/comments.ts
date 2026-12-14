@@ -32,6 +32,7 @@ import { getViewportBox } from '../../utils/ui/popup/placement/geometry';
 import {
   computeCellPopupPosition,
   computeStackedCellPopupPosition,
+  resolveCellPopupFollow,
 } from '../../utils/ui/popup/placement/cellPopup';
 import {
   CELL_POPUP_RANK,
@@ -382,6 +383,11 @@ export class Comments extends BasePlugin {
    * that box during the comment's own report places the comment again.
    */
   #stackPlacement: { cell: PopupCell; base: StackedPopupBox | null } | null = null;
+  /**
+   * Whether the editor was last placed beside its cell, so it goes with the cell out of the window
+   * (`resolveCellPopupFollow()`).
+   */
+  #besideCell = false;
   /**
    * Prevents saving the comment value when the editor is blurred.
    *
@@ -943,10 +949,12 @@ export class Comments extends BasePlugin {
     // Through the hidden label, so the name holds with `ariaTags` off too.
     this.#editor?.setName(getCellInputName(this.hot, COMMENT_EDITOR_PHRASES, row, col));
 
+    const opening = !this.#editor?.isVisible() || !isSamePopupCell(this.#stackPlacement?.cell ?? null, { row, col });
+
     this.#editor?.show();
 
     // A row the grid has not rendered has no cell to place the editor at.
-    if (!this.#placeEditor()) {
+    if (!this.#placeEditor(opening)) {
       this.hide();
 
       return false;
@@ -1006,9 +1014,10 @@ export class Comments extends BasePlugin {
    * to the window, and writes it. Returns the viewport box of the cell the editor is anchored to, or `null`
    * when there is no editor.
    *
+   * @param {boolean} [opening=false] `true` when the editor opens, or opens at another cell.
    * @returns {{ left: number, top: number, width: number, height: number }|null}
    */
-  #placeEditor(): ViewportBox | null {
+  #placeEditor(opening = false): ViewportBox | null {
     if (!this.#editor) {
       return null;
     }
@@ -1016,19 +1025,21 @@ export class Comments extends BasePlugin {
     this.#isPlacing = true;
 
     try {
-      return this.#placeEditorAtCell(this.#editor);
+      return this.#placeEditorAtCell(this.#editor, opening);
     } finally {
       this.#isPlacing = false;
     }
   }
 
   /**
-   * Places the editor at the cell of the plugin's range (see `#placeEditor()`).
+   * Places the editor at the cell of the plugin's range (see `#placeEditor()`). An editor that opens is kept
+   * inside the window; one that is placed again goes with a cell a scroll outside the grid took out of the window.
    *
    * @param {CommentEditor} editor The editor.
+   * @param {boolean} opening `true` when the editor opens, or opens at another cell.
    * @returns {{ left: number, top: number, width: number, height: number }|null}
    */
-  #placeEditorAtCell(editor: CommentEditor): ViewportBox | null {
+  #placeEditorAtCell(editor: CommentEditor, opening: boolean): ViewportBox | null {
 
     const { rowIndexMapper, columnIndexMapper } = this.hot;
     const { row: visualRow, col: visualColumn } = this.#getRangeCoords();
@@ -1134,6 +1145,9 @@ export class Comments extends BasePlugin {
       height: targetingPreviousRow ? 0 : cellHeight,
     };
     const minHeight = Math.min(editorHeight, this.#measureMinEditorHeight(editor));
+    const follow = resolveCellPopupFollow(this.#besideCell, opening, anchor, viewport);
+
+    this.#besideCell = follow.besideCell;
     const position = base ? computeStackedCellPopupPosition({
       base,
       popup: { width: editorWidth, height: editorHeight },
@@ -1150,6 +1164,7 @@ export class Comments extends BasePlugin {
       bounds,
       direction,
       slidesUnderBand,
+      followsCell: follow.followsCell,
     });
 
     // The cap to the grid or the window MUST happen before observeSize() below, which records the placed size: the

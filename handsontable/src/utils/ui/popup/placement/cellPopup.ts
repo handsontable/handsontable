@@ -147,10 +147,12 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  *
  * The limit is the grid's box cut to the viewport. A popup larger than that box (a grid of a few rows) takes the
  * viewport as its limit instead, so it is not capped and clamped over the column headers while the page has room
- * for it. A cell wholly above or below the window keeps the popup at its own top, with no block-axis clamp, while
- * the cell is still inside the grid's box (the page scrolled the grid away), and a cell wholly before or after the
- * window keeps the popup beside it, with no inline-axis clamp, on the same terms. A cell the grid's own scroll took out of
- * its box is clamped as usual, so the popup stays in the window. A cell partly under the column header or a frozen
+ * for it. A popup that is already shown and follows its cell (`followsCell`) goes with a cell wholly above or below
+ * the window, at the cell's own top with no block-axis clamp, while the cell is still inside the grid's box (the page
+ * scrolled the grid away), and with a cell wholly before or after the window, beside it with no inline-axis clamp,
+ * on the same terms. A popup that opens is always moved inside the window, so a popup opened for a cell outside it
+ * can be read. A cell the grid's own scroll took out of its box is clamped as usual, so the popup stays in the
+ * window. A cell partly under the column header or a frozen
  * row band (`slidesUnderBand`) is not clamped at that band's side, so the popup slides under the band with the cell
  * and its owner cuts it at the band's edge. The other side keeps its clamp.
  *
@@ -170,6 +172,8 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  * @param {number} [input.reserve] The room kept under the popup for the popups stacked under it.
  * @param {number} [input.minHeight] The height the popup does not shrink under. Without it, the popup shrinks to
  * the room.
+ * @param {boolean} [input.followsCell] `true` when the popup is already shown and goes with its cell
+ * (`resolveCellPopupFollow()`).
  * @returns {CellPopupPosition}
  */
 export function computeCellPopupPosition(input: {
@@ -181,6 +185,7 @@ export function computeCellPopupPosition(input: {
   slidesUnderBand?: CellPopupBandCrossing;
   reserve?: number;
   minHeight?: number;
+  followsCell?: boolean;
 }): CellPopupPosition {
   const { cell, popup, direction } = input;
   const reserve = Math.max(0, input.reserve ?? 0);
@@ -206,6 +211,10 @@ export function computeCellPopupPosition(input: {
   }
 
   const position = clampIntoLimit({ left, top: cell.top }, size, popup, limit, input.slidesUnderBand, reserve);
+
+  if (!input.followsCell) {
+    return position;
+  }
 
   if (isOutsideWindowBlockAxis(cell, input.viewport) && overlapsGridBlockAxis(cell, input.bounds)) {
     position.top = cell.top;
@@ -243,6 +252,31 @@ function overlapsGridInlineAxis(cell: { left: number; width: number }, bounds?: 
   }
 
   return cell.left + cell.width > bounds.left && cell.left < bounds.right;
+}
+
+/**
+ * Works out whether a popup placed at its cell goes with the cell when the cell is outside the window
+ * (`followsCell` of `computeCellPopupPosition()`), and what its owner keeps for the next placement. A popup goes with
+ * its cell only after it was placed beside it while the cell was in the window, and only while it stays open: a
+ * scroll outside the grid then takes the two away together. A popup that opens for a cell outside the window is
+ * moved inside the window, and stays there on later placements until its cell comes into the window.
+ *
+ * @param {boolean} wasBesideCell What the owner kept from the previous placement (`besideCell`).
+ * @param {boolean} opening `true` when the popup opens, or opens at another cell.
+ * @param {{ left: number, top: number, width: number, height: number }} cell The cell's box.
+ * @param {{ width: number, height: number }} viewport The viewport's size.
+ * @returns {{ followsCell: boolean, besideCell: boolean }}
+ */
+export function resolveCellPopupFollow(
+  wasBesideCell: boolean,
+  opening: boolean,
+  cell: { left: number; top: number; width: number; height: number },
+  viewport: { width: number; height: number },
+): { followsCell: boolean; besideCell: boolean } {
+  const followsCell = !opening && wasBesideCell;
+  const inWindow = !isOutsideWindowBlockAxis(cell, viewport) && !isOutsideWindowInlineAxis(cell, viewport);
+
+  return { followsCell, besideCell: inWindow || followsCell };
 }
 
 /**

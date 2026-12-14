@@ -2,6 +2,7 @@ import {
   computeCellPopupPosition,
   computeStackedCellPopupPosition,
   CELL_POPUP_PADDING,
+  resolveCellPopupFollow,
   resolveCellPopupLimit,
 } from '../cellPopup';
 
@@ -20,6 +21,32 @@ describe('cellPopup placement', () => {
       expect(resolveCellPopupLimit(viewport)).toEqual({ left: 0, top: 0, right: 1000, bottom: 800 });
       expect(resolveCellPopupLimit(viewport, { left: 10, top: 10, right: 10, bottom: 200 }))
         .toEqual({ left: 0, top: 0, right: 1000, bottom: 800 });
+    });
+  });
+
+  describe('resolveCellPopupFollow', () => {
+    const inWindow = { left: 200, top: 100, width: 50, height: 23 };
+    const afterWindow = { left: 1100, top: 100, width: 50, height: 23 };
+    const belowWindow = { left: 200, top: 820, width: 50, height: 23 };
+
+    it('keeps a popup that opens inside the window, and marks it beside a cell in the window', () => {
+      expect(resolveCellPopupFollow(false, true, inWindow, viewport)).toEqual({ followsCell: false, besideCell: true });
+      expect(resolveCellPopupFollow(true, true, afterWindow, viewport))
+        .toEqual({ followsCell: false, besideCell: false });
+    });
+
+    it('lets a shown popup that was beside its cell go with the cell out of the window', () => {
+      expect(resolveCellPopupFollow(true, false, afterWindow, viewport))
+        .toEqual({ followsCell: true, besideCell: true });
+      expect(resolveCellPopupFollow(true, false, belowWindow, viewport))
+        .toEqual({ followsCell: true, besideCell: true });
+    });
+
+    it('keeps a popup opened for a cell outside the window inside it until the cell comes in', () => {
+      expect(resolveCellPopupFollow(false, false, afterWindow, viewport))
+        .toEqual({ followsCell: false, besideCell: false });
+      expect(resolveCellPopupFollow(false, false, inWindow, viewport))
+        .toEqual({ followsCell: false, besideCell: true });
     });
   });
 
@@ -45,33 +72,36 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 200, top: 100 });
     });
 
-    it('stays at its cell, with no block-axis clamp, when the cell is above the window', () => {
+    it('keeps a shown popup at its cell, with no block-axis clamp, when the cell is above the window', () => {
       expect(computeCellPopupPosition({
         cell: { left: 200, top: -40, width: 50, height: 23 },
         popup,
         viewport,
         bounds: { left: 100, top: -100, right: 700, bottom: 350 },
         direction: 'ltr',
+        followsCell: true,
       })).toEqual({ left: 250, top: -40 });
     });
 
-    it('stays at its cell, with no block-axis clamp, when the cell is below the window', () => {
+    it('keeps a shown popup at its cell, with no block-axis clamp, when the cell is below the window', () => {
       expect(computeCellPopupPosition({
         cell: { left: 200, top: 820, width: 50, height: 23 },
         popup,
         viewport,
         bounds: { left: 100, top: 500, right: 700, bottom: 950 },
         direction: 'ltr',
+        followsCell: true,
       })).toEqual({ left: 250, top: 820 });
     });
 
-    it('stays beside its cell, with no inline-axis clamp, when the cell is before or after the window', () => {
+    it('keeps a shown popup beside its cell, with no inline-axis clamp, when the cell is before or after the window', () => {
       expect(computeCellPopupPosition({
         cell: { left: -80, top: 100, width: 50, height: 23 },
         popup,
         viewport,
         bounds: { left: -300, top: 50, right: 300, bottom: 500 },
         direction: 'ltr',
+        followsCell: true,
       })).toEqual({ left: -30, top: 100 });
       expect(computeCellPopupPosition({
         cell: { left: 1100, top: 100, width: 50, height: 23 },
@@ -79,7 +109,32 @@ describe('cellPopup placement', () => {
         viewport,
         bounds: { left: 700, top: 50, right: 1300, bottom: 500 },
         direction: 'ltr',
+        followsCell: true,
       })).toEqual({ left: 1150, top: 100 });
+    });
+
+    it('opens a popup inside the window when its cell is outside the window', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 820, width: 50, height: 23 },
+        popup,
+        viewport,
+        bounds: { left: 100, top: 500, right: 700, bottom: 950 },
+        direction: 'ltr',
+      })).toEqual({ left: 250, top: 800 - 30 - CELL_POPUP_PADDING });
+      expect(computeCellPopupPosition({
+        cell: { left: 1100, top: 100, width: 50, height: 23 },
+        popup,
+        viewport,
+        bounds: { left: 700, top: 50, right: 1300, bottom: 500 },
+        direction: 'ltr',
+      })).toEqual({ left: 1000 - 120 - CELL_POPUP_PADDING, top: 100 });
+      expect(computeCellPopupPosition({
+        cell: { left: 1100, top: 100, width: 50, height: 23 },
+        popup,
+        viewport,
+        bounds: { left: 700, top: 50, right: 1300, bottom: 500 },
+        direction: 'rtl',
+      })).toEqual({ left: 1000 - 120 - CELL_POPUP_PADDING, top: 100 });
     });
 
     it('is moved back inside the limit when the grid\'s own scroll took the cell out of the grid box and the window', () => {

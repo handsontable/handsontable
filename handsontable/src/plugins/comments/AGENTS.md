@@ -467,8 +467,8 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
     frame and not the cell, so the editor needs no follow for it.
   - A follow never hides the editor for a cell outside the window or outside the scrolled ancestor: the editor goes
     with its cell, out of the window and back, as the error popup of the cell does (`decideCellPopupScroll()`), so
-    the stack never shows one popup without the other. The placement keeps it at a cell outside the window with no
-    clamp (`computeCellPopupPosition()`). Known limit: a scrolled ancestor smaller than the window clips the cell
+    the stack never shows one popup without the other. The placement keeps it at a cell outside the window with no clamp only when it was placed beside the cell while the cell was in the window (`resolveCellPopupFollow()`, `followsCell`): an editor opened for a cell outside the window (a scrolled parent that puts the cell past the window edge) is moved inside the window, and stays there until the cell comes in, so the error popup does the same. The
+    rest is `computeCellPopupPosition()`. Known limit: a scrolled ancestor smaller than the window clips the cell
     and not the popups, which are in the portal, so both float over the ancestor's other content until the cell
     leaves the window or comes back.
   - `#placeEditor()` returns `null` when the anchor row is no longer rendered (`wt.getCell()` answers a negative

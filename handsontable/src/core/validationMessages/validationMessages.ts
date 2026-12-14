@@ -15,7 +15,7 @@ import {
   type CellPopupOpener,
   type PopupFollower,
 } from '../../utils/ui/popup/follower';
-import { computeCellPopupPosition } from '../../utils/ui/popup/placement/cellPopup';
+import { computeCellPopupPosition, resolveCellPopupFollow } from '../../utils/ui/popup/placement/cellPopup';
 import {
   clipCellPopup,
   crossesCellPopupBlockBand,
@@ -219,6 +219,11 @@ export class ValidationMessages {
    * `true` while the popup places itself, so its own report does not place it again.
    */
   #isPlacing = false;
+  /**
+   * Whether the popup was last placed beside its cell, so it goes with the cell out of the window
+   * (`resolveCellPopupFollow()`).
+   */
+  #besideCell = false;
   /**
    * Removes the popup from the selected cell's stack (`addSelectionCellPopup()`).
    */
@@ -448,6 +453,8 @@ export class ValidationMessages {
       return;
     }
 
+    const opening = this.#popup!.hidden !== false || !isSamePopupCell(cell, this.#activeCell);
+
     if (!isSamePopupCell(cell, this.#activeCell)) {
       this.#link(false);
       this.#activeCell = { row: cell.row, col: cell.col };
@@ -457,7 +464,7 @@ export class ValidationMessages {
     this.#writeText(reason);
     this.#popup!.hidden = false;
 
-    if (!this.#place()) {
+    if (!this.#place(opening)) {
       this.#close();
 
       return;
@@ -512,13 +519,14 @@ export class ValidationMessages {
    * Places the shown popup at its cell: at the cell's inline end, top-aligned, flipped to the inline start when
    * there is no room, and kept inside the grid's box cut to the viewport.
    *
+   * @param {boolean} [opening=false] `true` when the popup opens, or opens at another cell.
    * @returns {boolean} `false` when the cell is not rendered.
    */
-  #place(): boolean {
+  #place(opening = false): boolean {
     this.#isPlacing = true;
 
     try {
-      return this.#placeAtCell();
+      return this.#placeAtCell(opening);
     } finally {
       this.#isPlacing = false;
     }
@@ -527,11 +535,13 @@ export class ValidationMessages {
   /**
    * Places the shown popup at its cell (`#place()`). The room the comment of the cell needs at its smallest is kept
    * free under the popup, so the two never overlap. The popup does not shrink under its title and two lines of the
-   * message (`#measureMinHeight()`).
+   * message (`#measureMinHeight()`). A popup that opens is kept inside the window; one that is placed again goes
+   * with a cell a scroll outside the grid took out of the window.
    *
+   * @param {boolean} opening `true` when the popup opens, or opens at another cell.
    * @returns {boolean} `false` when the cell is not rendered.
    */
-  #placeAtCell(): boolean {
+  #placeAtCell(opening: boolean): boolean {
     const popup = this.#popup!;
     const TD = this.#activeCell ? this.#getRenderedCell(this.#activeCell) : null;
 
@@ -551,10 +561,15 @@ export class ValidationMessages {
     const cellRect = TD.getBoundingClientRect();
     const gridRect = this.hot.rootElement.getBoundingClientRect();
     const edges = measureCellPopupBandEdges(this.hot);
+    const cell = { left: cellRect.left, top: cellRect.top, width: cellRect.width, height: cellRect.height };
+    const viewport = { width: documentElement.clientWidth, height: documentElement.clientHeight };
+    const follow = resolveCellPopupFollow(this.#besideCell, opening, cell, viewport);
+
+    this.#besideCell = follow.besideCell;
     const position = computeCellPopupPosition({
-      cell: { left: cellRect.left, top: cellRect.top, width: cellRect.width, height: cellRect.height },
+      cell,
       popup: { width, height },
-      viewport: { width: documentElement.clientWidth, height: documentElement.clientHeight },
+      viewport,
       bounds: { left: gridRect.left, top: gridRect.top, right: gridRect.right, bottom: gridRect.bottom },
       direction: this.hot.isRtl() ? 'rtl' : 'ltr',
       slidesUnderBand: crossesCellPopupBlockBand(cellRect, edges),
@@ -565,6 +580,7 @@ export class ValidationMessages {
         this.hot.stylesHandler?.getResolvedLength(CELL_POPUP_STACK_GAP) ?? 0,
       ),
       minHeight,
+      followsCell: follow.followsCell,
     });
     const containingBlock = getFixedContainingBlockRect(popup);
 
