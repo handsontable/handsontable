@@ -19,9 +19,13 @@ interface ValidationMessagesWindow {
   htValidated?: boolean;
   htPageKeys: Array<{ key: string, defaultPrevented: boolean }>;
   htFocusDescriptions: Array<{ testId: string | null, descriptions: Array<string | null> }>;
-  hot2: { selectCell(row: number, col: number): void };
+  hot2: {
+    selectCell(row: number, col: number): void;
+    getSelectedLast(): number[] | undefined;
+  };
   hot: {
     selectCell(row: number, col: number): void;
+    addHookOnce(name: string, callback: () => void): void;
     setCellMeta(row: number, col: number, key: string, value: unknown): void;
     render(): void;
     deselectCell(): void;
@@ -177,6 +181,28 @@ export class ValidationMessagesPage {
     await this.page.evaluate(([r, c]) => {
       (window as unknown as ValidationMessagesWindow).hot2.selectCell(r, c);
     }, [row, col]);
+  }
+
+  /**
+   * Makes the first grid select a cell of the second grid through the API from its next `afterSelection` hook.
+   */
+  async selectSecondGridCellOnNextSelection(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => {
+      const win = window as unknown as ValidationMessagesWindow;
+
+      win.hot.addHookOnce('afterSelection', () => win.hot2.selectCell(r, c));
+    }, [row, col]);
+  }
+
+  /**
+   * The last selected cell of the second grid, as `[row, column]`.
+   */
+  async secondGridSelectedCell(): Promise<number[]> {
+    return this.page.evaluate(() => {
+      const selected = (window as unknown as ValidationMessagesWindow).hot2.getSelectedLast();
+
+      return selected ? selected.slice(0, 2) : [];
+    });
   }
 
   /**

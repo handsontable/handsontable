@@ -33,6 +33,7 @@ export interface ShortcutManager {
   setActiveContextName(contextName: string): void;
   hasEventShortcut(contextName: string, event: KeyboardEvent): boolean;
   isCtrlPressed(): boolean;
+  isKeyDownInProgress(): boolean;
   releasePressedKeys(): void;
   destroy(): void;
 }
@@ -357,6 +358,17 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
      * @returns {boolean}
      */
     isCtrlPressed: () => !isCtrlKeySilenced && (keyRecorder.isPressed('control') || keyRecorder.isPressed('meta')),
+    /**
+     * Checks whether this manager is handling a `keydown` event at the moment, from its `beforeKeyDown` hook to
+     * its `afterKeyDown` hook. A selection change made while this is true comes from a key the user pressed in
+     * this grid; a key another grid on the page handles does not count.
+     *
+     * @private
+     * @memberof ShortcutManager#
+     * @type {Function}
+     * @returns {boolean}
+     */
+    isKeyDownInProgress: () => keyRecorder.isKeyDownInProgress(),
     /**
      * Release every previously pressed key.
      *

@@ -369,4 +369,22 @@ describe('Shortcut Manager', () => {
       expect(controlMetaSpy).not.toHaveBeenCalled();
     });
   });
+
+  describe('isKeyDownInProgress', () => {
+    it('is true only while its own manager handles the `keydown`', () => {
+      const seen: Record<string, boolean> = {};
+      const managerB = createTestManager();
+      const managerA = createTestManager({
+        beforeKeyDown: () => {
+          seen.own = managerA.isKeyDownInProgress();
+          seen.other = managerB.isKeyDownInProgress();
+        },
+      });
+
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+
+      expect(seen).toEqual({ own: true, other: false });
+      expect(managerA.isKeyDownInProgress()).toBe(false);
+    });
+  });
 });
