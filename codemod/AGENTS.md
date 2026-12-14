@@ -998,13 +998,19 @@ mark of the grid).
   `.ht-button.ht-notification__close` in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`,
   and the license class alone stay silent. A js selector for either button still finds it, so the rule leaves js alone.
   Each item of the selector is anchored (it starts at the start of the text or a comma and ends at the end or a comma,
-  with no quote, `<`, brace, or semicolon in it outside an attribute selector `[...]`, so
-  `.ht-notification__close[data-x="a"]` and `[title="a,b"] .ht-notification__close` are items,
-  `detect-overlay-close-shared-button-attributes`), and no quote may follow it outside `[...]` (a lookahead to the end
-  of the text). `.ht-button` anywhere in the compound of the close class keeps it silent, also with an attribute
-  between. In a stylesheet a selector holds a quote only in an attribute selector, and in the raw text of a page the
+  with no quote, `<`, brace, or semicolon in it outside an attribute selector `[...]`, a pair of parentheses read one
+  level deep, or a Sass `#{...}`, so `.ht-notification__close[data-x="a"]`, `[x="a]"] .ht-notification__close`, and
+  `[title="a,b"] .ht-notification__close` are items, `detect-overlay-close-shared-button-attributes`, and so are
+  `.ht-notification__close:lang("en")` and `.#{$p}-x .ht-license-popover__close::before`, `-parens` and `-scss`), and no
+  quote may follow it outside `[...]` (a lookahead to the end of the text). `.ht-button` in the compound of the close
+  class keeps it silent, also with an attribute or a pseudo-class function between, but not inside parentheses:
+  `:not(.ht-button)` and `:has(.ht-button)` never match the 20.0 button, which always has the class, so they are
+  reported. In a stylesheet a selector holds a quote only in an attribute selector, and in the raw text of a page the
   quote that closes a string always follows, so an attribute value or an inline script query stays silent, a comma list
-  in it too (`detect-overlay-close-shared-button-html`).
+  in it too (`detect-overlay-close-shared-button-html`). Known gaps of the raw text of a page (the `<style>` blocks are
+  read with postcss): a selector list that stands in the text of the page with no quote after it in the page
+  (`<body>\n.a, .ht-notification__close`) is reported, and so is a `<style>` inside an HTML comment, which the scanner
+  reads as live CSS.
 - `20.0.0/filters-condition-select-list` (the guide section on the Filter by condition select) reports the
   `.htUISelectCaption`, `.htUISelectCaptionLabel`, and `.htUISelectDropdown` classes, `.htMenu` in the compound of
   `.htFiltersConditionsMenu`, and a `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.htItemWrapper`
@@ -1054,14 +1060,18 @@ Both say `requires: "none"` with a `precheck`, like the selector rules above. A 
   .ht-button`, and `:is(.ht-dialog, .my-panel) .ht-button` still reach the bars and are reported
   (`detect-broad-ht-button-selector-scopes`). Parentheses are read one level deep inside another pair
   (`:not(:nth-child(2n))`, `:is(:not(.a), .b)`); a third level is not, so a surface or a comma behind one can be
-  misread. Silent: the guide's own fix (`:not()` of both `ht-page-navigation-section__button` and
-  `ht-sheets-bar__button`, chained or as one list, in either order; one of them alone still leaves the other bar), any
-  second class in the compound (step 16's `.ht-button.ht-notification__close`, `.ht-button.ht-button--primary`,
+  misread. The check that a comma stands inside parentheses looks back at most 200 characters (a group inside at most
+  100), so a comma-heavy text costs time in line with its length (a 100 KB string of numbers takes about 40 ms, where an
+  unbounded look took about 9 s), and an argument list longer than that is read as two items. Silent: the guide's own
+  fix (`:not()` of both `ht-page-navigation-section__button` and `ht-sheets-bar__button`, chained or as one list, in
+  either order; one of them alone still leaves the other bar), any second class in the compound (step 16's
+  `.ht-button.ht-notification__close`, `.ht-button.ht-button--primary`,
   `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface ancestor, a child combinator right after
   a compound with `.handsontable` or an id (`.handsontable > .ht-button`, `.handsontable.ht-theme-main > .ht-button`,
   `#grid > .ht-button`: each bar button sits three levels below its bar's `.handsontable` element, under
-  `nav.ht-page-navigation-section` or `.ht-sheets-bar__controls`, and further below the container), `.ht-button__icon`,
-  the modifiers alone, and `classList.contains('ht-button')`. None of the 20.0 modifier classes exists in 19.0.
+  `nav.ht-page-navigation-section`, `.ht-sheets-bar__controls`, or `.ht-sheets-bar__paging`, and further below the
+  container), `.ht-button__icon`, the modifiers alone, and `classList.contains('ht-button')`. None of the 20.0 modifier
+  classes exists in 19.0.
 - `20.0.0/bar-button-shared-rules` (stylesheets and the `<style>` of a template, not js: a js query of a 19.0 class
   still finds the button; its items are anchored as in the step 16 rule, with the same lookahead for a quote, so an
   attribute or an inline script query is not reported, a comma list in it too, `detect-bar-button-shared-rules-html`)
@@ -1071,14 +1081,14 @@ Both say `requires: "none"` with a `precheck`, like the selector rules above. A 
   optional `button` tag and simple pseudo-classes, without parentheses), whose font, line height, `box-sizing`, and
   `transition` `.handsontable .ht-button` now sets with more weight (with one pseudo-class, the same weight, so the
   stylesheet loaded last wins), and a last compound with one of them and `:focus` or `:focus-visible` (neither inside
-  `:not()`) and no `.ht-button`, under any ancestor, whose outline the bars now take off with `outline: none
-  !important`. A class-alone rule that sets only a color is reported too; the message names the five properties to
-  check. Silent: a compound with `.ht-button`, a scoped rule that is not about focus (`.ht-pagination .ht-page-prev`), a
-  pseudo-element (`::before`, and the one-colon `:before`, `:after`, `:first-line`, `:first-letter`), `:not(:focus)`, a
-  descendant of the focused button (`.ht-page-next:focus .ht-icon`), `.ht-sheets-bar__tab`,
-  `.ht-sheets-bar__button--disabled`, and longer names. A functional pseudo-class (`.ht-page-prev:hover:not(:disabled)`)
-  is not read, and `button.ht-page-prev:hover` (more weight than the shared rule) is reported anyway: the rule is
-  `review`.
+  `:not()`) and no `.ht-button` (outside parentheses, as in the step 16 rule: `:not(.ht-button).ht-page-first:focus` is
+  reported), under any ancestor, whose outline the bars now take off with `outline: none !important`. A class-alone rule
+  that sets only a color is reported too; the message names the five properties to check. Silent: a compound with
+  `.ht-button`, a scoped rule that is not about focus (`.ht-pagination .ht-page-prev`), a pseudo-element (`::before`,
+  and the one-colon `:before`, `:after`, `:first-line`, `:first-letter`), `:not(:focus)`, a descendant of the focused
+  button (`.ht-page-next:focus .ht-icon`), `.ht-sheets-bar__tab`, `.ht-sheets-bar__button--disabled`, and longer names.
+  A functional pseudo-class (`.ht-page-prev:hover:not(:disabled)`) is not read, and `button.ht-page-prev:hover` (more
+  weight than the shared rule) is reported anyway: the rule is `review`.
 - Known false positive of both rules: `matchStylesheetRules()` tests a nested Sass or CSS rule by its own selector
   before the resolved one, so `.ht-dialog { .ht-button {} }` and `.ht-pagination { .ht-page-prev {} }` are reported,
   although their flat forms stay silent. Judging a nested rule by its resolved selectors alone is an engine change for

@@ -32,3 +32,7 @@ button:not(.ht-page-prev):focus,
 .handsontable.ht-pagination .ht-button.ht-page-navigation-section__button:focus {
   outline: 2px solid #1a42e8 !important;
 }
+
+.ht-button:not(.ht-button--ghost).ht-page-prev:focus {
+  outline: 2px solid #1a42e8 !important;
+}

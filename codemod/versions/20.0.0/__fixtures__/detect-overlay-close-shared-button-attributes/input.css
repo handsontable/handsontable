@@ -13,3 +13,7 @@
 .ht-button[data-x="a"].ht-notification__close {
   color: blue;
 }
+
+[data-x="a]"] .ht-notification__close {
+  color: red;
+}

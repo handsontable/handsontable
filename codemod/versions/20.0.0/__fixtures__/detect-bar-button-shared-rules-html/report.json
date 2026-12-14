@@ -10,6 +10,11 @@
       "ruleId": "20.0.0/bar-button-shared-rules",
       "severity": "review",
       "line": 9
+    },
+    {
+      "ruleId": "20.0.0/bar-button-shared-rules",
+      "severity": "review",
+      "line": 17
     }
   ]
 }
