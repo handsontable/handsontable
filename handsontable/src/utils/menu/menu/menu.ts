@@ -1111,7 +1111,9 @@ export class Menu {
   #onFocusOutsideTheGrid(event: Event) {
     const target = event.target as Element | null;
 
-    if (!target || typeof target.closest !== 'function' || target.closest('.htMenu, .ht-popup') ||
+    // A focus in another grid (its cells, its portal, its bars) belongs to that grid, which listens now.
+    if (!target || typeof target.closest !== 'function' ||
+        target.closest('.htMenu, .ht-popup, .handsontable, .ht-root-wrapper, .ht-portal') ||
         this.hot.rootElement.contains(target) || !this.isAllSubMenusClosed()) {
       return;
     }

@@ -302,6 +302,13 @@
             background: var(--ht-background-color);
             color: var(--ht-disabled-color);
           }
+
+          // A disabled item is a keyboard stop since 20.0, so the keyboard's place must show on it too.
+          &.current {
+            box-shadow: inset 0 0 0 1px var(--ht-accent-color);
+
+            @include mixins.forced-colors-item-mark;
+          }
         }
 
         &.htHidden {
