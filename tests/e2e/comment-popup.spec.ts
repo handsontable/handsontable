@@ -922,7 +922,7 @@ test.describe('Comment popup stacked under a long error popup', { tag: THEMES_TA
       await expect.poll(async() => (await grid.stackState()).errorScrolls).toBe(true);
       await readStack();
 
-      await grid.errorPopup().hover();
+      await grid.errorMessage().hover();
       await page.mouse.wheel(0, 40);
       await expect.poll(async() => (await grid.popupScrollTops()).error).toBeGreaterThan(0);
 
@@ -957,5 +957,150 @@ test.describe('Comment popup stacked under a long error popup', { tag: THEMES_TA
     await expect(grid.commentField()).toBeFocused();
     await expect(grid.errorPopup()).toBeVisible();
     await readStack();
+  });
+
+  test('keeps the error popup\'s title in view while its message scrolls', async({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 300 });
+    await expect.poll(async() => (await grid.stackState()).errorScrolls).toBe(true);
+
+    const before = await grid.stackState();
+    const titleOffset = present(before.errorTitle, 'title').top - present(before.error, 'error popup').top;
+
+    await grid.errorMessage().hover();
+    await page.mouse.wheel(0, 40);
+    await expect.poll(async() => (await grid.popupScrollTops()).error).toBeGreaterThan(0);
+
+    const after = await grid.stackState();
+    const error = present(after.error, 'error popup');
+    const title = present(after.errorTitle, 'title');
+
+    expect(title.top).toBeGreaterThanOrEqual(error.top - PIXEL);
+    expect(title.bottom).toBeLessThanOrEqual(error.bottom + PIXEL);
+    expect(Math.abs((title.top - error.top) - titleOffset)).toBeLessThanOrEqual(PIXEL);
+  });
+
+  /**
+   * The window heights that split the room between the two popups, worked out from the full sizes the 720px
+   * window shows: (a) only the comment shrinks, (b) the comment is at its minimum and the error popup shrinks, (c)
+   * both are at their minimums, and (d) the window is shorter than the two minimums together.
+   */
+  async function splitHeights() {
+    const full = await readStack();
+    const errorHeight = full.error.bottom - full.error.top;
+    const commentHeight = full.comment.bottom - full.comment.top;
+    const edges = 12 * 2;
+
+    expect(commentHeight).toBeGreaterThan(full.twoLinesHeight + 8);
+    expect(errorHeight).toBeGreaterThan(full.errorMinHeight + 8);
+
+    return {
+      full,
+      errorHeight,
+      commentHeight,
+      heights: {
+        commentShrinks: Math.ceil(full.error.bottom + full.gap + ((full.twoLinesHeight + commentHeight) / 2) + 12),
+        bothShrink: Math.ceil(edges + ((full.errorMinHeight + errorHeight) / 2) + full.gap + full.twoLinesHeight),
+        bothAtMinimum: Math.ceil(edges + full.errorMinHeight + full.gap + full.twoLinesHeight),
+        belowMinimums: Math.floor(full.errorMinHeight + full.gap + full.twoLinesHeight) - 10,
+      },
+    };
+  }
+
+  test('shrinks only the comment while the error popup still fits whole', async({ page }) => {
+    const { full, errorHeight, commentHeight, heights } = await splitHeights();
+
+    await page.setViewportSize({ width: 1280, height: heights.commentShrinks });
+
+    await expect.poll(async() => {
+      const { error, comment } = await grid.stackState();
+      const errorNow = error ? error.bottom - error.top : 0;
+      const commentNow = comment ? comment.bottom - comment.top : 0;
+
+      return {
+        errorWhole: Math.abs(errorNow - errorHeight) <= PIXEL,
+        commentShrunk: commentNow < commentHeight - PIXEL && commentNow >= full.twoLinesHeight - PIXEL,
+      };
+    }).toEqual({ errorWhole: true, commentShrunk: true });
+    await readStack();
+  });
+
+  test('shrinks the error popup once the comment is at its minimum', async({ page }) => {
+    const { full, errorHeight, heights } = await splitHeights();
+
+    await page.setViewportSize({ width: 1280, height: heights.bothShrink });
+
+    await expect.poll(async() => {
+      const { error, comment } = await grid.stackState();
+      const errorNow = error ? error.bottom - error.top : 0;
+      const commentNow = comment ? comment.bottom - comment.top : 0;
+
+      return {
+        errorShrunk: errorNow < errorHeight - PIXEL && errorNow > full.errorMinHeight + PIXEL,
+        commentAtMinimum: Math.abs(commentNow - full.twoLinesHeight) <= PIXEL,
+      };
+    }).toEqual({ errorShrunk: true, commentAtMinimum: true });
+    await readStack();
+  });
+
+  test('keeps both at their minimums inside a window that holds only that', async({ page }) => {
+    const { full, heights } = await splitHeights();
+
+    await page.setViewportSize({ width: 1280, height: heights.bothAtMinimum });
+
+    await expect.poll(async() => {
+      const { error, comment } = await grid.stackState();
+      const errorNow = error ? error.bottom - error.top : 0;
+      const commentNow = comment ? comment.bottom - comment.top : 0;
+
+      return {
+        errorAtMinimum: errorNow >= full.errorMinHeight - PIXEL && errorNow <= full.errorMinHeight + (PIXEL * 2),
+        commentAtMinimum: Math.abs(commentNow - full.twoLinesHeight) <= PIXEL,
+      };
+    }).toEqual({ errorAtMinimum: true, commentAtMinimum: true });
+
+    const { error, comment, viewportHeight } = await readStack();
+
+    expect(Math.min(error.top, comment.top)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(error.bottom, comment.bottom)).toBeLessThanOrEqual(viewportHeight);
+  });
+
+  test('keeps both at their minimums, apart, past the edge of a window shorter than the two', async({ page }) => {
+    const { full, heights } = await splitHeights();
+
+    await page.setViewportSize({ width: 1280, height: heights.belowMinimums });
+
+    await expect.poll(async() => {
+      const { error, comment, viewportHeight } = await grid.stackState();
+      const errorNow = error ? error.bottom - error.top : 0;
+      const commentNow = comment ? comment.bottom - comment.top : 0;
+
+      return {
+        errorAtMinimum: errorNow >= full.errorMinHeight - PIXEL,
+        commentAtMinimum: commentNow >= full.twoLinesHeight - PIXEL,
+        pastTheEdge: !!comment && comment.bottom > viewportHeight,
+      };
+    }).toEqual({ errorAtMinimum: true, commentAtMinimum: true, pastTheEdge: true });
+
+    const { error, comment, gap } = await readStack();
+
+    expect(comment.top).toBeGreaterThanOrEqual(error.bottom + gap - PIXEL);
+  });
+
+  test('keeps an error popup with no comment at its minimum, past the window edge', async({ page }) => {
+    const full = await readStack();
+
+    await grid.removeComment(...ERROR_AND_COMMENT);
+    await expect(grid.comment()).toBeHidden();
+    await page.setViewportSize({ width: 1280, height: full.errorMinHeight });
+
+    await expect.poll(async() => {
+      const { error, viewportHeight } = await grid.stackState();
+      const errorNow = error ? error.bottom - error.top : 0;
+
+      return {
+        atMinimum: errorNow >= full.errorMinHeight - PIXEL && errorNow <= full.errorMinHeight + (PIXEL * 2),
+        pastTheEdge: !!error && error.bottom > viewportHeight,
+      };
+    }).toEqual({ atMinimum: true, pastTheEdge: true });
   });
 });

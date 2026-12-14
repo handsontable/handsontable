@@ -63,9 +63,11 @@ export interface StackChange {
  */
 export interface StackState {
   error: Box | null;
+  errorTitle: Box | null;
   comment: Box | null;
   errorScrolls: boolean;
   twoLinesHeight: number;
+  errorMinHeight: number;
   viewportHeight: number;
 }
 
@@ -88,7 +90,10 @@ interface CommentPopupWindow {
     setDataAtCell(row: number, col: number, value: unknown): void;
     view: { getFirstRenderedVisibleRow(): number | null, getFirstPartiallyVisibleRow(): number | null };
     addHook(name: string, callback: () => void): void;
-    getPlugin(name: 'comments'): { showAtCell(row: number, col: number): boolean };
+    getPlugin(name: 'comments'): {
+      showAtCell(row: number, col: number): boolean;
+      removeCommentAtCell(row: number, col: number): void;
+    };
   };
 }
 
@@ -186,6 +191,13 @@ export class CommentPopupPage {
   }
 
   /**
+   * The message part of the error popup, the part that scrolls in a capped popup.
+   */
+  errorMessage(): Locator {
+    return this.page.locator('.htValidationMessage__message');
+  }
+
+  /**
    * A field outside the grid.
    */
   outsideField(): Locator {
@@ -249,7 +261,16 @@ export class CommentPopupPage {
   }
 
   /**
-   * The scroll offsets inside the error popup and the comment's textarea, read in one evaluation after the grid
+   * Removes the comment of a cell through the API, so the cell's error popup shows alone.
+   */
+  async removeComment(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => {
+      (window as unknown as CommentPopupWindow).hot.getPlugin('comments').removeCommentAtCell(r, c);
+    }, [row, col]);
+  }
+
+  /**
+   * The scroll offsets inside the error popup's message and the comment's textarea, read in one evaluation after the grid
    * rendered and two animation frames passed, so a placement the render or the frames made has run.
    */
   async popupScrollTopsAfterRender(): Promise<{ error: number, comment: number }> {
@@ -258,18 +279,18 @@ export class CommentPopupPage {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
       return {
-        error: (document.querySelector('.htValidationMessage') as HTMLElement).scrollTop,
+        error: (document.querySelector('.htValidationMessage__message') as HTMLElement).scrollTop,
         comment: (document.querySelector('.htCommentsContainer .htCommentTextArea') as HTMLElement).scrollTop,
       };
     });
   }
 
   /**
-   * The scroll offsets inside the error popup and the comment's textarea.
+   * The scroll offsets inside the error popup's message and the comment's textarea.
    */
   async popupScrollTops(): Promise<{ error: number, comment: number }> {
     return this.page.evaluate(() => ({
-      error: (document.querySelector('.htValidationMessage') as HTMLElement).scrollTop,
+      error: (document.querySelector('.htValidationMessage__message') as HTMLElement).scrollTop,
       comment: (document.querySelector('.htCommentsContainer .htCommentTextArea') as HTMLElement).scrollTop,
     }));
   }
@@ -415,7 +436,8 @@ export class CommentPopupPage {
   }
 
   /**
-   * Reads the error popup and the comment box of the stack (`StackState`).
+   * Reads the error popup, its title, and the comment box of the stack (`StackState`). The error popup's minimum is
+   * its title and two lines of its message, with the message's top margin and the popup's padding and borders.
    */
   async stackState(): Promise<StackState> {
     return this.page.evaluate(() => {
@@ -429,16 +451,31 @@ export class CommentPopupPage {
         return { left, top, right, bottom };
       };
       const error = document.querySelector('.htValidationMessage') as HTMLElement | null;
+      const title = document.querySelector('.htValidationMessage__title') as HTMLElement | null;
+      const message = document.querySelector('.htValidationMessage__message') as HTMLElement | null;
       const field = document.querySelector('.htCommentsContainer .htCommentTextArea') as HTMLTextAreaElement | null;
+      const sides = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'] as const;
       const style = field ? getComputedStyle(field) : null;
-      const chrome = style ? (['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'] as const)
-        .reduce((sum, key) => sum + parseFloat(style[key]), 0) : 0;
+      const chrome = style ? sides.reduce((sum, key) => sum + parseFloat(style[key]), 0) : 0;
+      const shown = !!error && !error.hidden;
+      let errorMinHeight = 0;
+
+      if (shown && title && message) {
+        const errorStyle = getComputedStyle(error);
+        const messageStyle = getComputedStyle(message);
+
+        errorMinHeight = Math.ceil(sides.reduce((sum, key) => sum + parseFloat(errorStyle[key]), 0) +
+          title.getBoundingClientRect().height + parseFloat(messageStyle.marginTop) +
+          (parseFloat(messageStyle.lineHeight) * 2));
+      }
 
       return {
-        error: error && !error.hidden ? read(error) : null,
+        error: shown ? read(error) : null,
+        errorTitle: shown ? read(title) : null,
         comment: read(field),
-        errorScrolls: !!error && error.scrollHeight > error.clientHeight + 1,
+        errorScrolls: shown && !!message && message.scrollHeight > message.clientHeight + 1,
         twoLinesHeight: style ? Math.ceil((parseFloat(style.lineHeight) * 2) + chrome) : 0,
+        errorMinHeight,
         viewportHeight: document.documentElement.clientHeight,
       };
     });

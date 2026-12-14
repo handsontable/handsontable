@@ -299,7 +299,7 @@ describe('cellPopup placement', () => {
       expect(result).toEqual({ left: 200, top: 304 });
     });
 
-    it('does not shrink under its minimum height: it is capped and moved into the limit only when even that fits nowhere', () => {
+    it('does not shrink under its minimum height, and stays under its base past the window edge when even that fits nowhere', () => {
       expect(computeStackedCellPopupPosition({
         base: { left: 110, top: 30, right: 190, bottom: 70 },
         popup: { width: 150, height: 60 },
@@ -307,7 +307,7 @@ describe('cellPopup placement', () => {
         gap,
         direction: 'ltr',
         minHeight: 40,
-      })).toEqual({ left: 110, top: 100 - 60 - CELL_POPUP_PADDING });
+      })).toEqual({ left: 110, top: 74, maxHeight: 40 });
     });
 
     it('moves a popup that leaves the inline end of the limit back into it', () => {
@@ -327,7 +327,7 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 110, top: 94 });
     });
 
-    it('caps the size to the room inside the viewport when the viewport is too small too', () => {
+    it('caps the width to the viewport and stays under its base when the viewport is too small too', () => {
       expect(computeStackedCellPopupPosition({
         base: { left: 110, top: 60, right: 190, bottom: 80 },
         popup: { width: 280, height: 200 },
@@ -335,7 +335,110 @@ describe('cellPopup placement', () => {
         bounds: { left: 100, top: 50, right: 300, bottom: 150 },
         gap,
         direction: 'ltr',
-      })).toEqual({ left: 12, top: 12, maxWidth: 176, maxHeight: 76 });
+      })).toEqual({ left: 12, top: 84, maxWidth: 176 });
+    });
+  });
+
+  describe('computeCellPopupPosition with a minimum height', () => {
+    it('caps the popup to the room, as without one, while the room holds the minimum', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 20, width: 50, height: 23 },
+        popup: { width: 120, height: 200 },
+        viewport: { width: 1000, height: 100 },
+        direction: 'ltr',
+        minHeight: 60,
+      })).toEqual({ left: 250, top: 20, maxHeight: 100 - (CELL_POPUP_PADDING * 2) });
+    });
+
+    it('does not cap a popup alone under its minimum: it runs past the window edge', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 20, width: 50, height: 23 },
+        popup: { width: 120, height: 200 },
+        viewport: { width: 1000, height: 50 },
+        direction: 'ltr',
+        minHeight: 60,
+      })).toEqual({ left: 250, top: CELL_POPUP_PADDING, maxHeight: 60 });
+    });
+
+    it('does not cap the popup under its minimum to keep the reserve', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 20, width: 50, height: 23 },
+        popup: { width: 120, height: 400 },
+        viewport: { width: 1000, height: 300 },
+        direction: 'ltr',
+        reserve: 60,
+        minHeight: 250,
+      })).toEqual({ left: 250, top: CELL_POPUP_PADDING, maxHeight: 250 });
+    });
+
+    it('leaves a popup shorter than its minimum as it is', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 20, width: 50, height: 23 },
+        popup: { width: 120, height: 40 },
+        viewport: { width: 1000, height: 50 },
+        direction: 'ltr',
+        minHeight: 60,
+      })).toEqual({ left: 250, top: CELL_POPUP_PADDING });
+    });
+  });
+
+  describe('the split of a short window between an error popup and a comment', () => {
+    const gap = 4;
+    const cell = { left: 200, top: 20, width: 50, height: 23 };
+    const error = { width: 120, height: 150, minHeight: 70 };
+    const comment = { width: 120, height: 200, minHeight: 40 };
+
+    /**
+     * Places the error popup with the comment's minimum kept free under it, then the comment under the error popup,
+     * as the two owners do.
+     *
+     * @param {number} height The window's height.
+     * @returns {{ error: { top: number, bottom: number }, comment: { top: number, bottom: number } }}
+     */
+    function placeStack(height: number) {
+      const viewportOfHeight = { width: 1000, height };
+      const base = computeCellPopupPosition({
+        cell,
+        popup: { width: error.width, height: error.height },
+        viewport: viewportOfHeight,
+        direction: 'ltr',
+        reserve: comment.minHeight + gap,
+        minHeight: error.minHeight,
+      });
+      const baseBottom = base.top + (base.maxHeight ?? error.height);
+      const stacked = computeStackedCellPopupPosition({
+        base: { left: base.left, top: base.top, right: base.left + error.width, bottom: baseBottom },
+        popup: { width: comment.width, height: comment.height },
+        viewport: viewportOfHeight,
+        gap,
+        direction: 'ltr',
+        minHeight: comment.minHeight,
+      });
+
+      return {
+        error: { top: base.top, bottom: baseBottom },
+        comment: { top: stacked.top, bottom: stacked.top + (stacked.maxHeight ?? comment.height) },
+      };
+    }
+
+    it('shrinks neither while the window holds both', () => {
+      expect(placeStack(600)).toEqual({ error: { top: 20, bottom: 170 }, comment: { top: 174, bottom: 374 } });
+    });
+
+    it('shrinks the comment first', () => {
+      expect(placeStack(300)).toEqual({ error: { top: 20, bottom: 170 }, comment: { top: 174, bottom: 288 } });
+    });
+
+    it('shrinks the error popup once the comment is at its minimum', () => {
+      expect(placeStack(180)).toEqual({ error: { top: 12, bottom: 124 }, comment: { top: 128, bottom: 168 } });
+    });
+
+    it('keeps both at their minimums, one under the other, when the window holds only that', () => {
+      expect(placeStack(130)).toEqual({ error: { top: 12, bottom: 82 }, comment: { top: 86, bottom: 126 } });
+    });
+
+    it('keeps both at their minimums with no overlap, past the window edge, in a window below their sum', () => {
+      expect(placeStack(100)).toEqual({ error: { top: 12, bottom: 82 }, comment: { top: 86, bottom: 126 } });
     });
   });
 });

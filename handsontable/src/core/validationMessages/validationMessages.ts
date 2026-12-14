@@ -56,6 +56,10 @@ const POPUP_CLASS_NAME = 'htValidationMessage';
 const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';
 const POPUP_MESSAGE_CLASS_NAME = 'htValidationMessage__message';
 const DESCRIPTION_CLASS_NAME = 'htValidationMessageText';
+/**
+ * The lines of the message a popup capped to a short window keeps, under its title.
+ */
+const MIN_MESSAGE_LINES = 2;
 const DESCRIBED_BY_ATTRIBUTE = 'aria-describedby';
 /**
  * The order index of the `afterRender` listener: below the default 0 of the focus manager's, which moves the focus
@@ -522,7 +526,8 @@ export class ValidationMessages {
 
   /**
    * Places the shown popup at its cell (`#place()`). The room the comment of the cell needs at its smallest is kept
-   * free under the popup, so the two never overlap.
+   * free under the popup, so the two never overlap. The popup does not shrink under its title and two lines of the
+   * message (`#measureMinHeight()`).
    *
    * @returns {boolean} `false` when the cell is not rendered.
    */
@@ -534,13 +539,15 @@ export class ValidationMessages {
       return false;
     }
 
-    const { scrollTop } = popup;
+    const message = this.#popupMessage!;
+    const { scrollTop } = message;
 
     popup.style.maxHeight = '';
     popup.style.maxWidth = '';
 
     const { documentElement } = this.hot.rootDocument;
     const { width, height } = popup.getBoundingClientRect();
+    const minHeight = Math.min(height, this.#measureMinHeight());
     const cellRect = TD.getBoundingClientRect();
     const gridRect = this.hot.rootElement.getBoundingClientRect();
     const edges = measureCellPopupBandEdges(this.hot);
@@ -557,18 +564,38 @@ export class ValidationMessages {
         this.#activeCell!,
         this.hot.stylesHandler?.getResolvedLength(CELL_POPUP_STACK_GAP) ?? 0,
       ),
+      minHeight,
     });
     const containingBlock = getFixedContainingBlockRect(popup);
 
     popup.style.left = `${position.left - containingBlock.left}px`;
     popup.style.top = `${position.top - containingBlock.top}px`;
     popup.style.maxHeight = position.maxHeight === undefined ? '' : `${position.maxHeight}px`;
-    popup.scrollTop = scrollTop;
+    message.scrollTop = scrollTop;
     popup.style.maxWidth = position.maxWidth === undefined ? '' : `${position.maxWidth}px`;
     clipCellPopup(popup, cellRect, edges);
-    reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, { element: popup, cell: this.#activeCell! });
+    reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, { element: popup, cell: this.#activeCell!, minHeight });
 
     return true;
+  }
+
+  /**
+   * Measures the smallest height the popup shrinks to in a short window: its title and two lines of the message,
+   * with the message's top margin and the popup's padding and borders (the popup is `border-box`).
+   *
+   * @returns {number}
+   */
+  #measureMinHeight(): number {
+    const { rootWindow } = this.hot;
+    const popupStyle = rootWindow.getComputedStyle(this.#popup!);
+    const messageStyle = rootWindow.getComputedStyle(this.#popupMessage!);
+    const lineHeight = parseFloat(messageStyle.lineHeight) || (parseFloat(messageStyle.fontSize) * 1.2) || 0;
+    const chrome = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
+      .reduce((sum, key) => sum + (parseFloat(popupStyle[key as keyof CSSStyleDeclaration] as string) || 0), 0);
+    const title = this.#popupTitle!.getBoundingClientRect().height;
+    const margin = parseFloat(messageStyle.marginTop) || 0;
+
+    return Math.ceil(chrome + title + margin + (lineHeight * MIN_MESSAGE_LINES));
   }
 
   /**
