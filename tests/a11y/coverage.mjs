@@ -41,7 +41,7 @@ export const PLUGIN_COVERAGE = {
   dataProvider: { pages: ['data-provider-sheets-bar'] },
   dialog: { pages: ['dialog', 'loading'] },
   dragToScroll: { none: 'scrolls the grid while a pointer drags and draws nothing of its own' },
-  dropdownMenu: { pages: ['dropdown-menu', 'filters-conditions'] },
+  dropdownMenu: { pages: ['dropdown-menu', 'dropdown-menu-sections', 'filters-conditions'] },
   editableHeaders: { pages: ['editable-headers'] },
   emptyDataState: { pages: ['empty-data'] },
   exportFile: { none: 'writes data to a file and draws no element of its own' },

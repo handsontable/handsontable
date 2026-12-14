@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Aucune option disponible',
   [C.CONTEXTMENU_LABEL]: 'Menu contextuel',
   [C.DROPDOWNMENU_LABEL]: 'Menu de la colonne',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Actions de la colonne',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Insérer une ligne en haut',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Insérer une ligne en bas',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Insérer une colonne à gauche',

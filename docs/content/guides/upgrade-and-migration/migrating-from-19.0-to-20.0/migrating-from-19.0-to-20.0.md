@@ -48,6 +48,8 @@ These changes apply only if you use the feature, option, or API the change names
 | [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
 | [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
 | [The `autocomplete` and `dropdown` lists are a listbox](#the-autocomplete-and-dropdown-lists-are-a-listbox) | CSS, code, or tests that reach into the list of an `autocomplete` or `dropdown` editor: `.autocompleteEditor`, or `.handsontable.listbox` and table cells of these two lists (the `handsontable` cell type keeps them); custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `htEditor`, `htContainer`, or `htOptions`; cells that set the `handsontable` option; CSS on `.handsontableEditor` for the `multiselect` editor | Target `.ht-editor__list` and `.ht-listbox__option`; read choices from the editor, not from a nested grid |
+| [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
+| [A `dropdownMenu` entry with a `render` function is a section](#a-dropdownmenu-entry-with-a-render-function-is-a-section) | `dropdownMenu` arrays that hold an object with a `render` function | Rename a `render` property that is your own. To draw an item, use `renderer` |
 
 ### 1. The list editors edit in a single-line input
 
@@ -947,6 +949,53 @@ class CustomAutocompleteEditor extends Handsontable.editors.AutocompleteEditor {
 
 :::
 
+### 20. A menu item object with a predefined key keeps that item's action
+
+In the array form of [`contextMenu`](@/api/options.md#contextmenu) and [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry can be an object. When that object's `key` names a predefined item, or an item a plugin adds, the object now changes that item: every property you leave out stays as the item has it. That includes the item's action (`callback`), its `hidden` and `disabled` rules, its check mark (`checkable`, `checked`), and its submenu. The object form of `items` already worked this way.
+
+In 19.x, such an entry replaced the item. An object with only a `key` and a `name` drew a menu row that did nothing when you clicked it.
+
+```js
+// 19.x: the row is named "Add a column before", and a click does nothing
+// 20.0: the row is named "Add a column before", and a click inserts a column
+dropdownMenu: [{ key: 'col_left', name: 'Add a column before' }, 'col_right'],
+```
+
+The same applies when the menu has a `callback` of its own, in the object form of the option. In 19.x, a click on such an entry ran only the menu's `callback`. Now the predefined item's action runs first, and then the menu's `callback`.
+
+```js
+// 19.x: a click runs the menu's callback only
+// 20.0: a click inserts a row, and then runs the menu's callback
+contextMenu: {
+  callback(key) { /* ... */ },
+  items: [{ key: 'row_above', name: 'Insert' }],
+},
+```
+
+**Do this:** if an entry reuses a predefined key for an item of your own, give that item a key of its own. Otherwise it now inherits every property of the predefined item that you don't set: its action, its `hidden` and `disabled` rules, its check mark, and, for `alignment`, its submenu.
+
+```js
+// Before: an unrelated item under the predefined `alignment` key
+contextMenu: [{ key: 'alignment', name: 'Align to grid', callback() { /* ... */ } }],
+
+// After: its own key
+contextMenu: [{ key: 'align_to_grid', name: 'Align to grid', callback() { /* ... */ } }],
+```
+
+### 21. A `dropdownMenu` entry with a `render` function is a section
+
+In the array form of [`dropdownMenu`](@/api/options.md#dropdownmenu), an entry with a `render` function is now a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a group of controls drawn below the menu items. A section needs a `key` and a `title`. An entry with a `render` function and no `title`, or no `key`, is left out of the menu, with a console warning.
+
+In 19.x, the menu never read `render`, so an item that had this property was drawn as an item, also when it had no `key`.
+
+```js
+// 19.x: a menu item named "Note"; `render` is not called
+// 20.0: no item; the entry is left out, because a section needs a `title`
+dropdownMenu: [{ key: 'note', name: 'Note', render(element) { /* ... */ } }],
+```
+
+**Do this:** if `render` is a property of your own on a menu item, rename it. To draw the content of an item, use `renderer`. To add a section, give the entry a `key` and a `title`.
+
 ## TypeScript-only changes
 
 These changes affect type checking only. Your app runs the same. The table also links the type change that comes with
@@ -957,6 +1006,7 @@ a change in another group.
 | [A validator function gets `this: CellProperties`](#a-validator-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a validator, or calls a validator it reads back from the settings | Accept `CellProperties` as `this`; call the validator with the cell properties |
 | [A `cells` or `source` function gets `this: CellProperties`](#a-cells-or-source-function-gets-this-typed-as-cellproperties) | TypeScript code that declares another `this` on a `cells` or `source` function, calls one it reads back from the settings, or relied on `this` being `any` there | Accept `CellProperties` as `this`; call the function with the cell properties; fix the code the stricter `this` now checks |
 | [List editors' `TEXTAREA` is an `HTMLInputElement`](#the-list-editors-edit-in-a-single-line-input) | TypeScript subclasses of `AutocompleteEditor`, `DropdownEditor`, or `HandsontableEditor` that type or assign `TEXTAREA` as an `HTMLTextAreaElement` | Type it as `HTMLInputElement` |
+| [`dropdownMenu` also takes a list function](#the-dropdownmenu-option-type-includes-the-list-forms) | TypeScript code that reads `getSettings().dropdownMenu` and handles each member of its type | Handle a function, and an array that holds objects |
 
 ### 1. A validator function gets `this` typed as `CellProperties`
 
@@ -1115,3 +1165,9 @@ if (typeof settings.cells === 'function') {
 - `CellProperties` keeps its index signature, so a property name the type does not list still compiles.
 
 :::
+
+### 3. The `dropdownMenu` option type includes the list forms
+
+The [`dropdownMenu`](@/api/options.md#dropdownmenu) option now also takes a function that returns the list, and an array that mixes item keys, item objects, and sections. Its type changed from `boolean | object | string[]` to `boolean | object | string[] | DropdownMenuList | DropdownMenuSettings`. A configuration that compiled before still compiles. `DropdownMenuSettings` names the keys of the object form (`items`, `callback`, `uiContainer`), so a list function or a section written inline in `items` gets its parameter types.
+
+**Do this:** if your code reads the option back, for example from `getSettings().dropdownMenu`, and narrows it member by member, handle the two new forms. `DropdownMenuList`, `DropdownMenuEntry`, `DropdownMenuSection`, and `DropdownMenuSettings` are exported from `handsontable/plugins/dropdownMenu`.
