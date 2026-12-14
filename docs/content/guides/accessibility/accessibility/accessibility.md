@@ -25,7 +25,6 @@ vue:
   metaTitle: Accessibility | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Accessibility
-menuTag: updated
 addedIn: "14.0.0"
 ---
 Handsontable DataGrid supports keyboard navigation, screen readers, and ARIA roles. Use these steps to configure accessible behavior for your users.

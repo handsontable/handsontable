@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Checkbox cell type
 metaTitle: Checkbox cell type | Handsontable DataGrid for JavaScript

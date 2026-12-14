@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: tutorial
 title: Binding to data
 metaTitle: Binding to data | Handsontable DataGrid for JavaScript

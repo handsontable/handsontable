@@ -19,7 +19,6 @@ vue:
   metaTitle: Dropped features reference | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Import and export
-menuTag: new
 addedIn: "19.0.0"
 ---
 

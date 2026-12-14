@@ -11,12 +11,17 @@ import { readFileSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import matter from 'gray-matter';
+import { resolveHotVersion } from './lib/hot-version.mjs';
+import { isMenuTagVisible, readMenuTag } from './lib/menu-tag.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Resolve paths relative to this file (docs/src/sidebar.mjs)
 const CONTENT_DIR = join(__dirname, '..', 'content');
+
+// The version this build documents decides which stamped chips still show.
+const BUILD_VERSION = resolveHotVersion(join(__dirname, '..'));
 
 const { guides } = require('../content/sidebars.js');
 const { sidebar: apiItems } = require('../content/api/sidebar.js');
@@ -63,19 +68,23 @@ function getTitle(path) {
 }
 
 /**
- * Returns the `menuTag` frontmatter value for a content path, or null if not found.
+ * Returns the `menuTag` frontmatter value for a content path when its chip
+ * shows in this build, or null. A tag stamped by an earlier release
+ * (`menuTagVersion`) has expired; see `src/lib/menu-tag.mjs`.
  * Supported values: 'new' | 'updated'
  *
  * @param {string} path - e.g. "guides/getting-started/installation/installation"
+ * @param {string} [buildVersion] - Defaults to the `handsontable/package.json` version.
+ * @param {string} [contentDir] - Defaults to `docs/content`.
  */
-function getMenuTag(path) {
-  const mdFile = join(CONTENT_DIR, `${path}.md`);
+export function getMenuTag(path, buildVersion = BUILD_VERSION, contentDir = CONTENT_DIR) {
+  const mdFile = join(contentDir, `${path}.md`);
 
   if (existsSync(mdFile)) {
     try {
-      const { data } = matter(readFileSync(mdFile, 'utf-8'));
+      const menuTag = readMenuTag(matter(readFileSync(mdFile, 'utf-8')).data);
 
-      if (data.menuTag) return String(data.menuTag).toLowerCase();
+      if (isMenuTagVisible(menuTag, buildVersion)) return menuTag.tag;
     } catch {
       // Fall through to null
     }

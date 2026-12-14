@@ -85,6 +85,26 @@ for (const cellType of CELL_TYPES) {
       }
     });
 
+    test('gives the emphasis of the typed text no role, so an option reads as one word', async() => {
+      // The option draws the typed `Al` as `strong.ht-listbox__match` beside the rest of the label. VoiceOver with
+      // Chromium read the emphasis as a run of its own with its role (`Al strong fa`).
+      await grid.goto();
+      await grid.openEditorAt(0, 0);
+
+      const options = grid.listbox('A, row 1').getByRole('option');
+
+      await expect(options).toHaveText(['Alpha', 'Alfa', 'Alto']);
+
+      for (const [index, label] of ['Alpha', 'Alfa', 'Alto'].entries()) {
+        const match = options.nth(index).locator('strong.ht-listbox__match');
+
+        await expect(match).toHaveText('Al');
+        await expect(match).toHaveAttribute('role', 'presentation');
+        await expect(options.nth(index)).toHaveAccessibleName(label);
+        await expect.poll(() => options.nth(index).ariaSnapshot()).toBe(`- option "${label}"`);
+      }
+    });
+
     test('keeps the table markup hidden after typing reloads the list', async() => {
       await grid.goto();
       await grid.openEditorAt(0, 0);

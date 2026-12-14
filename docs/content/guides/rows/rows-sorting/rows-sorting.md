@@ -34,7 +34,6 @@ vue:
   metaTitle: Rows sorting | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Rows
-menuTag: updated
 ---
 Sort rows alphabetically or numerically, in ascending, descending, or a custom order, by one or multiple columns.
 

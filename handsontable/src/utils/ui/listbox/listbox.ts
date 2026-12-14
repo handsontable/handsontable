@@ -1,3 +1,4 @@
+import { A11Y_PRESENTATION } from '../../../helpers/a11y';
 import { createActiveItemModel } from '../list/activeItem';
 import { createListView } from '../list/listView';
 import { createWindowing } from '../list/windowing';
@@ -190,6 +191,10 @@ export function createListbox(options: ListboxOptions): Listbox {
 
       if (ariaTags) {
         li.setAttribute('role', 'option');
+
+        // VoiceOver with Chromium reads an emphasized match as a run of its own, with the role of the emphasis
+        // ("Al strong fa"). Without a role of its own the match is plain text, and the option reads as one word.
+        li.querySelectorAll(`.${MATCH_CLASS}`).forEach(match => match.setAttribute(...A11Y_PRESENTATION()));
 
         if (option.disabled) {
           li.setAttribute('aria-disabled', 'true');

@@ -17,7 +17,6 @@ vue:
   metaTitle: How to use icons in cells | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Accessories and menus
-menuTag: updated
 ---
 
 Render an icon from the [icon pack](@/guides/accessories-and-menus/icon-pack/icon-pack.md) inside a cell, and wire up an icon-only control so it stays accessible to screen reader users.

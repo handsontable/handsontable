@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Dropdown cell type
 metaTitle: Dropdown cell type | Handsontable DataGrid for JavaScript

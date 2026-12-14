@@ -19,7 +19,6 @@ vue:
   metaTitle: Import and export | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Import and export
-menuTag: new
 ---
 
 Handsontable DataGrid exports its data to Excel (`.xlsx`) and CSV files, and imports Excel workbooks. Two plugins do the work, with no library to install: `ExportFile` writes files, and `ImportFile` reads them. This page shows which guide covers your task.

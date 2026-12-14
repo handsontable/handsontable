@@ -19,7 +19,6 @@ vue:
   metaTitle: Understanding rendering | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Optimization
-menuTag: new
 ---
 Learn what a render does, which cells it covers, what it costs, and when you need to call [`render()`](@/api/core.md#render) yourself.
 

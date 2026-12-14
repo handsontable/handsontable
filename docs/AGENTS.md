@@ -459,7 +459,14 @@ addedIn: "17.0.0"         # Optional; version that introduced the feature -- see
 - `title` is the only H1. Do not add `# Title` in the Markdown body.
 - `description` is used in SEO meta and link previews -- make it specific and accurate.
 - `tags` must be lowercase kebab-case.
-- `menuTag` controls the sidebar badge. Set `menuTag: new` when you add a new page, and `menuTag: updated` when you make a substantive content change to an existing page. Omit it for trivial fixes -- typos, snippet/link corrections -- and for changelog and migration-guide pages. Existing tags are refreshed by hand for releases (for example, the RELEASE-631 batch), so leave any existing tag in place.
+- `menuTag` controls the sidebar badge, and the badge only means something while it is rare. Set it only for:
+  - `new`: a new page for a new feature. Not a new page about an existing feature, a split or reorganized page, a hub page, or a recipe.
+  - `updated`: a change the reader acts on, central to the page: a new option, method, hook, or plugin capability documented there, a changed default or behavior, or a breaking change or deprecation.
+
+  Never for typos, rewording, restructuring, link or snippet fixes, new or reworked examples or screenshots, a one-line mention, TypeScript or accessibility wording, or SEO and metadata edits. Changelog and migration-guide pages get no tag. When unsure, leave the tag out.
+- **Badges expire by themselves; never remove a badge only to expire it.** A tag without `menuTagVersion` is pending: it belongs to the next release cut from the branch, and every build shows it. The `stable-prepare` job of an `X.Y.0` release runs `scripts/stamp-menu-tags.mjs`, which writes `menuTagVersion: "X.Y"` as the first frontmatter line of every pending page (a patch release stamps nothing). A build then shows a stamped badge only when `handsontable/package.json` is on that line (`src/lib/menu-tag.mjs`), so the badge drops at the next minor or major release. The stamp is written at the stable release, not at an RC, so picks to the release branch after rc1 are stamped too, and develop, master, and the prod-docs branch get the same line through the merge-back and the cut. The script leaves three kinds of pending page unstamped, so at worst their badge shows one release longer: a page whose `menuTag` on develop changed since the cut, a page develop has no file for at that path (moved or deleted), and a page whose stamp would conflict when the release merges back into develop (it simulates that merge with `git merge-tree`; a page develop deleted, or whose first frontmatter key develop edited, conflicts). Develop keeps moving until the merge-back, so a pull request that changes or removes a stamped page's `menuTag` in that window would merge cleanly and leave the stamp on develop's tag; the merge-back removes those stamps, and any stamp left on a page with no tag, and commits that (`--unstamp-replaced`). The docs sync does the same inside each pick: a develop commit that removes a tag before the stamp reaches develop would leave the stamp alone on `prod-docs/X.Y` (`dropOrphanStamps()` in `.github/scripts/lib/docs-sync/git-apply.mjs`). The automatic merge-back refuses a push that lost a stamp, or that still has one on a tag develop changed (`--verify`); when that merge needs a pull request instead, the pull request body names the same command for the person who resolves it.
+- **Known limit:** a page whose tag was pending at the release cut is stamped with that release even when develop made a second qualifying change to it before the stable release. Its badge then drops one release early. After the merge-back, re-flag it as below.
+- **Writers never add or change `menuTagVersion`; they delete it only to re-flag or remove a tag.** To flag a new qualifying change on a page that already has a stamp, set the `menuTag` and delete the `menuTagVersion` line, which makes the tag pending again. To remove a tag, remove both lines. `npm run build` runs `docs:validate-menu-tags`, which rejects a `menuTag` other than `new` or `updated`, an unquoted or malformed stamp (YAML reads `19.10` as the number 19.1), and a stamp without a tag.
 - `addedIn` names the Handsontable version that introduced the feature the page documents, as a quoted `"MAJOR.MINOR.PATCH"` string. It renders an "Added in Handsontable X.Y.Z" badge next to the title and writes the same sentence under the H1 of the page's Markdown and llms outputs, so readers and LLMs can tell whether their version has the feature. Set it when the page documents a feature introduced in 14.0.0 or later (the changelog's "Added" entry or the option's `@since` tag is the source); a page without it documents a feature available in every version this site serves. Do not set it on recipes, on pages that are new but describe an old feature, or for a feature that is one section of an older page. `npm run build` runs `docs:validate-added-in`, which rejects unquoted values (YAML reads `17.0` as the number 17) and versions that were never released.
 
 ---
@@ -562,7 +569,7 @@ an absolute `https://handsontable.com/docs/...` URL. Full rule: `.changelogs/REA
 
 Register new pages in `content/guides/sidebar.js`. A page not registered there will not appear in navigation.
 
-A page's sidebar badge (**New** / **Updated**) is driven by the `menuTag` frontmatter field (see Section 2.6), not by `sidebar.js`.
+A page's sidebar badge (**New** / **Updated**) is driven by the `menuTag` frontmatter field and expires through its `menuTagVersion` stamp (see Section 2.6), not by `sidebar.js`.
 
 ---
 
@@ -595,7 +602,7 @@ Copy and complete this checklist in your PR description:
 - [ ] Tutorials have "What you learned" and "Next steps" sections
 - [ ] How-tos have a "Result" section
 - [ ] New page registered in `content/guides/sidebar.js`
-- [ ] `menuTag: new` set on new pages / `menuTag: updated` set on substantively changed pages (omit for trivial fixes, changelogs, and migration guides)
+- [ ] `menuTag: new` only on a new page for a new feature, `menuTag: updated` only for a change the reader acts on (2.6); no `menuTagVersion` written by hand
 - [ ] `addedIn: "X.Y.Z"` set when the page documents a feature introduced in 14.0.0 or later (see 2.6)
 - [ ] Microsoft trademark disclaimer added where "Excel" is mentioned
 - [ ] TypeScript example exists; JS generated via `npm run docs:code-examples:generate-js`

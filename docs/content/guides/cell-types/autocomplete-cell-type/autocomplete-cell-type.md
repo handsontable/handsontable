@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Autocomplete cell type
 metaTitle: Autocomplete cell type | Handsontable DataGrid for JavaScript

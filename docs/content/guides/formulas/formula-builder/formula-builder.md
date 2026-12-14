@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Formula builder
 metaTitle: Formula builder | Handsontable DataGrid for JavaScript
