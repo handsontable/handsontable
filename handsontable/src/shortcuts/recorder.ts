@@ -16,6 +16,25 @@ const modifierKeysObserver = createKeysObserver();
 const modKeyListenerRefs = new WeakMap<HTMLElement, number>();
 
 /**
+ * How many `keydown` events the recorders are handling right now. A shortcut can dispatch another `keydown`
+ * from its callback, so this is a depth, not a flag.
+ */
+let keyDownDepth = 0;
+
+/**
+ * Checks whether a recorder is handling a `keydown` event at the moment, from its `beforeKeyDown` hook to its
+ * `afterKeyDown` hook. A selection change made while this is true comes from a key the user pressed; one made
+ * outside it comes from the pointer or the API. Every grid on the page shares it, so a key handled by one grid
+ * (a menu's Tab moving the grid's selection) counts for all of them.
+ *
+ * @private
+ * @returns {boolean}
+ */
+export function isKeyDownInProgress(): boolean {
+  return keyDownDepth > 0;
+}
+
+/**
  * Re-syncs the observer with the modifier keys that the event reports as held.
  *
  * The OS can consume a modifier key's `keyup` (e.g. the macOS Cmd+Shift+4 screenshot shortcut),
@@ -98,7 +117,7 @@ export function useRecorder(
    * @private
    * @param {KeyboardEvent} event The event object
    */
-  const onkeydown = (event: KeyboardEvent) => {
+  const handleKeyDown = (event: KeyboardEvent) => {
     const tableShortcutsAllowed = handleEvent(event) !== false;
 
     if (tableShortcutsAllowed) {
@@ -168,6 +187,23 @@ export function useRecorder(
     }
 
     afterKeyDown(event);
+  };
+
+  /**
+   * `KeyboardEvent`'s listener. It marks the `keydown` as in progress while it is handled
+   * (`isKeyDownInProgress()`), also when a shortcut throws.
+   *
+   * @private
+   * @param {KeyboardEvent} event The event object
+   */
+  const onkeydown = (event: KeyboardEvent) => {
+    keyDownDepth += 1;
+
+    try {
+      handleKeyDown(event);
+    } finally {
+      keyDownDepth -= 1;
+    }
   };
 
   /**

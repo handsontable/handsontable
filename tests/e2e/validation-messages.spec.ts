@@ -66,6 +66,25 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       await expect(grid.popupMessage()).toHaveText(QTY_MESSAGE);
     });
 
+    test('opens nothing at once on a click, opens after the hover delay while the pointer rests, and closes on leave', async({ page }) => {
+      await grid.cell(0, COLUMN.qty).click();
+      await expect(grid.cell(0, COLUMN.qty)).toBeFocused();
+
+      await expect(grid.popup()).toBeHidden();
+
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+
+      await expect(grid.popup()).toBeVisible();
+      await expect(grid.popupMessage()).toHaveText(QTY_MESSAGE);
+
+      await page.mouse.move(5, 5);
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+
+      await expect(grid.popup()).toBeHidden();
+      await expect(grid.cell(0, COLUMN.qty)).toBeFocused();
+      await expect(grid.cell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+    });
+
     test('shows the title and the message of the `validationMessage` option', async({ page }) => {
       await grid.cell(0, COLUMN.code).hover();
       await page.clock.runFor(HOVER_DELAY_MS + 10);
@@ -176,6 +195,30 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       await expect(grid.popupMessage()).toHaveText(QTY_MESSAGE);
 
       await page.keyboard.press('ArrowDown');
+
+      await expect(grid.popup()).toBeHidden();
+    });
+
+    test('opens nothing when the API selects an invalid cell, and opens once a key moves back to it', async({ page }) => {
+      await grid.selectCell(0, COLUMN.qty);
+      await expect(grid.cell(0, COLUMN.qty)).toBeFocused();
+
+      await expect(grid.popup()).toBeHidden();
+      await expect(grid.cell(0, COLUMN.qty)).not.toHaveAccessibleDescription(new RegExp(QTY_MESSAGE));
+
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+
+      await expect(grid.popup()).toBeVisible();
+      await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
+    });
+
+    test('closes a popup a key opened when the API moves the selection to another invalid cell', async({ page }) => {
+      await grid.selectCell(1, COLUMN.qty);
+      await page.keyboard.press('ArrowUp');
+      await expect(grid.popup()).toBeVisible();
+
+      await grid.selectCell(1, COLUMN.last);
 
       await expect(grid.popup()).toBeHidden();
     });

@@ -1926,6 +1926,8 @@ export default (): Record<string, unknown> => {
     /**
      * @description
      * The `validationMessages` option shows the message of an invalid cell in a popup next to the cell.
+     * The popup opens when the user hovers over the cell, or at once when the user moves to the cell
+     * with the keyboard. A click opens it after the hover delay, and an API selection opens nothing.
      * The message comes from the validator's callback or from the
      * [`validationMessage`](#validationmessage) option. The popup's title is the message's own `title`
      * when it has one, and "Error" otherwise.
