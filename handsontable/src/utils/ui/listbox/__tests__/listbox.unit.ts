@@ -643,6 +643,15 @@ describe('createListbox', () => {
       expect(listbox.element.children[1].querySelector('strong.ht-listbox__match')?.textContent).toBe('fa');
     });
 
+    it('gives the emphasis no role of its own, and writes none with ariaTags: false', () => {
+      const { listbox } = listboxOf([option('Handsontable', { matches: [[0, 4], [8, 12]] })]);
+      const plain = listboxOf([option('Alfa', { matches: [[0, 2]] })], { ariaTags: false }).listbox;
+
+      expect(Array.from(listbox.element.querySelectorAll('strong.ht-listbox__match'))
+        .map(match => match.getAttribute('role'))).toEqual(['none', 'none']);
+      expect(plain.element.querySelector('strong.ht-listbox__match')?.hasAttribute('role')).toBe(false);
+    });
+
     it('writes no name for ranges that leave nothing to emphasize', () => {
       const { listbox } = listboxOf([option('Alfa', { matches: [[3, 3], [9, 12]] }), option('Alto', { matches: [] })]);
 
@@ -673,6 +682,7 @@ describe('createListbox', () => {
         if (drawn.matches) {
           const match = document.createElement('strong');
 
+          match.className = 'ht-listbox__match';
           match.textContent = drawn.label.slice(0, 2);
           li.replaceChildren(match, drawn.label.slice(2));
         } else {
@@ -686,6 +696,7 @@ describe('createListbox', () => {
       const { listbox } = listboxOf([option('Alfa', { matches: [[0, 2]] }), option('<b>Beta</b>')], { renderLabel });
 
       expect(names(listbox.element)).toEqual(['Alfa', null]);
+      expect(listbox.element.querySelector('strong.ht-listbox__match')?.getAttribute('role')).toBe('none');
     });
   });
 

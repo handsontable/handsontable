@@ -195,10 +195,11 @@ export function createListbox(options: ListboxOptions): Listbox {
         li.setAttribute('role', 'option');
 
         // VoiceOver with Chromium reads an emphasized match as a run of its own ("Al strong fa"), so an option that
-        // draws one carries its whole label as its name. Only then: a `label` that holds markup takes no
-        // `matches` (`ListboxOptions#renderLabel`), and must not reach the name.
+        // draws one carries its whole label as its name, and the emphasis takes no role of its own. Only then: a
+        // `label` that holds markup takes no `matches` (`ListboxOptions#renderLabel`), and must not reach the name.
         if (usableMatches.length > 0) {
           li.setAttribute('aria-label', option.label);
+          li.querySelectorAll(`.${MATCH_CLASS}`).forEach(match => match.setAttribute('role', 'none'));
         } else {
           li.removeAttribute('aria-label');
         }

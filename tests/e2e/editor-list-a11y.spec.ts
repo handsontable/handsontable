@@ -87,7 +87,8 @@ for (const cellType of CELL_TYPES) {
 
     test('names an option by its whole label while the typed text is emphasized in it', async() => {
       // The option draws the typed `Al` as `strong.ht-listbox__match` beside the rest of the label. VoiceOver with
-      // Chromium reads such content as separate runs (`Al strong fa`), so the option carries its label as its name.
+      // Chromium reads such content as separate runs (`Al strong fa`), so the option carries its label as its name
+      // and the emphasis takes no role of its own.
       await grid.goto();
       await grid.openEditorAt(0, 0);
 
@@ -95,6 +96,7 @@ for (const cellType of CELL_TYPES) {
 
       await expect(options).toHaveText(['Alpha', 'Alfa', 'Alto']);
       await expect(options.nth(1).locator('strong.ht-listbox__match')).toHaveText('Al');
+      await expect(options.nth(1).locator('strong.ht-listbox__match')).toHaveAttribute('role', 'none');
       await expect(options.nth(0)).toHaveAttribute('aria-label', 'Alpha');
       await expect(options.nth(1)).toHaveAttribute('aria-label', 'Alfa');
       await expect(options.nth(2)).toHaveAttribute('aria-label', 'Alto');
