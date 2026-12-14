@@ -99,7 +99,7 @@ for (const cellType of CELL_TYPES) {
         const match = options.nth(index).locator('strong.ht-listbox__match');
 
         await expect(match).toHaveText('Al');
-        await expect(match).toHaveAttribute('role', 'none');
+        await expect(match).toHaveAttribute('role', 'presentation');
         await expect(options.nth(index)).toHaveAccessibleName(label);
         await expect.poll(() => options.nth(index).ariaSnapshot()).toBe(`- option "${label}"`);
       }

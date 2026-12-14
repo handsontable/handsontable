@@ -1,8 +1,0 @@
-{
-  "issuesOrigin": "private",
-  "title": "Fixed VoiceOver with Chromium reading an autocomplete or dropdown option with a highlighted match as split words with \"strong\" in between.",
-  "type": "fixed",
-  "issueOrPR": 14653,
-  "breaking": false,
-  "framework": "none"
-}
