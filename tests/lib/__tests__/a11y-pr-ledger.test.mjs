@@ -262,7 +262,8 @@ const FLAPPING_LEDGER = {
   ...AUDIT_LEDGER,
   flapNights: 5,
   latest: { a11y: { runId: '17', seenAt: NIGHT(17) } },
-  nights: nightsOf(5, 7, 9, 11, 13, 15, 17),
+  // Two reader nights inside the windows: a row of the checks source counts the a11y nights alone.
+  nights: [...nightsOf(5, 7, 9, 11, 13, 15, 17), { source: 'reader', runId: '12', seenAt: NIGHT(12) }, { source: 'reader', runId: '14', seenAt: NIGHT(14) }],
   rows: [
     flapped('dialog', 11),
     flapped('pagination', 11, { resolvedWhileFlapping: false }),
@@ -315,8 +316,24 @@ test('a re-run reads a row its earlier attempt brought back after a resolution w
   assert.equal(rerun('dialog'), 'flapping', 'gone 3 nights (11 to 15) before this run brought it back');
   assert.equal(rerun('pagination'), 'regression');
   assert.equal(rerun('nested-headers'), 'regression', 'gone 5 nights (7 to 15) before this run brought it back');
-  assert.equal(rerun('read-only'), 'regression', 'on a re-run the return before the resolution is gone from the row, so a row without the field counts');
+  assert.equal(rerun('read-only'), 'regression',
+    'on a re-run the return before the resolution is gone from the row, so a row the ledger could not give the field counts');
   assert.equal(rerun('complex-demo'), 'known', 'a row this run\'s earlier attempt resolved is known, whatever the flag says');
+});
+
+test('a re-run of an audit leaves its own night out of the window, as the nightly read before it did', () => {
+  const ledger = {
+    ...FLAPPING_LEDGER,
+    latest: { a11y: { runId: '19', seenAt: NIGHT(19) } },
+    nights: [...FLAPPING_LEDGER.nights, ...nightsOf(19)],
+    rows: [flapped('dialog', 11), flapped('read-only', 13, { resolvedWhileFlapping: undefined, backAt: NIGHT(9) })],
+  };
+
+  assert.equal(auditClassOf('dialog', FLAPPING_LEDGER), 'flapping', 'the nightly read: gone 4 nights (11 to 17)');
+  assert.equal(auditClassOf('dialog', ledger, '19'), 'flapping',
+    'the re-run of night 19, whose first attempt did not see it: night 19 is the run\'s own, so still 4 nights');
+  assert.equal(auditClassOf('read-only', ledger, '19'), 'flapping', 'the same for a row from before the field');
+  assert.equal(auditClassOf('dialog', ledger, '21'), 'regression', 'the next audit counts night 19: gone 5 nights');
 });
 
 const auditRunOf = (findings, extra = {}) => buildEvidenceCheckRun({

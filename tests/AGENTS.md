@@ -2924,17 +2924,21 @@ follows its worst check run.
   an advisory row never counts. The title keeps the counted findings per severity and adds
   `ledger: <n> new, <n> regressions, [<n> not measured before, ][<n> flapping, ]<n> known` before the
   check's own headline, which counts every finding (the run verdict reads its start, so a new count goes
-  after the regressions); the summary lists the regressions, then the flapping findings, then the new
-  findings, then those not measured before. Three returns stay a regression. A first return after a first
-  resolution does: the ledger cannot tell a reading that varies from a fix that came undone until the row
-  has come back once, so an uneven step turns one audit red before it reads as flapping. So does a return
-  after the row stayed gone the whole window, since it had settled. And so does one the ledger cannot place:
+  after the regressions); the summary lists the regressions, then the new findings, then the flapping
+  ones, then those not measured before, so a list cut at its limit never drops a counted finding for a
+  warning. Four returns stay a regression. A first return after a first resolution does: the ledger cannot
+  tell a reading that varies from a fix that came undone until the row has come back once, so an uneven
+  step turns one audit red before it reads as flapping. So does a return of a row resolved after it
+  settled (`resolvedWhileFlapping: false`, however often it came back before), and a return after the row
+  stayed gone the whole window, since it had settled by then. And so does one the ledger cannot place:
   no `flapNights`, a night older than the oldest it keeps, or a row resolved before the ledger kept
-  `resolvedWhileFlapping` whose last return does not prove it was flapping (the ledger section below). A ledger that does not load leaves every open finding counted, with a note, and the
+  `resolvedWhileFlapping` whose last return does not prove it was flapping (the ledger section below). A
+  re-run leaves its own night out of the window, as the nightly read before it did. A ledger that does not load leaves every open finding counted, with a note, and the
   title without the ledger counts, which is how the run verdict tells such a check run apart and says so: a
   broken ledger can make an audit red, never green. A re-run of an audit whose earlier attempt the ledger
   already recorded reads that attempt's rows as they were before the run (a row the run first saw is new, one
-  that came back on it a regression, or flapping when the resolution it undid was one while flapping, one it
+  that came back on it a regression, or flapping when the resolution it undid was one while flapping (the
+  merge of that attempt gave a row from before the field its value, or left it absent, which counts), one it
   resolved known, since the ledger resolves only an open row and an
   attempt can miss a flaky finding), so a re-run never reads its own findings as known, nor known debt as
   back. Two limits, stated in
@@ -3086,7 +3090,10 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
   within `A11Y_FLAP_NIGHTS` nights as flapping rather than as a regression ("A11y: the verdict of a check
   run"). A row resolved before the field existed has it inferred from its last return (`backAt`): the
   row was seen on every measured night from that return to its resolution, so fewer than
-  `A11Y_FLAP_NIGHTS` recorded nights in between prove it was still flapping; anything else counts.
+  `A11Y_FLAP_NIGHTS` recorded nights in between prove it was still flapping; anything else counts. The
+  audit infers it when it reads the row, and the merge that records the row's return writes it
+  (`flappingWhenResolved()`), so a re-run of that night, which no longer sees the earlier return, reads
+  the same value; a return the ledger cannot place leaves the field absent.
 - **Nights are read once per attempt, in order.** An attempt already recorded, or a run that completed
   before the latest night of its source, changes nothing: statuses are derived night by night, so a backfill
   (`workflow_dispatch` of `test-health.yml` with the nightly's run id) goes in order. A later attempt of the

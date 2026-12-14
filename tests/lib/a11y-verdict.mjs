@@ -51,7 +51,7 @@ export const POSTED_CONCLUSIONS = ['success', 'neutral', 'failure'];
  * an open row (new, persisting or flapping). A pull request uses three of them (`lib/a11y-pr-ledger.mjs`,
  * `ledgerClass()`); an audit all five (`auditClass()`).
  */
-export const LEDGER_CLASSES = ['regression', 'flapping', 'new', 'unmeasured', 'known'];
+export const LEDGER_CLASSES = ['regression', 'new', 'flapping', 'unmeasured', 'known'];
 export const LEDGER_LABELS = Object.freeze({
   regression: 'Regression', flapping: 'Flapping', new: 'New', unmeasured: 'Not measured before', known: 'Known',
 });
@@ -68,7 +68,7 @@ export const AUDIT_WARNING_CLASSES = Object.freeze(['known', 'flapping', 'unmeas
 export const AUDIT_LEDGER_COUNTING = 'every finding is listed, and one the findings ledger does not hold as open counts (a new one, or a regression), '
   + 'tracked or not; known debt, a return of a finding the ledger resolved while it was flapping, and a finding on a target the audit before '
   + 'did not measure, is a warning at most';
-// How many regressions, flapping findings, new findings and findings not measured before an audit's ledger section spells out.
+// How many regressions, new findings, flapping findings and findings not measured before an audit's ledger section spells out.
 const AUDIT_LEDGER_ROWS = 30;
 
 const COUNTED = [...RED_SEVERITIES, ...WARNING_SEVERITIES];
@@ -270,7 +270,8 @@ const LEDGER_LINE = /\bledger: \d+ new, \d+ regressions?\b/;
 /**
  * The section of an audit's check run that says how its findings read against the findings ledger as the audit before
  * left it: the rule, the counts, the two limits of the ledger as a baseline, and the findings that are not known debt
- * (regressions, then flapping findings, then new findings, then the ones not measured before), at most `AUDIT_LEDGER_ROWS`.
+ * (regressions, then new findings, then flapping ones, then the ones not measured before: what counts comes before a
+ * warning, so a cut list never drops a counted finding for one), at most `AUDIT_LEDGER_ROWS`.
  *
  * @param {object} input The input.
  * @param {{auditAt?: string|null, auditRun?: string|null}} input.auditLedger The audit's ledger input (`auditLedgerOf()` of
@@ -285,7 +286,7 @@ export function renderAuditLedger({ auditLedger, classified, columns, cellsOf })
   const date = auditLedger.auditAt ? escape(String(auditLedger.auditAt).slice(0, 10)) : null;
   const run = /^\d+$/.test(String(auditLedger.auditRun ?? '')) ? ` (run ${auditLedger.auditRun})` : '';
   const audit = date ? `the audit of ${date}${run}` : 'the latest audit';
-  const listed = ['regression', 'flapping', 'new', 'unmeasured'].flatMap(name => classified.filter(item => item.ledger === name));
+  const listed = ['regression', 'new', 'flapping', 'unmeasured'].flatMap(name => classified.filter(item => item.ledger === name));
   const lines = [
     '#### New and known, by the findings ledger',
     '',

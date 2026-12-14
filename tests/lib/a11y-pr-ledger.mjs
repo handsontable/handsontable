@@ -269,7 +269,10 @@ export function ledgerMeasured(index, source, check, finding) {
  *   resolution and went again before it was seen `A11Y_FLAP_NIGHTS` nights in a row, and it comes back before it was gone
  *   that many nights (`returnsFlapping()`). The reading varies between runs, so its return is a warning at most. A first
  *   return after a first resolution looks like a fix that came undone, and the ledger cannot tell the two apart, so it
- *   stays a regression; so does a return after the row stayed gone the whole window.
+ *   stays a regression; so do a return of a row resolved after it settled (`resolvedWhileFlapping: false`, however
+ *   often it came back before), a return after the row stayed gone the whole window, and one the ledger cannot place
+ *   (a row from before the field whose last return does not prove it was flapping, or that a re-run reads after the
+ *   return was overwritten and the merge could not infer it).
  * - **new**: it has no row, on a target the latest audit measured (or the ledger does not say). It counts.
  * - **unmeasured**: it has no row, on a target the latest audit did not measure (a page, a check, a variant or a
  *   scenario added since, or one that had a tooling problem). A warning at most: nothing was seen to work there.
@@ -279,7 +282,8 @@ export function ledgerMeasured(index, source, check, finding) {
  * that returned on a night, or flapping by the same test on the resolution it undid, `lastResolvedAt`, and the night it
  * came back, `backAt`), one it resolved known (the ledger resolves only an open row, and gives it the night's time as
  * `resolvedAt`, so an attempt that missed a flaky finding does not make it a regression on the re-run), any other
- * known. A finding with no row on such a re-run is new, because the latest night's coverage is then the run's own and
+ * known. A row resolved before this run that its earlier attempt did not see counts its gone nights without the run's
+ * own, as the nightly read before the run did. A finding with no row on such a re-run is new, because the latest night's coverage is then the run's own and
  * says nothing about the audit before.
  *
  * @param {{rows: Map<string, object>, auditAt: string|null, auditRun: string|null, coverage: object|null, nightTimes?: number[],
@@ -315,7 +319,9 @@ export function auditClass(index, source, check, finding, runId = null) {
       return 'known';
     }
 
-    return returnsFlapping(index, row, row.resolvedAt, { inferFrom: row.backAt }) ? 'flapping' : 'regression';
+    // A re-run's own night is recorded already: leave it out, as the nightly read before the run did.
+    return returnsFlapping(index, row, row.resolvedAt, { backAt: ownNight ? index.auditAt : null, inferFrom: row.backAt })
+      ? 'flapping' : 'regression';
   }
   if (ownNight) {
     return 'new';

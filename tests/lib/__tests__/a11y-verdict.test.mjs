@@ -267,7 +267,8 @@ test('a finding whose ledger row was resolved while it was flapping is a warning
 
   assert.match(markdown, /\| New \| Regressions \| Flapping \| Not measured before \| Known \|/);
   assert.match(markdown, /\| 1 \| 1 \| 1 \| 0 \| 0 \|/);
-  assert.match(markdown, /\| Regression \| r \|\n\| Flapping \| f \|\n\| New \| n \|/, 'regressions, then flapping, then new');
+  assert.match(markdown, /\| Regression \| r \|\n\| New \| n \|\n\| Flapping \| f \|/,
+    'regressions, then new findings, then flapping ones: a counted finding is listed before a warning when the list is cut');
   assert.match(markdown, /resolved while it was \*\*flapping\*\*/);
   assert.match(renderVerdict(verdictOf({ findings: [{ severity: 'serious', warningOnly: true }] }), { scope: 'audit' }), /a return of a finding the ledger resolved while it was flapping/);
 
