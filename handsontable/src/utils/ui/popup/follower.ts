@@ -1,5 +1,5 @@
 import { getFrameElement, getParentWindow, isHTMLElement, isShadowRoot } from '../../../helpers/dom/element';
-import { getFlatTreeParent } from './flatTree';
+import { containsInFlatTree, getFlatTreeParent } from './flatTree';
 import type EventManager from '../../../eventManager';
 import { getObserverRootBox } from './placement/geometry';
 
@@ -320,7 +320,19 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
     }
   };
   const outsideRule = cellPopup && !cellPopup.gridScrollOnly ? () => applyCellPopupRule('outside') : undefined;
-  const onScroll = combine(options.onScroll, outsideRule);
+  // A scroll moves the cell only when its target holds the grid (or is the document): the popup's own content,
+  // another popup's list, or an unrelated element moves nothing, and placing the popup again for it would reset
+  // the scroll the user just made inside the popup.
+  const outsideScrollRule = outsideRule ? (event?: Event) => {
+    const target = event?.target;
+
+    if (isHTMLElement(target) && !containsInFlatTree(target, hot.rootElement!)) {
+      return;
+    }
+
+    outsideRule();
+  } : undefined;
+  const onScroll = combine(options.onScroll, outsideScrollRule);
   const onResize = combine(options.onResize, outsideRule);
   const detachers: Array<() => void> = [];
   let started = false;

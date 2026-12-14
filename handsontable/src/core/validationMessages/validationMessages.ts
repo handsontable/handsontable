@@ -516,6 +516,8 @@ export class ValidationMessages {
       return false;
     }
 
+    const { scrollTop } = popup;
+
     popup.style.maxHeight = '';
     popup.style.maxWidth = '';
 
@@ -543,6 +545,7 @@ export class ValidationMessages {
     popup.style.left = `${position.left - containingBlock.left}px`;
     popup.style.top = `${position.top - containingBlock.top}px`;
     popup.style.maxHeight = position.maxHeight === undefined ? '' : `${position.maxHeight}px`;
+    popup.scrollTop = scrollTop;
     popup.style.maxWidth = position.maxWidth === undefined ? '' : `${position.maxWidth}px`;
     clipCellPopup(popup, cellRect, edges);
     reportCellPopup(this.hot, CELL_POPUP_RANK.validationError, { element: popup, cell: this.#activeCell! });

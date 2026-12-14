@@ -40,6 +40,7 @@ import {
   isInOtherCellPopup,
   onCellPopupStackChange,
   reportCellPopup,
+  type StackedPopupBox,
 } from '../../utils/ui/popup/cellPopupStack';
 import { isSamePopupCell, type PopupCell } from '../../utils/ui/popup/cellSources';
 import { isPopupCellInGridView } from '../../utils/ui/popup/cellInView';
@@ -390,6 +391,11 @@ export class Comments extends BasePlugin {
    * @type {boolean}
    */
   #isPlacing = false;
+  /**
+   * The cell and the box of the popup the comment was last placed under (`null` for no popup), so a change of
+   * that box during the comment's own report places the comment again.
+   */
+  #stackPlacement: { cell: PopupCell; base: StackedPopupBox | null } | null = null;
   /**
    * Prevents saving the comment value when the editor is blurred.
    *
@@ -1117,6 +1123,8 @@ export class Comments extends BasePlugin {
     const direction = this.hot.isRtl() ? 'rtl' : 'ltr';
     const popupCell = { row: visualRow, col: visualColumn };
     const base = getCellPopupStackBase(this.hot, CELL_POPUP_RANK.comment, popupCell);
+
+    this.#stackPlacement = { cell: popupCell, base };
     const cellBox = { left, top, right: left + cellWidth, bottom: top + cellHeight };
     const edges = measureCellPopupBandEdges(this.hot);
     const slidesUnderBand = crossesCellPopupBlockBand(cellBox, edges);
@@ -1837,12 +1845,41 @@ export class Comments extends BasePlugin {
    * error popup of its cell, or goes back to its cell when that popup closed.
    */
   #onCellPopupStackChange = () => {
-    if (this.#isPlacing || !this.#editor?.isVisible() || !this.range.from) {
+    if (!this.#editor?.isVisible() || !this.range.from) {
+      return;
+    }
+
+    if (this.#isPlacing && !this.#hasStackBaseMoved()) {
       return;
     }
 
     this.#placeEditor();
   };
+
+  /**
+   * Checks whether the popup the comment stacks under moved, opened, or closed since the comment was placed. The
+   * comment's own report makes the error popup place itself again (it keeps room for the comment), and the
+   * comment then has to follow the new box.
+   *
+   * @returns {boolean}
+   */
+  #hasStackBaseMoved(): boolean {
+    const placement = this.#stackPlacement;
+
+    if (!placement) {
+      return true;
+    }
+
+    const base = getCellPopupStackBase(this.hot, CELL_POPUP_RANK.comment, placement.cell);
+    const placed = placement.base;
+
+    if (!base || !placed) {
+      return base !== placed;
+    }
+
+    return base.left !== placed.left || base.top !== placed.top || base.right !== placed.right ||
+      base.bottom !== placed.bottom;
+  }
 
   /**
    * Places the editor again when an element that contains the grid scrolls, which moves the cell and not the

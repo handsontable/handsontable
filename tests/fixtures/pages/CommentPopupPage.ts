@@ -215,6 +215,56 @@ export class CommentPopupPage {
   }
 
   /**
+   * Drops the selection through the API, so the popups of the selected cell close and a hover can open them.
+   */
+  async deselect(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as CommentPopupWindow).hot.deselectCell());
+  }
+
+  /**
+   * The scroll offsets inside the error popup and the comment's textarea, read in one evaluation after the grid
+   * rendered and two animation frames passed, so a placement the render or the frames made has run.
+   */
+  async popupScrollTopsAfterRender(): Promise<{ error: number, comment: number }> {
+    return this.page.evaluate(async() => {
+      (window as unknown as CommentPopupWindow).hot.render();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+      return {
+        error: (document.querySelector('.htValidationMessage') as HTMLElement).scrollTop,
+        comment: (document.querySelector('.htCommentsContainer .htCommentTextArea') as HTMLElement).scrollTop,
+      };
+    });
+  }
+
+  /**
+   * The scroll offsets inside the error popup and the comment's textarea.
+   */
+  async popupScrollTops(): Promise<{ error: number, comment: number }> {
+    return this.page.evaluate(() => ({
+      error: (document.querySelector('.htValidationMessage') as HTMLElement).scrollTop,
+      comment: (document.querySelector('.htCommentsContainer .htCommentTextArea') as HTMLElement).scrollTop,
+    }));
+  }
+
+  /**
+   * Checks whether the comment's textarea is what the pointer hits at its own center, so no other popup covers it.
+   */
+  async isCommentFieldOnTop(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const field = document.querySelector('.htCommentsContainer .htCommentTextArea') as HTMLElement | null;
+
+      if (!field || field.getClientRects().length === 0) {
+        return false;
+      }
+
+      const { left, top, width, height } = field.getBoundingClientRect();
+
+      return width > 0 && height > 0 && document.elementFromPoint(left + (width / 2), top + (height / 2)) === field;
+    });
+  }
+
+  /**
    * Every `keydown` that reached the page's document, in order.
    */
   async pageKeys(): Promise<Array<{ key: string, defaultPrevented: boolean }>> {

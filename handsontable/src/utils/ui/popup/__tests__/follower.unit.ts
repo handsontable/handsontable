@@ -1235,12 +1235,16 @@ describe('createPopupFollower with `cellPopup`', () => {
   let grid: TestGrid;
   let eventManager: EventManager;
   let outside: HTMLElement;
+  let unrelated: HTMLElement;
 
   beforeEach(() => {
     grid = createGrid();
     eventManager = new EventManager({});
     outside = document.createElement('div');
     document.body.appendChild(outside);
+    outside.appendChild(grid.rootElement);
+    unrelated = document.createElement('div');
+    document.body.appendChild(unrelated);
   });
 
   afterEach(() => {
@@ -1336,6 +1340,17 @@ describe('createPopupFollower with `cellPopup`', () => {
     scroll(outside);
 
     expect(follow).toHaveBeenCalledTimes(2);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('calls nothing for a scroll of an element that does not hold the grid, such as the popup itself', () => {
+    const { follow, close, isCellInView, follower } = followCell({ openedBy: 'hover', inView: true });
+
+    follower.start();
+    scroll(unrelated);
+
+    expect(isCellInView).not.toHaveBeenCalled();
+    expect(follow).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
   });
 

@@ -701,6 +701,58 @@ test.describe('Comment popup stacked under a long error popup', { tag: THEMES_TA
     expect(Math.max(error.bottom, comment.bottom)).toBeLessThanOrEqual(viewportHeight);
   });
 
+  for (const [width, height] of [[1440, 800], [1280, 720], [1280, 300]] as const) {
+    for (const opener of ['keyboard', 'hover'] as const) {
+      test(`shows the comment uncovered beside the error popup at ${width}x${height}, opened by ${opener}`,
+        async({ page }) => {
+          await page.setViewportSize({ width, height });
+
+          if (opener === 'hover') {
+            await grid.deselect();
+            await expect(grid.comment()).toBeHidden();
+            await grid.cell(...ERROR_AND_COMMENT).hover();
+            await expect(grid.errorPopup()).toBeVisible();
+            await expect(grid.comment()).toBeVisible();
+          }
+
+          const { comment, viewportHeight } = await readStack();
+
+          expect(comment.bottom - comment.top).toBeGreaterThan(0);
+          expect(comment.top).toBeGreaterThanOrEqual(0);
+          expect(comment.bottom).toBeLessThanOrEqual(viewportHeight);
+          await expect.poll(() => grid.isCommentFieldOnTop()).toBe(true);
+        });
+    }
+  }
+
+  for (const opener of ['keyboard', 'hover'] as const) {
+    test(`keeps the scroll inside the capped error popup and the comment, opened by ${opener}`, async({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 300 });
+
+      if (opener === 'hover') {
+        await grid.deselect();
+        await expect(grid.comment()).toBeHidden();
+        await grid.cell(...ERROR_AND_COMMENT).hover();
+        await expect(grid.comment()).toBeVisible();
+      }
+
+      await expect.poll(async() => (await grid.stackState()).errorScrolls).toBe(true);
+      await readStack();
+
+      await grid.errorPopup().hover();
+      await page.mouse.wheel(0, 40);
+      await expect.poll(async() => (await grid.popupScrollTops()).error).toBeGreaterThan(0);
+
+      await grid.commentField().hover();
+      await page.mouse.wheel(0, 20);
+      await expect.poll(async() => (await grid.popupScrollTops()).comment).toBeGreaterThan(0);
+
+      const before = await grid.popupScrollTops();
+
+      expect(await grid.popupScrollTopsAfterRender()).toEqual(before);
+    });
+  }
+
   test('keeps the shrunk comment reachable by the pointer in a 300px window', async({ page }) => {
     await page.setViewportSize({ width: 1280, height: 300 });
     await readStack();

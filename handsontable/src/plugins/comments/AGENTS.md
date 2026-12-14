@@ -146,6 +146,11 @@ switch hides a hover comment, the selection comment of the highlighted cell open
   popup capped (it scrolls too). The shrunk size is a placement cap, so it is never saved to `META_STYLE` (the cap
   runs before `observeSize()`, above). A window too small for the error popup and `minHeight` falls back to the old
   clamp, which overlaps.
+- **The comment's own report moves its base.** The error popup places itself again when the comment reports (to keep
+  room for it), so its box changes while the comment is still placing. `#onCellPopupStackChange` therefore skips a
+  report made during `#isPlacing` only when the base box is the one the comment was placed against
+  (`#stackPlacement`, `#hasStackBaseMoved()`). Skipping every report during `#isPlacing` left the comment placed
+  against the old box, under the error popup (hover-opened, in a short window).
 - **Known limits.** A comment the API opened counts as a hover one for the scroll rule. After a press outside the
   grid the grid no longer listens, so Escape there leaves a selection comment open; it closes when the highlight
   moves, or on Escape once the grid has the keyboard again.
