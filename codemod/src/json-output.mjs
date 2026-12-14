@@ -121,14 +121,17 @@ function spelled(file) {
  * A guide change that no rule covers, as the document lists it.
  *
  * @param {object} item An item of `plan.notAutomated`.
- * @returns {object} `version`, `guide` (anchor) or `title`, `guideUrl`, `reason`.
+ * @returns {object} `version`, `guide` (anchor) or `title`, `guideUrl`, `kind`, `reason`.
  */
 function notAutomatedOf(item) {
   return {
     version: item.version,
     guide: item.guide ?? null,
     title: item.title ?? null,
+    heading: item.heading ?? null,
+    partial: item.partial === true,
     guideUrl: item.guideUrl ?? null,
+    kind: item.kind,
     reason: item.reason,
   };
 }
@@ -141,6 +144,17 @@ function notAutomatedOf(item) {
  */
 function exampleOf(example) {
   return { ...(typeof example.before === 'string' ? { before: example.before } : {}), after: example.after };
+}
+
+/**
+ * The line of an entry in the file as the run wrote it: `lineAfter` when the run changed the file (`null` when the map
+ * could not place it), else `line`.
+ *
+ * @param {object} entry A report entry.
+ * @returns {number|null} The line.
+ */
+function lineAfterOf(entry) {
+  return entry.lineAfter === undefined ? entry.line ?? null : entry.lineAfter;
 }
 
 /**
@@ -160,6 +174,9 @@ function entryOf(entry) {
     file: run ? null : spelled(entry.file),
     line: entry.line ?? null,
     lines: entry.lines ?? [],
+    // The same spots in the text the run wrote, or would write: equal to `line` and `lines` in a file it left alone.
+    lineAfter: run ? null : lineAfterOf(entry),
+    linesAfter: run ? [] : entry.linesAfter ?? entry.lines ?? [],
     message: entry.message,
     guideUrl: entry.guideUrl ?? null,
     marker: entry.marked === true,

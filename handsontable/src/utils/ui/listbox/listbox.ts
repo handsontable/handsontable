@@ -75,8 +75,11 @@ function getUsableMatches(option: ListboxOption): [number, number][] {
  */
 export function createListbox(options: ListboxOptions): Listbox {
   const {
-    rootDocument, eventManager, ariaTags, iconHost, id, label, getOptions, visibleRows, onChoose, isSelected,
+    rootDocument, eventManager, ariaTags, iconHost, id, label, getOptions, onChoose, isSelected, renderLabel,
   } = options;
+  // The number of rows shown before the list scrolls, read at each layout: an owner may give a
+  // function. Between two layouts the list keeps the answer it was laid out with.
+  let visibleRows = typeof options.visibleRows === 'function' ? options.visibleRows() : options.visibleRows;
   let all: ListboxOption[] = [];
   let range: WindowingRange = { first: 0, last: -1 };
   // The current option when it lies outside the drawn range, or `-1`. It is drawn all the same,
@@ -124,6 +127,29 @@ export function createListbox(options: ListboxOptions): Listbox {
     return index - range.first + (extra !== -1 && extra < range.first ? 1 : 0);
   };
 
+  /**
+   * Draws an option's label as text, with its `matches` emphasized.
+   *
+   * @param {HTMLLIElement} li The option's element.
+   * @param {ListboxOption} option The option.
+   */
+  const drawLabel = (li: HTMLLIElement, option: ListboxOption) => {
+    const nodes: Node[] = [];
+    let end = 0;
+
+    getUsableMatches(option).forEach(([from, to]) => {
+      const match = rootDocument.createElement('strong');
+
+      match.className = MATCH_CLASS;
+      match.textContent = option.label.slice(from, to);
+      nodes.push(rootDocument.createTextNode(option.label.slice(end, from)), match);
+      end = to;
+    });
+    nodes.push(rootDocument.createTextNode(option.label.slice(end)));
+
+    li.replaceChildren(...nodes.filter(node => node.textContent !== ''));
+  };
+
   const choose = (index: number) => {
     const option = all[index];
 
@@ -151,21 +177,14 @@ export function createListbox(options: ListboxOptions): Listbox {
     getSetSize: () => (isWindowed() ? all.length : null),
     getPositionInSet: position => toIndex(position) + 1,
     renderItem: (li, option) => {
-      const nodes: Node[] = [];
-      let end = 0;
-
-      getUsableMatches(option).forEach(([from, to]) => {
-        const match = rootDocument.createElement('strong');
-
-        match.className = MATCH_CLASS;
-        match.textContent = option.label.slice(from, to);
-        nodes.push(rootDocument.createTextNode(option.label.slice(end, from)), match);
-        end = to;
-      });
-      nodes.push(rootDocument.createTextNode(option.label.slice(end)));
-
       li.classList.add(OPTION_CLASS);
-      li.replaceChildren(...nodes.filter(node => node.textContent !== ''));
+
+      if (renderLabel) {
+        renderLabel(li, option);
+      } else {
+        drawLabel(li, option);
+      }
+
       li.classList.toggle(SEPARATED_CLASS, option.separated === true);
       li.toggleAttribute(DISABLED_ATTRIBUTE, option.disabled === true);
 
@@ -324,6 +343,10 @@ export function createListbox(options: ListboxOptions): Listbox {
    * is known.
    */
   const layOut = () => {
+    if (typeof options.visibleRows === 'function') {
+      visibleRows = options.visibleRows();
+    }
+
     if (!isWindowed()) {
       setLength(element, 'max-height', 0);
       draw({ first: 0, last: all.length - 1 });

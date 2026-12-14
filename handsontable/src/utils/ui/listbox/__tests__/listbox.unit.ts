@@ -631,4 +631,76 @@ describe('createListbox', () => {
       expect(onChoose).not.toHaveBeenCalled();
     });
   });
+  describe('an owner that draws the labels itself', () => {
+    it('hands every option element to `renderLabel` and draws no label of its own', () => {
+      const renderLabel = jest.fn((li: HTMLLIElement, drawn: ListboxOption) => {
+        const mark = document.createElement('em');
+
+        mark.textContent = drawn.label.toUpperCase();
+        li.replaceChildren(mark);
+      });
+      const { listbox } = listboxOf([option('Red', { matches: [[0, 1]] }), option('Green')], { renderLabel });
+
+      expect(Array.from(listbox.element.children).map(li => li.innerHTML)).toEqual(['<em>RED</em>', '<em>GREEN</em>']);
+      expect(listbox.element.querySelector('.ht-listbox__match')).toBe(null);
+      expect(listbox.element.children[0].getAttribute('role')).toBe('option');
+      expect(listbox.element.children[0].classList.contains('ht-listbox__option')).toBe(true);
+    });
+
+    it('draws a replaced option again', () => {
+      const renderLabel = (li: HTMLLIElement, drawn: ListboxOption) => {
+        li.textContent = `[${drawn.label}]`;
+      };
+      const { listbox, state } = listboxOf([option('Red')], { renderLabel });
+
+      state.options = [{ key: 'Red', label: 'Crimson' }];
+      listbox.render();
+
+      expect(drawnLabels(listbox.element)).toEqual(['[Crimson]']);
+    });
+  });
+
+  describe('a number of visible rows the owner changes', () => {
+    it('reads the function on every render and sizes the list to its answer', () => {
+      layOut(100);
+
+      let rows = 5;
+      const { listbox } = listboxOf(manyOptions(50), { visibleRows: () => rows });
+
+      listbox.render();
+
+      expect(listbox.element.style.maxHeight).toBe(`${5 * ROW_HEIGHT}px`);
+
+      rows = 3;
+      listbox.render();
+
+      expect(listbox.element.style.maxHeight).toBe(`${3 * ROW_HEIGHT}px`);
+    });
+
+    it('stops windowing when the answer covers every option', () => {
+      layOut(100);
+
+      let rows = 5;
+      const { listbox } = listboxOf(manyOptions(8), { visibleRows: () => rows });
+
+      listbox.render();
+
+      expect(listbox.element.children[0].hasAttribute('aria-setsize')).toBe(true);
+
+      rows = 8;
+      listbox.render();
+
+      expect(listbox.element.style.maxHeight).toBe('');
+      expect(listbox.element.children.length).toBe(8);
+      expect(listbox.element.children[0].hasAttribute('aria-setsize')).toBe(false);
+    });
+
+    it('draws every option for an answer of `undefined`', () => {
+      layOut(100);
+
+      const { listbox } = listboxOf(manyOptions(30), { visibleRows: () => undefined });
+
+      expect(listbox.element.children.length).toBe(30);
+    });
+  });
 });

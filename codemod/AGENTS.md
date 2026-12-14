@@ -286,12 +286,13 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/transforms/dependencies.mjs` | The `dependency` kind: range bumps, `add`, `reportMissing`, `reportPresent`, `replaced`, and `facts` (item fields in "Rule fields by kind"). `matchesWhen(j, root, when)` is the fact matcher. |
 | `src/json-output.mjs` | `--json`: `wantsJson()` and `wantsList()` (the token `--json` or `--list`, bare or with a value (`--json=1`), before a `--`, in the raw arguments, so a `parseArgs` error honors it and gets the document of its mode: `--json=1` is a usage error that says the flag takes no value, and it comes as the document), `runDocument()` (its `error` says how many files could not be read or written), `listDocument()`, `errorDocument()` (one shape per mode, nothing found for an error), `cleanDeep()` and `serialize()` (entries and diffs are ordered by code unit, `byCodeUnit()`, never by `localeCompare()`: the locale of the machine must not change a document; every string through `redact()` and `plainText()`, then `JSON.stringify`). File names in the document (`file`, `files`, `changedFiles`, `skipped[].file`, `changes[].file`) go through `plainName()` first, so a name reads `a\x0ab.js` in every output (the console, the Markdown report, JSON). The diff keeps the quoting of git, which `git apply` reads. Fields are documented in the README. |
 | `src/lib/browserslist.mjs` | The `browserslist` check of `dependencies.mjs`: `queriesOfRc()`, `queriesOfPackage()`, `scopesOfRc()`, `scopesOfPackage()` (the queries by environment), `splitQueries()`, `judgeQueries()`, `judgeScopes()`, and `findBrowserslistFiles()` (the runner's read of the files that apply to a `package.json`, as Browserslist looks for them: `.browserslistrc` and `browserslist` in the nearest directory from the package up to the project directory that has one, or none when a `package.json` with a `browserslist` key stands first; no link followed; a file it cannot use comes back with `skipped`, the reason, and the transform reports it as a `skipped-file` warning). |
-| `src/report.mjs` | `Report` (dedupe, `scope: 'run'` entries kept once with their `files`, ordering by version then rule id, `notes` for the top of the report), `renderConsole()`, `renderMarkdown()` (title with the versions and the date), `summaryLine()` (both renderers print it), `clusterByMessage()` (a message that several locations share is printed once, then the locations), `SKIPPED_RULE_ID`, `BELOW_FROM_RULE_ID`, `REVIEW_NOTE`, `compareRuleIds()`, and `counts()` (`changed`, `manual`, `review`, `warning`, `notes`, `marked`, `markedReview`: an entry with `scope: 'run'` is a note and is counted as one, whatever its severity, in none of the others). `byRule(select)` makes the groups of the console and Markdown reports (each group carries the `example` of its rule, printed once under the guide link by `consoleExample()` and `markdownExample()`, never once per entry): the entries that are not `review` first, then a group "To review"; the notes are not in a group, they stand under "Read once". `failedFiles()` names the files with a read, parse, or transform failure and the files with a `write-error`. |
+| `src/report.mjs` | `noRuleLine()` and the closing "Changes with no rule" section of `renderMarkdown()` (from `notAutomated`). `Report` (dedupe, `scope: 'run'` entries kept once with their `files`, ordering by version then rule id, `notes` for the top of the report), `renderConsole()`, `renderMarkdown()` (title with the versions and the date), `summaryLine()` (both renderers print it), `clusterByMessage()` (a message that several locations share is printed once, then the locations), `SKIPPED_RULE_ID`, `BELOW_FROM_RULE_ID`, `REVIEW_NOTE`, `compareRuleIds()`, and `counts()` (`changed`, `manual`, `review`, `warning`, `notes`, `marked`, `markedReview`: an entry with `scope: 'run'` is a note and is counted as one, whatever its severity, in none of the others). `byRule(select)` makes the groups of the console and Markdown reports (each group carries the `example` of its rule, printed once under the guide link by `consoleExample()` and `markdownExample()`, never once per entry): the entries that are not `review` first, then a group "To review"; the notes are not in a group, they stand under "Read once". `failedFiles()` names the files with a read, parse, or transform failure and the files with a `write-error`. |
 | `src/discover.mjs`, `git.mjs`, `diff.mjs` | Support modules. `git.mjs` resolves git once per `PATH` through `gitExecutable()`, lists the dirty paths with `--untracked-files=all`, and answers `isIgnored()`. |
 | `src/lib/find-executable.mjs` | `findExecutable(name, { env, platform, isFile })`: the first match in the absolute entries of `PATH` (an empty or relative entry and the current directory are never searched; on Windows only `.exe` and `.com`, `Path` in any case). |
 | `src/lib/safe-write.mjs` | `writeFileSafely(path, expected, output)`: temporary file, a last read of the target against `expected`, `rename`, the mode kept. `StaleFileError`. `writeReportFile(path, output)` writes the `--report` file the same way (a new file through a temporary file and a `rename`, an existing one through `writeFileSafely()`). |
 | `src/lib/suggest/*.mjs` | The suggesters behind the `suggest` field of a rule: pure functions from plain values (no AST) to a code string or `null`. `index.mjs` holds the registry (`SUGGESTERS`, each with the rule kinds it serves), `suggestionProblems()` (the check of `validateRule()`), and `suggestFor()`; `numbro.mjs`, `moment.mjs`, and `wrapper-border.mjs` hold the tables, `format.mjs` prints the code for its place (`printSuggestion()`: object keys, JSX attributes, or a bare object). |
 | `src/lib/markdown.mjs` | `codeSpan()` (a fence that fits the text), `codeBlock()` (a fenced block for the `example` of a rule: at least three backticks and one more than the longest run in the text, so no line can close it), `collapseBlankLines()` (the one blank line of the Markdown report, cut as CommonMark reads fences: nothing inside a fenced block changes), `markdownText(text, quoted)` (the message of an entry as Markdown that renders as text), and `plainText()` / `plainName()` (every Cc, Cf, Zl, and Zp character, and a lone CR, as `\x1b`, `\u202e`, or `\u{e0041}`: one rule for every output; `plainName()` also spells the line feed and the tab). A user-typed value that a message quotes (a path argument, an option, a command, a `--report` path, an unknown rule id, a version) goes through `plainName()` first, so a line break in it never reaches a message raw. |
+| `src/lib/line-map.mjs` | `createLineMap(before, after)`: a line of the text a run read to its line in the text it wrote, for `lineAfter` and `linesAfter` of a `--json` entry (see "The transform contract"). |
 | `src/lib/line-endings.mjs` | `restoreLineEndings(source, printed, working)`, `dominantBreak()`, `splitLines()`: the line endings of a printed js part (see Traps). |
 | `src/lib/leading-trivia.mjs` | `splitBom()`, `maskShebang()` and `unmaskShebang()`, and `assertLeadingTrivia()`: what stands before the first statement of a printed js part (see Traps). |
 | `src/lib/unreached-package.mjs` | `unreachedPackageNotes()`: the note for the `package.json` above a folder of the run, which phase 2 never reads. |
@@ -482,7 +483,7 @@ of its earliest kind in `KIND_ORDER`.
 | `root` | Parsed form, edited in place. `js`: a jscodeshift Collection. `css`: a postcss Root. `json`: the parsed value. |
 | `report(entry)` | Add `{ ruleId, severity: 'changed' or 'manual' or 'review' or 'warning', line?, message, lines?, scope?, mergeKey?, file?, quoted?, suggestions? }`. `suggestions` is a list of `{ line, code }` (see "Add a suggestion to a report rule"): the runner adds `lineOffset` to each `line`, and a `line` of `null` stays `null`. `manual` entries of a rule whose manifest says `severity: "review"` become `review` in the runner (see Traps, "Two classes of work left to the user"); a transform can also say `review` for one entry of a rule that reports both (the browser check). `file` names a file other than the part's (the `.browserslistrc` of a `package.json`); the runner adds `lineOffset` to `line` as before. `quoted` is kept on the entry, for the Markdown report. The runner fills `file`, `guideUrl`, and adds the part's `lineOffset` to `line` and `lines`. Identical entries collapse. `lines` lists every match of a collapsed group, and the renderers print them. `scope: 'run'` marks a note that is the same in every file (a rule's `note`): the `Report` keeps it once with the list of files, under "Read once", and counts it as a note (`counts().notes`), never as `manual` or `review`. A later entry with the same `mergeKey` in the same part replaces the earlier one, so two migration steps that touch one spot report the net result once. `merge: 'earliest'` keeps the first entry instead: two merge policies exist. `latest` (the default, used by `dependency` bumps) reports the net change with the latest target. `earliest` (used by `detect` rules that share a `mergeKey`) lets the rule of the earliest migration own the id, the message, and the guide link. `todo: false` keeps one `manual` entry out of the code. `markLine` is the line the generic marker is placed from when `line` names a spot inside a literal that cannot hold a comment (a line of a multi-line template literal, a key of a Sass map): the report keeps `line`. |
 | `todo(target, ruleId, text, comment?, extra?)` | Leave `TODO(handsontable-codemod <ruleId>): <first sentence of text> See <guide link>` before a js node or path or a postcss node, once, and add a `manual` entry with the whole `text`. `comment` replaces `text` as the source of the comment when the caller has a better short form. The link is added only for a rule with a `guide` anchor. Returns whether a comment was inserted. It calls `markChanged()` itself. `json` gets the entry only. A NodePath of a `JSXElement` or `JSXOpeningElement` gets a JSX comment `{/* ... */}` before the element (or before the expression that holds it) when the element is a child of another element, else a `//` comment on the enclosing statement when it starts at most 3 lines above, else on the element's first attribute. `extra` is `{ suggestions }`: they go on the entry, never in the comment. |
-| `comment(target, ruleId, text)` | The comment half of `todo()`: the same TODO comment, no report entry. A removal uses it, so its one `changed` entry carries the advice. |
+| `comment(target, ruleId, text)` | The comment half of `todo()`: the same TODO comment, no report entry. A removal uses it, so its one `changed` entry carries the advice, and that entry says `commented: true`, so the runner sets its `marked` (the JSON `marker`) under the condition `todo()` uses (a js or css part, markers not off). `counts().marked` stays a count of `manual` entries. |
 | `removeStatement(path)` | Remove the expression statement, or the import declaration that `removeNamedImport()` emptied (its `cut` option), at a NodePath of a statement list, and return `true`. The statement is cut out of the printed text, so the statements around it keep their layout (see "TODO comments"). It returns `false` and does nothing for a statement that is not an expression statement of the parsed text, that a rule gave a comment, or that is not an item of a list: the caller then removes it from the tree and moves its comments. `false` for a part that is not `js`. |
 | `json` | For a `json` part, the `JsonDocument` that edits the text by offset: `setString(section, name, value)` and `addMember(section, name, value)` return `false` and change nothing when the scan of the text and the parsed file disagree, and the transform then reports `manual`. `null` for every other kind. A transform never prints a `package.json` with `JSON.stringify`. |
 | `css` | For a `css` part (a stylesheet or a Vue `<style>` block), the `CssDocument` that edits the text by offset and keeps `root` in step. A transform reads the postcss `root` and edits only through `replaceInDeclaration(declaration, pattern, replacement)`, `replaceInAtRule()`, and `todo()`/`comment()`. Each replace returns `null` (no match), `true`, or `false` (the text at the node's offsets is not what the model says, or the value holds a comment): on `false` the transform reports `manual` and edits nothing. A transform never assigns `decl.prop`, `decl.value`, or `params` itself and never stringifies `root`. `null` for every other kind. |
@@ -499,7 +500,7 @@ of its earliest kind in `KIND_ORDER`.
 | `derived(key, compute)` | What a transform reads from the tree, kept for the next transform and the next version until `markChanged()` ran: it returns `compute()` for a key, and calls it again only after an edit. `compute()` must be a pure function of the tree, and the caller must not change the value (see Traps). |
 | `markChanged()` | Call after every edit of `root`. An untouched part is never printed, so the file keeps its exact bytes. |
 
-Report line numbers are one-based and relative to the part's own source. The `todo` entry is reported on every
+Report line numbers are one-based and relative to the part's own source, as the run read it (the runner adds the offset of the part, so a stored `line` is a line of the file before the run). For a file the run changes, `run({ linesAfter: true })` adds `lineAfter` and `linesAfter`, the same spots in the written text (`withLinesAfter()` with `createLineMap()` in `src/lib/line-map.mjs`: a line diff of the two texts, bounded by `MAX_EDIT_LENGTH`, after which `createLineMap()` returns `null` and every entry gets `lineAfter: null` and `linesAfter: []`, and for a rewritten block the order-keeping pairing of its lines with the most words in common (`matchBlock()`, a dynamic programme bounded by `MAX_PAIRS`; a line of code holds a word outside its comments, read with `codeOfLines()`, and is no TODO of the tool; an unpaired line takes the next pair, and a deleted line with none after it the next line of code)). A lone CR, U+2028, and U+2029 count as breaks, as the parser counts them. Only `--json` prints them, so only `main()` with `--json` turns the map on: it costs a diff per changed file. They equal `line` and `lines` in a file left alone, and a note for the whole run (`scope: 'run'`) gets none. `test/line-map.test.mjs` pins the map, `json-output.test.mjs` the field against the written file. The `todo` entry is reported on every
 run, while the comment is inserted only once: idempotency means zero changed files, not zero entries. A line number that a
 **message** names (`(line N)`, "It is on line N") is the line of the file: add `ctx.lineOffset`, as the runner does for
 `line` (a Vue `<script>` block starts below line 1). `test/shared-objects.test.mjs` pins it for the held object, the spread,
@@ -615,10 +616,23 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
      `to: '18.1'` and `--to 18.1` cases in `test/`). A draft mechanic that those tests covered stays covered by a
      temporary manifest (`draft-manifest.test.mjs`), also the empty draft, which no shipped manifest is any more.
    - A changelog entry.
-   `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, reason }`, or
-   `{ title, reason }` for a change the guide has no section for (a row of the deprecation table). It changes
-   nothing in a run. `--list` prints how many there are, on the line before the counts, so the last line is always the
-   counts. Write one sentence of reason per entry, and drop an entry when a rule starts to cover its section.
+   - The next version's draft manifest (`"status": "draft"`, with its `from`), in the same pull request or right after
+     it. The `codemod rule` gate of `checks.yml` judges a pull request against a draft only: with none, it lets every
+     breaking pull request through (`.ai/BREAKING-CHANGES.md` → Codemod rule).
+   `notAutomated` (optional, top level) lists the guide sections that no rule covers, as `{ guide, heading, kind, reason }`,
+   or `{ title, kind, reason }` for a change the guide has no section for (a row of the deprecation table). `heading` is
+   the guide heading as plain text (no number, code span, bold, or tag), the name the Markdown report prints;
+   `draft-manifest.test.mjs` holds it to the snapshot in `test/helpers/site-anchors/`. `partial: true` (with `guide`
+   only) says a rule covers part of the section and the entry lists the rest. `kind` is
+   required, one of `NOT_AUTOMATED_KINDS` in `manifest.mjs` (`behavior`, `compiler`, `default`, `deprecation`,
+   `not-breaking`), mirrored in the schema enum (`manifest.test.mjs` holds the two together): pick the one a reader
+   would act on, a bug fix is `not-breaking`, something that still works with a warning is `deprecation`. It changes
+   no file. `--list` prints how many there are, on the line before the counts, so the last line is always the counts
+   (`noRuleLine()` in `report.mjs`); the console report prints the same line above the summary line, the Markdown
+   report lists every entry in a closing section "Changes with no rule" (by version, then by `kind`), and `--json`
+   lists them in `notAutomated`. All three read `result.notAutomated`, so they agree; a run with `--only` leaves the
+   console line and the Markdown section out (`main()` passes an empty list), and `--json` keeps them. Write one sentence of reason per
+   entry, and drop an entry when a rule starts to cover its section.
 7. Run the package tests, the lint, and the smoke test. `manifest.test.mjs` checks that every manifest loads, ids
    are unique and prefixed, `from` is valid, and the guide source file and anchors exist.
 
@@ -710,9 +724,10 @@ The 19.0 scope is frozen, so a new change in the guide is a fix and not new scop
   because the helper returned its input unchanged. In a chained run from 17.x the 18.0 rule has already left the
   call, because 17.x sanitized, and a rewriting 19.0 rule would delete it.
 - **`notAutomated`:** the sections with no pattern (a behavior change, a compiler error, a default). A reason says what
-  is true of the tool. Drop an entry when a rule starts to cover its section: `19.0.0/browserslist-targets` covers the
-  minimum browsers (the tool still reads no bundler target), and `19.0.0/sizes-physical-index` covers the physical-index
-  sizes.
+  is true of the tool. Drop an entry when a rule starts to cover its whole section (`19.0.0/sizes-physical-index` covers
+  the physical-index sizes), and keep it with `partial: true` when the rule covers one case of it and the entry lists
+  the rest: `19.0.0/browserslist-targets` reads a Browserslist configuration, so its entry lists a project with none and
+  a bundler target, and `19.0.0/undo-false` reports `undo: false`, so its entry lists every grid with `UndoRedo` on.
 
 Traps of this migration:
 
@@ -899,6 +914,15 @@ Traps of this migration:
   stay. `applyValueRules()` reads a part that names any option of the `match` (`matchedOptions()`), not only `colWidths`,
   so a file with `width: null` and no `colWidths` is read. The first sentence of `message` is the text of every TODO:
   keep it when you reword the rest.
+- `19.0.0/cell-change-listener` (`review`) is one `regex` with `code: true`: the name `afterChange` or
+  `beforeChangeRender` (a key, a method, a JSX prop, or the quoted name of `addHook()` and `hooks.add()`), then the
+  parameter list of the listener written right there (an arrow, a `function`, a method), which must name `CellChange`.
+  So a helper typed `CellChange`, an untyped listener, and a `beforeChange` listener (which still gets `CellChange[]`) in
+  the same file stay silent, and the fixed listener is silent on the next run. Not seen, by design: a listener passed by
+  name, typed in another file or through an alias, or bound in a template (`@after-change`). The rule anchors the
+  section "A change that waits for its validator stays on its record", and its `notAutomated` entry says `partial: true`
+  and lists what the rule cannot see and the sort and move race (`draft-manifest.test.mjs` allows a section with a rule
+  only for a partial entry, and a partial entry only for a section with a rule).
 - `19.0.0/helper-sanitize` has no `namespaceType` rule for `Handsontable.helper.sanitize`. `type-rules.test.mjs`
   counts a `callUnwrap` rule whose `callee` equals the removed member as its cover.
 
@@ -906,21 +930,27 @@ Traps of this migration:
 
 `versions/20.0.0/` is the place for the rules of changes that ship after 19.0. It is a draft (`from: "19.0"`): the next
 release from `develop` is 20.0. Its migration guide page exists
-(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, seventeen numbered changes under "Changes in
-specific features" and two under "TypeScript-only changes"), so the manifest has its `guide`, the rule files in
-`include` (eleven `detect` rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with
-the reason the tool has no rule for it). The guide is still edited by other people. The snapshot
-`test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with `slugOf()` (every `h2` to `h6`
-outside a code fence; the page is not published, so there is no rendered page to read the ids from): refresh it from the
-rendered page once the guide is published, and cover each new section with a rule or an entry
-(`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot, and its `changes` count for
-`20.0.0` is the number of numbered changes of the snapshot). Add the rule files to the `include` list of `manifest.json`
-like any version, with a `guide` anchor on each rule (or `inGuide: false` for a change the guide does not describe), and drop
-the `notAutomated` entry of a section when a rule covers it. The id prefix of every rule is `20.0.0/` (`validateRule()`
-requires the prefix to equal the version). If the version of the release changes, rename the directory, the `version`,
-and the id prefix of every rule (also in `REVIEW` of `review-class.test.mjs` and in `draft-manifest.test.mjs`); the `from`
-line stays `19.0`. To flip it, follow step 6 of "How to add a version". No changelog entry is needed for a rule of a
-draft: the entry is part of the flip.
+(`docs/content/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/`, numbered changes under "Changes in specific
+features" and "TypeScript-only changes"), so the manifest has its `guide`, the rule files in `include` (the `detect`
+rules in `rules/detect.json`), and one `notAutomated` entry for each other section (each with the reason the tool has no
+rule for it), plus a `partial: true` entry for a section that rules cover in part. The draft grows with every pull request that changes what users of 20.0 have to do: the `codemod rule` job
+of `checks.yml` asks each one for a rule or an entry here, or for `[no codemod rule: <reason>]` in its description
+(`.ai/BREAKING-CHANGES.md` → Codemod rule, and the `codemod-rule` skill for the recipe). So the tests of the shipped
+draft pin no count: `draft-manifest.test.mjs` holds the rules that shipped first, the shape of every entry, and the
+`--list` counts against the manifest, and a new rule or entry needs no edit there. The guide is still edited by other
+people. The snapshot `test/helpers/site-anchors/migration-from-19.0-to-20.0.json` was made from the Markdown with
+`slugOf()` (every `h2` to `h6` outside a code fence; the page is not published, so there is no rendered page to read the
+ids from): refresh it from the rendered page once the guide is published, and cover each new section with a rule or an
+entry (`draft-manifest.test.mjs` holds the map of every guide, this draft included, to its snapshot, and its `changes`
+count for `20.0.0` is a floor: the number of numbered changes the snapshot had when the map was written). A new section
+of the guide is one heading object in the snapshot (`level`, the Markdown text with its number, and the `id` that
+`slugOf()` of `test/helpers/guide-anchors.mjs` gives the heading), and the rule or entry that covers it. Add the rule
+files to the `include` list of `manifest.json` like any version, with a `guide` anchor on each rule (or `inGuide: false`
+for a change the guide does not describe), and drop the `notAutomated` entry of a section when a rule covers it. The id
+prefix of every rule is `20.0.0/` (`validateRule()` requires the prefix to equal the version). If the version of the
+release changes, rename the directory, the `version`, and the id prefix of every rule (also in `REVIEW` of
+`review-class.test.mjs` and in `draft-manifest.test.mjs`); the `from` line stays `19.0`. To flip it, follow step 6 of
+"How to add a version". No changelog entry is needed for a rule of a draft: the entry is part of the flip.
 
 The rules:
 
@@ -969,12 +999,26 @@ mark of the grid).
   because they still match (the aria-label branch reads no quote, comma, brace, or semicolon between the section and
   the `select`, so it never joins two strings of an inline script). A read of `getAttribute('aria-label')` has no
   pattern of its own, so the rule covers selectors only.
-- `20.0.0/overlay-close-shared-button` (guide section 16) reads stylesheets only. It reports `.ht-notification__close`
-  in a compound without `.ht-button` (the ghost button's rules outweigh it: a selector of the class alone, under
-  `.ht-notification`, or under `.handsontable`), and `::before` or `::after` (or the one-colon form) of
-  `.ht-license-popover__close`, which draws its glyph as an `.ht-icon` element now. `.ht-button.ht-notification__close`
-  in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`, and the license class alone stay
-  silent. A js selector for either button still finds it, so the rule leaves js alone.
+- `20.0.0/overlay-close-shared-button` (guide section 16) reads stylesheets and the `<style>` of a template. It reports
+  `.ht-notification__close` in a compound without `.ht-button` (the ghost button's rules outweigh it: a selector of the
+  class alone, under `.ht-notification`, or under `.handsontable`), and `::before` or `::after` (or the one-colon form)
+  of `.ht-license-popover__close`, which draws its glyph as an `.ht-icon` element now.
+  `.ht-button.ht-notification__close` in either order, `.ht-notification__close-icon`, the license close's `.ht-icon`,
+  and the license class alone stay silent. A js selector for either button still finds it, so the rule leaves js alone.
+  Each item of the selector is anchored (it starts at the start of the text or a comma and ends at the end or a comma,
+  with no quote, `<`, brace, or semicolon in it outside an attribute selector `[...]`, a pair of parentheses read one
+  level deep, or a Sass `#{...}`, so `.ht-notification__close[data-x="a"]`, `[x="a]"] .ht-notification__close`, and
+  `[title="a,b"] .ht-notification__close` are items, `detect-overlay-close-shared-button-attributes`, and so are
+  `.ht-notification__close:lang("en")` and `.#{$p}-x .ht-license-popover__close::before`, `-parens` and `-scss`), and no
+  quote may follow it outside `[...]` (a lookahead to the end of the text). `.ht-button` in the compound of the close
+  class keeps it silent, also with an attribute or a pseudo-class function between, but not inside parentheses:
+  `:not(.ht-button)` and `:has(.ht-button)` never match the 20.0 button, which always has the class, so they are
+  reported. In a stylesheet a selector holds a quote only in an attribute selector, and in the raw text of a page the
+  quote that closes a string always follows, so an attribute value or an inline script query stays silent, a comma list
+  in it too (`detect-overlay-close-shared-button-html`). Known gaps of the raw text of a page (the `<style>` blocks are
+  read with postcss): a selector list that stands in the text of the page with no quote after it in the page
+  (`<body>\n.a, .ht-notification__close`) is reported, and so is a `<style>` inside an HTML comment, which the scanner
+  reads as live CSS.
 - `20.0.0/filters-condition-select-list` (the guide section on the Filter by condition select) reports the
   `.htUISelectCaption`, `.htUISelectCaptionLabel`, and `.htUISelectDropdown` classes, `.htMenu` in the compound of
   `.htFiltersConditionsMenu`, and a `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.htItemWrapper`
@@ -1003,12 +1047,126 @@ mark of the grid).
   `.htCommentsContainer > .htComments`, `.htComments > .ht-field`, `.htCommentCell`, `[aria-labelledby]`, and an unrelated `[aria-label]`
   stay silent. A read of `parentNode` has no pattern, so the rule covers selectors only.
 
+`20.0.0/broad-ht-button-selector` and `20.0.0/bar-button-shared-rules` cover guide section 18 (the pagination and
+sheets bar buttons are shared buttons) and share its anchor. Both are `review`, not `manual` like step 16's
+`20.0.0/overlay-close-shared-button`: the matcher reads selectors, never declarations, and most properties a matched rule
+sets (a color, a background, a border) behave as in 19.0, so a match is a rule to check, not a selector that broke.
+Both say `requires: "none"` with a `precheck`, like the selector rules above. A `notAutomated` entry with
+`partial: true` lists what neither rule sees.
+
+- `20.0.0/broad-ht-button-selector` (stylesheets, js strings, templates) reports a selector item whose last compound has
+  `.ht-button` as its only class (an optional `button` tag, then pseudo-classes, pseudo-elements, or attributes), under
+  any ancestor that is not a surface of its own (`.ht-dialog`, `.ht-empty-data-state`, `.ht-notification`, each with its
+  `__` and `--` classes, and `.ht-license-*`, written as a class of an ancestor compound, not inside a pseudo-class
+  function): `.handsontable .ht-button`, `#grid .ht-button:not(.ht-button--primary)`, a theme class or a wrapper of the
+  grid as the ancestor, `button.ht-button::before`, a `querySelectorAll('.ht-button')`, and CSS in a js string, a rule
+  nested in a block too (`@media`, or `.handsontable { .ht-button {} }`). An `anyOf` adds
+  `getElementsByClassName('ht-button')` (a `regex` with `code: true`). The item starts at the start of the text, a comma
+  that is not inside parentheses, a quote, `{`, or `}`, and ends at the end, a comma, a quote, or `{`, so a quoted value
+  of a template and a rule in a CSS-in-JS string are items too. A surface inside `:not()` or `:is()` is no scope:
+  `.handsontable .ht-button:not(.ht-dialog)`, `.ht-button:not(.ht-notification__close)`, `.handsontable :not(.ht-dialog)
+  .ht-button`, and `:is(.ht-dialog, .my-panel) .ht-button` still reach the bars and are reported
+  (`detect-broad-ht-button-selector-scopes`). Parentheses are read one level deep inside another pair
+  (`:not(:nth-child(2n))`, `:is(:not(.a), .b)`); a third level is not, so a surface or a comma behind one can be
+  misread. The check that a comma stands inside parentheses looks back at most 200 characters (a group inside at most
+  100), so a comma-heavy text costs time in line with its length (a 100 KB string of numbers takes about 40 ms, where an
+  unbounded look took about 9 s), and an argument list longer than that is read as two items. Silent: the guide's own
+  fix (`:not()` of both `ht-page-navigation-section__button` and `ht-sheets-bar__button`, chained or as one list, in
+  either order; one of them alone still leaves the other bar), any second class in the compound (step 16's
+  `.ht-button.ht-notification__close`, `.ht-button.ht-button--primary`,
+  `.ht-button.ht-button--ghost.ht-button--icon-only:focus-visible`), a surface ancestor, a child combinator right after
+  a compound with `.handsontable` or an id (`.handsontable > .ht-button`, `.handsontable.ht-theme-main > .ht-button`,
+  `#grid > .ht-button`: each bar button sits three levels below its bar's `.handsontable` element, under
+  `nav.ht-page-navigation-section`, `.ht-sheets-bar__controls`, or `.ht-sheets-bar__paging`, and further below the
+  container), `.ht-button__icon`, the modifiers alone, and `classList.contains('ht-button')`. None of the 20.0 modifier
+  classes exists in 19.0.
+- `20.0.0/bar-button-shared-rules` (stylesheets and the `<style>` of a template, not js: a js query of a 19.0 class
+  still finds the button; its items are anchored as in the step 16 rule, with the same lookahead for a quote, so an
+  attribute or an inline script query is not reported, a comma list in it too, `detect-bar-button-shared-rules-html`)
+  reads the ten 19.0 class names (`ht-page-navigation-section__button`, `ht-page-first`, `-prev`, `-next`, `-last`,
+  `ht-sheets-bar__button`, `__add`, `__all`, `__page-prev`, `__page-next`; the fixtures `detect-bar-button-shared-rules`
+  and `detect-bar-button-shared-rules-names` hold five each). It reports a selector item that is one of them alone (an
+  optional `button` tag and simple pseudo-classes, without parentheses), whose font, line height, `box-sizing`, and
+  `transition` `.handsontable .ht-button` now sets with more weight (with one pseudo-class, the same weight, so the
+  stylesheet loaded last wins), and a last compound with one of them and `:focus` or `:focus-visible` (neither inside
+  `:not()`) and no `.ht-button` (outside parentheses, as in the step 16 rule: `:not(.ht-button).ht-page-first:focus` is
+  reported), under any ancestor, whose outline the bars now take off with `outline: none !important`. A class-alone rule
+  that sets only a color is reported too; the message names the five properties to check. Silent: a compound with
+  `.ht-button`, a scoped rule that is not about focus (`.ht-pagination .ht-page-prev`), a pseudo-element (`::before`,
+  and the one-colon `:before`, `:after`, `:first-line`, `:first-letter`), `:not(:focus)`, a descendant of the focused
+  button (`.ht-page-next:focus .ht-icon`), `.ht-sheets-bar__tab`, `.ht-sheets-bar__button--disabled`, and longer names.
+  A functional pseudo-class (`.ht-page-prev:hover:not(:disabled)`) is not read, and `button.ht-page-prev:hover` (more
+  weight than the shared rule) is reported anyway: the rule is `review`.
+- Known false positive of both rules: `matchStylesheetRules()` tests a nested Sass or CSS rule by its own selector
+  before the resolved one, so `.ht-dialog { .ht-button {} }` and `.ht-pagination { .ht-page-prev {} }` are reported,
+  although their flat forms stay silent. Judging a nested rule by its resolved selectors alone is an engine change for
+  every `selector` rule, with a round in the codemod QA repository. A template literal whose text after an interpolation
+  starts the item (`` `${scope} .ht-button` ``) is reported whatever `scope` holds, and a quote inside an attribute
+  value starts a new item (`.ht-dialog[data-x="a"] .ht-button` is reported). A rule nested in a CSS-in-JS block is read
+  by its own selector, as a nested rule of a stylesheet: `.ht-dialog { .ht-button {} }` in a js string is reported too.
+- Known gaps (in the `partial` entry): a page-wide focus outline (`button:focus-visible { outline: ... !important }`,
+  the guide's second Before block) no longer shows on these buttons either, but a selector of `button` alone fires on
+  almost every stylesheet; and a query of `.ht-button` whose selector is built at run time.
+
+The guide section 19 ("The `autocomplete` and `dropdown` lists are a listbox") has three rules, all `manual`, all with the
+anchor `the-autocomplete-and-dropdown-lists-are-a-listbox`:
+
+- `20.0.0/autocomplete-list-selector` is a `selector` matcher over stylesheets, js strings, and templates
+  (`requires: "none"` with a `precheck` of `.autocompleteEditor` or `.listbox`, because a stylesheet of a project has
+  no mark of the grid; the precheck is the bare word `autocompleteEditor`, because the `classList` form has no dot before
+  it). It reports the class selector `.autocompleteEditor`, and `.handsontable.listbox` or
+  `.listbox.handsontable`, and, in a second `anyOf` matcher (`regex`, `code: true`, so a comment is not read),
+  `classList.contains('autocompleteEditor')` and a `getElementsByClassName()` whose string holds the class as a whole
+  word (`'ht-listbox my-autocompleteEditor'` stays silent, and so does `contains('autocompleteEditorExtra')`).
+  `.handsontable.listbox` still matches the list of the `handsontable` cell type, which keeps the `listbox` class
+  (`handsontableEditor.ts`) and its styles, so the message says that the selector matches nothing for the autocomplete and
+  dropdown lists and keeps matching for that one; the rule cannot tell which list a stylesheet means. Known gaps: other
+  readers of the class (`className.includes()`, `classList.add()` and `.toggle()`, a jQuery `hasClass()`), which also name
+  the class of an element the project makes. The `autocompleteEditor` of a property access (`Handsontable.editors.autocompleteEditor`), of a
+  module path (`handsontable/editors/autocompleteEditor`, `./autocompleteEditor`), and `AutocompleteEditor` stay silent,
+  because the class needs the `.` right before the name, and a string `'editors.autocompleteEditor'` is excluded by a
+  lookbehind. `.ht-listbox`, `.listbox` alone, `.handsontable .listbox`, and the new `.ht-editor__list` markup stay
+  silent. The guide also lists `td.current`, `.htCore`, and the `table`, `tr`, and `td` of the list: they have no pattern
+  of their own, because they also name the cells of any grid, and the old list almost always carries one of the two
+  classes above in the same selector.
+- `20.0.0/multi-select-editor-holder-class` is a `selector` matcher (`precheck`: `ht-multi-select-editor`). The multi-select
+  editor's container and dropdown element both lost the `handsontableEditor` class (now `.ht-multi-select-editor__holder`
+  and `.ht-multi-select-editor`). It reports `.handsontableEditor` followed in the same selector by any
+  `.ht-multi-select-editor*` class (compound or descendant, so `.handsontableEditor .ht-multi-select-editor-search-input`
+  too), and `.ht-multi-select-editor.handsontableEditor` (a compound only: a `.handsontableEditor` below the multi-select
+  class is a different element, so a descendant selector in that order stays silent). `.handsontableEditor` alone and a selector list that holds the two in different
+  items stay silent.
+- `20.0.0/list-editor-nested-grid-members` is a `regex` matcher (`code: true`) over js (`requires: "hot-file"`) for a read of
+  `.htEditor`, `.htContainer`, or `.htOptions`, `this['htEditor']`, or a destructuring of any of the three from a variable
+  (`const { htOptions } = this`, `const { htEditor } = editor`, `const { htEditor } = hot.getActiveEditor()`: the
+  right side is any name). The members stay on the `handsontable` editor (`HandsontableEditor`), and a regex reads one
+  file, so the rule runs only in a file that names `AutocompleteEditor` or `DropdownEditor`, or gets a list editor with
+  `getEditor('autocomplete')` or `getEditor('dropdown')` (`unlessFileMatches` of
+  `^(?![\s\S]*(?:\b(?:AutocompleteEditor|DropdownEditor)\b|\bgetEditor\s*\(\s*['"`](?:autocomplete|dropdown)['"`]))`,
+  which matches only at the start of a file that holds neither; the rule-level field is compiled with no flags, so `^`
+  is the start of the text and the lookahead runs once). A `HandsontableEditor` subclass in a file that does not name them
+  stays silent, and so does a file that gets `getEditor('handsontable')` or `getEditor('text')`. Known gaps: a custom editor
+  that extends a project's own subclass of `AutocompleteEditor` in another file, a test that reads
+  `getActiveEditor().htEditor` or `getCellEditor()` with no mention of either editor (a `type: 'autocomplete'` or
+  `'dropdown'` in a settings object is not a gate either, because a file with a `handsontable` cell next to it would
+  report that cell's reads), and a file that holds a subclass of
+  both a list editor and `HandsontableEditor`, or that gets both by name (it reports the reads of both, and the message
+  says to leave the second alone). Closing those needs a binding-aware matcher.
+
+Their fixtures are `detect-autocomplete-list-selector` (css), `-js`, `-class-api` (`classList.contains()` and
+`getElementsByClassName()`, a file of its own because `-js` holds five matches), `-template` (vue), `-negative`,
+`-negative-js` (which also holds the class API forms that must stay silent);
+`detect-multi-select-editor-holder-class` (css), `-js`, `-template`, `-negative`; and
+`detect-list-editor-nested-grid-members`, `-get-editor` (a file with `getEditor('dropdown')` and destructuring from a
+variable, naming neither class), `-negative` (a `HandsontableEditor` subclass, and `getEditor('handsontable')`),
+`-negative-names` (a list editor that names the members only in a comment and in longer names).
+
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
 because a sixth collapses the entries into one (`COLLAPSE_AFTER`).
 
-`--list --from 19.0 --to 20 --include-draft` prints the eleven rules, the line "Changes with no rule, to read in the guide: 8 in
-20.0.0." and `11 rules: 0 rewrite, 11 report.`. A run that includes it with no `--to` selects it: `defaultTo()` takes the
+`--list --from 19.0 --to 20 --include-draft` prints the rules of the draft, the line "Changes with no rule, to read in the
+guide: N in 20.0.0." (N is the number of `notAutomated` entries), and the counts. A run that includes it with no `--to` selects it: `defaultTo()` takes the
 newest manifest that has rules, so from 19.0 the run goes to 20.0.0, and without `--include-draft` it is "Nothing to
 migrate" that lists `20.0.0 (draft)`. Without the flag, `--to 20` leaves it out and says so ("20 is a draft migration
 (20.0.0) and was skipped. The run stops at 19.0.0."), and `--only 20.0.0/editor-shortcut-context` is the usage error
@@ -1023,6 +1181,12 @@ migration that has rules, `--to` selects it and says "has no rules yet") is pinn
 
 Add an object to `rules`, pick an existing `kind`, fill its required fields, and add a fixture. A rule of a kind
 with no registered transform is listed as "not implemented" by `--list` and skipped silently by a normal run.
+
+A pull request that is breaking, deprecates something, or adds a section to the draft guide needs a rule or a
+`notAutomated` entry in the draft, or `[no codemod rule: <reason>]` in its description: the `codemod rule` job of
+`checks.yml` blocks it otherwise (`.ai/BREAKING-CHANGES.md` → Codemod rule). The `codemod-rule` skill is the recipe: which
+of the four answers fits, the files each one touches, how to get the `output` and `report.json` of a fixture from a run of
+the tool, and the tests to run.
 
 ### Add an example to a report rule
 
@@ -1215,7 +1379,16 @@ before and is reprinted. A sentinel that is missing or stands twice throws, and 
 comment lines go above that line, at its indentation, so the element keeps the comments it had; anything else before
 the sentinel keeps the older placement. The second run finds the marker because the parser attaches both comments to
 the element. A property keeps its children's text when it is printed again, so its comment never moves anything and
-takes no carrier.
+takes no carrier, with one exception: recast prints a trailing line comment of a node it prints again in front of the
+node, so a property on a line of its own with a line comment after it (`rowHeights: 28, // eslint-disable-line x`) lost
+that comment to the line above, and the directive no longer covered the code. Such a property (`isTrailedProperty()`:
+a plain `key: value`, not computed, shorthand, a method, or an accessor, whose comments hold a trailing `//` comment
+of the file, on its line or, for the last property, on the line below) takes the statement carrier below: `scanTree()` collects it, `statementText()` accepts it, and
+`swapSite()` swaps its key. Any other property keeps its TODO in the tree. `statement-carriers.test.mjs` pins it (the
+last block). Known gap: `removeProperty()` in `options.mjs` splices the list of properties, so recast prints the whole
+object again, and every line comment that trails a property of that object moves to the line above, carrier or not
+(also with `--no-todo`, so it is not about the `Deleted <name> here.` comment); cutting the removed property out of the text, as `removeStatement()` cuts a statement, would
+close it.
 
 **A statement takes its comment as text too, through the tree first.** A comment on the `if` statement of a kept call
 that is the whole body of a statement without braces (`if (c) call();`, from `ctx.todo()` in `methods.mjs`) made recast

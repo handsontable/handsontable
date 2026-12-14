@@ -272,13 +272,14 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
       activeDescendant: { role: 'option', selected: 'true', label: 'Alpha', inList: true },
     });
     expect(await list.listAria()).toEqual({ role: 'listbox', live: null, relevant: null });
-    await expect.poll(() => list.optionAria()).toEqual(['Alpha', 'Alfa', 'Alto'].map((label, index) => ({
+    // A list that draws every option needs no set size: the options of a windowed list carry it (below).
+    await expect.poll(() => list.optionAria()).toEqual(['Alpha', 'Alfa', 'Alto'].map(label => ({
       label,
       id: expect.any(String),
       role: 'option',
       selected: label === 'Alpha',
-      setSize: '3',
-      posInSet: `${index + 1}`,
+      setSize: null,
+      posInSet: null,
     })));
     expect(new Set((await list.optionAria()).map(option => option.id)).size).toBe(3);
 
@@ -313,7 +314,12 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     expect(await list.highlightedOptions()).toEqual([]);
     expect(await list.renderedHighlightedOption()).toBeNull();
     expect(await list.hasFocus()).toBe(false);
-    expect(Object.keys(await list.ariaAttributeNames())).toEqual(['input', 'list', 'options']);
+    const names = await list.ariaAttributeNames();
+
+    expect(Object.keys(names)).toEqual(['input', 'list', 'options']);
+    expect(names.input).toEqual(expect.arrayContaining(['aria-expanded', 'aria-controls', 'aria-label']));
+    expect(names.list).toContain('aria-label');
+    expect(names.options).toContain('aria-selected');
     expect(await list.exposedNonOptionCount()).toBe(0);
     expect(await list.focusableElements()).toEqual([]);
 
@@ -386,8 +392,18 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     // The value depends on the launch (a headless one draws no scrollbar), so only the read is checked.
     expect(await list.listScrollbarWidth()).toBeGreaterThanOrEqual(0);
 
+    // The options of a windowed list name their place in the whole list.
+    await expect.poll(async() => (await list.optionAria()).slice(0, 2)).toMatchObject([
+      { label: 'Choice 1', setSize: '12', posInSet: '1' },
+      { label: 'Choice 2', setSize: '12', posInSet: '2' },
+    ]);
+
+    // The list draws a few options past the box, so the wheel is answered when the drawn range moves: an
+    // option that was not drawn is drawn after it.
+    const before = await list.optionLabels();
+
     await list.scrollListBy(80);
-    expect((await list.optionLabels())[0]).not.toBe('Choice 1');
+    expect((await list.optionLabels()).filter(label => !before.includes(label))).not.toEqual([]);
   });
 
   test('a list option written as markup reads as its elements', async() => {
@@ -462,6 +478,113 @@ test.describe('every page object method in the plain host', { tag: BUNDLES_TAG }
     expect(geometry.firstOptionWidth).toBeGreaterThan(0);
     expect(geometry.box.width).toBeGreaterThanOrEqual(geometry.firstOptionWidth);
     expect(geometry.overflowsHorizontally ? 'overflows' : 'fits').toBe('fits');
+  });
+
+  test('a list that turns the ARIA tags off exposes no role, name or state', async({ page }) => {
+    await grid.buildGrid({
+      ariaTags: false,
+      data: [['']],
+      columns: [{ type: 'autocomplete', source: ['Alpha', 'Alfa'] }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(() => list.optionLabels()).toEqual(['Alpha', 'Alfa']);
+    await page.keyboard.press('ArrowDown');
+
+    // The keys still reach the first option, which the editor marks without ARIA.
+    await expect.poll(() => list.highlightedOption()).toBe('Alpha');
+    expect(await list.ariaAttributeNames()).toEqual({ input: [], list: [], options: [] });
+    expect(await list.listAria()).toEqual({ role: null, live: null, relevant: null });
+    expect((await list.optionAria()).map(option => ({ role: option.role, selected: option.selected }))).toEqual([
+      { role: null, selected: false },
+      { role: null, selected: false },
+    ]);
+  });
+
+  test('the nested grid of a handsontable editor is read by the same methods', async({ page }) => {
+    const cars = Array.from({ length: 30 }, (_, index) => [`Car ${index + 1}`]);
+
+    await grid.buildGrid({
+      data: [['']],
+      columns: [{ type: 'handsontable', handsontable: { data: cars, autoColumnSize: true } }],
+    });
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await list.expectOpen();
+    await expect.poll(async() => (await list.optionLabels()).slice(0, 3)).toEqual(['Car 1', 'Car 2', 'Car 3']);
+    expect(await list.isDisplayed()).toBe(true);
+    expect(await list.displayedListCount()).toBe(1);
+    expect(await list.renderedOptionLabels()).toEqual(await list.optionLabels());
+    expect(await list.hasFocus()).toBe(false);
+    expect(await list.highlightedOptions()).toEqual([]);
+    expect(await list.renderedHighlightedOption()).toBeNull();
+
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => list.highlightedOption()).toBe('Car 1');
+    expect(await list.highlightedOptions()).toEqual(['Car 1']);
+    expect(await list.renderedHighlightedOption()).toBe('Car 1');
+
+    // The nested grid is a grid for the accessibility tree: the references name its root and a grid cell, and
+    // it exposes table nodes besides its options, where a semantic list exposes none.
+    await expect.poll(() => list.references()).toEqual({
+      controls: { role: 'grid', isList: true },
+      activeDescendant: { role: 'gridcell', selected: 'true', label: 'Car 1', inList: true },
+    });
+    expect((await list.listAria()).role).toBe('grid');
+    expect((await list.optionAria())[0]).toMatchObject({ label: 'Car 1', role: 'gridcell', selected: true });
+    expect(await list.exposedNonOptionCount()).toBeGreaterThan(0);
+    expect(await list.focusableElements()).toEqual([]);
+    expect(Object.keys(await list.ariaAttributeNames())).toEqual(['input', 'list', 'options']);
+    await expect.poll(() => readActiveEditorReferences(page)).toMatchObject({
+      controls: { role: 'grid', isList: true },
+      activeDescendant: { role: 'gridcell', label: 'Car 1', inList: true },
+      activeIsHighlighted: true,
+    });
+
+    expect(await list.markedOptions()).toEqual(expect.arrayContaining([{ label: 'Car 1', marks: [] }]));
+    expect((await list.matchHighlights())[0]).toEqual([]);
+    expect((await list.optionElementTags())[0]).toEqual([]);
+
+    await list.expectOptionVisible('Car 1');
+    await list.expectOptionHidden('Car 30');
+    expect(await list.hoveredOption()).toBeNull();
+    await list.hoverOption('Car 2');
+    await expect.poll(() => list.hoveredOption()).toBe('Car 2');
+    expect(await list.highlightedOption()).toBe('Car 1');
+    await list.hoverList();
+    expect((await list.optionScreenshot('Car 2')).length).toBeGreaterThan(0);
+    expect(await list.optionVisibleHeight('Car 1')).toBeGreaterThan(0);
+
+    expect((await list.listBox())?.height).toBeGreaterThan(0);
+    expect((await list.firstOptionBox())?.height).toBeGreaterThan(0);
+    expect(await list.listHeight()).toBeGreaterThan(0);
+    expect(await list.listContentWidth()).toBeGreaterThan(0);
+    expect(await list.listScrollbarWidth()).toBeGreaterThanOrEqual(0);
+    await expect.poll(async() => ((await list.isScrollable()) ? 'scrolls' : 'fits')).toBe('scrolls');
+
+    const { visibleOptions, firstOptionWidth } = await list.geometry();
+
+    expect(visibleOptions.length).toBeGreaterThan(0);
+    expect(visibleOptions[0]).toBe('Car 1');
+    expect(firstOptionWidth).toBeGreaterThan(0);
+
+    const fit = await list.listFit();
+
+    expect(fit.wholeOptions).toBeGreaterThan(0);
+
+    await list.watchRedraws();
+    expect(await list.redrawCount()).toBe(0);
+    await list.scrollListBy(400);
+    await expect.poll(() => list.redrawCount()).toBeGreaterThan(0);
+    expect((await list.optionLabels())[0]).not.toBe('Car 1');
+
+    await list.pickOption((await list.optionLabels())[0]);
+    await expect.poll(() => grid.cellText(0, 0)).toMatch(/^Car \d+$/);
   });
 
   test('the grid reads its cell meta, and waits for the first cell a hidden first row leaves', async() => {

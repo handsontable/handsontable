@@ -296,6 +296,8 @@ The <kbd>**Shift**</kbd>+<kbd>**Alt**</kbd>+<kbd>**↓**</kbd> shortcut works fr
 | <kbd>**Page Down**</kbd>                                | <kbd>**Page Down**</kbd>                            | Move one visible menu page down.                                                                             | &check; | &cross; |
 | <kbd>**Escape**</kbd>                                   | <kbd>**Escape**</kbd>                               | Close the column menu or submenu.                                                                            | &check; | &check; |
 | <kbd>**Enter**</kbd> or <kbd>**Space**</kbd>             | <kbd>**Enter**</kbd> or <kbd>**Space**</kbd>         | Run the action of the selected menu item, or open its submenu.                                               | &check; | &cross; |
+| <kbd>**Tab**</kbd> | <kbd>**Tab**</kbd> | In a menu with [sections](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): move from the menu items to the first control of the sections, then through the controls. On the last control, and in a menu without sections and without filters: close the menu and move the selection to the next column. | &cross; | &cross; |
+| <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> | <kbd>⇧</kbd>+<kbd>**Tab**</kbd> | In a menu with sections: move backward through the controls, and from the first control back to the menu item you left. On a menu item: move to the last control of the sections. In a menu without sections and without filters: close the menu and move the selection to the previous column. | &cross; | &cross; |
 
 ### Column filter keyboard shortcuts
 

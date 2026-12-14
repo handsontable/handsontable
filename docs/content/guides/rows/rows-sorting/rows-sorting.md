@@ -685,7 +685,9 @@ Formulas from the [`Formulas`](@/api/formulas.md) plugin (HyperFormula) in the s
 
 Keep aggregate HyperFormula formulas on a [`fixedRowsBottom`](@/api/options.md#fixedrowsbottom) row so they stay out of the sortable body. That is the supported workaround ([#12627](https://github.com/handsontable/handsontable/pull/12627)). A hook that pins a non-frozen totals row does not protect other formula cells in the body. See [Sorting formula cells](@/guides/formulas/formula-calculation/formula-calculation.md#sorting-formula-cells).
 
-To sort the whole dataset instead, frozen rows included, set the `sortFixedRows` option to `true`. That restores the behavior Handsontable had before version 18.0.0.
+To sort the whole dataset instead, frozen rows included, set `sortFixedRows` to `true` inside the `columnSorting` object (or inside the `multiColumnSorting` object). That restores the behavior Handsontable had before version 18.0.0.
+
+`sortFixedRows` is an option of the sorting plugin, so a `sortFixedRows` setting placed next to `fixedRowsTop` has no effect. For the whole configuration object, see [Configure sorting](#configure-sorting).
 
 In the example below, both grids freeze a **Target** row at the top and a **Total** row at the bottom, and both start sorted by revenue, highest first. In the first grid, the frozen rows keep their place. In the second, `sortFixedRows` is `true`, so they are sorted with the rest of the data: **Total** moves to the top, and **Target** lands between two regions. Click any column header to compare the two grids.
 
@@ -733,7 +735,7 @@ In the example below, both grids freeze a **Target** row at the top and a **Tota
 
 :::
 
-`sortFixedRows` is a grid-level option, so you cannot set it per column: the frozen rows belong to the whole table rather than to one column. If you set it inside [`columns`](@/api/options.md#columns), it has no effect, and Handsontable logs a warning to the console.
+`sortFixedRows` applies to the whole table, so you cannot set it per column: the frozen rows belong to the whole table rather than to one column. If you set it inside [`columns`](@/api/options.md#columns), it has no effect, and Handsontable logs a warning to the console.
 
 ### Exclude rows that are not frozen
 
@@ -1528,7 +1530,7 @@ When a user sorts a column by pressing its header or by using the keyboard short
 | --- | --- | --- | --- |
 | `headerAction` | `boolean` | `true` | When `true`, clicking a column header sorts by that column. A click on markup inside an HTML header label sorts too. A click on a link, button, or form field does not. |
 | `sortEmptyCells` | `boolean` | `false` | When `true`, empty cells participate in sorting. When `false`, empty cells are always placed at the end. |
-| `sortFixedRows` | `boolean` | `false` | When `true`, the rows frozen by `fixedRowsTop` and `fixedRowsBottom` are sorted along with the rest of the dataset. When `false`, they keep their position. Grid-level only. |
+| `sortFixedRows` | `boolean` | `false` | When `true`, the rows frozen by `fixedRowsTop` and `fixedRowsBottom` are sorted along with the rest of the dataset. When `false`, they keep their position. Set it inside `columnSorting` or `multiColumnSorting`. It is not available per column. |
 | `indicator` | `boolean` | `true` | When `true`, a sort-order arrow icon is shown in the column header. |
 | `compareFunctionFactory` | `function` | -- | A factory that returns a custom comparator function. See [Add a custom comparator](#add-a-custom-comparator). |
 | `initialConfig` | `object` | -- | Sort config applied at initialization. Contains `column` (visual index) and `sortOrder` (`'asc'` or `'desc'`). |

@@ -20,6 +20,21 @@ fi
 # being deployed - those can differ when hotfixing an older version.
 printf '%s' "$LATEST_VERSION" > LATEST_DOCS_VERSION
 
+# The script and the stylesheet that the frozen versions' pages link, under
+# /docs/_old-docs-notice/. They are installed before any page links them: a
+# VuePress page's staged banner is hidden only by that stylesheet, so a page
+# injected without it would show the bare banner above the app. When the
+# install fails, no page is injected and every frozen version keeps its old
+# banner. The latest version's copy below merges into the same tree and holds
+# no _old-docs-notice directory, so it cannot overwrite the files.
+#
+# The notice is cosmetic, so a failure warns and the deploy goes on.
+NOTICE_ASSETS_INSTALLED=true
+if ! node injectOldDocsNotice.mjs --install-assets ./docs/docs; then
+    NOTICE_ASSETS_INSTALLED=false
+    echo "::warning::The old-docs notice assets were not installed, so no frozen version gets the notice. Every version keeps its old banner."
+fi
+
 for version in ${PREVIOUS_VERSIONS:-}
 do
     echo "Building version $version"
@@ -56,6 +71,20 @@ do
     # a canonical to another page are conflicting signals. Covers the HTML
     # of both layouts and the VuePress client, which re-inserts it.
     node stripCanonicalLinks.mjs "./docs/docs/$version"
+
+    # Every frozen version gets the old-docs banner and popup of the current
+    # docs, baked in with this version and the latest one. It runs
+    # after rewriteVersionedPaths.mjs because its asset URLs must stay
+    # unversioned, and only when the files it links were installed above.
+    #
+    # The notice is cosmetic, so a failure here warns and the deploy goes on:
+    # the content of the version must still ship. The injector writes each page
+    # through a temp file and a rename, so a crash leaves every page either
+    # untouched (it keeps its old banner) or complete.
+    if [ "$NOTICE_ASSETS_INSTALLED" = true ] \
+        && ! node injectOldDocsNotice.mjs "./docs/docs/$version" "$version" "$LATEST_VERSION"; then
+        echo "::warning::The old-docs notice was not added to version $version. Its pages keep their old banner."
+    fi
 
     docker rm "$img_id" >/dev/null
 done

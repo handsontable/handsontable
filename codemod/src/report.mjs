@@ -267,6 +267,86 @@ export const REVIEW_NOTE = 'The behavior changed at these spots, and your code m
 export const CONSOLE_LIMIT = 10;
 
 /**
+ * How the Markdown report names the `kind` of a change with no rule (`NOT_AUTOMATED_KINDS` in `manifest.mjs`), in
+ * the order it lists them.
+ */
+const NO_RULE_KINDS = {
+  behavior: 'behavior change',
+  compiler: 'compiler error',
+  default: 'changed default',
+  deprecation: 'deprecation, still works',
+  'not-breaking': 'not breaking',
+};
+
+/**
+ * The line that counts the changes of the guides that no rule covers, per version: `--list` and the console report
+ * print it.
+ *
+ * @param {Array<{version: string}>} notAutomated The `notAutomated` items of the plan.
+ * @returns {string|null} The line, or `null` when there is none.
+ */
+export function noRuleLine(notAutomated) {
+  if (notAutomated.length === 0) {
+    return null;
+  }
+
+  const versions = [...new Set(notAutomated.map(item => item.version))];
+  const countOf = version => notAutomated.filter(item => item.version === version).length;
+  const parts = versions.map(version => `${countOf(version)} in ${version}`);
+
+  return `Changes with no rule, to read in the guide: ${parts.join(', ')}.`;
+}
+
+/**
+ * A readable name for a change with no rule: its `heading` (the text of the guide heading) or `title`, else the words of
+ * its guide anchor.
+ *
+ * @param {{guide?: string, title?: string, heading?: string}} item An item of `plan.notAutomated`.
+ * @returns {string} The name.
+ */
+function noRuleName(item) {
+  if (item.heading || item.title) {
+    return item.heading ?? item.title;
+  }
+
+  const words = item.guide.replace(/-+/g, ' ').trim();
+
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
+
+/**
+ * The "Changes with no rule" section of the Markdown report: one checkbox per change, by version, then by kind, with
+ * its guide link on a `Guide:` line, as a rule group has it.
+ *
+ * @param {object[]} notAutomated The `notAutomated` items of the plan.
+ * @returns {string[]} The lines, none when the list is empty.
+ */
+function markdownNoRule(notAutomated) {
+  if (notAutomated.length === 0) {
+    return [];
+  }
+
+  const order = Object.keys(NO_RULE_KINDS);
+  const lines = ['## Changes with no rule', '', 'No rule covers these changes of the migration guides, so the tool '
+    + 'reports no spot for them. Read each one and check whether your project relies on the old behavior.', ''];
+
+  [...new Set(notAutomated.map(item => item.version))].forEach((version) => {
+    lines.push(`### ${version}`, '');
+    notAutomated
+      .filter(item => item.version === version)
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => (order.indexOf(a.item.kind) - order.indexOf(b.item.kind)) || (a.index - b.index))
+      .forEach(({ item }) => {
+        lines.push(`- [ ] ${markdownText(noRuleName(item))} (${NO_RULE_KINDS[item.kind] ?? item.kind}): `
+          + `${markdownText(item.reason)}`, ...(item.guideUrl ? [`  Guide: ${item.guideUrl}`] : []));
+      });
+    lines.push('');
+  });
+
+  return lines;
+}
+
+/**
  * Count with a noun, for example `1 file` or `3 files`.
  *
  * @param {number} count The count.
@@ -535,6 +615,8 @@ function markdownSuggestions(entry) {
  * @param {number} [options.limit] Locations listed per rule.
  * @param {string} [options.reportFile] The file the full report goes to, when the run writes one. `+N more` then
  * names it. Without it, the line tells the user to pass `--report <file>`.
+ * @param {object[]} [options.notAutomated] The changes of the guides that no rule covers: one line counts them, above
+ * the summary line, and says where they are listed.
  * @returns {string} Text that ends with a newline.
  */
 export function renderConsole(report, {
@@ -542,6 +624,7 @@ export function renderConsole(report, {
   dryRun = false,
   limit = CONSOLE_LIMIT,
   reportFile,
+  notAutomated = [],
 } = {}) {
   const rest = reportFile ? `in ${reportFile}` : '(use --report <file> for the full list)';
   const lines = [];
@@ -624,6 +707,13 @@ export function renderConsole(report, {
     lines.push('');
   }
 
+  const noRule = noRuleLine(notAutomated);
+
+  if (noRule) {
+    lines.push(`${noRule} ${reportFile ? `They are listed in ${reportFile}.` : 'Use --report <file> to list them.'}`,
+      '');
+  }
+
   lines.push(summaryLine(report, { filesChanged, dryRun }));
 
   return redact(plainText(`${lines.join('\n')}\n`));
@@ -632,8 +722,9 @@ export function renderConsole(report, {
 /**
  * Render the report as a Markdown checklist: the same summary line as the console, one section per rule (ordered
  * by version, then rule) with its guide link and one checkbox per entry (`- [ ] path:line message`), a "Read once"
- * section for the notes that apply to the whole run, and a "Skipped files" section. A rewrite is checked, work left
- * to the user is not. The list is complete: the limit of the console report does not apply.
+ * section for the notes that apply to the whole run, a "Skipped files" section, and a "Changes with no rule" section
+ * for the changes of the guides that no rule covers. A rewrite is checked, work left to the user is not. The list is
+ * complete: the limit of the console report does not apply.
  *
  * @param {Report} report The report.
  * @param {object} [options] Options.
@@ -644,6 +735,7 @@ export function renderConsole(report, {
  * @param {string} [options.date] Date of the run, `YYYY-MM-DD`.
  * @param {number} [options.filesChanged] Files the run changed, or would change.
  * @param {boolean} [options.dryRun] Whether nothing was written.
+ * @param {object[]} [options.notAutomated] The changes of the guides that no rule covers (`plan.notAutomated`).
  * @returns {string} Markdown that ends with a newline.
  */
 export function renderMarkdown(report, {
@@ -653,6 +745,7 @@ export function renderMarkdown(report, {
   date,
   filesChanged = 0,
   dryRun = false,
+  notAutomated = [],
 } = {}) {
   const range = from && to ? `: ${from} to ${to}` : '';
   const heading = title ?? `${REPORT_TITLE}${range}${date ? ` (${date})` : ''}`;
@@ -731,6 +824,8 @@ export function renderMarkdown(report, {
     skipped.forEach(entry => lines.push(`- [ ] ${codeSpan(plainName(entry.file))} ${markdownText(entry.message)}`));
     lines.push('');
   }
+
+  lines.push(...markdownNoRule(notAutomated));
 
   return redact(collapseBlankLines(plainText(lines.join('\n'))));
 }

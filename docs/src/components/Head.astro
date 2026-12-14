@@ -260,6 +260,13 @@ import { AGENT_NOTE_HTML_COMMENT } from '../agent-note.mjs';
 </script>
 
 <script>
+  // Live license notices in the license key guide. Loaded only on a page that asks for one.
+  if (document.querySelector('.hot-license-preview')) {
+    import('../scripts/license-preview');
+  }
+</script>
+
+<script>
   import '../scripts/minesweeper-404';
 </script>
 

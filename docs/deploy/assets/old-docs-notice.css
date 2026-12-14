@@ -1,0 +1,372 @@
+/*
+ * Styles of the old-docs notice that injectOldDocsNotice.mjs adds to the frozen
+ * docs versions. They have to stand alone: no Starlight variables exist on a
+ * VuePress build, and the host themes (VuePress 1 and Starlight) style bare
+ * `a`, `p`, `h2`, `button`, and `footer` elements, some with a dark-mode
+ * selector such as `html.theme-dark a` (specificity 0,1,2).
+ *
+ * So every element of the notice carries a class, every rule starts with the
+ * doubled `.hot-old-docs.hot-old-docs` root class (0,2,0), and the colors come
+ * from custom properties that the root sets for each theme. Light and dark
+ * values are both stated here, so the contrast does not depend on the page
+ * behind the notice.
+ *
+ * The old VuePress theme sets `!important` margins and padding on every `h2`,
+ * so the popup title repeats its own with `!important`.
+ *
+ * Contrast (WCAG 1.4.3 text 4.5:1, 1.4.11 control edges 3:1), measured in the
+ * browser as computed colors on the live frozen pages, WCAG 2.2 formula:
+ *   light  banner text 13.9, banner icon 6.3, button edge 6.3 (banner) and 6.4
+ *          (popup footer), primary label 7.0, popup text 15.5, caption and
+ *          close icon 7.6, latest version number 7.0, "Stay" link 7.0
+ *   dark   banner text 13.6, banner icon 7.8, button edge 7.0 (banner) and 6.9
+ *          (popup footer), primary label 5.8, popup text 14.6, caption and
+ *          close icon 8.2, latest version number 8.4, "Stay" link 7.6
+ */
+
+.hot-old-docs.hot-old-docs {
+  --hod-accent: #1a42e8;
+  --hod-accent-text: #1a42e8;
+  --hod-banner-bg: #eef2ff;
+  --hod-surface: #ffffff;
+  --hod-surface-alt: #f3f5fa;
+  --hod-text: #1f2430;
+  --hod-muted: #4b5468;
+  --hod-rule: #c9cfdd;
+  --hod-hover: #dfe6ff;
+  --hod-primary-bg: #1a42e8;
+  --hod-primary-text: #ffffff;
+  --hod-focus: #1a42e8;
+  --hod-backdrop: rgb(15 20 35 / 0.55);
+}
+
+html.theme-dark .hot-old-docs.hot-old-docs,
+html[data-theme="dark"] .hot-old-docs.hot-old-docs {
+  --hod-accent: #8ea6ff;
+  --hod-accent-text: #9db1ff;
+  --hod-banner-bg: #172036;
+  --hod-surface: #151a24;
+  --hod-surface-alt: #1b2130;
+  --hod-text: #e8ebf3;
+  --hod-muted: #aab2c5;
+  --hod-rule: #3a4357;
+  --hod-hover: #243050;
+  --hod-primary-bg: #2856ea;
+  --hod-primary-text: #ffffff;
+  --hod-focus: #8ea6ff;
+  --hod-backdrop: rgb(0 0 0 / 0.66);
+}
+
+/* The dialog's ::backdrop is not a descendant of the dialog, so it cannot read
+   the variables of the root. Its own two values repeat the ones above. */
+.hot-old-docs-dialog.hot-old-docs-dialog::backdrop {
+  background: rgb(15 20 35 / 0.55);
+}
+
+html.theme-dark .hot-old-docs-dialog.hot-old-docs-dialog::backdrop,
+html[data-theme="dark"] .hot-old-docs-dialog.hot-old-docs-dialog::backdrop {
+  background: rgb(0 0 0 / 0.66);
+}
+
+/* Reset: the host themes' element rules must not reach the notice. */
+.hot-old-docs.hot-old-docs,
+.hot-old-docs.hot-old-docs :is(div, p, span, a, h2, button, header, footer, form, svg) {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-align: inherit;
+  text-decoration: none;
+  text-transform: none;
+}
+
+/* ── Banner ─────────────────────────────────────────────────────────────── */
+
+.hot-old-docs.hot-old-docs.hot-old-docs-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--hod-accent);
+  background: var(--hod-banner-bg);
+  color: var(--hod-text);
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* A VuePress page: the script moves the banner into the page once the app is
+   alive. Until then it is the same text, visually hidden, so that readers of
+   the static HTML (crawlers, text extractors) still get it, and `inert` keeps
+   its links out of the Tab order. A reader without JavaScript keeps the old
+   banner of the page. */
+.hot-old-docs.hot-old-docs.hot-old-docs-banner[data-staged] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On a VuePress page the page title's anchor offset (a negative top margin and
+   a tall padding) and its framework label sit right under the banner. */
+main.page > .hot-old-docs.hot-old-docs.hot-old-docs-banner {
+  margin-bottom: 1.5rem;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-banner__message {
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-banner__icon {
+  flex: none;
+  /* Centers the icon on the first line of the sentence (1.5 line height). */
+  margin-top: 0.1875rem;
+  color: var(--hod-accent-text);
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-banner__text {
+  display: block;
+  color: var(--hod-text);
+  line-height: 1.5;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Hides what the frozen themes drew for the same message. Only once the new
+   banner is in place, so a page whose script never ran keeps the old one. */
+html.hot-old-docs-ready main.page > .page-top,
+html.hot-old-docs-ready main.page .version-alert,
+html.hot-old-docs-ready #hot-newer-version-banner {
+  display: none !important;
+}
+
+/* The frozen Starlight builds (17.1 to 18.1) write to this id at runtime, and
+   the markup no longer holds it. This keeps a rebuilt page from showing it. */
+#hot-newer-version-banner {
+  display: none !important;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+
+.hot-old-docs.hot-old-docs .hot-old-docs-button {
+  display: block;
+  padding: 0.6875rem 0.875rem;
+  /* The accent edge, not the gray rule: a gray edge is 1.4:1 to 1.6:1 against
+     the popup footer and the banner tint, under the 3:1 of WCAG 1.4.11. */
+  border: 1px solid var(--hod-accent);
+  background: var(--hod-surface);
+  color: var(--hod-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-button:hover {
+  background: var(--hod-hover);
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-button--primary,
+.hot-old-docs.hot-old-docs .hot-old-docs-button--primary:hover {
+  border-color: var(--hod-accent);
+  background: var(--hod-primary-bg);
+  color: var(--hod-primary-text);
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-button--primary:hover {
+  filter: brightness(0.85);
+}
+
+.hot-old-docs.hot-old-docs :is(a, button):focus-visible {
+  outline: 2px solid var(--hod-focus);
+  outline-offset: 2px;
+}
+
+/* ── Dialog ─────────────────────────────────────────────────────────────── */
+
+.hot-old-docs.hot-old-docs.hot-old-docs-dialog {
+  --hod-pad: 1.5rem;
+  position: fixed;
+  inset: 0;
+  width: min(34rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--hod-rule);
+  background: var(--hod-surface);
+  color: var(--hod-text);
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding: 0.5rem calc(var(--hod-pad) - 0.5rem) 0.5rem var(--hod-pad);
+  border-bottom: 1px solid var(--hod-rule);
+}
+
+.hot-old-docs.hot-old-docs h2.hot-old-docs-dialog__title {
+  margin: 0 !important;
+  padding: 0 !important;
+  color: var(--hod-text);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__close {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--hod-muted);
+  cursor: pointer;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__close:hover {
+  background: var(--hod-hover);
+  color: var(--hod-text);
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__body {
+  padding: var(--hod-pad);
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__text {
+  display: block;
+  color: var(--hod-text);
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* One two-column grid for the version cards and the buttons, so each button
+   sits under the version it leads to. */
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__grid {
+  display: grid;
+  /* minmax(0, 1fr), not 1fr: a plain track does not shrink below its longest
+     word, which pushes the popup past a 320 px viewport or 200% text zoom. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem 1.5rem;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__caption,
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__number,
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__text,
+.hot-old-docs.hot-old-docs .hot-old-docs-button,
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__stay {
+  overflow-wrap: anywhere;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__versions {
+  position: relative;
+  margin-top: 1.25rem;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__version {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__caption {
+  color: var(--hod-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__number {
+  color: var(--hod-text);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__version--latest .hot-old-docs-dialog__number {
+  color: var(--hod-accent-text);
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__arrow {
+  position: absolute;
+  bottom: 0.45rem;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--hod-muted);
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__footer {
+  padding: var(--hod-pad);
+  border-top: 1px solid var(--hod-rule);
+  background: var(--hod-surface-alt);
+  text-align: center;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__stay {
+  margin-top: 1rem;
+  color: var(--hod-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.hot-old-docs.hot-old-docs .hot-old-docs-dialog__stay:hover {
+  color: var(--hod-text);
+}
+
+/* Narrow screens: one column. The visual order stays the DOM order, because a
+   reordered layout would make Tab skip over a control drawn between two others
+   (WCAG 2.4.3). */
+@media (max-width: 30rem) {
+  .hot-old-docs.hot-old-docs .hot-old-docs-dialog__footer .hot-old-docs-dialog__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* showModal() does not stop the page from scrolling behind the backdrop. */
+html.hot-old-docs-scroll-lock {
+  overflow: hidden;
+}
+
+/* Added only when a classic scrollbar was showing: keep its width, so the
+   layout does not shift when it goes away. A page with no scrollbar (or with
+   overlay scrollbars) gets no gutter, so nothing moves. */
+html.hot-old-docs-scroll-lock--gutter {
+  scrollbar-gutter: stable;
+}
+
+@media (forced-colors: active) {
+  .hot-old-docs.hot-old-docs .hot-old-docs-button,
+  .hot-old-docs.hot-old-docs.hot-old-docs-banner {
+    border-color: CanvasText;
+  }
+}

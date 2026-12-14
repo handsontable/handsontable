@@ -1,0 +1,10 @@
+$prefix: 'app';
+
+/* TODO(handsontable-codemod 20.0.0/overlay-close-shared-button): Update this selector of the toast or license popover close button for the shared button. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-toast-and-license-popover-close-buttons-are-shared-buttons */
+.#{$prefix}-panel .ht-license-popover__close::before {
+  content: 'x';
+}
+
+.#{$prefix}-panel .ht-button.ht-notification__close {
+  color: blue;
+}

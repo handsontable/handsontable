@@ -55,6 +55,7 @@ const GLOB_MAP = {
   refactoring: null, // no globs -- too broad
   'pr-creation': null,
   'changelog-creation': ['.changelogs/**'],
+  'codemod-rule': ['codemod/versions/**', 'docs/content/guides/upgrade-and-migration/**'],
   'code-quality-review': null, // review skills: no globs, loaded via BUGBOT.md
   'architecture-review': null,
   'performance-a11y-review': null,

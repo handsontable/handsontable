@@ -95,10 +95,10 @@ The [`trimDropdown`](@/api/options.md#trimdropdown) option controls the dropdown
 
 ## Autocomplete strict mode
 
-This is the same example as above, the difference being that `autocomplete` now runs in strict mode. In this mode, the autocomplete cells will only accept values that are defined in the source array. The mouse and keyboard bindings are identical to the [`handsontable` cell type](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) but with the differences below:
+This is the same example as above, the difference being that `autocomplete` now runs in strict mode. In this mode, the autocomplete cells will only accept values that are defined in the source array. The keyboard shortcuts are the same as without strict mode, with these differences:
 
-- If there is at least one option visible, there always is a selection in HOT-in-HOT
-- When the first row is selected, pressing <kbd>**Arrow Up**</kbd> does not deselect HOT-in-HOT. Instead, it behaves as the <kbd>**Enter**</kbd> key but moves the selection in the main HOT upwards
+- When you type, the first option that matches your text becomes the current option, and <kbd>**Enter**</kbd> commits it.
+- When you open a cell that holds a value no option equals, the list has no current option until you type or press an arrow key.
 
 In strict mode, the [`allowInvalid`](@/api/options.md#allowinvalid) option determines the behavior in the case of manual user input:
 

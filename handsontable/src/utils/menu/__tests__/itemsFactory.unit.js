@@ -245,6 +245,68 @@ describe('contextMenu/ItemsFactory', () => {
     });
   });
 
+  describe('an item object in the array form that names a known item by its key', () => {
+    /**
+     * Runs both passes of a menu build over a pattern, with the entries a plugin would add from the hook.
+     *
+     * @param {Array} pattern The array form of the menu option.
+     * @param {object[]} [pluginEntries] The entries a plugin pushes from the default-options hook.
+     * @returns {object[]} The final items.
+     */
+    function build(pattern, pluginEntries = []) {
+      const factory = new ItemsFactory(hotMock());
+      const firstPass = factory.getItems(pattern);
+
+      firstPass.push(...pluginEntries);
+      factory.setPredefinedItems(firstPass);
+
+      return factory.getItems(pattern);
+    }
+
+    it('keeps what the object leaves out of a built-in item, and applies what it sets', () => {
+      const [item] = build([{ key: 'row_above', name: 'Add a row before' }]);
+
+      expect(item.key).toBe('row_above');
+      expect(item.name).toBe('Add a row before');
+      expect(typeof item.callback).toBe('function');
+      expect(typeof item.disabled).toBe('function');
+    });
+
+    it('lets the object replace the built-in callback and disabled rule', () => {
+      const callback = () => {};
+      const [item] = build([{ key: 'row_above', name: 'Own', callback, disabled: false }]);
+
+      expect(item.callback).toBe(callback);
+      expect(item.disabled).toBe(false);
+    });
+
+    it('keeps the action of an item a plugin adds from the hook', () => {
+      const pluginCallback = () => {};
+      const [item] = build(
+        [{ key: 'freeze_column', name: 'Pin' }],
+        [{ key: 'freeze_column', name: () => 'Freeze column', callback: pluginCallback }],
+      );
+
+      expect(item.name).toBe('Pin');
+      expect(item.callback).toBe(pluginCallback);
+    });
+
+    it('leaves an object with a key of its own as it is', () => {
+      const [item] = build([{ key: 'own_item', name: 'Own item' }]);
+
+      expect(item).toEqual({ key: 'own_item', name: 'Own item' });
+    });
+
+    it('changes a copy, so the same factory still reads the built-in item under its plain key', () => {
+      const factory = new ItemsFactory(hotMock());
+
+      factory.setPredefinedItems(factory.getItems(['row_above']));
+      factory.getItems([{ key: 'row_above', name: 'Add a row before' }]);
+
+      expect(namesOf(factory.getItems(['row_above']))).toEqual(['<row_above>']);
+    });
+  });
+
   describe('keys that name a built-in item with no entry', () => {
     it('are dropped without a warning, as they always were', () => {
       const factory = new ItemsFactory(hotMock());

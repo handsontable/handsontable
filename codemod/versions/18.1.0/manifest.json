@@ -12,10 +12,14 @@
   "notAutomated": [
     {
       "guide": "expect-expired-key-notices-to-reappear",
+      "heading": "Expect expired-key notices to reappear",
+      "kind": "behavior",
       "reason": "It only makes an expired key show a notice again, and no pattern in your code tells whether a key has expired."
     },
     {
       "guide": "check-custom-layout-code-if-the-grid-renders-a-wrong-scrollbar",
+      "heading": "Check custom layout code if the grid renders a wrong scrollbar",
+      "kind": "behavior",
       "reason": "It depends on whether a custom plugin, renderer, or style changes a cell's size after Handsontable measured it, and no pattern in your code shows that."
     }
   ]

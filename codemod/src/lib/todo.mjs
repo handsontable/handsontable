@@ -445,8 +445,9 @@ function insertLineComment(j, node, body, scan, sink = null) {
   TOOL_COMMENTS.add(comment);
   sink?.push({ comment, block: false });
 
-  // The TODO goes after the leading comments and before a trailing one, so a note at the end of the line stays there.
-  // A directive for the next line keeps that line: the TODO goes above it.
+  // The TODO goes after the leading comments and before a trailing one. recast still prints a trailing line comment
+  // of a node it prints again in front of the node, so a statement or a property that has one keeps it on its line
+  // only through the carriers of `carrier.mjs`. A directive for the next line keeps that line: the TODO goes above it.
   node.comments.splice(insertionIndex(node.comments), 0, comment);
 
   return true;

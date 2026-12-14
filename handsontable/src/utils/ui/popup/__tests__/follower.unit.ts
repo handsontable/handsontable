@@ -324,6 +324,225 @@ describe('createPopupFollower', () => {
     });
   });
 
+  describe('shadow roots', () => {
+    /**
+     * Moves the test grid into a shadow root, under a scrolling element in that root.
+     *
+     * @param {Node} parent The node the shadow host goes into.
+     * @returns {object} The shadow root and the scrolling element.
+     */
+    function moveGridIntoShadowRoot(parent: Node) {
+      const host = document.createElement('div');
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      const scroller = document.createElement('div');
+
+      parent.appendChild(host);
+      shadowRoot.appendChild(scroller);
+      scroller.appendChild(grid.rootElement!);
+
+      return { shadowRoot, scroller };
+    }
+
+    /**
+     * An owner's scroll callback that keeps each event's target. The browser resets the target of an event
+     * dispatched in a shadow tree once the dispatch ends, so it is read inside the callback.
+     *
+     * @returns {object} The callback and the targets it received.
+     */
+    function recordTargets() {
+      const targets: Array<EventTarget | null> = [];
+
+      return { targets, onScroll: jest.fn((event: Event) => targets.push(event.target)) };
+    }
+
+    it('hears a scroll of an element in the shadow root that holds the grid', () => {
+      const { targets, onScroll } = recordTargets();
+      const { scroller } = moveGridIntoShadowRoot(document.body);
+
+      follow({ onScroll }).start();
+      scroll(scroller);
+
+      expect(targets).toEqual([scroller]);
+    });
+
+    it('hears a scroll in every shadow root around the grid, each once', () => {
+      const { targets, onScroll } = recordTargets();
+      const outer = moveGridIntoShadowRoot(document.body);
+      const inner = moveGridIntoShadowRoot(outer.scroller);
+
+      follow({ onScroll }).start();
+      scroll(outer.scroller);
+      scroll(inner.scroller);
+      scroll(outside);
+
+      expect(targets).toEqual([outer.scroller, inner.scroller, outside]);
+    });
+
+    it('hears a scroll of a component\'s own scroller that the grid is slotted into', () => {
+      const { targets, onScroll } = recordTargets();
+      const component = document.createElement('div');
+      const shadowRoot = component.attachShadow({ mode: 'open' });
+      const scroller = document.createElement('div');
+
+      document.body.appendChild(component);
+      shadowRoot.appendChild(scroller);
+      scroller.appendChild(document.createElement('slot'));
+      // The grid stays in the document and is shown in the component's slot.
+      component.appendChild(grid.rootElement!);
+
+      follow({ onScroll }).start();
+      scroll(scroller);
+
+      expect(grid.rootElement!.getRootNode()).toBe(document);
+      expect(targets).toEqual([scroller]);
+    });
+
+    it('runs the callback once for a scroll that reaches the document and a shadow root', () => {
+      const { targets, onScroll } = recordTargets();
+      const component = document.createElement('div');
+      const shadowRoot = component.attachShadow({ mode: 'open' });
+      const slotted = document.createElement('div');
+
+      document.body.appendChild(component);
+      shadowRoot.appendChild(document.createElement('div')).appendChild(document.createElement('slot'));
+      // A scroller in the document, shown in the component's slot, holds the grid: its scroll passes the
+      // slot's shadow root on the way to the document, and both have a listener.
+      component.appendChild(slotted);
+      slotted.appendChild(grid.rootElement!);
+
+      follow({ onScroll }).start();
+      scroll(slotted);
+
+      expect(targets).toEqual([slotted]);
+    });
+
+    it('hears a scroll in a closed shadow root that holds the grid', () => {
+      const { targets, onScroll } = recordTargets();
+      const host = document.createElement('div');
+      const shadowRoot = host.attachShadow({ mode: 'closed' });
+      const scroller = document.createElement('div');
+
+      document.body.appendChild(host);
+      shadowRoot.appendChild(scroller);
+      scroller.appendChild(grid.rootElement!);
+
+      follow({ onScroll }).start();
+      scroll(scroller);
+
+      expect(targets).toEqual([scroller]);
+    });
+
+    it('still skips a scroll inside the grid, with `skip`', () => {
+      const onScroll = jest.fn();
+
+      moveGridIntoShadowRoot(document.body);
+      follow({ onScroll, scrollInsideGrid: 'skip' }).start();
+      scroll(grid.inner);
+
+      expect(onScroll).not.toHaveBeenCalled();
+    });
+
+    it('releases the shadow root listeners on stop()', () => {
+      const onScroll = jest.fn();
+      const { scroller } = moveGridIntoShadowRoot(document.body);
+      const follower = follow({ onScroll });
+
+      follower.start();
+      scroll(scroller);
+      follower.stop();
+      scroll(scroller);
+
+      expect(onScroll).toHaveBeenCalledTimes(1);
+      expect(eventManager.context!.eventListeners).toHaveLength(0);
+    });
+
+    it('hears a scroll in a shadow root around the frame of a grid with `ancestors`, and not with `own`', () => {
+      const iframe = document.createElement('iframe');
+      const host = document.createElement('div');
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      const scroller = document.createElement('div');
+
+      document.body.appendChild(host);
+      shadowRoot.appendChild(scroller);
+      scroller.appendChild(iframe);
+
+      // jsdom loads no frame inside a shadow root, so the grid's window is a stand-in that names this
+      // window as its parent and the frame in the shadow root as its element, as a loaded frame does.
+      const frameDocument = document.implementation.createHTMLDocument();
+      const rootElement = frameDocument.createElement('div');
+
+      frameDocument.body.appendChild(rootElement);
+
+      const frameWindow = { document: frameDocument, frameElement: iframe, parent: window } as unknown as Window;
+      const frameGrid = {
+        rootWindow: frameWindow,
+        rootDocument: frameDocument,
+        rootElement,
+        isDestroyed: false,
+      };
+      const onScrollOwn = jest.fn();
+      const ancestors = recordTargets();
+
+      createPopupFollower({
+        hot: frameGrid, eventManager, frames: 'own', scrollInsideGrid: 'report', onScroll: onScrollOwn,
+      }).start();
+      createPopupFollower({
+        hot: frameGrid, eventManager, frames: 'ancestors', scrollInsideGrid: 'report', onScroll: ancestors.onScroll,
+      }).start();
+      scroll(scroller);
+
+      expect(onScrollOwn).not.toHaveBeenCalled();
+      expect(ancestors.targets).toEqual([scroller]);
+    });
+
+    it('hears a scroll in a shadow root around each frame of a grid two frames down, with `ancestors`', () => {
+      /**
+       * Puts an `<iframe>` element under a scroller in a shadow root of the given document.
+       *
+       * @param {Document} doc The document the frame sits in.
+       * @returns {object} The frame element and the scroller.
+       */
+      const frameInShadowRoot = (doc: Document) => {
+        const host = doc.createElement('div');
+        const scroller = doc.createElement('div');
+        const iframe = doc.createElement('iframe');
+
+        doc.body.appendChild(host);
+        host.attachShadow({ mode: 'open' }).appendChild(scroller);
+        scroller.appendChild(iframe);
+
+        return { iframe, scroller };
+      };
+      // jsdom loads no frame inside a shadow root, so both frame windows are stand-ins that name their
+      // parent window and their `<iframe>` element, as loaded frames do.
+      const middleDocument = document.implementation.createHTMLDocument();
+      const gridDocument = document.implementation.createHTMLDocument();
+      const top = frameInShadowRoot(document);
+      const middle = frameInShadowRoot(middleDocument);
+      const middleWindow = { document: middleDocument, frameElement: top.iframe, parent: window };
+      const gridWindow = { document: gridDocument, frameElement: middle.iframe, parent: middleWindow };
+      const rootElement = gridDocument.body.appendChild(gridDocument.createElement('div'));
+      const { targets, onScroll } = recordTargets();
+
+      createPopupFollower({
+        hot: {
+          rootWindow: gridWindow as unknown as Window,
+          rootDocument: gridDocument,
+          rootElement,
+          isDestroyed: false,
+        },
+        eventManager,
+        frames: 'ancestors',
+        scrollInsideGrid: 'report',
+        onScroll,
+      }).start();
+      scroll(middle.scroller);
+      scroll(top.scroller);
+
+      expect(targets).toEqual([middle.scroller, top.scroller]);
+    });
+  });
+
   describe('a resize', () => {
     it('reaches the owner through the grid\'s window, between start() and stop()', () => {
       const onResize = jest.fn();

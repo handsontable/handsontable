@@ -43,6 +43,17 @@ export const HOST_DEEP_BOX_STYLES = {
 } as const;
 
 /**
+ * The box the fixture's bare `ul`, `li` and `strong` host rules give those elements. They set the box
+ * and the text metrics the host guard reverts. Must match the `<style id="host-element-styles">` block
+ * in fixtures/demo/host-span-styles.html (the `ul, li, strong` rule and the `li` height).
+ */
+export const HOST_LIST_STYLES = {
+  'padding-top': '12px',
+  'margin-top': '3px',
+  'border-top-width': '2px',
+} as const;
+
+/**
  * The computed properties a host element rule can push into the grid's own spans and inputs, read
  * by `HostSpanStylesPage#boxMetrics()`.
  */
@@ -88,6 +99,24 @@ export class HostSpanStylesPage {
    */
   readonly hostThSpanControl: Locator;
   readonly hostDivInputControl: Locator;
+
+  /**
+   * A `ul`, `li` and `strong` outside the grid. They must take the host list rules; that proves those
+   * rules are live.
+   */
+  readonly hostUlControl: Locator;
+  readonly hostLiControl: Locator;
+  readonly hostStrongControl: Locator;
+
+  /**
+   * The open editor list of the autocomplete or dropdown column (present only with
+   * `goto({ editorList: true })` and an open editor): the popup, its `ul`, the first option and the first
+   * emphasized match of the typed text.
+   */
+  readonly editorListPopup: Locator;
+  readonly editorListBox: Locator;
+  readonly editorListOption: Locator;
+  readonly editorListMatch: Locator;
 
   /**
    * The pagination bar root (a div). Cascade parent of both labels.
@@ -194,6 +223,15 @@ export class HostSpanStylesPage {
     this.hostThSpanControl = page.getByTestId('host-th-span-control');
     this.hostDivInputControl = page.getByTestId('host-div-input-control');
 
+    this.hostUlControl = page.getByTestId('host-ul-control');
+    this.hostLiControl = page.getByTestId('host-li-control');
+    this.hostStrongControl = page.getByTestId('host-strong-control');
+
+    this.editorListPopup = page.locator('.ht-editor__list[data-ht-open]');
+    this.editorListBox = this.editorListPopup.locator('ul.ht-listbox');
+    this.editorListOption = this.editorListBox.locator('li.ht-listbox__option').first();
+    this.editorListMatch = this.editorListBox.locator('strong.ht-listbox__match').first();
+
     this.paginationBar = page.locator('.ht-pagination');
     this.pageSizeLabel = this.paginationBar.locator('.ht-page-size-section__label');
     this.pageNavLabel = this.paginationBar.locator('.ht-page-navigation-section__label');
@@ -264,11 +302,14 @@ export class HostSpanStylesPage {
    * @param {boolean} [options.sheetsBar] Adds the sheets bar to the grid.
    * @param {boolean} [options.menus] Adds Filters and a dropdown menu with a checked and a mixed item.
    * @param {boolean} [options.nestedRows] Adds a second grid with NestedRows and three row levels.
+   * @param {boolean} [options.editorList] Adds an autocomplete and a dropdown column (columns 5 and 6).
    * @param {boolean} [options.withoutHostStyles] Removes the host element rules before the grid is
    * built, for the clean render a hostile one is compared with.
    */
-  async goto({ sheetsBar = false, menus = false, nestedRows = false, withoutHostStyles = false, editableHeaders = false }: {
+  async goto({ sheetsBar = false, menus = false, nestedRows = false, withoutHostStyles = false, editableHeaders = false,
+    editorList = false }: {
     sheetsBar?: boolean;
+    editorList?: boolean;
     menus?: boolean;
     editableHeaders?: boolean;
     nestedRows?: boolean;
@@ -282,6 +323,7 @@ export class HostSpanStylesPage {
       sheetsBar ? '&sheetsBar=1' : '',
       menus ? '&menus=1' : '',
       editableHeaders ? '&editableHeaders=1' : '',
+      editorList ? '&editorList=1' : '',
       nestedRows ? '&nestedRows=1' : '',
       withoutHostStyles ? '&withoutHostStyles=1' : '',
     ].join('');
@@ -321,6 +363,21 @@ export class HostSpanStylesPage {
       }
     }
 
+    // The bare list rules exist only on a page opened with `editorList`, and only without `withoutHostStyles`.
+    for (const control of [this.hostUlControl, this.hostLiControl, this.hostStrongControl]) {
+      if (editorList && !withoutHostStyles) {
+        for (const [property, value] of Object.entries(HOST_LIST_STYLES)) {
+          await expect(control, errorMessage).toHaveCSS(property, value);
+        }
+
+        for (const property of TEXT_PROPERTIES) {
+          await expect(control, errorMessage).toHaveCSS(property, HOST_SPAN_STYLES[property]);
+        }
+      } else {
+        await expect(control, errorMessage).not.toHaveCSS('padding-top', HOST_LIST_STYLES['padding-top']);
+      }
+    }
+
     await expect(this.pageNavLabel, errorMessage).toBeVisible();
     await expect(this.chip, errorMessage).toBeVisible();
     // The overflow indicator only renders when the chips do not fit; its presence pins the fixture
@@ -338,6 +395,26 @@ export class HostSpanStylesPage {
   async startRename(): Promise<void> {
     await this.tabLabel.dblclick();
     await expect(this.renameInput).toBeFocused();
+  }
+
+  /**
+   * Opens the editor of the autocomplete (column 5) or dropdown (column 6) cell of the first row. The
+   * autocomplete is given a typed phrase, so its list marks a match. Waits for the list's options, and
+   * for the match when one is typed. The page must be opened with `editorList`.
+   *
+   * @param {'autocomplete'|'dropdown'} type Which column's editor to open.
+   */
+  async openEditorList(type: 'autocomplete' | 'dropdown'): Promise<void> {
+    await this.page.evaluate((col) => {
+      (window as unknown as { hot: { selectCell(row: number, col: number): boolean } }).hot.selectCell(0, col);
+    }, type === 'autocomplete' ? 5 : 6);
+    await this.page.keyboard.press('Enter');
+    await expect(this.editorListOption).toBeVisible();
+
+    if (type === 'autocomplete') {
+      await this.page.keyboard.type('al');
+      await expect(this.editorListMatch).toBeVisible();
+    }
   }
 
   /**

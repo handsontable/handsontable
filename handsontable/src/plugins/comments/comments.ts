@@ -8,7 +8,6 @@ import {
   isShadowRoot,
   outerHeight,
   isHTMLElement,
-  getShadowHostChain,
 } from '../../helpers/dom/element';
 import { stopImmediatePropagation } from '../../helpers/dom/event';
 import { deepClone, deepExtend } from '../../helpers/object';
@@ -40,6 +39,7 @@ import addEditCommentItem from './contextMenuItem/addEditComment';
 import removeCommentItem from './contextMenuItem/removeComment';
 import readOnlyCommentItem from './contextMenuItem/readOnlyComment';
 import { createPopupFollower } from '../../utils/ui/popup/follower';
+import { containsInFlatTree } from '../../utils/ui/popup/flatTree';
 import type { PopupFollower } from '../../utils/ui/popup/follower';
 import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import { returnFocusToGrid } from '../../utils/menu/menu/utils';
@@ -1532,8 +1532,9 @@ export class Comments extends BasePlugin {
   /**
    * Places the editor again when an element that contains the grid scrolls, which moves the cell and not the
    * page-absolute editor. Any other scroll moves no cell: the window's own (its target is the document, and
-   * the window carries the editor with it), the editor's text, another popup's list. A grid in a shadow root
-   * is contained by the scroller through its shadow host.
+   * the window carries the editor with it), the editor's text, another popup's list. Containment is read in
+   * the flat tree: a grid in a shadow root is contained by a scroller around its shadow host, and a grid shown
+   * in a component's slot by the scroller in the component's shadow root.
    *
    * @param {Event} event The `scroll` event.
    */
@@ -1543,10 +1544,7 @@ export class Comments extends BasePlugin {
 
     // `isHTMLElement()`, not `instanceof`: a grid built in an iframe from the parent's constructor gets
     // events from another realm.
-    if (
-      isHTMLElement(target) &&
-      (target.contains(rootElement) || getShadowHostChain(rootElement).some(host => target.contains(host)))
-    ) {
+    if (isHTMLElement(target) && containsInFlatTree(target, rootElement)) {
       this.#followCell(target);
     }
   };

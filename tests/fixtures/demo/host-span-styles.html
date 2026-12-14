@@ -77,6 +77,34 @@
       margin: 4px;
     }
   </style>
+  <!-- Only a page opened with ?editorList keeps these rules: the multi-select editor and the Filters value
+       list are lists too, and a bare `ul` or `li` host rule reaches them, which the other tests would
+       measure. -->
+  <style id="host-list-styles">
+    /*
+     * A host page that styles bare list and emphasis elements, which the autocomplete and dropdown
+     * editors draw their list with (`ul`, `li`, `strong`). The values differ from every theme's tokens
+     * and from the clean render, and they set a box and the text metrics, the properties the host guard
+     * reverts. Keep these values in sync with HOST_LIST_STYLES in
+     * tests/fixtures/pages/HostSpanStylesPage.ts.
+     */
+    ul,
+    li,
+    strong {
+      font-size: 23px;
+      line-height: 41px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      font-family: serif;
+      padding: 12px;
+      margin: 3px;
+      border: 2px solid rgb(255, 0, 0);
+    }
+
+    li {
+      height: 40px;
+    }
+  </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
 </head>
 <body>
@@ -89,6 +117,7 @@
   <input data-testid="host-input-control" value="host input control">
   <table><thead><tr><th><span data-testid="host-th-span-control">host th span control</span></th></tr></thead></table>
   <div><input data-testid="host-div-input-control" value="host div input control"></div>
+  <ul data-testid="host-ul-control"><li data-testid="host-li-control"><strong data-testid="host-strong-control">host list control</strong></li></ul>
 
   <script>
     // The bundle under test is appended and the fixture waits for its `load` before building the
@@ -111,6 +140,10 @@
 
       if (htParams.has('withoutHostStyles')) {
         document.getElementById('host-element-styles').remove();
+      }
+
+      if (htParams.has('withoutHostStyles') || !htParams.has('editorList')) {
+        document.getElementById('host-list-styles').remove();
       }
 
       const categories = ['Electronics', 'Medical Supplies', 'Auto Parts', 'Fresh Produce', 'Textiles'];
@@ -137,6 +170,10 @@
           { type: 'date' },
           { type: 'intl-time' },
           { type: 'intl-datetime' },
+          ...(htParams.has('editorList') ? [
+            { type: 'autocomplete', source: ['Alpha', 'Alfa', 'Beta'], width: 160 },
+            { type: 'dropdown', source: ['Alpha', 'Alfa', 'Beta'], width: 160 },
+          ] : []),
         ],
         height: 400,
         pagination: {

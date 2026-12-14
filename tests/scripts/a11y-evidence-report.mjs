@@ -34,8 +34,8 @@
  *
  * On an audit (`GITHUB_EVENT_NAME` is `schedule` or `workflow_dispatch`) every check, the product's and a site's, reads
  * the same ledger as the audit before left it (`auditLedgerInput()` of `lib/a11y-verdict-inputs.mjs`, from the same two
- * variables): every finding stays listed, known debt and a finding on a target the audit before did not measure are a
- * warning at most, and a regression or a new finding counts, so the run turns red on what changed since that audit.
+ * variables): every finding stays listed, known debt, a return of a row the ledger resolved while it was flapping, and a finding on a
+ * target the audit before did not measure are a warning at most, and a regression or a new finding counts, so the run turns red on what changed since that audit.
  */
 import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -47,7 +47,7 @@ import {
 } from '../lib/a11y-evidence.mjs';
 import { LEDGER_URL, ledgerIndex, pagesTouched, prLedgerOf, sharedSourceFolders } from '../lib/a11y-pr-ledger.mjs';
 import { siteChecks, siteOf, siteOutputDir } from '../lib/a11y-site-checks.mjs';
-import { VERDICT_RULE } from '../lib/a11y-verdict.mjs';
+import { AUDIT_LEDGER_COUNTING, VERDICT_RULE } from '../lib/a11y-verdict.mjs';
 import { auditLedgerInput, verdictInputs } from '../lib/a11y-verdict-inputs.mjs';
 import { postCheckRun } from '../lib/github-check-run.mjs';
 
@@ -114,8 +114,7 @@ const payloads = reports.map(report => buildEvidenceCheckRun({
 const ROW = { success: '✔ green', neutral: '⚠ warning', failure: '✖ red' };
 const COUNTING_OF_SCOPE = {
   audit: auditLedger?.classify
-    ? 'an audit run: every finding is listed, and one the findings ledger does not hold as open counts (a new one, or a regression); known debt, '
-      + 'and a finding on a target the audit before did not measure, is a warning at most'
+    ? `an audit run: ${AUDIT_LEDGER_COUNTING}`
     : 'an audit run: every open finding counts',
   change: 'a change run: a tracked finding is a warning at most',
 };

@@ -6,11 +6,13 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { main, renderList } from '../src/cli.mjs';
 import { UsageError } from '../src/errors.mjs';
-import { buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
+import { RULE_KINDS, buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
+import { modeOf } from '../src/lib/safety.mjs';
 import { resolvePlan } from '../src/runner.mjs';
 import {
   anchorListOf, changeAnchorsOf, checkAnchors, missingAnchors, uncoveredChanges,
 } from './helpers/guide-anchors.mjs';
+import { listFixtures, parseReport, readOptional } from './helpers/fixtures.mjs';
 import { guidePath } from './helpers/guide-source.mjs';
 
 const GUIDE = '## 1. Keep this\n\n## Rename me later\n';
@@ -209,7 +211,7 @@ describe('a draft manifest with no guide yet', () => {
       const withRule = await loadManifest(await writeVersion(join(root, 'b'), '20.0.0', {
         ...draft,
         rules: [rule, { ...rule, id: '20.0.0/b', inGuide: false }],
-        notAutomated: [{ title: 'A change the page will describe', reason: 'No pattern shows it.' }],
+        notAutomated: [{ title: 'A change the page will describe', kind: 'behavior', reason: 'No pattern shows it.' }],
       }));
 
       assert.equal(empty.guide, null);
@@ -245,7 +247,7 @@ describe('a draft manifest with no guide yet', () => {
       const ruleDir = await writeVersion(root, '20.0.0', { ...draft, rules: [{ ...rule, guide: 'some-section' }] });
       const itemDir = await writeVersion(join(root, 'b'), '20.0.0', {
         ...draft,
-        notAutomated: [{ guide: 'some-section', reason: 'It is a behavior change.' }],
+        notAutomated: [{ guide: 'some-section', kind: 'behavior', reason: 'It is a behavior change.' }],
       });
 
       await assert.rejects(loadManifest(ruleDir),
@@ -290,7 +292,14 @@ describe('a draft manifest with no guide yet', () => {
     assert.equal(manifest.from, '19.0');
     assert.equal(manifest.guide.url, 'https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0');
     assert.match(manifest.guide.source, /migrating-from-19\.0-to-20\.0\.md$/);
-    assert.deepEqual(manifest.rules.map(item => item.id), [
+    // The draft grows with every pull request that changes what users of 20.0 have to do (the codemod rule gate in
+    // checks.yml asks each one for a rule or an entry), so this pins the rules that shipped first and the shape of the
+    // rest, never a count: a count here would make every such pull request edit the same line. The map test below
+    // holds every change of the guide snapshot to a rule or an entry. The rules that shipped first stay report
+    // rules; a new rule may rewrite, and the order of the list is free.
+    const ids = manifest.rules.map(item => item.id);
+
+    for (const id of [
       '20.0.0/list-editor-textarea-selector',
       '20.0.0/multi-select-search-field-id',
       '20.0.0/type-under-higher-type',
@@ -302,10 +311,48 @@ describe('a draft manifest with no guide yet', () => {
       '20.0.0/comment-textarea-field',
       '20.0.0/overlay-close-shared-button',
       '20.0.0/filters-condition-select-list',
-    ]);
-    assert.ok(manifest.rules.every(item => item.kind === 'detect'));
-    // Every change of the guide that no rule covers is listed (the map test below checks it against the snapshot).
-    assert.equal(manifest.notAutomated.length, 8);
+      '20.0.0/broad-ht-button-selector',
+      '20.0.0/bar-button-shared-rules',
+      '20.0.0/autocomplete-list-selector',
+      '20.0.0/multi-select-editor-holder-class',
+      '20.0.0/list-editor-nested-grid-members',
+      '20.0.0/menu-item-predefined-key',
+      '20.0.0/dropdown-menu-entry-render',
+    ]) {
+      assert.equal(manifest.rules.find(item => item.id === id)?.kind, 'detect', `the draft lost the report rule ${id}`);
+    }
+    assert.ok(ids.every(id => id.startsWith('20.0.0/')), 'every rule id of the draft starts with its version');
+    assert.equal(new Set(ids).size, ids.length, 'two rules share an id');
+    assert.ok(manifest.rules.every(item => Object.hasOwn(RULE_KINDS, item.kind)), 'a draft rule has an unknown kind');
+    // Every entry may go once rules cover its sections, and the schema then drops the key with it. A change with no
+    // section of its own (a row of the deprecation table) names it by `title` instead of `guide` and `heading`.
+    assert.ok((manifest.notAutomated ?? []).every(item => ((item.guide && item.heading) || item.title)
+      && item.kind && item.reason),
+    'every entry names its guide section and heading, or its title, and its kind and the reason the tool has no rule');
+  });
+
+  it('has, for every rule of the 20.0.0 draft, a fixture it reports in and a negative fixture it stays silent in', async() => {
+    // The recipe of the `codemod-rule` skill asks for both, and a selector copied from a rule of another shape
+    // reports nothing: the positive fixture would then be a second negative one.
+    // Read like the fixture runner reads them: `report.json` may be a list or `{ exact, entries }`, and
+    // `options.json` may be missing.
+    const manifest = (await loadManifests()).find(item => item.version === '20.0.0');
+    const counts = new Map();
+
+    for (const fixture of (await listFixtures()).filter(item => item.version === '20.0.0')) {
+      const options = JSON.parse(await readOptional(join(fixture.dir, 'options.json')) ?? '{}');
+      const { entries } = parseReport(await readOptional(join(fixture.dir, 'report.json')));
+
+      for (const id of options.only ?? []) {
+        counts.set(id, [...(counts.get(id) ?? []), entries.length]);
+      }
+    }
+    for (const { id } of manifest.rules) {
+      const found = counts.get(id) ?? [];
+
+      assert.ok(found.some(count => count > 0), `${id} has no fixture that reports it`);
+      assert.ok(found.includes(0), `${id} has no negative fixture`);
+    }
   });
 
   it('stays out of a default run, and a draft with no rules is never the end of a run', async() => {
@@ -364,8 +411,23 @@ describe('a draft manifest with no guide yet', () => {
     assert.match(listed.out, /^20\.0\.0\/comment-textarea-field +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/overlay-close-shared-button +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/filters-condition-select-list +detect +report$/m);
-    assert.ok(listed.out.endsWith(
-      'Changes with no rule, to read in the guide: 8 in 20.0.0.\n\n11 rules: 0 rewrite, 11 report.\n'), listed.out);
+    assert.match(listed.out, /^20\.0\.0\/broad-ht-button-selector +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/bar-button-shared-rules +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/autocomplete-list-selector +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/multi-select-editor-holder-class +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/list-editor-nested-grid-members +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/menu-item-predefined-key +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/dropdown-menu-entry-render +detect +report$/m);
+    // Counted from the manifest and the listed rows, not written down: the draft grows (see the test above).
+    const manifest = withDraft.selected[0];
+    const rows = listed.out.split('\n').filter(line => /^20\.0\.0\//.test(line));
+    const rewrite = manifest.rules.filter(item => modeOf(item) === 'rewrite').length;
+    const entries = manifest.notAutomated?.length ?? 0;
+    const noRule = entries > 0 ? `Changes with no rule, to read in the guide: ${entries} in 20.0.0.\n\n` : '';
+    const counts = `${manifest.rules.length} rules: ${rewrite} rewrite, ${manifest.rules.length - rewrite} report.`;
+
+    assert.equal(rows.length, manifest.rules.length);
+    assert.ok(listed.out.endsWith(`${noRule}${counts}\n`), listed.out);
     assert.doesNotMatch(listed.err, /has no rules yet/);
   });
 
@@ -501,8 +563,8 @@ describe('notAutomated', () => {
         from: '18.1',
         status: 'draft',
         rules: [{ id: '19.0.0/a', kind: 'optionRemove', name: 'a', safe: true }],
-        notAutomated: [{ guide: 'some-section', reason: 'It is a behavior change.' },
-          { title: 'A row of the deprecation table', reason: 'The guide has no section for it.' }],
+        notAutomated: [{ guide: 'some-section', kind: 'behavior', reason: 'It is a behavior change.' },
+          { title: 'A row of the deprecation table', kind: 'deprecation', reason: 'The guide has no section for it.' }],
       });
 
       const manifests = await loadManifests(root);
@@ -511,15 +573,24 @@ describe('notAutomated', () => {
       assert.equal(manifests[1].notAutomated.length, 2);
       assert.deepEqual(manifests[0].notAutomated, []);
       assert.deepEqual(plan.notAutomated.map(item => item.version), ['19.0.0', '19.0.0']);
+      assert.deepEqual(plan.notAutomated.map(item => item.kind), ['behavior', 'deprecation']);
     });
   });
 
-  it('is rejected when an item has no reason, no name, both names, or repeats a name', async() => {
+  it('is rejected when an item has no reason, no name, both names, no known kind, a misplaced heading or partial, or repeats a name', async() => {
     const bad = [
-      [{ guide: 'a' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
-      [{ reason: 'Why.' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
-      [{ guide: 'a', title: 'b', reason: 'Why.' }, /exactly one of the string fields "guide" and "title"/],
-      [[{ guide: 'a', reason: 'Why.' }, { guide: 'a', reason: 'Why.' }], /repeats "a"/],
+      [{ guide: 'a', kind: 'behavior' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
+      [{ kind: 'behavior', reason: 'Why.' }, /"notAutomated\[0\]" must be an object with a string "reason"/],
+      [{ guide: 'a', title: 'b', kind: 'behavior', reason: 'Why.' },
+        /exactly one of the string fields "guide" and "title"/],
+      [{ guide: 'a', reason: 'Why.' }, /"notAutomated\[0\]" must have a "kind": one of behavior, compiler, default/],
+      [{ guide: 'a', kind: 'bug-fix', reason: 'Why.' }, /"notAutomated\[0\]" must have a "kind"/],
+      [{ title: 'b', heading: 'B', kind: 'behavior', reason: 'Why.' }, /a string "heading" only next to "guide"/],
+      [{ guide: 'a', heading: 1, kind: 'behavior', reason: 'Why.' }, /a string "heading" only next to "guide"/],
+      [{ title: 'b', partial: true, kind: 'behavior', reason: 'Why.' }, /"partial": true only next to "guide"/],
+      [{ guide: 'a', partial: false, kind: 'behavior', reason: 'Why.' }, /"partial": true only next to "guide"/],
+      [[{ guide: 'a', kind: 'behavior', reason: 'Why.' }, { guide: 'a', kind: 'behavior', reason: 'Why.' }],
+        /repeats "a"/],
       [[], /"notAutomated" must be a non-empty array/],
     ];
 
@@ -567,7 +638,7 @@ describe('notAutomated', () => {
         '18.1.0': { snapshot: 'migration-from-18.0-to-18.1.json', changes: 7 },
         '19.0.0': { snapshot: 'migration-from-18.1-to-19.0.json', changes: 62 },
         // The draft of 20.0 is held to the same map: the guide page exists, and each section has a rule or an entry.
-        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 17 },
+        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 24 },
       };
 
       /**
@@ -621,12 +692,31 @@ describe('notAutomated', () => {
             const listed = entries.map(item => item.guide).filter(Boolean);
             const titled = entries.filter(item => !item.guide).map(item => item.title);
 
-            assert.deepEqual(listed.filter(anchor => withRule.has(anchor)), []);
+            // A partial entry lists the part of a section that its rule cannot see, so it names a section with a rule.
+            const partial = entries.filter(item => item.partial === true).map(item => item.guide);
+
+            assert.deepEqual(listed.filter(anchor => withRule.has(anchor) && !partial.includes(anchor)), []);
+            assert.deepEqual(partial.filter(anchor => !withRule.has(anchor)), [], 'a partial entry names a section no '
+              + 'rule covers');
             assert.equal(new Set(listed).size, listed.length, 'a section is listed twice');
             assert.equal(new Set(titled).size, titled.length, 'a change without a section is listed twice');
             assert.equal(entries.every(item => Boolean(item.guide) !== Boolean(item.title)), true,
               'an entry names a guide section or a title, not both and not neither');
             assert.ok(entries.every(item => item.reason.endsWith('.') && !/[\u2013\u2014]/.test(item.reason)));
+          });
+
+          it('names each section entry by the text of its heading in the snapshot', async() => {
+            const { manifest } = await mapOf(version);
+            const snapshot = JSON.parse(await readFile(new URL(`./helpers/site-anchors/${
+              manifest.guide.url.split('/').at(-1)}.json`, import.meta.url), 'utf8'));
+            const plain = markdown => markdown.replace(/^\d+\.\s+/, '').replace(/<\/?kbd>/g, '')
+              .replaceAll('**', '').replaceAll('`', '');
+
+            (manifest.notAutomated ?? []).filter(item => item.guide).forEach((item) => {
+              const heading = snapshot.headings.find(entry => entry.id === item.guide);
+
+              assert.equal(item.heading, plain(heading.markdown), item.guide);
+            });
           });
 
           it('says, as a diagnostic, how far the guide file has moved from the snapshot', async(context) => {

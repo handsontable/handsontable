@@ -3,6 +3,7 @@ import { access, lstat, open, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, parse, posix, relative, resolve, sep } from 'node:path';
 import { adapterFor, isCandidate } from './adapters/index.mjs';
 import { unifiedDiff } from './diff.mjs';
+import { createLineMap } from './lib/line-map.mjs';
 import { UsageError } from './errors.mjs';
 import { discover, firstLinkOn, resolvesInside } from './discover.mjs';
 import { plainName } from './lib/markdown.mjs';
@@ -217,6 +218,46 @@ async function skippedMessage(cwd, item, files) {
 function withoutApplied(entries) {
   return entries.filter(entry => entry.severity !== 'changed' && entry.scope !== 'run')
     .map(entry => (entry.marked ? { ...entry, marked: false } : entry));
+}
+
+/**
+ * The entries of a file the run changed, or would change, with the lines they name in the text it wrote
+ * (`lineAfter`, `linesAfter`): `line` and `lines` stay lines of the text the run read. An entry about another file
+ * (the Browserslist file of a `package.json`), a note for the whole run, and an entry with no line are left as they
+ * are. A line the map cannot place gets `null`.
+ *
+ * @param {import('./types.mjs').ReportEntry[]} entries The entries of the file.
+ * @param {string} file The project-relative file.
+ * @param {string} before The text the run read.
+ * @param {string} after The text the run wrote, or would write.
+ * @returns {import('./types.mjs').ReportEntry[]} The entries.
+ */
+function withLinesAfter(entries, file, before, after) {
+  let lineAfter = null;
+
+  return entries.map((entry) => {
+    // A note for the whole run names no line of one file in the report.
+    if (entry.file !== file || entry.scope === 'run'
+      || (!Number.isInteger(entry.line) && !(entry.lines?.length > 0))) {
+      return entry;
+    }
+
+    if (lineAfter === null) {
+      lineAfter = createLineMap(before, after) ?? (() => null);
+      lineAfter.unknown = lineAfter(1) === null;
+    }
+
+    // Two texts too far apart to compare give no line after the run: `null` and an empty list.
+    if (lineAfter.unknown) {
+      return { ...entry, lineAfter: null, linesAfter: [] };
+    }
+
+    return {
+      ...entry,
+      ...(Number.isInteger(entry.line) ? { lineAfter: lineAfter(entry.line) } : {}),
+      ...(Array.isArray(entry.lines) ? { linesAfter: entry.lines.map(line => lineAfter(line)) } : {}),
+    };
+  });
 }
 
 /**
@@ -520,7 +561,13 @@ function createContext({
   };
 
   const report = (entry) => {
-    store(entry, { mark: true });
+    const stored = store(entry, { mark: true });
+
+    // The rule wrote the comment of this entry itself with `comment()` (a removal: one `changed` entry carries the
+    // advice that the comment repeats), so the code has it, as for `todo()`.
+    if (entry.commented === true && annotatable && options.todo !== false) {
+      stored.marked = true;
+    }
   };
 
   const markChanged = () => {
@@ -1526,6 +1573,9 @@ export function describeRules(plan, registry = defaultRegistry) {
  * file at that path does not make the git tree dirty.
  * @param {number} [options.maxFileSize] Largest file in bytes. A bigger file is skipped with a warning.
  * Defaults to `MAX_FILE_BYTES`.
+ * @param {boolean} [options.linesAfter] Give each entry of a changed file its lines in the written text
+ * (`lineAfter`, `linesAfter`). Only `--json` prints them, and the map costs a line diff per file, so it is off by
+ * default.
  * @param {(progress: {done: number, total: number}) => void} [options.onProgress] Called at most once per
  * `progressIntervalMs` while files are visited.
  * @param {number} [options.progressIntervalMs] Milliseconds between progress reports. Defaults to
@@ -1564,6 +1614,7 @@ export async function run({
   registry = defaultRegistry,
   reportPath,
   maxFileSize = MAX_FILE_BYTES,
+  linesAfter = false,
   onProgress,
   progressIntervalMs = PROGRESS_INTERVAL_MS,
   onWarning,
@@ -1883,7 +1934,7 @@ export async function run({
       }
     }
 
-    report.addAll(outcome.entries);
+    report.addAll(linesAfter ? withLinesAfter(outcome.entries, file, source, outcome.output) : outcome.entries);
     result.changedFiles.push(file);
 
     // The diff is only for a preview, and it costs time in the size of the change, so a run that writes does not build it.

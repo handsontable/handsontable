@@ -1,0 +1,28 @@
+/* TODO(handsontable-codemod 20.0.0/overlay-close-shared-button): Update this selector of the toast or license popover close button for the shared button. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-toast-and-license-popover-close-buttons-are-shared-buttons */
+.ht-notification__close:not(.ht-button) {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/overlay-close-shared-button): Update this selector of the toast or license popover close button for the shared button. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-toast-and-license-popover-close-buttons-are-shared-buttons */
+:not(.ht-button).ht-notification__close {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/overlay-close-shared-button): Update this selector of the toast or license popover close button for the shared button. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-toast-and-license-popover-close-buttons-are-shared-buttons */
+.ht-notification__close:has(.ht-button) {
+  color: red;
+}
+
+/* TODO(handsontable-codemod 20.0.0/overlay-close-shared-button): Update this selector of the toast or license popover close button for the shared button. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-toast-and-license-popover-close-buttons-are-shared-buttons */
+.ht-notification__close:lang("en") {
+  color: red;
+}
+
+.ht-button:not(.ht-button--ghost).ht-notification__close {
+  color: blue;
+}
+
+/* TODO(handsontable-codemod 20.0.0/overlay-close-shared-button): Update this selector of the toast or license popover close button for the shared button. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-toast-and-license-popover-close-buttons-are-shared-buttons */
+[title="a\"b"] .ht-notification__close {
+  color: red;
+}

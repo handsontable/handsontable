@@ -946,6 +946,7 @@ function removeInObject(env, objectPath, confidence) {
       severity: 'changed',
       line,
       message: rule.todo === false ? `Removed ${rule.name}.` : `Removed ${rule.name}. ${text}`,
+      commented: rule.todo !== false,
     });
   }
 }
@@ -1006,6 +1007,7 @@ function removeOnElement(env, openingPath) {
       severity: 'changed',
       line,
       message: rule.todo === false ? removed : `${removed} ${text}`,
+      commented: rule.todo !== false,
     });
   }
 }

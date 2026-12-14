@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   ANNOTATION_CAP,
   AUDIT_EVENTS,
+  AUDIT_WARNING_CLASSES,
+  LEDGER_LABELS,
   RED_SEVERITIES,
   VERDICT_SEVERITIES,
   WARNING_SEVERITIES,
@@ -10,6 +12,7 @@ import {
   capAnnotations,
   countingScope,
   renderAuditLedger,
+  ledgerCounts,
   ledgerLine,
   renderRunVerdict,
   renderVerdict,
@@ -243,12 +246,37 @@ test('an audit\'s ledger section lists what is not known debt, regressions first
   const rows = markdown.split('\n').filter(line => /^\| (New|Regression|Known|Not measured before) \| [a-z]\d* \|$/.test(line));
 
   assert.match(markdown, /as the audit of 2026-11-17 \(run 44077688383\) left it/);
-  assert.match(markdown, /\| 31 \| 1 \| 1 \| 1 \|/);
+  assert.match(markdown, /\| 31 \| 1 \| 0 \| 1 \| 1 \|/);
   assert.equal(rows.length, 30);
   assert.deepEqual([rows[0], rows[1], rows[29]], ['| Regression | r |', '| New | n0 |', '| New | n28 |'], 'regressions, then new, then not measured before');
   assert.match(markdown, /…and 3 more in the annotations and the run's artifacts\.$/);
   assert.doesNotMatch(markdown, /\| Known \| k \|/, 'known debt is counted, not listed');
   assert.match(renderAuditLedger({ auditLedger: {}, classified: [], columns: ['Id'], cellsOf: () => [] }), /as the latest audit left it/);
+});
+
+test('a finding whose ledger row was resolved while it was flapping is a warning at most on an audit, and the ledger line names it', () => {
+  assert.ok(AUDIT_WARNING_CLASSES.includes('flapping'));
+  assert.ok(!AUDIT_WARNING_CLASSES.includes('regression'), 'a regression still counts');
+  assert.equal(LEDGER_LABELS.flapping, 'Flapping');
+  assert.deepEqual(ledgerCounts([{ ledger: 'flapping' }, { ledger: 'regression' }]), { regression: 1, new: 0, unmeasured: 0, flapping: 1, known: 0 });
+  assert.equal(ledgerLine({ new: 0, regression: 1, unmeasured: 2, flapping: 3, known: 4 }), 'ledger: 0 new, 1 regression, 2 not measured before, 3 flapping, 4 known');
+  assert.equal(ledgerLine({ new: 0, regression: 0, flapping: 0, known: 4 }), 'ledger: 0 new, 0 regressions, 4 known');
+
+  const markdown = renderAuditLedger({ auditLedger: {}, classified: [{ ledger: 'new', id: 'n' }, { ledger: 'flapping', id: 'f' }, { ledger: 'regression', id: 'r' }],
+    columns: ['Id'], cellsOf: item => [item.id] });
+
+  assert.match(markdown, /\| New \| Regressions \| Flapping \| Not measured before \| Known \|/);
+  assert.match(markdown, /\| 1 \| 1 \| 1 \| 0 \| 0 \|/);
+  assert.match(markdown, /\| Regression \| r \|\n\| New \| n \|\n\| Flapping \| f \|/,
+    'regressions, then new findings, then flapping ones: a counted finding is listed before a warning when the list is cut');
+  assert.match(markdown, /resolved while it was \*\*flapping\*\*/);
+  assert.match(renderVerdict(verdictOf({ findings: [{ severity: 'serious', warningOnly: true }] }), { scope: 'audit' }), /a return of a finding the ledger resolved while it was flapping/);
+
+  const titled = { ...posted('Screen reader / vo-chromium editors report', 'neutral', { id: 1 }),
+    output: { title: `⚠ Warning · ${ledgerLine({ new: 0, regression: 0, flapping: 2, known: 0 })}` } };
+
+  assert.doesNotMatch(renderRunVerdict(runVerdict({ checkRuns: [titled], runId: RUN, prefixes: ['Screen reader / '] }), { scope: 'audit' }), /no ledger counts/,
+    'a title that counts flapping rows still reads as one that read the ledger');
 });
 
 test('an audit\'s run verdict says the run turns red on what changed since the audit before; a change run\'s says nothing of it', () => {

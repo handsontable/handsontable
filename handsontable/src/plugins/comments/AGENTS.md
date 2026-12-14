@@ -369,8 +369,10 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
     moves a cell of a stretched grid again), but never hides it for a cell outside the window
     (`#onAfterRefreshDimensions`): a page scroll leaves the editor there, and a refresh with no scroll or resize
     must not hide it then.
-  - The scroll listener acts only on a target that contains the grid root, directly or through a shadow host
-    (`getShadowHostChain()`), in `#onScrollOutsideGrid`, and only for an element (`isHTMLElement()`). A window
+  - The scroll listener acts only on a target that holds the grid root in the flat tree
+    (`containsInFlatTree()`, `../../utils/ui/popup/flatTree.ts`: through a shadow host, and from a node shown
+    in a slot to the scroller in the component's shadow root), in `#onScrollOutsideGrid`, and only for an
+    element (`isHTMLElement()`). A window
     scroll's target is the document, so the listener ignores it: the page-absolute editor goes along with the
     page, shown or focused, and nothing places or hides it, as on develop. The editor's own textarea, another popup's list and an unrelated
     element move no cell.
@@ -393,11 +395,12 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
   - `#followCell()` runs the same `#placeEditor()` as `refreshEditor()`, so the shrink to the viewport still runs
     before `observeSize()` and a follow never writes the shrunk size into `META_STYLE` (a resize to a small window
     and back restores the saved size).
-  - **Limits.** Only the ancestor that scrolled is checked for clipping, not every clipping ancestor. A scroller
-    inside the same shadow root as the grid is not followed: `scroll` is not composed, so it never reaches the
-    follower's document listener (that belongs to `follower.ts`).
-  - Pinned by `__tests__/commentsScrollHide.unit.js`, `__tests__/commentsFollowCell.unit.js` and
-    `tests/e2e/comments-editor-follow.spec.ts`.
+  - **Limits.** Only the ancestor that scrolled is checked for clipping, not every clipping ancestor. A grid
+    shown in a slot of a closed shadow root is not followed by that component's scroller: `assignedSlot` is
+    `null` there, so neither the follower nor the containment check finds the slot (`../../utils/ui/AGENTS.md`,
+    the follower). A scroller in a shadow root around the grid is followed: the follower listens on each one.
+  - Pinned by `__tests__/commentsScrollHide.unit.js`, `__tests__/commentsFollowCell.unit.js`,
+    `tests/e2e/comments-editor-follow.spec.ts` and `tests/e2e/popup-follow-shadow-scroll.spec.ts`.
 - **Reset the editor position to (0, 0) before measuring**, or the previous position influences the
   opening-direction calculation.
 - The editor flips left/right when it would leave the browser viewport.

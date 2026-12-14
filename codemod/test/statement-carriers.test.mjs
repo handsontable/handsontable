@@ -550,3 +550,105 @@ describe('MarkerCarriers.commit() with an element that left its array after its 
     assert.deepEqual(carriers.committed[0].bodies, ['TODO b']);
   });
 });
+
+/**
+ * The first property of a part whose key is `name`, as a node.
+ *
+ * @param {import('../src/types.mjs').Ctx} ctx Context.
+ * @param {string} name The key, as an identifier or a string.
+ * @returns {object} The property.
+ */
+function propertyAt(ctx, name) {
+  const keyOf = node => node.key?.name ?? node.key?.value;
+  const [found] = [ctx.j.Property, ctx.j.ObjectProperty].filter(Boolean)
+    .flatMap(type => ctx.root.find(type).filter(path => keyOf(path.node) === name).nodes());
+
+  assert.ok(found, `no property ${name}`);
+
+  return found;
+}
+
+/**
+ * Transform a text with a rule that puts a TODO on one property, three times. Runs 2 and 3 must change nothing.
+ *
+ * @param {string} source File text.
+ * @param {string} name The key of the property.
+ * @param {string} [filePath] File name.
+ * @param {Function} [edit] A change the rule makes to the property before it leaves the TODO.
+ * @returns {Promise<string>} The output of run 1.
+ */
+async function propertyRuns(source, name, filePath = 'a.js', edit = null) {
+  const behaviors = {
+    '18.0.0/a': (ctx, rule) => {
+      const property = propertyAt(ctx, name);
+
+      if (edit && edit(ctx, property)) {
+        ctx.markChanged();
+      }
+
+      ctx.todo(property, rule.id, TEXT);
+    },
+  };
+  const first = await runFake({ source, filePath, behaviors });
+  const second = await runFake({ source: first.output, filePath, behaviors });
+  const third = await runFake({ source: second.output, filePath, behaviors });
+
+  assert.deepEqual(first.entries.filter(entry => /-error$/.test(entry.ruleId)), [], first.output);
+  assert.equal(second.changed, false, `run 2 changed the file:\n${second.output}`);
+  assert.equal(third.changed, false, 'run 3 changed the file');
+
+  return first.output;
+}
+
+describe('a TODO on a property of its own line keeps the line comment that trails the property on its line', () => {
+  const LINE = 'rowHeights: 28, // eslint-disable-line no-magic-numbers';
+
+  for (const filePath of ['a.js', 'a.ts', 'a.tsx']) {
+    it(`adds exactly one comment line above the property, in a ${filePath.slice(2)} file`, async() => {
+      const source = `const settings = {\n  ${LINE}\n};\n`;
+
+      assert.equal(await propertyRuns(source, 'rowHeights', filePath), `const settings = {\n  ${A}\n  ${LINE}\n};\n`);
+    });
+  }
+
+  it('keeps a property with no comma after it, and the first and the last of two', async() => {
+    const noComma = 'const s = {\n  data: [],\n  rowHeights: 28 // eslint-disable-line x\n};\n';
+    const first = `const s = {\n  ${LINE}\n  data: [],\n};\n`;
+    const last = `const s = {\n  data: [], // keep\n  ${LINE}\n};\n`;
+
+    assert.equal(await propertyRuns(noComma, 'rowHeights'), noComma.replace('  rowHeights', `  ${A}\n  rowHeights`));
+    assert.equal(await propertyRuns(first, 'rowHeights'), first.replace(`  ${LINE}`, `  ${A}\n  ${LINE}`));
+    assert.equal(await propertyRuns(last, 'rowHeights'), last.replace(`  ${LINE}`, `  ${A}\n  ${LINE}`));
+  });
+
+  it('keeps a string key, a tab indent, a CRLF file, and a comment above the property', async() => {
+    const quoted = 'const s = {\n  \'rowHeights\': 28, // x\n};\n';
+    const tabbed = `const s = {\n\t${LINE}\n};\n`;
+    const crlf = `const s = {\r\n  ${LINE}\r\n};\r\n`;
+    const above = `const s = {\n  // The height of a row.\n  ${LINE}\n};\n`;
+
+    assert.equal(await propertyRuns(quoted, 'rowHeights'),
+      quoted.replace('  \'rowHeights\'', `  ${A}\n  'rowHeights'`));
+    assert.equal(await propertyRuns(tabbed, 'rowHeights'), tabbed.replace(`\t${LINE}`, `\t${A}\n\t${LINE}`));
+    assert.equal(await propertyRuns(crlf, 'rowHeights'), crlf.replace(`  ${LINE}`, `  ${A}\r\n  ${LINE}`));
+    assert.equal(await propertyRuns(above, 'rowHeights'), above.replace(`  ${LINE}`, `  ${A}\n  ${LINE}`));
+  });
+
+  it('keeps a comment on the line below the last property there, which the parser also calls trailing', async() => {
+    const source = 'const s = {\n  rowHeights: 28,\n  // A note on the object.\n};\n';
+
+    assert.equal(await propertyRuns(source, 'rowHeights'), source.replace('  rowHeights', `  ${A}\n  rowHeights`));
+  });
+
+  it('leaves a property that the rule rewrote to the printer, with its TODO', async() => {
+    const source = `const s = {\n  ${LINE}\n};\n`;
+    const output = await propertyRuns(source, 'rowHeights', 'a.js', (ctx, property) => {
+      property.value = ctx.j.numericLiteral(30);
+
+      return true;
+    });
+
+    assert.match(output, /\/\/ TODO\(handsontable-codemod 18\.0\.0\/a\)/);
+    assert.match(output, /rowHeights: 30/);
+  });
+});
