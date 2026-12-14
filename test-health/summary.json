@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T15:58:46.859Z",
+  "generatedAt": "2026-12-14T17:51:59.394Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -187,7 +187,7 @@
       "file": "e2e/editor-rejection-a11y.spec.ts",
       "line": 583,
       "title": "Announcements of a rejected value, counted › multiselect: a rejection taken back before it is announced is not announced",
-      "count7": 1,
+      "count7": 0,
       "count30": 3,
       "countAll": 3,
       "runs30": 3,
