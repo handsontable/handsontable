@@ -2191,7 +2191,8 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
   role is removed when a section is drawn with no rows, and only a `rowgroup` role is removed: a role another
   module wrote on such a section stays. "Holds rows" means rows with a cell that stand for grid rows: in a grid
   that joins its tables into one tree, only the rows `isGridRowOfTable` names (see "The grid is one tree of
-  rows" below), so with row headers the master's TBODY holds rows with cells and is still no `rowgroup`. A
+  rows" below). With a column between the frozen ones that is the master's TBODY (with or without row headers),
+  and the inline-start clone's TBODY holds rows with cells and is still no `rowgroup`. A
   side clone that is turned off (`rowHeaders: false`, `fixedColumnsStart` or `fixedColumnsEnd` back to 0) is
   drawn one last time with the master's rows and none of its columns, and is never drawn again, so its rows
   stayed in the tree as rows with nothing in them; both renderers therefore key the section's role and each
@@ -2224,8 +2225,9 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     NVDA, it then loses the row header's row and reads the body out of order.
     `render/rows.ts` and `render/columnHeaderRows.ts` give only that row the `row` role and its index, and
     only a section that holds such a row is a `rowgroup`. That row takes the cells the other tables own
-    (`aria-owns`). A row that takes cells lists every exposed cell of the grid row in column order, its own
-    first: WebKit 18.2 drops the natural children of a row that owns others, and a list without them read 10
+    (`aria-owns`). A row that takes cells lists every exposed cell of the grid row in column order (the
+    `BAND_TABLES` order, so the start clone's cells come before the leading master row's own), its own cells
+    included: WebKit 18.2 drops the natural children of a row that owns others, and a list without them read 10
     of 13 cells there. A row that takes none has no list, and its cells get no id.
   Rules that come with it:
   - **`reconcileAriaTree` is the only writer of `aria-hidden` and of a row's `aria-owns`, and it runs after

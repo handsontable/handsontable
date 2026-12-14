@@ -98,6 +98,12 @@ test('a source index is mapped through the rendered window before it indexes the
   assert.match(finder, /hasAttribute\('aria-rowindex'\)/,
     'the row mapping must read whichever copy carries aria-rowindex: the master\'s row when there are '
     + 'columns between the frozen ones, the inline-start overlay\'s row otherwise');
+  // A grep for the attribute alone passes with the branches swapped: pin that the master's rows win
+  // whenever any of them carries the index, and the row header rows are the fallback.
+  assert.match(finder,
+    /rows\.some\(row => row\.hasAttribute\('aria-rowindex'\)\)[^?]*\?\s*rows\s*:\s*rowHeaderRows/,
+    'the row mapping must read the master\'s rows when they carry aria-rowindex, and fall back to the '
+    + 'inline-start overlay\'s rows only when they do not');
   assert.doesNotMatch(finder, /thead tr:last-child/,
     'the mapping must not be read off the header row — a header\'s aria-colindex restarts at the '
     + 'window, which is the very thing being corrected for');

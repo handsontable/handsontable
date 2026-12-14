@@ -110,10 +110,11 @@ markup that carries the ARIA attributes changes for that.
 
 **Affects:** Code, styles, and tests that:
 
-- Select rows of the main table by `role` or `aria-rowindex`, such as `.ht_master tr[role="row"]`, on a grid with
-  row headers, frozen start columns, or frozen top or bottom rows.
-- Read `aria-level`, `aria-posinset`, or `aria-setsize` from the main table's rows with the
-  [`NestedRows`](@/api/nestedRows.md) plugin.
+- Select rows of the main table by `role` or `aria-rowindex`, such as `.ht_master tr[aria-rowindex="3"]`, for a
+  frozen top or bottom row, or on a grid whose columns are all frozen. The main table's rows between the frozen
+  ones keep both attributes.
+- Read `aria-level`, `aria-posinset`, or `aria-setsize` from the main table's copy of a frozen top or bottom row
+  with the [`NestedRows`](@/api/nestedRows.md) plugin.
 - Read `aria-hidden="true"` on a cell as "the user doesn't see this cell".
 - Expect every `tr` to carry `role="row"`, every `thead` and `tbody` to carry `role="rowgroup"`, or no cell to
   carry an `id`.
@@ -144,8 +145,9 @@ markup that carries the ARIA attributes changes for that.
   row's band (the frozen top rows, the frozen bottom rows, or the rows between them) and draws the scrollable
   columns: the main table (`.ht_master`) for the rows between the frozen ones, and the top or bottom overlay
   (`.ht_clone_top`, `.ht_clone_bottom`) for a frozen row. The rows of the inline-start and inline-end overlays
-  and of the corners are copies. Only when every column is frozen does the row of the inline-start overlay, or
-  of one of its corners, carry the role.
+  and of the corners are copies. When every column is frozen, the row of the inline-start overlay, or of one of
+  its corners, carries the role. On a grid with no row headers whose columns are all frozen at the end, the row
+  of the inline-end overlay (`.ht_clone_inline_end`), or of one of its corners, carries it.
 - **The other copies of the row get `role="presentation"`** and no `aria-rowindex`.
 - **Header rows follow the same rule.** The `tr` of a column header row with `role="row"` is in the top overlay
   (`.ht_clone_top`).

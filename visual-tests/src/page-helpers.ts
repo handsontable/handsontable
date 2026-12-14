@@ -390,7 +390,8 @@ const FROZEN_ROW_HEADER_CELLS = '.ht_clone_top_inline_start_corner tbody > tr > 
  * The headers cannot answer this themselves. A header's `aria-colindex` is `visibleColumnIndex + 1` -
  * relative to the window, so it restarts at 2 whatever is scrolled off to the left. The DATA cells
  * carry the absolute one (`sourceColumnIndex` in the cells renderer), and body rows carry an absolute
- * `aria-rowindex` (on the copy of the row that holds its row header), so the first rendered row is the
+ * `aria-rowindex` (on the copy of the row with the `row` role: the master's when there are columns between
+ * the frozen ones, the inline-start overlay's otherwise), so the first rendered row is the
  * grid's own map from source index to position. Measured on `large-dataset-demo` (many columns in a 500px viewport): at rest the first
  * header is `A` and the first cell's `aria-colindex` is 2; scrolled to 3000px the first header is
  * `BA` and the first cell's is 54. Both lists move together, which is what makes one an index into

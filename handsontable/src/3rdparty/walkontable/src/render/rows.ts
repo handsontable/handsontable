@@ -137,7 +137,7 @@ export class RowsRenderer extends BaseRenderer {
     const rowsHoldCells = this.table.columnsToRender + this.table.rowHeadersCount > 0;
     const ariaEnabled = this.table.isAriaEnabled();
     // In a grid that joins its tables into one tree, a grid row is a `row` in one table only: the one that
-    // draws the row's band and holds the row's first cells (`isGridRowOfTable`).
+    // draws the row's band in the leading column segment, usually the main table (`isGridRowOfTable`).
     const treeLayout = ariaEnabled ? this.table.getAriaTreeLayout() : null;
     let gridRows = 0;
 

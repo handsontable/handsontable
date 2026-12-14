@@ -653,9 +653,10 @@ function joinBandRows(tables: Array<Map<number, RowSlice> | undefined>, leading:
     const lists: Element[][] = [];
     let takesCells = false;
 
-    // The leading table is the first one of the band that holds cells, so the tables' order is the column
-    // order. The row's own cells are listed too: WebKit drops the natural children of a row that owns
-    // others (measured in WebKit 18.2), and a full list reads the same in Chromium and Firefox.
+    // The tables are walked in the `BAND_TABLES` order, which is the column order whichever table leads (the
+    // start clone's cells come before the main table's). The row's own cells are listed too: WebKit drops the
+    // natural children of a row that owns others (measured in WebKit 18.2), and a full list reads the same in
+    // Chromium and Firefox.
     for (let index = 0; index < tables.length; index++) {
       const cells = tables[index]?.get(gridRow)?.ownCells;
 

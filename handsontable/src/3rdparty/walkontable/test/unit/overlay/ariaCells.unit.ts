@@ -133,6 +133,12 @@ describe('the rules of the grid\'s single accessibility tree', () => {
     ['no columns, with row headers', { totalColumns: 0 }, 'start'],
     ['every column frozen at the end', { rowHeadersCount: 0, fixedColumnsEnd: 5 }, 'end'],
     ['frozen counts larger than the grid', { fixedColumnsStart: 9, fixedColumnsEnd: 9 }, 'start'],
+    // The frozen start count is clamped to the columns there are: no columns freeze nothing.
+    [
+      'no columns and no row headers, with a frozen start count',
+      { totalColumns: 0, rowHeadersCount: 0, fixedColumnsStart: 1 },
+      'end',
+    ],
   ])('leads each row with the segment for %s', (_, overrides, segment) => {
     expect(getLeadingSegment(layout(overrides))).toBe(segment);
   });
@@ -212,7 +218,7 @@ describe('reconcileAriaCells', () => {
     expect(corner.THEAD!.children[0].hasAttribute('aria-owns')).toBe(false);
   });
 
-  it('lists the leading row\'s own cells before the cells it takes, and gives no list to a row that takes none', () => {
+  it('lists the leading row\'s cells in column order, its own included, and gives no list to a row that takes none', () => {
     // The master's row leads: the start clone draws the header and the frozen column, the master the rest.
     const tables = [
       table('master', { rows: [0], columns: [0, 1, 2], rowHeaders: 1 }),
@@ -251,6 +257,8 @@ describe('reconcileAriaCells', () => {
 
     expect(exposed(frozen[1].TBODY)).toEqual([['0:h0', '0:0', '0:1']]);
     expect(row.hasAttribute('aria-owns')).toBe(false);
+    // A master row leading by mistake would take the start clone's cells.
+    expect(frozen[0].TBODY!.children[0].hasAttribute('aria-owns')).toBe(false);
     expect(Array.from(row.children, cell => cell.id)).toEqual(['', '', '']);
   });
 

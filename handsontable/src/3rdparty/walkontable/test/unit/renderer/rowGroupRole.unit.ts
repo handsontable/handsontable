@@ -279,4 +279,29 @@ describe('in a grid that joins its tables into one tree, the body of the table t
     expect(Array.from(rootNode.children, row => row.getAttribute('role'))).toEqual(['row', 'row']);
     expect(Array.from(rootNode.children, row => row.hasAttribute('aria-rowindex'))).toEqual([true, true]);
   });
+
+  it('is the row header clone\'s body when every column is frozen at the start, and the master\'s is none', () => {
+    const layout: AriaTreeLayout = {
+      totalRows: 6,
+      totalColumns: 5,
+      fixedRowsTop: 0,
+      fixedRowsBottom: 0,
+      fixedColumnsStart: 5,
+      fixedColumnsEnd: 0,
+      rowHeadersCount: 1,
+    };
+    const start = createBody({ layout, overlay: 'inline_start' });
+    const master = createBody({ layout, overlay: 'master' });
+
+    start.draw(2, true, 5, 1);
+    master.draw(2);
+
+    expect(start.rootNode.getAttribute('role')).toBe('rowgroup');
+    expect(Array.from(start.rootNode.children, row => row.getAttribute('role'))).toEqual(['row', 'row']);
+    expect(Array.from(start.rootNode.children, row => row.hasAttribute('aria-rowindex'))).toEqual([true, true]);
+    expect(master.rootNode.hasAttribute('role')).toBe(false);
+    expect(Array.from(master.rootNode.children, row => row.getAttribute('role')))
+      .toEqual(['presentation', 'presentation']);
+    expect(Array.from(master.rootNode.children, row => row.hasAttribute('aria-rowindex'))).toEqual([false, false]);
+  });
 });
