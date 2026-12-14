@@ -106,8 +106,8 @@ export function ledgerKey(source, check, finding) {
  * The ledger's rows of one source, by key, and the latest audit of the source's night: when and by which run it was
  * recorded, and what it measured (the coverage the ledger keeps on the latest night of each source only). For the
  * flapping class of an audit (`auditClass()`) it also keeps the times of the source's recorded nights, oldest first, and
- * the ledger's `flapNights`. A row's `resolvedWhileFlapping` is `false` unless the ledger wrote `true`: a row written
- * before the ledger kept it counts as it did.
+ * the ledger's `flapNights`. A row's `resolvedWhileFlapping` is the ledger's `true` or `false`, or `null` on a row
+ * resolved before the ledger kept it, which `returnsFlapping()` then infers from the row's last return.
  *
  * @param {unknown} ledger The parsed `a11y.json`.
  * @param {string} [source] The row source.
@@ -127,7 +127,7 @@ export function ledgerIndex(ledger, source = 'checks') {
       statuses.set(row.key, row.status);
       rows.set(row.key, { status: row.status, firstRun: row.firstRun ?? null, lastRun: row.lastRun ?? null, gaps: row.gaps ?? 0,
         seenSinceGap: row.seenSinceGap ?? 0, resolvedAt: row.resolvedAt ?? null, lastResolvedAt: row.lastResolvedAt ?? null,
-        backAt: row.backAt ?? null, resolvedWhileFlapping: row.resolvedWhileFlapping === true });
+        backAt: row.backAt ?? null, resolvedWhileFlapping: typeof row.resolvedWhileFlapping === 'boolean' ? row.resolvedWhileFlapping : null });
     }
   }
 
@@ -145,29 +145,62 @@ export function ledgerIndex(ledger, source = 'checks') {
 }
 
 /**
+ * How many recorded nights of the source fall in `[from, until)`, or `null` when the ledger no longer keeps every night
+ * since `from`, a time does not parse, or `until` is not after `from`.
+ *
+ * @param {{nightTimes?: number[]}} index The index (`ledgerIndex()`).
+ * @param {string|null} from The start, included.
+ * @param {string|null} [until] The end, left out, or `null` for every night since `from`.
+ * @returns {number|null} The count.
+ */
+function nightsBetween(index, from, until = null) {
+  const nights = index.nightTimes ?? [];
+  const start = Date.parse(from);
+  const end = until === null ? Infinity : Date.parse(until);
+
+  if (!Number.isFinite(start) || Number.isNaN(end) || end <= start || nights.length === 0 || nights[0] > start) {
+    return null;
+  }
+
+  return nights.filter(at => at >= start && at < end).length;
+}
+
+/**
  * Whether a return still reads as flapping: the resolution it undid was one while flapping, and the row was gone fewer
  * than `flapNights` recorded nights of its source, the night of the resolution included and the night of the return
  * not, the way the ledger keeps a row flapping until it has been seen `flapNights` nights in a row. A row that stayed
- * gone that long had settled, so its return is a fix that came undone. Every doubt counts the finding: a ledger that
- * does not say its window, a resolution with no time, or one older than the oldest night the ledger keeps.
+ * gone that long had settled, so its return is a fix that came undone.
+ *
+ * A row resolved before the ledger kept `resolvedWhileFlapping` is read from its last return (`backAt`, `inferFrom`):
+ * from that return to the resolution the row was seen on every night that measured it (a measured night without it
+ * would have resolved it), so fewer than `flapNights` recorded nights in between prove it was still flapping. On a
+ * re-run the row's last return is the one this run recorded, so there is nothing to infer from. Every doubt counts the
+ * finding: a ledger that does not say its window, a time that does not parse, or a night older than the ledger keeps.
  *
  * @param {{nightTimes?: number[], flapNights?: number|null}} index The index (`ledgerIndex()`).
- * @param {{resolvedWhileFlapping: boolean}} row The row.
+ * @param {{resolvedWhileFlapping: boolean|null}} row The row.
  * @param {string|null} resolvedAt When the resolution the return undid was recorded.
- * @param {string|null} [backAt] When the return was recorded, or `null` for a return the ledger has not recorded yet.
+ * @param {object} [options] The options.
+ * @param {string|null} [options.backAt] When the return was recorded, or `null` for a return the ledger has not recorded yet.
+ * @param {string|null} [options.inferFrom] For a row without the field, when it came back before the resolution.
  * @returns {boolean} The verdict.
  */
-function returnsFlapping(index, row, resolvedAt, backAt = null) {
-  const nights = index.nightTimes ?? [];
-  const from = Date.parse(resolvedAt);
-  const until = backAt === null ? Infinity : Date.parse(backAt);
-
-  if (!row.resolvedWhileFlapping || !index.flapNights || !Number.isFinite(from) || Number.isNaN(until) || nights.length === 0
-    || nights[0] > from) {
+function returnsFlapping(index, row, resolvedAt, { backAt = null, inferFrom = null } = {}) {
+  if (!index.flapNights) {
     return false;
   }
 
-  return nights.filter(at => at >= from && at < until).length < index.flapNights;
+  let flapping = row.resolvedWhileFlapping;
+
+  if (flapping === null) {
+    const seen = inferFrom === null ? null : nightsBetween(index, inferFrom, resolvedAt);
+
+    flapping = seen !== null && seen < index.flapNights;
+  }
+
+  const gone = flapping ? nightsBetween(index, resolvedAt, backAt) : null;
+
+  return gone !== null && gone < index.flapNights;
 }
 
 /**
@@ -267,7 +300,7 @@ export function auditClass(index, source, check, finding, runId = null) {
     }
 
     if (row.gaps > 0 && row.seenSinceGap === 1) {
-      return returnsFlapping(index, row, row.lastResolvedAt, row.backAt) ? 'flapping' : 'regression';
+      return returnsFlapping(index, row, row.lastResolvedAt, { backAt: row.backAt }) ? 'flapping' : 'regression';
     }
 
     return 'known';
@@ -282,7 +315,7 @@ export function auditClass(index, source, check, finding, runId = null) {
       return 'known';
     }
 
-    return returnsFlapping(index, row, row.resolvedAt) ? 'flapping' : 'regression';
+    return returnsFlapping(index, row, row.resolvedAt, { inferFrom: row.backAt }) ? 'flapping' : 'regression';
   }
   if (ownNight) {
     return 'new';

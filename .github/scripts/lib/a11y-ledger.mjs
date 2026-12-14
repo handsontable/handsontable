@@ -37,7 +37,8 @@
  *   that comes back after being resolved is `flapping` until it has been seen `A11Y_FLAP_NIGHTS` nights in a
  *   row. A resolution records whether the row was flapping when it went (`resolvedWhileFlapping`), so an audit reads
  *   a return of a row that still varied between nights, within `A11Y_FLAP_NIGHTS` nights of the resolution, as
- *   flapping, a warning at most, and not as a regression.
+ *   flapping, a warning at most, and not as a regression. A row resolved before the field existed has it inferred
+ *   from its last return (`backAt`) by the audit.
  * - The artifacts are a nightly's, on develop, but they are read as untrusted input all the same: every
  *   document and transcript is checked field by field, every string is bounded, a file over the cap is
  *   skipped, a map keyed by a name from an artifact is read through `Object.hasOwn`, and the page builds

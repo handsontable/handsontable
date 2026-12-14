@@ -2929,7 +2929,8 @@ follows its worst check run.
   resolution does: the ledger cannot tell a reading that varies from a fix that came undone until the row
   has come back once, so an uneven step turns one audit red before it reads as flapping. So does a return
   after the row stayed gone the whole window, since it had settled. And so does one the ledger cannot place:
-  no `flapNights`, or a resolution older than the oldest night it keeps. A ledger that does not load leaves every open finding counted, with a note, and the
+  no `flapNights`, a night older than the oldest it keeps, or a row resolved before the ledger kept
+  `resolvedWhileFlapping` whose last return does not prove it was flapping (the ledger section below). A ledger that does not load leaves every open finding counted, with a note, and the
   title without the ledger counts, which is how the run verdict tells such a check run apart and says so: a
   broken ledger can make an audit red, never green. A re-run of an audit whose earlier attempt the ledger
   already recorded reads that attempt's rows as they were before the run (a row the run first saw is new, one
@@ -3083,7 +3084,9 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
   anywhere else. A resolution records whether the row was `flapping` when it went
   (`resolvedWhileFlapping`), and a return leaves it as it is, so an audit reads a return of such a row
   within `A11Y_FLAP_NIGHTS` nights as flapping rather than as a regression ("A11y: the verdict of a check
-  run"). A row written before the field existed reads as `false`, and its return counts.
+  run"). A row resolved before the field existed has it inferred from its last return (`backAt`): the
+  row was seen on every measured night from that return to its resolution, so fewer than
+  `A11Y_FLAP_NIGHTS` recorded nights in between prove it was still flapping; anything else counts.
 - **Nights are read once per attempt, in order.** An attempt already recorded, or a run that completed
   before the latest night of its source, changes nothing: statuses are derived night by night, so a backfill
   (`workflow_dispatch` of `test-health.yml` with the nightly's run id) goes in order. A later attempt of the

@@ -269,6 +269,10 @@ const FLAPPING_LEDGER = {
     flapped('grid', 11, { resolvedWhileFlapping: undefined }),
     flapped('nested-headers', 9),
     flapped('editable-headers', 1),
+    flapped('read-only', 13, { resolvedWhileFlapping: undefined, backAt: NIGHT(9) }),
+    flapped('column-sorting', 15, { resolvedWhileFlapping: undefined, backAt: NIGHT(5) }),
+    flapped('filters', 13, { resolvedWhileFlapping: undefined, backAt: NIGHT(3) }),
+    flapped('merge-cells', 11, { resolvedWhileFlapping: undefined, backAt: NIGHT(13) }),
     auditRowOf(finding({ page: 'complex-demo' }), 'flapping', { gaps: 2, seenSinceGap: 1, resolvedWhileFlapping: true }),
   ],
 };
@@ -279,10 +283,16 @@ test('reading 7: on an audit a row resolved while it was flapping comes back fla
   assert.equal(auditClassOf('pagination', FLAPPING_LEDGER), 'regression', 'resolved after it settled: a fix came undone');
   assert.equal(auditClassOf('grid', FLAPPING_LEDGER), 'regression', 'a row that does not say counts: every doubt goes toward counting');
   assert.equal(auditClassOf('editable-headers', FLAPPING_LEDGER), 'regression', 'a resolution older than the nights the ledger keeps counts');
+  assert.equal(auditClassOf('read-only', FLAPPING_LEDGER), 'flapping',
+    'a row from before the field: back on 9 and gone on 13, so seen 2 nights at most when resolved, which proves it was flapping');
+  assert.equal(auditClassOf('column-sorting', FLAPPING_LEDGER), 'regression',
+    'back on 5 and gone on 15: 5 nights between, so it may have settled, and the finding counts');
+  assert.equal(auditClassOf('filters', FLAPPING_LEDGER), 'regression', 'a return older than the nights the ledger keeps cannot be placed, so it counts');
+  assert.equal(auditClassOf('merge-cells', FLAPPING_LEDGER), 'regression', 'a return the row says came after its resolution cannot be placed, so it counts');
   assert.equal(auditClassOf('dialog', { ...FLAPPING_LEDGER, flapNights: undefined }), 'regression', 'a ledger that does not say its window counts');
   assert.equal(auditClassOf('complex-demo', FLAPPING_LEDGER), 'known', 'an open row is known, whatever its last resolution was');
-  assert.equal(ledgerIndex(FLAPPING_LEDGER).rows.get(ledgerKey('checks', 'keyboard-walker', finding({ page: 'grid' }))).resolvedWhileFlapping, false,
-    'the index reads a missing field as false');
+  assert.equal(ledgerIndex(FLAPPING_LEDGER).rows.get(ledgerKey('checks', 'keyboard-walker', finding({ page: 'grid' }))).resolvedWhileFlapping, null,
+    'the index keeps a missing field apart from false');
   assert.equal(ledgerClass(ledgerIndex(FLAPPING_LEDGER), 'checks', 'keyboard-walker', finding({ page: 'dialog' })), 'regression',
     'a pull request reads the ledger as it did');
 });
@@ -296,6 +306,7 @@ test('a re-run reads a row its earlier attempt brought back after a resolution w
       back('dialog', 11),
       back('pagination', 11, { resolvedWhileFlapping: false }),
       back('nested-headers', 7),
+      back('read-only', 13, { resolvedWhileFlapping: undefined }),
       flapped('complex-demo', 17),
     ],
   };
@@ -304,6 +315,7 @@ test('a re-run reads a row its earlier attempt brought back after a resolution w
   assert.equal(rerun('dialog'), 'flapping', 'gone 3 nights (11 to 15) before this run brought it back');
   assert.equal(rerun('pagination'), 'regression');
   assert.equal(rerun('nested-headers'), 'regression', 'gone 5 nights (7 to 15) before this run brought it back');
+  assert.equal(rerun('read-only'), 'regression', 'on a re-run the return before the resolution is gone from the row, so a row without the field counts');
   assert.equal(rerun('complex-demo'), 'known', 'a row this run\'s earlier attempt resolved is known, whatever the flag says');
 });
 
