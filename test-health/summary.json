@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-11T17:42:36.409Z",
+  "generatedAt": "2026-12-14T01:46:05.552Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 504,
-    "needsTicket": 8,
+    "tests": 500,
+    "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2486
+    "entries": 2463
   },
   "rows": [
     {
@@ -177,39 +177,6 @@
         "leg": "e2e-classic",
         "status": "flaky",
         "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "playwright|e2e/formula-builder-picking.spec.ts|formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
-      "tier": "playwright",
-      "file": "e2e/formula-builder-picking.spec.ts",
-      "line": 701,
-      "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
-      "count7": 0,
-      "count30": 4,
-      "countAll": 12,
-      "runs30": 2,
-      "flakyRuns30": 2,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "e2e-firefox"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-16T13:28:05Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43868103479/attempts/2",
-        "branch": "feature/DEV-3995_Migration-Codemod-MVP",
-        "leg": "e2e-firefox",
-        "status": "flaky",
-        "error": "Error: expect(locator).toHaveValue(expected) failed",
         "source": "ci"
       },
       "needsTicket": true
@@ -560,461 +527,6 @@
       "needsTicket": false
     },
     {
-      "key": "playwright|e2e/editor-hidden-cell.spec.ts|editor whose commit is rejected while its cell is hidden › closes when an async validator is still in flight as the cell is hidden",
-      "tier": "playwright",
-      "file": "e2e/editor-hidden-cell.spec.ts",
-      "line": 199,
-      "title": "editor whose commit is rejected while its cell is hidden › closes when an async validator is still in flight as the cell is hidden",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T14:46:54Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43233371372",
-        "branch": "feature/DEV-3753_Pending-write-follows-record",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with a modifyRowHeaderWidth handler widening every level of two",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 26,
-      "title": "Row header width resolved per level › keeps the frozen end column on its column with a modifyRowHeaderWidth handler widening every level of two",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with nested rows with row selection checkboxes",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 26,
-      "title": "Row header width resolved per level › keeps the frozen end column on its column with nested rows with row selection checkboxes",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes beside an extra row header level",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 26,
-      "title": "Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes beside an extra row header level",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes in the row header",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 26,
-      "title": "Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes in the row header",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes with rowHeaderWidth: [60, 40]",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 26,
-      "title": "Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes with rowHeaderWidth: [60, 40]",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes with rowHeaderWidth: 80",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 26,
-      "title": "Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes with rowHeaderWidth: 80",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with a modifyRowHeaderWidth handler widening every level of two",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 38,
-      "title": "Row header width resolved per level › scrolls no further than the table with a modifyRowHeaderWidth handler widening every level of two",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with nested rows with row selection checkboxes",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 38,
-      "title": "Row header width resolved per level › scrolls no further than the table with nested rows with row selection checkboxes",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with row selection checkboxes beside an extra row header level",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 38,
-      "title": "Row header width resolved per level › scrolls no further than the table with row selection checkboxes beside an extra row header level",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with row selection checkboxes in the row header",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 38,
-      "title": "Row header width resolved per level › scrolls no further than the table with row selection checkboxes in the row header",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with row selection checkboxes with rowHeaderWidth: [60, 40]",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 38,
-      "title": "Row header width resolved per level › scrolls no further than the table with row selection checkboxes with rowHeaderWidth: [60, 40]",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with row selection checkboxes with rowHeaderWidth: 80",
-      "tier": "playwright",
-      "file": "e2e/row-header-width-per-level.spec.ts",
-      "line": 38,
-      "title": "Row header width resolved per level › scrolls no further than the table with row selection checkboxes with rowHeaderWidth: 80",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-12T11:16:13Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
-        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
       "key": "playwright|e2e/sheets-bar-switch-animation.spec.ts|sheets bar switch animation – new tab entrance › a wrapper re-sending the same sheets leaves a new tab sliding in on its own element",
       "tier": "playwright",
       "file": "e2e/sheets-bar-switch-animation.spec.ts",
@@ -1210,6 +722,39 @@
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/formula-builder-picking.spec.ts|formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
+      "tier": "playwright",
+      "file": "e2e/formula-builder-picking.spec.ts",
+      "line": 701,
+      "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
+      "count7": 0,
+      "count30": 2,
+      "countAll": 12,
+      "runs30": 1,
+      "flakyRuns30": 1,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-16T13:28:05Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43868103479/attempts/2",
+        "branch": "feature/DEV-3995_Migration-Codemod-MVP",
+        "leg": "e2e-firefox",
+        "status": "flaky",
+        "error": "Error: expect(locator).toHaveValue(expected) failed",
         "source": "ci"
       },
       "needsTicket": false
@@ -2545,6 +2090,461 @@
         "leg": "cross-browser/webkit",
         "status": "failed",
         "error": "differs from base/develop (full tier); render sha256 e6bc06fa9f3c",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/editor-hidden-cell.spec.ts|editor whose commit is rejected while its cell is hidden › closes when an async validator is still in flight as the cell is hidden",
+      "tier": "playwright",
+      "file": "e2e/editor-hidden-cell.spec.ts",
+      "line": 199,
+      "title": "editor whose commit is rejected while its cell is hidden › closes when an async validator is still in flight as the cell is hidden",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T14:46:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43233371372",
+        "branch": "feature/DEV-3753_Pending-write-follows-record",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with a modifyRowHeaderWidth handler widening every level of two",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 26,
+      "title": "Row header width resolved per level › keeps the frozen end column on its column with a modifyRowHeaderWidth handler widening every level of two",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with nested rows with row selection checkboxes",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 26,
+      "title": "Row header width resolved per level › keeps the frozen end column on its column with nested rows with row selection checkboxes",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes beside an extra row header level",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 26,
+      "title": "Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes beside an extra row header level",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes in the row header",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 26,
+      "title": "Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes in the row header",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes with rowHeaderWidth: [60, 40]",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 26,
+      "title": "Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes with rowHeaderWidth: [60, 40]",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes with rowHeaderWidth: 80",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 26,
+      "title": "Row header width resolved per level › keeps the frozen end column on its column with row selection checkboxes with rowHeaderWidth: 80",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with a modifyRowHeaderWidth handler widening every level of two",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 38,
+      "title": "Row header width resolved per level › scrolls no further than the table with a modifyRowHeaderWidth handler widening every level of two",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with nested rows with row selection checkboxes",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 38,
+      "title": "Row header width resolved per level › scrolls no further than the table with nested rows with row selection checkboxes",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with row selection checkboxes beside an extra row header level",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 38,
+      "title": "Row header width resolved per level › scrolls no further than the table with row selection checkboxes beside an extra row header level",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with row selection checkboxes in the row header",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 38,
+      "title": "Row header width resolved per level › scrolls no further than the table with row selection checkboxes in the row header",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with row selection checkboxes with rowHeaderWidth: [60, 40]",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 38,
+      "title": "Row header width resolved per level › scrolls no further than the table with row selection checkboxes with rowHeaderWidth: [60, 40]",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/row-header-width-per-level.spec.ts|Row header width resolved per level › scrolls no further than the table with row selection checkboxes with rowHeaderWidth: 80",
+      "tier": "playwright",
+      "file": "e2e/row-header-width-per-level.spec.ts",
+      "line": 38,
+      "title": "Row header width resolved per level › scrolls no further than the table with row selection checkboxes with rowHeaderWidth: 80",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-12T11:16:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43202822612",
+        "branch": "feature/DEV-3636_Fixed-end-column-width-at-scroll-edge",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
         "source": "ci"
       },
       "needsTicket": false
@@ -7758,7 +7758,7 @@
       "title": "AutocompleteEditor choices should not sort the choices list, when the `sortByRelevance` option is set to `true`",
       "count7": 0,
       "count30": 0,
-      "countAll": 8,
+      "countAll": 7,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -18192,7 +18192,7 @@
       "title": "sheets bar › deleting a sheet from the menu leaves the focus on the tab that takes its place",
       "count7": 0,
       "count30": 0,
-      "countAll": 12,
+      "countAll": 6,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -18218,149 +18218,6 @@
         "leg": "e2e-classic",
         "status": "failed",
         "error": "Test timeout of 20000ms exceeded.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/walkontable/spreader-layout-shift.spec.ts|walkontable spreader layout shift › right-to-left, with frozen rows and columns › the editor opens over its cell after a scroll on both axes",
-      "tier": "playwright",
-      "file": "e2e/walkontable/spreader-layout-shift.spec.ts",
-      "line": 258,
-      "title": "walkontable spreader layout shift › right-to-left, with frozen rows and columns › the editor opens over its cell after a scroll on both axes",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 4,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-horizon",
-        "e2e-horizon-min"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-14T12:43:39Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/34842569625/attempts/2",
-        "branch": "feature/DEV-2912_Spreader-transform-no-layout-shift",
-        "leg": "e2e-horizon",
-        "status": "failed",
-        "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/walkontable/spreader-layout-shift.spec.ts|walkontable spreader layout shift › without frozen panes › the editor opens over its cell after a scroll on both axes",
-      "tier": "playwright",
-      "file": "e2e/walkontable/spreader-layout-shift.spec.ts",
-      "line": 144,
-      "title": "walkontable spreader layout shift › without frozen panes › the editor opens over its cell after a scroll on both axes",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 4,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-horizon",
-        "e2e-horizon-min"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-14T12:43:39Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/34842569625/attempts/2",
-        "branch": "feature/DEV-2912_Spreader-transform-no-layout-shift",
-        "leg": "e2e-horizon",
-        "status": "failed",
-        "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/editors/autocompleteEditor/__tests__/autocompleteEditor.spec.js|AutocompleteEditor choices should sort alphabetically the choices list, when the `sortByRelevance` option is set to `false`",
-      "tier": "jasmine",
-      "file": "handsontable/src/editors/autocompleteEditor/__tests__/autocompleteEditor.spec.js",
-      "line": null,
-      "title": "AutocompleteEditor choices should sort alphabetically the choices list, when the `sortByRelevance` option is set to `false`",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 2,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD.min (theme: horizon)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "passes alone"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-14T10:27:24Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/34828239175/attempts/3",
-        "branch": "feature/DEV-2906_Pnpm-overrides-for-medium-lockfile-alerts",
-        "leg": "UMD.min (theme: horizon)",
-        "status": "failed",
-        "error": "Expected '' to equal 'yellow'.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/plugins/columnSorting/__tests__/columnSorting.spec.js|ColumnSorting compatibility with options should not break virtual rendering if preventOverflow is used",
-      "tier": "jasmine",
-      "file": "handsontable/src/plugins/columnSorting/__tests__/columnSorting.spec.js",
-      "line": null,
-      "title": "ColumnSorting compatibility with options should not break virtual rendering if preventOverflow is used",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (1 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-14T10:06:55Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/34829867159",
-        "branch": "feature/DEV-2912_Spreader-transform-no-layout-shift",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected 0 to be greater than 0.",
         "source": "ci"
       },
       "needsTicket": false
