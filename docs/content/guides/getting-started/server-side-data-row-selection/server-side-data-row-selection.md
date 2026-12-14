@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Server-side row selection
 metaTitle: Server-side row selection | Handsontable DataGrid for JavaScript
@@ -18,6 +19,7 @@ vue:
   metaTitle: Server-side row selection | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Server-side data
+menuTag: new
 addedIn: "19.0.0"
 ---
 Select rows across pages of server-side data, and send the selection to your server, even when it covers rows the grid never loaded.

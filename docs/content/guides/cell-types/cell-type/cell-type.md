@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: explanation
 title: Cell type
 metaTitle: Cell type | Handsontable DataGrid for JavaScript
@@ -13,6 +14,7 @@ vue:
   metaTitle: Cell type | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell types
+menuTag: updated
 ---
 Use Handsontable DataGrid's built-in cell types such as autocomplete, date, time, and more, for consistent UI across cell renderer, editor, and validator.
 

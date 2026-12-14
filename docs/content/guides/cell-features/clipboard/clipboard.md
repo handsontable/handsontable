@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Clipboard
 metaTitle: Clipboard | Handsontable DataGrid for JavaScript
@@ -17,6 +18,7 @@ vue:
   metaTitle: Clipboard | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell features
+menuTag: updated
 ---
 Copy data from selected cells to the system clipboard.
 

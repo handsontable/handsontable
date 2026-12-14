@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Row headers
 metaTitle: Row headers | Handsontable DataGrid for JavaScript
@@ -17,6 +18,7 @@ vue:
   metaTitle: Row headers | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Rows
+menuTag: updated
 ---
 Use default row headers (1, 2, 3), or set them to custom values provided by an array or a function.
 

@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Autocomplete cell type
 metaTitle: Autocomplete cell type | Handsontable DataGrid for JavaScript
@@ -18,6 +19,7 @@ vue:
   metaTitle: Autocomplete cell type | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell types
+menuTag: updated
 ---
 Collect user input with a list of choices, by using the autocomplete cell type.
 

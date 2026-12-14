@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Custom shortcuts
 metaTitle: Custom shortcuts | Handsontable DataGrid for JavaScript
@@ -24,6 +25,7 @@ vue:
   metaTitle: Custom shortcuts | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Navigation
+menuTag: updated
 ---
 Use the [`ShortcutManager`](@/api/shortcutManager.md) API to add, remove, replace, or block keyboard shortcuts in Handsontable DataGrid.
 
