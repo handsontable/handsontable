@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T12:38:47.991Z",
+  "generatedAt": "2026-12-14T15:21:05.930Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -53,7 +53,7 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 7,
+      "count7": 6,
       "count30": 12,
       "countAll": 12,
       "runs30": 8,
@@ -187,7 +187,7 @@
       "file": "e2e/editor-rejection-a11y.spec.ts",
       "line": 583,
       "title": "Announcements of a rejected value, counted › multiselect: a rejection taken back before it is announced is not announced",
-      "count7": 2,
+      "count7": 1,
       "count30": 3,
       "countAll": 3,
       "runs30": 3,
