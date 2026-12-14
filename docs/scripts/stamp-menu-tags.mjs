@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import matter from 'gray-matter';
 import { isStampingVersion, readMenuTag, stampSource, toLine } from '../src/lib/menu-tag.mjs';
 
@@ -16,10 +17,17 @@ import { isStampingVersion, readMenuTag, stampSource, toLine } from '../src/lib/
  *
  * Every page with a `menuTag` and no `menuTagVersion` gets
  * `menuTagVersion: "X.Y"` as its first frontmatter line. A patch or
- * pre-release version stamps nothing. A page whose `menuTag` on develop
- * (`origin/develop` by default) is missing or different is skipped: develop
- * removed the tag, or flagged a newer change, and a stamp would undo that at
- * the merge.
+ * pre-release version stamps nothing. Two kinds of pending page are skipped,
+ * and stay pending, so their chip shows one release longer at worst:
+ *
+ * - a page whose `menuTag` on develop (`origin/develop` by default) is
+ *   missing or different: develop removed the tag, or flagged a newer change,
+ *   and a stamp would undo that at the merge;
+ * - a page whose stamp would conflict when the release merges back into
+ *   develop (develop deleted the page, or edited a line next to the stamp).
+ *   The script simulates that merge with `git merge-tree` and takes those
+ *   stamps out again, so the stamp never sends the merge-back to a manual
+ *   conflict resolution.
  *
  * Verify (the `stable-merge` job, after the merge to develop, before the push):
  *
@@ -128,8 +136,8 @@ export function findLostStamps(source, target, line) {
   return lost.sort();
 }
 
-function git(args, cwd) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+function git(args, cwd, env = process.env) {
+  return execFileSync('git', args, { cwd, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 function assertRef(ref, cwd) {
@@ -172,7 +180,7 @@ export function readTaggedPagesAtRef(ref, cwd) {
   let listing = '';
 
   try {
-    listing = git(['grep', '-l', '-E', '^(menuTag|menuTagVersion):', ref, '--', `${CONTENT_PREFIX}*.md`], cwd);
+    listing = git(['grep', '-l', '-z', '-E', '^(menuTag|menuTagVersion):', ref, '--', `${CONTENT_PREFIX}*.md`], cwd);
   } catch (error) {
     // `git grep` exits 1 when nothing matches.
     if (error.status !== 1) {
@@ -182,7 +190,7 @@ export function readTaggedPagesAtRef(ref, cwd) {
 
   const pages = new Map();
 
-  for (const hit of listing.split('\n').filter(Boolean)) {
+  for (const hit of listing.split('\0').filter(Boolean)) {
     const file = hit.slice(ref.length + 1 + CONTENT_PREFIX.length);
 
     pages.set(file, readTagAtRef(ref, file, cwd));
@@ -192,15 +200,68 @@ export function readTaggedPagesAtRef(ref, cwd) {
 }
 
 /**
+ * The `docs/content` pages that conflict when the working tree's
+ * `docs/content` (on top of `HEAD`) is merged into `targetRef`. Builds a
+ * throwaway commit from a temporary index, so `HEAD`, the index, and the
+ * working tree stay as they are, and merges it with `git merge-tree`.
+ *
+ * @param {string} targetRef The branch the release merges back into.
+ * @param {string} cwd The repository root.
+ * @returns {Set<string>} Paths relative to `docs/content`.
+ */
+export function mergeConflictsWith(targetRef, cwd) {
+  const indexDir = mkdtempSync(join(tmpdir(), 'menu-tag-index-'));
+  const env = {
+    ...process.env,
+    GIT_INDEX_FILE: join(indexDir, 'index'),
+    GIT_AUTHOR_NAME: 'menu-tag-stamp',
+    GIT_AUTHOR_EMAIL: 'menu-tag-stamp@localhost',
+    GIT_COMMITTER_NAME: 'menu-tag-stamp',
+    GIT_COMMITTER_EMAIL: 'menu-tag-stamp@localhost',
+  };
+
+  try {
+    git(['read-tree', 'HEAD'], cwd, env);
+    git(['add', '-A', '--', CONTENT_PREFIX], cwd, env);
+
+    const tree = git(['write-tree'], cwd, env).trim();
+    const commit = git(['commit-tree', tree, '-p', 'HEAD', '-m', 'Preview of the sidebar chip stamps'], cwd, env).trim();
+    let output;
+
+    try {
+      git(['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', targetRef, commit], cwd);
+
+      return new Set();
+    } catch (error) {
+      // `git merge-tree` exits 1 when the merge has conflicts.
+      if (error.status !== 1) {
+        throw error;
+      }
+      output = error.stdout;
+    }
+
+    // The first entry is the merged tree, the rest are the conflicted paths.
+    return new Set(output.split('\0').slice(1)
+      .filter(path => path.startsWith(CONTENT_PREFIX))
+      .map(path => path.slice(CONTENT_PREFIX.length)));
+  } finally {
+    rmSync(indexDir, { recursive: true, force: true });
+  }
+}
+
+/**
  * Stamps the pending pages under `contentDir` for a stable release.
  *
  * @param {object} options
  * @param {string} options.version The release version, e.g. "19.1.0".
  * @param {string} options.contentDir
  * @param {(file: string) => ({ tag: string|null, stamp: unknown }|undefined)} options.developTagOf
+ * @param {() => Set<string>} [options.conflicts] Called after the stamps are
+ *   written: the pages that would conflict at the merge-back. Their stamps are
+ *   taken out again.
  * @returns {{ line: string|null, stamp: string[], skip: Array<{ file: string, reason: string }> }}
  */
-export function stampRelease({ version, contentDir, developTagOf }) {
+export function stampRelease({ version, contentDir, developTagOf, conflicts }) {
   if (!isStampingVersion(version)) {
     return { line: null, stamp: [], skip: [] };
   }
@@ -208,13 +269,30 @@ export function stampRelease({ version, contentDir, developTagOf }) {
   const line = toLine(version);
   const pages = collectTaggedPages(contentDir);
   const plan = planStamps(pages, developTagOf);
-  const sources = new Map(pages.map((page) => [page.file, page.source]));
+  const sources = new Map(pages.map(page => [page.file, page.source]));
 
   for (const file of plan.stamp) {
     writeFileSync(join(contentDir, file), stampSource(sources.get(file), line), 'utf8');
   }
 
-  return { line, ...plan };
+  if (!conflicts) {
+    return { line, ...plan };
+  }
+
+  const conflicting = conflicts();
+  const stamp = [];
+  const skip = [...plan.skip];
+
+  for (const file of plan.stamp) {
+    if (conflicting.has(file)) {
+      writeFileSync(join(contentDir, file), sources.get(file), 'utf8');
+      skip.push({ file, reason: 'the stamp would conflict at the merge into develop' });
+    } else {
+      stamp.push(file);
+    }
+  }
+
+  return { line, stamp, skip };
 }
 
 /**
@@ -239,7 +317,13 @@ export function verifyRelease({ version, releaseRef, targetRef, cwd }) {
   return { line, lost };
 }
 
-function main(argv) {
+/**
+ * Runs the command line.
+ *
+ * @param {string[]} argv The arguments after the script path.
+ * @returns {number} The exit code.
+ */
+export function main(argv) {
   if (argv[0] === '--verify') {
     const [, version, releaseRef, targetRef = 'HEAD'] = argv;
 
@@ -290,7 +374,8 @@ function main(argv) {
   const { line, stamp, skip } = stampRelease({
     version,
     contentDir: CONTENT_DIR,
-    developTagOf: (file) => readTagAtRef(developRef, file, REPO_ROOT),
+    developTagOf: file => readTagAtRef(developRef, file, REPO_ROOT),
+    conflicts: () => mergeConflictsWith(developRef, REPO_ROOT),
   });
 
   console.log(`Stamped ${stamp.length} page(s) with menuTagVersion: "${line}".`);
@@ -300,7 +385,7 @@ function main(argv) {
   }
 
   if (skip.length > 0) {
-    console.log(`Skipped ${skip.length} pending page(s) that ${developRef} changed:`);
+    console.log(`Left ${skip.length} pending page(s) unstamped:`);
 
     for (const { file, reason } of skip) {
       console.log(`  ${CONTENT_PREFIX}${file} (${reason})`);
@@ -310,7 +395,7 @@ function main(argv) {
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {

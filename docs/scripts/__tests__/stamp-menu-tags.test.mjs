@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   collectTaggedPages,
   findLostStamps,
+  mergeConflictsWith,
   planStamps,
   readTagAtRef,
   stampRelease,
   verifyRelease,
 } from '../stamp-menu-tags.mjs';
+
+const SCRIPT = fileURLToPath(new URL('../stamp-menu-tags.mjs', import.meta.url));
 
 const page = (frontmatter, body = 'Body.') => `---\ntitle: Page\n${frontmatter}\n---\n\n${body}\n`;
 
@@ -70,7 +74,8 @@ function stampInRepo(repo, version) {
   return stampRelease({
     version,
     contentDir: join(repo, 'docs', 'content'),
-    developTagOf: (file) => readTagAtRef('develop', file, repo),
+    developTagOf: file => readTagAtRef('develop', file, repo),
+    conflicts: () => mergeConflictsWith('develop', repo),
   });
 }
 
@@ -250,4 +255,87 @@ test('findLostStamps ignores stamps of other lines and pages develop retagged', 
   ]);
 
   assert.deepEqual(findLostStamps(source, target, '19.1'), ['a.md']);
+});
+
+test('a stamp that would conflict at the merge-back is taken out again, and the merge stays clean', () => {
+  // Develop deletes one page and edits the first frontmatter key of two others
+  // (one of them in a pick the release also got): each stamp would conflict.
+  const repo = makeRepo({
+    'guides/deleted.md': '---\ntype: how-to\ntitle: D\nmenuTag: updated\n---\n\nBody.\n',
+    'guides/first-key.md': '---\ntype: how-to\ntitle: F\nmenuTag: updated\n---\n\nBody.\n',
+    'guides/picked.md': '---\ntype: how-to\ntitle: P\nmenuTag: new\n---\n\nBody.\n',
+    'guides/untouched.md': '---\ntype: how-to\ntitle: U\nmenuTag: new\n---\n\nBody.\n',
+  });
+
+  try {
+    git(repo, 'checkout', '-q', '-b', 'release/19.1.0');
+    commitPages(repo, { 'guides/picked.md': '---\ntype: reference\ntitle: P\nmenuTag: new\n---\n\nBody.\n' }, 'pick');
+
+    git(repo, 'checkout', '-q', 'develop');
+    git(repo, 'rm', '-q', 'docs/content/guides/deleted.md');
+    commitPages(repo, {
+      'guides/first-key.md': '---\ntype: reference\ntitle: F\nmenuTag: updated\n---\n\nBody.\n',
+      'guides/picked.md': '---\ntype: reference\ntitle: P\nmenuTag: new\n---\n\nBody.\n',
+    }, 'develop edits');
+
+    git(repo, 'checkout', '-q', 'release/19.1.0');
+    const head = git(repo, 'rev-parse', 'HEAD');
+    const result = stampInRepo(repo, '19.1.0');
+
+    assert.deepEqual(result.stamp, ['guides/untouched.md']);
+    assert.deepEqual(result.skip.map(({ file }) => file), ['guides/deleted.md', 'guides/first-key.md', 'guides/picked.md']);
+    assert.ok(result.skip.every(({ reason }) => reason === 'the stamp would conflict at the merge into develop'));
+    assert.equal(git(repo, 'rev-parse', 'HEAD'), head, 'the merge preview must not move HEAD');
+    assert.equal(git(repo, 'status', '--porcelain'), ' M docs/content/guides/untouched.md\n', 'only the kept stamp is left in the tree');
+
+    git(repo, 'commit', '-q', '-am', '19.1.0');
+    git(repo, 'checkout', '-q', 'develop');
+    git(repo, 'merge', '-q', '--no-edit', 'release/19.1.0');
+
+    assert.deepEqual(verifyRelease({ version: '19.1.0', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), { line: '19.1', lost: [] });
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('the command line exits 1 when a stamp was lost and 0 when every stamp is kept, also through a symlinked path', () => {
+  const repo = makeRepo({ 'guides/a.md': page('menuTag: updated') });
+  const link = `${repo}-link`;
+
+  try {
+    // The script reads the repository it lives in: run a copy placed in the
+    // fixture, with the docs dependencies linked in.
+    mkdirSync(join(repo, 'docs', 'scripts'), { recursive: true });
+    mkdirSync(join(repo, 'docs', 'src', 'lib'), { recursive: true });
+    copyFileSync(SCRIPT, join(repo, 'docs', 'scripts', 'stamp-menu-tags.mjs'));
+    copyFileSync(fileURLToPath(new URL('../../src/lib/menu-tag.mjs', import.meta.url)), join(repo, 'docs', 'src', 'lib', 'menu-tag.mjs'));
+    symlinkSync(fileURLToPath(new URL('../../node_modules', import.meta.url)), join(repo, 'docs', 'node_modules'));
+    writeFileSync(join(repo, '.gitignore'), 'docs/node_modules\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-q', '-m', 'scripts');
+
+    git(repo, 'checkout', '-q', '-b', 'release/19.1.0');
+    stampInRepo(repo, '19.1.0');
+    git(repo, 'commit', '-q', '-am', '19.1.0');
+    git(repo, 'checkout', '-q', 'develop');
+    symlinkSync(repo, link);
+
+    const run = (...args) => {
+      try {
+        execFileSync(process.execPath, [join(link, 'docs', 'scripts', 'stamp-menu-tags.mjs'), ...args], { cwd: repo, stdio: 'pipe' });
+
+        return 0;
+      } catch (error) {
+        return error.status;
+      }
+    };
+
+    git(repo, 'merge', '-q', '--no-edit', '-s', 'ours', 'release/19.1.0');
+    assert.equal(run('--verify', '19.1.0', 'release/19.1.0', 'HEAD'), 1, 'a merge that dropped the stamp must fail');
+    assert.equal(run('--verify', '19.1.0', 'release/19.1.0', 'release/19.1.0'), 0);
+    assert.equal(run('--verify', '19.1.0'), 1, 'missing arguments must fail, not pass silently');
+  } finally {
+    rmSync(link, { force: true });
+    rmSync(repo, { recursive: true, force: true });
+  }
 });

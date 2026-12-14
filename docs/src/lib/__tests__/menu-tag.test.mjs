@@ -90,3 +90,25 @@ test('stampSource keeps CRLF line endings and leaves a page without frontmatter 
 test('stampSource refuses a value that is not a release line', () => {
   assert.throws(() => stampSource('---\ntitle: x\n---\n', '19.1.0'), /Not a release line/);
 });
+
+test('the sidebar shows a pending tag, and a stamped tag only on its own line', async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { getMenuTag } = await import('../../sidebar.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'menu-tag-sidebar-'));
+
+  try {
+    writeFileSync(join(dir, 'pending.md'), '---\ntitle: P\nmenuTag: Updated\n---\n');
+    writeFileSync(join(dir, 'stamped.md'), '---\nmenuTagVersion: "19.1"\ntitle: S\nmenuTag: new\n---\n');
+    writeFileSync(join(dir, 'none.md'), '---\ntitle: N\n---\n');
+
+    assert.equal(getMenuTag('pending', '20.0.0', dir), 'updated');
+    assert.equal(getMenuTag('stamped', '19.1.3', dir), 'new');
+    assert.equal(getMenuTag('stamped', '19.2.0', dir), null);
+    assert.equal(getMenuTag('none', '19.1.0', dir), null);
+    assert.equal(getMenuTag('missing', '19.1.0', dir), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -74,15 +74,17 @@ function getTitle(path) {
  * Supported values: 'new' | 'updated'
  *
  * @param {string} path - e.g. "guides/getting-started/installation/installation"
+ * @param {string} [buildVersion] - Defaults to the `handsontable/package.json` version.
+ * @param {string} [contentDir] - Defaults to `docs/content`.
  */
-function getMenuTag(path) {
-  const mdFile = join(CONTENT_DIR, `${path}.md`);
+export function getMenuTag(path, buildVersion = BUILD_VERSION, contentDir = CONTENT_DIR) {
+  const mdFile = join(contentDir, `${path}.md`);
 
   if (existsSync(mdFile)) {
     try {
       const menuTag = readMenuTag(matter(readFileSync(mdFile, 'utf-8')).data);
 
-      if (isMenuTagVisible(menuTag, BUILD_VERSION)) return menuTag.tag;
+      if (isMenuTagVisible(menuTag, buildVersion)) return menuTag.tag;
     } catch {
       // Fall through to null
     }

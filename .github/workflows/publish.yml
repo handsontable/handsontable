@@ -1523,7 +1523,7 @@ jobs:
                   --base develop \
                   --head "${MERGE_BRANCH}" \
                   --title "Merge ${RELEASE_BRANCH} back to develop" \
-                  --body "Automatic merge from the release workflow had conflicts that need manual resolution."); then
+                  --body "Automatic merge from the release workflow had conflicts that need manual resolution. Before merging, run this on the resolved branch: node docs/scripts/stamp-menu-tags.mjs --verify ${{ needs.stable-prepare.outputs.version }} origin/${RELEASE_BRANCH} HEAD. It fails when a resolution dropped a docs sidebar chip stamp (menuTagVersion)."); then
                   echo "::notice::PR created for manual merge to develop: ${PR_URL}"
                 else
                   PR_URL="${{ github.server_url }}/${{ github.repository }}/compare/develop...${MERGE_BRANCH}?expand=1"

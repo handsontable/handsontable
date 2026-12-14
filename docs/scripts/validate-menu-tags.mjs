@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import matter from 'gray-matter';
 import { menuTagError } from '../src/lib/menu-tag.mjs';
 
@@ -38,7 +39,7 @@ export function validateMenuTags(contentDir) {
   return errors.sort();
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const errors = validateMenuTags(resolve(process.cwd(), 'content'));
 
   if (errors.length > 0) {

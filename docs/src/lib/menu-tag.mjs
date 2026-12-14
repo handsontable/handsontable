@@ -13,13 +13,19 @@
  * (`scripts/validate-menu-tags.mjs`) all go through this module.
  */
 
-/** The `menuTag` values with a chip. */
+/**
+ * The `menuTag` values with a chip.
+ */
 export const MENU_TAGS = ['new', 'updated'];
 
-/** The frontmatter key the release writes. */
+/**
+ * The frontmatter key the release writes.
+ */
 export const STAMP_KEY = 'menuTagVersion';
 
-/** A release line, e.g. "19.1". */
+/**
+ * A release line, e.g. "19.1".
+ */
 export const STAMP_PATTERN = /^\d+\.\d+$/;
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/;
@@ -124,8 +130,10 @@ export function menuTagError(data) {
 
 /**
  * Adds the stamp as the first line of a page's frontmatter. The first line
- * keeps the stamp away from the `menuTag` line, which other changes edit, so
- * the merge of the release back to develop and later picks stay clean.
+ * keeps the stamp away from the `menuTag` line, which release picks and badge
+ * edits change. It can still conflict with an edit of the page's first key,
+ * so `scripts/stamp-menu-tags.mjs` simulates the merge-back and takes out
+ * every stamp that would conflict.
  *
  * Text-level on purpose: the rest of the file keeps its bytes. The caller
  * decides whether the page is pending (see `readMenuTag`).
