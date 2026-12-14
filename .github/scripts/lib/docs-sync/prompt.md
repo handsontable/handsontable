@@ -34,6 +34,11 @@ absent from the target. Signs of `exclude`:
   develop-only content (a badge for a feature the target lacks)
 - example code that calls an API from that list
 
+A `menuTagVersion: "X.Y"` frontmatter line is release metadata: the stable
+release writes it to expire the page's `menuTag` chip after that release. Judge
+a change that adds or removes it together with the page's `menuTag`, never as a
+content change of its own.
+
 Decide `unsure` when the diff is truncated, when the change mixes both kinds and
 you cannot tell which part dominates, or when you need to see a file you were not
 given. `unsure` is safe: a human reviews it. A wrong `include` ships text about a
