@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T07:57:43.749Z",
+  "generatedAt": "2026-12-14T09:32:19.867Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 499,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2454
+    "entries": 2453
   },
   "rows": [
     {
@@ -20,7 +20,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 493,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 6,
+      "count7": 4,
       "count30": 21,
       "countAll": 21,
       "runs30": 16,
@@ -53,7 +53,7 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 11,
+      "count7": 10,
       "count30": 12,
       "countAll": 12,
       "runs30": 8,
@@ -254,7 +254,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 13,
+      "count7": 11,
       "count30": 55,
       "countAll": 55,
       "runs30": 46,
@@ -5051,7 +5051,7 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the detached container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 26,
+      "countAll": 25,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
