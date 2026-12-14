@@ -405,6 +405,36 @@
         ]
       },
       "message": "Check this render function on a menu item, in a file that builds a column menu. Handsontable 20.0 reads an entry of the dropdownMenu list with a render function as a section: a group of controls drawn below the menu items, which needs a key and a title, and is left out of the menu without either. In 19.x the menu never read render, so the function did nothing. If the function is your own bookkeeping, rename it. If you meant to draw the item, use renderer."
+    },
+    {
+      "id": "20.0.0/move-menu-items-in-defaults",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js", "template"],
+      "requires": "hot-file",
+      "guide": "moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut",
+      "example": {
+        "before": "contextMenu: true,\nmanualColumnMove: true,",
+        "after": "contextMenu: true,\nmanualColumnMove: true,\nafterContextMenuDefaultOptions(options) {\n  options.items = options.items.filter(item => !['move_column_left', 'move_column_right'].includes(item.key));\n},"
+      },
+      "match": {
+        "allOf": [
+          {
+            "anyOf": [
+              { "property": "contextMenu", "valueIs": true },
+              { "property": "dropdownMenu", "valueIs": true }
+            ]
+          },
+          {
+            "anyOf": [
+              { "property": "manualColumnMove" },
+              { "property": "manualRowMove" }
+            ]
+          }
+        ]
+      },
+      "message": "Check the default menu of this grid. Handsontable 20.0 adds Move column left and Move column right to the default context menu and column menu while manualColumnMove is on, and Move row up and Move row down to the default context menu while manualRowMove is on. In 19.x the default menus had no move items. If you want the 19.x menus, remove the four move keys in afterContextMenuDefaultOptions, and list the column menu's items. The grid also takes Ctrl/Cmd+Alt+G for the keyboard move."
     }
   ]
 }

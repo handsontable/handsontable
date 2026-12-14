@@ -113,6 +113,11 @@
       "id": "a-dropdownmenu-entry-with-a-render-function-is-a-section"
     },
     {
+      "level": 3,
+      "markdown": "22. Moving columns and rows adds menu items and a keyboard shortcut",
+      "id": "moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut"
+    },
+    {
       "level": 2,
       "markdown": "TypeScript-only changes",
       "id": "typescript-only-changes"
