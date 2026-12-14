@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T17:51:59.394Z",
+  "generatedAt": "2026-12-14T18:12:48.639Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 500,
+    "tests": 502,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2467
+    "entries": 2469
   },
   "rows": [
     {
@@ -1123,6 +1123,72 @@
         "leg": "e2e-horizon-min",
         "status": "flaky",
         "error": "Error: expect(locator).toBeInViewport() failed",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/drag-cancel.spec.ts|a drag cancelled by the context menu › sheet tab reorder keeps the tab order and the active tab",
+      "tier": "playwright",
+      "file": "e2e/drag-cancel.spec.ts",
+      "line": 390,
+      "title": "a drag cancelled by the context menu › sheet tab reorder keeps the tab order and the active tab",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-14T18:11:53Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49343959604",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(locator).toHaveCount(expected) failed",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/undo-gestures.spec.ts|undo of a gesture › freezing a column through the context menu is one step that an undo reverts, the column order included",
+      "tier": "playwright",
+      "file": "e2e/undo-gestures.spec.ts",
+      "line": 57,
+      "title": "undo of a gesture › freezing a column through the context menu is one step that an undo reverts, the column order included",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-14T18:11:53Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49343959604",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "e2e-webkit",
+        "status": "failed",
+        "error": "Error: expect(locator).toBeHidden() failed",
         "source": "ci"
       },
       "needsTicket": false
