@@ -20,28 +20,12 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
   }, {
     keys: [['Tab'], ['Shift', 'Tab']],
     callback: (event: KeyboardEvent, keys?: string[]) => {
-      const settings = hot.getSettings();
-      const tabMoves = typeof settings.tabMoves === 'function'
-        ? settings.tabMoves(event as KeyboardEvent)
-        : settings.tabMoves;
-
-      if (tabMoves) {
-        // This moves the grid's own selection, so flag it as Tab navigation for the same reason the
-        // grid's Tab commands do: mergeCells must keep the entry row rather than snap to the merge's
-        // top row (it reads `isDuringTabNavigation()`). `markEndSource()` clears the flag after the
-        // transform; the next command's `markSource()` is the leak fence if this path throws.
-        hot.selection.markTabNavigation();
-
-        if (keys?.includes('shift')) {
-          hot.selection.transformStart(-tabMoves.row, -tabMoves.col);
-        } else {
-          hot.selection.transformStart(tabMoves.row, tabMoves.col);
-        }
-
-        hot.selection.markEndSource();
+      // A menu with sections takes the Tab into them first. A Tab past their last control leaves the menu.
+      if (menu.enterSections(!!keys?.includes('shift'))) {
+        return;
       }
 
-      menu.close(true);
+      menu.closeByTab(event, !!keys?.includes('shift'));
     },
   }, {
     keys: [['Escape']],

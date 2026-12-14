@@ -150,6 +150,113 @@ The menu builds its item list every time it opens, so entries follow the current
 
 :::
 
+## Add your own controls to the column menu
+
+A menu item runs one command. To put a form in the column menu -- a field, a select, a button -- add a section to the [`dropdownMenu`](@/api/options.md#dropdownmenu) list. An entry with a `render` function is a section. The menu draws the sections below its items, in the same popup, each as a named group: a `fieldset` whose `legend` is the section's title. Screen readers announce the items as the "Column actions" menu and each section as a group with its title.
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `key` | `string` | Identifies the section. Written to the section's element as `data-key`. Required. |
+| `title` | `string` or a function returning a string | The section's title, shown as its `legend` and announced as the group's name. A function is called each time the menu is built, so the title can follow the language. Required: a section with no title is left out, with a console warning. |
+| `render` | `(element, context) => void` or a function returning a cleanup function | Draws the section's controls into `element`. Called each time the menu opens. A function it returns runs when the menu closes. Required. |
+
+The `context` argument of `render` holds `hot` (the Handsontable instance), `column` (the visual index of the column the menu opened for), and `close()`, which closes the menu and returns the focus to the grid. Build the controls with `element.ownerDocument`, so they belong to the document the menu renders in, also when you set the menu's `uiContainer` to an element of another document.
+
+List the sections after the items. A section listed before an item is still drawn below the items, and Handsontable logs a console warning about the order.
+
+The example below adds a **Rename column** section. Open the column menu, change the header, and click **Apply**.
+
+::: only-for javascript
+
+::: example #example3 --js 1 --ts 2
+
+@[code](@/content/guides/accessories-and-menus/column-menu/javascript/example3.js)
+@[code](@/content/guides/accessories-and-menus/column-menu/javascript/example3.ts)
+
+:::
+
+:::
+
+::: only-for react
+
+::: example #example3 :react --js 1 --ts 2
+
+@[code](@/content/guides/accessories-and-menus/column-menu/react/example3.jsx)
+@[code](@/content/guides/accessories-and-menus/column-menu/react/example3.tsx)
+
+:::
+
+:::
+
+::: only-for angular
+
+::: example #example3 :angular --ts 1 --html 2
+
+@[code](@/content/guides/accessories-and-menus/column-menu/angular/example3.ts)
+@[code](@/content/guides/accessories-and-menus/column-menu/angular/example3.html)
+
+:::
+
+:::
+
+::: only-for vue
+
+::: example #example3 :vue3
+
+@[code](@/content/guides/accessories-and-menus/column-menu/vue/example3.vue)
+
+:::
+
+:::
+
+A key or a click inside a section never runs a menu item. A list that holds sections only shows them alone, and opening the menu moves the focus to the first control of the first section.
+
+::: only-for react
+
+Define the list, its sections, and a list function outside your component, or memoize them with `useMemo` and `useCallback`. The wrapper compares functions by reference, so a section or a list function created inside the component reads as a new `dropdownMenu` value on every render. The menu is then rebuilt, which closes it. For example, a section whose input updates React state would close its own menu on the first keystroke.
+
+:::
+
+::: only-for vue
+
+The wrapper compares the old and the new `dropdownMenu` value as text, and that text leaves out the functions inside a list. A change to only a section's `render` function, or to a `title` given as a function, is not sent to the grid. To apply such a change, call `updateSettings()` on the Handsontable instance.
+
+:::
+
+::: only-for angular
+
+A section's `render` function and the listeners it adds run outside the Angular zone. When a listener writes to state that a template reads, wrap the write in `NgZone.run()`, so Angular runs change detection after it.
+
+:::
+
+## Build the column menu for each column
+
+To change the menu from column to column, set [`dropdownMenu`](@/api/options.md#dropdownmenu) to a function. Handsontable calls it each time it builds the menu, with `hot` (the Handsontable instance) and `column` (the visual index of the column the menu opens for), and uses the list it returns. When the menu is built with no column selected -- for example, by a command you run with `executeCommand()` -- `column` is `-1`. Handsontable does not call the function while the grid is being created.
+
+```js
+dropdownMenu: ({ column }) => [
+  'col_left',
+  'col_right',
+  // no "Remove column" in the first column
+  ...(column === 0 ? [] : ['---------', 'remove_col']),
+  '---------',
+  'alignment',
+],
+```
+
+The function takes the place of a `hidden` function on each item: an entry you leave out of the list is not in the menu. To keep other settings next to the list, pass the function as `items`: `dropdownMenu: { items: ({ column }) => [...], uiContainer }`.
+
+## Change a predefined item
+
+To change one property of a predefined item, list an object with the item's `key` and the properties to change. The properties you leave out -- the item's action, its `disabled` rule, its submenu -- stay as they are.
+
+```js
+dropdownMenu: [
+  { key: 'col_left', name: 'Add a column before' },
+  'col_right',
+],
+```
+
 ## Filter menu items
 
 When the [`Filters`](@/api/filters.md) plugin is enabled, it adds the following items to the
@@ -179,6 +286,12 @@ Use keyboard shortcuts to navigate the column menu after you open it:
 - Press **Page Up** and **Page Down** to move by one visible menu page.
 - Press **Enter** or **Space** to run the selected menu item or open its submenu.
 - Press **Escape** to close the column menu or active submenu.
+
+When the column menu has [sections](#add-your-own-controls-to-the-column-menu):
+
+- Press **Tab** to move from the menu items to the first control of the sections, and on through the controls. **Tab** on the last control closes the menu and moves the selection to the next column.
+- Press **Shift**+**Tab** to move backward through the controls. **Shift**+**Tab** on the first control returns to the menu item you left.
+- Press **Escape** in a section to close the column menu.
 
 Filter controls inside the column menu use additional navigation rules. For filter-menu keyboard and pointer behavior, see [Navigate the filter menu](@/guides/columns/column-filter/column-filter.md#navigate-the-filter-menu).
 

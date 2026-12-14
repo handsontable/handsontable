@@ -43,6 +43,8 @@ import { isDefined } from '../../../helpers/mixed';
 import { mixin } from '../../../helpers/object';
 import localHooks from '../../../mixins/localHooks';
 import { createMenuItemRenderer } from './menuItemRenderer';
+import { getTabbableSectionElements, mountMenuSections } from './sections';
+import type { MenuSection, MountedMenuSections } from './sections';
 import { markOwnTablesAsPresentational, removeOwnHoldersTabIndex } from '../../a11yNestedGrid';
 import {
   A11Y_EXPANDED,
@@ -64,6 +66,14 @@ const SUB_MENU_HOVER_DELAY = 300;
  * leaves that tap's mouse events to the browser.
  */
 const TAP_ACTIVATED_CONTROLS = 'a[href], button, input, select, textarea, label';
+/**
+ * The shortcuts context of the sections, under the menu's own (`menu:sections`).
+ */
+const SECTIONS_SHORTCUTS_CONTEXT = 'sections';
+/**
+ * Marks the container of a menu that shows sections, for the stylesheet.
+ */
+const SECTIONS_ATTRIBUTE = 'data-ht-sections';
 
 /**
  * Type guard that checks whether the provided value has a readable `name` property.
@@ -111,6 +121,8 @@ interface MenuOptions {
   anchoredInMenu: boolean;
   minWidth: number;
   container: HTMLElement;
+  sections: (() => MenuSection[]) | null;
+  itemsAriaLabel: string | (() => string) | null;
 }
 
 /**
@@ -132,6 +144,12 @@ interface MenuOptions {
  * it after moving itself.
  * @property {number} [minWidth=MIN_WIDTH] The minimum width.
  * @property {HTMLElement} [container] The container.
+ * @property {Function} [sections=null] Returns the sections to draw beside the items for one open (`MenuSection` in
+ * `sections.ts`). Called on each open, after the items are filtered. While a section shows, the menu grid is built
+ * in an element of its own inside the container, the container is a `group` named by `ariaLabel`, and the items'
+ * `menu` is named by `itemsAriaLabel`.
+ * @property {string|Function} [itemsAriaLabel=null] The accessible name of the items while a section shows, or a
+ * function that returns it.
  */
 
 /**
@@ -311,6 +329,41 @@ export class Menu {
    */
   #delayedOpenSubMenu: (((...args: unknown[]) => unknown) & { cancel: () => void }) | null = null;
   /**
+   * The sections resolved for the current open. Empty while the menu shows its items only.
+   *
+   * @type {MenuSection[]}
+   */
+  #sections: MenuSection[] = [];
+  /**
+   * The panel of the sections drawn for the current open, and the cleanups their `render()` returned.
+   *
+   * @type {MountedMenuSections|null}
+   */
+  #mountedSections: MountedMenuSections | null = null;
+  /**
+   * Whether the keyboard is in the sections (their shortcuts context is active), not in the items.
+   *
+   * @type {boolean}
+   */
+  #keyboardInSections = false;
+  /**
+   * The `role` and the `aria-label` the container had before the sections wrote theirs, or `null` while the
+   * sections wrote none.
+   */
+  #containerAriaBeforeSections: { role: string | null; label: string | null } | null = null;
+  /**
+   * The item row that was highlighted when the focus went to the sections, so a Tab back to the items
+   * highlights it again. `-1` for none.
+   *
+   * @type {number}
+   */
+  #lastItemRow = -1;
+  /**
+   * Asked before a Tab past either end of the sections leaves them. A handler that moves the focus
+   * itself returns `true`. The Filters panel uses it to keep its own controls in the Tab order.
+   */
+  #sectionsExitHandler: ((backward: boolean) => boolean) | null = null;
+  /**
    * The follower that keeps the menu at its anchor while a document scrolls. Its listeners
    * are added in `open()` (not in the constructor) so that they
    * fire in menu OPEN order: a menu whose anchor lives inside another menu's container
@@ -355,6 +408,8 @@ export class Menu {
       anchoredInMenu: false,
       minWidth: MIN_WIDTH,
       container: this.hot.rootPortalElement,
+      sections: null,
+      itemsAriaLabel: null,
       ...options,
     };
     this.container = this.createContainer(this.options.name);
@@ -578,11 +633,14 @@ export class Menu {
 
       return isItemHidden(item, this.hot);
     });
+    // Resolving the sections runs the owner's code (which to show, their titles), like the item filter above.
+    const sections = this.options.sections?.() ?? [];
 
-    if (filteredItems.length < 1 && !noItemsDefined) {
+    // A menu that shows a section is not empty with no items: it shows the sections alone.
+    if (filteredItems.length < 1 && !noItemsDefined && sections.length === 0) {
       filteredItems.push(predefinedItems()[NO_ITEMS]);
 
-    } else if (filteredItems.length === 0) {
+    } else if (filteredItems.length === 0 && sections.length === 0) {
       return;
     }
 
@@ -595,6 +653,7 @@ export class Menu {
     }
 
     filteredItems = filterSeparators(filteredItems);
+    this.#sections = sections;
 
     let shouldAutoCloseMenu = false;
 
@@ -698,6 +757,12 @@ export class Menu {
           preventScrolling.value = true;
         }
 
+        // A press on an item while the keyboard was in the sections: the items answer the keys again.
+        if (this.#keyboardInSections) {
+          this.#keyboardInSections = false;
+          this.#shortcutsCtrl?.listen();
+        }
+
         this.runLocalHooks('afterSelectionChange', this.getSelectedItem());
       },
       beforeOnCellMouseUp: (event: MouseEvent) => {
@@ -783,6 +848,7 @@ export class Menu {
       this.#navigator = createMenuNavigator(this.hotMenu as unknown as Record<string, Function>);
       this.#shortcutsCtrl = createKeyboardShortcutsCtrl(this);
       this.#shortcutsCtrl.listen();
+      this.#mountSections();
     } catch (error) {
       this.#rollbackFailedOpen();
 
@@ -831,13 +897,21 @@ export class Menu {
    */
   #rollbackFailedOpen() {
     const menuGrid = this.hotMenu;
+    // Taken before the reset, which forgets them: the sections drawn before the open failed still have their
+    // cleanups to run, and the panel has its listeners to remove.
+    const mountedSections = this.#mountedSections;
 
     // First, and it must stay throw-free: the menu is back to `closed` before anything else is
     // tried, and a throw here would skip the release below and escape as the caller's error.
     this.#resetToClosed();
 
     try {
-      menuGrid?.destroy();
+      try {
+        this.#unmountSections(mountedSections);
+      } finally {
+        menuGrid?.destroy();
+      }
+
       this.runLocalHooks('afterClose');
     } catch {
       // Dropped on purpose. `open()` rethrows the error that started this rollback, and that one is
@@ -865,10 +939,22 @@ export class Menu {
       // re-entered from one of them finds a menu neither open nor closed, and does nothing.
       this.#lifecycle = 'closing';
 
+      let sectionsCleanupError: { error: unknown } | null = null;
+
       try {
         // Safe because `isOpened()` passed: `opened` is set only after the navigator exists.
         this.#navigator!.clear();
         this.closeAllSubMenus();
+
+        try {
+          this.#unmountSections();
+        } catch (error) {
+          // A cleanup that throws must not leave the menu grid and its document listeners behind, nor skip
+          // what follows the teardown: `afterClose` hands the keyboard back to the grid and runs the owner's
+          // hide hook. The error is thrown again once all of it has run.
+          sectionsCleanupError = { error };
+        }
+
         this.hotMenu!.destroy();
       } finally {
         // The menu's own state returns to `closed` whatever happened above, so it can never be
@@ -884,6 +970,10 @@ export class Menu {
 
       if (!this.hot.isDestroyed) {
         refreshFocusCatchers(this.hot);
+      }
+
+      if (sectionsCleanupError) {
+        throw sectionsCleanupError.error;
       }
     }
   }
@@ -903,6 +993,24 @@ export class Menu {
     this.#lastPosition = null;
     this.#cappedHolderHeight = null;
     this.#scrollFollowBaseline = null;
+    this.#sections = [];
+    this.#mountedSections = null;
+    this.#keyboardInSections = false;
+    this.#lastItemRow = -1;
+
+    this.container.removeAttribute(SECTIONS_ATTRIBUTE);
+
+    // The group role and its name are the sections' own: the container gets back what it had before they were
+    // written. A container the sections wrote nothing on (`ariaTags` off) is left alone, so a role or a name its
+    // owner gave it stays.
+    if (this.#containerAriaBeforeSections) {
+      const { role, label } = this.#containerAriaBeforeSections;
+
+      this.#containerAriaBeforeSections = null;
+      this.#restoreContainerAttribute('role', role);
+      this.#restoreContainerAttribute('aria-label', label);
+    }
+
     this.#follower.stop();
     OPEN_MENUS_ANCHORED_IN_MENUS.get(this.hot)?.delete(this);
 
@@ -1136,13 +1244,33 @@ export class Menu {
    * Focus the menu so all keyboard shortcuts become active.
    */
   focus() {
-    if (this.isOpened()) {
-      this.hotMenu!.rootElement.focus({
-        preventScroll: true,
-      });
-      this.getKeyboardShortcutsCtrl()!.listen();
-      this.hotMenu!.listen();
+    if (!this.isOpened()) {
+      return;
     }
+
+    // A menu that shows its sections alone (no items) gives the focus to the first control of the sections.
+    const itemsElement = this.#getItemsElement();
+
+    if (itemsElement.hidden && this.enterSections(false)) {
+      return;
+    }
+
+    this.#keyboardInSections = false;
+    itemsElement.focus({
+      preventScroll: true,
+    });
+
+    // With `ariaTags` off the items element has no `tabindex`, so it cannot take the focus. A control of the
+    // sections must not keep it while the items answer the keys: Enter would then look like a press on that control.
+    // The deep one: with the menu in a shadow root, the document reports the shadow host.
+    const focused = getDeepActiveElement(this.container.ownerDocument);
+
+    if (focused && this.#mountedSections?.element.contains(focused)) {
+      (focused as HTMLElement).blur();
+    }
+
+    this.getKeyboardShortcutsCtrl()!.listen();
+    this.hotMenu!.listen();
   }
 
   /**
@@ -1390,6 +1518,7 @@ export class Menu {
       holderStyle.overflowX = 'visible';
       holderStyle.overflowY = 'visible';
       holderStyle.overscrollBehavior = '';
+      this.#releaseContainerCap();
     }
 
     hiderStyle.height = holderStyle.height;
@@ -1478,6 +1607,10 @@ export class Menu {
       return null;
     }
 
+    if (this.#mountedSections) {
+      return this.#capContainerToViewport();
+    }
+
     const { holder } = this.hotMenu!.view._wt.wtTable;
     const holderStyle = holder.style;
     const viewportHeight = this.container.ownerDocument.documentElement.clientHeight;
@@ -1507,6 +1640,54 @@ export class Menu {
     holderStyle.width = `${parseInt(holderStyle.width, 10) + (holder.offsetWidth - holder.clientWidth)}px`;
 
     return maxHolderHeight;
+  }
+
+  /**
+   * Caps a menu that shows sections as a whole: the items and the sections scroll together in the container, so
+   * neither is cut off and neither runs past the viewport. Capping the grid's holder alone, as a menu without
+   * sections is capped, would count the sections as the menu's frame and leave them unscrollable.
+   *
+   * @returns {number|null} The height given to the container, or `null` when the menu fits and is not capped.
+   */
+  #capContainerToViewport(): number | null {
+    const viewportHeight = this.container.ownerDocument.documentElement.clientHeight;
+    const menuHeight = this.container.offsetHeight;
+
+    if (viewportHeight <= 0 || menuHeight <= viewportHeight) {
+      return null;
+    }
+
+    const containerStyle = this.container.style;
+    const computed = this.container.ownerDocument.defaultView!.getComputedStyle(this.container);
+    // `max-height` sizes the content box of a `content-box` container, so its padding and border are taken from
+    // the viewport first, or they hang past the viewport's bottom edge. They are theme tokens, so they are read.
+    const chromeHeight = computed.boxSizing === 'border-box' ? 0 : [
+      computed.paddingTop, computed.paddingBottom, computed.borderTopWidth, computed.borderBottomWidth,
+    ].reduce((sum, value) => sum + (Number.parseFloat(value) || 0), 0);
+    const maxHeight = viewportHeight - chromeHeight;
+
+    if (maxHeight <= 0) {
+      return null;
+    }
+
+    containerStyle.maxHeight = `${maxHeight}px`;
+    containerStyle.overflowY = 'auto';
+    containerStyle.overflowX = 'hidden';
+    containerStyle.overscrollBehavior = 'contain';
+
+    return maxHeight;
+  }
+
+  /**
+   * Drops the cap `#capContainerToViewport()` set, so a menu that fits again carries no cap style.
+   */
+  #releaseContainerCap() {
+    const containerStyle = this.container.style;
+
+    containerStyle.maxHeight = '';
+    containerStyle.overflowY = '';
+    containerStyle.overflowX = '';
+    containerStyle.overscrollBehavior = '';
   }
 
   /**
@@ -1553,10 +1734,23 @@ export class Menu {
     this.updateMenuDimensions();
 
     // Replace the default accessibility tags with the context menu's
-    if (this.hot.getSettings().ariaTags) {
-      const ariaLabel = this.#resolveAriaLabel();
+    const itemsElement = this.#getItemsElement();
 
-      setAttribute(this.hotMenu!.rootElement, [
+    // A menu that shows its sections alone has no items: the items' box stays out of the page and the tree.
+    if (this.#sections.length > 0 && this.hotMenu!.countRows() === 0) {
+      itemsElement.hidden = true;
+
+      return;
+    }
+
+    if (this.hot.getSettings().ariaTags) {
+      // While a section shows, the container is the group named by `ariaLabel` (`#mountSections()`), and the
+      // `menu` role moves to the box of the items, with a name of its own, so the sections sit beside it.
+      const ariaLabel = this.#sections.length > 0
+        ? this.#resolveLabel(this.options.itemsAriaLabel)
+        : this.#resolveAriaLabel();
+
+      setAttribute(itemsElement, [
         A11Y_MENU(),
         A11Y_TABINDEX(-1),
         // Written only when the menu was given a name: a caller may label the container itself.
@@ -1568,15 +1762,365 @@ export class Menu {
   }
 
   /**
+   * Puts an attribute of the container back to the value it had, or removes it when it had none.
+   *
+   * @param {string} name The attribute's name.
+   * @param {string|null} value The value to restore.
+   */
+  #restoreContainerAttribute(name: string, value: string | null) {
+    if (value === null) {
+      this.container.removeAttribute(name);
+    } else {
+      this.container.setAttribute(name, value);
+    }
+  }
+
+  /**
    * Resolves the accessible name the menu was given through the `ariaLabel` option.
    *
    * @returns {string|null} The name, or `null` when the menu has none.
    */
   #resolveAriaLabel(): string | null {
-    const { ariaLabel } = this.options;
-    const resolved: unknown = typeof ariaLabel === 'function' ? ariaLabel() : ariaLabel;
+    return this.#resolveLabel(this.options.ariaLabel);
+  }
+
+  /**
+   * Resolves a name given as a string or as a function that returns one.
+   *
+   * @param {string|Function|null} label The name, or a function that returns it.
+   * @returns {string|null} The name, or `null` for none.
+   */
+  #resolveLabel(label: string | (() => string) | null): string | null {
+    const resolved: unknown = typeof label === 'function' ? label() : label;
 
     return typeof resolved === 'string' && resolved !== '' ? resolved : null;
+  }
+
+  /**
+   * Returns the element that holds the menu's items: the grid's root, as it always was, or, while a section shows,
+   * the master table's box inside it, so the sections drawn next to that box sit beside the `menu` role and not
+   * inside it. The overlay clones of a menu grid hold no cells.
+   *
+   * @returns {HTMLElement}
+   */
+  #getItemsElement(): HTMLElement {
+    const root = this.hotMenu!.rootElement;
+
+    if (this.#sections.length === 0) {
+      return root;
+    }
+
+    return root.querySelector<HTMLElement>(':scope > .ht_master') ?? root;
+  }
+
+  /**
+   * Draws the sections resolved for this open after the menu grid, names the container as a group, and wires the
+   * keyboard, the focus and the pointer of the sections. Runs inside `#open()`'s guard, so a `render()` that throws
+   * rolls the open back.
+   */
+  #mountSections() {
+    if (this.#sections.length === 0) {
+      return;
+    }
+
+    const doc = this.container.ownerDocument;
+    const mounted: MountedMenuSections = { element: doc.createElement('div'), cleanups: [] };
+
+    this.#mountedSections = mounted;
+    // The state the stylesheet reads: the menu's box moves from the grid to the container, around the sections too.
+    this.container.setAttribute(SECTIONS_ATTRIBUTE, '');
+
+    if (this.hot.getSettings().ariaTags) {
+      const ariaLabel = this.#resolveAriaLabel();
+
+      this.#containerAriaBeforeSections = {
+        role: this.container.getAttribute('role'),
+        label: this.container.getAttribute('aria-label'),
+      };
+      this.container.setAttribute('role', 'group');
+
+      // A menu with no name of its own keeps the name its owner gave the container.
+      if (ariaLabel) {
+        this.container.setAttribute('aria-label', ariaLabel);
+      }
+    }
+
+    mounted.cleanups.push(
+      this.eventManager.addEventListener(mounted.element, 'focusin', () => this.#onSectionsFocusIn()),
+      this.eventManager.addEventListener(mounted.element, 'mouseenter', () => this.#onSectionsPointerEnter()),
+      // The container scrolls only while it is capped to the viewport. Its items then move under an open
+      // sub-menu, which would stay where it was, as a scroll of a capped holder does in a menu with no section.
+      this.eventManager.addEventListener(this.container, 'scroll', () => this.closeAllSubMenus()),
+    );
+
+    this.#shortcutsCtrl!.getContext(SECTIONS_SHORTCUTS_CONTEXT).addShortcuts([{
+      keys: [['Escape']],
+      callback: () => this.close(),
+    }, {
+      keys: [['Tab'], ['Shift', 'Tab']],
+      // The menu moves the focus itself, never the browser: Safari's default Tab skips buttons and links, so a
+      // browser Tab from a field before a button left the menu for the page behind it.
+      callback: (event: KeyboardEvent, keys?: string[]) => this.#onSectionsTab(event, !!keys?.includes('shift')),
+    }], { group: SECTIONS_SHORTCUTS_CONTEXT });
+
+    mountMenuSections(this.container, this.#sections, mounted);
+
+    // The sections take the width of the items, so a control never makes the menu wider than its items do.
+    const gridWidth = Number.parseInt(this.hotMenu!.view._wt.wtTable.hider.style.width, 10);
+    const minWidth = Number(this.options.minWidth) || MIN_WIDTH;
+
+    mounted.element.style.width = `${Number.isFinite(gridWidth) && gridWidth > 0 ? gridWidth : minWidth}px`;
+
+    // Measured again with the sections in place: the cap of a touch device counts them.
+    this.updateMenuDimensions();
+  }
+
+  /**
+   * Runs the cleanups the sections' `render()` returned. Every one runs, and the first error is rethrown after
+   * the last, so one failing cleanup does not leave the others' listeners behind.
+   *
+   * @param {MountedMenuSections|null} [mounted] The sections to unmount. A failed open passes the ones it took
+   * before the menu's state was reset.
+   */
+  #unmountSections(mounted: MountedMenuSections | null = this.#mountedSections) {
+    this.#mountedSections = null;
+    this.#keyboardInSections = false;
+
+    if (!mounted) {
+      return;
+    }
+
+    let firstError: unknown = null;
+
+    mounted.cleanups.forEach((cleanup) => {
+      try {
+        cleanup();
+      } catch (error) {
+        firstError ??= error;
+      }
+    });
+
+    if (firstError !== null) {
+      throw firstError;
+    }
+  }
+
+  /**
+   * Tells whether the open menu shows a section with a control the keyboard can reach.
+   *
+   * @returns {boolean}
+   */
+  hasFocusableSections(): boolean {
+    return this.#mountedSections !== null && getTabbableSectionElements(this.#mountedSections.element).length > 0;
+  }
+
+  /**
+   * Closes the menu for a Tab that leaves it, with its parent menus, and moves the grid's selection by `tabMoves`
+   * (backward for Shift+Tab), as Tab does in the grid.
+   *
+   * @private
+   * @param {KeyboardEvent} event The key event, passed to a `tabMoves` function.
+   * @param {boolean} backward `true` for Shift+Tab.
+   */
+  closeByTab(event: KeyboardEvent, backward: boolean) {
+    const settings = this.hot.getSettings();
+    const tabMoves = typeof settings.tabMoves === 'function' ? settings.tabMoves(event) : settings.tabMoves;
+
+    if (tabMoves) {
+      const direction = backward ? -1 : 1;
+
+      // This moves the grid's own selection, so flag it as Tab navigation for the same reason the grid's Tab
+      // commands do: mergeCells must keep the entry row rather than snap to the merge's top row (it reads
+      // `isDuringTabNavigation()`). `markEndSource()` clears the flag after the transform; the next command's
+      // `markSource()` is the leak fence if this path throws.
+      this.hot.selection.markTabNavigation();
+      this.hot.selection.transformStart(direction * tabMoves.row, direction * tabMoves.col);
+      this.hot.selection.markEndSource();
+    }
+
+    this.close(true);
+  }
+
+  /**
+   * Sets the function asked before a Tab past either end of the sections leaves them. It gets `true` for
+   * Shift+Tab and returns `true` when it moved the focus itself. `null` removes it.
+   *
+   * @private
+   * @param {Function|null} handler The handler.
+   */
+  setSectionsExitHandler(handler: ((backward: boolean) => boolean) | null) {
+    this.#sectionsExitHandler = handler;
+  }
+
+  /**
+   * Moves the keyboard from the items to the sections: the first control of the sections, or the last one for a
+   * Shift+Tab. The highlighted item is remembered, so a Tab back to the items highlights it again.
+   *
+   * @param {boolean} backward `true` for Shift+Tab.
+   * @returns {boolean} `true` when the focus moved, `false` when no section shows or none has a control to focus.
+   */
+  enterSections(backward: boolean): boolean {
+    if (!this.#mountedSections) {
+      return false;
+    }
+
+    const controls = getTabbableSectionElements(this.#mountedSections.element);
+
+    if (controls.length === 0) {
+      return false;
+    }
+
+    this.#rememberHighlightedItem();
+    this.#keyboardInSections = true;
+    this.#shortcutsCtrl!.listen(SECTIONS_SHORTCUTS_CONTEXT);
+    this.hotMenu!.listen();
+    this.#focusSectionControl(controls[backward ? controls.length - 1 : 0]);
+
+    return true;
+  }
+
+  /**
+   * Gives the focus to a control of the sections and brings it into view. The focus itself scrolls nothing, so
+   * the page and the grid stay where they are. The menu does scroll: a menu taller than the window, or than its
+   * cap on a touch device, scrolls inside its container, and a control below the fold would take the focus unseen.
+   *
+   * @param {HTMLElement} control The control to focus.
+   */
+  #focusSectionControl(control: HTMLElement) {
+    control.focus({ preventScroll: true });
+
+    for (let node = control.parentElement; node; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight) {
+        const top = node.getBoundingClientRect().top + node.clientTop;
+        const { top: controlTop, bottom: controlBottom } = control.getBoundingClientRect();
+
+        if (controlTop < top) {
+          node.scrollTop -= top - controlTop;
+
+        } else if (controlBottom > top + node.clientHeight) {
+          node.scrollTop += controlBottom - top - node.clientHeight;
+        }
+      }
+
+      if (node === this.container) {
+        break;
+      }
+    }
+  }
+
+  /**
+   * Remembers the highlighted item and takes the highlight off, as the keyboard leaves the items.
+   */
+  #rememberHighlightedItem() {
+    const active = this.hotMenu!.getSelectedActive();
+
+    if (active) {
+      this.#lastItemRow = active[0];
+    }
+
+    this.#navigator!.clear();
+  }
+
+  /**
+   * Answers Tab and Shift+Tab inside the sections, in every engine the same way: the focus moves to the next or
+   * the previous control of the sections, in document order. A Tab past the last control leaves the menu, as a
+   * Tab on an item does in a menu without sections: the menu closes and the selection moves by `tabMoves`. Tab
+   * can leave every surface it can enter. A Shift+Tab before the first control goes back to the items, or to the
+   * last control when the menu shows no items.
+   *
+   * @param {KeyboardEvent} event The key event.
+   * @param {boolean} backward `true` for Shift+Tab.
+   */
+  #onSectionsTab(event: KeyboardEvent, backward: boolean) {
+    const controls = getTabbableSectionElements(this.#mountedSections!.element);
+    // The deep one: with the menu in a shadow root, the document reports the shadow host, no control would
+    // match it, and every Tab would land on the first control again.
+    const focused = getDeepActiveElement(this.container.ownerDocument);
+    const index = controls.findIndex(control => control === focused);
+    let next: number;
+
+    if (index === -1) {
+      next = backward ? controls.length - 1 : 0;
+    } else {
+      next = backward ? index - 1 : index + 1;
+    }
+
+    if (next >= 0 && next < controls.length) {
+      this.#focusSectionControl(controls[next]);
+
+      return;
+    }
+
+    if (this.#sectionsExitHandler?.(backward)) {
+      // The handler took the keyboard elsewhere in the popup: a later press in the sections must enter them again.
+      this.#keyboardInSections = false;
+
+      return;
+    }
+
+    if (!backward) {
+      this.closeByTab(event, false);
+
+      return;
+    }
+
+    if (this.#getItemsElement().hidden) {
+      const control = controls[controls.length - 1];
+
+      if (control) {
+        this.#focusSectionControl(control);
+      }
+
+      return;
+    }
+
+    const row = this.#lastItemRow;
+
+    this.focus();
+
+    if (row >= 0) {
+      this.#navigator!.setCurrentPage(row);
+    } else {
+      this.#navigator!.toFirstItem();
+    }
+  }
+
+  /**
+   * A control of the sections took the focus (a press, or a script): the keyboard follows it there, so the
+   * items' keys stop answering and Escape and Tab are the sections'.
+   */
+  #onSectionsFocusIn() {
+    // Not skipped while the keyboard is already there: another owner of the menu's keys (the Filters panel) may
+    // have taken the shortcut context since, and a press back in a section has to take it again.
+    if (!this.isOpened()) {
+      return;
+    }
+
+    this.#rememberHighlightedItem();
+    this.#keyboardInSections = true;
+    this.#shortcutsCtrl!.listen(SECTIONS_SHORTCUTS_CONTEXT);
+    this.hotMenu!.listen();
+  }
+
+  /**
+   * The pointer moved from the items onto the sections. An open sub-menu closes after the hover delay, as it
+   * does when the pointer rests on an item with no sub-menu, and a pending open is dropped.
+   */
+  #onSectionsPointerEnter() {
+    if (this.#suppressHoverSubMenuToggle) {
+      return;
+    }
+
+    this.#clearHoverSubMenuTimers();
+
+    if (this.isAllSubMenusClosed()) {
+      return;
+    }
+
+    this.#subMenuSwitchTimer = this.hot._registerTimeout(() => {
+      this.#subMenuSwitchTimer = null;
+      this.closeAllSubMenus();
+    }, SUB_MENU_HOVER_DELAY) as ReturnType<typeof setTimeout>;
   }
 
   /**

@@ -307,10 +307,12 @@ describe('a draft manifest with no guide yet', () => {
       '20.0.0/autocomplete-list-selector',
       '20.0.0/multi-select-editor-holder-class',
       '20.0.0/list-editor-nested-grid-members',
+      '20.0.0/menu-item-predefined-key',
+      '20.0.0/dropdown-menu-entry-render',
     ]);
     assert.ok(manifest.rules.every(item => item.kind === 'detect'));
     // Every change of the guide that no rule covers is listed (the map test below checks it against the snapshot).
-    assert.equal(manifest.notAutomated.length, 9);
+    assert.equal(manifest.notAutomated.length, 10);
   });
 
   it('stays out of a default run, and a draft with no rules is never the end of a run', async() => {
@@ -374,8 +376,10 @@ describe('a draft manifest with no guide yet', () => {
     assert.match(listed.out, /^20\.0\.0\/autocomplete-list-selector +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/multi-select-editor-holder-class +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/list-editor-nested-grid-members +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/menu-item-predefined-key +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/dropdown-menu-entry-render +detect +report$/m);
     assert.ok(listed.out.endsWith(
-      'Changes with no rule, to read in the guide: 9 in 20.0.0.\n\n16 rules: 0 rewrite, 16 report.\n'), listed.out);
+      'Changes with no rule, to read in the guide: 10 in 20.0.0.\n\n18 rules: 0 rewrite, 18 report.\n'), listed.out);
     assert.doesNotMatch(listed.err, /has no rules yet/);
   });
 
@@ -586,7 +590,7 @@ describe('notAutomated', () => {
         '18.1.0': { snapshot: 'migration-from-18.0-to-18.1.json', changes: 7 },
         '19.0.0': { snapshot: 'migration-from-18.1-to-19.0.json', changes: 62 },
         // The draft of 20.0 is held to the same map: the guide page exists, and each section has a rule or an entry.
-        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 19 },
+        '20.0.0': { snapshot: 'migration-from-19.0-to-20.0.json', changes: 24 },
       };
 
       /**
