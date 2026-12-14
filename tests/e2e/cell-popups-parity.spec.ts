@@ -36,6 +36,7 @@ interface Trigger {
 
 const [ROW, COL] = CellPopupParityPage.CELL;
 const OTHER_CELL = [5, 2] as const;
+const CELL_IN_VIEW = [0, 3] as const;
 const OPEN: Outcome = { error: 'open', comment: 'open' };
 const CLOSED: Outcome = { error: 'closed', comment: 'closed' };
 const PAST_ALL_TIMERS = 1000;
@@ -93,12 +94,12 @@ const TRIGGERS: Trigger[] = [
     expected: CLOSED,
   },
   {
-    name: 'the API moves the selection away while the pointer rests on the cell',
+    name: 'the API moves the selection to another cell after the pointer opened them',
     run: async(grid, page) => {
       await hoverCell(grid, page);
-      await grid.selectCell(...OTHER_CELL);
+      await grid.selectCell(...CELL_IN_VIEW);
     },
-    expected: CLOSED,
+    expected: OPEN,
   },
   {
     name: 'Enter opens the cell editor',

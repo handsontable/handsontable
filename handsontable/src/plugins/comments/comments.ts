@@ -532,7 +532,6 @@ export class Comments extends BasePlugin {
       onHiddenCell: 'anchor',
       showForSelection: (cell, takeOver) => this.#showForSelection(cell, takeOver),
       hideForSelection: () => this.#hideForSelection(),
-      closeForSelectionMove: cell => this.#closeForSelectionMove(cell),
       hideForEditor: () => this.hide(),
     });
     this.addHook('afterDocumentKeyDown', this.#onAfterDocumentKeyDown);
@@ -1819,18 +1818,6 @@ export class Comments extends BasePlugin {
   #onAfterBeginEditing = () => {
     beginCellPopupEditor(this.hot);
   };
-
-  /**
-   * Closes the comment when the selection moved to another cell without a key, as the stack controller asks
-   * (`SelectionCellPopup`). A comment the user is editing stays until the edit is done.
-   *
-   * @param {PopupCell} cell The cell the selection moved to.
-   */
-  #closeForSelectionMove(cell: PopupCell): void {
-    if (this.#editor?.isVisible() && !this.#editor.isFocused() && !isSamePopupCell(cell, this.#getRangeCoords())) {
-      this.hide();
-    }
-  }
 
   /**
    * Called when a popup of a cell opens, moves, or closes: the comment is placed again, so it stacks under the

@@ -115,7 +115,6 @@ function createPopup(
     onHiddenCell,
     showForSelection: (cell, takeOver) => log.push(`${name} show ${cell.row},${cell.col}${takeOver ? ' take' : ''}`),
     hideForSelection: () => log.push(`${name} hide`),
-    closeForSelectionMove: cell => log.push(`${name} close ${cell.row},${cell.col}`),
     hideForEditor: () => log.push(`${name} editor`),
   };
 }
@@ -172,10 +171,10 @@ describe('syncSelectionCellPopups', () => {
     addSelectionCellPopup(hot, CELL_POPUP_RANK.validationError, createPopup('error', log));
     syncSelectionCellPopups(hot);
 
-    expect(log).toEqual(['error close 2,1', 'error hide']);
+    expect(log).toEqual(['error hide']);
   });
 
-  it('closes every popup, whatever opened it, once for each move the pointer or the API made', () => {
+  it('closes no pointer-opened popup on a move the pointer or the API made, and shows the stack for a key', () => {
     const state: GridState = { selected: { row: 2, col: 1 }, firstRow: 0, lastRow: 10 };
     const hot = createHost(state);
     const log: string[] = [];
@@ -189,7 +188,7 @@ describe('syncSelectionCellPopups', () => {
     syncSelectionCellPopups(hot);
 
     expect(log).toEqual([
-      'error close 2,1', 'comment close 2,1', 'error hide', 'comment hide',
+      'error hide', 'comment hide',
       'error hide', 'comment hide',
       'error show 4,1 take', 'comment show 4,1 take',
     ]);

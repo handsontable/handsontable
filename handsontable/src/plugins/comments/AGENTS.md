@@ -149,8 +149,9 @@ switch hides a hover comment, the controller shows the selection's stack again.
   `resolvePopupAnchorCell()` in `utils/ui/popup/cellInView.ts`), as on develop; the error popup of the same cell
   closes (`'close'`), so the comment stands alone there, and both come back when the cell shows again while it is
   selected. The difference is deliberate and is a row of `tests/e2e/cell-popups-parity.spec.ts`.
-- **A selection move without a key closes it** (`closeForSelectionMove()`): a press on another cell or an API
-  selection closes the comment wherever it shows, and opens nothing at the pointer. A comment being edited stays.
+- **An API selection of another cell leaves a pointer-opened comment open**, as on develop: it closes when the
+  pointer leaves, or on a press on another cell or outside the grid (`#onMouseDown`). A comment a key opened hides
+  on any selection move (`hideForSelection()`). The parity matrix pins both for the error popup too.
 - **A press outside every cell leaves a selection comment alone** (`#onMouseDown`): it closes with the
   selection, so it stays open while `outsideClickDeselects: false` keeps the highlight, and closes on Escape or
   when the highlight leaves. A hover comment still hides on such a press.

@@ -250,11 +250,6 @@ export interface SelectionCellPopup {
    */
   hideForSelection(): void;
   /**
-   * Closes the popup when the selection moved to another cell without a key (a press, the API), whatever opened
-   * it, unless it shows at that cell or the user is editing it. It opens nothing at the pointer.
-   */
-  closeForSelectionMove(cell: PopupCell): void;
-  /**
    * Hides the popup while a cell editor is open. The error popup of a rejected edit stays at its editor.
    */
   hideForEditor(): void;
@@ -388,10 +383,6 @@ export function syncSelectionCellPopups(hot: SelectionCellPopupHost): void {
       popups.forEach(popup => popup.hideForEditor());
 
       return;
-    }
-
-    if (moved && selected !== null && !state.byKey) {
-      popups.forEach(popup => popup.closeForSelectionMove(selected));
     }
 
     popups

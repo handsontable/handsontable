@@ -72,6 +72,18 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
       await expect(grid.cell(3, 2)).toBeFocused();
     });
 
+    test('keeps a comment the pointer opened when the API selects another cell, as before', async({ page }) => {
+      await grid.cell(...COMMENT_ONLY).hover();
+      await page.clock.runFor(300);
+      await expect(grid.comment()).toBeVisible();
+
+      await grid.selectCell(0, 3);
+      await page.clock.runFor(1000);
+
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.commentField()).toHaveValue('A plain note.');
+    });
+
     test('the comment shortcut still opens the comment for editing', async({ page }) => {
       await grid.selectCellWithKey(...COMMENT_ONLY);
       await expect(grid.comment()).toBeVisible();

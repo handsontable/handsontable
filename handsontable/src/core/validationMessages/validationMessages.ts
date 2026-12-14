@@ -313,7 +313,6 @@ export class ValidationMessages {
       onHiddenCell: 'close',
       showForSelection: (cell, takeOver) => this.#showForSelection(cell, takeOver),
       hideForSelection: () => this.#hideForSelection(),
-      closeForSelectionMove: cell => this.#closeForSelectionMove(cell),
       hideForEditor: () => this.#hideForEditor(),
     });
     this.#enabled = true;
@@ -873,18 +872,6 @@ export class ValidationMessages {
     if (pointer && !this.#sources.isSuppressed(pointer) &&
         !isCellPopupHoverPending(this.hot, 'open', CELL_POPUP_RANK.validationError)) {
       this.#show(pointer, 'hover');
-    }
-  }
-
-  /**
-   * Closes the popup when the selection moved to another cell without a key, as the stack controller asks
-   * (`SelectionCellPopup`). A rejected edit keeps it at its editor. Nothing opens at the pointer.
-   *
-   * @param {PopupCell} cell The cell the selection moved to.
-   */
-  #closeForSelectionMove(cell: PopupCell): void {
-    if (this.#isVisible() && !this.#rejected && !isSamePopupCell(cell, this.#activeCell)) {
-      this.#close();
     }
   }
 
