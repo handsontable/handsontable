@@ -1,3 +1,5 @@
+import { isSafari } from './browser';
+
 /** Returns [attr, value] for setting on elements (e.g. tabindex, aria-*) */
 export const A11Y_TABINDEX = (val: number | string): [string, string | number] => ['tabindex', val];
 export const A11Y_TREEGRID = (): [string, string] => ['role', 'treegrid'];
@@ -66,7 +68,11 @@ export const CELL_DESCRIPTION_ID_PREFIX = 'ht-description-';
  * which it does not for an attribute that keeps its value. Every paint of a cell did this before the renderers
  * wrote only the attributes that differ, so the grid asks for it on purpose now, for the one cell that needs it.
  *
- * An element without a `role` (`ariaTags: false`) is left alone.
+ * An element without a `role` (`ariaTags: false`) is left alone. In WebKit an element a row takes through
+ * `aria-owns` (every exposed cell of a grid row in the grid's single tree) also gets the row's list written again
+ * (`rebuildOwnedElements`): WebKit put the new object at the end of the row, so every cell read under the wrong
+ * column after a row header checkbox was toggled or the focused cell changed in place. Other engines keep the
+ * order, and the focus path rebuilds a cell on every arrow key there.
  *
  * @param {HTMLElement} element The element.
  */
@@ -79,6 +85,106 @@ export function rebuildAccessibilityObject(element: HTMLElement): void {
 
   element.removeAttribute('role');
   element.setAttribute('role', role);
+
+  if (isSafari()) {
+    const owner = findOwner(element);
+
+    if (owner !== null) {
+      rebuildOwnedElements(owner);
+    }
+  }
+}
+
+/**
+ * Returns the element that takes the given one through `aria-owns`, or `null`: its own parent when that lists it
+ * (the main table's cells in the grid's single tree), otherwise the element in the document that does (a cell of a
+ * frozen pane).
+ *
+ * @param {HTMLElement} element The element.
+ * @returns {Element | null}
+ */
+function findOwner(element: HTMLElement): Element | null {
+  const root = element.getRootNode() as Document | ShadowRoot;
+  const parent = element.parentElement;
+
+  if (element.id === '') {
+    return null;
+  }
+  if (parent?.getAttribute('aria-owns')?.split(' ').includes(element.id)) {
+    return parent;
+  }
+  if (typeof root.querySelector !== 'function') {
+    return null;
+  }
+
+  // Inside a quoted attribute value only a quote, a backslash and a line break need escaping.
+  const id = element.id.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ');
+
+  return root.querySelector(`[aria-owns~="${id}"]`);
+}
+
+/**
+ * The elements whose `aria-owns` list waits to be taken off and written back (`rebuildOwnedElements`).
+ */
+const ownersAwaitingRebuild = new WeakMap<Element, object>();
+
+/**
+ * Makes WebKit build the order of the elements an element owns (`aria-owns`) again.
+ *
+ * WebKit keeps the order it built for an `aria-owns` list when the list changes in place, and when one of the
+ * owned elements gets a new accessibility object: the new or rebuilt element goes to the end. In a grid row
+ * VoiceOver then read every cell under the wrong column ("A1 column 1" for the first cell after two row headers).
+ * Writing the list again in the same task changes nothing, because WebKit handles only its last value; WebKit
+ * builds the order again when the element owns nothing for one frame (measured with VoiceOver in WebKit 26.5). So
+ * the list is taken off in the next frame and written back in the frame after. A list written in between (a
+ * draw) is kept, and a list dropped in between stays dropped (`cancelOwnedElementsRebuild`). Other engines keep
+ * the order, so the list stays where it is there (`isSafari()` is true for every WebKit engine: it reads the
+ * vendor, which Chrome and Firefox on iOS share).
+ *
+ * @param {Element} owner The element with the `aria-owns` list.
+ */
+export function rebuildOwnedElements(owner: Element): void {
+  const rootWindow = owner.ownerDocument.defaultView;
+
+  if (!isSafari() || rootWindow === null || ownersAwaitingRebuild.has(owner)) {
+    return;
+  }
+
+  const token = {};
+  const isCurrent = () => ownersAwaitingRebuild.get(owner) === token;
+
+  ownersAwaitingRebuild.set(owner, token);
+  rootWindow.requestAnimationFrame(() => {
+    const owned = owner.getAttribute('aria-owns');
+
+    if (!isCurrent() || owned === null || !owner.isConnected) {
+      cancelOwnedElementsRebuild(owner, token);
+
+      return;
+    }
+
+    owner.removeAttribute('aria-owns');
+    rootWindow.requestAnimationFrame(() => {
+      if (isCurrent() && !owner.hasAttribute('aria-owns')) {
+        owner.setAttribute('aria-owns', owned);
+      }
+
+      cancelOwnedElementsRebuild(owner, token);
+    });
+  });
+}
+
+/**
+ * Cancels a pending rebuild of an element's `aria-owns` list (`rebuildOwnedElements`), for a list its writer
+ * removed: written back, it would hand the element cells it no longer owns.
+ *
+ * @param {Element} owner The element with the `aria-owns` list.
+ * @param {object} [token] Only the rebuild with this token.
+ */
+export function cancelOwnedElementsRebuild(owner: Element, token?: object): void {
+  if (token === undefined || ownersAwaitingRebuild.get(owner) === token) {
+    ownersAwaitingRebuild.delete(owner);
+  }
 }
 
 /**

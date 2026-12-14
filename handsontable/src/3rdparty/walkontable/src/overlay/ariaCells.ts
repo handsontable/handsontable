@@ -1,4 +1,4 @@
-import { A11Y_HIDDEN, A11Y_OWNS } from '../../../../helpers/a11y';
+import { A11Y_HIDDEN, A11Y_OWNS, cancelOwnedElementsRebuild, rebuildOwnedElements } from '../../../../helpers/a11y';
 import {
   CLONE_BOTTOM,
   CLONE_BOTTOM_INLINE_END_CORNER,
@@ -275,6 +275,7 @@ interface OwnedCells {
  */
 function dropOwned(row: Element): void {
   if (ownedByRow.delete(row)) {
+    cancelOwnedElementsRebuild(row);
     row.removeAttribute(OWNS);
   }
 }
@@ -734,9 +735,16 @@ function writeOwned(row: Element, others: Element[][], guid: string): void {
 
   ownedByRow.set(row, { cells, ids });
 
+  const current = row.getAttribute(OWNS);
+
   // A renderer that writes its own id on every paint changes the ids back and forth, not the list.
-  if (row.getAttribute(OWNS) !== owned) {
+  if (current !== owned) {
     row.setAttribute(OWNS, owned);
+
+    // A list that only grew at its end keeps its order in every engine.
+    if (current !== null && !owned.startsWith(`${current} `)) {
+      rebuildOwnedElements(row);
+    }
   }
 }
 

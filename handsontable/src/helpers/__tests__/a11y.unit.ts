@@ -1,9 +1,12 @@
 import {
+  cancelOwnedElementsRebuild,
   hasCellChangedSinceAnnounced,
   readCellAnnouncementSignature,
   rebuildAccessibilityObject,
+  rebuildOwnedElements,
   rememberAnnouncedCell,
 } from '../a11y';
+import { setBrowserMeta } from '../browser';
 
 /**
  * Builds a gridcell TD.
@@ -53,6 +56,197 @@ describe('rebuildAccessibilityObject', () => {
     expect(observer.takeRecords()).toEqual([]);
     expect(TD.hasAttribute('role')).toBe(false);
     observer.disconnect();
+  });
+});
+
+// What Safari and every other WebKit browser report.
+const WEBKIT_META = {
+  userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) '
+    + 'Version/26.5 Safari/605.1.15',
+  vendor: 'Apple Computer, Inc.',
+};
+
+/**
+ * Collects the frame callbacks so a test runs them one frame at a time.
+ *
+ * @returns {{ runFrame: () => void, restore: () => void }}
+ */
+function captureFrames(): { runFrame: () => void, restore: () => void } {
+  let queued: FrameRequestCallback[] = [];
+  const spy = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+    queued.push(callback);
+
+    return queued.length;
+  });
+
+  return {
+    runFrame() {
+      const callbacks = queued;
+
+      queued = [];
+      callbacks.forEach(callback => callback(0));
+    },
+    restore() {
+      spy.mockRestore();
+    },
+  };
+}
+
+/**
+ * Builds a row that owns a cell of another table, both attached to the document.
+ *
+ * @returns {{ row: HTMLTableRowElement, owned: HTMLTableCellElement, cleanUp: () => void }}
+ */
+function createOwningRow(): { row: HTMLTableRowElement, owned: HTMLTableCellElement, cleanUp: () => void } {
+  const container = document.createElement('div');
+
+  container.innerHTML = '<table><tbody><tr><th id="owned-header" role="rowheader">1</th></tr></tbody></table>'
+    + '<table><tbody><tr role="row" aria-owns="owned-header own-cell"><td id="own-cell" role="gridcell">A1</td>'
+    + '</tr></tbody></table>';
+  document.body.appendChild(container);
+
+  return {
+    row: container.querySelector('tr[aria-owns]') as HTMLTableRowElement,
+    owned: container.querySelector('#owned-header') as HTMLTableCellElement,
+    cleanUp: () => container.remove(),
+  };
+}
+
+describe('rebuildOwnedElements', () => {
+  beforeEach(() => {
+    setBrowserMeta(WEBKIT_META);
+  });
+
+  afterEach(() => {
+    setBrowserMeta();
+  });
+
+  it('takes the list off in the next frame and writes it back in the frame after', () => {
+    const frames = captureFrames();
+    const { row, cleanUp } = createOwningRow();
+
+    rebuildOwnedElements(row);
+
+    expect(row.getAttribute('aria-owns')).toBe('owned-header own-cell');
+
+    frames.runFrame();
+
+    expect(row.hasAttribute('aria-owns')).toBe(false);
+
+    frames.runFrame();
+
+    expect(row.getAttribute('aria-owns')).toBe('owned-header own-cell');
+    frames.restore();
+    cleanUp();
+  });
+
+  it('keeps a list written in between, and schedules one rebuild per element at a time', () => {
+    const frames = captureFrames();
+    const { row, cleanUp } = createOwningRow();
+
+    rebuildOwnedElements(row);
+    rebuildOwnedElements(row);
+    frames.runFrame();
+    row.setAttribute('aria-owns', 'own-cell');
+    frames.runFrame();
+
+    expect(row.getAttribute('aria-owns')).toBe('own-cell');
+    expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2);
+    frames.restore();
+    cleanUp();
+  });
+
+  it('leaves the list alone outside WebKit, which keeps the order', () => {
+    const frames = captureFrames();
+    const { row, cleanUp } = createOwningRow();
+
+    setBrowserMeta({ userAgent: 'Mozilla/5.0 Firefox/150.0', vendor: '' });
+    rebuildOwnedElements(row);
+
+    expect(window.requestAnimationFrame).not.toHaveBeenCalled();
+    frames.restore();
+    cleanUp();
+  });
+
+  it('leaves a list its writer dropped in between dropped', () => {
+    const frames = captureFrames();
+    const { row, cleanUp } = createOwningRow();
+
+    rebuildOwnedElements(row);
+    frames.runFrame();
+    cancelOwnedElementsRebuild(row);
+    frames.runFrame();
+
+    expect(row.hasAttribute('aria-owns')).toBe(false);
+    frames.restore();
+    cleanUp();
+  });
+});
+
+describe('rebuildAccessibilityObject of an owned element', () => {
+  beforeEach(() => {
+    setBrowserMeta(WEBKIT_META);
+  });
+
+  afterEach(() => {
+    setBrowserMeta();
+  });
+
+  it('rebuilds the list of the row that owns it', () => {
+    const frames = captureFrames();
+    const { row, owned, cleanUp } = createOwningRow();
+
+    rebuildAccessibilityObject(owned);
+    frames.runFrame();
+
+    expect(row.hasAttribute('aria-owns')).toBe(false);
+
+    frames.runFrame();
+
+    expect(row.getAttribute('aria-owns')).toBe('owned-header own-cell');
+    frames.restore();
+    cleanUp();
+  });
+
+  it('rebuilds the list of the row whose own cell it is', () => {
+    const frames = captureFrames();
+    const { row, cleanUp } = createOwningRow();
+
+    rebuildAccessibilityObject(row.querySelector('td')!);
+    frames.runFrame();
+
+    expect(row.hasAttribute('aria-owns')).toBe(false);
+
+    frames.runFrame();
+
+    expect(row.getAttribute('aria-owns')).toBe('owned-header own-cell');
+    frames.restore();
+    cleanUp();
+  });
+
+  it('schedules nothing outside WebKit, where the focus path rebuilds a cell on every arrow key', () => {
+    const frames = captureFrames();
+    const { owned, cleanUp } = createOwningRow();
+
+    setBrowserMeta({ userAgent: 'Mozilla/5.0 Chrome/140.0.0.0 Safari/537.36', vendor: 'Google Inc.' });
+    rebuildAccessibilityObject(owned);
+
+    expect(window.requestAnimationFrame).not.toHaveBeenCalled();
+    frames.restore();
+    cleanUp();
+  });
+
+  it('schedules nothing for an element no row owns', () => {
+    const frames = captureFrames();
+    const TD = createCell();
+
+    TD.id = 'free-cell';
+    document.body.appendChild(TD);
+    rebuildAccessibilityObject(TD);
+
+    expect(window.requestAnimationFrame).not.toHaveBeenCalled();
+    frames.restore();
+    TD.remove();
   });
 });
 

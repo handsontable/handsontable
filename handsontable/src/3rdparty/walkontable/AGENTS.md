@@ -2247,6 +2247,17 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     every copy of a cell, the copies share its id, and `aria-owns` would resolve it to the first in the
     document, the master's hidden copy. A later copy gets the pass's own id instead. Row elements that rotate
     together keep their pairing, so a vertical scroll rewrites no list.
+  - **WebKit keeps the order of a list that changed in place, so such a list is taken off for a frame.** A
+    cell added in front of the ones a row already owned (a row header column turned on at run time, as
+    `rowSelection` through `updateSettings()` does) went to the end of the row, and a cell whose accessibility
+    object was rebuilt (`rebuildAccessibilityObject`, the in-place announcement of a toggled row checkbox) did
+    too, so VoiceOver read "A1 column 1" for the first cell after two row headers (measured with VoiceOver in
+    WebKit 26.5). Writing the list again in the same task changes nothing: WebKit handles only its last value.
+    `rebuildOwnedElements` (`helpers/a11y.ts`) takes the list off in the next frame and writes it back in the
+    frame after; `writeOwned` asks for it when a list changed other than at its end (an appended column keeps
+    its order), `rebuildAccessibilityObject` for the row that owns the rebuilt element, and `dropOwned`
+    cancels it. A test that reads `aria-owns` right after such a change reads the new list; one that polls
+    across frames can see it missing for one frame.
   - **A draw that changed nothing costs a compare per row.** Each row keeps the cells it was given and the ids
     they were listed under (`ownedByRow`), so the pass compares elements and ids and builds a list only on a
     mismatch; and a cell's `style` is read only when it has
