@@ -23,6 +23,8 @@ import { isStampingVersion, readMenuTag, stampSource, toLine, unstampSource } fr
  * - a page whose `menuTag` on develop (`origin/develop` by default) is
  *   missing or different: develop removed the tag, or flagged a newer change,
  *   and a stamp would undo that at the merge;
+ * - a page develop has no file for at that path: develop moved or deleted it,
+ *   and git would carry the stamp to a page whose tag it cannot check;
  * - a page whose stamp would conflict when the release merges back into
  *   develop (develop deleted the page, or edited a line next to the stamp).
  *   The script simulates that merge with `git merge-tree` and takes those
@@ -105,7 +107,7 @@ export function planStamps(pages, developTagOf) {
     const develop = developTagOf(page.file);
 
     if (develop === undefined) {
-      stamp.push(page.file);
+      skip.push({ file: page.file, reason: 'develop has no page at this path' });
     } else if (develop.tag !== page.tag) {
       skip.push({ file: page.file, reason: develop.tag ? `develop has menuTag: ${develop.tag}` : 'develop removed the menuTag' });
     } else if (develop.stamp !== undefined) {
@@ -138,6 +140,14 @@ export function findReplacedStamps(source, target, line) {
     const after = target.get(file);
 
     if (page.stamp === line && after && after.stamp === line && after.tag !== page.tag) {
+      replaced.push(file);
+    }
+  }
+
+  // A stamp with no tag at all is never right, wherever it came from (a page
+  // develop moved after the stamp carries it to a path the source lacks).
+  for (const [file, page] of target) {
+    if (page.stamp === line && !page.tag && !replaced.includes(file)) {
       replaced.push(file);
     }
   }

@@ -107,7 +107,8 @@ export function menuTagError(data) {
   const hasTag = Object.hasOwn(data, 'menuTag');
   const hasStamp = Object.hasOwn(data, STAMP_KEY);
 
-  if (hasTag && !MENU_TAGS.includes(data.menuTag)) {
+  // The sidebar reads the tag lowercased (`readMenuTag`), so `Updated` is valid.
+  if (hasTag && !(typeof data.menuTag === 'string' && MENU_TAGS.includes(data.menuTag.toLowerCase()))) {
     return `menuTag must be one of ${MENU_TAGS.join(', ')}, got ${JSON.stringify(data.menuTag)}`;
   }
 

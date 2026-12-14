@@ -117,8 +117,9 @@ test('planStamps stamps pending pages and skips pages develop removed, changed, 
   };
 
   assert.deepEqual(planStamps(pages, (file) => develop[file]), {
-    stamp: ['same.md', 'absent.md'],
+    stamp: ['same.md'],
     skip: [
+      { file: 'absent.md', reason: 'develop has no page at this path' },
       { file: 'removed.md', reason: 'develop removed the menuTag' },
       { file: 'reflagged.md', reason: 'develop has menuTag: updated' },
       { file: 'stamped-on-develop.md', reason: 'develop already has menuTagVersion: 19.0' },
@@ -147,14 +148,14 @@ test('stampRelease writes the stamp as the first frontmatter line and is idempot
   });
 
   try {
-    const first = stampRelease({ version: '19.1.0', contentDir: dir, developTagOf: () => undefined });
+    const first = stampRelease({ version: '19.1.0', contentDir: dir, developTagOf: () => ({ tag: 'updated', stamp: undefined }) });
 
     assert.deepEqual(first, { line: '19.1', stamp: ['a.md'], skip: [] });
     assert.equal(readFileSync(join(dir, 'a.md'), 'utf8'), `---\nmenuTagVersion: "19.1"\n${page('menuTag: updated').slice(4)}`);
     assert.equal(readFileSync(join(dir, 'b.md'), 'utf8'), page('menuTagVersion: "19.0"\nmenuTag: new'));
     assert.equal(readFileSync(join(dir, 'c.md'), 'utf8'), page('category: x'));
 
-    const second = stampRelease({ version: '19.1.0', contentDir: dir, developTagOf: () => undefined });
+    const second = stampRelease({ version: '19.1.0', contentDir: dir, developTagOf: () => ({ tag: 'updated', stamp: undefined }) });
 
     assert.deepEqual(second.stamp, []);
   } finally {
@@ -286,8 +287,11 @@ test('a stamp that would conflict at the merge-back is taken out again, and the 
     const result = stampInRepo(repo, '19.1.0');
 
     assert.deepEqual(result.stamp, ['guides/untouched.md']);
-    assert.deepEqual(result.skip.map(({ file }) => file), ['guides/deleted.md', 'guides/first-key.md', 'guides/picked.md']);
-    assert.ok(result.skip.every(({ reason }) => reason === 'the stamp would conflict at the merge into develop'));
+    assert.deepEqual(result.skip, [
+      { file: 'guides/deleted.md', reason: 'develop has no page at this path' },
+      { file: 'guides/first-key.md', reason: 'the stamp would conflict at the merge into develop' },
+      { file: 'guides/picked.md', reason: 'the stamp would conflict at the merge into develop' },
+    ]);
     assert.equal(git(repo, 'rev-parse', 'HEAD'), head, 'the merge preview must not move HEAD');
     assert.equal(git(repo, 'status', '--porcelain'), ' M docs/content/guides/untouched.md\n', 'only the kept stamp is left in the tree');
 
@@ -406,4 +410,131 @@ test('findReplacedStamps takes only stamps of this line that sit on a changed or
   ]);
 
   assert.deepEqual(findReplacedStamps(source, target, '19.1'), ['b.md', 'c.md']);
+});
+
+test('a page develop moved is not stamped, so no stamp follows it to a page without a tag', () => {
+  // Develop moves the page and drops its tag (a rename git detects), before the
+  // stamp. Stamping the old path would merge cleanly and land the stamp on the
+  // moved page with no tag, which fails the docs build.
+  const body = `\n\n${'A paragraph that keeps the rename above the similarity threshold.\n'.repeat(20)}`;
+  const repo = makeRepo({ 'guides/old.md': `---\ntype: how-to\ntitle: O\nmenuTag: updated\n---${body}` });
+
+  try {
+    git(repo, 'checkout', '-q', '-b', 'release/19.1.0');
+    git(repo, 'checkout', '-q', 'develop');
+    mkdirSync(join(repo, 'docs/content/moved'), { recursive: true });
+    git(repo, 'mv', 'docs/content/guides/old.md', 'docs/content/moved/new.md');
+    writeFileSync(join(repo, 'docs/content/moved/new.md'), `---\ntype: how-to\ntitle: O\n---${body}`);
+    git(repo, 'commit', '-q', '-am', 'develop moves the page and drops its tag');
+
+    git(repo, 'checkout', '-q', 'release/19.1.0');
+    const result = stampInRepo(repo, '19.1.0');
+
+    assert.deepEqual(result.stamp, []);
+    assert.deepEqual(result.skip, [{ file: 'guides/old.md', reason: 'develop has no page at this path' }]);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('a stamp that a move on develop after the stamp leaves with no tag is taken out at the merge-back', () => {
+  const body = `\n\n${'A paragraph that keeps the rename above the similarity threshold.\n'.repeat(20)}`;
+  const repo = makeRepo({ 'guides/old.md': `---\ntype: how-to\ntitle: O\nmenuTag: updated\n---${body}` });
+
+  try {
+    git(repo, 'checkout', '-q', '-b', 'release/19.1.0');
+    assert.deepEqual(stampInRepo(repo, '19.1.0').stamp, ['guides/old.md']);
+    git(repo, 'commit', '-q', '-am', '19.1.0');
+
+    git(repo, 'checkout', '-q', 'develop');
+    mkdirSync(join(repo, 'docs/content/moved'), { recursive: true });
+    git(repo, 'mv', 'docs/content/guides/old.md', 'docs/content/moved/new.md');
+    writeFileSync(join(repo, 'docs/content/moved/new.md'), `---\ntype: how-to\ntitle: O\n---${body}`);
+    git(repo, 'commit', '-q', '-am', 'develop moves the page and drops its tag after the stamp');
+    git(repo, 'merge', '-q', '--no-edit', 'release/19.1.0');
+
+    const contentDir = join(repo, 'docs', 'content');
+
+    assert.match(readFileSync(join(contentDir, 'moved/new.md'), 'utf8'), /^---\nmenuTagVersion: "19\.1"\n/, 'git carries the stamp across the move');
+    assert.deepEqual(verifyRelease({ version: '19.1.0', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }).replaced, ['moved/new.md']);
+    assert.deepEqual(unstampReplaced({ version: '19.1.0', releaseRef: 'release/19.1.0', cwd: repo, contentDir }), ['moved/new.md']);
+    assert.equal(readFileSync(join(contentDir, 'moved/new.md'), 'utf8'), `---\ntype: how-to\ntitle: O\n---${body}`);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Copies the stamp and validate scripts into a fixture repository (they read
+ * the repository they live in), with the docs dependencies linked in, and
+ * commits them.
+ *
+ * @param {string} repo
+ */
+function installScripts(repo) {
+  mkdirSync(join(repo, 'docs', 'scripts'), { recursive: true });
+  mkdirSync(join(repo, 'docs', 'src', 'lib'), { recursive: true });
+  copyFileSync(SCRIPT, join(repo, 'docs', 'scripts', 'stamp-menu-tags.mjs'));
+  copyFileSync(fileURLToPath(new URL('../validate-menu-tags.mjs', import.meta.url)), join(repo, 'docs', 'scripts', 'validate-menu-tags.mjs'));
+  copyFileSync(fileURLToPath(new URL('../../src/lib/menu-tag.mjs', import.meta.url)), join(repo, 'docs', 'src', 'lib', 'menu-tag.mjs'));
+  symlinkSync(fileURLToPath(new URL('../../node_modules', import.meta.url)), join(repo, 'docs', 'node_modules'));
+  writeFileSync(join(repo, '.gitignore'), 'docs/node_modules\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'scripts');
+}
+
+/**
+ * Runs a script of the fixture repository and returns its exit code.
+ *
+ * @param {string} repo
+ * @param {string} script File name in `docs/scripts`.
+ * @param {string[]} args
+ * @param {string} [cwd]
+ * @returns {number}
+ */
+function runScript(repo, script, args, cwd = repo) {
+  try {
+    execFileSync(process.execPath, [join(repo, 'docs', 'scripts', script), ...args], { cwd, stdio: 'pipe' });
+
+    return 0;
+  } catch (error) {
+    return error.status;
+  }
+}
+
+test('every command-line mode does its work and reports it in the exit code', () => {
+  const repo = makeRepo({
+    'guides/a.md': page('menuTag: updated'),
+    'guides/b.md': page('menuTag: new'),
+  });
+
+  try {
+    installScripts(repo);
+    git(repo, 'checkout', '-q', '-b', 'release/19.1.0');
+
+    // Stamp: the default develop ref is origin/develop, which this fixture
+    // lacks, so the default must fail closed; --develop-ref must be honored.
+    assert.equal(runScript(repo, 'stamp-menu-tags.mjs', ['19.1.0']), 1, 'an unknown develop ref fails');
+    assert.equal(git(repo, 'status', '--porcelain'), '', 'a failed stamp writes nothing');
+    assert.equal(runScript(repo, 'stamp-menu-tags.mjs', ['19.1.0', '--develop-ref', 'develop']), 0);
+    assert.match(readFileSync(join(repo, 'docs/content/guides/a.md'), 'utf8'), /^---\nmenuTagVersion: "19\.1"\n/);
+    assert.match(readFileSync(join(repo, 'docs/content/guides/b.md'), 'utf8'), /^---\nmenuTagVersion: "19\.1"\n/);
+    git(repo, 'commit', '-q', '-am', '19.1.0');
+
+    // Develop drops b's tag after the stamp; the merge is clean.
+    git(repo, 'checkout', '-q', 'develop');
+    commitPages(repo, { 'guides/b.md': page('category: x') }, 'develop drops the b tag');
+    git(repo, 'merge', '-q', '--no-edit', 'release/19.1.0');
+
+    assert.equal(runScript(repo, 'stamp-menu-tags.mjs', ['--verify', '19.1.0', 'release/19.1.0', 'HEAD']), 1, 'a stamp on a removed tag fails the check');
+    assert.equal(runScript(repo, 'validate-menu-tags.mjs', [], join(repo, 'docs')), 1, 'the orphan stamp fails the validator');
+    assert.equal(runScript(repo, 'stamp-menu-tags.mjs', ['--unstamp-replaced', '19.1.0', 'release/19.1.0']), 0);
+    assert.equal(readFileSync(join(repo, 'docs/content/guides/b.md'), 'utf8'), page('category: x'));
+    git(repo, 'commit', '-q', '-am', 'unstamp');
+    assert.equal(runScript(repo, 'stamp-menu-tags.mjs', ['--verify', '19.1.0', 'release/19.1.0', 'HEAD']), 0);
+    assert.equal(runScript(repo, 'validate-menu-tags.mjs', [], join(repo, 'docs')), 0);
+    assert.equal(runScript(repo, 'stamp-menu-tags.mjs', ['--unstamp-replaced', '19.1.0']), 1, 'missing arguments fail');
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });

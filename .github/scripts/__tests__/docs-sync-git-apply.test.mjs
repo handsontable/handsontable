@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
-  SYNC_COMMITTER, applyCommits, git, hasForeignCommits, recoverFromFailedPick, resetSyncBranch,
+  SYNC_COMMITTER, applyCommits, dropOrphanStamps, git, hasForeignCommits, recoverFromFailedPick, resetSyncBranch,
 } from '../lib/docs-sync/git-apply.mjs';
 
 /**
@@ -239,6 +239,60 @@ test('applyCommits strips ClickUp task ids from the picked commit message but ke
 
     // The bot committer + trailer still read as a bot pick, not a foreign commit.
     assert.equal(hasForeignCommits(root, 'prod', 'docs-sync/prod'), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('applyCommits drops a sidebar chip stamp that a pick left without its menuTag, inside the pick', () => {
+  // The release stamped prod before the stamp reached develop. A develop commit
+  // that removes the tag removes only the tag line, so the pick applies cleanly
+  // and would leave `menuTagVersion` alone, which fails the production build.
+  const root = mkdtempSync(path.join(tmpdir(), 'docs-sync-git-stamp-'));
+  const env = {
+    ...process.env,
+    GIT_DIR: undefined,
+    GIT_AUTHOR_NAME: 'Author', GIT_AUTHOR_EMAIL: 'author@example.com',
+    GIT_COMMITTER_NAME: 'Author', GIT_COMMITTER_EMAIL: 'author@example.com',
+  };
+  const run = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', env }).trim();
+  const write = (rel, text) => {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    writeFileSync(path.join(root, rel), text);
+  };
+  const tagged = '---\ntitle: A\nmenuTag: updated\n---\n\nBody.\n';
+
+  try {
+    run(['init', '-q', '-b', 'develop']);
+    write('docs/content/a.md', tagged);
+    write('docs/content/b.md', tagged);
+    run(['add', '-A']);
+    run(['commit', '-q', '-m', 'base']);
+    run(['switch', '-q', '-c', 'prod']);
+    write('docs/content/a.md', `---\nmenuTagVersion: "19.1"\n${tagged.slice(4)}`);
+    write('docs/content/b.md', `---\nmenuTagVersion: "19.1"\n${tagged.slice(4)}`);
+    run(['commit', '-q', '-am', 'release stamp']);
+    run(['switch', '-q', 'develop']);
+    write('docs/content/a.md', '---\ntitle: A\n---\n\nBody.\n');
+    write('docs/content/b.md', '---\ntitle: A\nmenuTag: updated\n---\n\nBody, edited.\n');
+    run(['commit', '-q', '-am', 'Drop the a chip and edit b (#7)']);
+    const sha = run(['rev-parse', 'HEAD']);
+
+    resetSyncBranch(root, 'docs-sync/prod', 'prod');
+    const { applied } = applyCommits(root, [sha]);
+
+    assert.deepEqual(applied, [sha]);
+    assert.equal(readFileSync(path.join(root, 'docs/content/a.md'), 'utf8'), '---\ntitle: A\n---\n\nBody.\n', 'the orphan stamp is gone');
+    assert.match(readFileSync(path.join(root, 'docs/content/b.md'), 'utf8'), /^---\nmenuTagVersion: "19\.1"\n/, 'a stamp on a kept tag stays');
+    assert.equal(git(root, ['rev-list', '--count', 'prod..HEAD']), '1', 'folded into the pick, no extra commit');
+    assert.equal(git(root, ['status', '--porcelain']), '');
+
+    const message = git(root, ['log', '-1', '--format=%B', 'HEAD']);
+
+    assert.equal(message.split('\n')[0], 'Drop the a chip and edit b (#7)');
+    assert.match(message, /cherry picked from commit [0-9a-f]{7,40}/);
+    assert.equal(hasForeignCommits(root, 'prod', 'docs-sync/prod'), false, 'still reads as a bot pick');
+    assert.deepEqual(dropOrphanStamps(root), [], 'nothing left to drop');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -122,3 +122,13 @@ test('unstampSource removes only the frontmatter stamp and keeps every other byt
   assert.equal(unstampSource(source), source);
   assert.equal(unstampSource('No frontmatter.\nmenuTagVersion: "19.1"\n'), 'No frontmatter.\nmenuTagVersion: "19.1"\n');
 });
+
+test('menuTagError accepts a capitalized tag, as the sidebar does', async () => {
+  const { menuTagError, readMenuTag, isMenuTagVisible } = await import('../menu-tag.mjs');
+
+  assert.equal(menuTagError({ menuTag: 'Updated' }), null);
+  assert.equal(menuTagError({ menuTag: 'NEW', menuTagVersion: '19.1' }), null);
+  assert.equal(isMenuTagVisible(readMenuTag({ menuTag: 'Updated' }), '19.1.0'), true);
+  assert.match(menuTagError({ menuTag: 'Fresh' }), /menuTag must be one of new, updated/);
+  assert.match(menuTagError({ menuTag: true }), /menuTag must be one of new, updated/);
+});
