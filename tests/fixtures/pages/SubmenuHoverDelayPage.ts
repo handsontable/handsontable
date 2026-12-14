@@ -265,6 +265,23 @@ export class SubmenuHoverDelayPage {
   }
 
   /**
+   * The accessible name of the element that has the browser focus.
+   */
+  async focusedItemName(): Promise<string | null> {
+    return this.page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null);
+  }
+
+  /**
+   * Whether the parent menu's "Alignment" item reports its submenu open (`aria-expanded`).
+   */
+  async alignmentExpanded(): Promise<string | null> {
+    return this.page.locator('.htContextMenu > .ht-menu__list > li')
+      .filter({ hasText: /^Alignment$/ })
+      .first()
+      .getAttribute('aria-expanded');
+  }
+
+  /**
    * The labels of every item in the "Alignment" submenu, separators excluded.
    */
   async submenuItemLabels(): Promise<string[]> {

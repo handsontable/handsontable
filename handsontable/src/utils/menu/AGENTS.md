@@ -212,6 +212,19 @@ of them has a measured failure behind it.
   so a switch is armed, then press ArrowRight again. Without the clear, that switch fires 300ms
   later and tears down what the key just opened.
 
+- **A sub-menu a hover opens takes neither the focus nor the keys** (`openSubMenu(row, { focus: false })` from both
+  hover timers; `#focusOnOpen` makes `open()` skip `focus()` and the shortcut context). A screen reader can move the
+  mouse pointer after its cursor (VoiceOver does, measured with trusted `mouseover` events on every item it reached),
+  so the pointer lands on each item the keyboard reaches. When the hover-opened sub-menu took the focus, a keyboard
+  user who reached "Alignment" was pulled into its container, and ArrowLeft and Escape reopened it at once under the
+  resting pointer. Now the focus stays on the item, and the sub-menu is shown with `aria-expanded="true"`. ArrowRight
+  and Enter enter it through `openSubMenu(row)`, which reuses the open sub-menu instead of building it again: built
+  again, the focus moved to a node VoiceOver had not seen, and it announced the parent item. Escape on the parent
+  closes an open sub-menu first and the menu on the next press, asked of the sub-menus themselves (`isOpened()`),
+  because one closed from inside keeps its `hotSubMenus` entry. Pinned by
+  `tests/e2e/submenu-hover-delay.spec.ts` ("a submenu a hover opens leaves the keyboard on its parent") and
+  `tests/e2e/filters-menu-focus-order.spec.ts`.
+
 Resting on a plain row for longer than the delay still closes the sub-menu — the delay is a delay,
 not a block. Coverage is `tests/e2e/submenu-hover-delay.spec.ts`; it must move the pointer with
 `steps` and settle past 300ms before asserting survival, or it passes on a build with the cancels

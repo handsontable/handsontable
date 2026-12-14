@@ -41,7 +41,19 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
     },
   }, {
     keys: [['Escape']],
-    callback: () => menu.close(),
+    callback: () => {
+      // A submenu a hover opened leaves the keys with this menu: Escape closes that submenu first, as it would
+      // from inside it, and the menu stays open.
+      // Asked of the submenus themselves: one closed from inside (Escape, ArrowLeft) keeps its entry until the next
+      // `openSubMenu()`.
+      if (Object.values(menu.hotSubMenus).some(subMenu => subMenu.isOpened())) {
+        menu.closeAllSubMenus();
+
+        return;
+      }
+
+      menu.close();
+    },
   }, {
     keys: [['ArrowDown']],
     callback: () => menu.getNavigator()?.toNextItem(),

@@ -399,6 +399,13 @@ export class Menu {
    *
    * @type {Function|null}
    */
+  /**
+   * Whether `open()` gives the menu the focus and the keys. A submenu a hover opens leaves both with its parent.
+   */
+  #focusOnOpen = true;
+  /**
+   *
+   */
   #delayedOpenSubMenu: (((...args: unknown[]) => unknown) & { cancel: () => void }) | null = null;
   /**
    * The sections resolved for the current open. Empty while the menu shows its items only.
@@ -774,7 +781,7 @@ export class Menu {
     this.runLocalHooks('beforeOpen');
 
     this.#delayedOpenSubMenu = debounce(
-      (...args: unknown[]) => this.openSubMenu(args[0] as number),
+      (...args: unknown[]) => this.openSubMenu(args[0] as number, { focus: false }),
       SUB_MENU_HOVER_DELAY,
     );
     let noItemsDefined = false;
@@ -860,7 +867,11 @@ export class Menu {
 
       this.#registerFocusScope();
       this.#listenForFocusOutsideTheGrid();
-      this.#shortcutsCtrl.listen();
+
+      // A submenu a hover opened leaves the keys with its parent until it takes the focus (`#focusOnOpen`).
+      if (this.#focusOnOpen) {
+        this.#shortcutsCtrl.listen();
+      }
       this.#mountSections();
     } catch (error) {
       this.#rollbackFailedOpen();
@@ -882,7 +893,12 @@ export class Menu {
     // exist - exactly what `isOpened()` promises its callers.
     this.#lifecycle = 'opened';
 
-    this.focus();
+    // A submenu a hover opened leaves the focus and the keys on its parent's item: the pointer is not the
+    // keyboard, and a screen reader that moves the mouse pointer after its cursor (VoiceOver can) would otherwise
+    // have the focus pulled into the submenu each time it reached an item that opens one.
+    if (this.#focusOnOpen) {
+      this.focus();
+    }
 
     if (this.isSubMenu()) {
       this.addLocalHook('afterOpen', () => this.parentMenu!.runLocalHooks('afterSubmenuOpen', this));
@@ -1531,7 +1547,7 @@ export class Menu {
     // no-ops) trades that for more state and a callback that still runs.
     this.#subMenuSwitchTimer = this.hot._registerTimeout(() => {
       this.#subMenuSwitchTimer = null;
-      this.openSubMenu(row);
+      this.openSubMenu(row, { focus: false });
     }, SUB_MENU_HOVER_DELAY) as ReturnType<typeof setTimeout>;
   }
 
@@ -1576,9 +1592,11 @@ export class Menu {
    * Open sub menu at the provided row index.
    *
    * @param {number} row Row index.
+   * @param {object} [options] Options.
+   * @param {boolean} [options.focus=true] Whether the submenu takes the focus and the keys. A hover passes `false`.
    * @returns {Menu|boolean} Returns created menu or `false` if no one menu was created.
    */
-  openSubMenu(row: number) {
+  openSubMenu(row: number, { focus = true }: { focus?: boolean } = {}) {
     if (!this.#list) {
       return false;
     }
@@ -1591,6 +1609,18 @@ export class Menu {
     this.#clearHoverSubMenuTimers();
 
     const cell = this.getItemElement(row);
+    const openItem = this.#getItemAt<MenuItemConfig>(row);
+    const openSubMenu = openItem?.key ? this.hotSubMenus[openItem.key] : undefined;
+
+    // The submenu a hover opened is shown already: the keyboard enters it instead of building it again. A screen
+    // reader then follows the focus into the submenu; built again, the focus moved to a node it had not seen yet,
+    // and VoiceOver announced the parent item instead of the submenu's first item.
+    if (focus && openSubMenu?.isOpened()) {
+      openSubMenu.#focusOnOpen = true;
+      openSubMenu.focus();
+
+      return openSubMenu;
+    }
 
     this.closeAllSubMenus();
 
@@ -1615,6 +1645,7 @@ export class Menu {
     });
 
     subMenu.setMenuItems(dataItem.submenu!.items);
+    subMenu.#focusOnOpen = focus;
 
     try {
       subMenu.open();

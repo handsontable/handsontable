@@ -223,3 +223,61 @@ test.describe('context menu submenu hover delay', { tag: THEMES_TAG }, () => {
     await expect(menu.alignmentSubmenu).toBeVisible();
   });
 });
+
+test.describe('a submenu a hover opens leaves the keyboard on its parent', { tag: THEMES_TAG }, () => {
+  let menu: SubmenuHoverDelayPage;
+
+  test.beforeEach(async ({ page, theme, bundle }) => {
+    menu = new SubmenuHoverDelayPage(page, theme, bundle);
+
+    await menu.goto();
+    await menu.openMenu();
+    await menu.parkPointerAwayFromMenu();
+    await menu.selectItemWithKeyboard('alignment');
+  });
+
+  // A screen reader can move the mouse pointer after its cursor (VoiceOver does), so the pointer lands on every
+  // item the keyboard reaches. A submenu its hover opened took the focus, and the keyboard user was pulled into it.
+  test('keeps the focus on the item the keyboard reached, and enters the submenu on ArrowRight', async () => {
+    await menu.openAlignmentSubmenu();
+
+    await expect.poll(() => menu.alignmentExpanded()).toBe('true');
+    expect(await menu.focusedItemName()).toBe('Alignment');
+
+    await menu.markSubmenu();
+    await menu.page.keyboard.press('ArrowRight');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    // The keyboard enters the submenu the hover opened, not a new one: a screen reader follows the focus there.
+    expect(await menu.submenuMark()).toBe('original');
+
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Center');
+  });
+
+  test('closes the hover submenu first on Escape, then the menu', async () => {
+    await menu.openAlignmentSubmenu();
+    await menu.page.keyboard.press('Escape');
+
+    await expect(menu.alignmentSubmenu).toBeHidden();
+    await expect(menu.page.locator('.htContextMenu').first()).toBeVisible();
+    expect(await menu.focusedItemName()).toBe('Alignment');
+
+    await menu.parkPointerAwayFromMenu();
+    await menu.page.keyboard.press('Escape');
+
+    await expect(menu.page.locator('.htContextMenu').first()).toBeHidden();
+  });
+
+  test('closes the menu with one Escape after the keyboard left a submenu', async () => {
+    await menu.page.keyboard.press('ArrowRight');
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    await menu.page.keyboard.press('ArrowLeft');
+    await expect.poll(() => menu.focusedItemName()).toBe('Alignment');
+
+    await menu.page.keyboard.press('Escape');
+
+    await expect(menu.page.locator('.htContextMenu').first()).toBeHidden();
+  });
+});
