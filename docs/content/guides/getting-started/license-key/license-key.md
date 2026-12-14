@@ -509,7 +509,7 @@ The license key for Handsontable is missing. Use your purchased key to activate 
 <div class="hot-license-message">
 <p class="hot-license-message__label">Blocking modal</p>
 
-The license key for Handsontable is invalid. Read more in the documentation on how to install it properly, or contact us at support@handsontable.com.
+The license key for Handsontable is invalid. Read more on how to install it properly, or contact us at support@handsontable.com.
 
 </div>
 
