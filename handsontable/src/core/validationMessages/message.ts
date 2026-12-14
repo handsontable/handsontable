@@ -1,4 +1,5 @@
 import { isFunction } from '../../helpers/function';
+import { error } from '../../helpers/console';
 
 /**
  * A validation message read into its two parts: the description, and an optional title.
@@ -37,7 +38,8 @@ export function readValidationMessage(message: unknown): InvalidReason | undefin
 /**
  * Resolves the message of an invalid cell. The message the validator passed to its callback wins; without
  * one, the cell's `validationMessage` option is read, and a function option is called with the value and
- * the cell meta.
+ * the cell meta. A function option that throws is reported to the console and gives no message, so the
+ * validation still finishes.
  *
  * @param {*} validatorMessage The second argument the validator passed to its callback.
  * @param {*} value The validated value.
@@ -57,7 +59,17 @@ export function resolveValidationMessage(
 
   const option: unknown = Reflect.get(cellProperties, 'validationMessage');
 
-  return readValidationMessage(isFunction(option) ? option(value, cellProperties) : option);
+  if (!isFunction(option)) {
+    return readValidationMessage(option);
+  }
+
+  try {
+    return readValidationMessage(option(value, cellProperties));
+  } catch (cause) {
+    error('The `validationMessage` function threw, so the cell has no validation message.', cause);
+
+    return undefined;
+  }
 }
 
 /**

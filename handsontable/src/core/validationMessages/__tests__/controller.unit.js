@@ -93,6 +93,70 @@ describe('the validation message popup controller', () => {
     await flush();
   }
 
+  it('reads the meta of a hovered cell through the transient read, storing no meta', async() => {
+    await build({ data: Array.from({ length: 20 }, (_, row) => [row === 0 ? 500 : 20, 'yes']) });
+
+    const storedBefore = hot.getCellsMeta().length;
+    const getCellMeta = jest.spyOn(hot, 'getCellMeta');
+    const getCellMetaTransient = jest.spyOn(hot, 'getCellMetaTransient');
+
+    for (let row = 0; row < hot.countRenderedRows(); row++) {
+      const TD = hot.getCell(row, 0);
+
+      TD.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      TD.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+    }
+
+    expect(getCellMeta).not.toHaveBeenCalled();
+    expect(getCellMetaTransient).toHaveBeenCalled();
+    expect(hot.getCellsMeta().length).toBe(storedBefore);
+  });
+
+  it('completes the validation and the rejected edit when the `validationMessage` function throws', async() => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await build({
+        columns: [
+          {
+            validator: (value, callback) => callback(Number(value) <= 100),
+            validationMessage: () => {
+              throw new Error('Broken message');
+            },
+          },
+          {
+            validator: (value, callback) => callback(value === 'yes' || value === 'no'),
+            validationMessage: () => {
+              throw new Error('Broken message');
+            },
+            allowInvalid: false,
+          },
+        ],
+      });
+
+      expect(hot.getCellMeta(0, 0).valid).toBe(false);
+      expect(hot.getCellMeta(0, 0).invalidReason).toBeUndefined();
+
+      await edit(0, 1, 'maybe');
+
+      const editor = hot.getActiveEditor();
+
+      expect(editor.isOpened()).toBe(true);
+      expect(editor.isWaiting()).toBe(false);
+      expect(hot.getDataAtCell(0, 1)).toBe('yes');
+
+      editor.setValue('no');
+      editor.finishEditing();
+      await flush();
+
+      expect(editor.isOpened()).toBe(false);
+      expect(hot.getDataAtCell(0, 1)).toBe('no');
+      expect(consoleError).toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it('removes the popup, its hooks and its window listener when the option is turned off at runtime', async() => {
     await build();
 
