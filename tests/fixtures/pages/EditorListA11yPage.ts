@@ -198,21 +198,6 @@ export class EditorListA11yPage {
   }
 
   /**
-   * The drawn labels of the given options, one element per option, in order: an option that marks a match
-   * holds a visually hidden copy of its label beside the drawn one, so its own text is the label twice, and
-   * the drawn label is its `span.ht-listbox__label`; any other option is its own label.
-   *
-   * @param {Locator} options The options (or the cells of the nested grid, which are their own labels).
-   * @returns {Locator} The labels.
-   */
-  drawnLabels(options: Locator): Locator {
-    return options.locator(
-      'xpath=self::*[not(span[contains(concat(" ", @class, " "), " ht-listbox__label ")])]'
-      + ' | span[contains(concat(" ", @class, " "), " ht-listbox__label ")]',
-    );
-  }
-
-  /**
    * The `handsontable` editor's list, a grid, by its accessible name.
    */
   gridPopup(name: string): Locator {
@@ -481,10 +466,7 @@ export class EditorListA11yPage {
         expanded: input.getAttribute('aria-expanded'),
         controls: input.getAttribute('aria-controls'),
         activeDescendant,
-        // The drawn label of an option that marks a match (see `drawnLabels()`), or the option's own text.
-        activeText: active === null
-          ? null
-          : (active.querySelector(':scope > .ht-listbox__label') ?? active).textContent ?? '',
+        activeText: active === null ? null : active.textContent ?? '',
       };
     });
   }
@@ -653,7 +635,7 @@ export class EditorListA11yPage {
 
     // Tab after the wheel scrolled the list: the holder now scrolls and shows other rows.
     await this.openEditorAt(1, 0);
-    await expect(this.drawnLabels(this.openList('A, row 2').getByRole(item)).first()).toHaveText('Al 001');
+    await expect(this.openList('A, row 2').getByRole(item).first()).toHaveText('Al 001');
     await this.wheelOverList(400);
     await expect(this.openList('A, row 2').getByRole(item, { name: 'Al 001', exact: true })).toHaveCount(0);
     expect(await this.isFocusInList()).toBe(false);

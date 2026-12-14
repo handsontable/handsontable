@@ -906,8 +906,7 @@ class CustomAutocompleteEditor extends Handsontable.editors.AutocompleteEditor {
   getHighlightedChoice() {
     const current = this.TEXTAREA_PARENT.querySelector('.ht-listbox__option[data-ht-active]');
 
-    // An option that shows a matched part also holds a hidden copy of its label: read the drawn one.
-    return current ? (current.querySelector(':scope > .ht-listbox__label') ?? current).textContent : null;
+    return current ? current.textContent : null;
   }
 }
 ```
@@ -916,10 +915,7 @@ class CustomAutocompleteEditor extends Handsontable.editors.AutocompleteEditor {
 - The editor's holder and field gain the `ht-editor` and `ht-editor__input` class names. The
   `handsontableInputHolder` and `handsontableInput` class names stay.
 - The highlighted choice is the option with the `data-ht-active` attribute. A matched part of a choice is a
-  `strong.ht-listbox__match` element. With [`ariaTags`](@/api/options.md#ariatags) on, an option that shows a matched
-  part draws its label in a `span.ht-listbox__label`, which screen readers skip, next to a visually hidden
-  `span.ht-listbox__name` that holds the whole label. Screen readers then read the label as one piece of text, and the
-  option's text content holds the label twice. An open list carries the `data-ht-open` attribute, and a closed list stays in the
+  `strong.ht-listbox__match` element. An open list carries the `data-ht-open` attribute, and a closed list stays in the
   document, hidden, with the options it showed last.
 - With [`ariaTags`](@/api/options.md#ariatags) on, the list is a `listbox` of `option` elements, and the highlighted
   option carries `aria-selected="true"`. The list holds no table markup. With `ariaTags` off, the options carry no

@@ -124,12 +124,6 @@ const GRID_ROWS = `${GRID_LIST} .ht_master .htCore tbody tr`;
 const POPUP_LIST = '.ht-editor__list';
 const POPUP_OPTIONS = `${POPUP_LIST} li.ht-listbox__option`;
 /**
- * The drawn label of a `li` option that marks a match, relative to the option. Such an option also holds a
- * visually hidden copy of its label for assistive technology, so its own text is the label twice: read the
- * drawn one, or the `li` itself when it has none.
- */
-const POPUP_OPTION_LABEL = ':scope > .ht-listbox__label';
-/**
  * The element the input's `aria-controls` names: the nested grid's root, or the `ul` of a semantic list.
  */
 const LIST_ROOT = `:is(${GRID_LIST}, ${POPUP_LIST} ul.ht-listbox)`;
@@ -707,29 +701,26 @@ export class ComboboxPage {
    * @returns {Promise<OptionRow[]>} The options, top to bottom.
    */
   async #readRows(options: Locator): Promise<OptionRow[]> {
-    return options.evaluateAll((rows, [cells, highlightedCell, mark, optionLabel]) => rows.map((row) => {
+    return options.evaluateAll((rows, [cells, highlightedCell, mark]) => rows.map((row) => {
       const isList = row.localName === 'li';
       // The option's own elements: its cells in the nested grid, the `li` itself in a semantic list.
       const own = isList ? [row] : Array.from(row.querySelectorAll(cells));
-      // What the option draws: the cells, or the `li`'s drawn label (see `POPUP_OPTION_LABEL`).
-      const drawn = isList ? [row.querySelector(optionLabel) ?? row] : own;
       const first = own[0] as Element | undefined;
 
       return {
         shape: isList ? 'list' as const : 'grid' as const,
-        label: drawn.map(cell => (cell.textContent ?? '').trim()).join('\t'),
+        label: own.map(cell => (cell.textContent ?? '').trim()).join('\t'),
         highlighted: isList ? row.hasAttribute('data-ht-active') : row.querySelector(highlightedCell) !== null,
         hovered: row.matches(':hover'),
         marks: Array.from(row.querySelectorAll(mark)).map(node => node.textContent ?? ''),
-        tags: Array.from((isList ? drawn[0] : row).querySelectorAll(isList ? '*' : `${cells} *`))
-          .map(element => element.localName),
+        tags: Array.from(row.querySelectorAll(isList ? '*' : `${cells} *`)).map(element => element.localName),
         id: first?.getAttribute('id') || null,
         role: first?.getAttribute('role') ?? null,
         selected: first?.getAttribute('aria-selected') === 'true',
         setSize: first?.getAttribute('aria-setsize') ?? null,
         posInSet: first?.getAttribute('aria-posinset') ?? null,
       };
-    }), [COMBOBOX_OPTION_CELLS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_MATCH_MARK, POPUP_OPTION_LABEL] as const);
+    }), [COMBOBOX_OPTION_CELLS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_MATCH_MARK] as const);
   }
 
   /**
@@ -742,10 +733,8 @@ export class ComboboxPage {
   #optionCells(label: string): Locator {
     const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    // An option that marks a match is matched by its drawn label (`POPUP_OPTION_LABEL`), not its whole text.
-    return this.#holder.locator(
-      `${GRID_ROWS} td, ${POPUP_OPTIONS}:not(:has(> .ht-listbox__label)), ${POPUP_OPTIONS} > .ht-listbox__label`,
-    ).filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) });
+    return this.#holder.locator(`${GRID_ROWS} td, ${POPUP_OPTIONS}`)
+      .filter({ hasText: new RegExp(`^\\s*${escaped}\\s*$`) });
   }
 
   /**
@@ -773,8 +762,7 @@ export class ComboboxPage {
         activeDescendant: active === null ? null : {
           role: active.getAttribute('role'),
           selected: active.getAttribute('aria-selected'),
-          // The drawn label of an option that marks a match (`POPUP_OPTION_LABEL`), or the option's own text.
-          label: ((active.querySelector(':scope > .ht-listbox__label') ?? active).textContent ?? '').trim(),
+          label: (active.textContent ?? '').trim(),
           inList: listRoot !== null && listRoot.contains(active),
         },
       };
@@ -842,7 +830,7 @@ export class ComboboxPage {
    */
   async geometry(): Promise<ComboboxGeometry> {
     // One evaluation, so the box, the pitch and the whole options describe the same draw of the list.
-    return this.#list.evaluate((list, [scrollerSelector, cells, optionLabel]) => {
+    return this.#list.evaluate((list, [scrollerSelector, cells]) => {
       const isList = list.matches('.ht-editor__list');
       const scroller = list.querySelector(scrollerSelector);
       const holder = scroller ?? list;
@@ -873,10 +861,10 @@ export class ComboboxPage {
           .filter((_row, index) => scroller !== null
             && rows[index].top >= scrollTop - 1 && rows[index].bottom <= scrollBottom + 1)
           // The label rule is `#readRows()`: the trimmed texts of the cells, joined with a tab; a `li` is its own.
-          .map(row => (isList ? [row.querySelector(optionLabel) ?? row] : Array.from(row.querySelectorAll(cells)))
+          .map(row => (isList ? [row] : Array.from(row.querySelectorAll(cells)))
             .map(cell => (cell.textContent ?? '').trim()).join('\t')),
       };
-    }, [SCROLLER, COMBOBOX_OPTION_CELLS, POPUP_OPTION_LABEL] as const);
+    }, [SCROLLER, COMBOBOX_OPTION_CELLS] as const);
   }
 
   /**
@@ -1009,8 +997,7 @@ export async function readActiveEditorReferences(page: Page): Promise<ComboboxFi
       activeDescendant: active === null ? null : {
         role: active.getAttribute('role'),
         selected: active.getAttribute('aria-selected'),
-        // The drawn label of an option that marks a match (`POPUP_OPTION_LABEL`), or the option's own text.
-        label: ((active.querySelector(':scope > .ht-listbox__label') ?? active).textContent ?? '').trim(),
+        label: (active.textContent ?? '').trim(),
         inList: listRoot !== null && listRoot.contains(active),
       },
       activeIsHighlighted: active !== null && highlightedRow !== null && highlightedRow.contains(active),

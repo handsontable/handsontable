@@ -424,10 +424,10 @@ test.describe('host-page span and input boxes do not resize grid UI', { tag: THE
   });
 
   // The editor list of the autocomplete and dropdown cell types is a `ul` of `li` options, with the typed
-  // phrase in a `strong` inside a `span`. A host rule on those bare elements must not move the list. The guard reverts the
+  // phrase in a `strong`. A host rule on those bare elements must not move the list. The guard reverts the
   // box and the text metrics, so those are the properties the comparison covers (`BOX_PROPERTIES`).
   for (const type of ['autocomplete', 'dropdown'] as const) {
-    test(`the ${type} editor list keeps the boxes of its ul, li, span and strong`, async({ page, theme, bundle }) => {
+    test(`the ${type} editor list keeps the boxes of its ul, li and strong`, async({ page, theme, bundle }) => {
       const { clean, hostile } = await renderCleanAndHostile(page, theme, bundle, { editorList: true }, async(fixture) => {
         await fixture.openEditorList(type);
 
@@ -435,16 +435,9 @@ test.describe('host-page span and input boxes do not resize grid UI', { tag: THE
           popup: fixture.editorListPopup,
           listbox: fixture.editorListBox,
           option: fixture.editorListOption,
-          ...(type === 'autocomplete' ? { match: fixture.editorListMatch, label: fixture.editorListLabel, name: fixture.editorListName } : {}),
+          ...(type === 'autocomplete' ? { match: fixture.editorListMatch } : {}),
         });
       });
-
-      if (type === 'autocomplete') {
-        // An option with a match draws its label in a span, and keeps a visually hidden copy in another one:
-        // the bare `span` host rule reaches both.
-        expectCleanBoxDiffersFromHost(clean.label, 'span');
-        expectCleanBoxDiffersFromHost(clean.name, 'span');
-      }
 
       for (const element of type === 'autocomplete' ? ['listbox', 'option', 'match'] : ['listbox', 'option']) {
         const differs = Object.entries(HOST_LIST_STYLES)

@@ -437,7 +437,7 @@ test.describe('active descendant while the list scrolls', { tag: [THEMES_TAG, CR
 
     const listbox = grid.listbox('A, row 1');
 
-    await expect(grid.drawnLabels(listbox.getByRole('option')).first()).toHaveText('Al 001');
+    await expect(listbox.getByRole('option').first()).toHaveText('Al 001');
     // Precondition: the 31st entry is not drawn while the list sits at its top.
     await expect(listbox.getByRole('option', { name: 'Al 031', exact: true })).toHaveCount(0);
 

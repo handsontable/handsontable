@@ -765,10 +765,7 @@ moved next. The `handsontable` editor's list is still a nested grid.
     (`position: fixed`, open while it has `data-ht-open`, `display: none` when closed but still in the DOM,
     one per editor class instance). The popup holds `ul.ht-list.ht-listbox[role=listbox]`, the scroll
     container, with `li.ht-listbox__option[role=option]` options. The current option has `data-ht-active` and
-    `aria-selected="true"`; the matched phrase is `strong.ht-listbox__match`; hover is CSS only. An option that
-    marks a match holds its label twice: drawn in `span.ht-listbox__label` (hidden from assistive technology) and as a
-    visually hidden copy in `span.ht-listbox__name`, so its own text is the label twice; every label reader of the page
-    objects reads the drawn span when there is one (`EditorListA11yPage.drawnLabels()` for a spec's locator). A long list
+    `aria-selected="true"`; the matched phrase is `strong.ht-listbox__match`; hover is CSS only. A long list
     is windowed: the `ul` draws a few options past its box, so `aria-setsize` and `aria-posinset` are
     written only then, and a short wheel turn can leave the drawn options as they were.
   - `grid` (the `handsontable` editor): the nested grid `.handsontableEditor`, a table row per option, the

@@ -23,8 +23,6 @@
     ul:where(.ht-listbox),
     li:where(.ht-listbox__option),
     strong:where(.ht-listbox__match),
-    span:where(.ht-listbox__label),
-    span:where(.ht-listbox__name),
     :where(.htUIInput) > input:where([type="text"], [type="date"], [type="datetime-local"], [type="time"], [type="button"]),
     :where(.htUIRadio) > input:where([type="radio"]),
     :where(.htItemWrapper) > span:where(.selected, .htMixed),

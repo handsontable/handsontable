@@ -386,7 +386,7 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
       ? [
         highlightedRowCells.length > 0
           ? highlightedRowCells.map(cell => (cell.textContent ?? '').trim()).join('\t')
-          : ((highlightedRow.querySelector(':scope > .ht-listbox__label') ?? highlightedRow).textContent ?? '').trim(),
+          : (highlightedRow.textContent ?? '').trim(),
         highlightedRowCells.length > 0 ? highlightedRowCells.indexOf(highlightedRow.querySelector(highlightedCell)!) : 0,
       ]
       : null;

@@ -30,9 +30,6 @@
     // One height for every option, also for one with an empty label: the row height is measured
     // from the first drawn option, and an option that measures 0 stops the windowing.
     .ht-listbox__option {
-      // The containing block of the visually hidden copy of the label (`.ht-listbox__name`), so the
-      // option's own `overflow: hidden` clips it and it scrolls with the option.
-      position: relative;
       box-sizing: border-box;
       // As tall as a row of the nested grid it replaces: the line, the cell's padding, and the 1px
       // of the cell's border, which stays transparent in a list.
@@ -84,13 +81,6 @@
     .ht-listbox__match {
       font-weight: bold;
       color: inherit;
-    }
-
-    // An option with a match holds its label twice: as drawn, hidden from assistive technology, and
-    // as one run of text for it, hidden from the eye. The option is the copy's containing block, so
-    // the copy stays inside the option's box and is clipped with it.
-    .ht-listbox__name {
-      @include mixins.visually-hidden;
     }
   }
 }

@@ -41,9 +41,7 @@ visualTest(__filename, {
   // The list re-renders after each key; the capture waits for the state the last one produces.
   await expect(cellEditor).toHaveValue('to');
   await expect(options.locator('strong')).toHaveText(['To', 'To']);
-  // An option with a match holds its label twice (drawn, and a hidden copy), so the filter reads the drawn label.
-  await expect(options.filter({ has: tablePage.locator(':scope > .ht-listbox__label', { hasText: /^Toronto$/ }) }))
-    .toHaveAttribute('data-ht-active', '');
+  await expect(options.filter({ hasText: /^Toronto$/ })).toHaveAttribute('data-ht-active', '');
 
   await tablePage.screenshot({ path: helpers.screenshotPath() });
 });

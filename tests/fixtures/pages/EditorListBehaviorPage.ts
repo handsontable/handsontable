@@ -110,10 +110,7 @@ export class EditorListBehaviorPage extends EditorListMarkupPage {
 
       return {
         scrollTop: list.scrollTop,
-        // An option that marks a match holds a hidden copy of its label: read the drawn one.
-        activeLabel: active === null
-          ? null
-          : ((active.querySelector(':scope > .ht-listbox__label') ?? active).textContent ?? '').trim(),
+        activeLabel: active === null ? null : (active.textContent ?? '').trim(),
         activeInView: rect === undefined ? null : rect.top >= top - 1 && rect.bottom <= bottom + 1,
       };
     });

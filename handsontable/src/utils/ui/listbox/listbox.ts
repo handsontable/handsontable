@@ -8,8 +8,6 @@ const BLOCK = 'ht-listbox';
 const OPTION_CLASS = `${BLOCK}__option`;
 const SEPARATED_CLASS = `${OPTION_CLASS}--separated`;
 const MATCH_CLASS = `${BLOCK}__match`;
-const LABEL_CLASS = `${BLOCK}__label`;
-const NAME_CLASS = `${BLOCK}__name`;
 const ACTIVE_ATTRIBUTE = 'data-ht-active';
 const SELECTED_ATTRIBUTE = 'data-ht-selected';
 const DISABLED_ATTRIBUTE = 'data-ht-disabled';
@@ -134,13 +132,12 @@ export function createListbox(options: ListboxOptions): Listbox {
    *
    * @param {HTMLLIElement} li The option's element.
    * @param {ListboxOption} option The option.
-   * @param {Array<[number, number]>} matches The option's usable matches (`getUsableMatches()`).
    */
-  const drawLabel = (li: HTMLLIElement, option: ListboxOption, matches: [number, number][]) => {
+  const drawLabel = (li: HTMLLIElement, option: ListboxOption) => {
     const nodes: Node[] = [];
     let end = 0;
 
-    matches.forEach(([from, to]) => {
+    getUsableMatches(option).forEach(([from, to]) => {
       const match = rootDocument.createElement('strong');
 
       match.className = MATCH_CLASS;
@@ -151,28 +148,6 @@ export function createListbox(options: ListboxOptions): Listbox {
     nodes.push(rootDocument.createTextNode(option.label.slice(end)));
 
     li.replaceChildren(...nodes.filter(node => node.textContent !== ''));
-  };
-
-  /**
-   * Gives assistive technology an option's label as one run of text. VoiceOver with Chromium reads an option's
-   * content as runs, one per inline element, so a label split by an emphasized match was read as `Al strong fa`.
-   * The drawn content moves into an element hidden from assistive technology, and a visually hidden copy of the
-   * label takes its place in the accessibility tree.
-   *
-   * @param {HTMLLIElement} li The option's element, with its label drawn.
-   * @param {ListboxOption} option The option.
-   */
-  const exposeLabelAsOneRun = (li: HTMLLIElement, option: ListboxOption) => {
-    const drawn = rootDocument.createElement('span');
-    const name = rootDocument.createElement('span');
-
-    drawn.className = LABEL_CLASS;
-    drawn.setAttribute('aria-hidden', 'true');
-    drawn.append(...Array.from(li.childNodes));
-    name.className = NAME_CLASS;
-    name.textContent = option.label;
-    // The copy comes first, so it is read before the drawn label in the DOM order.
-    li.replaceChildren(name, drawn);
   };
 
   const choose = (index: number) => {
@@ -202,18 +177,12 @@ export function createListbox(options: ListboxOptions): Listbox {
     getSetSize: () => (isWindowed() ? all.length : null),
     getPositionInSet: position => toIndex(position) + 1,
     renderItem: (li, option) => {
-      const usableMatches = getUsableMatches(option);
-
       li.classList.add(OPTION_CLASS);
 
       if (renderLabel) {
         renderLabel(li, option);
       } else {
-        drawLabel(li, option, usableMatches);
-      }
-
-      if (ariaTags && usableMatches.length > 0) {
-        exposeLabelAsOneRun(li, option);
+        drawLabel(li, option);
       }
 
       li.classList.toggle(SEPARATED_CLASS, option.separated === true);
@@ -221,6 +190,10 @@ export function createListbox(options: ListboxOptions): Listbox {
 
       if (ariaTags) {
         li.setAttribute('role', 'option');
+
+        // VoiceOver with Chromium reads an emphasized match as a run of its own, with the role of the emphasis
+        // ("Al strong fa"). Without a role of its own the match is plain text, and the option reads as one word.
+        li.querySelectorAll(`.${MATCH_CLASS}`).forEach(match => match.setAttribute('role', 'none'));
 
         if (option.disabled) {
           li.setAttribute('aria-disabled', 'true');

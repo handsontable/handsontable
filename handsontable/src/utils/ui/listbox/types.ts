@@ -13,10 +13,7 @@ export interface ListboxOption extends Omit<ListItem, 'kind'> {
   label: string;
   /**
    * Character ranges of the label to emphasize, for the typed query. Each range is a start index
-   * and an end index, the end excluded. While `ariaTags` is on, an option with a range left after the
-   * cut to the label keeps its drawn content in a `span.ht-listbox__label` hidden from assistive
-   * technology, beside a visually hidden `span.ht-listbox__name` that holds the `label` as one run of
-   * text, so a `label` that holds markup takes no ranges.
+   * and an end index, the end excluded.
    */
   matches?: [number, number][];
   /**
@@ -68,9 +65,7 @@ export interface ListboxOptions extends UiContext {
    * Draws the content of an option, in place of the label and its `matches`. For an owner whose
    * labels are not plain text (an editor that shows its choices as HTML). It runs for a new
    * option element and again when the option object or its index changed, and it must replace the
-   * element's content, never add to it. The option's text content is its accessible name. For an option
-   * with `matches` (while `ariaTags` is on), the listbox then moves what was drawn into a
-   * `span.ht-listbox__label` and names the option by its `label`.
+   * element's content, never add to it. The option's text content is its accessible name.
    */
   renderLabel?(element: HTMLLIElement, option: ListboxOption): void;
   /**

@@ -300,7 +300,7 @@
       "guide": "the-autocomplete-and-dropdown-lists-are-a-listbox",
       "example": {
         "before": "const selected = this.htEditor.getSelectedLast();\n\nreturn selected ? this.htEditor.getDataAtCell(selected[0], 0) : null;",
-        "after": "const current = this.TEXTAREA_PARENT.querySelector('.ht-listbox__option[data-ht-active]');\n\nreturn current ? (current.querySelector(':scope > .ht-listbox__label') ?? current).textContent : null;"
+        "after": "const current = this.TEXTAREA_PARENT.querySelector('.ht-listbox__option[data-ht-active]');\n\nreturn current ? current.textContent : null;"
       },
       "match": {
         "regex": "\\.\\s*(?:htEditor|htContainer|htOptions)(?![\\w$])|\\[\\s*['\"](?:htEditor|htContainer|htOptions)['\"]\\s*\\]|\\{[^{}]*\\b(?:htEditor|htContainer|htOptions)\\b[^{}]*\\}\\s*=\\s*[A-Za-z_$]",

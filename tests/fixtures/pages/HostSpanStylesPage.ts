@@ -117,8 +117,6 @@ export class HostSpanStylesPage {
   readonly editorListBox: Locator;
   readonly editorListOption: Locator;
   readonly editorListMatch: Locator;
-  readonly editorListLabel: Locator;
-  readonly editorListName: Locator;
 
   /**
    * The pagination bar root (a div). Cascade parent of both labels.
@@ -233,8 +231,6 @@ export class HostSpanStylesPage {
     this.editorListBox = this.editorListPopup.locator('ul.ht-listbox');
     this.editorListOption = this.editorListBox.locator('li.ht-listbox__option').first();
     this.editorListMatch = this.editorListBox.locator('strong.ht-listbox__match').first();
-    this.editorListLabel = this.editorListBox.locator('span.ht-listbox__label').first();
-    this.editorListName = this.editorListBox.locator('span.ht-listbox__name').first();
 
     this.paginationBar = page.locator('.ht-pagination');
     this.pageSizeLabel = this.paginationBar.locator('.ht-page-size-section__label');
