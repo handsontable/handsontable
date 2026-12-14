@@ -631,11 +631,12 @@ describe('createListbox', () => {
       expect(onChoose).not.toHaveBeenCalled();
     });
   });
+
   describe('the role of an emphasized match', () => {
     const roles = (element: Element) => Array.from(element.querySelectorAll('strong.ht-listbox__match'))
       .map(match => match.getAttribute('role'));
 
-    it('gives every drawn match no role of its own, so the option reads as one run of text', () => {
+    it('gives every drawn match `role="none"`, so the option reads as one run of text', () => {
       const { listbox } = listboxOf([option('Handsontable', { matches: [[0, 4], [8, 12]] }), option('Alfa')]);
 
       expect(roles(listbox.element)).toEqual(['none', 'none']);
@@ -649,7 +650,7 @@ describe('createListbox', () => {
       expect(roles(listbox.element)).toEqual([null]);
     });
 
-    it('gives the matches of a re-rendered option no role of their own', () => {
+    it('gives `role="none"` to the matches of a re-rendered option', () => {
       const { listbox, state } = listboxOf([option('Alfa', { matches: [[0, 2]] })]);
 
       state.options = [option('Alfa', { matches: [[2, 4]] })];
@@ -659,7 +660,7 @@ describe('createListbox', () => {
       expect(listbox.element.querySelector('strong.ht-listbox__match')?.textContent).toBe('fa');
     });
 
-    it('gives no role to a match an owner draws itself', () => {
+    it('gives `role="none"` to a match an owner draws itself', () => {
       const renderLabel = (li: HTMLLIElement, drawn: ListboxOption) => {
         const match = document.createElement('strong');
 
@@ -669,6 +670,24 @@ describe('createListbox', () => {
       };
       const { listbox } = listboxOf([option('Alfa', { matches: [[0, 2]] })], { renderLabel });
 
+      expect(roles(listbox.element)).toEqual(['none']);
+    });
+
+    it('gives `role="none"` to the match of a reused option that had none, and leaves a plain option plain', () => {
+      const { listbox, state } = listboxOf([option('Alfa', { matches: [[0, 2]] })]);
+      const li = listbox.element.children[0];
+
+      state.options = [option('Alfa')];
+      listbox.render();
+
+      expect(listbox.element.children[0]).toBe(li);
+      expect(roles(listbox.element)).toEqual([]);
+      expect(li.querySelector('[role]')).toBeNull();
+
+      state.options = [option('Alfa', { matches: [[1, 3]] })];
+      listbox.render();
+
+      expect(listbox.element.children[0]).toBe(li);
       expect(roles(listbox.element)).toEqual(['none']);
     });
   });

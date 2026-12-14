@@ -65,7 +65,8 @@ export interface ListboxOptions extends UiContext {
    * Draws the content of an option, in place of the label and its `matches`. For an owner whose
    * labels are not plain text (an editor that shows its choices as HTML). It runs for a new
    * option element and again when the option object or its index changed, and it must replace the
-   * element's content, never add to it. The option's text content is its accessible name.
+   * element's content, never add to it. The option's text content is its accessible name. While
+   * `ariaTags` is on, every `.ht-listbox__match` element it draws gets `role="none"` after it runs.
    */
   renderLabel?(element: HTMLLIElement, option: ListboxOption): void;
   /**
