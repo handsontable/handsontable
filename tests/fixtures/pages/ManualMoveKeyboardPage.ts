@@ -1,5 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, type Bundle } from '../bundle';
+import { MenuPage } from './MenuPage';
 
 type MoveRecord = {
   axis: 'column' | 'row';
@@ -13,6 +14,8 @@ type MoveRecord = {
 type HotWindow = Window & {
   hot: {
     getDataAtRow(row: number): unknown[];
+    getSourceData(): unknown[];
+    loadData(data: unknown[]): void;
     getDataAtCol(col: number): unknown[];
     getSelected(): number[][] | undefined;
     selectCell(row: number, col: number, endRow?: number, endCol?: number): boolean;
@@ -69,6 +72,17 @@ export class ManualMoveKeyboardPage {
    */
   async updateSettings(settings: Record<string, unknown>): Promise<void> {
     await this.page.evaluate(nextSettings => (window as unknown as HotWindow).hot.updateSettings(nextSettings), settings);
+  }
+
+  /**
+   * Loads a copy of the grid's data with `loadData()`, as a sheet switch does.
+   */
+  async reloadData(): Promise<void> {
+    await this.page.evaluate(() => {
+      const { hot } = window as unknown as HotWindow;
+
+      hot.loadData(hot.getSourceData().map(row => (Array.isArray(row) ? [...row] : row)));
+    });
   }
 
   /**
@@ -198,21 +212,17 @@ export class ManualMoveKeyboardPage {
   }
 
   /**
-   * Returns an item of the open context menu by its text.
-   *
-   * @param {string} text The text of the item.
+   * Returns the page object of the context menu.
    */
-  contextMenuItem(text: string): Locator {
-    return this.page.locator('.htContextMenu .htCore td').filter({ hasText: new RegExp(`^${text}$`) });
+  contextMenu(): MenuPage {
+    return new MenuPage(this.page, 'context');
   }
 
   /**
-   * Returns an item of the open dropdown menu by its text.
-   *
-   * @param {string} text The text of the item.
+   * Returns the page object of the column menu.
    */
-  dropdownMenuItem(text: string): Locator {
-    return this.page.locator('.htDropdownMenu .htCore td').filter({ hasText: new RegExp(`^${text}$`) });
+  dropdownMenu(): MenuPage {
+    return new MenuPage(this.page, 'dropdown');
   }
 
   /**

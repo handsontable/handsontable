@@ -235,6 +235,23 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.selected()).toEqual([[1, 2, 1, 2]]);
     });
 
+    test('ends when the data is loaded again, for columns and rows', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g');
+      await grid.reloadData();
+      await press('ArrowRight');
+
+      expect(await grid.columnOrder()).toEqual(COLUMNS);
+
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g');
+      await grid.reloadData();
+      await press('ArrowDown');
+
+      expect(await grid.rowOrder()).toEqual(ROWS);
+      expect(await grid.moves()).toEqual([]);
+    });
+
     test('ends when the selection changes', async() => {
       await grid.cell(1, 1).click();
       await press('ControlOrMeta+Alt+g');
@@ -267,8 +284,10 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       async() => {
         await grid.cell(1, 0).click({ button: 'right' });
 
-        await expect(grid.contextMenuItem('Move column left')).toHaveClass(/htDisabled/);
-        await grid.contextMenuItem('Move column right').click();
+        const menu = grid.contextMenu();
+
+        expect((await menu.itemState('Move column left')).disabled).toBe(true);
+        await menu.clickItem('Move column right');
 
         expect(await grid.columnOrder()).toEqual(['B1', 'A1', 'C1', 'D1', 'E1', 'F1']);
         expect(await grid.selected()).toEqual([[1, 1, 1, 1]]);
@@ -281,15 +300,18 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await grid.rowHeader(1).click();
       await grid.rowHeader(1).click({ button: 'right' });
 
-      await expect(grid.contextMenuItem('Move column right')).toHaveCount(0);
-      await grid.contextMenuItem('Move row down').click();
+      const menu = grid.contextMenu();
+
+      await menu.expectOpen();
+      expect(await menu.itemLabels()).not.toContain('Move column right');
+      await menu.clickItem('Move row down');
 
       expect(await grid.rowOrder()).toEqual(['A1', 'A3', 'A2', 'A4', 'A5', 'A6']);
     });
 
     test('the default column menu moves the column', async() => {
       await grid.dropdownButton(2).click();
-      await grid.dropdownMenuItem('Move column left').click();
+      await grid.dropdownMenu().clickItem('Move column left');
 
       expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
     });
@@ -297,7 +319,7 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
     test('"Move column left" moves toward the left side of the screen in a right-to-left grid', async() => {
       await grid.rebuild({ layoutDirection: 'rtl' });
       await grid.cell(1, 1).click({ button: 'right' });
-      await grid.contextMenuItem('Move column left').click();
+      await grid.contextMenu().clickItem('Move column left');
 
       expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
     });
@@ -306,8 +328,11 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await grid.rebuild({ manualColumnMove: false, manualRowMove: false });
       await grid.cell(1, 1).click({ button: 'right' });
 
-      await expect(grid.contextMenuItem('Move row up')).toHaveCount(0);
-      await expect(grid.contextMenuItem('Move column left')).toHaveCount(0);
+      const menu = grid.contextMenu();
+
+      await menu.expectOpen();
+      expect(await menu.itemLabels()).not.toContain('Move row up');
+      expect(await menu.itemLabels()).not.toContain('Move column left');
       expect(await grid.rowOrder()).toEqual(ROWS);
     });
   });

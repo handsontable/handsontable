@@ -17,6 +17,17 @@ an index map: every step is one call of the plugin's `dragColumns()` / `dragRows
 passes in), so the hooks and `isMovePossible()` (trimmed bounds, the `fixedColumnsEnd` band) are the drag's. The
 plugins own the cancel paths, as they do for a drag.
 
+The keyboard move is not a session of the grid's drag controller (`../../dragController/AGENTS.md`), so none of the
+controller's cancels reach it: the plugins cancel the mover themselves, next to `cancelOwner(this)`. The row plugin
+listens to `beforeLoadData` for it (core cancels a pointer drag there with `dataReplace`), and the column plugin
+cancels it on the `'init'` column sequence change, as it cancels a drag. A `loadData()` with a selection also
+re-lays the selection, which ends the mode through `onSelectionChange`, so `tests/e2e/manual-move-keyboard.spec.ts`
+pins that a load ends the move, not which of the two paths did it.
+
+The menu items, the shortcut and the mover stay as they are while the menus move to semantic DOM: they talk to the
+menu library only through `registerMenuEntries()` and item objects (`../menu/AGENTS.md`), and the spec reads the
+menus through `tests/fixtures/pages/MenuPage.ts`.
+
 ## The traps
 
 - **A keyboard move is one undo step, and `Escape` records none.** `start()` opens an operation and holds it
@@ -64,7 +75,10 @@ plugins own the cancel paths, as they do for a drag.
   disable. `unregisterShortcuts()` never ends the mode by itself.
 - **The menu items join the default menus** (`registerMenuEntries()` with `inDefaults: true`): the context menu for
   both axes, the column menu for columns. That is a visible change for every grid with `contextMenu: true` or
-  `dropdownMenu: true` and a move plugin on.
+  `dropdownMenu: true` and a move plugin on: migration guide 19.0 to 20.0, step 22, and the codemod rule
+  `20.0.0/move-menu-items-in-defaults`. The column menu's entries use `AFTER_FILTERS_ORDER_INDEX`, so they are added
+  after an application's `afterDropdownMenuDefaultOptions` listener and it cannot remove them (the guide says to list
+  the column menu's items instead); the context menu's entries can be filtered there.
 - **The labels name screen sides.** "Move column left" moves toward the higher visual indexes in a right-to-left
   grid, and the arrow keys act in the direction they point (`COLUMN_MOVE_AXIS.getArrowKeys()`).
 
