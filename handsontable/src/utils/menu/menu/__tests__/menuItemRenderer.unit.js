@@ -589,3 +589,59 @@ describe('menuItemRenderer: class names', () => {
     container.remove();
   });
 });
+
+describe('menuItemRenderer: accessible names and submenu state', () => {
+  /**
+   * Opens a context menu with the given items on a fresh grid.
+   *
+   * @param {object} items The `items` of the context menu.
+   * @returns {{ hot: object, items: HTMLElement[], container: HTMLElement }}
+   */
+  function openMenu(items) {
+    const container = document.body.appendChild(document.createElement('div'));
+    const hot = new Handsontable(container, {
+      data: [['A1']],
+      licenseKey: TEST_LICENSE_KEY,
+      contextMenu: { items },
+    });
+
+    hot.selectCell(0, 0);
+    hot.getPlugin('contextMenu').open({ top: 0, left: 0 });
+
+    const menu = hot.getPlugin('contextMenu').menu;
+
+    return { hot, container, items: [...menu.container.querySelectorAll(':scope > .ht-menu__list > li')] };
+  }
+
+  it('should name an item whose name holds markup by the text it shows, not by its tags', () => {
+    const { hot, container, items } = openMenu({
+      bold: { name: '<b>Bold</b> and <i>italic</i> label' },
+      plain: { name: 'Plain' },
+      checked: { name: '<b>Checked</b>', checked: true },
+      named: { name: '<b>Shown</b>', checked: true, ariaLabel: 'Own name' },
+    });
+
+    expect(items[0].getAttribute('aria-label')).toBe('Bold and italic label');
+    expect(items[1].getAttribute('aria-label')).toBe('Plain');
+    expect(items[2].getAttribute('aria-label')).toBe('Checked');
+    expect(items[3].getAttribute('aria-label')).toBe('Own name');
+
+    hot.destroy();
+    container.remove();
+  });
+
+  it('should say that an item opens a submenu, and nothing of the kind on other items', () => {
+    const { hot, container, items } = openMenu({
+      parent: { name: 'Parent', submenu: { items: [{ key: 'parent:child', name: 'Child' }] } },
+      plain: { name: 'Plain' },
+    });
+
+    expect(items[0].getAttribute('aria-haspopup')).toBe('menu');
+    expect(items[0].getAttribute('aria-expanded')).toBe('false');
+    expect(items[1].hasAttribute('aria-haspopup')).toBe(false);
+    expect(items[1].hasAttribute('aria-expanded')).toBe(false);
+
+    hot.destroy();
+    container.remove();
+  });
+});

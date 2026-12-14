@@ -103,6 +103,11 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
     expectItemsHeldByMenu(await menu.ownListAria(ALIGNMENT_SUBMENU));
     // The parent stays a menu of its own while the submenu is open.
     await expect(menu.menuNamed('Context menu')).toBeVisible();
+    // The item that opened it says it opens a menu, and that the menu is open.
+    const opener = menu.menuNamed('Context menu').getByRole('menuitem', { name: 'Alignment', exact: true });
+
+    await expect(opener).toHaveAttribute('aria-haspopup', 'menu');
+    await expect(opener).toHaveAttribute('aria-expanded', 'true');
   });
 
   test('exposes the column menu as a named menu that holds its items directly', async() => {

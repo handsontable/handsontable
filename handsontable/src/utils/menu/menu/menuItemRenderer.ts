@@ -22,6 +22,7 @@ import {
   A11Y_MENU_ITEM_RADIO,
   A11Y_DISABLED,
   A11Y_EXPANDED,
+  A11Y_HASPOPUP,
   A11Y_LABEL,
   A11Y_MENU_ITEM,
   A11Y_TABINDEX,
@@ -59,7 +60,8 @@ const MIXED_MARK = String.fromCharCode(8211);
  * is drawn again, so an element keeps what it was given until it is removed.
  */
 const SEPARATOR_DROPPED_ATTRIBUTES = [
-  'aria-label', 'tabindex', 'aria-disabled', 'aria-expanded', 'aria-checked', 'aria-posinset', 'aria-setsize',
+  'aria-label', 'tabindex', 'aria-disabled', 'aria-haspopup', 'aria-expanded', 'aria-checked', 'aria-posinset',
+  'aria-setsize',
 ];
 
 /**
@@ -131,7 +133,8 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
         ]),
         ...(isFocusable ? [A11Y_TABINDEX(-1)] : []),
         ...(isDisabled ? [A11Y_DISABLED()] : []),
-        ...(isItemSubMenu(item) ? [A11Y_EXPANDED(false)] : []),
+        // An item that opens a submenu says so (`aria-haspopup`) and whether it is open (`aria-expanded`).
+        ...(isItemSubMenu(item) ? [A11Y_HASPOPUP('menu'), A11Y_EXPANDED(false)] : []),
       ]);
 
       if (!isDisabled) {
@@ -139,7 +142,7 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
       }
 
       if (!isItemSubMenu(item)) {
-        removeAttribute(element, ['aria-expanded']);
+        removeAttribute(element, ['aria-haspopup', 'aria-expanded']);
       }
     }
 
@@ -167,6 +170,17 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
       const itemStr = String(itemValue);
 
       fastInnerHTML(wrapper, itemStr, getSanitizer(mainTableHot), 'contextMenu', mainTableHot.rootElement);
+
+      // A `name` may hold markup (`<b>Bold</b>`), which `aria-label` would carry as literal tags. The name is
+      // then the text the label shows, read before the check mark goes in. An explicit `ariaLabel` of a
+      // checkable item still wins.
+      const shownText = wrapper.textContent ?? '';
+
+      const hasOwnAriaLabel = isItemCheckable(item) && ariaLabel !== undefined && ariaLabel !== null;
+
+      if (ariaTags && shownText !== itemStr && !hasOwnAriaLabel) {
+        setAttribute(element, [A11Y_LABEL(shownText.trim())]);
+      }
 
       if (checkedState) {
         // Built here as a DOM node rather than baked into the label string by the item itself.
