@@ -484,15 +484,21 @@ export class CommentPopupPage {
   /**
    * Reads where the error popup's message ends against the popup's inner border edges, and where its scrollbar
    * sits: `scrollbarWidth` is the message's `offsetWidth` less its `clientWidth` and borders (0 for an overlay
-   * scrollbar), and `scrollbarSide` is the side `clientLeft` puts it on.
+   * scrollbar), and `scrollbarSide` is the side `clientLeft` puts it on. It also reads the block axis: the popup's
+   * inner bottom edge and bottom padding, the message's box and block paddings, the title's bottom edge, and the
+   * message's scroll offset and range.
    */
   async errorScrollbarEdge(): Promise<{
     popupInnerLeft: number, popupInnerRight: number, messageLeft: number, messageRight: number,
     scrollbarWidth: number, scrollbarSide: 'left' | 'right' | 'none', scrolls: boolean,
+    popupInnerBottom: number, popupPaddingBottom: number, messageTop: number, messageBottom: number,
+    messagePaddingTop: number, messagePaddingBottom: number, titleBottom: number, scrollTop: number,
+    scrollRange: number,
   }> {
     return this.page.evaluate(() => {
       const popup = document.querySelector('.htValidationMessage') as HTMLElement;
       const message = popup.querySelector('.htValidationMessage__message') as HTMLElement;
+      const title = popup.querySelector('.htValidationMessage__title') as HTMLElement;
       const popupRect = popup.getBoundingClientRect();
       const popupStyle = getComputedStyle(popup);
       const messageRect = message.getBoundingClientRect();
@@ -514,8 +520,30 @@ export class CommentPopupPage {
         scrollbarWidth,
         scrollbarSide,
         scrolls: message.scrollHeight > message.clientHeight + 1,
+        popupInnerBottom: popupRect.bottom - parseFloat(popupStyle.borderBottomWidth),
+        popupPaddingBottom: parseFloat(popupStyle.paddingBottom),
+        messageTop: messageRect.top,
+        messageBottom: messageRect.bottom,
+        messagePaddingTop: parseFloat(messageStyle.paddingTop),
+        messagePaddingBottom: parseFloat(messageStyle.paddingBottom),
+        titleBottom: title.getBoundingClientRect().bottom,
+        scrollTop: message.scrollTop,
+        scrollRange: message.scrollHeight - message.clientHeight,
       };
     });
+  }
+
+  /**
+   * Scrolls the error popup's message to a fraction of its scroll range (0 is the top, 1 the end).
+   *
+   * @param {number} fraction The part of the range to scroll to.
+   */
+  async scrollErrorMessageTo(fraction: number): Promise<void> {
+    await this.page.evaluate((part) => {
+      const message = document.querySelector('.htValidationMessage__message') as HTMLElement;
+
+      message.scrollTop = Math.round((message.scrollHeight - message.clientHeight) * part);
+    }, fraction);
   }
 
   /**

@@ -51,5 +51,25 @@ for (const direction of ['ltr', 'rtl'] as const) {
         expect(edge.scrollbarSide).toBe(direction === 'ltr' ? 'right' : 'left');
       }
     });
+
+    test('cuts the scrolled message at a clean edge above the popup\'s bottom padding band', async({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 300 });
+      await expect.poll(async() => (await grid.errorScrollbarEdge()).scrolls).toBe(true);
+      await grid.scrollErrorMessageTo(0.5);
+      await expect.poll(async() => {
+        const { scrollTop, scrollRange } = await grid.errorScrollbarEdge();
+
+        return scrollTop > 0 && scrollTop < scrollRange;
+      }).toBe(true);
+
+      const edge = await grid.errorScrollbarEdge();
+
+      expect(edge.popupPaddingBottom).toBeGreaterThan(0);
+      expect(edge.messagePaddingBottom).toBe(0);
+      expect(edge.messagePaddingTop).toBe(0);
+      expect(Math.abs((edge.messageBottom + edge.popupPaddingBottom) - edge.popupInnerBottom))
+        .toBeLessThanOrEqual(HALF_PIXEL);
+      expect(edge.messageTop).toBeGreaterThanOrEqual(edge.titleBottom - HALF_PIXEL);
+    });
   });
 }
