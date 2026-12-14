@@ -1,5 +1,4 @@
 import { getScrollableElement, isHTMLElement } from '../../../../../helpers/dom/element';
-import { resolveGridRootElement } from '../axisOwner';
 import type { CloneScrollTarget } from './cloneScrollDrift';
 import type { EngineContext } from '../../wire';
 import type { default as Overlays } from '../overlays';
@@ -761,20 +760,22 @@ export class ScrollSync {
    * @returns {HTMLElement | Window}
    */
   #computeScrollableElement(): HTMLElement | Window {
-    const { wtTable, geometryReader, wtSettings } = this.#deps;
-    const gridRootElement = resolveGridRootElement(wtTable.wtRootElement, wtSettings.getSetting('gridRootElement'));
+    const { wtTable, geometryReader } = this.#deps;
+    const tableParentNode = wtTable.wtRootElement.parentNode;
 
-    // Falls back to getScrollableElement when there is no grid root element (the table is detached).
+    // Use nodeType === 1 instead of instanceof Element so the check works across realms (iframes).
+    // Falls back to getScrollableElement when there is no element parent (null or detached).
     //
-    // Read per axis: the holder is the shared scrolling element as soon as the grid root traps EITHER
+    // Read per axis: the holder is the shared scrolling element as soon as the parent traps EITHER
     // axis. A root that clips only the horizontal axis computes its `overflow` shorthand to
     // `"clip visible"`, which a shorthand comparison misses; the overlays then own their axes
     // separately (`Overlay#trimmingContainer`), and this single answer stays the holder so the wheel
     // translation, the sticky scroll and the scrollbar bands keep treating the grid as one that
     // scrolls inside its box.
-    const isOverflowClip = gridRootElement !== null
+    const isOverflowClip = tableParentNode !== null
+      && tableParentNode.nodeType === 1
       && (() => {
-        const style = geometryReader.getComputedStyle(gridRootElement);
+        const style = geometryReader.getComputedStyle(tableParentNode as Element);
         const traps = (value: string) => value === 'hidden' || value === 'clip';
 
         return traps(style.getPropertyValue('overflow-x')) || traps(style.getPropertyValue('overflow-y'));

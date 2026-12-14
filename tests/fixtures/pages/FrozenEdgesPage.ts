@@ -154,14 +154,13 @@ export class FrozenEdgesPage {
   }
 
   /**
-   * The `aria-owns` attribute of the element that carries the grid role (the wrapper of the tables).
+   * The `aria-owns` attribute of the grid's root element (the element that carries the grid role).
    *
-   * @returns The attribute, or `null` when the element has none.
+   * @returns The attribute, or `null` when the root has none.
    */
   async rootOwns(): Promise<string | null> {
     return this.page.evaluate(
-      () => (window as unknown as { hot: { rootTablesElement: HTMLElement } }).hot.rootTablesElement
-        .getAttribute('aria-owns')
+      () => (window as unknown as { hot: { rootElement: HTMLElement } }).hot.rootElement.getAttribute('aria-owns')
     );
   }
 

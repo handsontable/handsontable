@@ -865,7 +865,7 @@ export async function scrollTableToTheBottom() {
         element.addEventListener('scroll', listener);
       });
     }
-  }, `${helpers.selectors.mainTable} > .ht-grid-tables > .ht_master > .wtHolder`);
+  }, `${helpers.selectors.mainTable} > .ht_master > .wtHolder`);
 }
 
 /**
@@ -892,7 +892,7 @@ export async function scrollTableToTheInlineEnd() {
         element.addEventListener('scroll', listener);
       });
     }
-  }, `${helpers.selectors.mainTable} > .ht-grid-tables > .ht_master > .wtHolder`);
+  }, `${helpers.selectors.mainTable} > .ht_master > .wtHolder`);
 }
 
 /**

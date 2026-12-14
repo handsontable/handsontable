@@ -11,7 +11,6 @@ import { FOCUS_OWNER_SELECTOR, isInsideFocusOwnerOf } from '../../utils/ui/popup
 import { createTabWrapState } from '../../shortcuts/contexts/commands/tabWrapState';
 import { stopImmediatePropagation } from '../../helpers/dom/event';
 import { getDeepActiveElement } from '../../helpers/dom/element';
-import { getGridTreeElement } from '../../utils/gridTreeElement';
 import { FOCUS_SOURCES } from '../constants';
 import { refreshFocusCatchers } from '../scopeManager';
 
@@ -165,23 +164,22 @@ export function focusGridScope(hot: HotInstance) {
     );
   };
 
-  const entryElement = getGridTreeElement(hot);
+  const rootElement = hot.rootElement;
 
   /**
-   * Takes the keyboard from the grid's `treegrid` element (the tables' wrapper inside the root element,
-   * the Tab entry from above) into the grid. That element holds the focus, with no
+   * Takes the keyboard from the grid's root element into the grid. The root holds the focus, with no
    * cell selected, after a focus that no Tab key press brought (assistive technology that moves the
    * keyboard focus with its own cursor, a script calling `focus()`). Tab, Enter and the arrow keys then
    * enter the grid the way a Tab from above does; Shift+Tab is left to the browser and goes to the
    * control before the grid. A key is taken only when the entry moved the focus to a cell: when it did
    * not (`modifyFocusOnTabNavigation` returned `false`), the key keeps its default, so Tab goes on to the
-   * next control and the element never holds the keyboard.
+   * next control and the root never holds the keyboard.
    *
    * @param {KeyboardEvent} event The `keydown` event.
    */
   const onRootKeyDown = (event: KeyboardEvent) => {
     if (
-      event.target !== entryElement ||
+      event.target !== rootElement ||
       !ROOT_ENTRY_KEYS.has(event.key) ||
       event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
       event.isComposing ||
@@ -192,7 +190,7 @@ export function focusGridScope(hot: HotInstance) {
 
     hot.getFocusScopeManager().activateScope(GRID_SCOPE, FOCUS_SOURCES.TAB_FROM_ABOVE);
 
-    if (getDeepActiveElement(hot.rootDocument) === entryElement) {
+    if (getDeepActiveElement(hot.rootDocument) === rootElement) {
       return;
     }
 
@@ -201,9 +199,9 @@ export function focusGridScope(hot: HotInstance) {
     refreshFocusCatchers(hot);
   };
 
-  entryElement.addEventListener('keydown', onRootKeyDown);
+  rootElement.addEventListener('keydown', onRootKeyDown);
   hot.addHookOnce('afterDestroy', () => {
-    entryElement.removeEventListener('keydown', onRootKeyDown);
+    rootElement.removeEventListener('keydown', onRootKeyDown);
   });
 
   hot.getFocusScopeManager().registerScope('grid', container, {

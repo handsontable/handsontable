@@ -8,25 +8,21 @@ import { isInGridScope } from '../scopes/grid';
  * Builds the smallest instance the scope manager reads: a shortcut manager that remembers the active
  * context, and the document and window the event listener and the focus catchers attach to.
  *
- * The grid's root element is built too, with the wrapper of the tables (the `treegrid`) inside it, but it
- * is not placed in the container: a test that wants the
+ * The grid's root element is built too, but it is not placed in the container: a test that wants the
  * grid scope's layout appends it there before it registers the scope.
  *
- * @returns {{ manager: FocusScopeManager, container: HTMLElement, root: HTMLElement, treegrid: HTMLElement,
+ * @returns {{ manager: FocusScopeManager, container: HTMLElement, root: HTMLElement,
  * getActiveContextName: function(): string, setActiveContextName: function(string): void }}
  */
 function makeManager() {
   const wrapper = document.createElement('div');
   const container = document.createElement('div');
   const root = document.createElement('div');
-  const treegrid = document.createElement('div');
 
   const portal = document.createElement('div');
 
   root.className = 'ht-wrapper handsontable';
-  treegrid.className = 'ht-grid-tables';
-  treegrid.setAttribute('role', 'treegrid');
-  root.appendChild(treegrid);
+  root.setAttribute('role', 'treegrid');
   // The class the core gives every grid's wrapper.
   wrapper.className = 'ht-root-wrapper';
   wrapper.appendChild(container);
@@ -39,7 +35,6 @@ function makeManager() {
     rootDocument: document,
     rootWindow: window,
     rootElement: root,
-    rootTablesElement: treegrid,
     rootWrapperElement: wrapper,
     rootPortalElement: portal,
     getShortcutManager: () => ({
@@ -70,7 +65,6 @@ function makeManager() {
     hot,
     portal,
     root,
-    treegrid,
     manager: createFocusScopeManager(hot),
     container,
     getActiveContextName: () => activeContextName,
@@ -820,12 +814,11 @@ describe('FocusScopeManager click outside every scope', () => {
   });
 });
 
-describe('FocusScopeManager with the treegrid element as the Tab entry from above', () => {
+describe('FocusScopeManager with the grid root as the Tab entry from above', () => {
   let manager: FocusScopeManager;
   let container: HTMLElement;
   let portal: HTMLElement;
   let root: HTMLElement;
-  let treegrid: HTMLElement;
   let onActivate: jest.Mock;
 
   const topCatcher = () => container.firstElementChild as HTMLElement;
@@ -851,7 +844,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     const cell = document.createElement('div');
 
     cell.tabIndex = -1;
-    treegrid.appendChild(cell);
+    root.appendChild(cell);
     cell.focus();
 
     return cell;
@@ -864,7 +857,6 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     container = made.container;
     portal = made.portal;
     root = made.root;
-    treegrid = made.treegrid;
     onActivate = jest.fn();
     container.appendChild(root);
     manager.registerScope('grid', container, { onActivate });
@@ -881,8 +873,8 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     manager.deactivateScope('grid');
 
     expect(topCatcher().hasAttribute('tabindex')).toBe(false);
-    expect(treegrid.getAttribute('tabindex')).toBe('0');
-    expect(treegrid.dataset.htFocusSource).toBe('tab_from_above');
+    expect(root.getAttribute('tabindex')).toBe('0');
+    expect(root.dataset.htFocusSource).toBe('tab_from_above');
     expect(bottomCatcher().tabIndex).toBe(0);
   });
 
@@ -894,8 +886,8 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
 
     expect(topCatcher().hasAttribute('tabindex')).toBe(false);
-    expect(treegrid.hasAttribute('tabindex')).toBe(false);
-    expect(treegrid.hasAttribute('data-ht-focus-source')).toBe(false);
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
     expect(bottomCatcher().tabIndex).toBe(-1);
   });
 
@@ -904,7 +896,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     leaveGrid();
 
     pressKey('Tab');
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith('tab_from_above');
@@ -914,7 +906,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     leaveGrid();
 
     pressKey('Tab', { shiftKey: true });
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith('tab_from_above');
@@ -923,9 +915,9 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
   it('should not read a focus that no key press brought to the armed root as a Tab entry', () => {
     leaveGrid();
 
-    treegrid.focus();
+    root.focus();
 
-    expect(document.activeElement).toBe(treegrid);
+    expect(document.activeElement).toBe(root);
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith('unknown');
   });
@@ -935,7 +927,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
 
     pressKey('Tab');
     document.documentElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab', bubbles: true }));
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith('unknown');
@@ -946,7 +938,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
 
     pressKey('Tab');
     pressKey('a');
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledWith('unknown');
   });
@@ -957,7 +949,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
 
     pressKey('Tab');
     focusOutside();
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith('tab_from_above');
@@ -969,7 +961,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     pressKey('Tab');
     document.documentElement.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     document.documentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith('unknown');
@@ -978,12 +970,12 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
   it('should not read a focus on the armed root as a Tab entry after the window lost the focus during ' +
     'the Tab press and got it back on the same element', () => {
     leaveGrid();
-    treegrid.focus();
+    root.focus();
     onActivate.mockClear();
 
     pressKey('Tab');
     window.dispatchEvent(new FocusEvent('blur'));
-    treegrid.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    root.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
 
     expect(onActivate).not.toHaveBeenCalledWith('tab_from_above');
   });
@@ -996,7 +988,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     leaveGrid();
 
     pressKey('Tab', modifiers);
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledWith('unknown');
   });
@@ -1005,7 +997,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     leaveGrid();
 
     window.dispatchEvent(new FocusEvent('blur'));
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith('tab_from_above');
@@ -1014,11 +1006,11 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
   it('should not read the focus the browser gives back to the root, when the window is active again, as ' +
     'a Tab entry', () => {
     leaveGrid();
-    treegrid.focus();
+    root.focus();
     onActivate.mockClear();
 
     window.dispatchEvent(new FocusEvent('blur'));
-    treegrid.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    root.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
 
     expect(onActivate).not.toHaveBeenCalledWith('tab_from_above');
   });
@@ -1027,7 +1019,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     leaveGrid();
 
     focusOutside().blur();
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledWith('unknown');
   });
@@ -1035,10 +1027,10 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
   it('should keep the root focused, and the scope active, on a second focus that no key press brought', () => {
     leaveGrid();
 
-    treegrid.focus();
-    treegrid.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    root.focus();
+    root.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
 
-    expect(document.activeElement).toBe(treegrid);
+    expect(document.activeElement).toBe(root);
     expect(manager.getActiveScopeId()).toBe('grid');
     expect(onActivate).toHaveBeenCalledTimes(1);
   });
@@ -1051,7 +1043,7 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     focusOutside();
     document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
 
-    treegrid.focus();
+    root.focus();
 
     expect(onActivate).toHaveBeenCalledWith('tab_from_above');
   });
@@ -1062,10 +1054,10 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     manager.deactivateScope('grid');
     onActivate.mockClear();
 
-    treegrid.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    treegrid.focus();
-    treegrid.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-    treegrid.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    root.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    root.focus();
+    root.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith('click');
@@ -1083,8 +1075,8 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     item.focus();
     manager.deactivateScope('grid');
 
-    expect(treegrid.hasAttribute('tabindex')).toBe(false);
-    expect(treegrid.hasAttribute('data-ht-focus-source')).toBe(false);
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
     expect(topCatcher().hasAttribute('tabindex')).toBe(false);
   });
 
@@ -1094,8 +1086,8 @@ describe('FocusScopeManager with the treegrid element as the Tab entry from abov
     manager.deactivateScope('grid');
     manager.unregisterScope('grid');
 
-    expect(treegrid.hasAttribute('tabindex')).toBe(false);
-    expect(treegrid.hasAttribute('data-ht-focus-source')).toBe(false);
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(root.hasAttribute('data-ht-focus-source')).toBe(false);
     expect(container.querySelectorAll('.htFocusCatcher')).toHaveLength(0);
   });
 });

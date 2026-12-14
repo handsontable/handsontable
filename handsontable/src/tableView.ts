@@ -46,7 +46,6 @@ import { measureWorkspaceHeight, measureWorkspaceWidth } from './3rdparty/walkon
 import { MIN_SCROLLABLE_SIZE, fitsFrozenBand, resolveFittingFrozenCounts } from './utils/frozenAreaFit';
 import { handleMouseEvent } from './selection/mouseEventHandler';
 import { isRootInstance } from './utils/rootInstance';
-import { getGridTreeElement } from './utils/gridTreeElement';
 import { getSanitizer } from './utils/sanitizer';
 import { resolveWithInstance } from './utils/staticRegister';
 import {
@@ -76,7 +75,7 @@ const GRID_WIDTH_FOLLOWS_CONTENT_CLASS_NAME = 'ht-grid-width-follows-content';
 
 /**
  * The grid options that name and describe the grid, each with the helper that builds its ARIA
- * attribute on the element that carries the grid's role.
+ * attribute on the root element.
  */
 const ROOT_ACCESSIBLE_NAME_OPTIONS: ReadonlyArray<[
   'ariaLabel' | 'ariaLabelledby' | 'ariaDescribedby',
@@ -493,9 +492,9 @@ class TableView {
    */
   #cellPainter: CellPainter;
   /**
-   * The names of the ARIA attributes the grid wrote on the element that carries its role from the
-   * `ariaLabel`, `ariaLabelledby`, and `ariaDescribedby` options. The grid removes only these, so an
-   * attribute that other code wrote on that element stays.
+   * The names of the ARIA attributes the grid wrote on the root element from the `ariaLabel`,
+   * `ariaLabelledby`, and `ariaDescribedby` options. The grid removes only these, so an attribute
+   * that other code wrote on the root element stays.
    *
    * @type {Set<string>}
    */
@@ -810,9 +809,8 @@ class TableView {
   }
 
   /**
-   * Writes the `ariaLabel`, `ariaLabelledby`, and `ariaDescribedby` options onto the element that carries
-   * the grid's role (`getGridTreeElement()`: the tables' wrapper of a root instance) as `aria-label`,
-   * `aria-labelledby`, and `aria-describedby`. A non-empty string sets the attribute.
+   * Writes the `ariaLabel`, `ariaLabelledby`, and `ariaDescribedby` options onto the root element as
+   * `aria-label`, `aria-labelledby`, and `aria-describedby`. A non-empty string sets the attribute.
    * Any other value removes it, but only when the grid wrote it. With `ariaTags` off, the grid writes
    * none of them.
    */
@@ -823,18 +821,18 @@ class TableView {
       return;
     }
 
-    const gridTreeElement = getGridTreeElement(this.hot);
+    const { rootElement } = this.hot;
 
     ROOT_ACCESSIBLE_NAME_OPTIONS.forEach(([optionName, toAttribute]) => {
       const value = settings[optionName];
       const [attributeName] = toAttribute('');
 
       if (typeof value === 'string' && value !== '') {
-        setAttribute(gridTreeElement, [toAttribute(value)]);
+        setAttribute(rootElement, [toAttribute(value)]);
         this.#rootAccessibleNameAttributes.add(attributeName);
 
       } else if (this.#rootAccessibleNameAttributes.has(attributeName)) {
-        removeAttribute(gridTreeElement, attributeName);
+        removeAttribute(rootElement, attributeName);
         this.#rootAccessibleNameAttributes.delete(attributeName);
       }
     });
@@ -867,7 +865,7 @@ class TableView {
         A11Y_PRESENTATION()
       ]);
 
-      setAttribute(getGridTreeElement(this.hot), [
+      setAttribute(rootElement, [
         A11Y_TREEGRID(),
         A11Y_ROWCOUNT(-1),
         A11Y_COLCOUNT(this.hot.countCols()),
@@ -1930,7 +1928,6 @@ class TableView {
       // #13381 it also clipped the root, so the root sized the holder on both axes; now an ancestor that
       // owns the horizontal axis sizes it, and the engine keeps it inside the root's own box.
       widthFollowsRoot: () => this.#isHeightContentDriven(),
-      gridRootElement: this.hot.rootElement,
       preventWheel: () => this.settings.preventWheel,
       viewportColumnRenderingThreshold: () => this.settings.viewportColumnRenderingThreshold,
       viewportRowRenderingThreshold: () => this.settings.viewportRowRenderingThreshold,
@@ -4113,7 +4110,7 @@ class TableView {
    * @returns {number} The value of the `aria-colcount` attribute.
    */
   #getAriaColcount() {
-    return parseInt(getGridTreeElement(this.hot).getAttribute('aria-colcount') ?? '0', 10);
+    return parseInt(this.hot.rootElement.getAttribute('aria-colcount') ?? '0', 10);
   }
 
   /**
@@ -4125,7 +4122,7 @@ class TableView {
     const colCount = this.hot.countCols() + this.#rowHeadersCount;
 
     if (this.#getAriaColcount() !== colCount) {
-      setAttribute(getGridTreeElement(this.hot), [A11Y_COLCOUNT(colCount)]);
+      setAttribute(this.hot.rootElement, [A11Y_COLCOUNT(colCount)]);
     }
   }
 
@@ -4135,7 +4132,7 @@ class TableView {
    * row's index equals the count). A hidden, trimmed, filtered-out, or collapsed row and a row of another
    * page are not renderable, so they are not counted. It runs after every draw of `render()`, the path
    * every change of the row set and of the header rows takes, and writes the attribute only when the
-   * value changed. Until the first render the element holds `-1` (unknown), which `createElements()` writes.
+   * value changed. Until the first render the root holds `-1` (unknown), which `createElements()` writes.
    */
   #syncAriaRowcount() {
     if (!this.hot.getSettings().ariaTags) {
@@ -4144,10 +4141,8 @@ class TableView {
 
     const rowCount = this.#columnHeadersCount + this.countRenderableRows();
 
-    const gridTreeElement = getGridTreeElement(this.hot);
-
-    if (gridTreeElement.getAttribute('aria-rowcount') !== `${rowCount}`) {
-      setAttribute(gridTreeElement, [A11Y_ROWCOUNT(rowCount)]);
+    if (this.hot.rootElement.getAttribute('aria-rowcount') !== `${rowCount}`) {
+      setAttribute(this.hot.rootElement, [A11Y_ROWCOUNT(rowCount)]);
     }
   }
 

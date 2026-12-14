@@ -105,7 +105,6 @@ describe('ScrollSync#getCloneScrollTarget', () => {
     const inlineEndOverlay = createOverlay();
     const deps = {
       rootWindow,
-      wtSettings: { getSetting: () => null },
       wtTable: {
         wtRootElement: document.createElement('div'),
         TABLE: document.createElement('table'),

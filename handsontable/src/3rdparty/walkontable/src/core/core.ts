@@ -10,7 +10,6 @@ import { SelectionManager } from '../selection/manager';
 import type { Overlay } from '../overlay/regions/_base';
 import { objectEach } from '../../../../helpers/object';
 import { addClass, removeClass } from '../../../../helpers/dom/element';
-import { resolveGridRootElement } from '../overlay/axisOwner';
 
 /**
  * @class Walkontable
@@ -53,14 +52,8 @@ export default class Walkontable extends CoreAbstract {
       }
       allClassNames.push(className);
     });
-    const gridRootElement = resolveGridRootElement(
-      this.wtTable.wtRootElement, this.wtSettings.getSetting('gridRootElement')
-    );
-
-    if (gridRootElement) {
-      removeClass(gridRootElement, allClassNames);
-      addClass(gridRootElement, newClassNames);
-    }
+    removeClass(this.wtTable.wtRootElement.parentNode as HTMLElement, allClassNames);
+    addClass(this.wtTable.wtRootElement.parentNode as HTMLElement, newClassNames);
   }
 
   /**

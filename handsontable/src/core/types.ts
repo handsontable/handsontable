@@ -385,7 +385,6 @@ export interface HotInstance {
   rootWrapperElement: HTMLElement;
   rootContainer: HTMLElement;
   table: HTMLTableElement;
-  rootTablesElement: HTMLElement;
   container: HTMLElement;
 
   // State

@@ -12,7 +12,6 @@ import {
   isStartGapCovered,
   isTopGapCovered,
 } from '../../../../../helpers/dom/element';
-import { resolveGridRootElement } from '../../overlay/axisOwner';
 import { stopImmediatePropagation, isRightClick } from '../../../../../helpers/dom/event';
 import { isMobileBrowser, isMobileOrIpadOS } from '../../../../../helpers/browser';
 import {
@@ -2836,9 +2835,7 @@ class Border {
     const { wtTable } = this.wot;
     // Read off the master: a pinned clone's parent is its rail, not the grid root (DEV-127).
     const masterTable = this.wot.cloneSource?.wtTable ?? wtTable;
-    const rootHotElement = resolveGridRootElement(
-      masterTable.wtRootElement, this.wot.wtSettings.getSetting('gridRootElement')
-    );
+    const rootHotElement = masterTable.wtRootElement.parentNode as HTMLElement;
     let getHeaderFn: ((...args: unknown[]) => HTMLElement | undefined) | null = null;
     let dimensionFn: ((el: HTMLElement) => number) | null = null;
     let entireSelectionClassname: string | null = null;
@@ -2864,8 +2861,7 @@ class Border {
       default:
     }
 
-    if (entireSelectionClassname && rootHotElement !== null &&
-        rootHotElement.classList.contains(entireSelectionClassname)) {
+    if (entireSelectionClassname && rootHotElement.classList.contains(entireSelectionClassname)) {
       const headerCount = direction === 'rows'
         ? wtTable.getRowHeadersCount()
         : wtTable.getColumnHeadersCount();
