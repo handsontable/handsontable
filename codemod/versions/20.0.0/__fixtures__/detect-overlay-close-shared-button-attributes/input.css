@@ -17,3 +17,8 @@
 [data-x="a]"] .ht-notification__close {
   color: red;
 }
+
+.ht-notification__close,
+[data-x="a]"] .my-close {
+  color: red;
+}
