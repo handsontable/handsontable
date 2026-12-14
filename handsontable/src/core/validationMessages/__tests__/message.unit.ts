@@ -70,6 +70,23 @@ describe('validation message', () => {
       expect(validationMessage).not.toHaveBeenCalled();
     });
 
+    it('reports a function option that throws, and returns no message', () => {
+      const failure = new Error('Broken message');
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      try {
+        expect(resolveValidationMessage(undefined, 500, {
+          validationMessage: () => {
+            throw failure;
+          },
+        })).toBeUndefined();
+        expect(consoleError).toHaveBeenCalledTimes(1);
+        expect(consoleError.mock.calls[0]).toContain(failure);
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
+
     it('returns no message when neither source has one', () => {
       expect(resolveValidationMessage(undefined, 5, {})).toBeUndefined();
       expect(resolveValidationMessage(undefined, 5, { validationMessage: () => '' })).toBeUndefined();

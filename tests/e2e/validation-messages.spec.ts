@@ -319,7 +319,7 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
   });
 
   test.describe('an open editor', () => {
-    test('shows the message next to the editor of a rejected value, with one announcement', async({ page }) => {
+    test('shows the message next to the editor of a rejected value, and describes the field with it', async({ page }) => {
       await grid.selectCell(0, COLUMN.answer);
       await page.keyboard.press('Enter');
       await expect(grid.textField()).toBeFocused();
@@ -331,6 +331,8 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       await expect(grid.popupMessage()).toHaveText('Enter yes or no');
       await expect(grid.textField()).toBeFocused();
       expect(await grid.isEditorOpened()).toBe(true);
+      await expect(grid.textField()).toHaveAttribute('aria-invalid', 'true');
+      await expect(grid.textField()).toHaveAccessibleDescription('Error. Enter yes or no');
 
       await settleAnnouncements(page);
 
@@ -350,7 +352,26 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
 
       await expect.poll(() => grid.isEditorOpened()).toBe(false);
       await expect(grid.popup()).toBeHidden();
+      await expect(grid.textField()).not.toHaveAttribute('aria-describedby');
       expect(await grid.valueAt(0, COLUMN.answer)).toBe('yes');
+    });
+
+    test('drops the field\'s description once the corrected value is accepted', async({ page }) => {
+      await grid.selectCell(0, COLUMN.answer);
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.type('maybe');
+      await page.keyboard.press('Enter');
+      await expect(grid.textField()).toHaveAccessibleDescription('Error. Enter yes or no');
+
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.type('no');
+      await page.keyboard.press('Enter');
+
+      await expect.poll(() => grid.isEditorOpened()).toBe(false);
+      await expect(grid.popup()).toBeHidden();
+      await expect(grid.textField()).not.toHaveAttribute('aria-describedby');
+      expect(await grid.valueAt(0, COLUMN.answer)).toBe('no');
     });
   });
 });

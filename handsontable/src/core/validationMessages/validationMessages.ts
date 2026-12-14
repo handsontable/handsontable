@@ -73,14 +73,39 @@ function isIndexInView(
 }
 
 /**
- * Removes a cell's link to the copy of the popup's text: the copy's id in `aria-describedby`, keeping every
- * other token.
+ * Reads the tokens of an element's `aria-describedby`.
  *
- * @param {HTMLTableCellElement} TD The cell element.
+ * @param {HTMLElement} element The element.
+ * @returns {string[]}
+ */
+function readDescribedBy(element: HTMLElement): string[] {
+  return (element.getAttribute(DESCRIBED_BY_ATTRIBUTE) ?? '').split(' ').filter(token => token !== '');
+}
+
+/**
+ * Points an element at the copy of the popup's text: the copy's id at the end of its `aria-describedby`,
+ * keeping every other token.
+ *
+ * @param {HTMLElement} element The element.
  * @param {string} id The id of the copy.
  */
-function unlinkCell(TD: HTMLTableCellElement, id: string): void {
-  const describedBy = (TD.getAttribute(DESCRIBED_BY_ATTRIBUTE) ?? '').split(' ').filter(token => token !== '');
+function linkElement(element: HTMLElement, id: string): void {
+  const describedBy = readDescribedBy(element);
+
+  if (describedBy[describedBy.length - 1] !== id) {
+    setAttribute(element, [A11Y_DESCRIBED_BY([...describedBy.filter(token => token !== id), id].join(' '))]);
+  }
+}
+
+/**
+ * Removes an element's link to the copy of the popup's text: the copy's id in `aria-describedby`, keeping every
+ * other token.
+ *
+ * @param {HTMLElement} element The element.
+ * @param {string} id The id of the copy.
+ */
+function unlinkElement(element: HTMLElement, id: string): void {
+  const describedBy = readDescribedBy(element);
   const otherDescriptions = describedBy.filter(token => token !== id);
 
   if (otherDescriptions.length === describedBy.length) {
@@ -88,9 +113,9 @@ function unlinkCell(TD: HTMLTableCellElement, id: string): void {
   }
 
   if (otherDescriptions.length === 0) {
-    removeAttribute(TD, DESCRIBED_BY_ATTRIBUTE);
+    removeAttribute(element, DESCRIBED_BY_ATTRIBUTE);
   } else {
-    setAttribute(TD, [A11Y_DESCRIBED_BY(otherDescriptions.join(' '))]);
+    setAttribute(element, [A11Y_DESCRIBED_BY(otherDescriptions.join(' '))]);
   }
 }
 
@@ -109,7 +134,8 @@ function unlinkCell(TD: HTMLTableCellElement, id: string): void {
  * The focus never moves into the popup. While the popup is shown, the cell points through `aria-describedby` (the
  * cell already carries `aria-invalid`) at a visually hidden copy of its text inside the grid's root element, and the
  * popup makes no announcement. The link is written before the focus reaches the cell, so a screen reader reads the
- * message when it reads the cell. The copy lives in the root, not in the portal, because an id has to resolve in the
+ * message when it reads the cell. For a rejected edit, the editor's field, which keeps the focus, points at the copy
+ * too. The copy lives in the root, not in the portal, because an id has to resolve in the
  * tree the cell is in (a grid inside a shadow root).
  */
 export class ValidationMessages {
@@ -149,6 +175,10 @@ export class ValidationMessages {
    * The cell element the ARIA link was written on, while it holds it.
    */
   #linkedCell: HTMLTableCellElement | null = null;
+  /**
+   * The field of the open editor of a rejected edit the ARIA link was written on, while it holds it.
+   */
+  #linkedField: HTMLElement | null = null;
   /**
    * The timer that opens the popup for the cell under the pointer.
    */
@@ -301,7 +331,7 @@ export class ValidationMessages {
       return undefined;
     }
 
-    const cellMeta = this.hot.getCellMeta(row, column);
+    const cellMeta = this.hot.getCellMetaTransient(row, column);
 
     return cellMeta.valid === false ? readInvalidReason(cellMeta) : undefined;
   }
@@ -551,30 +581,44 @@ export class ValidationMessages {
    * cell's ARIA attributes, so the link is written again after each render. Nothing is written while `ariaTags`
    * is off.
    *
+   * While the popup shows a rejected edit, the editor's field, which keeps the focus and carries `aria-invalid`,
+   * points at the same copy too (the element `getInvalidStateElement()` returns), so a screen reader finds the
+   * reason on the element it is on. The link is removed when the edit is no longer rejected or the editor closes.
+   *
    * @param {boolean} linked Whether the cell points at the popup.
    */
   #link(linked: boolean): void {
     const cell = this.#activeCell;
-    const rendered = cell ? this.hot.getCell(cell.row, cell.col, true) : null;
-    const TD = linked && this.#popup && this.hot.getSettings().ariaTags ? rendered : null;
+    const canLink = linked && !!this.#popup && !!this.hot.getSettings().ariaTags;
+    const TD = canLink && cell ? this.hot.getCell(cell.row, cell.col, true) : null;
+    const field = canLink && this.#rejected && isSamePopupCell(this.#rejected, cell) ?
+      this.hot.getActiveEditor()?.getInvalidStateElement() ?? null : null;
 
     if (this.#linkedCell && this.#linkedCell !== TD) {
-      unlinkCell(this.#linkedCell, this.#descriptionId());
+      unlinkElement(this.#linkedCell, this.#descriptionId());
       this.#linkedCell = null;
     }
 
-    if (!TD) {
+    if (this.#linkedField && this.#linkedField !== field) {
+      unlinkElement(this.#linkedField, this.#descriptionId());
+      this.#linkedField = null;
+    }
+
+    if (!TD && !field) {
       return;
     }
 
     const id = this.#writeDescription();
-    const describedBy = (TD.getAttribute(DESCRIBED_BY_ATTRIBUTE) ?? '').split(' ').filter(token => token !== '');
 
-    if (describedBy[describedBy.length - 1] !== id) {
-      setAttribute(TD, [A11Y_DESCRIBED_BY([...describedBy.filter(token => token !== id), id].join(' '))]);
+    if (TD) {
+      linkElement(TD, id);
+      this.#linkedCell = TD;
     }
 
-    this.#linkedCell = TD;
+    if (field) {
+      linkElement(field, id);
+      this.#linkedField = field;
+    }
   }
 
   /**
