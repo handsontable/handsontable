@@ -464,7 +464,7 @@ export class Comments extends BasePlugin {
     });
 
     if (!this.#displaySwitch) {
-      this.#displaySwitch = new DisplaySwitch(this.getSetting<number>('displayDelay'));
+      this.#displaySwitch = new DisplaySwitch(this.getSetting<number>('displayDelay'), this.hot);
       this.#displaySwitch.addLocalHook('hide', () => {
         this.hide();
         this.#showSelectionComment();
@@ -521,6 +521,7 @@ export class Comments extends BasePlugin {
     this.addHook('afterUndo', this.#onAfterUndoRedo);
     this.addHook('afterRedo', this.#onAfterUndoRedo);
     this.addHook('afterBeginEditing', this.#onAfterBeginEditing);
+    this.addHook('afterRender', this.#onSelectionChange);
     this.addHook('afterSelectionEnd', this.#onSelectionChange);
     this.addHook('afterDeselect', this.#onSelectionChange);
     this.#stopStackListener = onCellPopupStackChange(this.hot, this.#onCellPopupStackChange);

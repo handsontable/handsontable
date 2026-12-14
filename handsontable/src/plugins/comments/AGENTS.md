@@ -68,7 +68,7 @@ document listener gets the *retargeted shadow host*. That is intrinsic to event 
 a sandboxed host.
 
 Left undeduped, one hover shows the tooltip from the shadow-root listener and then hides it from the
-document listener — which also clears the display switch's flag, so the debounced show is dropped and the
+document listener — which also clears the display switch's flag, so the pending show is dropped and the
 tooltip never appears at all (#8624 / DEV-2596). So:
 
 - **An event is claimed by the first listener that receives it.** The shadow-root listener runs first (the
@@ -105,8 +105,10 @@ the textarea inside the follower's `ResizeObserver` callback raised the browser'
 
 ## The selection opens the comment, read only
 
-The comment of the cell the selection's highlight is on opens on `afterSelectionEnd` and `afterDeselect`
-(`#onSelectionChange`, `#showSelectionComment`), as the error popup does: the keyboard reaches a comment with no
+The comment of the cell the selection's highlight is on opens in the render the selection move makes
+(`afterRender`), and again on `afterSelectionEnd` and `afterDeselect` (`#onSelectionChange`, `#showSelectionComment`,
+which does nothing for a cell it already handled), as the error popup does. A key ends its selection on `keyup`
+only, so with `afterSelectionEnd` alone the comment opened one task, or a whole key hold, after the error popup: the keyboard reaches a comment with no
 pointer. It takes no focus (`#shownBySelection`), and it closes when the highlight leaves the cell. A focused
 editor is left alone. The comment shortcut and "Edit comment" still open it for editing. When the display
 switch hides a hover comment, the selection comment of the highlighted cell opens again.
@@ -142,15 +144,18 @@ switch hides a hover comment, the selection comment of the highlighted cell open
 
 Pinned by `tests/e2e/comment-popup.spec.ts`.
 
-## `DisplaySwitch` owns the show/hide delays
+## `DisplaySwitch` holds the show/hide state; the cell popup stack's clock owns the timers
 
-Show is a `debounce`d call whose reference is **immutable** (re-creating it per hover would never fire);
-hide is a plain `setTimeout`. The API is `show(range)` / `hide()` / `cancelHiding()` / `keepVisible()` /
-`cancel()` / `updateDelay()` —
-`updateDelay()` is what builds the debounced show, so it is also the constructor path.
+The API is `show(range)` / `hide()` / `cancelHiding()` / `keepVisible()` / `cancelShow()` / `cancel()` /
+`updateDelay()`. The switch starts no timer of its own: `show()` and `hide()` join the open and close steps of the
+cell's popups on the shared hover clock (`../../utils/ui/popup/cellPopupHover.ts`, `../../utils/ui/AGENTS.md`), with
+the grid as owner (`new DisplaySwitch(displayDelay, hot)`; without an owner, as in its unit tests, it keeps a clock of
+its own). The comment's `displayDelay` is the pace of the open step, so on a cell with an error popup both open after
+`displayDelay` in one task, and both close in one task after 250 ms. A second `show()` for the same cell joins the
+pending step and does not start the delay again; one for another cell replaces it.
 
-**`disablePlugin()` calls `cancel()` first**, and `destroy()` does too. `cancel()` drops the debounced
-show, the tracked hide timer and the carried-over range, and sets the flag back to its initial `true`.
+**`disablePlugin()` calls `cancel()` first**, and `destroy()` does too. `cancel()` takes the comment out of
+the pending open and close steps, drops the carried-over range, and sets the flag back to its initial `true`.
 Without it a hover that armed a show just before `updateSettings({ comments: false })`, or a switch to a
 sheet that turns the plugin off, opened the editor a moment later over a grid with the plugin off, and
 neither Escape nor a click outside closed it: those handlers went with the plugin. Pinned by
@@ -171,10 +176,9 @@ dropped every hover-armed show and every armed hide. Pinned by `__tests__/commen
 Its internal flag records whether the last action was a show or a hide. Anything that hides the tooltip
 clears that flag — which is exactly the shadow-DOM double-binding failure above.
 
-`hide()` reassigns `hidingTimer` **without clearing the previous one**, so several timers can be pending at
-once and `cancelHiding()` only ever clears the last. It still works, because every timer callback re-checks
-`wasLastActionShow` and `cancelHiding()` flips that to `true` — the flag is what does the work, not the
-`clearTimeout`. Do not "simplify" that check away.
+A second `hide()` joins the pending close step and does not start it again. The step's callback still re-checks
+`wasLastActionShow`, and `hide()` never cancels a pending show (the flag gates it, and `cancelHiding()` reviving it
+is long-standing behavior). Do not "simplify" those checks away.
 
 ## Being over the editor must CANCEL a pending hide
 
@@ -223,34 +227,23 @@ only its own job (dropping a repeated event for one cell) across a trip over the
 
 **Cancelling a hide also revives a show, so the hold uses `keepVisible()` and not `cancelHiding()`.**
 `cancelHiding()` sets `wasLastActionShow` back to `true`, and that flag is the only thing suppressing a
-debounced show that a later `hide()` had already overruled — `hide()` never clears the pending show, and
+pending show that a later `hide()` had already overruled — `hide()` never clears the pending show, and
 cannot, because the show is what a hover asked for. So a plain `cancelHiding()` here lets a show armed for
 *another* commented cell fire a moment later, and the comment on screen is replaced while the pointer rests
-on the editor. Measured with three pointer moves inside one 250 ms window. `keepVisible()` drops the pending
-show first (the `debounce` helper returns a function carrying `cancel()`), then cancels the hide.
+on the editor. Measured with three pointer moves inside one 250 ms window. `keepVisible()` takes the comment
+out of the pending open step first, then cancels the hide.
 
-**And `updateDelay()` has to cancel, carry over, AND skip — all three.** It is the `updatePlugin()` path, so
-the wrappers reach it on every commit, and a settings update inside the 250 ms display delay is ordinary
-rather than exotic. Each half of the rule is a defect on its own, and the first two were shipped one after
-the other:
+**And `updateDelay()` has to carry over, drop, AND skip.** It is the `updatePlugin()` path, so the wrappers
+reach it on every commit, and a settings update inside the display delay is ordinary rather than exotic:
 
-- **Cancel.** A `debounce()` result keeps its timer inside its own closure, so overwriting the field leaves
-  that timer live with nothing holding a reference to stop it — and it still closes over the instance, so it
-  reads `wasLastActionShow` and shows a comment anyway. `keepVisible()` can only reach the *current*
-  function, so one orphan defeats it.
-- **Carry over.** Cancelling alone drops a hover the user already started, and the comment then never
-  appears until the pointer moves again. `#pendingShowRange` is the only piece of that state living outside
-  the closure, which is what lets the rebuild re-arm it on the replacement. **`hide()` clears that field**,
-  because a hide overrules the hover: re-arming an overruled show puts a copy of it beyond the reach of the
-  flag that was suppressing it, and the next `cancelHiding()` — which is what `showAtCell()` does when
-  another cell's comment is opened — then lets the stale timer replace it. The armed timer itself is still
-  left alone by `hide()`; the flag gating it, and `cancelHiding()` reviving it, are long-standing behavior.
-- **Skip.** When the delay is unchanged there is nothing to rebuild, so `updateDelay()` returns early and a
-  pending show keeps its original schedule. That is the common call by a distance, and it keeps an unrelated
-  settings update from disturbing the hover's timing at all.
+- **Carry over.** A pending show (`#pendingShowRange`) joins the open step again with the new pace, so a hover
+  the user already started still opens the comment.
+- **Drop.** **`hide()` clears `#pendingShowRange`**, because a hide overrules the hover. A delay change then takes
+  the comment out of the open step: kept, the overruled show would wait there for the next `cancelHiding()` -
+  which is what `showAtCell()` does when another cell's comment is opened - and replace that comment.
+- **Skip.** When the delay is unchanged, `updateDelay()` returns early and a pending show keeps its schedule.
 
-All three are pinned by `displaySwitch.unit.ts`, and each test is red without its own half. A test that
-stubs `showDebounced` must give the stub a `cancel`, which is what the field's type has always promised.
+All three are pinned by `displaySwitch.unit.ts` and `commentsDisableHover.unit.js`.
 
 The pointer cases are pinned by `tests/e2e/comments-editor-resize.spec.ts`.
 

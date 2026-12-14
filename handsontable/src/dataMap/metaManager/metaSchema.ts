@@ -1884,6 +1884,9 @@ export default (): Record<string, unknown> => {
      * | `readOnly`     | `true` \| `false` (default) | `true`: Make comments read-only                     |
      * | `style`        | An object                   | Set comment boxes' `width` and `height` (in pixels) |
      *
+     * When a cell has both a comment and a validation error message ([`validationMessages`](#validationmessages)),
+     * the comment and the error message open and close together, and on hover both open after `displayDelay`.
+     *
      * Read more:
      * - [Comments](@/guides/cell-features/comments/comments.md)
      * - [Context menu](@/guides/accessories-and-menus/context-menu/context-menu.md)

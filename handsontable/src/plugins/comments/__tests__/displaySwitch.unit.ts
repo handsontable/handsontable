@@ -5,24 +5,27 @@ const DEFAULT_HIDE_DELAY = 250;
 
 describe('Comments', () => {
   describe('DisplaySwitch', () => {
-    it('should fill `showDebounced` function properly after constructing object', () => {
+    it('should not arm any timer after constructing object', () => {
+      jest.useFakeTimers();
+
       const displaySwitch = new DisplaySwitch(200);
 
-      expect(typeof displaySwitch.showDebounced).toBe('function');
-      expect(displaySwitch.showDebounced.name).toBe('_debounce');
+      expect(displaySwitch.getPendingShowCell()).toBeNull();
+      expect(jest.getTimerCount()).toBe(0);
     });
   });
 
   describe('DisplaySwitch.show', () => {
-    it('should call `showDebounced` function after triggering `show` function', () => {
+    it('should arm a show for the range after triggering `show` function', () => {
       const displaySwitch = new DisplaySwitch(200);
-
-      displaySwitch.showDebounced = jasmine.createSpy('showDebounced');
       const range = { from: new CellCoords(0, 1) };
+
+      jest.useFakeTimers();
 
       displaySwitch.show(range);
 
-      expect(displaySwitch.showDebounced).toHaveBeenCalledWith(range);
+      expect(displaySwitch.getPendingShowCell()).toEqual({ row: 0, col: 1 });
+      expect(jest.getTimerCount()).toBe(1);
     });
 
     it('should set `wasLastActionShow` variable to `true`', () => {
@@ -86,8 +89,6 @@ describe('Comments', () => {
     it('should set `wasLastActionShow` variable to `false`', () => {
       const displaySwitch = new DisplaySwitch(200);
 
-      displaySwitch.showDebounced = jasmine.createSpy('showDebounced');
-
       displaySwitch.hide();
 
       expect(displaySwitch.wasLastActionShow).toBe(false);
@@ -123,65 +124,63 @@ describe('Comments', () => {
       expect(onHide).not.toHaveBeenCalled();
     });
 
-    it('should set timer properly', () => {
+    it('should keep one pending hide for repeated `hide` calls, on its first schedule', () => {
       const displaySwitch = new DisplaySwitch(700);
+      const onHide = jasmine.createSpy('onHide');
 
+      jest.useFakeTimers();
+
+      displaySwitch.addLocalHook('hide', onHide);
+      displaySwitch.hide();
+      jest.advanceTimersByTime(DEFAULT_HIDE_DELAY - 100);
       displaySwitch.hide();
 
-      const savedhidingTimer = displaySwitch.hidingTimer;
+      expect(jest.getTimerCount()).toBe(1);
 
-      expect(typeof savedhidingTimer).toBe('number');
+      jest.advanceTimersByTime(100);
 
-      displaySwitch.hide();
-
-      expect(savedhidingTimer).not.toEqual(displaySwitch.hidingTimer);
+      expect(onHide).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe('DisplaySwitch.showDebounced', () => {
-    it('should call `showDebounced` function after defined delay', () => {
+  describe('DisplaySwitch show delay', () => {
+    it('should run the `show` local hook after the defined delay and not before', () => {
       const displaySwitch = new DisplaySwitch(1000);
+      const onShow = jasmine.createSpy('onShow');
       const range = { from: new CellCoords(0, 1) };
 
       jest.useFakeTimers();
-      const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
 
-      setTimeoutSpy.mockClear();
+      displaySwitch.addLocalHook('show', onShow);
+      displaySwitch.show(range);
+      jest.advanceTimersByTime(999);
 
-      displaySwitch.showDebounced(range);
+      expect(onShow).not.toHaveBeenCalled();
 
-      expect(setTimeoutSpy.mock.calls.length).toBe(1);
-      expect(setTimeoutSpy.mock.calls[0][1]).toBe(1000);
+      jest.advanceTimersByTime(1);
+
+      expect(onShow).toHaveBeenCalledWith(0, 1);
     });
   });
 
   describe('DisplaySwitch.updateDelay', () => {
-    it('should update `showDebounced` function delay', () => {
+    it('should show after the updated delay', () => {
       const displaySwitch = new DisplaySwitch(1000);
+      const onShow = jasmine.createSpy('onShow');
       const range = { from: new CellCoords(0, 1) };
-      const cachedShowDebounced = jasmine.createSpy('cachedShowDebounced');
-
-      // The real value is always a `debounce()` result, which carries `cancel` - and `updateDelay`
-      // calls it before replacing the function, so the stub has to carry it too.
-      cachedShowDebounced.cancel = jasmine.createSpy('cancel');
-
-      displaySwitch.showDebounced = cachedShowDebounced;
 
       jest.useFakeTimers();
-      const setTimeoutSpy = jest.spyOn(global, 'setTimeout');
 
-      setTimeoutSpy.mockClear();
-
+      displaySwitch.addLocalHook('show', onShow);
       displaySwitch.updateDelay(800);
-
-      expect(cachedShowDebounced).not.toBe(displaySwitch.showDebounced);
-
       displaySwitch.show(range);
-      jest.runAllTimers();
+      jest.advanceTimersByTime(799);
 
-      expect(cachedShowDebounced).not.toHaveBeenCalled();
-      expect(setTimeoutSpy.mock.calls.length).toBe(1);
-      expect(setTimeoutSpy.mock.calls[0][1]).toBe(800);
+      expect(onShow).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(1);
+
+      expect(onShow).toHaveBeenCalledTimes(1);
     });
 
     it('should keep a pending show when the delay did not change', () => {
@@ -291,19 +290,15 @@ describe('Comments', () => {
       expect(onHide).not.toHaveBeenCalled();
     });
 
-    it('should set timer value to `null`', () => {
+    it('should leave no pending timer', () => {
       const displaySwitch = new DisplaySwitch(700);
-      const onHide = jasmine.createSpy('onHide');
 
       jest.useFakeTimers();
 
-      displaySwitch.addLocalHook('hide', onHide);
       displaySwitch.hide();
       displaySwitch.cancelHiding();
 
-      jest.runAllTimers();
-
-      expect(displaySwitch.hidingTimer).toBeNull();
+      expect(jest.getTimerCount()).toBe(0);
     });
   });
 

@@ -23,6 +23,11 @@ import {
 } from '../../utils/ui/popup/cellClip';
 import { getRenderedPopupCell, isPopupCellInView } from '../../utils/ui/popup/cellInView';
 import { CELL_POPUP_RANK, isInOtherCellPopup, reportCellPopup } from '../../utils/ui/popup/cellPopupStack';
+import {
+  CELL_POPUP_HOVER_DELAY,
+  cancelCellPopupHover,
+  scheduleCellPopupHover,
+} from '../../utils/ui/popup/cellPopupHover';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
 import { formatReaderText, readInvalidReason, type InvalidReason } from './message';
 
@@ -35,7 +40,7 @@ export const SETTING_KEY = 'validationMessages';
  * How long the pointer rests on an invalid cell before the popup opens, and how long the popup stays after the
  * pointer left the cell and the popup, in milliseconds.
  */
-export const HOVER_DELAY = 250;
+export const HOVER_DELAY = CELL_POPUP_HOVER_DELAY;
 
 const POPUP_CLASS_NAME = 'htValidationMessage';
 const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';
@@ -133,13 +138,9 @@ export class ValidationMessages {
    */
   #linkedCell: HTMLTableCellElement | null = null;
   /**
-   * The timer that opens the popup for the cell under the pointer.
+   * The selected cell the last render saw, so the render applies the selection rule once per move.
    */
-  #showTimer: ReturnType<typeof setTimeout> | null = null;
-  /**
-   * The timer that runs a pointer leave.
-   */
-  #hideTimer: ReturnType<typeof setTimeout> | null = null;
+  #renderedSelectionCell: PopupCell | null = null;
   /**
    * The cell the popup is shown for, or `null` while it is hidden.
    */
@@ -252,6 +253,7 @@ export class ValidationMessages {
     this.#hooks = [];
     this.eventManager.clear();
     this.#sources.reset();
+    this.#renderedSelectionCell = null;
     this.#rejected = null;
     this.#stopListeningToEditor();
     this.#popup?.remove();
@@ -569,39 +571,32 @@ export class ValidationMessages {
   }
 
   /**
-   * Opens the popup for the cell under the pointer after the hover delay.
+   * Opens the popup for the cell under the pointer after the hover delay. The popup joins the open step of its
+   * cell's popups (`scheduleCellPopupHover()`), so it opens in the same task as the cell's comment, after the
+   * comment's `displayDelay` when the cell has one.
    *
    * @param {PopupCell} cell The cell.
    */
   #scheduleShow(cell: PopupCell): void {
-    this.#cancelShow();
-    this.#showTimer = this.hot._registerTimeout(() => {
-      this.#showTimer = null;
-
+    scheduleCellPopupHover(this.hot, 'open', CELL_POPUP_RANK.validationError, cell, () => {
       if (isSamePopupCell(this.#sources.pointer, cell)) {
         this.#show(cell, 'hover');
       }
-    }, HOVER_DELAY);
+    });
   }
 
   /**
    * Cancels a pending open.
    */
   #cancelShow(): void {
-    if (this.#showTimer !== null) {
-      this.hot.rootWindow.clearTimeout(this.#showTimer);
-      this.#showTimer = null;
-    }
+    cancelCellPopupHover(this.hot, 'open', CELL_POPUP_RANK.validationError);
   }
 
   /**
    * Cancels a pending pointer leave.
    */
   #cancelHide(): void {
-    if (this.#hideTimer !== null) {
-      this.hot.rootWindow.clearTimeout(this.#hideTimer);
-      this.#hideTimer = null;
-    }
+    cancelCellPopupHover(this.hot, 'close', CELL_POPUP_RANK.validationError);
   }
 
   /**
@@ -696,13 +691,10 @@ export class ValidationMessages {
       return;
     }
 
-    if (this.#hideTimer === null) {
-      this.#hideTimer = this.hot._registerTimeout(() => {
-        this.#hideTimer = null;
-        this.#sources.pointer = null;
-        this.#leave();
-      }, HOVER_DELAY);
-    }
+    scheduleCellPopupHover(this.hot, 'close', CELL_POPUP_RANK.validationError, null, () => {
+      this.#sources.pointer = null;
+      this.#leave();
+    });
   };
 
   /**
@@ -788,16 +780,22 @@ export class ValidationMessages {
   }
 
   /**
-   * Opens the popup for an invalid cell the selection moved to, when the selection did not hold it yet. The
-   * `afterRender` listener calls it so the cell is described before the focus reaches it; a selection that left
-   * an invalid cell is left to `afterSelectionEnd` and `afterDeselect`.
+   * Applies the selection rule in the render a selection move makes, once per move: the `afterRender` listener
+   * calls it so an invalid cell is described before the focus reaches it, and so the popup opens and closes in
+   * the same render as the cell's comment (a key ends its selection on `keyup` only). A render that did not move
+   * the selection does nothing, or a pending hover popup would open at once.
    */
-  #openForNewSelectedCell(): void {
+  #followSelectedCell(): void {
     const cell = this.#readSelectedCell();
+    const previous = this.#renderedSelectionCell;
 
-    if (cell && !isSamePopupCell(cell, this.#sources.selection) && this.getMessage(cell.row, cell.col)) {
-      this.#onSelectionChange();
+    this.#renderedSelectionCell = cell;
+
+    if (cell === previous || isSamePopupCell(cell, previous)) {
+      return;
     }
+
+    this.#onSelectionChange();
   }
 
   /**
@@ -838,7 +836,7 @@ export class ValidationMessages {
    */
   #onAfterRender = (): void => {
     this.#dropStaleRejection();
-    this.#openForNewSelectedCell();
+    this.#followSelectedCell();
 
     const cell = this.#rejected ?? this.#activeCell;
 

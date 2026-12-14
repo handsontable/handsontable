@@ -302,7 +302,7 @@ With the option on, Handsontable shows the message in a popup:
 
 The popup's title is the message's own `title`, or a translated "Error". <kbd>Escape</kbd> hides the popup. A screen reader reads the message together with the invalid cell.
 
-When the invalid cell also has a [comment](@/guides/cell-features/comments/comments.md), the comment shows under the popup. When you scroll, the popups scroll with the selected cell and slide under the headers and frozen rows or columns, as the cell does.
+When the invalid cell also has a [comment](@/guides/cell-features/comments/comments.md), the comment shows under the popup, and the two open and close together. On hover, they open after the comments' [`displayDelay`](@/api/options.md#comments). When you scroll, the popups scroll with the selected cell and slide under the headers and frozen rows or columns, as the cell does.
 
 ## Validate decimal numbers with dot or comma separators
 

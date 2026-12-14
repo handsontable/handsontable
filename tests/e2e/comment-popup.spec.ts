@@ -336,6 +336,103 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
     });
   });
 
+  test.describe('the popups of one cell open and close together', () => {
+    /**
+     * Asserts that the error popup and the comment changed their visibility in the same tasks, and that the
+     * comment never moved while it showed.
+     */
+    function expectTogether(changes: Array<{ error: boolean, comment: boolean, commentTop: number | null }>) {
+      expect(changes.length).toBeGreaterThan(0);
+      expect(changes.filter(change => change.error !== change.comment)).toEqual([]);
+      expect(new Set(changes.filter(change => change.comment).map(change => change.commentTop)).size)
+        .toBeLessThanOrEqual(1);
+    }
+
+    test('on hover in and out', async({ page }) => {
+      await grid.startStackRecorder();
+      await grid.cell(...ERROR_AND_COMMENT).hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+
+      await grid.cell(3, 0).hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+
+      expectTogether(await grid.stackChanges());
+    });
+
+    test('on hover in, and the pointer leaving the grid', async({ page }) => {
+      await grid.startStackRecorder();
+      await grid.cell(...ERROR_AND_COMMENT).hover();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+      await grid.parkPointer();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+
+      expectTogether(await grid.stackChanges());
+    });
+
+    test('on the keyboard moving in and out', async({ page }) => {
+      await grid.selectCell(1, 0);
+      await grid.startStackRecorder();
+      await page.keyboard.press('ArrowUp');
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+
+      await page.keyboard.press('ArrowDown');
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+
+      expectTogether(await grid.stackChanges());
+    });
+
+    test('after the comments\' displayDelay, which a cell with a comment only keeps too', async({ page }) => {
+      await grid.setCommentDisplayDelay(600);
+      await grid.startStackRecorder();
+      await grid.cell(...ERROR_AND_COMMENT).hover();
+      await page.clock.runFor(500);
+
+      await expect(grid.errorPopup()).toBeHidden();
+      await expect(grid.comment()).toBeHidden();
+
+      await page.clock.runFor(200);
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+
+      expectTogether(await grid.stackChanges());
+
+      await grid.parkPointer();
+      await page.clock.runFor(HOVER_DELAY_MS * 2);
+      await grid.cell(...COMMENT_ONLY).hover();
+      await page.clock.runFor(500);
+
+      await expect(grid.comment()).toBeHidden();
+
+      await page.clock.runFor(200);
+
+      await expect(grid.comment()).toBeVisible();
+    });
+
+    test('an error popup alone keeps its own delay', async({ page }) => {
+      await grid.setCommentDisplayDelay(600);
+      await grid.setValue(5, 0, 900);
+      await grid.cell(5, 0).hover();
+      await page.clock.runFor(HOVER_DELAY_MS + 10);
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeHidden();
+    });
+  });
+
   test.describe('the grid\'s own scroll', () => {
     test('closes a comment the pointer opened', async({ page }) => {
       await grid.cell(...COMMENT_ONLY).hover();

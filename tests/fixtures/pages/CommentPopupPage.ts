@@ -47,6 +47,16 @@ export interface ClipState {
 }
 
 /**
+ * One change the stack recorder saw: whether the error popup and the comment show, and the comment's top edge,
+ * after a task that changed any of them. Changes made in one task land in one entry.
+ */
+export interface StackChange {
+  error: boolean;
+  comment: boolean;
+  commentTop: number | null;
+}
+
+/**
  * The in-page state the fixture keeps.
  */
 interface CommentPopupWindow {
@@ -61,6 +71,7 @@ interface CommentPopupWindow {
     render(): void;
     isRtl(): boolean;
     updateSettings(settings: Record<string, unknown>): void;
+    setDataAtCell(row: number, col: number, value: unknown): void;
     view: { getFirstRenderedVisibleRow(): number | null };
     getPlugin(name: 'comments'): { showAtCell(row: number, col: number): boolean };
   };
@@ -391,6 +402,85 @@ export class CommentPopupPage {
   /**
    * Scrolls the grid's holder down until the first rendered row is past the given one, and waits for that draw.
    */
+  /**
+   * Sets the comments' `displayDelay` through `updateSettings()`.
+   */
+  async setCommentDisplayDelay(delay: number): Promise<void> {
+    await this.page.evaluate((ms) => {
+      (window as unknown as CommentPopupWindow).hot.updateSettings({ comments: { displayDelay: ms } });
+    }, delay);
+  }
+
+  /**
+   * Writes a value to a cell through the API, so its validator runs.
+   */
+  async setValue(row: number, col: number, value: unknown): Promise<void> {
+    await this.page.evaluate(([r, c, v]) => {
+      (window as unknown as CommentPopupWindow).hot.setDataAtCell(r as number, c as number, v);
+    }, [row, col, value] as const);
+  }
+
+  /**
+   * Starts recording the stack of the error popup and the comment. A `MutationObserver` notes that the page
+   * changed, and a message posted to the page's own `MessageChannel` reads the state when the task that changed
+   * it ends - the browser paints only between tasks, so this is what the user can see. A reading that differs
+   * from the last one is kept: whether each popup shows, and where the comment's top edge is.
+   */
+  async startStackRecorder(): Promise<void> {
+    await this.page.evaluate(() => {
+      const target = window as unknown as {
+        htStackChanges: unknown[],
+        htStackObserver?: MutationObserver,
+      };
+      const read = () => {
+        const error = document.querySelector('.htValidationMessage') as HTMLElement | null;
+        const comment = document.querySelector('.htCommentsContainer .htComments');
+        const field = document.querySelector('.htCommentsContainer .htCommentTextArea');
+        const commentShown = comment !== null && comment.getClientRects().length > 0;
+
+        return {
+          error: error !== null && !error.hidden && error.getClientRects().length > 0,
+          comment: commentShown,
+          commentTop: commentShown && field ? Math.round(field.getBoundingClientRect().top) : null,
+        };
+      };
+      const channel = new MessageChannel();
+      let last = JSON.stringify(read());
+      let pending = false;
+
+      channel.port1.onmessage = () => {
+        pending = false;
+
+        const state = read();
+        const key = JSON.stringify(state);
+
+        if (key !== last) {
+          last = key;
+          target.htStackChanges.push(state);
+        }
+      };
+
+      target.htStackChanges = [];
+      target.htStackObserver?.disconnect();
+      target.htStackObserver = new MutationObserver(() => {
+        if (!pending) {
+          pending = true;
+          channel.port2.postMessage(null);
+        }
+      });
+      target.htStackObserver.observe(document.body, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'hidden', 'class'],
+      });
+    });
+  }
+
+  /**
+   * Reads what the stack recorder saw since it started (`startStackRecorder()`).
+   */
+  async stackChanges(): Promise<StackChange[]> {
+    return this.page.evaluate(() => (window as unknown as { htStackChanges: StackChange[] }).htStackChanges);
+  }
+
   async scrollGridPastRow(row: number): Promise<void> {
     await this.page.evaluate((r) => {
       (window as unknown as CommentPopupWindow).hot.scrollViewportTo({ row: r + 20, verticalSnap: 'top' });

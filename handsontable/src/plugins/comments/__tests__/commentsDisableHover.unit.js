@@ -132,7 +132,7 @@ describe('DisplaySwitch#cancel', () => {
     jest.advanceTimersByTime(600);
 
     expect(onHide).not.toHaveBeenCalled();
-    expect(displaySwitch.hidingTimer).toBeNull();
+    expect(jest.getTimerCount()).toBe(0);
   });
 
   it('does not carry a canceled show over to a rebuild with another delay', () => {

@@ -1,12 +1,21 @@
-import { debounce } from '../../helpers/function';
 import { mixin } from '../../helpers/object';
 import localHooks from '../../mixins/localHooks';
+import {
+  cancelCellPopupHover,
+  isCellPopupHoverPending,
+  scheduleCellPopupHover,
+} from '../../utils/ui/popup/cellPopupHover';
+import { CELL_POPUP_RANK } from '../../utils/ui/popup/cellPopupStack';
 
 const DEFAULT_DISPLAY_DELAY = 250;
-const DEFAULT_HIDE_DELAY = 250;
 
 /**
  * Display switch for the Comments plugin. Manages the time of delayed displaying / hiding comments.
+ *
+ * The timers are not its own: the comment is one member of its cell's popup stack, and the stack's hover clock
+ * (`utils/ui/popup/cellPopupHover.ts`) runs one timer per step for every popup of the cell. The comment's
+ * `displayDelay` is the pace of the open step, so a cell with a comment and an error popup opens both after
+ * `displayDelay`, in one task. The close step keeps the clock's default delay.
  *
  * @private
  * @class DisplaySwitch
@@ -32,37 +41,33 @@ class DisplaySwitch {
    */
   declare clearLocalHooks: Function;
   /**
-   * Show comment after predefined delay. It keeps reference to immutable `debounce` function.
+   * The owner of the hover clock: the grid instance, whose other cell popups share the comment's timers.
    *
-   * @type {Function}
+   * @type {object}
    */
-  showDebounced: (((...args: unknown[]) => unknown) & { cancel: () => void }) | null = null;
+  #owner: object;
   /**
-   * Reference to timer, run by `setTimeout`, which is hiding comment.
-   *
-   * @type {number}
-   */
-  hidingTimer: ReturnType<typeof setTimeout> | null = null;
-  /**
-   * The range a show is waiting on, or `null` when none is pending. The debounced function keeps
-   * its timer in its own closure, so this is the only thing that survives a rebuild and lets a
-   * pending show be carried over to the replacement.
+   * The range a show is waiting on, or `null` when none is pending.
    *
    * @type {object|null}
    */
   #pendingShowRange: object | null = null;
   /**
-   * The delay the current debounced function was built with, so a rebuild can be skipped when it
-   * would produce the same function.
+   * The delay a hover waits before the comment opens (the `displayDelay` option), or `null` before the first
+   * `updateDelay()`.
    *
    * @type {number|null}
    */
   #displayDelay: number | null = null;
 
   /**
-   * Initializes the display switch and configures the debounced show delay.
+   * Initializes the display switch.
+   *
+   * @param {number} displayDelay Delay of showing the comments (in milliseconds).
+   * @param {object} [owner] The grid instance. Without one the switch keeps a clock of its own.
    */
-  constructor(displayDelay: number) {
+  constructor(displayDelay: number, owner?: object) {
+    this.#owner = owner ?? this;
     this.updateDelay(displayDelay);
   }
 
@@ -71,17 +76,13 @@ class DisplaySwitch {
    */
   hide() {
     this.wasLastActionShow = false;
-    // A hide overrules the pending show, so it must not survive as something a later rebuild can
-    // re-arm. The armed timer itself is deliberately left alone - the flag is what gates it, and
-    // `cancelHiding()` reviving it is long-standing behavior - but a re-armed copy would outlive
-    // that flag and replace whatever comment was opened next.
     this.#pendingShowRange = null;
 
-    this.hidingTimer = setTimeout(() => {
+    scheduleCellPopupHover(this.#owner, 'close', CELL_POPUP_RANK.comment, null, () => {
       if (this.wasLastActionShow === false) {
         this.runLocalHooks('hide');
       }
-    }, DEFAULT_HIDE_DELAY);
+    });
   }
 
   /**
@@ -92,7 +93,7 @@ class DisplaySwitch {
   show(range: object) {
     this.wasLastActionShow = true;
     this.#pendingShowRange = range;
-    this.showDebounced?.(range);
+    this.#scheduleShow(range);
   }
 
   /**
@@ -101,31 +102,23 @@ class DisplaySwitch {
   cancelHiding() {
     this.wasLastActionShow = true;
 
-    clearTimeout(this.hidingTimer ?? undefined);
-    this.hidingTimer = null;
+    cancelCellPopupHover(this.#owner, 'close', CELL_POPUP_RANK.comment);
   }
 
   /**
-   * Keeps the comment that is on screen on screen: cancels a pending hide, and drops a pending
-   * show as well.
-   *
-   * Dropping the show is what separates this from `cancelHiding()`, and it is required rather than
-   * tidy. `cancelHiding()` also sets `wasLastActionShow` back to `true`, which is the only thing
-   * suppressing a show that a `hide()` had already overruled - so canceling a hide on its own
-   * revives that show, and the comment on screen is replaced by another cell's a moment later.
-   * The caller here is reacting to the pointer resting ON the editor, where the comment already
-   * displayed is the one that belongs there.
+   * Keeps the comment as it is: cancels a pending show and a pending hide. Used while the pointer is over the
+   * editor, so neither a show for a cell the pointer only passed over nor a hide armed on the way in can change
+   * the editor.
    */
   keepVisible() {
-    this.showDebounced?.cancel();
-    this.#pendingShowRange = null;
+    this.cancelShow();
     this.cancelHiding();
   }
 
   /**
-   * Returns the cell a delayed show waits to open (`row`, `col`), or `null` when no show is pending.
+   * Gets the cell a pending show waits on.
    *
-   * @returns {object|null}
+   * @returns {{row: number, col: number}|null}
    */
   getPendingShowCell(): { row: number; col: number } | null {
     const range = this.#pendingShowRange as { from?: { row: number; col: number } } | null;
@@ -134,75 +127,65 @@ class DisplaySwitch {
   }
 
   /**
-   * Drops the delayed show only, and the range it waits on. A pending hide and the last-action flag
-   * stay as they are, so a comment on screen still hides when its hide was already armed.
+   * Cancels a pending show, and leaves a pending hide as it is.
    */
   cancelShow() {
-    this.showDebounced?.cancel();
+    cancelCellPopupHover(this.#owner, 'open', CELL_POPUP_RANK.comment);
     this.#pendingShowRange = null;
   }
 
   /**
-   * Drops every pending action: the delayed show, the delayed hide, and the show a rebuild would carry
-   * over. The plugin calls it when it is turned off, because a show armed by a hover before that ran
-   * later and opened the editor over a grid with the plugin off, where nothing could close it. The
-   * last-action flag goes back to its initial `true`, which also silences an older hide timer that
-   * `hide()` left running beside the one it tracks.
+   * Cancels a pending show and a pending hide, and resets the flag.
    */
   cancel() {
-    this.showDebounced?.cancel();
-    this.#pendingShowRange = null;
-    this.wasLastActionShow = true;
-
-    clearTimeout(this.hidingTimer ?? undefined);
-    this.hidingTimer = null;
+    this.cancelShow();
+    this.cancelHiding();
   }
 
   /**
-   * Update the switch settings.
+   * Updates the delay a hover waits before the comment opens. A pending show waits the new delay; one a hide
+   * already overruled is dropped, so a later `cancelHiding()` cannot bring it back.
    *
-   * @param {number} displayDelay Delay of showing the comments (in milliseconds).
+   * @param {number} [displayDelay=250] Delay of showing the comments (in milliseconds).
    */
   updateDelay(displayDelay = DEFAULT_DISPLAY_DELAY) {
-    // Nothing to rebuild when the delay is the same, and this is the common call by a distance:
-    // `updatePlugin()` reaches here on every `updateSettings()`, and the wrappers re-send unchanged
-    // keys on ordinary commits. Returning leaves a pending show on its original schedule, so an
-    // unrelated settings update cannot disturb the hover the user already started.
-    if (this.showDebounced && this.#displayDelay === displayDelay) {
+    if (this.#displayDelay === displayDelay) {
       return;
     }
 
-    // A rebuild has to both cancel and carry over. The replaced function keeps its timer in its own
-    // closure, and that timer closes over this instance, so leaving it running would show a comment
-    // with nothing holding a reference to stop it - `keepVisible()` can only reach the CURRENT
-    // function, so one orphan defeats it. Canceling alone is not enough either: it would drop a
-    // hover the user already started, and the comment would never appear until the pointer moved.
-    const pendingRange = this.#pendingShowRange;
-
-    this.showDebounced?.cancel();
     this.#displayDelay = displayDelay;
 
-    this.showDebounced = debounce((range) => {
-      this.#pendingShowRange = null;
-
-      if (this.wasLastActionShow) {
-        const r = range as { from: { row: number; col: number } };
-
-        this.runLocalHooks('show', r.from.row, r.from.col);
-      }
-    }, displayDelay);
-
-    if (pendingRange) {
-      this.showDebounced(pendingRange);
+    if (this.#pendingShowRange) {
+      this.#scheduleShow(this.#pendingShowRange);
+    } else if (isCellPopupHoverPending(this.#owner, 'open', CELL_POPUP_RANK.comment)) {
+      cancelCellPopupHover(this.#owner, 'open', CELL_POPUP_RANK.comment);
     }
   }
 
   /**
-   * Destroy the switcher.
+   * Destroys the switch: cancels what is pending and clears the local hooks.
    */
   destroy() {
     this.cancel();
     this.clearLocalHooks();
+  }
+
+  /**
+   * Joins the comment to the open step of its cell's popups, at the comment's own pace.
+   *
+   * @param {object} range Coordinates of the cell.
+   */
+  #scheduleShow(range: object) {
+    const { from } = range as { from: { row: number; col: number } };
+    const { row, col } = from;
+
+    scheduleCellPopupHover(this.#owner, 'open', CELL_POPUP_RANK.comment, { row, col }, () => {
+      this.#pendingShowRange = null;
+
+      if (this.wasLastActionShow) {
+        this.runLocalHooks('show', row, col);
+      }
+    }, this.#displayDelay ?? DEFAULT_DISPLAY_DELAY);
   }
 }
 
