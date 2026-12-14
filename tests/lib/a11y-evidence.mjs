@@ -784,7 +784,7 @@ export function renderEvidenceSummary(doc, { runUrl, artifactUrl } = {}) {
  * change; or `{problem}` when the ledger did not load, and then every finding counts, as on any change run, with a note.
  * @param {object} [input.auditLedger] On an audit, the findings ledger as the audit before left it (`auditLedgerOf()` of
  * `lib/a11y-pr-ledger.mjs`, built by the script for the same reason): `{classify, auditAt, auditRun}`, and then every
- * finding is listed, a known one or one on a target the audit before did not measure is a warning at most, and a
+ * finding is listed, a known or flapping one or one on a target the audit before did not measure is a warning at most, and a
  * regression or a new one counts; or `{problem}` when the ledger did not load, and then every open finding counts, with
  * a note. Read on an audit only.
  * @returns {{name: string, conclusion: 'success'|'neutral'|'failure', title: string, summary: string, annotations: object[]}} The payload.

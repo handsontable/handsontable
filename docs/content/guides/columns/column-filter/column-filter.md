@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Column filter
 metaTitle: Column filter | Handsontable DataGrid for JavaScript

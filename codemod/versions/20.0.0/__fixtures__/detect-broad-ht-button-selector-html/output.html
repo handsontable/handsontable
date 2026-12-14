@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+  <head>
+    <style>
+      .handsontable .ht-button {
+        color: red;
+      }
+
+      .ht-dialog .ht-button {
+        color: blue;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="grid"></div>
+    <button data-target=".ht-button">Count</button>
+    <button class="ht-button" data-target=".ht-dialog .ht-button">Dialog</button>
+    <script src="https://cdn.jsdelivr.net/npm/handsontable/dist/handsontable.full.min.js"></script>
+  </body>
+</html>

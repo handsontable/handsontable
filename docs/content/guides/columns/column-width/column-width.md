@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Column widths
 metaTitle: Column widths | Handsontable DataGrid for JavaScript

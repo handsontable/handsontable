@@ -44,6 +44,7 @@ Translate with `hot.rowIndexMapper` / `hot.columnIndexMapper`. Mixing types is a
 - **Changed API behavior:** the deprecated API works until the next stable release and logs a one-time console warning.
 - **Changed default setting value:** **strictly forbidden.**
 - **Removed hook or option:** add it to the removed hooks list so an error shows at runtime.
+- **Codemod answer:** a breaking change, a deprecation, or a rename comes with a rule or a `notAutomated` entry in the draft codemod (`codemod/versions/<draft>/`), or `[no codemod rule: <reason>]` in the PR description. The `Checks / codemod rule` job only proves that one exists. The review judges it: a rewrite rule only where the old and new forms behave the same, a report rule's pattern matching what the guide step says breaks (with a negative fixture), an entry's reason true of the tool, and a marker's reason naming why neither fits. A marker on a change that has a guide section is a finding: that section takes a `notAutomated` entry. A rename the gate cannot see (no label, no breaking entry) still needs its rule. Recipe: the `codemod-rule` skill.
 
 ## Convention over configuration
 

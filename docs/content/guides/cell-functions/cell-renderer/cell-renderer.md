@@ -13,7 +13,6 @@ vue:
   metaTitle: Cell renderer | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell functions
-menuTag: updated
 ---
 
 A cell renderer is a function that controls how Handsontable DataGrid displays cell content in the DOM. Override a built-in renderer or write your own to customize the visual output.

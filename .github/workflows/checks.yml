@@ -1,8 +1,8 @@
 name: Checks
 
 # Tier-0 gatekeepers of the Tests pipeline: the scope router (whose outputs
-# drive every other module's gating) plus the two PR gates that STOP the
-# pipeline when red — test presence and changelog. Called by test.yml; the
+# drive every other module's gating) plus the PR gates that STOP the
+# pipeline when red — test presence, changelog, and codemod rule. Called by test.yml; the
 # scope outputs are re-exported so the orchestrator can gate the rest.
 #
 # Manual QA is deliberately NOT gated here: the scope job only READS the
@@ -526,6 +526,61 @@ jobs:
       # and the safe rename-or-fold remedy.
       - name: Check every changelog filename (repository-wide invariant)
         run: bin/changelog consume --date 2050-01-01 --dry-run
+
+  codemod-rule:
+    name: codemod rule
+    runs-on: ubuntu-26.04
+    # A pull request that users of the next release have to react to (the
+    # `Breaking change` label, a changelog entry with `"breaking": true` or
+    # `"type": "deprecated"`, a new or changed heading in the draft migration
+    # guide) also adds or changes a rule or entry of the draft codemod, or
+    # writes `[no codemod rule: <reason>]` in its description. BLOCKS like the
+    # two gates above. Skipped for `master`, `release/*` and `prod-docs/*`
+    # bases (cherry-picks and docs syncs) and when no manifest is a draft at
+    # the merge-base or the head. Not re-run
+    # on `edited` or `labeled`: re-run the Checks run after changing the
+    # description or the label (the first step reads both live). Rules:
+    # .ai/BREAKING-CHANGES.md → Codemod rule; wiring: .ai/CI.md.
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # https://github.com/actions/checkout/releases/tag/v6.0.2
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # https://github.com/actions/setup-node/releases/tag/v6.2.0
+        with:
+          node-version-file: '.nvmrc'
+      # The LIVE body and labels, not the frozen event payload, so a marker or a
+      # label added after the push counts on a re-run of Checks. A read-only
+      # call, so the fork and Dependabot token can make it. Not
+      # `continue-on-error`: a blocking gate that could not read the label must
+      # not pass for want of it, so a failed read fails the job (re-run it).
+      - name: Read the live pull-request body and labels
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # https://github.com/actions/github-script/releases/tag/v8.0.0
+        env:
+          PR_FILE: ${{ runner.temp }}/pr.json
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+            });
+            require('node:fs').writeFileSync(process.env.PR_FILE, JSON.stringify({
+              body: pr.body || '',
+              labels: pr.labels.map(label => label.name),
+            }));
+      # The base is the PR base branch's LIVE tip, never the payload's frozen
+      # `base.sha` (the blocking-gate rule in .ai/CI.md).
+      - name: Evaluate the codemod rule gate
+        run: |
+          set -o pipefail
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" \
+            || echo "::warning::could not refresh origin/${BASE_REF}; diffing from the checkout's copy"
+          GATE_BASE="origin/${BASE_REF}" node .github/scripts/codemod-rule-gate.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GATE_MODE: block
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          GATE_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          GATE_PR_FILE: ${{ runner.temp }}/pr.json
 
   tooling-tests:
     name: tooling tests

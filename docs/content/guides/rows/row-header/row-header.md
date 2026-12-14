@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Row headers
 metaTitle: Row headers | Handsontable DataGrid for JavaScript

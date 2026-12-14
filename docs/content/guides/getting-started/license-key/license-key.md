@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: License key
 metaTitle: License key | Handsontable DataGrid for JavaScript
@@ -316,8 +317,11 @@ A key whose license terms ask for it shows a bar below the table that reads
 
 The bar is not a warning, so it shows on a key issued for use in an application for external users
 too, and no option turns it off. A trial key follows the same rule: it shows the bar only when its terms ask
-for it. The grid keeps the height you set:
+for it. A key issued through the [sponsorship program](https://handsontable.com/sponsorship/) carries
+this term, so it shows the bar. The grid keeps the height you set:
 the bar takes its room from the grid, as the pagination bar does.
+
+<div class="hot-license-preview" data-state="powered-by"></div>
 
 ## Keys that name a tier
 
@@ -476,19 +480,7 @@ If your license key is missing, invalid, or expired, Handsontable displays a not
 
 A **missing or invalid key** blocks the grid. Handsontable covers it with a modal that cannot be closed, and prints a message in the console. Create the instance with a valid key to remove it. The grid is not usable until you do.
 
-<span class="img-light">
-
-![The blocking modal for a missing license key, light theme](/img/pages/license-key/missing-license-key-light.png)
-
-</span>
-
-<span class="img-dark">
-
-![The blocking modal for a missing license key, dark theme](/img/pages/license-key/missing-license-key-dark.png)
-
-</span>
-
-The modal covers only the grid. The rest of your page keeps working. The modal does not appear on this site, so this page shows it as an image.
+The modal covers only the grid. The rest of your page keeps working. This site never locks its own grids, so the documentation page shows each notice in a live preview, drawn by the same code Handsontable runs. The text of each notice is also written out below.
 
 An **expired key** does not block the grid, and every feature keeps working, with one exception: a trial key blocks the grid once its grace period passes. See [Trial keys](#trial-keys). A perpetual key and a key in the 25-character format show a message below the table and in the console. A lapsed subscription shows its message in the console only.
 
@@ -498,23 +490,39 @@ The messages are as follows:
 
 ### Missing license key
 
-Shown in a blocking modal:
+<div class="hot-license-message">
+<p class="hot-license-message__label">Blocking modal</p>
 
-_The license key for Handsontable is missing. Use your purchased key to activate the product. Read more about it in the documentation, or contact us at `[email]`._
+The license key for Handsontable is missing. Use your purchased key to activate the product. Read more about it in the documentation, or contact us at support@handsontable.com.
 
-Printed in the console:
+</div>
 
-_The license key for Handsontable is missing. Use your purchased key to activate the product. If you need any help, contact us at `[email]`._
+<div class="hot-license-message hot-license-message--console">
+<p class="hot-license-message__label">Console warning</p>
+
+The license key for Handsontable is missing. Use your purchased key to activate the product. If you need any help, contact us at `[email]`.
+
+</div>
+
+<div class="hot-license-preview" data-state="missing"></div>
 
 ### Invalid license key
 
-Shown in a blocking modal:
+<div class="hot-license-message">
+<p class="hot-license-message__label">Blocking modal</p>
 
-_The license key for Handsontable is invalid. Read more in the documentation on how to install it properly, or contact us at `[email]`._
+The license key for Handsontable is invalid. Read more in the documentation on how to install it properly, or contact us at support@handsontable.com.
 
-Printed in the console:
+</div>
 
-_The license key for Handsontable is invalid. If you need any help, contact us at `[email]`._
+<div class="hot-license-message hot-license-message--console">
+<p class="hot-license-message__label">Console warning</p>
+
+The license key for Handsontable is invalid. If you need any help, contact us at `[email]`.
+
+</div>
+
+<div class="hot-license-preview" data-state="invalid"></div>
 
 Since Handsontable 19.0, the `non-commercial-and-evaluation` key, and its second form
 `ht68e-1f2b7-47158-70b05-0842f`, show this message too. To keep using Handsontable, pass a key from
@@ -524,32 +532,61 @@ Since Handsontable 19.0, the `non-commercial-and-evaluation` key, and its second
 
 For a perpetual key and a key in the 25-character format, the message is shown below the table and in the console. The console prints an error for a perpetual key and a warning for a 25-character key. The wording differs slightly by key type. A 25-character key says:
 
-_The license key for Handsontable expired on `[expiration_date]`, and is not valid for the installed version `[handsontable_version]`.  Renew your license key or downgrade to a version released prior to `[expiration_date]`. If you need any help, contact us at `[email]`._
+<div class="hot-license-message">
+<p class="hot-license-message__label">Below the grid</p>
+
+The license key for Handsontable expired on `[expiration_date]`, and is not valid for the installed version `[handsontable_version]`. Renew your license key or downgrade to a version released prior to `[expiration_date]`. If you need any help, contact us at `[email]`.
+
+</div>
+
+<div class="hot-license-message hot-license-message--console">
+<p class="hot-license-message__label">Console warning</p>
+
+The license key for Handsontable expired on `[expiration_date]`, and is not valid for the installed version `[handsontable_version]`. Renew your license key at handsontable.com or downgrade to a version released prior to `[expiration_date]`. If you need any help, contact us at `[email]`.
+
+</div>
 
 A perpetual key says:
 
-_The license key for Handsontable expired on `[expiration_date]`, and is not valid for the installed version `[handsontable_version]`. Renew your license key or downgrade to a version released on or before `[expiration_date]`. If you need any help, contact us at `[email]`._
+<div class="hot-license-message">
+<p class="hot-license-message__label">Below the grid and in the console</p>
+
+The license key for Handsontable expired on `[expiration_date]`, and is not valid for the installed version `[handsontable_version]`. Renew your license key or downgrade to a version released on or before `[expiration_date]`. If you need any help, contact us at `[email]`.
+
+</div>
 
 A trial key shows its own message next to the badge and below the grid, and the console prints an error. When the grace period stored in the key also passes, a blocking screen replaces the grid. See [Trial keys](#trial-keys).
 
 A lapsed subscription prints this error in the console only:
 
-_Your Handsontable subscription license expired on `[expiration_date]` (UTC). To continue using the software, contact sales@handsontable.com to purchase a valid license key._
+<div class="hot-license-message hot-license-message--console">
+<p class="hot-license-message__label">Console error</p>
+
+Your Handsontable subscription license expired on `[expiration_date]` (UTC). To continue using the software, contact sales@handsontable.com to purchase a valid license key.
+
+</div>
 
 ### Feature not included in the license key
 
-Shown below the table and in the console:
+<div class="hot-license-message">
+<p class="hot-license-message__label">Below the grid and in the console</p>
 
-_The license key for Handsontable does not include these features: `[features]`. They are turned off. To add them, contact `[email]`._
+The license key for Handsontable does not include these features: `[features]`. They are turned off. To add them, contact `[email]`.
+
+</div>
 
 In the console, `[features]` lists each missing feature as its name and token, for example
 `Filters (feat:filters)`. Below the table, it lists the names only, for example `Filters`.
+
+The documentation page shows both in a live preview, for a key without the `Filters` plugin:
+
+<div class="hot-license-preview" data-state="missing-feature"></div>
 
 ## Get a license key
 
 - **Evaluation:** start a free trial. Get a trial key at [handsontable.com/pricing](https://handsontable.com/pricing/). The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable.
 - **Commercial use:** buy a commercial license. Contact our [Sales Team](https://handsontable.com/get-a-quote).
-- **Non-commercial projects:** projects such as teaching or academic research may qualify for a free license. To apply, [contact our sales team](https://handsontable.com/contact/) and tell us about your project.
+- **Non-commercial projects:** education, research, study, and personal projects with no commercial purpose may qualify for a free license. Apply through the [sponsorship program](https://handsontable.com/sponsorship/). The program issues the key for one year, and you can renew it while the project stays non-commercial. The key carries the term for the [Powered by Handsontable DataGrid bar](#powered-by-handsontable-datagrid-bar), so a grid with it shows the bar.
 
 ## FAQ
 

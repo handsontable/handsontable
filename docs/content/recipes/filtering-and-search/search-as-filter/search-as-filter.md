@@ -20,7 +20,6 @@ vue:
 searchCategory: Recipes
 category: Filtering and Search
 type: tutorial
-menuTag: new
 ---
 
 In this tutorial, you will add a search input that hides every row without a matching cell in Handsontable DataGrid. You will learn how to pass the results of the `Search` plugin's `query()` method to the `HiddenRows` plugin.

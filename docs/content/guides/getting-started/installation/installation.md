@@ -15,7 +15,6 @@ vue:
   metaTitle: Installation | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Getting started
-menuTag: updated
 ---
 ::: only-for angular
 

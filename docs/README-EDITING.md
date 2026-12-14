@@ -27,7 +27,8 @@ Each Markdown file can start with the following frontmatter tags:
 | `react`          | Holds an alternative set of frontmatter tags (applied only to the React version of the page) | None (not required)                                             |
 | `angular`        | Holds an alternative set of frontmatter tags (applied only to the Angular version of the page) | None (not required)                                             |
 | `searchCategory` | Search category used by the search engine to categorize the search results. | If not set, the search result will be listed under the default "Guides" section. |
-| `menuTag`        | A tag displayed next to the page title in the sidebar menu. | None (not required) |
+| `menuTag`        | A `new` or `updated` chip next to the page title in the sidebar menu. Set it only for a new feature or a change the reader acts on (`AGENTS.md` 2.6). The chip expires by itself one release after it ships. | None (not required) |
+| `menuTagVersion` | Written by the stable release, never by hand: the release line (`"19.1"`) that shipped the page's `menuTag`. A build of another line hides the chip. Delete it only to flag a new change on the page or to remove the tag. | None (not required) |
 | `category`       | The content category for organizing pages. | None (not required) |
 | `addedIn`        | The Handsontable version that introduced the feature the page documents, as a quoted `"MAJOR.MINOR.PATCH"` string (for example `"17.0.0"`). Renders an "Added in Handsontable 17.0.0" badge next to the page title and adds the same sentence under the H1 of the page's Markdown and llms outputs. Set it only for features introduced in 14.0.0 or later; `npm run build` rejects malformed values and versions that were never released. | None (not required) |
 
