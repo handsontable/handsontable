@@ -8,12 +8,14 @@ import type { UiContext } from '../types';
  */
 export interface ListboxOption extends Omit<ListItem, 'kind'> {
   /**
-   * The visible text. It is also the accessible name of the option.
+   * The visible text. It is also the accessible name of the option: written as its `aria-label` while
+   * the option draws a match (with `ariaTags` on), read from its text content otherwise.
    */
   label: string;
   /**
    * Character ranges of the label to emphasize, for the typed query. Each range is a start index
-   * and an end index, the end excluded.
+   * and an end index, the end excluded. An option with a range left after the cut to the label is
+   * named by its `label`, so a `label` that holds markup takes no ranges.
    */
   matches?: [number, number][];
   /**
@@ -65,7 +67,9 @@ export interface ListboxOptions extends UiContext {
    * Draws the content of an option, in place of the label and its `matches`. For an owner whose
    * labels are not plain text (an editor that shows its choices as HTML). It runs for a new
    * option element and again when the option object or its index changed, and it must replace the
-   * element's content, never add to it. The option's text content is its accessible name.
+   * element's content, never add to it. The option's text content is its accessible name, except for
+   * an option with `matches`, which is named by its `label`: for such an option, draw the `label` as
+   * text, and give no `matches` to an option whose `label` is markup.
    */
   renderLabel?(element: HTMLLIElement, option: ListboxOption): void;
   /**

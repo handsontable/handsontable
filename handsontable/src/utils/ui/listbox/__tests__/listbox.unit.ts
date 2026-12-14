@@ -631,6 +631,64 @@ describe('createListbox', () => {
       expect(onChoose).not.toHaveBeenCalled();
     });
   });
+  describe('the name of an option with emphasized matches', () => {
+    const names = (element: Element) => Array.from(element.children).map(li => li.getAttribute('aria-label'));
+
+    it('names an option with a drawn match by its whole label, and leaves the others named by their text', () => {
+      const { listbox } = listboxOf([
+        option('Alpha', { matches: [[0, 2]] }), option('Alfa', { matches: [[2, 4]] }), option('Beta'),
+      ]);
+
+      expect(names(listbox.element)).toEqual(['Alpha', 'Alfa', null]);
+      expect(listbox.element.children[1].querySelector('strong.ht-listbox__match')?.textContent).toBe('fa');
+    });
+
+    it('writes no name for ranges that leave nothing to emphasize', () => {
+      const { listbox } = listboxOf([option('Alfa', { matches: [[3, 3], [9, 12]] }), option('Alto', { matches: [] })]);
+
+      expect(names(listbox.element)).toEqual([null, null]);
+    });
+
+    it('removes the name when a re-render draws the option without a match', () => {
+      const { listbox, state } = listboxOf([option('Alfa', { matches: [[0, 2]] })]);
+      const li = listbox.element.children[0];
+
+      expect(li.getAttribute('aria-label')).toBe('Alfa');
+
+      state.options = [option('Alfa')];
+      listbox.render();
+
+      expect(listbox.element.children[0]).toBe(li);
+      expect(li.hasAttribute('aria-label')).toBe(false);
+    });
+
+    it('writes no name with ariaTags: false', () => {
+      const { listbox } = listboxOf([option('Alfa', { matches: [[0, 2]] })], { ariaTags: false });
+
+      expect(listbox.element.children[0].hasAttribute('aria-label')).toBe(false);
+    });
+
+    it('names an option with matches when an owner draws the labels itself, and leaves a markup label unnamed', () => {
+      const renderLabel = (li: HTMLLIElement, drawn: ListboxOption) => {
+        if (drawn.matches) {
+          const match = document.createElement('strong');
+
+          match.textContent = drawn.label.slice(0, 2);
+          li.replaceChildren(match, drawn.label.slice(2));
+        } else {
+          // Stands in for markup an owner writes through `fastInnerHTML`.
+          const bold = document.createElement('b');
+
+          bold.textContent = 'Beta';
+          li.replaceChildren(bold);
+        }
+      };
+      const { listbox } = listboxOf([option('Alfa', { matches: [[0, 2]] }), option('<b>Beta</b>')], { renderLabel });
+
+      expect(names(listbox.element)).toEqual(['Alfa', null]);
+    });
+  });
+
   describe('an owner that draws the labels itself', () => {
     it('hands every option element to `renderLabel` and draws no label of its own', () => {
       const renderLabel = jest.fn((li: HTMLLIElement, drawn: ListboxOption) => {

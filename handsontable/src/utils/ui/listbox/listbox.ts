@@ -132,12 +132,13 @@ export function createListbox(options: ListboxOptions): Listbox {
    *
    * @param {HTMLLIElement} li The option's element.
    * @param {ListboxOption} option The option.
+   * @param {Array<[number, number]>} matches The option's usable matches (`getUsableMatches()`).
    */
-  const drawLabel = (li: HTMLLIElement, option: ListboxOption) => {
+  const drawLabel = (li: HTMLLIElement, option: ListboxOption, matches: [number, number][]) => {
     const nodes: Node[] = [];
     let end = 0;
 
-    getUsableMatches(option).forEach(([from, to]) => {
+    matches.forEach(([from, to]) => {
       const match = rootDocument.createElement('strong');
 
       match.className = MATCH_CLASS;
@@ -177,12 +178,14 @@ export function createListbox(options: ListboxOptions): Listbox {
     getSetSize: () => (isWindowed() ? all.length : null),
     getPositionInSet: position => toIndex(position) + 1,
     renderItem: (li, option) => {
+      const usableMatches = getUsableMatches(option);
+
       li.classList.add(OPTION_CLASS);
 
       if (renderLabel) {
         renderLabel(li, option);
       } else {
-        drawLabel(li, option);
+        drawLabel(li, option, usableMatches);
       }
 
       li.classList.toggle(SEPARATED_CLASS, option.separated === true);
@@ -190,6 +193,15 @@ export function createListbox(options: ListboxOptions): Listbox {
 
       if (ariaTags) {
         li.setAttribute('role', 'option');
+
+        // VoiceOver with Chromium reads an emphasized match as a run of its own ("Al strong fa"), so an option that
+        // draws one carries its whole label as its name. Only then: a `label` that holds markup takes no
+        // `matches` (`ListboxOptions#renderLabel`), and must not reach the name.
+        if (usableMatches.length > 0) {
+          li.setAttribute('aria-label', option.label);
+        } else {
+          li.removeAttribute('aria-label');
+        }
 
         if (option.disabled) {
           li.setAttribute('aria-disabled', 'true');
