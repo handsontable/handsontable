@@ -108,7 +108,7 @@ After you've enabled the plugin, the [Context Menu](@/guides/accessories-and-men
 
 When you select a cell with a comment, the comment opens next to the cell, read only. It closes when you select another cell, and hides while you edit the cell's value. Press <kbd>**Escape**</kbd> to hide it until you select another cell. To edit the comment, press <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> or select **Edit comment** in the context menu.
 
-When a cell has both a validation error message and a comment, the comment shows under the error message, and the two open and close together. When you scroll, a comment opened from the keyboard scrolls with its cell and slides under the headers and frozen rows or columns, as the cell does.
+When a cell has both a validation error message and a comment, the comment shows under the error message, and the two open and close together. The two never overlap: in a short window the comment gets smaller first, down to two lines, and its text scrolls; only then does the error message get smaller and scroll. When you scroll, a comment opened from the keyboard scrolls with its cell and slides under the headers and frozen rows or columns, as the cell does.
 
 ## Set up pre-set comments
 

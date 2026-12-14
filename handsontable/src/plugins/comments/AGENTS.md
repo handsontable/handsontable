@@ -138,6 +138,14 @@ switch hides a hover comment, the selection comment of the highlighted cell open
   comment again (`onCellPopupStackChange()`, `#isPlacing` guards the comment's own report). Rank order: formula
   error, validation error, comment. The pointer moving from one popup of the cell to another keeps both
   (`isInOtherCellPopup()` in `#onMouseOver` here, and in the error popup's `#onOut`).
+- **The stack never overlaps.** The comment reports the height it can shrink to with its box (`minHeight`: two
+  lines of text with the textarea's padding and borders, `#measureMinEditorHeight()`, or its own height when that is
+  smaller), and the error popup keeps that much room, plus the gap, free under it (`getCellPopupStackReserve()`). The
+  comment opens at full height beside its base when the grid's box, or else the viewport, has the room; otherwise it
+  shrinks to the room on the roomier side, never under `minHeight`, and the textarea scrolls. Only then is the error
+  popup capped (it scrolls too). The shrunk size is a placement cap, so it is never saved to `META_STYLE` (the cap
+  runs before `observeSize()`, above). A window too small for the error popup and `minHeight` falls back to the old
+  clamp, which overlaps.
 - **Known limits.** A comment the API opened counts as a hover one for the scroll rule. After a press outside the
   grid the grid no longer listens, so Escape there leaves a selection comment open; it closes when the highlight
   moves, or on Escape once the grid has the keyboard again.

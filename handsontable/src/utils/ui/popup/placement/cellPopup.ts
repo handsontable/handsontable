@@ -61,13 +61,15 @@ export function resolveCellPopupLimit(
 
 /**
  * Caps the popup's size to the room inside the limit, and moves a box that leaves the limit back into it. An edge
- * the cell crosses (`crossing`) does not move the box: it keeps its block position on that side.
+ * the cell crosses (`crossing`) does not move the box: it keeps its block position on that side. A `reserve` keeps
+ * that much room, and the padding, free under the box for the popups stacked under it.
  *
  * @param {{ left: number, top: number }} start Where the popup would go.
  * @param {{ width: number, height: number }} size The capped size.
  * @param {{ width: number, height: number }} popup The popup's own size.
  * @param {CellPopupBounds} limit The limit.
  * @param {CellPopupBandCrossing} [crossing] The band edges the cell crosses.
+ * @param {number} [reserve] The room kept under the box.
  * @returns {CellPopupPosition}
  */
 function clampIntoLimit(
@@ -76,6 +78,7 @@ function clampIntoLimit(
   popup: { width: number; height: number },
   limit: CellPopupBounds,
   crossing?: CellPopupBandCrossing,
+  reserve = 0,
 ): CellPopupPosition {
   let { left, top } = start;
 
@@ -87,8 +90,11 @@ function clampIntoLimit(
     left = limit.left + CELL_POPUP_PADDING;
   }
 
-  if (!crossing?.bottom && top + size.height > limit.bottom) {
-    top = limit.bottom - size.height - CELL_POPUP_PADDING;
+  const stackBottom = top + size.height + reserve;
+  const bottomEdge = reserve > 0 ? limit.bottom - CELL_POPUP_PADDING : limit.bottom;
+
+  if (!crossing?.bottom && stackBottom > bottomEdge) {
+    top = limit.bottom - size.height - reserve - CELL_POPUP_PADDING;
   }
 
   if (!crossing?.top && top < limit.top + CELL_POPUP_PADDING) {
@@ -104,16 +110,18 @@ function clampIntoLimit(
 }
 
 /**
- * Caps the popup's size to the room inside the limit, less the padding on both sides.
+ * Caps the popup's size to the room inside the limit, less the padding on both sides and the room kept for the
+ * popups stacked under it.
  *
  * @param {{ width: number, height: number }} popup The popup's own size.
  * @param {CellPopupBounds} limit The limit.
+ * @param {number} [reserve] The room kept for the popups stacked under it.
  * @returns {{ width: number, height: number }}
  */
-function capToLimit(popup: { width: number; height: number }, limit: CellPopupBounds) {
+function capToLimit(popup: { width: number; height: number }, limit: CellPopupBounds, reserve = 0) {
   return {
     width: Math.min(popup.width, Math.max(0, limit.right - limit.left - (CELL_POPUP_PADDING * 2))),
-    height: Math.min(popup.height, Math.max(0, limit.bottom - limit.top - (CELL_POPUP_PADDING * 2))),
+    height: Math.min(popup.height, Math.max(0, limit.bottom - limit.top - (CELL_POPUP_PADDING * 2) - reserve)),
   };
 }
 
@@ -142,6 +150,10 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  * row band (`slidesUnderBand`) is not clamped at that band's side, so the popup slides under the band with the cell
  * and its owner cuts it at the band's edge. The other side keeps its clamp.
  *
+ * A `reserve` is the room the popups stacked under this one need at their smallest (`getCellPopupStackReserve()`).
+ * The popup and that room are placed as one block that never leaves the limit: the popup is moved up and capped,
+ * so the popups under it fit without covering it.
+ *
  * @param {object} input What the placement reads.
  * @param {{ left: number, top: number, width: number, height: number }} input.cell The cell's box.
  * @param {{ width: number, height: number }} input.popup The popup's own size.
@@ -149,6 +161,7 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  * @param {CellPopupBounds} [input.bounds] The grid's box.
  * @param {PlacementDirection} input.direction The grid's direction.
  * @param {CellPopupBandCrossing} [input.slidesUnderBand] The band edges the cell crosses on the block axis.
+ * @param {number} [input.reserve] The room kept under the popup for the popups stacked under it.
  * @returns {CellPopupPosition}
  */
 export function computeCellPopupPosition(input: {
@@ -158,11 +171,14 @@ export function computeCellPopupPosition(input: {
   bounds?: CellPopupBounds;
   direction: PlacementDirection;
   slidesUnderBand?: CellPopupBandCrossing;
+  reserve?: number;
 }): CellPopupPosition {
   const { cell, popup, direction } = input;
+  const reserve = Math.max(0, input.reserve ?? 0);
   const gridLimit = resolveCellPopupLimit(input.viewport, input.bounds);
-  const limit = fitsInLimit(popup, gridLimit) ? gridLimit : resolveCellPopupLimit(input.viewport);
-  const size = capToLimit(popup, limit);
+  const stack = { width: popup.width, height: popup.height + reserve };
+  const limit = fitsInLimit(stack, gridLimit) ? gridLimit : resolveCellPopupLimit(input.viewport);
+  const size = capToLimit(popup, limit, reserve);
   let left;
 
   if (direction === 'rtl') {
@@ -179,7 +195,7 @@ export function computeCellPopupPosition(input: {
     }
   }
 
-  const position = clampIntoLimit({ left, top: cell.top }, size, popup, limit, input.slidesUnderBand);
+  const position = clampIntoLimit({ left, top: cell.top }, size, popup, limit, input.slidesUnderBand, reserve);
 
   if (isOutsideWindowBlockAxis(cell, input.viewport) && overlapsGridBlockAxis(cell, input.bounds)) {
     position.top = cell.top;
@@ -218,10 +234,29 @@ function overlapsGridBlockAxis(cell: { top: number; height: number }, bounds?: C
 }
 
 /**
+ * The room a stacked popup has under its base and above it, inside a limit.
+ *
+ * @param {CellPopupBounds} base The box of the popup it stacks on.
+ * @param {CellPopupBounds} limit The limit.
+ * @param {number} gap The gap between the two popups.
+ * @returns {{ below: number, above: number }}
+ */
+function measureStackRoom(base: CellPopupBounds, limit: CellPopupBounds, gap: number) {
+  return {
+    below: limit.bottom - CELL_POPUP_PADDING - (base.bottom + gap),
+    above: base.top - gap - (limit.top + CELL_POPUP_PADDING),
+  };
+}
+
+/**
  * Works out where a popup goes that stacks on another popup of the same cell (a comment under the cell's error
  * popup): under the base popup, a gap apart, with the same inline-start edge, or above it when there is no room
- * below, then moved back inside the limit. The limit is chosen as for `computeCellPopupPosition()`. While the cell
- * slides under a band (`slidesUnderBand`), the popup is not clamped at that band's side, as the base popup is not.
+ * below. The two never overlap. The limit is the grid's box cut to the viewport, or the viewport when the grid's box
+ * has no room for the popup beside its base. When neither has room for the whole popup, it shrinks to the room on
+ * the roomier side, down to `minHeight` (the base popup keeps that much room free, see `computeCellPopupPosition()`).
+ * Only when even `minHeight` does not fit (a window smaller than both popups) is it capped and moved back inside the
+ * limit as a single popup is. While the cell slides under a band (`slidesUnderBand`), the popup is not clamped at
+ * that band's side, as the base popup is not.
  *
  * @param {object} input What the placement reads.
  * @param {CellPopupBounds} input.base The box of the popup this one stacks on.
@@ -231,6 +266,7 @@ function overlapsGridBlockAxis(cell: { top: number; height: number }, bounds?: C
  * @param {number} input.gap The gap between the two popups.
  * @param {PlacementDirection} input.direction The grid's direction.
  * @param {CellPopupBandCrossing} [input.slidesUnderBand] The band edges the cell crosses on the block axis.
+ * @param {number} [input.minHeight] The height the popup can shrink to. Without it, the popup does not shrink.
  * @returns {CellPopupPosition}
  */
 export function computeStackedCellPopupPosition(input: {
@@ -241,17 +277,48 @@ export function computeStackedCellPopupPosition(input: {
   gap: number;
   direction: PlacementDirection;
   slidesUnderBand?: CellPopupBandCrossing;
+  minHeight?: number;
 }): CellPopupPosition {
   const { base, popup, gap, direction } = input;
+  const minHeight = Math.min(popup.height, input.minHeight ?? popup.height);
   const gridLimit = resolveCellPopupLimit(input.viewport, input.bounds);
-  const limit = fitsInLimit(popup, gridLimit) ? gridLimit : resolveCellPopupLimit(input.viewport);
-  const size = capToLimit(popup, limit);
-  const left = direction === 'rtl' ? base.right - size.width : base.left;
-  const below = base.bottom + gap;
-  const above = base.top - gap - size.height;
-  const fitsBelow = below + size.height <= limit.bottom - CELL_POPUP_PADDING;
-  const fitsAbove = above >= limit.top + CELL_POPUP_PADDING;
-  const top = !fitsBelow && fitsAbove ? above : below;
+  const viewportLimit = resolveCellPopupLimit(input.viewport);
+  const roomFor = (limit: CellPopupBounds) => {
+    const room = measureStackRoom(base, limit, gap);
 
-  return clampIntoLimit({ left, top }, size, popup, limit, input.slidesUnderBand);
+    return Math.max(room.below, room.above);
+  };
+  const limit = [
+    { limit: gridLimit, need: popup.height },
+    { limit: viewportLimit, need: popup.height },
+    { limit: gridLimit, need: minHeight },
+    { limit: viewportLimit, need: minHeight },
+  ].find(({ limit: candidate, need }) => roomFor(candidate) >= need)?.limit;
+
+  if (!limit) {
+    const fallbackLimit = fitsInLimit(popup, gridLimit) ? gridLimit : viewportLimit;
+    const size = capToLimit(popup, fallbackLimit);
+    const left = direction === 'rtl' ? base.right - size.width : base.left;
+
+    return clampIntoLimit({ left, top: base.bottom + gap }, size, popup, fallbackLimit, input.slidesUnderBand);
+  }
+
+  const room = measureStackRoom(base, limit, gap);
+  const width = capToLimit(popup, limit).width;
+  const left = direction === 'rtl' ? base.right - width : base.left;
+  let height = popup.height;
+  let below = true;
+
+  if (popup.height > room.below) {
+    if (popup.height <= room.above) {
+      below = false;
+    } else {
+      below = room.below >= room.above;
+      height = Math.max(minHeight, below ? room.below : room.above);
+    }
+  }
+
+  const top = below ? base.bottom + gap : base.top - gap - height;
+
+  return clampIntoLimit({ left, top }, { width, height }, popup, limit, input.slidesUnderBand);
 }

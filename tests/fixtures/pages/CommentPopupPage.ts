@@ -57,6 +57,19 @@ export interface StackChange {
 }
 
 /**
+ * The error popup and the comment box of a stack, read in one evaluation: their boxes (`null` when hidden),
+ * whether the error popup's content is taller than its box, the height of two lines of the comment's text with
+ * its padding and borders, and the viewport's height.
+ */
+export interface StackState {
+  error: Box | null;
+  comment: Box | null;
+  errorScrolls: boolean;
+  twoLinesHeight: number;
+  viewportHeight: number;
+}
+
+/**
  * The in-page state the fixture keeps.
  */
 interface CommentPopupWindow {
@@ -100,17 +113,21 @@ export class CommentPopupPage {
    * @param options.outsideClickDeselects `off` keeps the selection on a press outside the grid.
    * @param options.frozen `on` freezes the first row and the first column, widens the columns, and adds the
    * invalid Note cell (1, 2) with a comment.
+   * @param options.stack `long` makes the grid 120px tall, gives (0, 0) a long error message and a long comment,
+   * and selects (0, 0) on load.
    */
   async goto(options: {
     direction?: 'ltr' | 'rtl',
     messages?: 'on' | 'off',
     outsideClickDeselects?: 'on' | 'off',
     frozen?: 'on' | 'off',
+    stack?: 'normal' | 'long',
   } = {}): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/comment-popup.html?theme=${this.theme}&bundle=${this.bundle}` +
       `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}` +
-      `&outsideClickDeselects=${options.outsideClickDeselects ?? 'on'}&frozen=${options.frozen ?? 'off'}`);
+      `&outsideClickDeselects=${options.outsideClickDeselects ?? 'on'}&frozen=${options.frozen ?? 'off'}` +
+      `&stack=${options.stack ?? 'normal'}`);
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await this.page.waitForFunction(
@@ -318,6 +335,36 @@ export class CommentPopupPage {
         comment: view(document.querySelector('.htCommentsContainer .htComments')),
       };
     }, [row, col]);
+  }
+
+  /**
+   * Reads the error popup and the comment box of the stack (`StackState`).
+   */
+  async stackState(): Promise<StackState> {
+    return this.page.evaluate(() => {
+      const read = (element: Element | null): Box | null => {
+        if (!element || element.getClientRects().length === 0) {
+          return null;
+        }
+
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+
+        return { left, top, right, bottom };
+      };
+      const error = document.querySelector('.htValidationMessage') as HTMLElement | null;
+      const field = document.querySelector('.htCommentsContainer .htCommentTextArea') as HTMLTextAreaElement | null;
+      const style = field ? getComputedStyle(field) : null;
+      const chrome = style ? (['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'] as const)
+        .reduce((sum, key) => sum + parseFloat(style[key]), 0) : 0;
+
+      return {
+        error: error && !error.hidden ? read(error) : null,
+        comment: read(field),
+        errorScrolls: !!error && error.scrollHeight > error.clientHeight + 1,
+        twoLinesHeight: style ? Math.ceil((parseFloat(style.lineHeight) * 2) + chrome) : 0,
+        viewportHeight: document.documentElement.clientHeight,
+      };
+    });
   }
 
   /**

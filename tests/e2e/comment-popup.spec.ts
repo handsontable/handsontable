@@ -607,3 +607,120 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
     }
   });
 });
+
+/**
+ * The error popup and the comment of one cell are one stack that never overlaps. When the window has too little
+ * room for both, the comment shrinks first, down to two lines of text, and then the error popup is capped and
+ * scrolls. Fixture: `stack: 'long'`, a 120px grid whose (0, 0) has a long error message and a long comment and is
+ * selected on load.
+ */
+test.describe('Comment popup stacked under a long error popup', { tag: THEMES_TAG }, () => {
+  let grid: CommentPopupPage;
+
+  /**
+   * Reads the stack once both popups show, and checks the comment does not cover the error popup on either side.
+   */
+  async function readStack() {
+    const gap = await grid.gapSize();
+    let state = await grid.stackState();
+
+    await expect.poll(async() => {
+      state = await grid.stackState();
+
+      if (!state.error || !state.comment) {
+        return 'hidden';
+      }
+
+      const below = state.comment.top >= state.error.bottom + gap - PIXEL;
+      const above = state.comment.bottom <= state.error.top - gap + PIXEL;
+
+      return below || above ? 'apart' : 'overlap';
+    }).toBe('apart');
+
+    return { ...state, error: present(state.error, 'error popup'), comment: present(state.comment, 'comment'), gap };
+  }
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    grid = new CommentPopupPage(page, theme, bundle);
+    await grid.goto({ stack: 'long' });
+    await expect(grid.errorPopup()).toBeVisible();
+    await expect(grid.comment()).toBeVisible();
+  });
+
+  test('shows both at full size in a 720px window', async() => {
+    const { error, comment, errorScrolls, twoLinesHeight } = await readStack();
+    const cell = present((await grid.boxes(...ERROR_AND_COMMENT)).cell, 'cell');
+
+    expect(Math.abs(error.top - cell.top)).toBeLessThanOrEqual(PIXEL);
+    expect(errorScrolls).toBe(false);
+    expect(comment.bottom - comment.top).toBeGreaterThan(twoLinesHeight + PIXEL);
+  });
+
+  test('shrinks the comment before it caps the error popup', async({ page }) => {
+    const full = await readStack();
+    const fullCommentHeight = full.comment.bottom - full.comment.top;
+    const roomBelowError = full.twoLinesHeight + 12;
+
+    expect(roomBelowError).toBeLessThan(fullCommentHeight);
+
+    await page.setViewportSize({
+      width: 1280,
+      height: Math.ceil(full.error.bottom + full.gap + roomBelowError + 12),
+    });
+
+    await expect.poll(async() => {
+      const { comment, errorScrolls } = await grid.stackState();
+      const height = comment ? comment.bottom - comment.top : 0;
+
+      return {
+        shrunk: height < fullCommentHeight - PIXEL,
+        aboveMinimum: height >= full.twoLinesHeight - PIXEL,
+        errorScrolls,
+      };
+    }).toEqual({ shrunk: true, aboveMinimum: true, errorScrolls: false });
+
+    const { error } = await readStack();
+
+    expect(Math.abs(error.top - full.error.top)).toBeLessThanOrEqual(PIXEL);
+  });
+
+  test('keeps the comment at two lines and caps the error popup in a 300px window', async({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 300 });
+
+    await expect.poll(async() => {
+      const { comment, errorScrolls, twoLinesHeight } = await grid.stackState();
+      const height = comment ? comment.bottom - comment.top : 0;
+
+      return { twoLines: Math.abs(height - twoLinesHeight) <= PIXEL, errorScrolls };
+    }).toEqual({ twoLines: true, errorScrolls: true });
+
+    const { error, comment, viewportHeight } = await readStack();
+
+    expect(Math.min(error.top, comment.top)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(error.bottom, comment.bottom)).toBeLessThanOrEqual(viewportHeight);
+  });
+
+  test('keeps the shrunk comment reachable by the pointer in a 300px window', async({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 300 });
+    await readStack();
+
+    await grid.errorPopup().hover();
+    await grid.commentField().click();
+
+    await expect(grid.commentField()).toBeFocused();
+    await expect(grid.errorPopup()).toBeVisible();
+    await readStack();
+  });
+
+  test('keeps the shrunk comment reachable by Ctrl+Alt+M in a 300px window', async({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 300 });
+    await readStack();
+
+    await page.keyboard.press('Control+Alt+m');
+
+    await expect(grid.commentField()).toBeFocused();
+    await expect(grid.errorPopup()).toBeVisible();
+    await readStack();
+  });
+});

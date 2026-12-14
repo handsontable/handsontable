@@ -1,6 +1,7 @@
 import {
   CELL_POPUP_RANK,
   getCellPopupStackBase,
+  getCellPopupStackReserve,
   isInOtherCellPopup,
   onCellPopupStackChange,
   reportCellPopup,
@@ -181,6 +182,76 @@ describe('cellPopupStack', () => {
       reportCellPopup(owner, CELL_POPUP_RANK.validationError, null);
 
       expect(getCellPopupStackBase(owner, CELL_POPUP_RANK.comment, { row: 1, col: 1 })).toBeNull();
+    });
+  });
+
+  describe('getCellPopupStackReserve', () => {
+    it('is 0 when no popup stacks under the asking one', () => {
+      expect(getCellPopupStackReserve(owner, CELL_POPUP_RANK.validationError, { row: 1, col: 1 }, 4)).toBe(0);
+    });
+
+    it('keeps the minimum height of a higher-ranked popup of the same cell, plus the gap', () => {
+      const comment = createPopupElement({ left: 10, top: 60, width: 240, height: 88 });
+
+      reportCellPopup(owner, CELL_POPUP_RANK.comment, {
+        element: comment.element, cell: { row: 1, col: 1 }, minHeight: 50,
+      });
+
+      expect(getCellPopupStackReserve(owner, CELL_POPUP_RANK.validationError, { row: 1, col: 1 }, 4)).toBe(54);
+    });
+
+    it('takes the height of a popup that reports no minimum height', () => {
+      const comment = createPopupElement({ left: 10, top: 60, width: 240, height: 88 });
+
+      reportCellPopup(owner, CELL_POPUP_RANK.comment, { element: comment.element, cell: { row: 1, col: 1 } });
+
+      expect(getCellPopupStackReserve(owner, CELL_POPUP_RANK.validationError, { row: 1, col: 1 }, 4)).toBe(92);
+    });
+
+    it('adds up every higher-ranked popup of the cell', () => {
+      const validation = createPopupElement({ left: 10, top: 40, width: 120, height: 40 });
+      const comment = createPopupElement({ left: 10, top: 90, width: 240, height: 88 });
+      const cell = { row: 1, col: 1 };
+
+      reportCellPopup(owner, CELL_POPUP_RANK.validationError, { element: validation.element, cell, minHeight: 30 });
+      reportCellPopup(owner, CELL_POPUP_RANK.comment, { element: comment.element, cell, minHeight: 50 });
+
+      expect(getCellPopupStackReserve(owner, CELL_POPUP_RANK.formulaError, cell, 4)).toBe(88);
+    });
+
+    it('ignores a hidden popup, a popup of another cell, and a popup of the same or a lower rank', () => {
+      const hidden = createPopupElement({ left: 10, top: 60, width: 240, height: 88 });
+      const otherCell = createPopupElement({ left: 10, top: 60, width: 240, height: 88 });
+      const lower = createPopupElement({ left: 10, top: 20, width: 100, height: 30 });
+
+      hidden.element.hidden = true;
+      reportCellPopup(owner, CELL_POPUP_RANK.comment, {
+        element: hidden.element, cell: { row: 1, col: 1 }, minHeight: 50,
+      });
+      reportCellPopup(owner, CELL_POPUP_RANK.formulaError, { element: lower.element, cell: { row: 1, col: 1 } });
+
+      expect(getCellPopupStackReserve(owner, CELL_POPUP_RANK.validationError, { row: 1, col: 1 }, 4)).toBe(0);
+
+      reportCellPopup(owner, CELL_POPUP_RANK.comment, {
+        element: otherCell.element, cell: { row: 2, col: 1 }, minHeight: 50,
+      });
+
+      expect(getCellPopupStackReserve(owner, CELL_POPUP_RANK.validationError, { row: 1, col: 1 }, 4)).toBe(0);
+    });
+
+    it('tells the listeners when only the minimum height of a popup changes', () => {
+      const comment = createPopupElement({ left: 10, top: 60, width: 240, height: 88 });
+      const listener = jest.fn();
+
+      reportCellPopup(owner, CELL_POPUP_RANK.comment, {
+        element: comment.element, cell: { row: 1, col: 1 }, minHeight: 50,
+      });
+      onCellPopupStackChange(owner, listener);
+      reportCellPopup(owner, CELL_POPUP_RANK.comment, {
+        element: comment.element, cell: { row: 1, col: 1 }, minHeight: 40,
+      });
+
+      expect(listener).toHaveBeenCalledTimes(1);
     });
   });
 

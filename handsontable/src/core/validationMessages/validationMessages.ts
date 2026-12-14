@@ -22,7 +22,14 @@ import {
   measureCellPopupBandEdges,
 } from '../../utils/ui/popup/cellClip';
 import { getRenderedPopupCell, isPopupCellInView } from '../../utils/ui/popup/cellInView';
-import { CELL_POPUP_RANK, isInOtherCellPopup, reportCellPopup } from '../../utils/ui/popup/cellPopupStack';
+import {
+  CELL_POPUP_RANK,
+  CELL_POPUP_STACK_GAP,
+  getCellPopupStackReserve,
+  isInOtherCellPopup,
+  onCellPopupStackChange,
+  reportCellPopup,
+} from '../../utils/ui/popup/cellPopupStack';
 import {
   CELL_POPUP_HOVER_DELAY,
   cancelCellPopupHover,
@@ -195,6 +202,14 @@ export class ValidationMessages {
    * Follows the shown popup's cell on a scroll and a resize.
    */
   #follower: PopupFollower | null = null;
+  /**
+   * Removes the listener to the popups stacked on the cell's popups.
+   */
+  #stopStackListener: (() => void) | null = null;
+  /**
+   * `true` while the popup places itself, so its own report does not place it again.
+   */
+  #isPlacing = false;
 
   /**
    * @param {HotInstance} hot The Handsontable instance.
@@ -262,6 +277,7 @@ export class ValidationMessages {
         close: () => this.#close(),
       },
     });
+    this.#stopStackListener = onCellPopupStackChange(this.hot, this.#onCellPopupStackChange);
     this.#enabled = true;
   }
 
@@ -279,6 +295,8 @@ export class ValidationMessages {
     this.#close();
     this.#follower?.stop();
     this.#follower = null;
+    this.#stopStackListener?.();
+    this.#stopStackListener = null;
     this.#hooks.forEach(([name, callback]) => this.hot.removeHook(name, callback));
     this.#hooks = [];
     this.eventManager.clear();
@@ -475,6 +493,22 @@ export class ValidationMessages {
    * @returns {boolean} `false` when the cell is not rendered.
    */
   #place(): boolean {
+    this.#isPlacing = true;
+
+    try {
+      return this.#placeAtCell();
+    } finally {
+      this.#isPlacing = false;
+    }
+  }
+
+  /**
+   * Places the shown popup at its cell (`#place()`). The room the comment of the cell needs at its smallest is kept
+   * free under the popup, so the two never overlap.
+   *
+   * @returns {boolean} `false` when the cell is not rendered.
+   */
+  #placeAtCell(): boolean {
     const popup = this.#popup!;
     const TD = this.#activeCell ? this.#getRenderedCell(this.#activeCell) : null;
 
@@ -497,6 +531,12 @@ export class ValidationMessages {
       bounds: { left: gridRect.left, top: gridRect.top, right: gridRect.right, bottom: gridRect.bottom },
       direction: this.hot.isRtl() ? 'rtl' : 'ltr',
       slidesUnderBand: crossesCellPopupBlockBand(cellRect, edges),
+      reserve: getCellPopupStackReserve(
+        this.hot,
+        CELL_POPUP_RANK.validationError,
+        this.#activeCell!,
+        this.hot.stylesHandler?.getResolvedLength(CELL_POPUP_STACK_GAP) ?? 0,
+      ),
     });
     const containingBlock = getFixedContainingBlockRect(popup);
 
@@ -509,6 +549,18 @@ export class ValidationMessages {
 
     return true;
   }
+
+  /**
+   * Called when a popup of a cell opens, moves, or closes: the shown popup is placed again, so it keeps room for
+   * the comment of its cell, or takes the room back once the comment closed.
+   */
+  #onCellPopupStackChange = () => {
+    if (this.#isPlacing || !this.#isVisible()) {
+      return;
+    }
+
+    this.#follow();
+  };
 
   /**
    * Returns the cell element the grid renders now for a cell.

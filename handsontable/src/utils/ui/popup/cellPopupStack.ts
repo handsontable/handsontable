@@ -27,6 +27,10 @@ export interface StackedCellPopup {
    * The cell the popup is shown for.
    */
   cell: PopupCell;
+  /**
+   * The height the popup can shrink to when the stack runs out of room. Without it, the popup does not shrink.
+   */
+  minHeight?: number;
 }
 
 /**
@@ -81,7 +85,7 @@ function describe(popup: StackedCellPopup | null): string {
 
   const { left, top, width, height } = popup.element.getBoundingClientRect();
 
-  return [popup.cell.row, popup.cell.col, left, top, width, height].join(',');
+  return [popup.cell.row, popup.cell.col, left, top, width, height, popup.minHeight ?? ''].join(',');
 }
 
 /**
@@ -136,6 +140,31 @@ export function getCellPopupStackBase(owner: object, rank: number, cell: PopupCe
   });
 
   return base;
+}
+
+/**
+ * Returns the room a popup of a rank keeps free under it for the shown popups of the same cell with a higher rank:
+ * the height each can shrink to (its `minHeight`, or its height), plus the gap above each.
+ *
+ * @param {object} owner The grid instance.
+ * @param {number} rank The rank of the popup that asks.
+ * @param {PopupCell} cell The cell it is shown for.
+ * @param {number} gap The gap between two stacked popups.
+ * @returns {number}
+ */
+export function getCellPopupStackReserve(owner: object, rank: number, cell: PopupCell, gap: number): number {
+  const state = STATES.get(owner);
+  let reserve = 0;
+
+  state?.popups.forEach((popup, popupRank) => {
+    if (popupRank <= rank || !isSamePopupCell(popup.cell, cell) || popup.element.hidden) {
+      return;
+    }
+
+    reserve += (popup.minHeight ?? popup.element.getBoundingClientRect().height) + gap;
+  });
+
+  return reserve;
 }
 
 /**

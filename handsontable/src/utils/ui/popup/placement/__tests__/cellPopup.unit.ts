@@ -159,6 +159,41 @@ describe('cellPopup placement', () => {
     });
   });
 
+  describe('computeCellPopupPosition with a reserve', () => {
+    it('places the popup as before while the reserve fits under it', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 100, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr', reserve: 50,
+      })).toEqual({ left: 250, top: 100 });
+    });
+
+    it('moves the popup up so the reserve and the padding fit under it', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 430, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr', reserve: 50,
+      })).toEqual({ left: 250, top: 500 - CELL_POPUP_PADDING - 50 - 30 });
+    });
+
+    it('caps the popup to the room the reserve leaves', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 20, width: 50, height: 23 },
+        popup: { width: 120, height: 400 },
+        viewport: { width: 1000, height: 300 },
+        direction: 'ltr',
+        reserve: 60,
+      })).toEqual({ left: 250, top: CELL_POPUP_PADDING, maxHeight: 300 - (CELL_POPUP_PADDING * 2) - 60 });
+    });
+
+    it('takes the viewport as the limit when the popup and the reserve do not fit the grid box', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 100, width: 50, height: 23 },
+        popup: { width: 120, height: 400 },
+        viewport,
+        bounds,
+        direction: 'ltr',
+        reserve: 60,
+      })).toEqual({ left: 250, top: 100 });
+    });
+  });
+
   describe('computeStackedCellPopupPosition', () => {
     const gap = 4;
 
@@ -180,10 +215,62 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 200, top: 386 });
     });
 
-    it('stays under the base and is moved back into the limit when there is room neither under nor above', () => {
+    it('leaves the grid box for the viewport, under the base, before it covers the base', () => {
       expect(computeStackedCellPopupPosition({
         base: { left: 200, top: 60, right: 320, bottom: 470 }, popup, viewport, bounds, gap, direction: 'ltr',
-      })).toEqual({ left: 200, top: 500 - 30 - CELL_POPUP_PADDING });
+      })).toEqual({ left: 200, top: 474 });
+    });
+
+    it('shrinks to the room under the base when the whole popup fits on no side', () => {
+      const shortViewport = { width: 1000, height: 500 };
+
+      expect(computeStackedCellPopupPosition({
+        base: { left: 200, top: 100, right: 320, bottom: 300 },
+        popup: { width: 240, height: 200 },
+        viewport: shortViewport,
+        bounds,
+        gap,
+        direction: 'ltr',
+        minHeight: 40,
+      })).toEqual({ left: 200, top: 304, maxHeight: 500 - CELL_POPUP_PADDING - 304 });
+    });
+
+    it('shrinks to the room above the base when there is more room above', () => {
+      const shortViewport = { width: 1000, height: 500 };
+
+      expect(computeStackedCellPopupPosition({
+        base: { left: 200, top: 350, right: 320, bottom: 400 },
+        popup: { width: 240, height: 400 },
+        viewport: shortViewport,
+        bounds: { left: 0, top: 0, right: 1000, bottom: 500 },
+        gap,
+        direction: 'ltr',
+        minHeight: 40,
+      })).toEqual({ left: 200, top: CELL_POPUP_PADDING, maxHeight: 350 - gap - CELL_POPUP_PADDING });
+    });
+
+    it('does not shrink without a minimum height, and does not cover the base while the viewport has room', () => {
+      const result = computeStackedCellPopupPosition({
+        base: { left: 200, top: 100, right: 320, bottom: 300 },
+        popup: { width: 240, height: 200 },
+        viewport,
+        bounds,
+        gap,
+        direction: 'ltr',
+      });
+
+      expect(result).toEqual({ left: 200, top: 304 });
+    });
+
+    it('does not shrink under its minimum height: it is capped and moved into the limit only when even that fits nowhere', () => {
+      expect(computeStackedCellPopupPosition({
+        base: { left: 110, top: 30, right: 190, bottom: 70 },
+        popup: { width: 150, height: 60 },
+        viewport: { width: 400, height: 100 },
+        gap,
+        direction: 'ltr',
+        minHeight: 40,
+      })).toEqual({ left: 110, top: 100 - 60 - CELL_POPUP_PADDING });
     });
 
     it('moves a popup that leaves the inline end of the limit back into it', () => {

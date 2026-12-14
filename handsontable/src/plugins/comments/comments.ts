@@ -121,6 +121,10 @@ interface CommentRange {
 }
 const SHORTCUTS_GROUP = PLUGIN_KEY;
 const SHORTCUTS_CONTEXT_NAME = `plugin:${PLUGIN_KEY}`;
+/**
+ * The lines of text the editor keeps when a stack of popups on its cell runs out of room.
+ */
+const MIN_STACKED_EDITOR_LINES = 2;
 
 /**
  * @plugin Comments
@@ -1123,6 +1127,7 @@ export class Comments extends BasePlugin {
       width: isBeforeRenderedColumns ? 0 : cellWidth,
       height: targetingPreviousRow ? 0 : cellHeight,
     };
+    const minHeight = Math.min(editorHeight, this.#measureMinEditorHeight(editor));
     const position = base ? computeStackedCellPopupPosition({
       base,
       popup: { width: editorWidth, height: editorHeight },
@@ -1131,6 +1136,7 @@ export class Comments extends BasePlugin {
       gap: this.hot.stylesHandler?.getResolvedLength(CELL_POPUP_STACK_GAP) ?? 0,
       direction,
       slidesUnderBand,
+      minHeight,
     }) : computeCellPopupPosition({
       cell: anchor,
       popup: { width: editorWidth, height: editorHeight },
@@ -1156,9 +1162,32 @@ export class Comments extends BasePlugin {
     reportCellPopup(this.hot, CELL_POPUP_RANK.comment, {
       element: editor.getEditorElement() as HTMLElement,
       cell: popupCell,
+      minHeight,
     });
 
     return { left, top, width: cellWidth, height: cellHeight };
+  }
+
+  /**
+   * Measures the smallest height the editor shrinks to in a stack of popups that runs out of room: two lines of
+   * text, with the textarea's padding and borders (the textarea is `border-box`).
+   *
+   * @param {CommentEditor} editor The comment editor.
+   * @returns {number}
+   */
+  #measureMinEditorHeight(editor: CommentEditor): number {
+    const input = editor.getInputElement();
+
+    if (!input) {
+      return 0;
+    }
+
+    const style = this.hot.rootWindow.getComputedStyle(input);
+    const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) * 1.2) || 0;
+    const chrome = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
+      .reduce((sum, key) => sum + (parseFloat(style[key as keyof CSSStyleDeclaration] as string) || 0), 0);
+
+    return Math.ceil((lineHeight * MIN_STACKED_EDITOR_LINES) + chrome);
   }
 
   /**
