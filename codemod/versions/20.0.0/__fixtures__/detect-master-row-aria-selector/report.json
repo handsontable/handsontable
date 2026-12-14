@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/master-row-aria-selector",
+      "severity": "review",
+      "line": 1
+    },
+    {
+      "ruleId": "20.0.0/master-row-aria-selector",
+      "severity": "review",
+      "line": 2
+    }
+  ]
+}
