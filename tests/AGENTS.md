@@ -1742,7 +1742,7 @@ The reporter writes four outputs into `test-results/a11y/`, and CI publishes eac
   the visible verdict while the job stays green, by the severity rule ("A11y: the verdict of a
   check run"): on a pull request or a push a new or grown finding counts at its impact (a tracked
   one as a warning at most), on an audit every open finding is listed and one the findings ledger does
-  not hold as open counts (known debt is a warning at most), and one on an accepted theme is a warning at
+  not hold as open counts (known debt and a flapping return are a warning at most), and one on an accepted theme is a warning at
   most in both; `failure` on a critical or
   serious one or a tooling failure, `neutral` on a moderate or minor one, `success` otherwise, and
   `failure` on any finding that fails the run in block mode (`blocksRun()`), and on a pull request `failure` on a
@@ -2913,19 +2913,23 @@ follows its worst check run.
   ledger gives its row (`ledgerKey()`, `auditClass()` in `lib/a11y-pr-ledger.mjs`, every row source):
   **known** (an open row: listed, a warning at most), **regression** (a resolved row: counts at its
   severity), **flapping** (a row the ledger resolved while it was flapping, `resolvedWhileFlapping`: it had
-  come back after an earlier resolution and went again before it was seen `A11Y_FLAP_NIGHTS` nights in a row,
-  so its reading varies between runs; a warning at most), **new** (no row: counts), and **not measured
-  before** (no row, on a target the latest audit
+  come back after an earlier resolution and went again before it was seen `A11Y_FLAP_NIGHTS` nights in a
+  row, and it is back before it stayed gone that many recorded nights of its source, the night of the
+  resolution included; its reading varies between runs, so a warning at most; `returnsFlapping()` in
+  `lib/a11y-pr-ledger.mjs`, from the ledger's `flapNights` and night list), **new** (no row: counts), and
+  **not measured before** (no row, on a target the latest audit
   of its source did not measure: a page, a check, a variant or a scenario added since, read from the night's
   coverage by `ledgerMeasured()`, the ledger's own `nightMeasured()`; a warning at most, because nothing was
   seen to work there). A tooling failure stays red, so a run that could not measure never reads green, and
   an advisory row never counts. The title keeps the counted findings per severity and adds
-  `ledger: <n> new, <n> regressions, [<n> not measured before, ][<n> flapping, ]<n> known` before the check's
-  own headline, which counts every finding (the run verdict reads its start, so a new count goes after the
-  regressions); the summary lists the regressions, then the flapping findings, then the new findings, then
-  those not measured before. A first return after a first resolution stays a regression: the ledger cannot
-  tell a reading that varies from a fix that came undone until the row has come back once, so an uneven step
-  turns one audit red before it reads as flapping. A ledger that does not load leaves every open finding counted, with a note, and the
+  `ledger: <n> new, <n> regressions, [<n> not measured before, ][<n> flapping, ]<n> known` before the
+  check's own headline, which counts every finding (the run verdict reads its start, so a new count goes
+  after the regressions); the summary lists the regressions, then the flapping findings, then the new
+  findings, then those not measured before. Three returns stay a regression. A first return after a first
+  resolution does: the ledger cannot tell a reading that varies from a fix that came undone until the row
+  has come back once, so an uneven step turns one audit red before it reads as flapping. So does a return
+  after the row stayed gone the whole window, since it had settled. And so does one the ledger cannot place:
+  no `flapNights`, or a resolution older than the oldest night it keeps. A ledger that does not load leaves every open finding counted, with a note, and the
   title without the ledger counts, which is how the run verdict tells such a check run apart and says so: a
   broken ledger can make an audit red, never green. A re-run of an audit whose earlier attempt the ledger
   already recorded reads that attempt's rows as they were before the run (a row the run first saw is new, one
@@ -3077,9 +3081,9 @@ the nightly rule, the caps) are in `.ai/CI.md`; this section is the policy.
   being resolved `flapping` until it has been seen `A11Y_FLAP_NIGHTS` nights in a row, the night it came
   back included: a fix that did not hold, or a check that measures unevenly, shows there before it shows
   anywhere else. A resolution records whether the row was `flapping` when it went
-  (`resolvedWhileFlapping`), and a return keeps it, so an audit reads the next return of such a row as
-  flapping rather than as a regression ("A11y: the verdict of a check run"). A row written before the
-  field existed reads as `false`, and its return counts.
+  (`resolvedWhileFlapping`), and a return leaves it as it is, so an audit reads a return of such a row
+  within `A11Y_FLAP_NIGHTS` nights as flapping rather than as a regression ("A11y: the verdict of a check
+  run"). A row written before the field existed reads as `false`, and its return counts.
 - **Nights are read once per attempt, in order.** An attempt already recorded, or a run that completed
   before the latest night of its source, changes nothing: statuses are derived night by night, so a backfill
   (`workflow_dispatch` of `test-health.yml` with the nightly's run id) goes in order. A later attempt of the
@@ -3431,7 +3435,7 @@ workflows as nightlies. The CI mechanics are in `.ai/CI.md`; this section is the
   and wait for nothing.
 - **A red scheduled audit means something changed.** Each run ends on its `verdict` job, red on a finding
   the findings ledger, as the audit before left it, does not hold as open (a new finding or a regression)
-  and on a run that did not measure; known debt is a warning at most, and a run with nothing else ends green
+  and on a run that did not measure; known debt and a flapping return are a warning at most, and a run with nothing else ends green
   ("A11y: the verdict of a check run"), on the schedule as on a dispatch. Slack hears only of a nightly that
   never reached its lanes or checks (a failed build, a refused input, a wait that ran out), and the site
   workflows post to no channel. GitHub's own email for a failed scheduled run goes to whoever last changed the

@@ -104,13 +104,15 @@ export function ledgerKey(source, check, finding) {
 
 /**
  * The ledger's rows of one source, by key, and the latest audit of the source's night: when and by which run it was
- * recorded, and what it measured (the coverage the ledger keeps on the latest night of each source only).
- * A row's `resolvedWhileFlapping` is `false` unless the ledger wrote `true`: a row written before the ledger kept it
- * counts as it did.
+ * recorded, and what it measured (the coverage the ledger keeps on the latest night of each source only). For the
+ * flapping class of an audit (`auditClass()`) it also keeps the times of the source's recorded nights, oldest first, and
+ * the ledger's `flapNights`. A row's `resolvedWhileFlapping` is `false` unless the ledger wrote `true`: a row written
+ * before the ledger kept it counts as it did.
  *
  * @param {unknown} ledger The parsed `a11y.json`.
  * @param {string} [source] The row source.
- * @returns {{statuses: Map<string, string>, rows: Map<string, object>, auditAt: string|null, auditRun: string|null, coverage: object|null}} The index.
+ * @returns {{statuses: Map<string, string>, rows: Map<string, object>, auditAt: string|null, auditRun: string|null, coverage: object|null,
+ * nightTimes: number[], flapNights: number|null}} The index.
  */
 export function ledgerIndex(ledger, source = 'checks') {
   if (!Array.isArray(ledger?.rows)) {
@@ -124,7 +126,8 @@ export function ledgerIndex(ledger, source = 'checks') {
     if (row?.source === source && typeof row.key === 'string') {
       statuses.set(row.key, row.status);
       rows.set(row.key, { status: row.status, firstRun: row.firstRun ?? null, lastRun: row.lastRun ?? null, gaps: row.gaps ?? 0,
-        seenSinceGap: row.seenSinceGap ?? 0, resolvedAt: row.resolvedAt ?? null, resolvedWhileFlapping: row.resolvedWhileFlapping === true });
+        seenSinceGap: row.seenSinceGap ?? 0, resolvedAt: row.resolvedAt ?? null, lastResolvedAt: row.lastResolvedAt ?? null,
+        backAt: row.backAt ?? null, resolvedWhileFlapping: row.resolvedWhileFlapping === true });
     }
   }
 
@@ -134,8 +137,37 @@ export function ledgerIndex(ledger, source = 'checks') {
     ? ledger.nights.find(entry => entry?.source === night && entry.runId === latest.runId) ?? null
     : null;
   const coverage = record?.coverage !== null && typeof record?.coverage === 'object' ? record.coverage : null;
+  const nightTimes = (Array.isArray(ledger.nights) ? ledger.nights : []).filter(entry => entry?.source === night)
+    .map(entry => Date.parse(entry.seenAt)).filter(Number.isFinite).sort((a, b) => a - b);
+  const flapNights = Number.isInteger(ledger.flapNights) && ledger.flapNights > 0 ? ledger.flapNights : null;
 
-  return { statuses, rows, auditAt: latest?.seenAt ?? null, auditRun: latest?.runId ?? null, coverage };
+  return { statuses, rows, auditAt: latest?.seenAt ?? null, auditRun: latest?.runId ?? null, coverage, nightTimes, flapNights };
+}
+
+/**
+ * Whether a return still reads as flapping: the resolution it undid was one while flapping, and the row was gone fewer
+ * than `flapNights` recorded nights of its source, the night of the resolution included and the night of the return
+ * not, the way the ledger keeps a row flapping until it has been seen `flapNights` nights in a row. A row that stayed
+ * gone that long had settled, so its return is a fix that came undone. Every doubt counts the finding: a ledger that
+ * does not say its window, a resolution with no time, or one older than the oldest night the ledger keeps.
+ *
+ * @param {{nightTimes?: number[], flapNights?: number|null}} index The index (`ledgerIndex()`).
+ * @param {{resolvedWhileFlapping: boolean}} row The row.
+ * @param {string|null} resolvedAt When the resolution the return undid was recorded.
+ * @param {string|null} [backAt] When the return was recorded, or `null` for a return the ledger has not recorded yet.
+ * @returns {boolean} The verdict.
+ */
+function returnsFlapping(index, row, resolvedAt, backAt = null) {
+  const nights = index.nightTimes ?? [];
+  const from = Date.parse(resolvedAt);
+  const until = backAt === null ? Infinity : Date.parse(backAt);
+
+  if (!row.resolvedWhileFlapping || !index.flapNights || !Number.isFinite(from) || Number.isNaN(until) || nights.length === 0
+    || nights[0] > from) {
+    return false;
+  }
+
+  return nights.filter(at => at >= from && at < until).length < index.flapNights;
 }
 
 /**
@@ -201,22 +233,24 @@ export function ledgerMeasured(index, source, check, finding) {
  * - **known**: its row is open. Known debt, a warning at most.
  * - **regression**: its row is resolved. It counts.
  * - **flapping**: its row was resolved while it was flapping (`resolvedWhileFlapping`): it had come back after an earlier
- *   resolution and went again before it was seen `A11Y_FLAP_NIGHTS` nights in a row. The reading varies between runs, so
- *   its return is a warning at most. A first return after a first resolution looks like a fix that came undone, and the
- *   ledger cannot tell the two apart, so it stays a regression.
+ *   resolution and went again before it was seen `A11Y_FLAP_NIGHTS` nights in a row, and it comes back before it was gone
+ *   that many nights (`returnsFlapping()`). The reading varies between runs, so its return is a warning at most. A first
+ *   return after a first resolution looks like a fix that came undone, and the ledger cannot tell the two apart, so it
+ *   stays a regression; so does a return after the row stayed gone the whole window.
  * - **new**: it has no row, on a target the latest audit measured (or the ledger does not say). It counts.
  * - **unmeasured**: it has no row, on a target the latest audit did not measure (a page, a check, a variant or a
  *   scenario added since, or one that had a tooling problem). A warning at most: nothing was seen to work there.
  *
  * A row this run itself left (an earlier attempt of the run, recorded before a re-run of its failed jobs) is read as it
  * was before the run: one it first saw is new, one that came back on it a regression (the ledger's own test for a row
- * that returned on a night, or flapping when the resolution it undid was one while flapping), one it resolved known (the ledger resolves only an open row, and gives it the night's time
- * as `resolvedAt`, so an attempt that missed a flaky finding does not make it a regression on the re-run), any other
+ * that returned on a night, or flapping by the same test on the resolution it undid, `lastResolvedAt`, and the night it
+ * came back, `backAt`), one it resolved known (the ledger resolves only an open row, and gives it the night's time as
+ * `resolvedAt`, so an attempt that missed a flaky finding does not make it a regression on the re-run), any other
  * known. A finding with no row on such a re-run is new, because the latest night's coverage is then the run's own and
  * says nothing about the audit before.
  *
- * @param {{rows: Map<string, object>, auditAt: string|null, auditRun: string|null, coverage: object|null}} index The index
- * (`ledgerIndex()`).
+ * @param {{rows: Map<string, object>, auditAt: string|null, auditRun: string|null, coverage: object|null, nightTimes?: number[],
+ * flapNights?: number|null}} index The index (`ledgerIndex()`).
  * @param {string} source The finding source.
  * @param {string} check The check id, or the reader project.
  * @param {object} finding The finding, as `ledgerKey()` takes it.
@@ -233,7 +267,7 @@ export function auditClass(index, source, check, finding, runId = null) {
     }
 
     if (row.gaps > 0 && row.seenSinceGap === 1) {
-      return row.resolvedWhileFlapping ? 'flapping' : 'regression';
+      return returnsFlapping(index, row, row.lastResolvedAt, row.backAt) ? 'flapping' : 'regression';
     }
 
     return 'known';
@@ -248,7 +282,7 @@ export function auditClass(index, source, check, finding, runId = null) {
       return 'known';
     }
 
-    return row.resolvedWhileFlapping ? 'flapping' : 'regression';
+    return returnsFlapping(index, row, row.resolvedAt) ? 'flapping' : 'regression';
   }
   if (ownNight) {
     return 'new';

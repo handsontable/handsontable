@@ -167,8 +167,10 @@ test('on an audit a known step is a warning at most, and a regression or a new s
 });
 
 test('on an audit a step whose row was resolved while it was flapping is a warning at most: the reading varies between runs', () => {
-  const ledger = { ...READER_LEDGER,
-    rows: [readerRow('grid-core', 'open-editor', 'resolved', { lastRun: '90', gaps: 2, seenSinceGap: 0, resolvedWhileFlapping: true })] };
+  const ledger = { ...READER_LEDGER, flapNights: 5,
+    nights: [{ ...READER_LEDGER.nights[0], seenAt: READER_LEDGER.latest.reader.seenAt }],
+    rows: [readerRow('grid-core', 'open-editor', 'resolved',
+      { lastRun: '90', gaps: 2, seenSinceGap: 0, resolvedAt: READER_LEDGER.latest.reader.seenAt, resolvedWhileFlapping: true })] };
   const report = build([transcript({ steps: [missing('open-editor')] })],
     { scope: 'audit', auditLedger: auditLedgerOf({ index: ledgerIndex(ledger, 'reader'), source: 'reader', runId: '200' }) });
 

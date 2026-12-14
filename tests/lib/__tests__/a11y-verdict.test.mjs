@@ -278,7 +278,6 @@ test('a finding whose ledger row was resolved while it was flapping is a warning
     'a title that counts flapping rows still reads as one that read the ledger');
 });
 
-
 test('an audit\'s run verdict says the run turns red on what changed since the audit before; a change run\'s says nothing of it', () => {
   const titled = (name, conclusion, title, id) => ({ ...posted(name, conclusion, { id }), output: { title } });
   const read = titled('A11y / axe report', 'neutral', `⚠ Warning: 0 critical · ${ledgerLine({ new: 0, regression: 0, known: 4 })} · 4 known`, 1);

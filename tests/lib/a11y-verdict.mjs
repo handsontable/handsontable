@@ -12,8 +12,8 @@
  *
  * What counts depends on the run (`countingScope()`): an audit (a schedule or a dispatch) lists every open
  * finding and counts the ones the findings ledger, as the audit before left it, does not hold as open (a new
- * finding, or a regression); known debt, and a finding on a target the audit before did not measure, is a warning
- * at most there (`AUDIT_WARNING_CLASSES`). A change (a pull request or a push) counts what the change can act on,
+ * finding, or a regression); known debt, a return of a row the ledger resolved while it was flapping, and a finding on a target the audit
+ * before did not measure, is a warning at most there (`AUDIT_WARNING_CLASSES`). A change (a pull request or a push) counts what the change can act on,
  * and a finding whose cluster in `tests/a11y/issues.json` has a tracker is a warning at most there. A finding on an
  * accepted theme (`ACCEPTED_THEMES` of `lib/a11y-baseline.mjs`, the legacy classic theme) is a warning at most in
  * every scope. The callers
@@ -292,8 +292,9 @@ export function renderAuditLedger({ auditLedger, classified, columns, cellsOf })
     `On an audit the findings ledger (\`test-health/a11y.json\` on \`gh-pages\`, as ${audit} left it) is the verdict's baseline. `
       + 'A finding whose ledger row is open is **known** debt: listed, and a warning at most. A **regression** has a resolved row: a fix came '
       + 'undone. A **new** finding has no row. Both count by the severity rule. A finding whose row the ledger resolved while it was **flapping** '
-      + '(it had come back after an earlier resolution and went again before it settled) varies between runs: its return is a warning at most. '
-      + 'A first return after a first resolution looks like a fix that came undone, so it stays a regression. '
+      + '(it had come back after an earlier resolution and went again before it settled) varies between runs: a return before it stayed gone as '
+      + 'many nights as a row takes to settle is a warning at most. A first return after a first resolution looks like a fix that came undone, '
+      + 'so it stays a regression, and so does a return after the row stayed gone that long. '
       + 'A finding with no row on a target that audit did not measure '
       + '(a page, a check, a variant or a scenario added since) is **not measured before**: a warning at most, because nothing was seen to work '
       + 'there. Advisory rows never count and are left out.',

@@ -249,23 +249,37 @@ test('a re-run reads the rows its own earlier attempt left as they were before t
   assert.equal(auditClassOf('pagination', ledger, null), 'known', 'without the run id the rows read as they stand');
 });
 
-// Reading 7: a row the ledger resolved while it was flapping (resolved, back, resolved again within A11Y_FLAP_NIGHTS
-// nights) varies between runs, so its return is a warning at most; a row resolved any other way still comes back a
-// regression, and a row that does not say (written before the ledger kept the field) counts.
+// Reading 7: a row the ledger resolved while it was flapping (back after an earlier resolution, and gone again before it
+// was seen `flapNights` nights in a row) varies between runs, so a return within `flapNights` nights of its source after
+// that resolution is a warning at most. A row resolved any other way, one that stayed gone that long, and one the ledger
+// cannot place (no field, no `flapNights`, the resolution older than the nights it keeps) still come back a regression.
+const NIGHT = day => `2026-11-${String(day).padStart(2, '0')}T01:00:00Z`;
+const nightsOf = (...days) => days.map(day => ({ source: 'a11y', runId: String(day), seenAt: NIGHT(day),
+  coverage: { checks: { 'keyboard-walker': ['grid|main|', 'dialog|main|', 'pagination|main|', 'complex-demo|main|'] }, axe: true, reader: [], golden: [] } }));
+const flapped = (page, resolvedDay, extra = {}) => auditRowOf(finding({ page }), 'resolved',
+  { lastRun: '90', seenSinceGap: 0, gaps: 2, resolvedAt: NIGHT(resolvedDay), resolvedWhileFlapping: true, ...extra });
 const FLAPPING_LEDGER = {
   ...AUDIT_LEDGER,
+  flapNights: 5,
+  latest: { a11y: { runId: '17', seenAt: NIGHT(17) } },
+  nights: nightsOf(5, 7, 9, 11, 13, 15, 17),
   rows: [
-    auditRowOf(finding({ page: 'dialog' }), 'resolved', { lastRun: '90', seenSinceGap: 0, gaps: 2, resolvedWhileFlapping: true }),
-    auditRowOf(finding({ page: 'pagination' }), 'resolved', { lastRun: '90', seenSinceGap: 0, gaps: 2, resolvedWhileFlapping: false }),
-    auditRowOf(finding({ page: 'grid' }), 'resolved', { lastRun: '90', seenSinceGap: 0, gaps: 2 }),
+    flapped('dialog', 11),
+    flapped('pagination', 11, { resolvedWhileFlapping: false }),
+    flapped('grid', 11, { resolvedWhileFlapping: undefined }),
+    flapped('nested-headers', 9),
+    flapped('editable-headers', 1),
     auditRowOf(finding({ page: 'complex-demo' }), 'flapping', { gaps: 2, seenSinceGap: 1, resolvedWhileFlapping: true }),
   ],
 };
 
-test('reading 7: on an audit a row resolved while it was flapping comes back flapping; one resolved otherwise is a regression', () => {
-  assert.equal(auditClassOf('dialog', FLAPPING_LEDGER), 'flapping', 'resolved while flapping: the reading varies between runs');
+test('reading 7: on an audit a row resolved while it was flapping comes back flapping within the window; otherwise a regression', () => {
+  assert.equal(auditClassOf('dialog', FLAPPING_LEDGER), 'flapping', 'resolved while flapping, gone 4 nights (11 to 17): the reading varies');
+  assert.equal(auditClassOf('nested-headers', FLAPPING_LEDGER), 'regression', 'gone 5 nights (9 to 17): it settled, so a fix came undone');
   assert.equal(auditClassOf('pagination', FLAPPING_LEDGER), 'regression', 'resolved after it settled: a fix came undone');
   assert.equal(auditClassOf('grid', FLAPPING_LEDGER), 'regression', 'a row that does not say counts: every doubt goes toward counting');
+  assert.equal(auditClassOf('editable-headers', FLAPPING_LEDGER), 'regression', 'a resolution older than the nights the ledger keeps counts');
+  assert.equal(auditClassOf('dialog', { ...FLAPPING_LEDGER, flapNights: undefined }), 'regression', 'a ledger that does not say its window counts');
   assert.equal(auditClassOf('complex-demo', FLAPPING_LEDGER), 'known', 'an open row is known, whatever its last resolution was');
   assert.equal(ledgerIndex(FLAPPING_LEDGER).rows.get(ledgerKey('checks', 'keyboard-walker', finding({ page: 'grid' }))).resolvedWhileFlapping, false,
     'the index reads a missing field as false');
@@ -273,19 +287,24 @@ test('reading 7: on an audit a row resolved while it was flapping comes back fla
     'a pull request reads the ledger as it did');
 });
 
-test('a re-run reads a row its earlier attempt brought back after a resolution while flapping as flapping', () => {
+test('a re-run reads a row its earlier attempt brought back after a resolution while flapping as flapping, within the window', () => {
+  const back = (page, resolvedDay, extra = {}) => auditRowOf(finding({ page }), 'flapping', { lastRun: '17', gaps: 2, seenSinceGap: 1,
+    resolvedAt: null, lastResolvedAt: NIGHT(resolvedDay), backAt: NIGHT(17), resolvedWhileFlapping: true, ...extra });
   const ledger = {
-    ...AUDIT_LEDGER,
-    latest: { a11y: { runId: '200', seenAt: '2026-11-23T01:33:51Z' } },
-    nights: [{ source: 'a11y', runId: '200', coverage: { checks: { 'keyboard-walker': ['dialog|main|'] }, axe: true, reader: [], golden: [] } }],
+    ...FLAPPING_LEDGER,
     rows: [
-      auditRowOf(finding({ page: 'dialog' }), 'flapping', { lastRun: '200', gaps: 2, seenSinceGap: 1, resolvedWhileFlapping: true }),
-      auditRowOf(finding({ page: 'pagination' }), 'flapping', { lastRun: '200', gaps: 2, seenSinceGap: 1, resolvedWhileFlapping: false }),
+      back('dialog', 11),
+      back('pagination', 11, { resolvedWhileFlapping: false }),
+      back('nested-headers', 7),
+      flapped('complex-demo', 17),
     ],
   };
+  const rerun = page => auditClassOf(page, ledger, '17');
 
-  assert.equal(auditClassOf('dialog', ledger), 'flapping');
-  assert.equal(auditClassOf('pagination', ledger), 'regression');
+  assert.equal(rerun('dialog'), 'flapping', 'gone 3 nights (11 to 15) before this run brought it back');
+  assert.equal(rerun('pagination'), 'regression');
+  assert.equal(rerun('nested-headers'), 'regression', 'gone 5 nights (7 to 15) before this run brought it back');
+  assert.equal(rerun('complex-demo'), 'known', 'a row this run\'s earlier attempt resolved is known, whatever the flag says');
 });
 
 const auditRunOf = (findings, extra = {}) => buildEvidenceCheckRun({
