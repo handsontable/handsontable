@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: explanation
 title: Security
 metaTitle: Security | Handsontable DataGrid for JavaScript

@@ -17,7 +17,6 @@ vue:
   metaTitle: Setting options | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Configuration
-menuTag: updated
 ---
 Configure your grid down to each column, row, and cell, using various built-in options that control Handsontable DataGrid's behavior and user interface.
 

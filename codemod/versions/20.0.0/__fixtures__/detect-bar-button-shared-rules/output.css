@@ -1,0 +1,25 @@
+/* TODO(handsontable-codemod 20.0.0/bar-button-shared-rules): Check whether this rule sets the font, line height, box-sizing, transition, or focus outline of... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons */
+.ht-page-navigation-section__button {
+  font-family: Georgia, serif;
+}
+
+/* TODO(handsontable-codemod 20.0.0/bar-button-shared-rules): Check whether this rule sets the font, line height, box-sizing, transition, or focus outline of... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons */
+.ht-sheets-bar__button:hover,
+.my-toolbar button {
+  transition: none;
+}
+
+/* TODO(handsontable-codemod 20.0.0/bar-button-shared-rules): Check whether this rule sets the font, line height, box-sizing, transition, or focus outline of... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons */
+button.ht-page-first {
+  line-height: 1;
+}
+
+/* TODO(handsontable-codemod 20.0.0/bar-button-shared-rules): Check whether this rule sets the font, line height, box-sizing, transition, or focus outline of... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons */
+.ht-pagination .ht-page-next:focus {
+  outline: 2px solid #1a42e8 !important;
+}
+
+/* TODO(handsontable-codemod 20.0.0/bar-button-shared-rules): Check whether this rule sets the font, line height, box-sizing, transition, or focus outline of... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-pagination-and-sheets-bar-buttons-are-shared-buttons */
+.handsontable .ht-sheets-bar__add:focus-visible {
+  outline: 2px solid #1a42e8 !important;
+}

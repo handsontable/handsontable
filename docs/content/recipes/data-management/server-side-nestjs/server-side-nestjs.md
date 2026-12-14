@@ -19,7 +19,6 @@ vue:
   metaTitle: Server-side Data with NestJS | Handsontable DataGrid for Vue
 searchCategory: Recipes
 category: Data Management
-menuTag: updated
 ---
 
 This tutorial shows how to wire Handsontable DataGrid's `dataProvider` plugin to a NestJS 10 backend. The backend provides paginated, sorted, and filtered server-side data with full CRUD operations, stored in PostgreSQL via TypeORM.

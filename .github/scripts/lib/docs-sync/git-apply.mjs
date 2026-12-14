@@ -9,6 +9,9 @@
  * cannot make that distinction.
  */
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { unstampSource } from '../../../../docs/src/lib/menu-tag.mjs';
 import { stripTaskIds } from './log.mjs';
 
 export const SYNC_COMMITTER = {
@@ -125,6 +128,49 @@ export function recoverFromFailedPick(cwd, sha) {
 }
 
 /**
+ * Removes the sidebar chip stamp (`menuTagVersion`) from every page the last
+ * pick left with a stamp and no `menuTag`, and folds that into the pick.
+ *
+ * The stable release stamps the prod-docs branch before the stamp reaches
+ * develop, so a develop commit that removes a page's `menuTag` in that window
+ * removes only the tag line, picks cleanly, and leaves the stamp behind, which
+ * fails `docs:validate-menu-tags` in the production build. The amend keeps the
+ * pick's message (and its `-x` trailer) and the bot committer.
+ *
+ * @param {string} cwd Checkout root.
+ * @returns {string[]} The pages unstamped, repository-relative.
+ */
+export function dropOrphanStamps(cwd) {
+  const changed = git(cwd, ['diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD'])
+    .split('\n')
+    .filter(file => /^docs\/content\/.+\.md$/.test(file));
+  const fixed = [];
+
+  for (const file of changed) {
+    const full = path.join(cwd, file);
+
+    if (!existsSync(full)) {
+      continue;
+    }
+
+    const text = readFileSync(full, 'utf8');
+    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+
+    if (/^menuTagVersion:/m.test(frontmatter) && !/^menuTag:/m.test(frontmatter)) {
+      writeFileSync(full, unstampSource(text));
+      fixed.push(file);
+    }
+  }
+
+  if (fixed.length > 0) {
+    git(cwd, ['add', '--', ...fixed]);
+    git(cwd, ['commit', '--amend', '--no-edit']);
+  }
+
+  return fixed;
+}
+
+/**
  * Cherry-pick each sha in order. A conflict is aborted and recorded; an empty
  * pick (the change is already in the tree) is skipped and recorded.
  *
@@ -152,6 +198,7 @@ export function applyCommits(cwd, shas) {
       if (cleaned !== message) {
         git(cwd, ['commit', '--amend', '-m', cleaned]);
       }
+      dropOrphanStamps(cwd);
       applied.push(sha);
     } catch (error) {
       const message = `${error.stderr ?? ''}${error.stdout ?? ''}`;

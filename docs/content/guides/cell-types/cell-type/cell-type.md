@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: explanation
 title: Cell type
 metaTitle: Cell type | Handsontable DataGrid for JavaScript
@@ -762,6 +763,29 @@ When you change the grid-level [`type`](@/api/options.md#type) with [`updateSett
 
 Any grid-level option you set earlier, or in the same call, keeps winning over the type. That includes an [`editor`](@/api/options.md#editor), a [`renderer`](@/api/options.md#renderer), and a [`validator`](@/api/options.md#validator). An `editor` set to `false` keeps editing switched off, while the new type still supplies its renderer and validator. To let the type supply an option again, pass `undefined` for it (an option the grid was created with as `undefined` stays unset), or pass `editor: true` next to the new `type`. A column or cell with its own `type` isn't affected. A `type` name that no cell type is registered under is ignored.
 
+## Built-in cell types
+
+Set the [`type`](@/api/options.md#type) option to one of the names in the first column. Each row links to the guide that covers the type.
+
+| `type` value | Use it for | Guide |
+| --- | --- | --- |
+| `text` | Plain text. This is the default cell type. | [Text cell type](@/guides/cell-types/text-cell-type/text-cell-type.md) |
+| `numeric` | Numbers. | [Numeric cell type](@/guides/cell-types/numeric-cell-type/numeric-cell-type.md) |
+| `date` | Dates. | [Date cell type](@/guides/cell-types/date-cell-type/date-cell-type.md) |
+| `intl-date` | Dates. | [Date cell type](@/guides/cell-types/date-cell-type/date-cell-type.md) |
+| `time` | Time values. | [Time cell type](@/guides/cell-types/time-cell-type/time-cell-type.md) |
+| `intl-time` | Time values. | [Time cell type](@/guides/cell-types/time-cell-type/time-cell-type.md) |
+| `intl-datetime` | Combined date and time values, edited with a native date-time picker. | [Date-time cell type](@/guides/cell-types/datetime-cell-type/datetime-cell-type.md) |
+| `checkbox` | Values that users check or uncheck. | [Checkbox cell type](@/guides/cell-types/checkbox-cell-type/checkbox-cell-type.md) |
+| `autocomplete` | A list of choices. | [Autocomplete cell type](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md) |
+| `dropdown` | A searchable list of choices. | [Dropdown cell type](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) |
+| `multiselect` | A list of choices that lets users select more than one. | [MultiSelect cell type](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md) |
+| `select` | A list of choices in an HTML `<select>` element. | [Select cell type](@/guides/cell-types/select-cell-type/select-cell-type.md) |
+| `handsontable` | A spreadsheet editor in a popup. | [Handsontable cell type](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) |
+| `password` | Confidential values, shown as symbols. | [Password cell type](@/guides/cell-types/password-cell-type/password-cell-type.md) |
+
+The Date and Time cell type guides each cover both of their names. To build a type of your own, see [Custom cells](@/guides/cell-functions/custom-cells/custom-cells.md) and [Register custom cell type](#register-custom-cell-type). The [cell type recipes](@/recipes/cell-types/cell-types.md) show finished examples, such as radio buttons, a star rating, a color picker, and a feedback cell.
+
 ## Built-in cell types example
 
 The example below shows some of the built-in cell types, i.e. combinations of cell renderers and editors available in Handsontable. The example also shows the declaration of custom cell renderers, namely `yellowRenderer` and `greenRenderer`.
@@ -916,6 +940,7 @@ Use the [`cells`](@/api/options.md#cells) option to assign a different cell type
 - [Autocomplete cell type](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md)
 - [Checkbox cell type](@/guides/cell-types/checkbox-cell-type/checkbox-cell-type.md)
 - [Date cell type](@/guides/cell-types/date-cell-type/date-cell-type.md)
+- [Date-time cell type](@/guides/cell-types/datetime-cell-type/datetime-cell-type.md)
 - [Dropdown cell type](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md)
 - [Handsontable cell type](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md)
 - [MultiSelect cell type](@/guides/cell-types/multiselect-cell-type/multiselect-cell-type.md)
@@ -937,6 +962,8 @@ Use the [`cells`](@/api/options.md#cells) option to assign a different cell type
 - [Cell editor](@/guides/cell-functions/cell-editor/cell-editor.md)
 - [Cell renderer](@/guides/cell-functions/cell-renderer/cell-renderer.md)
 - [Cell validator](@/guides/cell-functions/cell-validator/cell-validator.md)
+- [Custom cells](@/guides/cell-functions/custom-cells/custom-cells.md)
+- [Cell type recipes](@/recipes/cell-types/cell-types.md)
 
 </div>
 

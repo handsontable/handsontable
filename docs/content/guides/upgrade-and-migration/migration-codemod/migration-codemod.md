@@ -17,7 +17,6 @@ vue:
   metaTitle: How to run the migration codemod | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Upgrade and migration
-menuTag: new
 ---
 
 ::: warning

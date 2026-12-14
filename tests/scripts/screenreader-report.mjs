@@ -25,7 +25,7 @@
  *
  * On an audit (a schedule or a dispatch) the report reads the findings ledger as the audit before left it
  * (`auditLedgerInput()` of `lib/a11y-verdict-inputs.mjs`: `A11Y_LEDGER_FILE`, or `A11Y_LEDGER_URL`, the published
- * `a11y.json` by default): every step stays listed, a known one or one of a scenario the audit before did not read whole
+ * `a11y.json` by default): every step stays listed, a known or flapping one or one of a scenario the audit before did not read whole
  * is a warning at most, and a regression or a new one counts. A ledger that does not load leaves every step counted,
  * with a note.
  */

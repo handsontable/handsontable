@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Infer column types
 metaTitle: Infer column types | Handsontable DataGrid for JavaScript

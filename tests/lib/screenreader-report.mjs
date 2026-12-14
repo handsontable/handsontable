@@ -10,8 +10,8 @@
  * scenario, keyed by the group's first synonym). A reading traversal that read an item twice, never or out
  * of order is a serious finding. Red on a critical or serious finding, neutral with a warning on a moderate
  * or minor one, green on none; on a change run a finding whose cluster in `tests/a11y/issues.json` has a
- * tracker is a warning at most, and on an audit one the findings ledger holds as open (known debt), or on a scenario
- * the audit before did not read whole, is a warning at most. A golden that differs or is not recorded yet is advisory and never raises
+ * tracker is a warning at most, and on an audit one the findings ledger holds as open (known debt), the return of one
+ * it resolved while it was flapping, or one on a scenario the audit before did not read whole, is a warning at most. A golden that differs or is not recorded yet is advisory and never raises
  * the verdict. A tooling failure (no transcript for a scenario, none at all, a scenario that stopped at a
  * step) is red and titled as one; in gate mode any missing token group is red. A step the lane does not
  * drive (`unsupported`) is a declared gap: listed per scenario and per primitive, never a finding. Its
@@ -84,8 +84,8 @@ export function stepLines(source) {
  * a tracker (`trackedBy()` of `lib/a11y-issues.mjs`), asked with `{scenario, step, kind}`; read on a change run only.
  * @param {object} [input.auditLedger] On an audit, the findings ledger as the audit before left it (`auditLedgerOf()` of
  * `lib/a11y-pr-ledger.mjs`, built by the script): `{classify, auditAt, auditRun}`, asked with the project and
- * `{scenario, step, kind}`, and then a known step or traversal, or one of a scenario the audit before did not read whole,
- * is a warning at most, and a regression or a new one counts; or `{problem}` when the ledger did not load, and then every
+ * `{scenario, step, kind}`, and then a known or flapping step or traversal, or one of a scenario the audit before did not
+ * read whole, is a warning at most, and a regression or a new one counts; or `{problem}` when the ledger did not load, and then every
  * step missing a token group counts, with a note. Read on an audit only.
  * @returns {{name: string, conclusion: string, title: string, headline: string, summary: string, annotations: object[], counts: object}} The report.
  */
