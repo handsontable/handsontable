@@ -76,6 +76,18 @@ describe('the validation message popup controller', () => {
   }
 
   /**
+   * Moves the selection onto a cell with the keyboard: selects the cell below it through the API, then presses
+   * ArrowUp.
+   *
+   * @param {number} row The visual row index.
+   * @param {number} col The visual column index.
+   */
+  function moveWithKeyTo(row, col) {
+    hot.selectCell(row + 1, col);
+    document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  }
+
+  /**
    * Opens the editor of a cell and finishes it with a value.
    *
    * @param {number} row The visual row index.
@@ -157,10 +169,45 @@ describe('the validation message popup controller', () => {
     }
   });
 
+  it('opens the popup at once when a key moves the selection to an invalid cell', async() => {
+    await build();
+
+    moveWithKeyTo(0, 0);
+
+    expect(popups().length).toBe(1);
+    expect(popups()[0].hidden).toBe(false);
+    expect(popups()[0].textContent).toContain('Qty must be 1 to 100');
+  });
+
+  it('opens no popup when the API selects an invalid cell', async() => {
+    await build();
+
+    hot.selectCell(1, 0);
+    hot.selectCell(0, 0);
+    await flush();
+
+    expect(popups().every(popup => popup.hidden)).toBe(true);
+    expect(hot.getCell(0, 0).getAttribute('aria-describedby') ?? '').not.toContain('validation-message');
+  });
+
+  it('closes a popup the keyboard opened when the API moves the selection to another invalid cell', async() => {
+    await build({ data: [[500, 'yes'], [20, 'yes'], [700, 'yes']] });
+
+    moveWithKeyTo(0, 0);
+
+    expect(popups()[0].hidden).toBe(false);
+
+    hot.selectCell(2, 0);
+    await flush();
+
+    expect(popups().every(popup => popup.hidden)).toBe(true);
+    expect(hot.getCellMeta(2, 0).valid).toBe(false);
+  });
+
   it('removes the popup, its hooks and its window listener when the option is turned off at runtime', async() => {
     await build();
 
-    hot.selectCell(0, 0);
+    moveWithKeyTo(0, 0);
 
     expect(popups().length).toBe(1);
     expect(popups()[0].hidden).toBe(false);
@@ -176,8 +223,7 @@ describe('the validation message popup controller', () => {
       .toEqual(expect.arrayContaining(['afterDeselect', 'afterRender', 'afterSelectionEnd', 'postAfterValidate']));
     expect(removeListener).toHaveBeenCalledWith('keydown', expect.any(Function), { capture: true });
 
-    hot.selectCell(1, 0);
-    hot.selectCell(0, 0);
+    moveWithKeyTo(0, 0);
 
     expect(popups()).toEqual([]);
     expect(hot.getCell(0, 0).getAttribute('aria-describedby') ?? '').not.toContain('validation-message');
@@ -188,7 +234,7 @@ describe('the validation message popup controller', () => {
 
     hot.updateSettings({ validationMessages: false });
     hot.updateSettings({ validationMessages: true });
-    hot.selectCell(0, 0);
+    moveWithKeyTo(0, 0);
 
     expect(popups().length).toBe(1);
     expect(popups()[0].hidden).toBe(false);
@@ -197,7 +243,7 @@ describe('the validation message popup controller', () => {
   it('removes the open popup and its window listener when the grid is destroyed', async() => {
     await build();
 
-    hot.selectCell(0, 0);
+    moveWithKeyTo(0, 0);
 
     expect(popups()[0].hidden).toBe(false);
 

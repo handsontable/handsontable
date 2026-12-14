@@ -1,4 +1,4 @@
-import { useRecorder } from '../recorder';
+import { useRecorder, isKeyDownInProgress } from '../recorder';
 
 describe('shortcuts useRecorder', () => {
   it('should remove the listeners of the parent window after the parent page removed the grid\'s frame', () => {
@@ -51,4 +51,71 @@ describe('shortcuts useRecorder', () => {
     removeSpy.mockRestore();
     frame.remove();
   });
+});
+
+describe('isKeyDownInProgress', () => {
+  it('is true while a recorder handles a `keydown`, from the before hook to the after hook, and false outside it', () => {
+    const seen: Record<string, boolean> = {};
+    const recorder = useRecorder(
+      window,
+      () => true,
+      () => {
+        seen.before = isKeyDownInProgress();
+      },
+      () => {
+        seen.after = isKeyDownInProgress();
+      },
+      () => {
+        seen.callback = isKeyDownInProgress();
+
+        return false;
+      },
+    );
+
+    recorder.mount();
+
+    expect(isKeyDownInProgress()).toBe(false);
+
+    document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+
+    expect(seen).toEqual({ before: true, callback: true, after: true });
+    expect(isKeyDownInProgress()).toBe(false);
+
+    recorder.unmount();
+  });
+
+  it('is true while a recorder whose grid does not listen dispatches the global shortcuts', () => {
+    let seen = false;
+    const recorder = useRecorder(window, () => false, () => {}, () => {}, () => false, () => {
+      seen = isKeyDownInProgress();
+
+      return false;
+    });
+
+    recorder.mount();
+    document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6', bubbles: true }));
+
+    expect(seen).toBe(true);
+    expect(isKeyDownInProgress()).toBe(false);
+
+    recorder.unmount();
+  });
+
+  it('is false again after a shortcut throws', () => {
+    const onError = jest.fn((event: ErrorEvent) => event.preventDefault());
+    const recorder = useRecorder(window, () => true, () => {}, () => {}, () => {
+      throw new Error('Broken shortcut');
+    });
+
+    window.addEventListener('error', onError);
+    recorder.mount();
+    document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+
+    expect(onError).toHaveBeenCalled();
+    expect(isKeyDownInProgress()).toBe(false);
+
+    recorder.unmount();
+    window.removeEventListener('error', onError);
+  });
+
 });

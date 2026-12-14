@@ -76,7 +76,7 @@ const POPUP_STATES = new Set([
   'context-menu', 'context-menu-submenu', 'dropdown-menu', 'editor', 'editor-no-match', 'comment', 'formula-suggestions', 'formula-function-help',
   'formula-named-suggestion', 'header-editor',
 ]);
-const REST_STATES = new Set(['none', 'selection', 'data-provider']);
+const REST_STATES = new Set(['none', 'selection', 'selection-key', 'data-provider']);
 // A popup the keyboard enters with a key of its own once the state has opened it: the formula function help
 // takes the focus on F6, while Tab commits the edit instead of entering it.
 const POPUP_ENTRY: Record<string, string> = { 'formula-function-help': 'F6' };

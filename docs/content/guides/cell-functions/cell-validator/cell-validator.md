@@ -297,7 +297,7 @@ const hot = new Handsontable(container, {
 
 With the option on, Handsontable shows the message in a popup:
 
-- Next to an invalid cell, when the user hovers over the cell or selects it.
+- Next to an invalid cell, when the user hovers over the cell, or at once when the user moves to the cell with the keyboard. A click on the cell opens the popup after the same delay as a hover. Selecting the cell with [`selectCell()`](@/api/core.md#selectcell) opens no popup.
 - Next to the editor, when [`allowInvalid`](@/api/options.md#allowinvalid) is `false` and Handsontable rejects the value.
 
 The popup's title is the message's own `title`, or a translated "Error". <kbd>Escape</kbd> hides the popup. A screen reader reads the message together with the invalid cell.

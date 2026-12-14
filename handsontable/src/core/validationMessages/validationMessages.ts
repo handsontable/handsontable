@@ -33,9 +33,11 @@ import {
 import {
   CELL_POPUP_HOVER_DELAY,
   cancelCellPopupHover,
+  isCellPopupHoverPending,
   scheduleCellPopupHover,
 } from '../../utils/ui/popup/cellPopupHover';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
+import { isKeyDownInProgress } from '../../shortcuts/recorder';
 import { formatReaderText, readInvalidReason, type InvalidReason } from './message';
 
 /**
@@ -121,8 +123,9 @@ function unlinkElement(element: HTMLElement, id: string): void {
  * `allowInvalid: false` validator rejected, from the `postAfterValidate` hook, because that cell keeps its valid
  * value.
  *
- * The popup opens 250 ms after the pointer rests on an invalid cell, at once when the selection moves to one,
- * and next to the open editor of a rejected edit. It stays while the pointer is over it. Escape hides it until
+ * The popup opens 250 ms after the pointer rests on an invalid cell, at once when a key moves the selection to
+ * one, and next to the open editor of a rejected edit. A selection the pointer or the API moves opens nothing:
+ * a click leaves the cell to the pointer's rule, and `selectCell()` leaves it closed. It stays while the pointer is over it. Escape hides it until
  * the pointer and the selection have left the cell; the key is not consumed, so the page still receives it. An
  * open editor keeps its own Escape. On a scroll it follows the shared rule of `utils/ui/popup/follower.ts`.
  *
@@ -175,10 +178,6 @@ export class ValidationMessages {
    */
   #linkedField: HTMLElement | null = null;
   /**
-   * The selected cell the last render saw, so the render applies the selection rule once per move.
-   */
-  #renderedSelectionCell: PopupCell | null = null;
-  /**
    * The cell the popup is shown for, or `null` while it is hidden.
    */
   #activeCell: PopupCell | null = null;
@@ -190,6 +189,11 @@ export class ValidationMessages {
    * The invalid cells the pointer and the selection hold, and the cell whose popup Escape hid.
    */
   #sources = new PopupCellSources();
+  /**
+   * The data cell the selection highlighted at the last selection change, whatever moved it, so a render does
+   * not take a selection the pointer or the API made for a new one.
+   */
+  #selectedCell: PopupCell | null = null;
   /**
    * The edit an `allowInvalid: false` validator rejected, while its editor stays open.
    */
@@ -301,7 +305,7 @@ export class ValidationMessages {
     this.#hooks = [];
     this.eventManager.clear();
     this.#sources.reset();
-    this.#renderedSelectionCell = null;
+    this.#selectedCell = null;
     this.#rejected = null;
     this.#stopListeningToEditor();
     this.#popup?.remove();
@@ -699,12 +703,14 @@ export class ValidationMessages {
   }
 
   /**
-   * A source left the shown cell: the popup moves to the cell the other source still holds, or closes. The
-   * selection's cell gets the popup back only while it is in the view: a wheel over a resting pointer sends
-   * `mouseout` between scroll steps, and the popup the scroll closed must not open again at a cell out of view.
+   * A source left the shown cell: the popup moves to the cell the other source still holds, or closes. A pointer
+   * cell whose hover delay is still running is left to that delay. The selection's cell gets the popup back only
+   * while it is in the view: a wheel over a resting pointer sends `mouseout` between scroll steps, and the popup
+   * the scroll closed must not open again at a cell out of view. A cell whose popup Escape hid stays hidden while
+   * the selection is on it, whatever moved the selection there, as its comment does.
    */
   #leave(): void {
-    this.#sources.releaseSuppression();
+    this.#sources.releaseSuppression(this.#sources.isSuppressed(this.#selectedCell));
 
     if (this.#rejected) {
       return;
@@ -723,8 +729,14 @@ export class ValidationMessages {
     }
 
     if (remaining === this.#sources.pointer) {
-      this.#show(remaining, 'hover');
-    } else if (isPopupCellInView(this.hot, remaining)) {
+      if (!isCellPopupHoverPending(this.hot, 'open', CELL_POPUP_RANK.validationError)) {
+        this.#show(remaining, 'hover');
+      }
+
+      return;
+    }
+
+    if (isPopupCellInView(this.hot, remaining)) {
       this.#show(remaining, 'selection');
     }
   }
@@ -885,30 +897,23 @@ export class ValidationMessages {
    * the selection does nothing, or a pending hover popup would open at once.
    */
   #followSelectedCell(): void {
-    const cell = this.#readSelectedCell();
-    const previous = this.#renderedSelectionCell;
-
-    this.#renderedSelectionCell = cell;
-
-    if (cell === previous || isSamePopupCell(cell, previous)) {
-      return;
-    }
-
     this.#onSelectionChange();
   }
 
   /**
-   * `afterSelectionEnd` and `afterDeselect` hook callback. The popup opens at once for an invalid cell the
-   * selection moved to, and a popup the selection held moves to the pointer's cell or closes.
+   * `afterSelectionEnd` and `afterDeselect` hook callback. The popup opens at once for an invalid cell a key moved
+   * the selection to (`isKeyDownInProgress()`), and a popup the selection held moves to the pointer's cell or
+   * closes. A selection the pointer or the API moved holds no popup.
    */
   #onSelectionChange = (): void => {
     const cell = this.#readSelectedCell();
 
-    if (isSamePopupCell(cell, this.#sources.selection)) {
+    if (isSamePopupCell(cell, this.#selectedCell)) {
       return;
     }
 
-    this.#sources.selection = cell && this.getMessage(cell.row, cell.col) ? cell : null;
+    this.#selectedCell = cell;
+    this.#sources.selection = cell && isKeyDownInProgress() && this.getMessage(cell.row, cell.col) ? cell : null;
 
     if (this.#rejected) {
       return;
