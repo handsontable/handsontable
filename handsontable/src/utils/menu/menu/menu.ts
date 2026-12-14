@@ -71,6 +71,10 @@ const MIN_WIDTH = 215;
  * would kill the sub-menu mid-move (DEV-66).
  */
 const SUB_MENU_HOVER_DELAY = 300;
+// How long a submenu the keyboard opened waits before it takes the DOM focus, in milliseconds. Its keys and its current
+// item are its own at once. Measured with VoiceOver in WebKit: at 0 and 50 ms it announced the parent item's expanded
+// state and not the submenu's first item, at 150 ms the first item, on every try.
+const SUB_MENU_FOCUS_DELAY = 150;
 /**
  * The elements a custom item renderer can put in a row that act on a tap's `click`, so the menu
  * leaves that tap's mouse events to the browser.
@@ -403,6 +407,12 @@ export class Menu {
    * Whether `open()` gives the menu the focus and the keys. A submenu a hover opens leaves both with its parent.
    */
   #focusOnOpen = true;
+  /**
+   * Whether the DOM focus waits `SUB_MENU_FOCUS_DELAY` before it enters this submenu, while its keys and its
+   * current item move at once (a submenu the keyboard opened). VoiceOver announced the parent item's expanded state
+   * and not the submenu's first item when the focus entered nodes built in the same task.
+   */
+  #deferFocus = false;
   /**
    *
    */
@@ -896,7 +906,17 @@ export class Menu {
     // A submenu a hover opened leaves the focus and the keys on its parent's item: the pointer is not the
     // keyboard, and a screen reader that moves the mouse pointer after its cursor (VoiceOver can) would otherwise
     // have the focus pulled into the submenu each time it reached an item that opens one.
-    if (this.#focusOnOpen) {
+    if (this.#focusOnOpen && this.#deferFocus) {
+      this.listen();
+      this.hot._registerTimeout(() => {
+        this.#deferFocus = false;
+
+        if (this.isOpened()) {
+          this.focus();
+        }
+      }, SUB_MENU_FOCUS_DELAY);
+
+    } else if (this.#focusOnOpen) {
       this.focus();
     }
 
@@ -1016,12 +1036,16 @@ export class Menu {
       addClass(element, LEGACY_CURRENT_CLASS);
       element.setAttribute(MENU_ITEM_ACTIVE_ATTRIBUTE, '');
 
-      if (focus) {
+      if (focus && this.#deferFocus) {
+        // The keys and the mark move now; the DOM focus follows when the delay ends (`#deferFocus`).
+        this.#revealCurrentItem(element);
+
+      } else if (focus) {
         element.focus({ preventScroll: true });
         this.#revealCurrentItem(element);
       }
 
-    } else if (focus && this.isOpened()) {
+    } else if (focus && this.isOpened() && !this.#deferFocus) {
       this.#getItemsElement().focus({ preventScroll: true });
     }
 
@@ -1594,9 +1618,14 @@ export class Menu {
    * @param {number} row Row index.
    * @param {object} [options] Options.
    * @param {boolean} [options.focus=true] Whether the submenu takes the focus and the keys. A hover passes `false`.
+   * @param {boolean} [options.deferFocus=false] Whether the DOM focus enters the submenu `SUB_MENU_FOCUS_DELAY` later,
+   * while its keys and its current item move at once. The menu's own keys pass `true`.
    * @returns {Menu|boolean} Returns created menu or `false` if no one menu was created.
    */
-  openSubMenu(row: number, { focus = true }: { focus?: boolean } = {}) {
+  openSubMenu(
+    row: number,
+    { focus = true, deferFocus = false }: { focus?: boolean; deferFocus?: boolean } = {},
+  ) {
     if (!this.#list) {
       return false;
     }
@@ -1646,6 +1675,7 @@ export class Menu {
 
     subMenu.setMenuItems(dataItem.submenu!.items);
     subMenu.#focusOnOpen = focus;
+    subMenu.#deferFocus = focus && deferFocus;
 
     try {
       subMenu.open();

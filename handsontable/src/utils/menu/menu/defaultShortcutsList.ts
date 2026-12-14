@@ -66,7 +66,7 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
       const index = menu.getSelectedIndex();
 
       if (index >= 0) {
-        const subMenu = menu.openSubMenu(index);
+        const subMenu = menu.openSubMenu(index, { deferFocus: true });
 
         if (subMenu) {
           subMenu.getNavigator()?.toFirstItem();
@@ -102,7 +102,7 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
       }
 
       if (item.submenu) {
-        const subMenu = menu.openSubMenu(index);
+        const subMenu = menu.openSubMenu(index, { deferFocus: true });
 
         if (subMenu) {
           subMenu.getNavigator()?.toFirstItem();

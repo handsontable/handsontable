@@ -647,3 +647,45 @@ describe('menuItemRenderer: accessible names and submenu state', () => {
     container.remove();
   });
 });
+
+describe('Menu: a submenu the keyboard opens', () => {
+  it('takes the keys and its current item at once, and the DOM focus 150 ms later', async() => {
+    jest.useFakeTimers();
+
+    const container = document.body.appendChild(document.createElement('div'));
+    const hot = new Handsontable(container, {
+      data: [['A1']],
+      licenseKey: TEST_LICENSE_KEY,
+      contextMenu: {
+        items: { parent: { name: 'Parent', submenu: { items: [{ key: 'parent:child', name: 'Child' }] } } },
+      },
+    });
+
+    hot.selectCell(0, 0);
+    hot.getPlugin('contextMenu').open({ top: 0, left: 0 });
+
+    const menu = hot.getPlugin('contextMenu').menu;
+
+    menu.getNavigator().toFirstItem();
+
+    const subMenu = menu.openSubMenu(0, { deferFocus: true });
+
+    subMenu.getNavigator().toFirstItem();
+
+    const child = subMenu.getItemElement(0);
+
+    // VoiceOver read the parent's expanded state, not the child, when the focus entered nodes built in the same task.
+    expect(subMenu.getSelectedIndex()).toBe(0);
+    expect(child.hasAttribute('data-ht-active')).toBe(true);
+    expect(hot.getShortcutManager().getActiveContextName()).toBe(subMenu.shortcutsContextName);
+    expect(document.activeElement === child).toBe(false);
+
+    jest.advanceTimersByTime(150);
+
+    expect(document.activeElement === child).toBe(true);
+
+    hot.destroy();
+    container.remove();
+    jest.useRealTimers();
+  });
+});
