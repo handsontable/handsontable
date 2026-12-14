@@ -3002,7 +3002,8 @@ follows its worst check run.
   read with the ref the way the `check-inputs` job read them, so what that job refused is one line here;
   "A11y: the audit and the proof runs"), when the run posted none, or when one ended a way no poster writes. So the run's
   conclusion says what its checks found: on an audit, red on a new finding, a regression or a run that did
-  not measure, and a warning (which ends the run green) while only the debt the audit before knew stands.
+  not measure, and a warning (which ends the run green) while only the debt the audit before knew, a
+  flapping return and findings on targets it did not measure stand.
   Slack still hears only of a run that never reached its checks.
 
 Locally, every poster prints its payload with `--dry-run` (set `GITHUB_EVENT_NAME=schedule` to count as an

@@ -405,8 +405,9 @@ export function runVerdict({ checkRuns, runId, prefixes, expected = [] }) {
 
 /**
  * What an audit's check runs counted, said from their titles: one that read the findings ledger carries its counts
- * (`ledgerLine()`) and treats known debt as a warning at most; one that carries none counted every open finding, or is a
- * tooling failure, so the summary never says the debt was a warning when a check run could not tell it apart.
+ * (`ledgerLine()`) and treats known debt, a flapping return and a finding not measured before as a warning at most; one
+ * that carries none counted every open finding, or is a tooling failure, so the summary never says the debt was a
+ * warning when a check run could not tell it apart.
  *
  * @param {Array<{title: string}>} rows The check runs.
  * @returns {string} The sentences, each with a leading space.
