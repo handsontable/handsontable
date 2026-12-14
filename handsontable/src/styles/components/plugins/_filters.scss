@@ -6,9 +6,9 @@
 @mixin output {
   .handsontable {
     // The list of a condition select (`plugins/filters/ui/select.ts`): the popup of a list select of
-    // the shared UI layer, with the box of the menu it was until 20.0. `htFiltersConditionsMenu`
-    // is the class that menu had.
-    &.ht-popup.htFiltersConditionsMenu {
+    // the shared UI layer, with the box of the menu it was until 20.0. It also keeps that menu's class,
+    // `htFiltersConditionsMenu`, deprecated since 20.0.
+    &.ht-popup.ht-filters-condition-list {
       @include mixins.menu-box-shadow;
 
       // Above the column menu the select sits in.
@@ -43,11 +43,11 @@
       }
     }
 
-    // The Filters panel: a section of the column menu (`.ht-menu-section`). Each part runs from one edge of
+    // The Filters panel: a section of the column menu (`.ht-menu__section`). Each part runs from one edge of
     // the menu to the other, so a part's line and the list of values reach both edges, and takes the inset of
     // a menu item's text as its own padding.
     // The selector outweighs the menu's own rule for a section, which sets the inset this one moves to the parts.
-    &.htDropdownMenu[data-ht-sections] .ht-menu-section.htFiltersMenuSection {
+    &.ht-menu--column[data-ht-sections] .ht-menu__section.ht-filters-panel {
       padding: 0;
 
       & > div {
@@ -55,13 +55,13 @@
         padding-inline: calc(var(--ht-menu-item-horizontal-padding, 8px) + 2 * var(--ht-gap-size, 4px));
       }
 
-      .htFiltersMenuActionBar {
+      .ht-filters-panel__actions {
         padding-block: calc(var(--ht-menu-item-vertical-padding, 4px) * 2) var(--ht-menu-item-vertical-padding, 4px);
       }
     }
 
     // Menu label
-    .htFiltersMenuLabel {
+    .ht-filters-panel__label {
       font-size: var(--ht-font-size-small);
       line-height: var(--ht-line-height-small);
       font-weight: var(--ht-font-weight);
@@ -73,7 +73,7 @@
     }
 
     // Component filter by conditional
-    .htFiltersMenuCondition {
+    .ht-filters-panel__condition {
       padding-top: calc(var(--ht-gap-size, 2px) * 3) !important;
       padding-bottom: 0 !important;
 
@@ -81,23 +81,23 @@
         border-bottom: 1px solid var(--ht-border-color) !important;
       }
 
-      .htUIInput {
+      .ht-filters-panel__input {
         margin-top: calc(var(--ht-gap-size, 2px) * 2);
       }
     }
 
-    .htFiltersMenuValue {
+    .ht-filters-panel__values {
       padding-top: calc(var(--ht-gap-size, 2px) * 3) !important;
       padding-bottom: 0 !important;
       border-bottom: 1px solid var(--ht-border-color) !important;
     }
 
-    .htFiltersMenuOperators {
+    .ht-filters-panel__operators {
       padding-top: calc(var(--ht-gap-size, 2px) * 2) !important;
       padding-bottom: 0 !important;
     }
 
-    .htUISelectionControls {
+    .ht-filters-panel__selection {
       // The menu is `white-space: nowrap`, which the row inherits. Without this, a link whose label is
       // too long for the room beside the other one is clipped at the menu's edge and cannot wrap.
       white-space: normal;
@@ -161,8 +161,8 @@
     }
 
     // Filter Links
-    .htUIClearAll,
-    .htUISelectAll {
+    .ht-filters-panel__select-none,
+    .ht-filters-panel__select-all {
       display: inline-block;
       margin-right: var(--ht-gap-size, 4px);
       margin-bottom: var(--ht-gap-size, 4px);
@@ -194,13 +194,13 @@
     }
 
     // Button
-    .htUIInput {
-      &.htUIButton {
+    .ht-filters-panel__input {
+      &.ht-filters-panel__button {
         cursor: pointer;
         display: inline-block;
       }
 
-      &.htUIButtonOK {
+      &.ht-filters-panel__button--ok {
         margin-inline-start: 0;
         margin-inline-end: calc(2 * var(--ht-gap-size, 2px));
       }

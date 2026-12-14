@@ -196,7 +196,7 @@ export class ForcedColorsPage {
    * @returns {Locator}
    */
   get contextMenuItems(): Locator {
-    return this.page.locator('.htContextMenu > .htMenuItems > li:not(.htSeparator)');
+    return this.page.locator('.htContextMenu > .ht-menu__list > li:not(.htSeparator)');
   }
 
   /**
@@ -214,7 +214,7 @@ export class ForcedColorsPage {
    * @returns {Locator}
    */
   get contextMenuSubmenuItems(): Locator {
-    return this.page.locator('.htContextMenu > .htMenuItems > li.htSubmenu');
+    return this.page.locator('.htContextMenu > .ht-menu__list > li.htSubmenu');
   }
 
   /**
@@ -223,7 +223,7 @@ export class ForcedColorsPage {
    * @returns {Locator}
    */
   get allSheetsMenuItems(): Locator {
-    return this.page.locator('.htSheetsBarMenu > .htMenuItems > li');
+    return this.page.locator('.htSheetsBarMenu > .ht-menu__list > li');
   }
 
   /**

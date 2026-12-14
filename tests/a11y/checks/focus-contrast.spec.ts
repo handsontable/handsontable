@@ -285,7 +285,7 @@ async function measureMenuHighlight(page: Page): Promise<Result> {
   const box = await page.evaluate(() => {
     const menu = [...document.querySelectorAll('.htContextMenu, .htDropdownMenu')].find(node => node.getBoundingClientRect().width > 0);
     // ArrowDown stops on every item but a separator, a disabled one included.
-    const cells = [...(menu?.querySelectorAll(':scope > .htMenuItems > li') ?? [])].filter(item => !item.classList.contains('htSeparator')
+    const cells = [...(menu?.querySelectorAll(':scope > .ht-menu__list > li') ?? [])].filter(item => !item.classList.contains('htSeparator')
       && item.getBoundingClientRect().height > 0);
     const current = cells.findIndex(td => td.classList.contains('current'));
     // ArrowDown wraps from the last item to the first, as the menu's paginator does.

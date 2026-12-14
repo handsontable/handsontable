@@ -246,7 +246,7 @@ test.describe('freeze_column / unfreeze_column as dropdown menu keys', () => {
       await grid.openColumnMenu(FILTERS_ORDER, 'Charlie');
 
       const items = await grid.visibleDropdownMenuItems();
-      const panel = grid.page.locator('.htDropdownMenu .htFiltersMenuSection');
+      const panel = grid.page.locator('.htDropdownMenu .ht-filters-panel');
 
       // The Filters panel is a section of the menu, drawn below every item, so the freeze entry stands with the
       // other items and no part of the panel is an item.
@@ -255,7 +255,7 @@ test.describe('freeze_column / unfreeze_column as dropdown menu keys', () => {
       await expect(panel.locator('.htFiltersMenuLabel').filter({ hasText: 'Filter by condition' })).toBeVisible();
       await expect(panel.locator('.htFiltersMenuLabel').filter({ hasText: 'Filter by value' })).toBeVisible();
       expect(await panel.evaluate((element) => {
-        const freeze = Array.from(element.ownerDocument.querySelectorAll('.htDropdownMenu > .htMenuItems > li'))
+        const freeze = Array.from(element.ownerDocument.querySelectorAll('.htDropdownMenu > .ht-menu__list > li'))
           .find(cell => cell.textContent?.includes('Freeze'));
 
         // The panel follows the freeze entry in the document.

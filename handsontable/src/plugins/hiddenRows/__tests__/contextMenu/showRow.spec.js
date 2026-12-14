@@ -1,6 +1,6 @@
 describe('ContextMenu', () => {
   const id = 'testContainer';
-  const getShowRowCMElement = () => $('.htContextMenu .htMenuItems > li').not('.htSeparator').filter(
+  const getShowRowCMElement = () => $('.htContextMenu .ht-menu__list > li').not('.htSeparator').filter(
     (i, item) => {
       return $(item).text().toLowerCase().includes('show row');
     }

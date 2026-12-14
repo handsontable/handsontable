@@ -309,6 +309,7 @@ describe('a draft manifest with no guide yet', () => {
       '20.0.0/dropdown-menu-entry-render',
       '20.0.0/filters-panel-menu-keys',
       '20.0.0/menu-list-markup',
+      '20.0.0/menu-deprecated-class-names',
       '20.0.0/menu-hot-menu',
     ]);
     assert.ok(manifest.rules.every(item => item.kind === 'detect'));
@@ -379,9 +380,10 @@ describe('a draft manifest with no guide yet', () => {
     assert.match(listed.out, /^20\.0\.0\/dropdown-menu-entry-render +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/filters-panel-menu-keys +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/menu-list-markup +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/menu-deprecated-class-names +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/menu-hot-menu +detect +report$/m);
     assert.ok(listed.out.endsWith(
-      'Changes with no rule, to read in the guide: 10 in 20.0.0.\n\n19 rules: 0 rewrite, 19 report.\n'), listed.out);
+      'Changes with no rule, to read in the guide: 10 in 20.0.0.\n\n20 rules: 0 rewrite, 20 report.\n'), listed.out);
     assert.doesNotMatch(listed.err, /has no rules yet/);
   });
 

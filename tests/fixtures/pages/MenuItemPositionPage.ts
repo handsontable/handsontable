@@ -17,7 +17,7 @@ export interface MenuRowPosition {
  * Every drawn row of a menu with its position ARIA, top to bottom, read in one evaluation of the
  * menu's own list, so a re-render between two reads cannot mix two draws.
  *
- * @param {Locator} list The menu's own `ul.htMenuItems`.
+ * @param {Locator} list The menu's own `ul.ht-menu__list`.
  * @returns {Promise<MenuRowPosition[]>} The rows.
  */
 export async function menuRowPositions(list: Locator): Promise<MenuRowPosition[]> {

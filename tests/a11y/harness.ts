@@ -217,7 +217,7 @@ export async function isRightToLeft(page: Page, root: string): Promise<boolean> 
  * @param label The item's label.
  */
 export async function highlightMenuItem(page: Page, menu: string, label: string): Promise<void> {
-  const highlighted = page.locator(`${menu} > .htMenuItems > li.current`);
+  const highlighted = page.locator(`${menu} > .ht-menu__list > li.current`);
 
   for (let press = 0; press < MENU_WALK_LIMIT; press++) {
     await page.keyboard.press('ArrowDown');
@@ -298,7 +298,7 @@ export const STATES: Record<A11yState, (page: Page, entry: A11yPage, root: strin
   'context-menu': async(page, _entry, root, cell) => {
     await selectCell(page, root, cell);
     await page.keyboard.press('Shift+F10');
-    await expect(page.locator('.htContextMenu > .htMenuItems > li').first()).toBeVisible();
+    await expect(page.locator('.htContextMenu > .ht-menu__list > li').first()).toBeVisible();
   },
   'context-menu-submenu': async(page, entry, root, cell) => {
     await STATES['context-menu'](page, entry, root, cell);
@@ -306,12 +306,12 @@ export const STATES: Record<A11yState, (page: Page, entry: A11yPage, root: strin
 
     // A submenu opens toward the inline end: ArrowLeft in a right-to-left grid (the axe discovery run's variant).
     await page.keyboard.press(await isRightToLeft(page, root) ? 'ArrowLeft' : 'ArrowRight');
-    await expect(page.locator('.htContextMenuSub_Alignment > .htMenuItems > li').first()).toBeVisible();
+    await expect(page.locator('.htContextMenuSub_Alignment > .ht-menu__list > li').first()).toBeVisible();
   },
   'dropdown-menu': async(page, _entry, root, cell) => {
     await selectCell(page, root, cell);
     await page.keyboard.press('Shift+Alt+ArrowDown');
-    await expect(page.locator('.htDropdownMenu > .htMenuItems > li').first()).toBeVisible();
+    await expect(page.locator('.htDropdownMenu > .ht-menu__list > li').first()).toBeVisible();
   },
   editor: async(page, _entry, root, cell) => {
     await selectCell(page, root, cell);

@@ -163,7 +163,7 @@ export class MenuViewportClampPage {
 
   /**
    * Reads how much of the menu's content its own scroll container shows, and where it is scrolled to.
-   * The container is the menu's list of items (`ul.htMenuItems`), the element that scrolls once the menu is
+   * The container is the menu's list of items (`ul.ht-menu__list`), the element that scrolls once the menu is
    * capped to the viewport.
    *
    * @param {MenuKind} kind The menu.
@@ -191,7 +191,7 @@ export class MenuViewportClampPage {
       // A menu with sections (the Filters panel) is capped on its container, which then scrolls the items and
       // the sections together; a menu of items only is capped on its list of items.
       const container = document.querySelector<HTMLElement>(`${selector}[data-ht-sections]`);
-      const holder = container ?? document.querySelector<HTMLElement>(`${selector} > .htMenuItems`);
+      const holder = container ?? document.querySelector<HTMLElement>(`${selector} > .ht-menu__list`);
 
       if (!holder) {
         throw new Error(`No menu holder matches ${selector}`);
@@ -216,7 +216,7 @@ export class MenuViewportClampPage {
   async lastItemBox(kind: MenuKind): Promise<{ top: number; bottom: number }> {
     return this.page.evaluate((selector) => {
       const items = document.querySelectorAll(
-        `${selector} > .htMenuItems > li[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
+        `${selector} > .ht-menu__list > li[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
       );
       const { top, bottom } = items[items.length - 1].getBoundingClientRect();
 
@@ -297,7 +297,7 @@ export class MenuViewportClampPage {
   async lastItemText(kind: MenuKind): Promise<string> {
     return this.page.evaluate((selector) => {
       const items = document.querySelectorAll(
-        `${selector} > .htMenuItems > li[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
+        `${selector} > .ht-menu__list > li[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
       );
 
       return items[items.length - 1].textContent ?? '';
@@ -370,7 +370,7 @@ export class MenuViewportClampPage {
   async setMenuScrollTop(kind: MenuKind, scrollTop: number): Promise<void> {
     await this.page.evaluate(([selector, top]) => {
       const scroller = document.querySelector<HTMLElement>(`${selector}[data-ht-sections]`) ??
-        document.querySelector<HTMLElement>(`${selector} > .htMenuItems`)!;
+        document.querySelector<HTMLElement>(`${selector} > .ht-menu__list`)!;
 
       scroller.scrollTop = top as number;
     }, [MENU_SELECTOR[kind], scrollTop] as const);

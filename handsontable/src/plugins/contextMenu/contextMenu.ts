@@ -177,6 +177,7 @@ export class ContextMenu extends BasePlugin {
 
     this.menu = new Menu(this.hot, {
       className: 'htContextMenu',
+      variant: 'context',
       // Resolved on each open, so the name follows a language changed after the plugin was enabled.
       ariaLabel: () => this.hot.getTranslatedPhrase(CONTEXTMENU_LABEL),
       keepInViewport: true,

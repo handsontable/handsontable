@@ -60,11 +60,11 @@ const MENU_CLASS: Record<MenuKind, string> = {
 };
 
 /**
- * The path from a menu container to its own items: the `li` children of the menu's own `ul.htMenuItems`.
+ * The path from a menu container to its own items: the `li` children of the menu's own `ul.ht-menu__list`.
  * It is written out from the container, so a list a section or an item holds (the Filters value list in
  * the column menu) never matches.
  */
-const OWN_ITEMS = ':scope > ul.htMenuItems > li';
+const OWN_ITEMS = ':scope > ul.ht-menu__list > li';
 
 /**
  * The check mark and the mixed mark a checkable item draws before its label, as text.
@@ -126,7 +126,7 @@ export async function readMenuLabels(root: Locator): Promise<string[]> {
  * Page object for a Handsontable menu: the context menu, the column menu, the sheets bar menu, and
  * their submenus.
  *
- * A menu is a container with a `ul.htMenuItems` list: each drawn item is an `li` of that list, a
+ * A menu is a container with a `ul.ht-menu__list` list: each drawn item is an `li` of that list, a
  * submenu is a second container, and the highlighted item carries `current`. This class hides that DOM
  * from the specs.
  *

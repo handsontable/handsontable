@@ -13,9 +13,9 @@ import { chooseConditionWithKeyboard } from './filtersMenuKeyboard';
  * `toBeFocused()` per hop and never spells a selector. The class hooks are the plugin's own stable
  * names, and the roles come from the elements themselves.
  *
- * The menu's items are the `li` children of its own `ul.htMenuItems`, and the value list is another
+ * The menu's items are the `li` children of its own `ul.ht-menu__list`, and the value list is another
  * list in the Filters section beside it, so every menu-row locator here is scoped to the menu's OWN
- * list (`:scope > .htMenuItems`). An unscoped `li` would also match the value list's rows. A submenu is
+ * list (`:scope > .ht-menu__list`). An unscoped `li` would also match the value list's rows. A submenu is
  * another container, which carries the menu's class as well; the base class's `menu` root leaves those
  * containers out, so `highlightedItem` never reads a submenu's row while one exists.
  */
@@ -42,15 +42,15 @@ export class FiltersMenuKeyboardPage extends FiltersValueListPage {
    */
   constructor(page: Page, theme = 'main', bundle = 'umd', fixture = 'filters-value-list.html') {
     super(page, theme, bundle, fixture);
-    this.menuRows = this.menu.locator(':scope > .htMenuItems > li');
-    this.highlightedItem = this.menu.locator(':scope > .htMenuItems > li.current');
+    this.menuRows = this.menu.locator(':scope > .ht-menu__list > li');
+    this.highlightedItem = this.menu.locator(':scope > .ht-menu__list > li.current');
     // `Menu.createContainer()` names a submenu after its item: `<menu class>Sub_<item name>`.
     this.alignmentSubmenu = page.locator('.htDropdownMenuSub_Alignment');
     this.selectAllLink = this.menu.locator('.htUISelectAll button');
     this.clearLink = this.menu.locator('.htUIClearAll button');
     // The class the plugin puts on the header cell of a filtered column.
     this.activeFilterHeaders = page.locator('.ht_clone_top th.htFiltersActive');
-    this.separatorRows = this.menu.locator(':scope > .htMenuItems > li.htSeparator');
+    this.separatorRows = this.menu.locator(':scope > .ht-menu__list > li.htSeparator');
     page.on('pageerror', (error) => { this.pageErrors.push(error.message); });
   }
 

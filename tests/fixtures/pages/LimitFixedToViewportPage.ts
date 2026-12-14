@@ -522,7 +522,7 @@ export class LimitFixedToViewportPage {
 
       window.hot.getPlugin('contextMenu').open({ top: rect.bottom, left: left + 2, width: 1, height: 1 });
 
-      const names = Array.from(document.querySelectorAll('.htContextMenu > .htMenuItems > li'))
+      const names = Array.from(document.querySelectorAll('.htContextMenu > .ht-menu__list > li'))
         .map(cell => (cell.textContent ?? '').trim())
         .filter(Boolean);
 

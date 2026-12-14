@@ -86,7 +86,7 @@ export function isItemSelectionDisabled(itemToTest: MenuItemLike) {
  * @returns {boolean}
  */
 export function isSeparator(cell: HTMLElement) {
-  return hasClass(cell, 'htSeparator');
+  return hasClass(cell, 'ht-menu__item--separator') || hasClass(cell, 'htSeparator');
 }
 
 /**
@@ -94,7 +94,7 @@ export function isSeparator(cell: HTMLElement) {
  * @returns {boolean}
  */
 export function hasSubMenu(cell: HTMLElement) {
-  return hasClass(cell, 'htSubmenu');
+  return hasClass(cell, 'ht-menu__item--submenu') || hasClass(cell, 'htSubmenu');
 }
 
 /**
@@ -102,7 +102,7 @@ export function hasSubMenu(cell: HTMLElement) {
  * @returns {boolean}
  */
 export function isDisabled(cell: HTMLElement) {
-  return hasClass(cell, 'htDisabled');
+  return hasClass(cell, 'ht-menu__item--disabled') || hasClass(cell, 'htDisabled');
 }
 
 /**
@@ -110,7 +110,7 @@ export function isDisabled(cell: HTMLElement) {
  * @returns {boolean}
  */
 export function isSelectionDisabled(cell: HTMLElement) {
-  return hasClass(cell, 'htSelectionDisabled');
+  return hasClass(cell, 'ht-menu__item--unselectable') || hasClass(cell, 'htSelectionDisabled');
 }
 
 /**

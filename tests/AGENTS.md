@@ -731,9 +731,9 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
 The Filters value list was the first to move (20.0): it is `ul.ht-filters-value-list` with one `li` per
 value, and "Select all" and "Select none" are `button` elements. The `autocomplete` and `dropdown` lists
 moved next. The menus followed (20.0): a menu container (`.htContextMenu`, `.htDropdownMenu`, a
-`…Sub_<label>` submenu, `.htSheetsBarMenu`) holds `ul.htMenuItems` as a direct child, one `li` per DRAWN
+`…Sub_<label>` submenu, `.htSheetsBarMenu`) holds `ul.ht-menu__list` as a direct child, one `li` per DRAWN
 item (a hidden item is not drawn), with the old cell classes (`current`, `htSeparator`, `htDisabled`,
-`htSubmenu`). Scope a menu row as `<container> > .htMenuItems > li`, never as a descendant `li` (the
+`htSubmenu`). Scope a menu row as `<container> > .ht-menu__list > li`, never as a descendant `li` (the
 Filters value list in the column menu's section is one too). A capped menu scrolls on that `ul`. A
 disabled item is a keyboard stop now; only a separator is skipped. `menu.hotMenu` is gone: a page object
 that needs the menu's state uses `getSelectedIndex()`, `getDrawnItems()`, `getItemElement()` or

@@ -79,14 +79,14 @@ test.describe('filter panel as a section of the column menu', { tag: CROSS_BROWS
     await grid.openMenuOnly(0, 0);
 
     await expect(grid.menuRows).toHaveCount(1);
-    await expect(grid.menu.locator('.htFiltersMenuSection')).toBeVisible();
+    await expect(grid.menu.locator('.ht-filters-panel')).toBeVisible();
 
     await grid.escapeMenu();
     await grid.updateSettings('{ dropdownMenu: ["col_left", "col_right"] }');
     await grid.openMenuOnly(0, 0);
 
     await expect(grid.menuRows).toHaveCount(2);
-    await expect(grid.menu.locator('.htFiltersMenuSection')).toHaveCount(0);
+    await expect(grid.menu.locator('.ht-filters-panel')).toHaveCount(0);
   });
 
   test('warns once when the list names a key the parts of the panel had as menu items', async({ page }) => {
@@ -102,7 +102,7 @@ test.describe('filter panel as a section of the column menu', { tag: CROSS_BROWS
     await grid.openMenuOnly(0, 0);
 
     await expect(grid.menuRows).toHaveCount(1);
-    await expect(grid.menu.locator('.htFiltersMenuSection')).toHaveCount(0);
+    await expect(grid.menu.locator('.ht-filters-panel')).toHaveCount(0);
     await expect.poll(() => warnings.filter(text => text.includes('is no longer a menu item')).length).toBe(1);
     expect(warnings.find(text => text.includes('is no longer a menu item'))).toContain('`filters.panel`');
     expect(grid.pageErrors).toEqual([]);

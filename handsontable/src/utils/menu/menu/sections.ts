@@ -1,3 +1,7 @@
+import {
+  MENU_SECTIONS_CLASS, MENU_SECTION_CLASS, MENU_SECTION_TITLE_CLASS, MENU_SECTION_TITLE_HIDDEN_MODIFIER,
+} from './classNames';
+
 /**
  * A section of a menu: a group of controls drawn beside the menu's items, in the same popup, and never inside
  * `role="menu"`. The owner resolves the sections for one open (which to show, their titles), so `Menu` gets plain
@@ -27,10 +31,10 @@ export interface MenuSection {
   className?: string;
 }
 
-export const SECTIONS_CLASS_NAME = 'ht-menu-sections';
-export const SECTION_CLASS_NAME = 'ht-menu-section';
-export const SECTION_TITLE_CLASS_NAME = 'ht-menu-section__title';
-export const SECTION_TITLE_HIDDEN_CLASS_NAME = 'ht-menu-section__title--hidden';
+export const SECTIONS_CLASS_NAME = MENU_SECTIONS_CLASS;
+export const SECTION_CLASS_NAME = MENU_SECTION_CLASS;
+export const SECTION_TITLE_CLASS_NAME = MENU_SECTION_TITLE_CLASS;
+export const SECTION_TITLE_HIDDEN_CLASS_NAME = MENU_SECTION_TITLE_HIDDEN_MODIFIER;
 
 /**
  * The elements a keyboard can reach. Read in document order, so the first and the last are the two ends of the

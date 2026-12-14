@@ -1918,7 +1918,7 @@ describe('SheetsBar plugin', () => {
 
     hot.rootWrapperElement.querySelector('.ht-sheets-bar__all').click();
 
-    const rows = document.querySelectorAll('.htSheetsBarMenu .htMenuItems > li');
+    const rows = document.querySelectorAll('.htSheetsBarMenu .ht-menu__list > li');
 
     expect(rows.length).toBe(2);
     expect(rows[0].getAttribute('role')).toBe('menuitemradio');
@@ -4246,7 +4246,7 @@ describe('SheetsBar plugin', () => {
     expect(wrapper.querySelector('img')).toBe(null);
     expect(wrapper.querySelectorAll('*')).toHaveLength(3);
     expect(wrapper.querySelector('.ht-sheets-bar__menu-item-name').textContent).toBe(hostile);
-    expect(wrapper.querySelector('.selected')).not.toBe(null);
+    expect(wrapper.querySelector('.ht-menu__mark.ht-menu__mark--checked.selected')).not.toBe(null);
     expect(wrapper.querySelector('.selected > .ht-icon')).not.toBe(null);
   });
 

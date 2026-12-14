@@ -141,7 +141,7 @@ export class ColumnSummaryReadOnlyPage {
     return this.page.evaluate(() => {
       const menus = Array.from(document.querySelectorAll('.htContextMenu, .htDropdownMenu'))
         .filter(menu => (menu as HTMLElement).offsetParent !== null);
-      const ownList = menus[menus.length - 1]?.querySelector(':scope > ul.htMenuItems');
+      const ownList = menus[menus.length - 1]?.querySelector(':scope > ul.ht-menu__list');
 
       if (!ownList) {
         return [];
@@ -189,7 +189,7 @@ export class ColumnSummaryReadOnlyPage {
    * The "Read only" item's `<td>` in the open menu.
    */
   private async readOnlyItem(): Promise<Locator> {
-    const item = this.openMenu().locator('.htMenuItems > li').filter({ hasText: /^\s*[✓–]?\s*Read only\s*$/ }).first();
+    const item = this.openMenu().locator('.ht-menu__list > li').filter({ hasText: /^\s*[✓–]?\s*Read only\s*$/ }).first();
 
     await expect(item).toBeVisible();
 

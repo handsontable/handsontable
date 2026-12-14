@@ -135,7 +135,7 @@ const IMPLEMENTATION: Record<PopupId, { code: string; config: PlacementConfig; n
     notes: [
       'Offsets are not applied; the submenu is moved by the parent menu\'s insets instead, recorded as '
         + '`reads.parentMenuInsets`. Below, its top is the parent row\'s top minus the top padding and top border '
-        + 'of the parent\'s `ul.htMenuItems`; above, its bottom is the row\'s bottom plus the same two. The inline '
+        + 'of the parent\'s `ul.ht-menu__list`; above, its bottom is the row\'s bottom plus the same two. The inline '
         + 'insets were the borders of the menu grid\'s table (19.x), which had none; a list has no element there, so '
         + 'they are zero and the submenu starts and ends at the row\'s edges.',
     ],

@@ -1,0 +1,11 @@
+.ht-menu--column .ht-filters-panel__condition {
+  padding-top: 4px;
+}
+
+.ht-menu__item[data-ht-active] .ht-menu__label {
+  font-weight: 600;
+}
+
+.htMenuBar .htUISelectCaption {
+  color: #222;
+}

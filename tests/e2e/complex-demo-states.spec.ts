@@ -21,7 +21,7 @@ test.describe('complex demo states', { tag: THEMES_TAG }, () => {
 
     await age.locator('.changeType').click();
     await expect(demo.dropdownMenu).toBeVisible();
-    await expect(demo.dropdownMenu.locator(':scope > .htMenuItems > li').first()).toHaveText('Insert column left');
+    await expect(demo.dropdownMenu.locator(':scope > .ht-menu__list > li').first()).toHaveText('Insert column left');
     await expect(demo.dropdownMenu.locator('.htFiltersMenuCondition')).toBeVisible();
     await expect(demo.dropdownMenu.locator('.htFiltersMenuValue')).toBeVisible();
 
@@ -40,8 +40,8 @@ test.describe('complex demo states', { tag: THEMES_TAG }, () => {
     await demo.cell(5, 1).click({ button: 'right' });
     await expect(demo.contextMenu).toBeVisible();
     // Nested rows put their own items first; the merge item closes the list.
-    await expect(demo.contextMenu.locator(':scope > .htMenuItems > li').first()).toHaveText('Insert child row');
-    await expect(demo.contextMenu.locator(':scope > .htMenuItems > li').filter({ hasText: /\S/ }).last()).toHaveText('Merge cells');
+    await expect(demo.contextMenu.locator(':scope > .ht-menu__list > li').first()).toHaveText('Insert child row');
+    await expect(demo.contextMenu.locator(':scope > .ht-menu__list > li').filter({ hasText: /\S/ }).last()).toHaveText('Merge cells');
     expect(await demo.selected()).toEqual([[5, 1, 5, 1]]);
   });
 
@@ -69,7 +69,7 @@ test.describe('complex demo states', { tag: THEMES_TAG }, () => {
 
     await demo.cell(5, 1).click({ button: 'right' });
     await expect(demo.contextMenu).toBeVisible();
-    await expect(demo.contextMenu.locator(':scope > .htMenuItems > li').first()).toHaveText('Insert child row');
+    await expect(demo.contextMenu.locator(':scope > .ht-menu__list > li').first()).toHaveText('Insert child row');
     expect(await demo.contextMenu.evaluate(element => getComputedStyle(element).direction)).toBe('rtl');
   });
 

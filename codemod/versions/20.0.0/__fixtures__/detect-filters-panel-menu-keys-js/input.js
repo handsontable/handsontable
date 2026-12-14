@@ -8,6 +8,6 @@ new Handsontable(document.querySelector('#grid'), {
 const value = document.querySelector('td.htFiltersMenuValue');
 
 // The new key, the parts of the panel by their class, and the names of the conditions still work.
-const panel = document.querySelector('.htFiltersMenuSection .htFiltersMenuValue');
+const panel = document.querySelector('.ht-filters-panel .htFiltersMenuValue');
 const settings = { dropdownMenu: ['filters'], filters: { panel: ['byValue', 'buttons'] } };
 const condition = ['by_value', 'not_between'];

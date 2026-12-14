@@ -676,13 +676,13 @@ describe('CheckboxRenderer', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const menu = $('.htContextMenu .htMenuItems').find('> li').not('.htSeparator');
+      const menu = $('.htContextMenu .ht-menu__list').find('> li').not('.htSeparator');
 
       menu.simulate('mouseover');
 
       await waitForNextAnimationFrames(32);
 
-      const contextSubMenu = $(`.htContextMenuSub_${menu.text()}`).find('.htMenuItems > li').eq(2);
+      const contextSubMenu = $(`.htContextMenuSub_${menu.text()}`).find('.ht-menu__list > li').eq(2);
 
       contextSubMenu.simulate('mousedown');
       contextSubMenu.simulate('mouseup');

@@ -9,12 +9,12 @@ export const FOCUS_LAYER_ATTRIBUTE = 'data-ht-focus-layer';
 
 /**
  * Matches an element that manages its own focus over the grid: a popup with a focus layer, or a
- * menu of the menu library (`htMenu`), which still builds its own container. The focus manager asks
+ * menu of the menu library (`ht-menu`), which still builds its own container. The focus manager asks
  * with it; nothing else should.
  *
  * @type {string}
  */
-export const FOCUS_OWNER_SELECTOR = `.htMenu, [${FOCUS_LAYER_ATTRIBUTE}]`;
+export const FOCUS_OWNER_SELECTOR = `.ht-menu, [${FOCUS_LAYER_ATTRIBUTE}]`;
 
 /**
  * Tells whether an element sits inside a focus owner that itself sits inside a container: a popup

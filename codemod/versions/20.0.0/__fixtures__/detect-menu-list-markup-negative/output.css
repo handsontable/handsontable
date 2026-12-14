@@ -1,4 +1,4 @@
-.handsontable .htContextMenu .htMenuItems > li.current {
+.handsontable .htContextMenu .ht-menu__list > li.current {
   font-weight: bold;
 }
 
@@ -6,7 +6,7 @@
   padding-inline: 8px;
 }
 
-.htMenuItems > li.htSeparator {
+.ht-menu__list > li.htSeparator {
   height: 1px;
 }
 

@@ -5,8 +5,8 @@
 
 @mixin output {
   .handsontable {
-    .htFiltersMenuCondition .htUIInput input,
-    .htFiltersMenuValue .htUIMultipleSelectSearch input {
+    .ht-filters-panel__condition .ht-filters-panel__input input,
+    .ht-filters-panel__values .ht-filters-panel__search input {
       width: 100%;
       padding: var(--ht-input-vertical-padding)
         var(--ht-input-horizontal-padding);
@@ -37,14 +37,14 @@
     }
 
     // Input
-    .htUIInput {
+    .ht-filters-panel__input {
       position: relative;
       padding: 0;
       outline: none !important;
       text-align: center;
     }
 
-    .htUIInputIcon {
+    .ht-filters-panel__input-icon {
       position: absolute;
     }
   }

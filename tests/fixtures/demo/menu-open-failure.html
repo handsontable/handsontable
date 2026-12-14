@@ -392,7 +392,7 @@
      *
      * @returns {number}
      */
-    window.htMenuListCount = () => document.querySelectorAll('.htMenu > ul.htMenuItems').length;
+    window.htMenuListCount = () => document.querySelectorAll('.htMenu > ul.ht-menu__list').length;
 
     /**
      * Tear the grid down the way an SPA route change does. Reported rather than thrown, because
@@ -453,7 +453,7 @@
      */
     window.htCapturedMenuState = () => ({
       isOpened: window.htMenuRef.isOpened(),
-      hasList: window.htMenuRef.container.querySelector(':scope > ul.htMenuItems') !== null,
+      hasList: window.htMenuRef.container.querySelector(':scope > ul.ht-menu__list') !== null,
     });
 
     /**

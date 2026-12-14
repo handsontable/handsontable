@@ -40,7 +40,7 @@ describe('ContextMenu keyboard shortcut', () => {
       // top padding which is theme-dependent, so assert that the first item
       // is within the viewport instead of hardcoding a pixel value.
       const firstItemRect = $('.htContextMenu:visible')
-        .find('.htMenuItems > li').not('.htSeparator')[0]
+        .find('.ht-menu__list > li').not('.htSeparator')[0]
         .getBoundingClientRect();
 
       expect(window.scrollY).toBeLessThan(1000);

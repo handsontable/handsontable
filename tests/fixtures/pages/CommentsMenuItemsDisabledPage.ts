@@ -136,8 +136,8 @@ export class CommentsMenuItemsDisabledPage {
    * @param {string} label The item's visible text.
    */
   async keyboardReaches(label: string): Promise<boolean> {
-    const rows = await this.menu().locator('.htMenuItems > li').count();
-    const current = this.menu().locator('.htMenuItems > li.current');
+    const rows = await this.menu().locator('.ht-menu__list > li').count();
+    const current = this.menu().locator('.ht-menu__list > li.current');
 
     for (let i = 0; i < rows; i += 1) {
       await this.page.keyboard.press('ArrowDown');
@@ -218,6 +218,6 @@ export class CommentsMenuItemsDisabledPage {
    * @param {string} label The item's visible text.
    */
   #item(label: string): Locator {
-    return this.menu().locator('.htMenuItems > li').filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) }).first();
+    return this.menu().locator('.ht-menu__list > li').filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) }).first();
   }
 }

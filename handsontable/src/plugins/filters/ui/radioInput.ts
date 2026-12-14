@@ -4,7 +4,11 @@ import type { BaseUIOptions } from './_base';
 import { BaseUI } from './_base';
 import { createIcon, syncIcon } from '../../../themes/engine/icons';
 
-const DOT_ICON_CLASS_NAME = 'htUIRadioIcon';
+const DOT_ICON_CLASS_NAME = 'ht-filters-panel__operator-icon';
+/**
+ * @deprecated Since 20.0.0. Removed in 21.0.0. Use `ht-filters-panel__operator-icon`.
+ */
+const LEGACY_DOT_ICON_CLASS_NAME = 'htUIRadioIcon';
 
 /**
  * @private
@@ -18,7 +22,7 @@ export class RadioInputUI extends BaseUI {
     return clone({
       type: 'radio',
       tagName: 'input',
-      className: 'htUIRadio',
+      className: 'ht-filters-panel__operator htUIRadio',
       label: {}
     }) as BaseUIOptions;
   }
@@ -67,7 +71,9 @@ export class RadioInputUI extends BaseUI {
     // `pointer-events: none`, so a click still reaches the input underneath it.
     // Carries the slot class so `refreshIcons()` finds THIS element and re-applies the mapping in
     // place - `syncIcon()`'s own create path would append a second dot at the end of the wrapper.
-    this.#input.insertAdjacentElement('afterend', createIcon(this.hot, 'radio', { className: DOT_ICON_CLASS_NAME }));
+    this.#input.insertAdjacentElement('afterend', createIcon(this.hot, 'radio', {
+      className: `${DOT_ICON_CLASS_NAME} ${LEGACY_DOT_ICON_CLASS_NAME}`,
+    }));
 
     this._element.appendChild(label);
 
@@ -81,7 +87,7 @@ export class RadioInputUI extends BaseUI {
    */
   refreshIcons() {
     if (this.hot && this._element) {
-      syncIcon(this.hot, this._element, DOT_ICON_CLASS_NAME, 'radio');
+      syncIcon(this.hot, this._element, DOT_ICON_CLASS_NAME, 'radio', { className: LEGACY_DOT_ICON_CLASS_NAME });
     }
   }
 

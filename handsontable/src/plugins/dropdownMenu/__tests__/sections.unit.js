@@ -77,7 +77,7 @@ describe('DropdownMenu: the list of items and sections', () => {
    * @returns {string[]}
    */
   function sectionKeys(menu) {
-    return Array.from(menu.container.querySelectorAll('.ht-menu-section')).map(element => element.dataset.key);
+    return Array.from(menu.container.querySelectorAll('.ht-menu__section')).map(element => element.dataset.key);
   }
 
   /**
@@ -111,7 +111,7 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     const menu = openMenu();
 
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
     expect(menu.container.getAttribute('role')).toBe('menu');
     expect(menu.container.getAttribute('aria-label')).toBe('Column menu');
   });
@@ -120,11 +120,11 @@ describe('DropdownMenu: the list of items and sections', () => {
     createGrid({ dropdownMenu: ['col_left', 'col_right', inputSection('first'), inputSection('second')] });
 
     const menu = openMenu();
-    const panel = menu.container.querySelector('.ht-menu-sections');
-    const fieldsets = panel.querySelectorAll(':scope > fieldset.ht-menu-section');
+    const panel = menu.container.querySelector('.ht-menu__sections');
+    const fieldsets = panel.querySelectorAll(':scope > fieldset.ht-menu__section');
 
     expect(panel.parentElement).toBe(menu.container);
-    expect(menu.container.querySelector(':scope > .htMenuItems').contains(panel)).toBe(false);
+    expect(menu.container.querySelector(':scope > .ht-menu__list').contains(panel)).toBe(false);
     expect(sectionKeys(menu)).toEqual(['first', 'second']);
     expect(fieldsets[0].querySelector(':scope > legend').textContent).toBe('Title of first');
     expect(fieldsets[0].querySelector('input')).not.toBeNull();
@@ -271,7 +271,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     hot.getPlugin('dropdownMenu').close();
 
     expect(cleanup).toHaveBeenCalledTimes(1);
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
   });
 
   it('should name the popup as a group and the items as the column actions while a section shows', () => {
@@ -282,11 +282,11 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.container.getAttribute('role')).toBe('group');
     expect(menu.container.getAttribute('aria-label')).toBe('Column menu');
 
-    const items = menu.container.querySelector(':scope > .htMenuItems');
+    const items = menu.container.querySelector(':scope > .ht-menu__list');
 
     expect(items.getAttribute('role')).toBe('menu');
     expect(items.getAttribute('aria-label')).toBe('Column actions');
-    expect(items.querySelector('.ht-menu-sections')).toBeNull();
+    expect(items.querySelector('.ht-menu__sections')).toBeNull();
   });
 
   it('should take both names from the language', () => {
@@ -295,7 +295,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     const menu = openMenu();
 
     expect(menu.container.getAttribute('aria-label')).toBe(plPL['DropdownMenu:label']);
-    expect(menu.container.querySelector(':scope > .htMenuItems').getAttribute('aria-label'))
+    expect(menu.container.querySelector(':scope > .ht-menu__list').getAttribute('aria-label'))
       .toBe(plPL['DropdownMenu:itemsLabel']);
   });
 
@@ -317,7 +317,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.isOpened()).toBe(true);
     expect(sectionKeys(menu)).toEqual(['probe']);
 
-    const items = menu.container.querySelector(':scope > .htMenuItems');
+    const items = menu.container.querySelector(':scope > .ht-menu__list');
 
     expect(items.hidden).toBe(true);
     expect(items.hasAttribute('role')).toBe(false);
@@ -335,7 +335,7 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     expect(() => plugin.open({ top: 0, left: 0 })).toThrowError('render failed');
     expect(plugin.menu.isClosed()).toBe(true);
-    expect(plugin.menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(plugin.menu.container.querySelector('.ht-menu__sections')).toBeNull();
   });
 
   it('should run the cleanup of a section drawn before the render() of another section threw', () => {
@@ -363,7 +363,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     });
 
     const menu = openMenu();
-    const list = menu.container.querySelector(':scope > .htMenuItems');
+    const list = menu.container.querySelector(':scope > .ht-menu__list');
 
     expect(() => hot.getPlugin('dropdownMenu').close()).toThrowError('cleanup failed');
     expect(list.isConnected).toBe(false);
@@ -481,7 +481,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     const menu = openMenu();
 
     expect(title).toHaveBeenCalledTimes(1);
-    expect(menu.container.querySelector('.ht-menu-section legend').textContent).toBe('Columns');
+    expect(menu.container.querySelector('.ht-menu__section legend').textContent).toBe('Columns');
   });
 
   it('should leave out, with one warning, a section whose `title` function returns an empty text', () => {
@@ -491,7 +491,7 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     const menu = openMenu();
 
-    expect(menu.container.querySelector('.ht-menu-section')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__section')).toBeNull();
     hot.getPlugin('dropdownMenu').close();
     openMenu();
 
@@ -575,7 +575,7 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     const menu = openMenu();
 
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
 
     const reports = warn.mock.calls.map(([message]) => String(message)).filter(message => message.includes('`title`'));
 
@@ -591,7 +591,7 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     const menu = openMenu();
 
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
     expect(warn.mock.calls.filter(([message]) => String(message).includes('non-empty string `key`'))).toHaveLength(1);
   });
 
@@ -639,6 +639,6 @@ describe('DropdownMenu: the list of items and sections', () => {
     const menu = openMenu();
 
     expect(itemTexts(menu)).toEqual(['Insert column left', 'Own item']);
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
   });
 });

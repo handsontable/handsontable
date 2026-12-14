@@ -74,7 +74,7 @@ export class MenuUnresolvedKeyPage {
     });
 
     const items = await this.visibleItems('.htDropdownMenu');
-    const panelLabels = await this.page.locator('.htDropdownMenu .htFiltersMenuSection .htFiltersMenuLabel')
+    const panelLabels = await this.page.locator('.htDropdownMenu .ht-filters-panel .htFiltersMenuLabel')
       .allTextContents();
 
     return [...items, ...panelLabels.map(label => label.trim())];

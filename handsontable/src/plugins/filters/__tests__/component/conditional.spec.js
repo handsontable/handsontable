@@ -394,7 +394,7 @@ describe('Filters UI Conditional component', () => {
 
     expect(isConditionMenuOpened()).toBe(true);
 
-    $(document.querySelector('.htDropdownMenu .htMenuItems > li')).simulate('mousedown');
+    $(document.querySelector('.htDropdownMenu .ht-menu__list > li')).simulate('mousedown');
 
     expect($(conditionMenuRootElements().first).is(':visible')).toBe(false);
     expect($(dropdownMenuRootElement()).is(':visible')).toBe(true);

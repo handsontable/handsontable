@@ -1080,7 +1080,7 @@ export const contextMenu = waitOnScroll((cell, instance) => {
  * @returns {HTMLElement}
  */
 export function selectContextMenuOption(optionName) {
-  const item = $('.htContextMenu .htMenuItems')
+  const item = $('.htContextMenu .ht-menu__list')
     .find(`> li:contains(${optionName})`);
 
   item.simulate('mouseenter')
@@ -1100,7 +1100,7 @@ export function selectContextMenuOption(optionName) {
 export function openContextSubmenuOption(submenuName, cell) {
   contextMenu(cell);
 
-  const item = $(`.htContextMenu .htMenuItems > li:contains(${submenuName})`);
+  const item = $(`.htContextMenu .ht-menu__list > li:contains(${submenuName})`);
 
   item
     .simulate('mouseenter')
@@ -1120,7 +1120,7 @@ export async function selectContextSubmenuOption(submenuName, optionName, cell) 
   await sleep(300);
 
   const contextSubMenu = $(`.htContextMenuSub_${submenuName}`);
-  const button = contextSubMenu.find(`.htMenuItems > li:contains(${optionName})`);
+  const button = contextSubMenu.find(`.ht-menu__list > li:contains(${optionName})`);
 
   button
     .simulate('mouseenter')
@@ -1174,7 +1174,7 @@ export const dropdownMenu = waitOnScroll((columnIndexOrCell = 0) => {
  * @returns {HTMLElement}
  */
 export function selectDropdownMenuOption(optionName) {
-  const item = $('.htDropdownMenu .htMenuItems')
+  const item = $('.htDropdownMenu .ht-menu__list')
     .find(`> li:contains(${optionName})`);
 
   item
@@ -1195,7 +1195,7 @@ export function selectDropdownMenuOption(optionName) {
 export function openDropdownSubmenuOption(submenuName, cell) {
   dropdownMenu(cell);
 
-  const item = $(`.htDropdownMenu .htMenuItems > li:contains(${submenuName})`);
+  const item = $(`.htDropdownMenu .ht-menu__list > li:contains(${submenuName})`);
 
   item
     .simulate('mouseenter')
@@ -1220,7 +1220,7 @@ export async function selectDropdownSubmenuOption(submenuName, optionName, cell)
     await waitForNextAnimationFrames(1);
 
     button = $(`.htDropdownMenuSub_${submenuName}`)
-      .find(`.htMenuItems > li:contains(${optionName})`);
+      .find(`.ht-menu__list > li:contains(${optionName})`);
   }
 
   // Without this the `.simulate()` calls below are silent no-ops and the test passes having

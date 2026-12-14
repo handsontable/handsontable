@@ -21,7 +21,7 @@ describe('isInGridScope', () => {
     return element;
   };
   const asFocusLayer = (element: HTMLElement) => element.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
-  const asMenu = (element: HTMLElement) => element.classList.add('htMenu');
+  const asMenu = (element: HTMLElement) => element.classList.add('ht-menu');
 
   beforeEach(() => {
     container = addTo(document.body);

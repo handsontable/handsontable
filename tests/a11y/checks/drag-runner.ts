@@ -198,7 +198,7 @@ export async function runSteps(page: Page, root: string, steps: Step[]): Promise
     } else if ('pressUntilHighlighted' in step) {
       const { key, text } = step.pressUntilHighlighted;
       const highlighted = () => page.evaluate(() => {
-        const current = [...document.querySelectorAll('.htContextMenu > .htMenuItems > li.current, .htSheetsBarMenu > .htMenuItems > li.current, [role="menu"] [role="menuitem"]:focus')]
+        const current = [...document.querySelectorAll('.htContextMenu > .ht-menu__list > li.current, .htSheetsBarMenu > .ht-menu__list > li.current, [role="menu"] [role="menuitem"]:focus')]
           .find(node => node.getBoundingClientRect().width > 0);
 
         return (current?.textContent ?? '').trim();

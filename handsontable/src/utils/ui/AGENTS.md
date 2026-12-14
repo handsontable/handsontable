@@ -19,7 +19,7 @@ Two ways into this file. To build a surface on the layer, read "Building a surfa
 | Sheets bar (`plugins/sheetsBar/ui/bar.ts`) | The add, all sheets, and page arrow buttons from `createButton()` as ghost icon-only buttons, with raw click listeners that go with the bar, which `disablePlugin()` destroys right after it clears the event manager |
 | `dialog`, `emptyDataState`, `notification` | `createButton()` for their text buttons |
 | Toast close (`ht-notification__close`), trial license popover close (`ht-license-popover__close`) | `createButton()` as a ghost icon-only button (`variant: 'ghost'`) |
-| Menu library (`../menu/`) | `createListView()` for its items (`ul.htMenuItems`, one `li` per item, since DEV-4268), the placement engine (`Positioner`), the follower, and `isInsidePopupAnchoredIn()` |
+| Menu library (`../menu/`) | `createListView()` for its items (`ul.ht-menu__list`, one `li` per item, since DEV-4268), the placement engine (`Positioner`), the follower, and `isInsidePopupAnchoredIn()` |
 | Autocomplete and dropdown editors (`editors/autocompleteEditor/`) | The listbox (`createListbox()` with `renderLabel` and a `visibleRows` function), the popup container without a focus layer, in the editor's holder (`container: TEXTAREA_PARENT`), the combobox wiring (`createCombobox()`), the placement engine (`editorList.ts`), and the follower |
 | `handsontable` editor | The placement engine (`editorList.ts`) and the follower; its list is still a nested grid |
 

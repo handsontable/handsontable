@@ -52,6 +52,10 @@ import type { ListItem, ListView } from '../../ui/list/types';
 import { getTabbableSectionElements, mountMenuSections } from './sections';
 import type { MenuSection, MountedMenuSections } from './sections';
 import {
+  MENU_CLASS, LEGACY_MENU_CLASS, MENU_LIST_CLASS, MENU_ITEM_ACTIVE_ATTRIBUTE, LEGACY_CURRENT_CLASS,
+  MENU_SUBMENU_MODIFIER,
+} from './classNames';
+import {
   A11Y_EXPANDED,
   A11Y_LABEL,
   A11Y_MENU,
@@ -83,7 +87,7 @@ const SECTIONS_ATTRIBUTE = 'data-ht-sections';
 /**
  * The class of the list that holds a menu's items.
  */
-const ITEMS_LIST_CLASS_NAME = 'htMenuItems';
+const ITEMS_LIST_CLASS_NAME = MENU_LIST_CLASS;
 
 let menuIdCounter = 0;
 
@@ -145,6 +149,11 @@ interface MenuOptions {
   name: string | null;
   ariaLabel: string | (() => string) | null;
   className: string;
+  /**
+   * The kind of the menu, written as the `ht-menu--<variant>` modifier of the container (`context`, `column`,
+   * `sheets`). A submenu takes its parent's.
+   */
+  variant: string | null;
   keepInViewport: boolean;
   scrollInViewport: boolean;
   standalone: boolean;
@@ -463,6 +472,7 @@ export class Menu {
       name: null,
       ariaLabel: null,
       className: '',
+      variant: null,
       keepInViewport: true,
       scrollInViewport: false,
       standalone: false,
@@ -669,7 +679,7 @@ export class Menu {
       return 1;
     }
 
-    const first = list.querySelector<HTMLElement>(':scope > li:not(.htSeparator)');
+    const first = list.querySelector<HTMLElement>(':scope > li:not(.ht-menu__item--separator)');
     const itemHeight = first?.offsetHeight ?? 0;
     const visibleHeight = Math.min(list.clientHeight, this.container.ownerDocument.documentElement.clientHeight);
 
@@ -978,7 +988,8 @@ export class Menu {
     const previous = this.getItemElement(this.#currentIndex);
 
     if (previous) {
-      removeClass(previous, 'current');
+      removeClass(previous, LEGACY_CURRENT_CLASS);
+      previous.removeAttribute(MENU_ITEM_ACTIVE_ATTRIBUTE);
     }
 
     this.#currentIndex = index;
@@ -986,7 +997,8 @@ export class Menu {
     const element = this.getItemElement(index);
 
     if (element) {
-      addClass(element, 'current');
+      addClass(element, LEGACY_CURRENT_CLASS);
+      element.setAttribute(MENU_ITEM_ACTIVE_ATTRIBUTE, '');
 
       if (focus) {
         element.focus({ preventScroll: true });
@@ -1113,7 +1125,7 @@ export class Menu {
 
     // A focus in another grid (its cells, its portal, its bars) belongs to that grid, which listens now.
     if (!target || typeof target.closest !== 'function' ||
-        target.closest('.htMenu, .ht-popup, .handsontable, .ht-root-wrapper, .ht-portal') ||
+        target.closest(`.${MENU_CLASS}, .ht-popup, .handsontable, .ht-root-wrapper, .ht-portal`) ||
         this.hot.rootElement.contains(target) || !this.isAllSubMenusClosed()) {
       return;
     }
@@ -1597,6 +1609,7 @@ export class Menu {
       // name may hold markup.
       ariaLabel: cell.textContent?.trim() || itemName,
       className: this.options.className,
+      variant: this.options.variant,
       keepInViewport: true,
       container: this.options.container,
     });
@@ -2163,10 +2176,14 @@ export class Menu {
     if (!container) {
       container = doc.createElement('div');
 
-      addClass(container, `htMenu handsontable ${this.options.className}`);
+      addClass(container, `${MENU_CLASS} ${LEGACY_MENU_CLASS} handsontable ${this.options.className}`);
+
+      if (this.options.variant) {
+        addClass(container, `${MENU_CLASS}--${this.options.variant}`);
+      }
 
       if (className) {
-        addClass(container, className);
+        addClass(container, [className, MENU_SUBMENU_MODIFIER]);
       }
 
       menuContainer.appendChild(container);
@@ -2623,13 +2640,13 @@ export class Menu {
   /**
    * Tells whether an element belongs to a menu: it sits in one, or in a popup of the shared UI
    * layer that was opened from one (the list of a select in a menu row). Such a popup is appended
-   * to the portal, outside every `.htMenu`.
+   * to the portal, outside every `.ht-menu`.
    *
    * @param {HTMLElement} element The element to place.
    * @returns {boolean}
    */
   #isInsideAnyMenu(element: HTMLElement) {
-    return isChildOf(element, '.htMenu') || isInsidePopupAnchoredIn(element, '.htMenu');
+    return isChildOf(element, `.${MENU_CLASS}`) || isInsidePopupAnchoredIn(element, `.${MENU_CLASS}`);
   }
 
   /**
@@ -2654,7 +2671,7 @@ export class Menu {
       return;
     }
 
-    if (isChildOf(event.target, '.htMenu')) {
+    if (isChildOf(event.target, `.${MENU_CLASS}`)) {
       return;
     }
 

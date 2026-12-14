@@ -26,7 +26,7 @@ describe('ContextMenu', () => {
       await selectCell(1, -1);
       getPlugin('contextMenu').open($(getCell(1, -1)).offset());
 
-      const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
+      const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
         return this.textContent === 'Borders';
       });
 
@@ -46,7 +46,7 @@ describe('ContextMenu', () => {
       await selectCell(-1, 1);
       getPlugin('contextMenu').open($(getCell(-1, 1)).offset());
 
-      const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
+      const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
         return this.textContent === 'Borders';
       });
 
@@ -66,7 +66,7 @@ describe('ContextMenu', () => {
       await selectCell(-1, -1);
       getPlugin('contextMenu').open($(getCell(-1, -1)).offset());
 
-      const readOnlyItem = $('.htContextMenu .htMenuItems > li').filter(function() {
+      const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
         return this.textContent === 'Borders';
       });
 
@@ -89,7 +89,7 @@ describe('ContextMenu', () => {
       await selectCell(1, 1);
       await contextMenu();
 
-      const $item = $('.htContextMenu .htMenuItems > li').filter(function() {
+      const $item = $('.htContextMenu .ht-menu__list > li').filter(function() {
         return this.textContent === 'Borders';
       });
 
@@ -100,7 +100,7 @@ describe('ContextMenu', () => {
 
       await sleep(350);
 
-      const submenuLabels = $('.htContextMenuSub_Borders .htMenuItems > li')
+      const submenuLabels = $('.htContextMenuSub_Borders .ht-menu__list > li')
         .not('.htSeparator')
         .map(function() {
           return this.textContent;

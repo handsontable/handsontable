@@ -57,7 +57,7 @@ describe('ExportFile', () => {
 
           await contextMenu(getCell(1, 1));
 
-          const items = $('.htContextMenu .htMenuItems > li').map(function() {
+          const items = $('.htContextMenu .ht-menu__list > li').map(function() {
             return $(this).text();
           }).get();
 
@@ -77,7 +77,7 @@ describe('ExportFile', () => {
           await openContextSubmenuOption(exportMenuLabel);
           await sleep(300);
 
-          const submenuItems = $(`.htContextMenuSub_${exportMenuLabel} .htMenuItems > li`).map(function() {
+          const submenuItems = $(`.htContextMenuSub_${exportMenuLabel} .ht-menu__list > li`).map(function() {
             return $(this).text();
           }).get();
 

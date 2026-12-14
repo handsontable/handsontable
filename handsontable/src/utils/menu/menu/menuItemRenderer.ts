@@ -31,6 +31,14 @@ import {
   A11Y_SETSIZE,
 } from '../../../helpers/a11y';
 import { getSanitizer } from '../../../utils/sanitizer';
+import {
+  ITEM_STATE_CLASS_NAMES, MENU_ITEM_CLASS, MENU_LABEL_CLASS, LEGACY_LABEL_CLASS, MENU_ITEM_SEPARATOR_MODIFIER,
+  LEGACY_SEPARATOR_CLASS,
+  MENU_ITEM_CUSTOM_MODIFIER, LEGACY_CUSTOM_CLASS, MENU_MARK_CLASS, MENU_MARK_MIXED_MODIFIER, LEGACY_MIXED_MARK_CLASS,
+  MENU_MARK_CHECKED_MODIFIER, LEGACY_CHECKED_MARK_CLASS, MENU_ITEM_DISABLED_MODIFIER, LEGACY_DISABLED_CLASS,
+  MENU_ITEM_UNSELECTABLE_MODIFIER, LEGACY_UNSELECTABLE_CLASS, MENU_ITEM_SUBMENU_MODIFIER, LEGACY_SUBMENU_CLASS,
+  MENU_SUBMENU_ICON_CLASS, LEGACY_SUBMENU_ICON_CLASS,
+} from './classNames';
 import { createIcon } from '../../../themes/engine/icons';
 
 /**
@@ -58,9 +66,7 @@ const SEPARATOR_DROPPED_ATTRIBUTES = [
  * The classes the renderer writes on an item's element. Taken off on every render, so an item that changed
  * (a submenu parent that became disabled) does not keep the old ones. The list view's own classes stay.
  */
-const ITEM_STATE_CLASSES = [
-  'htSeparator', 'htCustomMenuRenderer', 'htDisabled', 'htSelectionDisabled', 'htSubmenu',
-];
+const ITEM_STATE_CLASSES = ITEM_STATE_CLASS_NAMES;
 
 /**
  * The position of an item among the items its menu draws, or `null` for a separator.
@@ -103,7 +109,8 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
 
     empty(element);
     removeClass(element, ITEM_STATE_CLASSES);
-    addClass(wrapper, 'htItemWrapper');
+    addClass(element, MENU_ITEM_CLASS);
+    addClass(wrapper, [MENU_LABEL_CLASS, LEGACY_LABEL_CLASS]);
 
     if (ariaTags && isItemSeparator(item)) {
       removeAttribute(element, SEPARATOR_DROPPED_ATTRIBUTES);
@@ -144,10 +151,10 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
     element.appendChild(wrapper);
 
     if (isItemSeparator(item)) {
-      addClass(element, 'htSeparator');
+      addClass(element, [MENU_ITEM_SEPARATOR_MODIFIER, LEGACY_SEPARATOR_CLASS]);
 
     } else if (typeof (item as Record<string, unknown>).renderer === 'function') {
-      addClass(element, 'htCustomMenuRenderer');
+      addClass(element, [MENU_ITEM_CUSTOM_MODIFIER, LEGACY_CUSTOM_CLASS]);
       // The menu has no grid of its own any more: the renderer gets the grid the menu belongs to. The full
       // signature of a custom item renderer is the next change of the menu.
       element.appendChild(
@@ -175,7 +182,9 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
         const isMixed = checkedState === MENU_ITEM_MIXED;
         const checkMark = menuDocument.createElement('span');
 
-        checkMark.className = isMixed ? 'htMixed' : 'selected';
+        checkMark.className = isMixed
+          ? `${MENU_MARK_CLASS} ${MENU_MARK_MIXED_MODIFIER} ${LEGACY_MIXED_MARK_CLASS}`
+          : `${MENU_MARK_CLASS} ${MENU_MARK_CHECKED_MODIFIER} ${LEGACY_CHECKED_MARK_CLASS}`;
         checkMark.textContent = isMixed ? MIXED_MARK : CHECK_MARK;
         checkMark.appendChild(createIcon(mainTableHot, isMixed ? 'collapseOff' : 'check', { document: menuDocument }));
 
@@ -184,16 +193,16 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
     }
 
     if (isDisabled) {
-      addClass(element, 'htDisabled');
+      addClass(element, [MENU_ITEM_DISABLED_MODIFIER, LEGACY_DISABLED_CLASS]);
 
     } else if (isItemSelectionDisabled(item)) {
-      addClass(element, 'htSelectionDisabled');
+      addClass(element, [MENU_ITEM_UNSELECTABLE_MODIFIER, LEGACY_UNSELECTABLE_CLASS]);
 
     } else if (isItemSubMenu(item)) {
-      addClass(element, 'htSubmenu');
+      addClass(element, [MENU_ITEM_SUBMENU_MODIFIER, LEGACY_SUBMENU_CLASS]);
       wrapper.appendChild(createIcon(mainTableHot, 'arrowRight', {
         flipInRtl: true,
-        className: 'htSubmenuIcon',
+        className: `${MENU_SUBMENU_ICON_CLASS} ${LEGACY_SUBMENU_ICON_CLASS}`,
         document: menuDocument,
       }));
     }

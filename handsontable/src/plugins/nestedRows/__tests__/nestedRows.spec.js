@@ -429,7 +429,7 @@ describe('NestedRows', () => {
     await selectCell(1, 0);
     await contextMenu();
 
-    $('.htContextMenu .htMenuItems').find('> li')
+    $('.htContextMenu .ht-menu__list').find('> li')
       .not('.htSeparator')
       .eq(2) // Insert row above
       .simulate('mousedown')
@@ -465,7 +465,7 @@ describe('NestedRows', () => {
       await selectCell(2, 0);
       await contextMenu();
 
-      $('.htContextMenu .htMenuItems').find('> li')
+      $('.htContextMenu .ht-menu__list').find('> li')
         .not('.htSeparator')
         .eq(2) // Insert row above
         .simulate('mousedown')
@@ -498,7 +498,7 @@ describe('NestedRows', () => {
       await selectCell(2, 0);
       await contextMenu();
 
-      $('.htContextMenu .htMenuItems').find('> li')
+      $('.htContextMenu .ht-menu__list').find('> li')
         .not('.htSeparator')
         .eq(3) // Insert row below
         .simulate('mousedown')
@@ -534,7 +534,7 @@ describe('NestedRows', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $menuItem = $('.htContextMenu .htMenuItems > li')
+      const $menuItem = $('.htContextMenu .ht-menu__list > li')
         .not('.htSeparator')
         .filter(function() {
           return $(this).text() === 'Insert child row';
@@ -568,7 +568,7 @@ describe('NestedRows', () => {
       await selectCell(6, 0);
       await contextMenu();
 
-      const $detachItem = $('.htContextMenu .htMenuItems > li')
+      const $detachItem = $('.htContextMenu .ht-menu__list > li')
         .not('.htSeparator')
         .filter(function() {
           return $(this).text() === 'Detach from parent';

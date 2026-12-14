@@ -26,7 +26,7 @@ export const ALIGNMENT_SUBMENU = '.htContextMenuSub_Alignment';
  * Page Object for the menu separator fixture.
  *
  * Every menu is opened and walked with the keyboard only. The rows are read from the menu's own
- * list (`ul.htMenuItems`): the menu is rendered into a body-level portal, outside the grid.
+ * list (`ul.ht-menu__list`): the menu is rendered into a body-level portal, outside the grid.
  */
 export class MenuSeparatorRolePage {
   readonly page: Page;
@@ -84,7 +84,7 @@ export class MenuSeparatorRolePage {
    * @param {string} menuSelector The menu container selector.
    */
   menu(menuSelector: string): Locator {
-    return this.page.locator(`${menuSelector}:visible > ul.htMenuItems`).first();
+    return this.page.locator(`${menuSelector}:visible > ul.ht-menu__list`).first();
   }
 
   /**

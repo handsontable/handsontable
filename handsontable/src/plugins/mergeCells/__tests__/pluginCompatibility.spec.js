@@ -62,7 +62,7 @@ describe('MergeCells compatibility with other plugins', () => {
       await selectCell(0, 1);
       await contextMenu();
 
-      const $contextMenuItems = $('.htContextMenu .htMenuItems .htItemWrapper');
+      const $contextMenuItems = $('.htContextMenu .ht-menu__list .htItemWrapper');
       const dictionary = Handsontable.languages.getLanguageDictionary('en-US');
       const expectedMenuItems = dictionary[Handsontable.languages.dictionaryKeys.CONTEXTMENU_ITEMS_UNMERGE_CELLS];
 

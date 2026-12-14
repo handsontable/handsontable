@@ -48,7 +48,7 @@ export class OperatorsComponent extends BaseComponent {
    * @param {HTMLElement} element The component's element.
    */
   renderInto(element: HTMLElement) {
-    addClass(element, 'htFiltersMenuOperators');
+    addClass(element, ['ht-filters-panel__operators', 'htFiltersMenuOperators']);
 
     arrayEach(this.elements as BaseUI[], (ui: BaseUI) => {
       const el = ui.element;

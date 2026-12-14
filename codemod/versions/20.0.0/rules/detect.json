@@ -404,12 +404,30 @@
       "guide": "menus-are-lists-and-hotmenu-is-removed",
       "example": {
         "before": ".handsontable.htContextMenu table tbody tr td.current { font-weight: bold; }",
-        "after": ".handsontable.htContextMenu .htMenuItems > li.current { font-weight: bold; }"
+        "after": ".handsontable.ht-menu--context .ht-menu__item[data-ht-active] { font-weight: bold; }"
       },
       "match": {
         "selector": "(?:\\.(?:htContextMenu|htDropdownMenu)(?:Sub_[\\w-]*)?|\\.(?:htMenu|htSheetsBarMenu))(?![\\w-])[^,{}'\"`;]*?(?:(?<![\\w.#$-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|wtHider|wtSpreader)(?![\\w-]))"
       },
-      "message": "Update this selector for the new markup of the menus. Handsontable 20.0 draws the items of the context menu, the column menu, their submenus, and the sheets bar menus as a ul.htMenuItems with one li per item, inside the same container, so a table, tbody, tr, td, .htCore, .ht_master, .wtHolder, .wtHider, or .wtSpreader inside a menu matches nothing. Select an item as .htMenuItems > li: it keeps the classes of the cell (htSeparator, htDisabled, htSubmenu, current), and its content keeps its markup. The migration guide has the new markup."
+      "message": "Update this selector for the new markup of the menus. Handsontable 20.0 draws the items of the context menu, the column menu, their submenus, and the sheets bar menus as a ul.ht-menu__list with one li per item, inside the same container, so a table, tbody, tr, td, .htCore, .ht_master, .wtHolder, .wtHider, or .wtSpreader inside a menu matches nothing. Select an item as .ht-menu__item, and the current item with the data-ht-active attribute. The migration guide has the new markup and the new class names."
+    },
+    {
+      "id": "20.0.0/menu-deprecated-class-names",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["css", "js", "template"],
+      "requires": "none",
+      "precheck": "htMenu|htContextMenu|htDropdownMenu|htSheetsBarMenu|htItemWrapper|htSubmenuIcon|htCustomMenuRenderer|htSelectionDisabled|htFiltersMenu|htFiltersConditionsMenu|htSelectUI|htUI",
+      "guide": "menus-are-lists-and-hotmenu-is-removed",
+      "example": {
+        "before": ".htDropdownMenu .htFiltersMenuCondition .htUISelect { min-width: 120px; }",
+        "after": ".ht-menu--column .ht-filters-panel__condition .ht-filters-panel__select { min-width: 120px; }"
+      },
+      "match": {
+        "selector": "\\.(?:htMenu|htContextMenu(?:Sub_[\\w-]*)?|htDropdownMenu(?:Sub_[\\w-]*)?|htSheetsBarMenu|htItemWrapper|htSubmenuIcon|htCustomMenuRenderer|htSelectionDisabled|htFiltersMenu(?:Condition|Operators|Value|ActionBar|Label)|htFiltersConditionsMenu|htSelectUI|htUI(?:Select|Input|InputIcon|Radio|RadioIcon|MultipleSelect|MultipleSelectSearch|SelectionControls|SelectAll|ClearAll|Button|ButtonOK|ButtonCancel))(?![\\w-])"
+      },
+      "message": "Move this selector to the new class name. Handsontable 20.0 gives the menus and the filter panel of the column menu class names in one style (ht-menu, ht-menu__item, ht-filters-panel__condition, and others). The 19.x class names, such as htMenu, htDropdownMenu, htItemWrapper, htFiltersMenuCondition, and htUISelect, are deprecated: the elements keep them until 21.0, which removes them. If this selector targets your own markup and not a Handsontable menu, leave it. The migration guide has the table of class names."
     },
     {
       "id": "20.0.0/menu-hot-menu",

@@ -15,7 +15,7 @@ const UNRESOLVED_KEY_WARNING = 'does not match any available';
  * value list) must never match as the menu's own.
  */
 export function openMenu(page: Page, menuSelector: string): Locator {
-  return page.locator(`${menuSelector}:visible > ul.htMenuItems`);
+  return page.locator(`${menuSelector}:visible > ul.ht-menu__list`);
 }
 
 /**
@@ -28,7 +28,7 @@ export function openMenu(page: Page, menuSelector: string): Locator {
 export function menuItem(page: Page, menuSelector: string, label: string): Locator {
   const exact = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 
-  return page.locator(`${menuSelector} > ul.htMenuItems > li:visible`).filter({ hasText: exact }).first();
+  return page.locator(`${menuSelector} > ul.ht-menu__list > li:visible`).filter({ hasText: exact }).first();
 }
 
 /**
@@ -48,7 +48,7 @@ export async function clickMenuItem(page: Page, menuSelector: string, label: str
  */
 export async function visibleItemsOf(page: Page, menuSelector: string): Promise<string[]> {
   return page.evaluate((selector) => {
-    const ownList = document.querySelector(`${selector} > ul.htMenuItems`);
+    const ownList = document.querySelector(`${selector} > ul.ht-menu__list`);
 
     if (!ownList) {
       return [];

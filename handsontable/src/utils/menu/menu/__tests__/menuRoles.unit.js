@@ -58,7 +58,7 @@ describe('Menu: roles and names', () => {
    * @returns {HTMLUListElement}
    */
   function getItemsList(menu) {
-    return menu.container.querySelector(':scope > ul.htMenuItems');
+    return menu.container.querySelector(':scope > ul.ht-menu__list');
   }
 
   beforeEach(() => {

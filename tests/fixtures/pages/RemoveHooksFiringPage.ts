@@ -84,7 +84,7 @@ export class RemoveHooksFiringPage {
 
     const label = command === 'rows' ? /^Remove rows?$/ : /^Remove columns?$/;
 
-    await menu.locator('.htMenuItems > li').filter({ hasText: label }).click();
+    await menu.locator('.ht-menu__list > li').filter({ hasText: label }).click();
     await expect(menu).toBeHidden();
   }
 

@@ -48,7 +48,7 @@ export class ActionBarComponent extends BaseComponent {
       new InputUI(hotInstance, {
         type: 'button',
         value: C.FILTERS_BUTTONS_OK,
-        className: 'htUIButton htUIButtonOK',
+        className: 'ht-filters-panel__button ht-filters-panel__button--ok htUIButton htUIButtonOK',
         identifier: ActionBarComponent.BUTTON_OK
       })
     );
@@ -56,7 +56,7 @@ export class ActionBarComponent extends BaseComponent {
       new InputUI(hotInstance, {
         type: 'button',
         value: C.FILTERS_BUTTONS_CANCEL,
-        className: 'htUIButton htUIButtonCancel',
+        className: 'ht-filters-panel__button ht-filters-panel__button--cancel htUIButton htUIButtonCancel',
         identifier: ActionBarComponent.BUTTON_CANCEL
       })
     );
@@ -80,7 +80,7 @@ export class ActionBarComponent extends BaseComponent {
    * @param {HTMLElement} element The component's element.
    */
   renderInto(element: HTMLElement) {
-    addClass(element, 'htFiltersMenuActionBar');
+    addClass(element, ['ht-filters-panel__actions', 'htFiltersMenuActionBar']);
 
     arrayEach(this.elements, (ui) => {
       const el = (ui as InputUI).element;

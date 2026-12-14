@@ -104,7 +104,7 @@ test.describe('menu item position', () => {
     await menu.openDropdownMenuByKeyboard();
 
     const size = expectNumberedInOrder(await menu.positions(DROPDOWN_MENU));
-    const panel = menu.page.locator('.htDropdownMenu .htFiltersMenuSection');
+    const panel = menu.page.locator('.htDropdownMenu .ht-filters-panel');
 
     // The panel is a section beside the items, not rows of the menu: its parts are no items, so they take no
     // position and the set holds the items alone.
@@ -136,7 +136,7 @@ test.describe('sheets bar menu item position', () => {
     await page.keyboard.press('Enter');
     await expect(fixture.openMenu).toBeVisible();
 
-    const items = fixture.openMenu.locator(':scope > .htMenuItems > li[role^="menuitem"]');
+    const items = fixture.openMenu.locator(':scope > .ht-menu__list > li[role^="menuitem"]');
 
     await expect(items).toHaveCount(4);
 
@@ -154,14 +154,14 @@ test.describe('sheets bar menu item position', () => {
     await page.keyboard.press('Enter');
     await expect(fixture.openMenu).toBeVisible();
 
-    const list = fixture.openMenu.locator(':scope > .htMenuItems').first();
+    const list = fixture.openMenu.locator(':scope > .ht-menu__list').first();
 
     expect(expectNumberedInOrder(await menuRowPositions(list))).toBe(12);
 
     // ArrowUp from the first sheet wraps to the last one, at the end of the scrolled list.
     await page.keyboard.press('ArrowUp');
 
-    const current = fixture.openMenu.locator(':scope > .htMenuItems > li.current');
+    const current = fixture.openMenu.locator(':scope > .ht-menu__list > li.current');
 
     await expect(current).toHaveAttribute('aria-posinset', '12');
     await expect(current).toHaveAttribute('aria-setsize', '12');
@@ -175,7 +175,7 @@ test.describe('sheets bar menu item position', () => {
     await page.keyboard.press('Enter');
     await expect(fixture.openMenu).toBeVisible();
 
-    const rows = await menuRowPositions(fixture.openMenu.locator(':scope > .htMenuItems').first());
+    const rows = await menuRowPositions(fixture.openMenu.locator(':scope > .ht-menu__list').first());
 
     expect(rows.some(row => row.separator)).toBe(true);
     expectNumberedInOrder(rows);

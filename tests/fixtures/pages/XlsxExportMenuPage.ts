@@ -70,9 +70,9 @@ export class XlsxExportMenuPage {
    */
   async exportToExcelFromFrozenCell(row: number, col: number): Promise<Download> {
     await this.frozenCell(row, col).click({ button: 'right' });
-    await this.page.locator('.htContextMenu > .htMenuItems > li', { hasText: 'Export' }).hover();
+    await this.page.locator('.htContextMenu > .ht-menu__list > li', { hasText: 'Export' }).hover();
 
-    const toExcel = this.page.locator('.htContextMenuSub_Export > .htMenuItems > li', { hasText: 'To Excel' });
+    const toExcel = this.page.locator('.htContextMenuSub_Export > .ht-menu__list > li', { hasText: 'To Excel' });
     const [download] = await Promise.all([this.page.waitForEvent('download'), toExcel.click()]);
 
     return download;

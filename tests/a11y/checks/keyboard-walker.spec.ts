@@ -607,7 +607,7 @@ async function walkPage(page: Page, testInfo: TestInfo, entry: A11yPage): Promis
  */
 async function setUp(page: Page, root: string, probe: ProbeDefinition): Promise<void> {
   const at = probe.at ?? [1, 1];
-  const portalMenu = (name: string) => page.locator(`${name} > .htMenuItems > li`).first();
+  const portalMenu = (name: string) => page.locator(`${name} > .ht-menu__list > li`).first();
 
   if (probe.setup === 'outside') {
     await page.locator('[data-a11y-walk-sentinel="start"]').focus();

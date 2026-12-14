@@ -143,7 +143,7 @@ export class MenuOpenFailurePage {
    * @param {string} label The row's visible text.
    */
   async hoverMenuItem(plugin: MenuPlugin, label: string): Promise<void> {
-    await this.openMenu(plugin).locator('.htMenuItems > li').filter({ hasText: label }).first().hover();
+    await this.openMenu(plugin).locator('.ht-menu__list > li').filter({ hasText: label }).first().hover();
   }
 
   /**
@@ -153,7 +153,7 @@ export class MenuOpenFailurePage {
    * @param {string} label The row's visible text.
    */
   async clickMenuItem(plugin: MenuPlugin, label: string): Promise<void> {
-    await this.openMenu(plugin).locator('.htMenuItems > li').filter({ hasText: label }).first().click();
+    await this.openMenu(plugin).locator('.ht-menu__list > li').filter({ hasText: label }).first().click();
   }
 
   /**

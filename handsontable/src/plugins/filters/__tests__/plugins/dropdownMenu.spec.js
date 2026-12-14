@@ -74,10 +74,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     await openDropdownByConditionMenu();
     await selectDropdownByConditionMenuOption('Begins with');
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('.htMenuItems').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht-menu__list').width();
     const inputEl = $(dropdownMenuRootElement()).find('input')[0];
     const widthOfInput = $(inputEl).width();
-    const tdEl = $(inputEl).closest('.ht-menu-section')[0];
+    const tdEl = $(inputEl).closest('.ht-menu__section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(inputEl, tdEl);
 
     expect(widthOfInput).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -101,10 +101,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await dropdownMenu(1);
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('.htMenuItems').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht-menu__list').width();
     const selectEl = $(conditionSelectRootElements().first)[0];
     const widthOfSelect = $(selectEl).width();
-    const tdEl = $(selectEl).closest('.ht-menu-section')[0];
+    const tdEl = $(selectEl).closest('.ht-menu__section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(selectEl, tdEl);
 
     expect(widthOfSelect).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -128,10 +128,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await dropdownMenu(1);
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('.htMenuItems').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht-menu__list').width();
     const inputEl = $(dropdownMenuRootElement()).find('.htUIMultipleSelectSearch input')[0];
     const widthOfInput = $(inputEl).width();
-    const tdEl = $(inputEl).closest('.ht-menu-section')[0];
+    const tdEl = $(inputEl).closest('.ht-menu__section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(inputEl, tdEl);
 
     expect(widthOfInput).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -160,7 +160,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
       .simulate('mousedown')
       .simulate('mouseup');
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('.htMenuItems').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht-menu__list').width();
     const widthOfValueBox = $(byValueBoxRootElement()).width();
 
     expect(widthOfValueBox).toEqual(widthOfMenu);
@@ -216,7 +216,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const firstWidth = $menu.find('.htMenuItems').outerWidth();
+    const firstWidth = $menu.find('.ht-menu__list').outerWidth();
 
     await updateSettings({ dropdownMenu: true });
 
@@ -224,7 +224,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const nextWidth = $menu.find('.htMenuItems').outerWidth();
+    const nextWidth = $menu.find('.ht-menu__list').outerWidth();
 
     expect(nextWidth).toBeLessThan(firstWidth);
   });
@@ -243,7 +243,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const firstWidth = $menu.find('.htMenuItems').outerWidth();
+    const firstWidth = $menu.find('.ht-menu__list').outerWidth();
 
     await mouseDown(this.$container);
 
@@ -251,7 +251,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const nextWidth = $menu.find('.htMenuItems').outerWidth();
+    const nextWidth = $menu.find('.ht-menu__list').outerWidth();
 
     expect(nextWidth).toEqual(firstWidth);
   });
@@ -326,7 +326,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await dropdownMenu(0);
 
-    const firstWidth = $menu.find('.htMenuItems').outerWidth();
+    const firstWidth = $menu.find('.ht-menu__list').outerWidth();
 
     await openDropdownByConditionMenu();
 
@@ -337,7 +337,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     $conditionalMenuItems.eq(1).simulate('mousedown').simulate('mouseup');
 
-    const nextWidth = $menu.find('.htMenuItems').outerWidth();
+    const nextWidth = $menu.find('.ht-menu__list').outerWidth();
 
     expect(nextWidth).toBe(firstWidth);
   });

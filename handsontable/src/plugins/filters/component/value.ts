@@ -356,8 +356,8 @@ export class ValueComponent extends BaseComponent {
   renderInto(element: HTMLElement) {
     const label = element.ownerDocument.createElement('div');
 
-    addClass(element, 'htFiltersMenuValue');
-    addClass(label, 'htFiltersMenuLabel');
+    addClass(element, ['ht-filters-panel__values', 'htFiltersMenuValue']);
+    addClass(label, ['ht-filters-panel__label', 'htFiltersMenuLabel']);
     label.textContent = typeof this.name === 'function' ? this.name() : this.name;
     element.appendChild(label);
 

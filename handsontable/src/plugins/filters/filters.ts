@@ -2814,7 +2814,7 @@ export class Filters extends BasePlugin {
       hidden: () => this.#getPanelComponents().length === 0,
       title: () => this.hot.getTranslatedPhrase(constants.FILTERS_LABELS_PANEL),
       isTitleHidden: true,
-      className: 'htFiltersMenuSection',
+      className: 'ht-filters-panel',
       render: (element: HTMLElement) => this.#renderPanel(element),
     });
   };

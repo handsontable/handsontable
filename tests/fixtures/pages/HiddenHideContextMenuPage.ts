@@ -121,7 +121,7 @@ export class HiddenHideContextMenuPage {
    * @returns {Locator}
    */
   item(label: RegExp): Locator {
-    return this.menu.locator('.htMenuItems > li').filter({ hasText: label });
+    return this.menu.locator('.ht-menu__list > li').filter({ hasText: label });
   }
 
   /**

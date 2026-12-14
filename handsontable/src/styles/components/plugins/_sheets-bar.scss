@@ -12,7 +12,7 @@ $all-sheets-visible-items: 8;
     // derived from the item metrics rather than pinned, so it tracks the theme's density; both
     // sheets bar menus carry it, and the tab menu's six fixed items never reach it. The list is
     // content-box, so its own block padding sits outside this cap and needs no term here.
-    &.htSheetsBarMenu > .htMenuItems {
+    &.ht-menu--sheets > .ht-menu__list {
       max-height: calc(
         #{$all-sheets-visible-items} * (var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px)
       );
@@ -29,22 +29,22 @@ $all-sheets-visible-items: 8;
     // gray and keeps a pale blue accent, which leaves the check barely legible against the row.
     // Following the token that tints the row keeps the mark in whatever color the theme already
     // uses to say "this one", and is the accent again wherever that is what the theme means.
-    &.htSheetsBarMenu .htMenuItems > li .htItemWrapper span.selected .ht-icon {
+    &.ht-menu--sheets .ht-menu__list > .ht-menu__item .ht-menu__label span.ht-menu__mark--checked .ht-icon {
       color: var(--ht-menu-item-active-color, var(--ht-accent-color));
     }
 
     // The all-sheets rows go through a custom renderer, because a sheet name is user-supplied
     // and must reach the DOM as text rather than as markup. That renderer marks the item
-    // `htCustomMenuRenderer`, which the shared menu styles exclude from the item states — the
+    // `ht-menu__item--custom`, which the shared menu styles exclude from the item states — the
     // exclusion exists for renderers that draw their own UI, such as the filters search box.
     // These rows are plain text, so they take the states back.
     // A sheet name can be fifty characters, and a menu sized to the longest one dominates the
     // page — the rows cap their width and ellipsize the tail (UX review). The name lands
-    // inside the shared `htItemWrapper`, so the cap goes there and covers the tab menu's
+    // inside the shared `ht-menu__label`, so the cap goes there and covers the tab menu's
     // header row and the all-sheets rows alike. The trailing padding reserves the footprint of
     // the active-sheet checkmark, which the shared menu styles paint absolutely over the row's
     // end — without it the ellipsized text runs underneath the mark.
-    &.htSheetsBarMenu .htMenuItems > li .htItemWrapper {
+    &.ht-menu--sheets .ht-menu__list > .ht-menu__item .ht-menu__label {
       max-width: 32ch;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -52,7 +52,7 @@ $all-sheets-visible-items: 8;
       padding-inline-end: calc(var(--ht-icon-size) + var(--ht-gap-size));
     }
 
-    &.htSheetsBarMenu .htMenuItems > li.htCustomMenuRenderer:not(.htDisabled) {
+    &.ht-menu--sheets .ht-menu__list > .ht-menu__item.ht-menu__item--custom:not(.ht-menu__item--disabled) {
       &:hover {
         background: color-mix(
           in srgb,
@@ -62,12 +62,12 @@ $all-sheets-visible-items: 8;
         cursor: pointer;
       }
 
-      &.current {
+      &[data-ht-active] {
         box-shadow: inset 0 0 0 1px var(--ht-menu-item-active-color, var(--ht-accent-color));
       }
 
       &:hover,
-      &.current {
+      &[data-ht-active] {
         @include mixins.forced-colors-item-mark;
       }
     }

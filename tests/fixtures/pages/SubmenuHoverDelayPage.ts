@@ -88,7 +88,7 @@ export class SubmenuHoverDelayPage {
    * The bounding box of a parent-menu item, by its visible label.
    */
   async itemBox(label: string): Promise<MenuGeometry> {
-    const box = await this.page.locator('.htContextMenu > .htMenuItems > li')
+    const box = await this.page.locator('.htContextMenu > .ht-menu__list > li')
       .filter({ hasText: new RegExp(`^${label}$`) })
       .first()
       .boundingBox();
@@ -127,7 +127,7 @@ export class SubmenuHoverDelayPage {
    * The centre point of one item inside the open "Alignment" submenu.
    */
   async submenuItemPoint(label: string): Promise<{ x: number; y: number }> {
-    const box = await this.alignmentSubmenu.locator(':scope > .htMenuItems > li')
+    const box = await this.alignmentSubmenu.locator(':scope > .ht-menu__list > li')
       .filter({ hasText: new RegExp(`^${label}$`) })
       .first()
       .boundingBox();
@@ -268,7 +268,7 @@ export class SubmenuHoverDelayPage {
    * The labels of every item in the "Alignment" submenu, separators excluded.
    */
   async submenuItemLabels(): Promise<string[]> {
-    return this.alignmentSubmenu.locator(':scope > .htMenuItems > li:not(.htSeparator)')
+    return this.alignmentSubmenu.locator(':scope > .ht-menu__list > li:not(.htSeparator)')
       .allInnerTexts()
       .then(labels => labels.map(label => label.trim()).filter(Boolean));
   }

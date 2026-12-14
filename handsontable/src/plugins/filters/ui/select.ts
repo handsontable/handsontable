@@ -17,7 +17,7 @@ import type { BaseUIOptions } from './_base';
  *
  * @type {string}
  */
-const POPUP_LEGACY_CLASS_NAME = 'htSelectUI htFiltersConditionsMenu';
+const POPUP_LEGACY_CLASS_NAME = 'ht-filters-condition-list htSelectUI htFiltersConditionsMenu';
 /**
  * How far the list starts before the select's inline-start edge, in a left-to-right and in a
  * right-to-left grid, and above its top edge. The 19.x list opened there.
@@ -49,7 +49,7 @@ export class SelectUI extends BaseUI {
    */
   static get DEFAULTS(): BaseUIOptions {
     return clone({
-      className: 'htUISelect',
+      className: 'ht-filters-panel__select htUISelect',
       wrapIt: false,
     }) as BaseUIOptions;
   }

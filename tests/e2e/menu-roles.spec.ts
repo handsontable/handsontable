@@ -133,7 +133,7 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
     await menu.page.keyboard.press('Tab');
 
     await expect(menu.cell(1, 2)).toBeFocused();
-    await expect(menu.focused()).not.toHaveClass(/\bhtMenuItems\b/);
+    await expect(menu.focused()).not.toHaveClass(/\bht-menu__list\b/);
     await expect(menu.container(CONTEXT_MENU)).toBeHidden();
   });
 
@@ -146,7 +146,7 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
     await menu.page.keyboard.press('Shift+Tab');
 
     await expect(menu.cell(1, 0)).toBeFocused();
-    await expect(menu.focused()).not.toHaveClass(/\bhtMenuItems\b/);
+    await expect(menu.focused()).not.toHaveClass(/\bht-menu__list\b/);
     await expect(menu.container(CONTEXT_MENU)).toBeHidden();
   });
 
@@ -169,7 +169,7 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
 
     // The column menu selects its column, so Tab leaves from the column's first cell.
     await expect(menu.cell(0, 2)).toBeFocused();
-    await expect(menu.focused()).not.toHaveClass(/\bhtMenuItems\b/);
+    await expect(menu.focused()).not.toHaveClass(/\bht-menu__list\b/);
     await expect(menu.container(DROPDOWN_MENU)).toBeHidden();
   });
 
@@ -253,7 +253,7 @@ test.describe('menu roles on a capped menu', { tag: THEMES_TAG }, () => {
     // "Is empty" takes no value, so the next control after the condition select is the OK button.
     await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonOK input`))
       .toBeFocused();
-    await expect(grid.page.locator(':focus')).not.toHaveClass(/\bhtMenuItems\b/);
+    await expect(grid.page.locator(':focus')).not.toHaveClass(/\bht-menu__list\b/);
     // The list is closed. Its options stay in the DOM, hidden, until the select is destroyed.
     await expect(select()).toHaveAttribute('aria-expanded', 'false');
     await expect(grid.items().first()).toBeHidden();
@@ -268,7 +268,7 @@ test.describe('menu roles on a capped menu', { tag: THEMES_TAG }, () => {
     // The menu lists no item, so Shift+Tab on the panel's first control goes around to its last one.
     await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonCancel input`))
       .toBeFocused();
-    await expect(grid.page.locator(':focus')).not.toHaveClass(/\bhtMenuItems\b/);
+    await expect(grid.page.locator(':focus')).not.toHaveClass(/\bht-menu__list\b/);
     // The list is closed. Its options stay in the DOM, hidden, until the select is destroyed.
     await expect(select()).toHaveAttribute('aria-expanded', 'false');
     await expect(grid.items().first()).toBeHidden();

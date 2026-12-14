@@ -317,7 +317,7 @@ export class SubmenuPositionPage {
    * @param {MenuKind} kind The menu the submenu belongs to.
    */
   async openAlignmentSubmenu(kind: MenuKind): Promise<void> {
-    const highlighted = this.menu(kind).locator(':scope > .htMenuItems > li.current');
+    const highlighted = this.menu(kind).locator(':scope > .ht-menu__list > li.current');
 
     for (let step = 0; step < 10; step++) {
       if ((await highlighted.count()) === 1 && (await highlighted.innerText()).trim() === 'Alignment') {
@@ -344,7 +344,7 @@ export class SubmenuPositionPage {
   async hoverAlignmentSubmenu(kind: MenuKind): Promise<void> {
     const point = await this.page.evaluate((name) => {
       const parent = document.querySelector(`.${name}:not([class*="${name}Sub_"])`);
-      const anchor = Array.from(parent?.querySelectorAll(':scope > .htMenuItems > li') ?? [])
+      const anchor = Array.from(parent?.querySelectorAll(':scope > .ht-menu__list > li') ?? [])
         .find(cell => (cell.textContent ?? '').trim() === 'Alignment');
 
       if (!anchor) {
@@ -430,9 +430,9 @@ export class SubmenuPositionPage {
       };
       const parent = document.querySelector(`.${name}:not([class*="${name}Sub_"])`);
       const submenu = document.querySelector(`.${name}Sub_Alignment`);
-      const anchor = Array.from(parent?.querySelectorAll(':scope > .htMenuItems > li') ?? [])
+      const anchor = Array.from(parent?.querySelectorAll(':scope > .ht-menu__list > li') ?? [])
         .find(cell => (cell.textContent ?? '').trim() === 'Alignment');
-      const rows = Array.from(submenu?.querySelectorAll(':scope > .htMenuItems > li') ?? [])
+      const rows = Array.from(submenu?.querySelectorAll(':scope > .ht-menu__list > li') ?? [])
         .filter(cell => !cell.classList.contains('htSeparator'));
 
       return {

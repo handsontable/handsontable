@@ -1,6 +1,9 @@
 import { Menu } from '../../../utils/menu/menu';
 import { SEPARATOR } from '../../../utils/menu/predefinedItems';
 import { getDocumentOffsetByElement, getRectInViewportOf } from '../../../utils/menu/utils';
+import {
+  LEGACY_CHECKED_MARK_CLASS, MENU_MARK_CHECKED_MODIFIER, MENU_MARK_CLASS,
+} from '../../../utils/menu/menu/classNames';
 import { setAttribute, getDeepActiveElement } from '../../../helpers/dom/element';
 import { A11Y_LABEL } from '../../../helpers/a11y';
 import * as C from '../../../i18n/constants';
@@ -238,6 +241,7 @@ export class SheetsBarMenus {
   #createMenu(): Menu {
     const menu = new Menu(this.#hot, {
       className: 'htSheetsBarMenu',
+      variant: 'sheets',
       keepInViewport: true,
       standalone: true,
       container: this.#hot.rootPortalElement,
@@ -385,7 +389,7 @@ export class SheetsBarMenus {
    * mark - a child of the wrapper, positioned with `inset-inline-end` - and the wrapper's
    * reserved end padding stay on the menu's inline end instead of flipping with the name.
    *
-   * @param {HTMLElement} wrapper The row's `.htItemWrapper`, supplied by the menu renderer.
+   * @param {HTMLElement} wrapper The row's `.ht-menu__label`, supplied by the menu renderer.
    * @param {string} name The sheet name to display.
    * @param {boolean} isActive Whether this row is the sheet currently in front of the user.
    * @returns {HTMLElement} The wrapper, which the menu re-appends to the row.
@@ -408,7 +412,7 @@ export class SheetsBarMenus {
     // `menuitemradio`, which is what carries "this is the one" to a screen reader.
     const mark = wrapper.ownerDocument.createElement('span');
 
-    mark.className = 'selected';
+    mark.className = `${MENU_MARK_CLASS} ${MENU_MARK_CHECKED_MODIFIER} ${LEGACY_CHECKED_MARK_CLASS}`;
     mark.textContent = String.fromCharCode(10003);
     mark.appendChild(createIcon(this.#hot, 'check'));
     setAttribute(mark, [['aria-hidden', 'true']]);

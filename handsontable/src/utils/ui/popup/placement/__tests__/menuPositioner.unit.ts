@@ -92,7 +92,7 @@ function createParentMenu(): HTMLElement {
   const parent = document.createElement('div');
   const list = document.createElement('ul');
 
-  list.className = 'htMenuItems';
+  list.className = 'ht-menu__list';
   list.style.paddingTop = `${INSETS.paddingTop}px`;
   list.style.borderTop = `${INSETS.borderTop}px solid`;
   // A border on the list's sides does not reach the submenu's inline place.
@@ -272,7 +272,7 @@ describe('computeMenuPosition against the menu library\'s Positioner', () => {
 
   it('reads the parent menu\'s insets the way this test declares them', () => {
     // The comparison below is only as good as the insets jsdom hands the positioner.
-    const list = window.getComputedStyle(parentMenu.querySelector('.htMenuItems') as Element);
+    const list = window.getComputedStyle(parentMenu.querySelector('.ht-menu__list') as Element);
 
     expect({
       paddingTop: Number.parseInt(list.paddingTop, 10),

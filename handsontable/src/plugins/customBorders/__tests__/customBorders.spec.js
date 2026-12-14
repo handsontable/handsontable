@@ -1122,7 +1122,7 @@ describe('CustomBorders', () => {
     await simulateClick(corner, 'RMB');
     await contextMenu();
 
-    expect($('.htContextMenu .htMenuItems > li.htDisabled').text()).toBe([
+    expect($('.htContextMenu .ht-menu__list > li.htDisabled').text()).toBe([
       'Insert column left',
       'Insert column right',
       'Remove columns',

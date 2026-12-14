@@ -108,7 +108,7 @@ export class SheetsBarPage {
   }
 
   menuItem(label: string): Locator {
-    return this.page.locator('.htMenu:visible > .htMenuItems > li', { hasText: label }).first();
+    return this.page.locator('.htMenu:visible > .ht-menu__list > li', { hasText: label }).first();
   }
 
   get addButton(): Locator {
@@ -174,9 +174,9 @@ export class SheetsBarPage {
 
     return this.page.evaluate(() => {
       const menu = document.querySelector('.htSheetsBarMenu') as HTMLElement;
-      const rows = Array.from(menu.querySelectorAll(':scope > .htMenuItems > li'))
+      const rows = Array.from(menu.querySelectorAll(':scope > .ht-menu__list > li'))
         .map(row => row.getBoundingClientRect().height);
-      const icon = menu.querySelector(':scope > .htMenuItems span.selected .ht-icon') as HTMLElement;
+      const icon = menu.querySelector(':scope > .ht-menu__list span.selected .ht-icon') as HTMLElement;
       const row = icon.closest('li') as HTMLElement;
       const iconRect = icon.getBoundingClientRect();
       const rowRect = row.getBoundingClientRect();

@@ -32,7 +32,7 @@ export class MultipleSelectUI extends BaseUI {
    */
   static get DEFAULTS(): BaseUIOptions {
     return clone({
-      className: 'htUIMultipleSelect',
+      className: 'ht-filters-panel__value-filter htUIMultipleSelect',
       value: [],
     }) as BaseUIOptions;
   }
@@ -94,16 +94,16 @@ export class MultipleSelectUI extends BaseUI {
 
     this.#searchInput = new InputUI(hotInstance, {
       placeholder: C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH,
-      className: 'htUIMultipleSelectSearch',
+      className: 'ht-filters-panel__search htUIMultipleSelectSearch',
       labelledBy: this.options.searchLabelledBy,
     });
     this.#selectAllUI = new LinkUI(hotInstance, {
       textContent: C.FILTERS_BUTTONS_SELECT_ALL,
-      className: 'htUISelectAll',
+      className: 'ht-filters-panel__select-all htUISelectAll',
     });
     this.#clearAllUI = new LinkUI(hotInstance, {
       textContent: C.FILTERS_BUTTONS_CLEAR,
-      className: 'htUIClearAll',
+      className: 'ht-filters-panel__select-none htUIClearAll',
     });
 
     this.registerHooks();
@@ -326,7 +326,7 @@ export class MultipleSelectUI extends BaseUI {
     const hot = this.hot;
     const rootElement = this._element;
     const selectionControl = new BaseUI(hot, {
-      className: 'htUISelectionControls',
+      className: 'ht-filters-panel__selection htUISelectionControls',
       children: [this.#selectAllUI, this.#clearAllUI].filter((x): x is LinkUI => x !== null),
     });
 

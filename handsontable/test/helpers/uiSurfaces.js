@@ -1,7 +1,7 @@
 /**
  * Readers for the menus, the Filters panel and the editor lists in the Jasmine suite.
  *
- * The menus are lists (`ul.htMenuItems` with one `li` per item) since 20.0, and the `handsontable` editor
+ * The menus are lists (`ul.ht-menu__list` with one `li` per item) since 20.0, and the `handsontable` editor
  * list is still a nested grid. A spec that reads them through these helpers, instead of querying their
  * markup itself, keeps working when a surface is rebuilt. A reader that finds no open surface returns `null`, so a negative assertion cannot pass when the
  * surface never opened; a reader of one item returns `undefined` when the open menu has no such item. The Playwright suite has the same readers as page objects
@@ -12,7 +12,7 @@
  * The path from a menu container to its own items. It is written out to the item, so the items of a list
  * in a section (the Filters value list in the column menu) never match.
  */
-const OWN_ITEM_CELLS = ':scope > .htMenuItems > li';
+const OWN_ITEM_CELLS = ':scope > .ht-menu__list > li';
 
 /**
  * The check mark and the mixed mark a checkable item draws before its label.

@@ -52,7 +52,7 @@ export class MenuRolesPage extends MenuSeparatorRolePage {
    */
   async ownListAria(menuSelector: string): Promise<MenuListAria> {
     return this.container(menuSelector).evaluate((container) => {
-      const list = container.querySelector(':scope > ul.htMenuItems');
+      const list = container.querySelector(':scope > ul.ht-menu__list');
 
       return {
         containerRole: container.getAttribute('role'),

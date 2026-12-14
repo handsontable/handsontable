@@ -98,7 +98,7 @@ export class HiddenRowsFixedBottomPage {
 
     await this.rowHeader(last).click({ button: 'right' });
     await expect(this.menu).toBeVisible();
-    await this.menu.locator('.htMenuItems > li').filter({ hasText: /^Hide rows?$/ }).click();
+    await this.menu.locator('.ht-menu__list > li').filter({ hasText: /^Hide rows?$/ }).click();
   }
 
   /**

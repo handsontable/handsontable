@@ -238,7 +238,7 @@ export const POPUP_SETUP: Record<PopupId, PopupSetup> = {
   submenu: {
     surface: 'cells',
     placeAnchor: { cell: [ANCHOR_ROW, 6], point: true },
-    measureAnchor: { selector: `${MENU_SELECTOR.context} > .htMenuItems > li[role="menuitem"][aria-label="Alignment"]` },
+    measureAnchor: { selector: `${MENU_SELECTOR.context} > .ht-menu__list > li[role="menuitem"][aria-label="Alignment"]` },
     popup: { selector: MENU_SELECTOR.submenu },
   },
   'sheets-bar-tab-menu': {
@@ -835,7 +835,7 @@ export class PopupPlacementPage {
         // The parent's list of items draws the menu box, so its top padding and border move the submenu.
         // The inline insets were the borders of the old menu grid's table, which sat between the box and the
         // items; no element sits there in a list, so they are zero.
-        const list = getComputedStyle(parentMenu.querySelector(':scope > .htMenuItems')!);
+        const list = getComputedStyle(parentMenu.querySelector(':scope > .ht-menu__list')!);
 
         return {
           paddingTop: Number.parseInt(list.paddingTop, 10),

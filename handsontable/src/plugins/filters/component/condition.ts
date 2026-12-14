@@ -200,7 +200,7 @@ export class ConditionComponent extends BaseComponent {
    * @param {HTMLElement} element The component's element.
    */
   renderInto(element: HTMLElement) {
-    addClass(element, 'htFiltersMenuCondition');
+    addClass(element, ['ht-filters-panel__condition', 'htFiltersMenuCondition']);
 
     if (this.addSeparator) {
       addClass(element, 'border');
@@ -208,7 +208,7 @@ export class ConditionComponent extends BaseComponent {
 
     const label = element.ownerDocument.createElement('div');
 
-    addClass(label, 'htFiltersMenuLabel');
+    addClass(label, ['ht-filters-panel__label', 'htFiltersMenuLabel']);
     label.textContent = typeof this.name === 'function' ? this.name() : this.name;
 
     // The select carries this text as its own name (a `label` hidden from the eye), so a screen

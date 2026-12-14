@@ -94,7 +94,7 @@ describe('Menu: following an anchor that moved', () => {
   function makeNextMeasureCap(menu) {
     menu.options.scrollInViewport = true;
 
-    const list = menu.container.querySelector(':scope > .htMenuItems');
+    const list = menu.container.querySelector(':scope > .ht-menu__list');
 
     // The items are 900px tall, the list is as tall as its cap once it has one, and the menu box is the
     // list plus a 10px border.

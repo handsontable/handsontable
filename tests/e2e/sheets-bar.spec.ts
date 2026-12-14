@@ -397,7 +397,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
 
     // Second activation, on the sheet you are now on, opens its menu.
     await expect(menu).toHaveCount(1);
-    await expect(page.locator('.htSheetsBarMenu > .htMenuItems > li.current')).toHaveText(/Rename/);
+    await expect(page.locator('.htSheetsBarMenu > .ht-menu__list > li.current')).toHaveText(/Rename/);
 
     await page.keyboard.press('Escape');
 
@@ -654,7 +654,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
     await bar.chevron(0).click();
 
     await expect(page.locator('.htSheetsBarMenu:visible')).toHaveCount(1);
-    await expect(page.locator('.htSheetsBarMenu > .htMenuItems > li.current')).toHaveCount(0);
+    await expect(page.locator('.htSheetsBarMenu > .ht-menu__list > li.current')).toHaveCount(0);
   });
 
   test('the add button switches to the new sheet, seeded blank at A-Z by 1000', async ({ page, theme, bundle }) => {
@@ -730,10 +730,10 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
     await page.keyboard.press('Enter');
 
     await expect(menu).toHaveCount(1);
-    await expect(page.locator('.htSheetsBarMenu > .htMenuItems > li.current')).toHaveText(/Rename/);
+    await expect(page.locator('.htSheetsBarMenu > .ht-menu__list > li.current')).toHaveText(/Rename/);
 
     await page.keyboard.press('ArrowDown');
-    await expect(page.locator('.htSheetsBarMenu > .htMenuItems > li.current')).toHaveText(/Duplicate/);
+    await expect(page.locator('.htSheetsBarMenu > .ht-menu__list > li.current')).toHaveText(/Duplicate/);
 
     await page.keyboard.press('Enter');
 
@@ -781,7 +781,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
 
     await bar.goto();
 
-    const remove = page.locator('.htSheetsBarMenu > .htMenuItems > li', { hasText: 'Delete' });
+    const remove = page.locator('.htSheetsBarMenu > .ht-menu__list > li', { hasText: 'Delete' });
 
     await bar.chevron(0).click();
 
@@ -825,7 +825,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
 
     await bar.allButton.click();
 
-    const rows = page.locator('.htSheetsBarMenu > .htMenuItems > li');
+    const rows = page.locator('.htSheetsBarMenu > .ht-menu__list > li');
     const background = () => rows.first().evaluate(element => getComputedStyle(element).backgroundColor);
     const resting = await background();
 
@@ -835,8 +835,8 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
 
     await page.keyboard.press('ArrowDown');
 
-    await expect(page.locator('.htSheetsBarMenu > .htMenuItems > li.current')).toHaveCount(1);
-    await expect(page.locator('.htSheetsBarMenu > .htMenuItems > li.current')).toHaveCSS(
+    await expect(page.locator('.htSheetsBarMenu > .ht-menu__list > li.current')).toHaveCount(1);
+    await expect(page.locator('.htSheetsBarMenu > .ht-menu__list > li.current')).toHaveCSS(
       'box-shadow',
       /inset|0px 0px 0px 1px/,
     );
@@ -848,8 +848,8 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
     await bar.goto();
 
     const metrics = () => page.evaluate(() => {
-      const holder = document.querySelector('.htSheetsBarMenu > .htMenuItems') as HTMLElement;
-      const row = document.querySelector('.htSheetsBarMenu > .htMenuItems > li') as HTMLElement;
+      const holder = document.querySelector('.htSheetsBarMenu > .ht-menu__list') as HTMLElement;
+      const row = document.querySelector('.htSheetsBarMenu > .ht-menu__list > li') as HTMLElement;
       const style = getComputedStyle(holder);
       // The menu's vertical padding lives inside the list that scrolls, so the scrollbar spans the
       // menu's full height; the row budget is the client height with that padding taken back out.
@@ -896,7 +896,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
     // Vertical only: a scrollbar that takes width from the holder must not leave the menu
     // reachable sideways.
     const sideways = await page.evaluate(() => {
-      const holder = document.querySelector('.htSheetsBarMenu > .htMenuItems') as HTMLElement;
+      const holder = document.querySelector('.htSheetsBarMenu > .ht-menu__list') as HTMLElement;
 
       holder.scrollLeft = 500;
 
@@ -911,8 +911,8 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
 
     await bar.goto();
 
-    const moveLeft = page.locator('.htSheetsBarMenu > .htMenuItems > li', { hasText: 'Move left' });
-    const moveRight = page.locator('.htSheetsBarMenu > .htMenuItems > li', { hasText: 'Move right' });
+    const moveLeft = page.locator('.htSheetsBarMenu > .ht-menu__list > li', { hasText: 'Move left' });
+    const moveRight = page.locator('.htSheetsBarMenu > .ht-menu__list > li', { hasText: 'Move right' });
 
     await bar.chevron(0).click();
 
@@ -940,7 +940,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
     await expect(page.locator('.htSheetsBarMenu:visible')).toHaveCount(1);
     await expect(page.locator('.htContextMenu:visible')).toHaveCount(0);
     // Summoned by pointer, so nothing is preselected here either.
-    await expect(page.locator('.htSheetsBarMenu > .htMenuItems > li.current')).toHaveCount(0);
+    await expect(page.locator('.htSheetsBarMenu > .ht-menu__list > li.current')).toHaveCount(0);
   });
 
   test('right-clicking a cell still opens the grid context menu', async ({ page, theme, bundle }) => {
@@ -1077,7 +1077,7 @@ test.describe('sheets bar', { tag: THEMES_TAG }, () => {
     }
 
     const marked = () => page.evaluate(() => {
-      const holder = document.querySelector('.htSheetsBarMenu > .htMenuItems') as HTMLElement;
+      const holder = document.querySelector('.htSheetsBarMenu > .ht-menu__list') as HTMLElement;
       const mark = document.querySelector('.htSheetsBarMenu .htItemWrapper .selected');
       const row = mark?.closest('li');
 

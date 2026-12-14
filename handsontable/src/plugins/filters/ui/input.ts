@@ -59,8 +59,8 @@ export class InputUI extends BaseUI {
 
     this.#input = this._element.firstChild as HTMLInputElement;
 
-    addClass(this._element, 'htUIInput');
-    addClass(icon, 'htUIInputIcon');
+    addClass(this._element, ['ht-filters-panel__input', 'htUIInput']);
+    addClass(icon, ['ht-filters-panel__input-icon', 'htUIInputIcon']);
 
     this._element.appendChild(icon);
 

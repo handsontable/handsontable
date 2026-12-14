@@ -110,7 +110,7 @@ export class EditableHeadersPage {
    */
   menuItem(name: string): Locator {
     return this.page.locator('.htContextMenu:visible, .htDropdownMenu:visible')
-      .locator('.htMenuItems > li', { hasText: name }).first();
+      .locator('.ht-menu__list > li', { hasText: name }).first();
   }
 
   /**

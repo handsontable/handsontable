@@ -40,7 +40,7 @@ describe('ContextMenu (RTL mode)', () => {
 
       await contextMenu(cell);
 
-      const $readOnlyItem = $('.htContextMenu .htMenuItems > li:contains(Read only)');
+      const $readOnlyItem = $('.htContextMenu .ht-menu__list > li:contains(Read only)');
       const $tickItem = $readOnlyItem.find('span.selected');
       const tickItemOffset = $tickItem.offset();
       const $contextMenuRoot = $('.htContextMenu');

@@ -430,7 +430,7 @@ export class Positioner {
 
   /**
    * Reads the insets of the parent menu a submenu is moved by, in whole pixels: the top padding and
-   * border of its list of items (`ul.htMenuItems`). The inline insets are zero: the list draws no element
+   * border of its list of items (`ul.ht-menu__list`). The inline insets are zero: the list draws no element
    * between its side and the items.
    *
    * @returns {ParentMenuInsets|null} The insets, or `null` for a menu that is not a submenu.
@@ -443,7 +443,7 @@ export class Positioner {
     const rootWindow = this.#parentContainer.ownerDocument.defaultView as Window;
     // The list of the parent menu's items draws the menu box. The inline insets were the borders of the menu
     // grid's table, which had none, so they stay zero and a submenu opens where it did.
-    const list = this.#parentContainer.querySelector(':scope > .htMenuItems');
+    const list = this.#parentContainer.querySelector(':scope > .ht-menu__list');
 
     if (!list) {
       return null;

@@ -1181,7 +1181,7 @@ export class CopyPaste extends BasePlugin {
    * @returns {boolean}
    */
   #isMenuItemTarget(eventTarget: unknown): boolean {
-    return isHTMLElement(eventTarget) && eventTarget.closest('.htMenu') !== null;
+    return isHTMLElement(eventTarget) && eventTarget.closest('.ht-menu') !== null;
   }
 
   /**

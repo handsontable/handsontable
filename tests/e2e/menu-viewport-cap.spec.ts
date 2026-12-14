@@ -89,7 +89,7 @@ test.describe('menu taller than the viewport', { tag: THEMES_TAG }, () => {
 
     await grid.page.touchscreen.tap(x + 20, (top + bottom) / 2);
     // The last item, Cut, is disabled here (nothing is selected), so the tap selects it and the menu stays open.
-    await expect(grid.menu('context').locator(':scope > .htMenuItems > li.current')).toHaveText(lastItem);
+    await expect(grid.menu('context').locator(':scope > .ht-menu__list > li.current')).toHaveText(lastItem);
   });
 
   test('a swipe scrolls the menu and runs no item', async() => {

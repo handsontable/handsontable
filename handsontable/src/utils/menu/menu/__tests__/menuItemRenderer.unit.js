@@ -1,6 +1,8 @@
+import Handsontable from 'handsontable';
 import { createMenuItemRenderer } from 'handsontable/utils/menu/menu/menuItemRenderer';
 import { countMenuItemPositions, isItemChecked, isItemCheckable } from 'handsontable/utils/menu/menu/utils';
 import { SEPARATOR } from 'handsontable/utils/menu/predefinedItems';
+import { TEST_LICENSE_KEY } from '../../../../../test/helpers/licenseKey';
 
 const CHECK_MARK = String.fromCharCode(10003);
 const MIXED_MARK = String.fromCharCode(8211);
@@ -88,7 +90,7 @@ describe('menuItemRenderer', () => {
       const { wrapper } = renderItem({ key: 'a', name: 'Read only', checked: true });
 
       expect(wrapper.childNodes.length).toBe(2);
-      expect(wrapper.childNodes[0].className).toBe('selected');
+      expect(wrapper.childNodes[0].className).toBe('ht-menu__mark ht-menu__mark--checked selected');
       expect(wrapper.childNodes[1].textContent).toBe('Read only');
       expect(wrapper.textContent).toBe(`${CHECK_MARK}Read only`);
     });
@@ -145,7 +147,7 @@ describe('menuItemRenderer', () => {
       // background, and a partly-on item is neither.
       expect(wrapper.querySelector('span.selected')).toBe(null);
       expect(wrapper.querySelectorAll('span.htMixed').length).toBe(1);
-      expect(wrapper.firstChild.className).toBe('htMixed');
+      expect(wrapper.firstChild.className).toBe('ht-menu__mark ht-menu__mark--mixed htMixed');
       expect(wrapper.textContent).toBe(`${MIXED_MARK}Read only`);
     });
 
@@ -153,7 +155,7 @@ describe('menuItemRenderer', () => {
       const { wrapper } = renderItem({ key: 'a', name: 'Read only', checked: () => true });
 
       expect(wrapper.querySelector('span.htMixed')).toBe(null);
-      expect(wrapper.firstChild.className).toBe('selected');
+      expect(wrapper.firstChild.className).toBe('ht-menu__mark ht-menu__mark--checked selected');
       expect(wrapper.textContent).toBe(`${CHECK_MARK}Read only`);
     });
 
@@ -529,5 +531,61 @@ describe('menuItemRenderer', () => {
       expect(rendered[0].ownerDocument === menuDocument).toBe(true);
       expect(TD.querySelector('span.selected i') === rendered[0]).toBe(true);
     });
+  });
+});
+
+describe('menuItemRenderer: class names', () => {
+  // The BEM names are the ones the stylesheets read; the 19.x names stay on the same elements, deprecated since
+  // 20.0 and removed in 21.0, so a stylesheet that reads them keeps working until then.
+  it('should give every state its BEM name and keep the 19.x name beside it', () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const hot = new Handsontable(container, {
+      data: [['A1']],
+      licenseKey: TEST_LICENSE_KEY,
+      contextMenu: {
+        items: {
+          plain: { name: 'Plain' },
+          sep: '---------',
+          off: { name: 'Off', disabled: true },
+          checked: { name: 'Checked', checked: true },
+          custom: { name: 'Custom', renderer: () => document.createElement('span') },
+          parent: { name: 'Parent', submenu: { items: [{ key: 'parent:child', name: 'Child' }] } },
+        },
+      },
+    });
+
+    hot.selectCell(0, 0);
+    hot.getPlugin('contextMenu').open({ top: 0, left: 0 });
+
+    const menu = hot.getPlugin('contextMenu').menu;
+    const items = [...menu.container.querySelectorAll(':scope > .ht-menu__list > li')];
+    const byText = text => items.find(li => li.textContent.includes(text));
+
+    expect(menu.container.classList).toContain('ht-menu');
+    expect(menu.container.classList).toContain('ht-menu--context');
+    expect(menu.container.classList).toContain('htMenu');
+    expect(menu.container.classList).toContain('htContextMenu');
+    expect(items.every(li => li.classList.contains('ht-menu__item'))).toBe(true);
+    expect([...items[1].classList]).toEqual(expect.arrayContaining(['ht-menu__item--separator', 'htSeparator']));
+    expect([...byText('Off').classList]).toEqual(expect.arrayContaining(['ht-menu__item--disabled', 'htDisabled']));
+    expect([...items[4].classList])
+      .toEqual(expect.arrayContaining(['ht-menu__item--custom', 'htCustomMenuRenderer']));
+    expect([...byText('Parent').classList]).toEqual(expect.arrayContaining(['ht-menu__item--submenu', 'htSubmenu']));
+    expect(byText('Plain').querySelector('.ht-menu__label.htItemWrapper')).not.toBeNull();
+    expect(byText('Checked').querySelector('.ht-menu__mark.ht-menu__mark--checked.selected')).not.toBeNull();
+    expect(byText('Parent').querySelector('.ht-menu__submenu-icon.htSubmenuIcon')).not.toBeNull();
+
+    menu.getNavigator().toFirstItem();
+
+    expect(items[0].hasAttribute('data-ht-active')).toBe(true);
+    expect(items[0].classList).toContain('current');
+
+    menu.getNavigator().toNextItem();
+
+    expect(items[0].hasAttribute('data-ht-active')).toBe(false);
+    expect(items[0].classList).not.toContain('current');
+
+    hot.destroy();
+    container.remove();
   });
 });
