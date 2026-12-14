@@ -112,3 +112,13 @@ test('the sidebar shows a pending tag, and a stamped tag only on its own line', 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('unstampSource removes only the frontmatter stamp and keeps every other byte', async () => {
+  const { stampSource, unstampSource } = await import('../menu-tag.mjs');
+  const source = '---\ntitle: A\nmenuTag: new\n---\n\nmenuTagVersion: "19.1" in the body stays.\n';
+
+  assert.equal(unstampSource(stampSource(source, '19.1')), source);
+  assert.equal(unstampSource('---\r\ntype: how-to\r\nmenuTagVersion: "19.1"\r\n---\r\n'), '---\r\ntype: how-to\r\n---\r\n');
+  assert.equal(unstampSource(source), source);
+  assert.equal(unstampSource('No frontmatter.\nmenuTagVersion: "19.1"\n'), 'No frontmatter.\nmenuTagVersion: "19.1"\n');
+});

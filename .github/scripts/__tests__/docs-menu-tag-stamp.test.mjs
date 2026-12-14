@@ -94,6 +94,12 @@ test('the merge to develop verifies the stamps before every push', () => {
   const verifies = body.split('\n').filter(line => line.trim() === 'assert_menu_tag_stamps_kept');
 
   assert.ok(body.includes(`node ${SCRIPT} --verify "\${{ needs.stable-prepare.outputs.version }}" "origin/\${RELEASE_BRANCH}" HEAD`));
+
+  const unstamp = body.indexOf(`node ${SCRIPT} --unstamp-replaced "\${{ needs.stable-prepare.outputs.version }}" "origin/\${RELEASE_BRANCH}"`);
+
+  assert.notEqual(unstamp, -1, 'the merge must remove the stamps develop replaced before it verifies');
+  assert.ok(unstamp < body.indexOf(`node ${SCRIPT} --verify`), 'unstamp before verify');
+  assert.match(body.slice(unstamp), /git add -- docs\/content\n\s+git commit -m /, 'the removed stamps are committed before the push');
   assert.ok(pushes.length > 0);
   assert.equal(verifies.length, pushes.length, 'every push to develop must be preceded by the stamp check');
 

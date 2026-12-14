@@ -157,3 +157,33 @@ export function stampSource(text, line) {
 
   return `${match[0]}${STAMP_KEY}: "${line}"${eol}${text.slice(match[0].length)}`;
 }
+
+/**
+ * Removes the stamp from a page's frontmatter, the reverse of `stampSource`.
+ * Text-level, like `stampSource`: every other byte stays.
+ *
+ * @param {string} text The whole page source.
+ * @returns {string} The source without its `menuTagVersion` line, or `text`
+ *   when the frontmatter has none.
+ */
+export function unstampSource(text) {
+  const lines = text.split(/(?<=\n)/);
+
+  if (!/^---\r?\n$/.test(lines[0] ?? '')) {
+    return text;
+  }
+
+  for (let i = 1; i < lines.length; i++) {
+    if (/^---\s*$/.test(lines[i])) {
+      break;
+    }
+
+    if (lines[i].startsWith(`${STAMP_KEY}:`)) {
+      lines.splice(i, 1);
+
+      return lines.join('');
+    }
+  }
+
+  return text;
+}

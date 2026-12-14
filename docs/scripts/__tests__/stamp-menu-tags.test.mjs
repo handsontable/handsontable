@@ -8,10 +8,12 @@ import { fileURLToPath } from 'node:url';
 import {
   collectTaggedPages,
   findLostStamps,
+  findReplacedStamps,
   mergeConflictsWith,
   planStamps,
   readTagAtRef,
   stampRelease,
+  unstampReplaced,
   verifyRelease,
 } from '../stamp-menu-tags.mjs';
 
@@ -197,7 +199,7 @@ test('a stamped release merges back into develop without conflicts after develop
     git(repo, 'checkout', '-q', 'develop');
     git(repo, 'merge', '-q', '--no-edit', 'release/19.1.0');
 
-    assert.deepEqual(verifyRelease({ version: '19.1.0', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), { line: '19.1', lost: [] });
+    assert.deepEqual(verifyRelease({ version: '19.1.0', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), { line: '19.1', lost: [], replaced: [] });
     assert.equal(
       readFileSync(join(repo, 'docs', 'content', 'guides', 'a.md'), 'utf8'),
       '---\nmenuTagVersion: "19.1"\ntitle: A\ncategory: Rows\nmenuTag: updated\naddedIn: "19.1.0"\n---\n\nBody, newer.\n',
@@ -225,8 +227,9 @@ test('verifyRelease reports a stamp a merge resolution dropped, and accepts a ta
     assert.deepEqual(verifyRelease({ version: '19.1.0', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), {
       line: '19.1',
       lost: ['guides/a.md'],
+      replaced: [],
     });
-    assert.deepEqual(verifyRelease({ version: '19.1.1', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), { line: null, lost: [] });
+    assert.deepEqual(verifyRelease({ version: '19.1.1', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), { line: null, lost: [], replaced: [] });
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
@@ -292,7 +295,7 @@ test('a stamp that would conflict at the merge-back is taken out again, and the 
     git(repo, 'checkout', '-q', 'develop');
     git(repo, 'merge', '-q', '--no-edit', 'release/19.1.0');
 
-    assert.deepEqual(verifyRelease({ version: '19.1.0', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), { line: '19.1', lost: [] });
+    assert.deepEqual(verifyRelease({ version: '19.1.0', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), { line: '19.1', lost: [], replaced: [] });
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
@@ -338,4 +341,69 @@ test('the command line exits 1 when a stamp was lost and 0 when every stamp is k
     rmSync(link, { force: true });
     rmSync(repo, { recursive: true, force: true });
   }
+});
+
+test('a tag develop removes or changes after the stamp keeps no stamp on develop', () => {
+  // The stamp is decided against develop at the release, and develop keeps
+  // moving until the merge-back. Both edits below merge cleanly and would
+  // leave the release's stamp on develop's tag: an orphan stamp on b.md, which
+  // fails the docs build, and a stamp that hides develop's re-flag on c.md.
+  const repo = makeRepo({
+    'guides/a.md': page('menuTag: updated'),
+    'guides/b.md': page('menuTag: updated'),
+    'guides/c.md': page('menuTag: updated'),
+  });
+
+  try {
+    git(repo, 'checkout', '-q', '-b', 'release/19.1.0');
+    assert.deepEqual(stampInRepo(repo, '19.1.0').stamp, ['guides/a.md', 'guides/b.md', 'guides/c.md']);
+    git(repo, 'commit', '-q', '-am', '19.1.0');
+
+    git(repo, 'checkout', '-q', 'develop');
+    commitPages(repo, {
+      'guides/b.md': page('category: x'),
+      'guides/c.md': page('menuTag: new'),
+    }, 'develop drops the b tag and re-flags c after the stamp');
+    git(repo, 'merge', '-q', '--no-edit', 'release/19.1.0');
+
+    const contentDir = join(repo, 'docs', 'content');
+    const stamped = /^---\nmenuTagVersion: "19\.1"\n/;
+
+    assert.match(readFileSync(join(contentDir, 'guides/b.md'), 'utf8'), stamped, 'the merge is clean and leaves the orphan stamp');
+    assert.deepEqual(verifyRelease({ version: '19.1.0', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), {
+      line: '19.1',
+      lost: [],
+      replaced: ['guides/b.md', 'guides/c.md'],
+    });
+
+    assert.deepEqual(unstampReplaced({ version: '19.1.0', releaseRef: 'release/19.1.0', cwd: repo, contentDir }), ['guides/b.md', 'guides/c.md']);
+    assert.equal(readFileSync(join(contentDir, 'guides/b.md'), 'utf8'), page('category: x'));
+    assert.equal(readFileSync(join(contentDir, 'guides/c.md'), 'utf8'), page('menuTag: new'));
+    assert.match(readFileSync(join(contentDir, 'guides/a.md'), 'utf8'), stamped, 'an untouched page keeps its stamp');
+
+    git(repo, 'commit', '-q', '-am', 'unstamp');
+    assert.deepEqual(verifyRelease({ version: '19.1.0', releaseRef: 'release/19.1.0', targetRef: 'HEAD', cwd: repo }), { line: '19.1', lost: [], replaced: [] });
+    assert.deepEqual(unstampReplaced({ version: '19.1.1', releaseRef: 'release/19.1.0', cwd: repo, contentDir }), [], 'a patch release removes nothing');
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('findReplacedStamps takes only stamps of this line that sit on a changed or removed tag', () => {
+  const source = new Map([
+    ['a.md', { tag: 'updated', stamp: '19.1' }],
+    ['b.md', { tag: 'updated', stamp: '19.1' }],
+    ['c.md', { tag: 'new', stamp: '19.1' }],
+    ['d.md', { tag: 'new', stamp: '19.0' }],
+    ['e.md', { tag: 'new', stamp: '19.1' }],
+  ]);
+  const target = new Map([
+    ['a.md', { tag: 'updated', stamp: '19.1' }],
+    ['b.md', { tag: null, stamp: '19.1' }],
+    ['c.md', { tag: 'updated', stamp: '19.1' }],
+    ['d.md', { tag: 'updated', stamp: '19.0' }],
+    ['e.md', { tag: 'updated', stamp: undefined }],
+  ]);
+
+  assert.deepEqual(findReplacedStamps(source, target, '19.1'), ['b.md', 'c.md']);
 });

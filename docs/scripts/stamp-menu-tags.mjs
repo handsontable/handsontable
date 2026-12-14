@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import matter from 'gray-matter';
-import { isStampingVersion, readMenuTag, stampSource, toLine } from '../src/lib/menu-tag.mjs';
+import { isStampingVersion, readMenuTag, stampSource, toLine, unstampSource } from '../src/lib/menu-tag.mjs';
 
 /**
  * Stamps the pending sidebar chips of a stable `X.Y.0` release, and checks
@@ -29,13 +29,22 @@ import { isStampingVersion, readMenuTag, stampSource, toLine } from '../src/lib/
  *   stamps out again, so the stamp never sends the merge-back to a manual
  *   conflict resolution.
  *
- * Verify (the `stable-merge` job, after the merge to develop, before the push):
+ * Unstamp, then verify (the `stable-merge` job, after the merge to develop,
+ * before the push):
  *
+ *   node docs/scripts/stamp-menu-tags.mjs --unstamp-replaced <version> <releaseRef>
  *   node docs/scripts/stamp-menu-tags.mjs --verify <version> <releaseRef> [<targetRef>]
  *
- * Fails when a page stamped with the release's line on `<releaseRef>` lost the
- * stamp on `<targetRef>` (`HEAD` by default) while it keeps the same tag: a
- * conflict resolution that took develop's side of the frontmatter.
+ * Develop keeps moving between the stamp and the merge-back. A pull request
+ * that changed or removed a stamped page's `menuTag` in that window merges
+ * cleanly and leaves the release's stamp on develop's new tag, or on no tag,
+ * which fails the docs build. `--unstamp-replaced` removes those stamps in the
+ * working tree, for the job to commit.
+ *
+ * `--verify` fails when a page stamped with the release's line on
+ * `<releaseRef>` lost the stamp on `<targetRef>` (`HEAD` by default) while it
+ * keeps the same tag (a conflict resolution that took develop's side of the
+ * frontmatter), or still has the stamp on a tag the target changed or removed.
  */
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -107,6 +116,33 @@ export function planStamps(pages, developTagOf) {
   }
 
   return { stamp, skip };
+}
+
+/**
+ * The pages that carry the `line` stamp in both `source` and `target`, but
+ * whose `menuTag` the target changed or removed after the stamp was decided.
+ * A develop pull request that merged between the stamp and the merge-back does
+ * that, and git merges it cleanly: the stamp then sits on develop's new tag
+ * (hiding a re-flag too early) or on no tag at all (which fails the docs
+ * build). Those stamps belong to the release's tag, not develop's, so they go.
+ *
+ * @param {Map<string, { tag: string|null, stamp: unknown }>} source
+ * @param {Map<string, { tag: string|null, stamp: unknown }>} target
+ * @param {string} line
+ * @returns {string[]}
+ */
+export function findReplacedStamps(source, target, line) {
+  const replaced = [];
+
+  for (const [file, page] of source) {
+    const after = target.get(file);
+
+    if (page.stamp === line && after && after.stamp === line && after.tag !== page.tag) {
+      replaced.push(file);
+    }
+  }
+
+  return replaced.sort();
 }
 
 /**
@@ -305,16 +341,41 @@ export function stampRelease({ version, contentDir, developTagOf, conflicts }) {
  */
 export function verifyRelease({ version, releaseRef, targetRef, cwd }) {
   if (!isStampingVersion(version)) {
-    return { line: null, lost: [] };
+    return { line: null, lost: [], replaced: [] };
   }
 
   assertRef(releaseRef, cwd);
   assertRef(targetRef, cwd);
 
   const line = toLine(version);
-  const lost = findLostStamps(readTaggedPagesAtRef(releaseRef, cwd), readTaggedPagesAtRef(targetRef, cwd), line);
+  const source = readTaggedPagesAtRef(releaseRef, cwd);
+  const target = readTaggedPagesAtRef(targetRef, cwd);
 
-  return { line, lost };
+  return { line, lost: findLostStamps(source, target, line), replaced: findReplacedStamps(source, target, line) };
+}
+
+/**
+ * Removes, in the working tree, the stamps of the release that `HEAD` (the
+ * merge of the release into develop) put on a `menuTag` develop changed or
+ * removed after the stamp was decided (see `findReplacedStamps`).
+ *
+ * @param {object} options
+ * @param {string} options.version The release version, e.g. "19.1.0".
+ * @param {string} options.releaseRef
+ * @param {string} options.cwd The repository root.
+ * @param {string} options.contentDir
+ * @returns {string[]} The pages unstamped, relative to `contentDir`.
+ */
+export function unstampReplaced({ version, releaseRef, cwd, contentDir }) {
+  const { replaced } = verifyRelease({ version, releaseRef, targetRef: 'HEAD', cwd });
+
+  for (const file of replaced) {
+    const path = join(contentDir, file);
+
+    writeFileSync(path, unstampSource(readFileSync(path, 'utf8')), 'utf8');
+  }
+
+  return replaced;
 }
 
 /**
@@ -324,6 +385,24 @@ export function verifyRelease({ version, releaseRef, targetRef, cwd }) {
  * @returns {number} The exit code.
  */
 export function main(argv) {
+  if (argv[0] === '--unstamp-replaced') {
+    const [, version, releaseRef] = argv;
+
+    if (!version || !releaseRef) {
+      throw new Error('Usage: stamp-menu-tags.mjs --unstamp-replaced <version> <releaseRef>');
+    }
+
+    const replaced = unstampReplaced({ version, releaseRef, cwd: REPO_ROOT, contentDir: CONTENT_DIR });
+
+    console.log(`Removed ${replaced.length} menuTagVersion stamp(s) whose menuTag develop changed after the release stamped it.`);
+
+    for (const file of replaced) {
+      console.log(`  ${CONTENT_PREFIX}${file}`);
+    }
+
+    return 0;
+  }
+
   if (argv[0] === '--verify') {
     const [, version, releaseRef, targetRef = 'HEAD'] = argv;
 
@@ -331,7 +410,7 @@ export function main(argv) {
       throw new Error('Usage: stamp-menu-tags.mjs --verify <version> <releaseRef> [<targetRef>]');
     }
 
-    const { line, lost } = verifyRelease({ version, releaseRef, targetRef, cwd: REPO_ROOT });
+    const { line, lost, replaced } = verifyRelease({ version, releaseRef, targetRef, cwd: REPO_ROOT });
 
     if (line === null) {
       console.log(`${version} is not a stable X.Y.0 release: it stamps nothing, so there is nothing to verify.`);
@@ -350,7 +429,18 @@ export function main(argv) {
       return 1;
     }
 
-    console.log(`Every menuTagVersion: "${line}" stamp of ${releaseRef} is on ${targetRef}.`);
+    if (replaced.length > 0) {
+      console.error(`${replaced.length} page(s) keep menuTagVersion: "${line}" on a menuTag that ${targetRef} changed or removed.`);
+      console.error(`Remove the stamp line from each page (node docs/scripts/stamp-menu-tags.mjs --unstamp-replaced <version> ${releaseRef} does it):`);
+
+      for (const file of replaced) {
+        console.error(`  ${CONTENT_PREFIX}${file}`);
+      }
+
+      return 1;
+    }
+
+    console.log(`Every menuTagVersion: "${line}" stamp of ${releaseRef} is on ${targetRef}, on the tag it was written for.`);
 
     return 0;
   }

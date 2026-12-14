@@ -1481,10 +1481,18 @@ jobs:
             fi
           }
 
-          # A conflict resolution that takes develop's side of a page's
-          # frontmatter drops the release's sidebar chip stamp, and the chip
-          # then shows one release too long. Refuse to push that.
+          # A develop pull request that changed or removed a stamped page's
+          # menuTag after the stamp merges cleanly and leaves the release's
+          # stamp on develop's new tag, or on no tag (which fails the docs
+          # build): remove those stamps and commit. A conflict resolution that
+          # takes develop's side of a page's frontmatter drops the stamp, and
+          # the chip then shows one release too long. Refuse to push that.
           assert_menu_tag_stamps_kept() {
+            node docs/scripts/stamp-menu-tags.mjs --unstamp-replaced "${{ needs.stable-prepare.outputs.version }}" "origin/${RELEASE_BRANCH}"
+            if [ -n "$(git status --porcelain -- docs/content)" ]; then
+              git add -- docs/content
+              git commit -m "Remove the sidebar chip stamps of ${{ needs.stable-prepare.outputs.version }} on tags develop changed"
+            fi
             if ! node docs/scripts/stamp-menu-tags.mjs --verify "${{ needs.stable-prepare.outputs.version }}" "origin/${RELEASE_BRANCH}" HEAD; then
               echo "::error::Refusing to push: the merge dropped a docs sidebar chip stamp (menuTagVersion). Restore it by hand."
               exit 1
