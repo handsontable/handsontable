@@ -17,3 +17,7 @@
 .ht-button:not(.ht-button--ghost).ht-notification__close {
   color: blue;
 }
+
+[title="a\"b"] .ht-notification__close {
+  color: red;
+}
