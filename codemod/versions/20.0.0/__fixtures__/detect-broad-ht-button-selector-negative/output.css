@@ -1,0 +1,46 @@
+.handsontable .ht-button:not(.ht-page-navigation-section__button):not(.ht-sheets-bar__button) {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+}
+
+button:focus-visible,
+.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible {
+  outline: 2px solid #1a42e8 !important;
+}
+
+.handsontable .ht-button.ht-notification__close {
+  color: #1a42e8;
+}
+
+.ht-dialog .ht-button,
+.ht-empty-data-state .ht-button {
+  color: blue;
+}
+
+.ht-button__icon,
+.ht-button--ghost,
+.ht-button--primary:hover {
+  color: blue;
+}
+
+.handsontable > .ht-button,
+#grid > .ht-button:hover,
+.ht-empty-data-state .ht-button,
+.ht-notification .ht-button,
+.ht-license-popover .ht-button {
+  color: blue;
+}
+
+.ht-dialog__buttons .ht-button,
+.ht-empty-data-state__buttons .ht-button,
+.ht-button:not(.ht-sheets-bar__button):not(.ht-page-navigation-section__button) {
+  color: blue;
+}
+
+.ht-button:not(.ht-page-navigation-section__button, .ht-sheets-bar__button),
+.handsontable.ht-theme-main > .ht-button {
+  color: blue;
+}
+
+.handsontable:not(:nth-child(2n)) .ht-dialog .ht-button {
+  color: blue;
+}
