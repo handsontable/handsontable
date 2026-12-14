@@ -18,7 +18,7 @@
       "id": "arrow-down-first",
       "action": {"press": "ArrowDown"},
       "expect": [["alpha"]],
-      "note": "ArrowDown highlights the first choice. The focus stays in the text field and aria-activedescendant names the option, and every reader reads it with its position: NVDA `list. Alpha, 1 of 3`, VoiceOver with Chromium `Alpha menu item, group (1 of 3)`, VoiceOver with WebKit `Alpha selected (1 of 3)`. The same on this step and the next two."
+      "note": "ArrowDown highlights the first choice. The focus stays in the text field and aria-activedescendant names the option, and every reader reads it with its position: NVDA `list. Alpha, 1 of 3`, VoiceOver with Chromium `Alpha menu item (1 of 3)`, VoiceOver with WebKit `Alpha selected (1 of 3)`. The same on this step and the next two."
     },
     {
       "id": "arrow-down-second",
@@ -40,7 +40,7 @@
       "id": "arrow-down-narrowed",
       "action": {"press": "ArrowDown"},
       "expect": [["alfa"]],
-      "note": "ArrowDown highlights Alfa, the one choice left (`1 of 1`), so that Enter commits it: without this step Enter commits the typed text, `Alf`. VoiceOver reads it (`Alfa selected (1 of 1)` with WebKit, `Alfa menu item, group (1 of 1)` with Chromium). NVDA reads `list, Alfa, 1 of 1`."
+      "note": "ArrowDown highlights Alfa, the one choice left (`1 of 1`), so that Enter commits it: without this step Enter commits the typed text, `Alf`. VoiceOver reads it (`Alfa selected (1 of 1)` with WebKit, `Alfa menu item (1 of 1)` with Chromium). NVDA reads `list, Alfa, 1 of 1`."
     },
     {
       "id": "commit-choice",
