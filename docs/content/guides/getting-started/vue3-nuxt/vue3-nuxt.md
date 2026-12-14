@@ -15,7 +15,6 @@ vue:
 searchCategory: Guides
 onlyFor: vue
 category: Getting started
-menuTag: updated
 ---
 
 Handsontable DataGrid works in a Nuxt application with server-side rendering (SSR). This page explains how Handsontable behaves during SSR, and how to render the grid on the client only when you want a placeholder or a smaller server bundle.

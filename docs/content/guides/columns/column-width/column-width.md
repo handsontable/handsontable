@@ -22,7 +22,6 @@ vue:
   metaTitle: Column widths | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Columns
-menuTag: updated
 ---
 Configure column widths, using an array or a function. Let your users manually change column widths using Handsontable DataGrid's interface.
 

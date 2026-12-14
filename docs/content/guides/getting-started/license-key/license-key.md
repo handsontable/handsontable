@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: License key
 metaTitle: License key | Handsontable DataGrid for JavaScript

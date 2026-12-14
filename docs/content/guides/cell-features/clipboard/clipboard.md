@@ -17,7 +17,6 @@ vue:
   metaTitle: Clipboard | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell features
-menuTag: updated
 ---
 Copy data from selected cells to the system clipboard.
 

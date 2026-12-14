@@ -17,7 +17,6 @@ vue:
   metaTitle: Binding to data | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Getting started
-menuTag: updated
 ---
 Fill your data grid with various data structures, including an array of arrays or an array of objects.
 

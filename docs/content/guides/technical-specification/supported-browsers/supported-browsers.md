@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: reference
 title: Supported browsers
 metaTitle: Supported browsers | Handsontable DataGrid for JavaScript

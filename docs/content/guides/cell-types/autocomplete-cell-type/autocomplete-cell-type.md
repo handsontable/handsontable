@@ -18,7 +18,6 @@ vue:
   metaTitle: Autocomplete cell type | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell types
-menuTag: updated
 ---
 Collect user input with a list of choices, by using the autocomplete cell type.
 
