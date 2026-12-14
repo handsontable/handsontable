@@ -105,6 +105,14 @@ the textarea inside the follower's `ResizeObserver` callback raised the browser'
 
 ## The selection opens the comment, read only
 
+**Only a key opens it at once**, by the error popup's rule and through the same mechanism: `#onSelectionChange`
+sets `#selectionByKey` from `isKeyDownInProgress()` (`../../shortcuts/recorder.ts`), and `#getSelectionCommentCell()`
+answers `null` without it. A click leaves the comment to the hover delay (`displayDelay`, on the shared clock, so a
+cell with an error popup opens both in one task), and `selectCell()` or any other API move opens nothing and closes
+a comment a key opened. Do not use `Selection#getSelectionSource()`: Ctrl+Arrow, Tab and the Enter move after an
+edit do not mark it `keyboard` (`../../core/validationMessages/AGENTS.md`). A repeat of the same cell keeps the
+flag it had (the `#selectionCell` check returns first), so an API call on the cell a key opened changes nothing.
+
 The comment of the cell the selection's highlight is on opens in the render the selection move makes
 (`afterRender`), and again on `afterSelectionEnd` and `afterDeselect` (`#onSelectionChange`, `#showSelectionComment`,
 which does nothing for a cell it already handled), as the error popup does. A key ends its selection on `keyup`

@@ -62,6 +62,7 @@ import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/
 import { LICENSE } from './feature.generated';
 import { COMMENT_EDITOR_PHRASES, getCellInputName } from '../../utils/cellInputName';
 import { createControlId } from '../../utils/ui/controls/ids';
+import { isKeyDownInProgress } from '../../shortcuts/recorder';
 
 export const PLUGIN_KEY = 'comments';
 export const PLUGIN_PRIORITY = 60;
@@ -367,6 +368,13 @@ export class Comments extends BasePlugin {
    */
   #selectionCell: PopupCell | null = null;
   /**
+   * Whether a key moved the selection to `#selectionCell` (`isKeyDownInProgress()`). Only then does the selection
+   * open the cell's comment; a click leaves it to the hover delay, and an API selection opens nothing.
+   *
+   * @type {boolean}
+   */
+  #selectionByKey = false;
+  /**
    * The cell whose comment Escape hid while the selection was on it, until the selection leaves it. Neither the
    * selection nor the pointer opens that comment again before then.
    *
@@ -565,6 +573,7 @@ export class Comments extends BasePlugin {
     this.#stopStackListener?.();
     this.#stopStackListener = null;
     this.#selectionCell = null;
+    this.#selectionByKey = false;
     this.#suppressedCell = null;
     this.#listenedEditor?._removeFinishListener(this.#onEditorFinish);
     this.#listenedEditor = null;
@@ -1742,7 +1751,7 @@ export class Comments extends BasePlugin {
   #getSelectionCommentCell(): PopupCell | null {
     const cell = this.#selectionCell;
 
-    if (!cell || !this.getCommentAtCell(cell.row, cell.col)) {
+    if (!cell || !this.#selectionByKey || !this.getCommentAtCell(cell.row, cell.col)) {
       return null;
     }
 
@@ -1789,8 +1798,10 @@ export class Comments extends BasePlugin {
   }
 
   /**
-   * `afterSelectionEnd` and `afterDeselect` hook callback. The comment opens, read only, when the selection moves
-   * to its cell, and closes when the selection leaves it.
+   * `afterRender`, `afterSelectionEnd` and `afterDeselect` hook callback. The comment opens, read only, at once
+   * when a key moves the selection to its cell (`isKeyDownInProgress()`), the rule the error popup of the cell
+   * follows, and a comment the selection opened closes when the selection leaves its cell. A selection the pointer
+   * or the API moved opens nothing: a click leaves the comment to the hover delay.
    */
   #onSelectionChange = () => {
     const highlight = this.hot.getSelectedRangeActive()?.highlight;
@@ -1802,6 +1813,7 @@ export class Comments extends BasePlugin {
     }
 
     this.#selectionCell = cell;
+    this.#selectionByKey = cell !== null && isKeyDownInProgress();
 
     if (!isSamePopupCell(cell, this.#suppressedCell)) {
       this.#suppressedCell = null;

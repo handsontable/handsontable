@@ -199,6 +199,16 @@ export class CommentPopupPage {
   }
 
   /**
+   * Moves the selection to a cell with a key: selects the cell below it through the API, then presses ArrowUp.
+   * Only a key opens the popups of a cell at once; an API selection opens nothing.
+   */
+  async selectCellWithKey(row: number, col: number): Promise<void> {
+    await this.selectCell(row + 1, col);
+    await this.page.keyboard.press('ArrowUp');
+    await expect(this.cell(row, col)).toBeFocused();
+  }
+
+  /**
    * Opens a cell's comment through the API.
    */
   async showCommentThroughApi(row: number, col: number): Promise<void> {

@@ -52,8 +52,9 @@
     - With `?frozen=on` only: Note (column 2) must not be 'bad'; the validator passes 'Note must not be bad'.
       Row 1 holds 'bad', and (1, 2) has the comment 'Rewrite this note.'.
     - With `?stack=long` only: the grid is 120px tall, the Qty message and the comment of (0, 0) are long, and
-      (0, 0) is selected on load, so its error popup and comment stack at once. In a window about 300px tall
-      the stack runs out of room: the comment shrinks first, then the error popup is capped.
+      (1, 0) is selected on load, so ArrowUp opens the error popup and the comment of (0, 0) as one stack. In a
+      window about 300px tall the stack runs out of room: the comment shrinks first, then the error popup is
+      capped.
     The page records every `keydown` that reaches its document in `window.htPageKeys`, and the 600px block
     under the grid lets the window scroll.
   -->
@@ -134,7 +135,7 @@
 
       window.hot.validateCells(() => {
         if (window.htStack === 'long') {
-          window.hot.selectCell(0, 0);
+          window.hot.selectCell(1, 0);
         }
 
         window.htValidated = true;
