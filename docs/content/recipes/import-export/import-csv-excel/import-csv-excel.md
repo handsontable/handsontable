@@ -673,6 +673,12 @@ function parseCsvText(text: string): ParsedPayload {
 
 :::
 
+### Keep CSV identifiers as text
+
+With `dynamicTyping: true`, PapaParse converts identifiers such as `001` and `1` to the same number. To preserve leading zeros, use `dynamicTyping: (field) => field !== 'ExternalID'` in both CSV parse functions. This keeps `ExternalID` as text and still lets PapaParse infer types for other columns. Use the header name from your own file for `ExternalID`.
+
+Import the [three-row identifier CSV](https://spreadsheettoapp.ai/examples/csv-identifier-check.csv) to check that the grid shows `001`, `1`, and `010` in the first column.
+
 ## Step 3: Parse Excel with the ImportFile plugin
 
 ### Read the workbook without a library
