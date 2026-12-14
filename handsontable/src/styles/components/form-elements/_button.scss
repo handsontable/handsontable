@@ -6,7 +6,7 @@
 @mixin output {
   .handsontable {
     // Button
-    .ht-filters-panel__input.ht-filters-panel__button input, .ht-button {
+    :is(.htUIInput.htUIButton, .ht-filters-panel__button) input, .ht-button {
       min-width: 64px;
       padding: var(--ht-button-vertical-padding) var(--ht-button-horizontal-padding);
       font-family: inherit;
@@ -22,7 +22,7 @@
       transition: var(--ht-table-transition) all ease-in-out;
     }
 
-    .ht-filters-panel__input.ht-filters-panel__button--cancel input, .ht-button--secondary {
+    :is(.htUIInput.htUIButtonCancel, .ht-filters-panel__button--cancel) input, .ht-button--secondary {
       border-color: var(--ht-secondary-button-border-color);
       background-color: var(--ht-secondary-button-background-color);
       color: var(--ht-secondary-button-foreground-color);
@@ -43,7 +43,7 @@
     }
   }
 
-  .ht-filters-panel__input.ht-filters-panel__button--ok input, .ht-button--primary {
+  :is(.htUIInput.htUIButtonOK, .ht-filters-panel__button--ok) input, .ht-button--primary {
     border-color: var(--ht-primary-button-border-color);
     background-color: var(--ht-primary-button-background-color);
     color: var(--ht-primary-button-foreground-color);

@@ -427,7 +427,7 @@
       "match": {
         "selector": "\\.(?:htMenu|htContextMenu(?:Sub_[\\w-]*)?|htDropdownMenu(?:Sub_[\\w-]*)?|htSheetsBarMenu|htItemWrapper|htSubmenuIcon|htCustomMenuRenderer|htSelectionDisabled|htFiltersMenu(?:Condition|Operators|Value|ActionBar|Label)|htFiltersConditionsMenu|htSelectUI|htUI(?:Select|Input|InputIcon|Radio|RadioIcon|MultipleSelect|MultipleSelectSearch|SelectionControls|SelectAll|ClearAll|Button|ButtonOK|ButtonCancel))(?![\\w-])"
       },
-      "message": "Move this selector to the new class name. Handsontable 20.0 gives the menus and the filter panel of the column menu class names in one style (ht-menu, ht-menu__item, ht-filters-panel__condition, and others). The 19.x class names, such as htMenu, htDropdownMenu, htItemWrapper, htFiltersMenuCondition, and htUISelect, are deprecated: the elements keep them until 21.0, which removes them. If this selector targets your own markup and not a Handsontable menu, leave it. The migration guide has the table of class names."
+      "message": "Move this selector to the new class name. Handsontable 20.0 gives the menus and the filter panel of the column menu class names in one style (ht-menu, ht-menu__item, ht-filters-panel__condition, and others). The 19.x class names, such as htMenu, htDropdownMenu, htItemWrapper, htFiltersMenuCondition, and htUISelect, are deprecated: the elements keep them until 21.0, which removes them. If this selector targets markup you build with these names yourself, it keeps working in 20.x: the theme styles the 19.x form control names until 21.0. The migration guide has the table of class names."
     },
     {
       "id": "20.0.0/menu-hot-menu",

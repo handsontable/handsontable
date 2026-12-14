@@ -1,14 +1,14 @@
+import {
+  LEGACY_RADIO_CLASS, LEGACY_RADIO_ICON_CLASS, PANEL_OPERATOR_ICON_CLASS, PANEL_OPERATOR_OPTION_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { clone, extend } from '../../../helpers/object';
 import type { BaseUIOptions } from './_base';
 import { BaseUI } from './_base';
 import { createIcon, syncIcon } from '../../../themes/engine/icons';
 
-const DOT_ICON_CLASS_NAME = 'ht-filters-panel__operator-icon';
-/**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `ht-filters-panel__operator-icon`.
- */
-const LEGACY_DOT_ICON_CLASS_NAME = 'htUIRadioIcon';
+const DOT_ICON_CLASS_NAME = PANEL_OPERATOR_ICON_CLASS;
+const LEGACY_DOT_ICON_CLASS_NAME = LEGACY_RADIO_ICON_CLASS;
 
 /**
  * @private
@@ -22,7 +22,7 @@ export class RadioInputUI extends BaseUI {
     return clone({
       type: 'radio',
       tagName: 'input',
-      className: 'ht-filters-panel__operator htUIRadio',
+      className: `${PANEL_OPERATOR_OPTION_CLASS} ${LEGACY_RADIO_CLASS}`,
       label: {}
     }) as BaseUIOptions;
   }

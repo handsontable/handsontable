@@ -9,18 +9,13 @@
     // the shared UI layer, with the box of the menu it was until 20.0. It also keeps that menu's class,
     // `htFiltersConditionsMenu`, deprecated since 20.0.
     &.ht-popup.ht-filters-condition-list {
-      @include mixins.menu-box-shadow;
+      @include mixins.menu-box;
 
       // Above the column menu the select sits in.
       z-index: 1070;
       // As wide as its content, as the menu was: near the viewport's edge an absolutely positioned
       // box would otherwise shrink to the room that is left.
       inline-size: max-content;
-      border: var(--ht-menu-border-width, 1px) solid var(--ht-menu-border-color, #e5e5e9);
-      border-radius: var(--ht-menu-border-radius);
-      overflow: hidden;
-      padding: var(--ht-menu-vertical-padding, 8px) var(--ht-menu-horizontal-padding, 0);
-      background-color: var(--ht-background-color, #ffffff);
 
       // A column, so a popup capped to the viewport (an inline `max-height`) shrinks its list, and
       // the list scrolls.
@@ -74,12 +69,7 @@
 
     // Component filter by conditional
     .ht-filters-panel__condition {
-      padding-top: calc(var(--ht-gap-size, 2px) * 3) !important;
-      padding-bottom: 0 !important;
-
-      .border {
-        border-bottom: 1px solid var(--ht-border-color) !important;
-      }
+      padding-block: calc(var(--ht-gap-size, 2px) * 3) 0;
 
       .ht-filters-panel__input {
         margin-top: calc(var(--ht-gap-size, 2px) * 2);
@@ -87,22 +77,19 @@
     }
 
     .ht-filters-panel__values {
-      padding-top: calc(var(--ht-gap-size, 2px) * 3) !important;
-      padding-bottom: 0 !important;
-      border-bottom: 1px solid var(--ht-border-color) !important;
+      padding-block: calc(var(--ht-gap-size, 2px) * 3) 0;
+      border-block-end: 1px solid var(--ht-border-color);
     }
 
     .ht-filters-panel__operators {
-      padding-top: calc(var(--ht-gap-size, 2px) * 2) !important;
-      padding-bottom: 0 !important;
+      padding-block: calc(var(--ht-gap-size, 2px) * 2) 0;
     }
 
     .ht-filters-panel__selection {
       // The menu is `white-space: nowrap`, which the row inherits. Without this, a link whose label is
       // too long for the room beside the other one is clipped at the menu's edge and cannot wrap.
       white-space: normal;
-      padding-top: calc(var(--ht-gap-size, 2px) * 2) !important;
-      padding-bottom: var(--ht-gap-size, 2px) !important;
+      padding-block: calc(var(--ht-gap-size, 2px) * 2) var(--ht-gap-size, 2px);
       margin: 0 calc(var(--ht-gap-size, 2px) * -1);
     }
 
@@ -164,12 +151,14 @@
     .ht-filters-panel__select-none,
     .ht-filters-panel__select-all {
       display: inline-block;
-      margin-right: var(--ht-gap-size, 4px);
-      margin-bottom: var(--ht-gap-size, 4px);
+      margin-inline-end: var(--ht-gap-size, 4px);
+      margin-block-end: var(--ht-gap-size, 4px);
 
       // A native button drawn as a link.
       button {
+        display: inline-block;
         margin: 0;
+        padding: var(--ht-gap-size);
         border: 0;
         background: none;
         font-family: inherit;
@@ -194,16 +183,15 @@
     }
 
     // Button
-    .ht-filters-panel__input {
-      &.ht-filters-panel__button {
-        cursor: pointer;
-        display: inline-block;
-      }
+    // The 20.0 class names and the 19.x ones (deprecated, removed in 21.0), as in `form-elements/_button.scss`.
+    :is(.htUIInput.htUIButton, .ht-filters-panel__button) {
+      cursor: pointer;
+      display: inline-block;
+    }
 
-      &.ht-filters-panel__button--ok {
-        margin-inline-start: 0;
-        margin-inline-end: calc(2 * var(--ht-gap-size, 2px));
-      }
+    :is(.htUIInput.htUIButtonOK, .ht-filters-panel__button--ok) {
+      margin-inline-start: 0;
+      margin-inline-end: calc(2 * var(--ht-gap-size, 2px));
     }
   }
 }

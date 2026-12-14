@@ -1043,7 +1043,7 @@ What else changed:
 
 In 19.x, each menu was a Handsontable instance of its own: the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md), the [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md), their submenus, and the sheets bar menus drew one table row per item. In 20.0, a menu draws its items as a `ul.ht-menu__list` with one `li.ht-menu__item` per item, inside a `div.ht-menu` container. The menus open in the same place, with the same size and the same look. The theme draws the menu box on `ul.ht-menu__list`, and a menu taller than the viewport scrolls inside that element.
 
-The menus and the filter panel of the column menu take class names in one style, the block `ht-menu` and the block `ht-filters-panel`. Every element still carries its 19.x class name beside the new one. The 19.x names are deprecated: they work in 20.x and are removed in 21.0. The theme stylesheets read the new names only.
+The menus and the filter panel of the column menu take class names in one style, the block `ht-menu` and the block `ht-filters-panel`. Every element still carries its 19.x class name beside the new one. The 19.x names are deprecated: they work in 20.x and are removed in 21.0. The theme stylesheets style the menus through the new names. For the form controls of the filter panel (`htUIInput`, `htUIButton`, `htUIRadio`, `htUISelect`, and the other names in the table), the theme styles both names until 21.0, so markup you build with the 19.x names keeps its look.
 
 | 19.x class name (deprecated) | 20.0 class name |
 | --- | --- |
@@ -1052,14 +1052,16 @@ The menus and the filter panel of the column menu take class names in one style,
 | `htContextMenuSub_<name>`, `htDropdownMenuSub_<name>` | `ht-menu--submenu` |
 | `td` of the menu's table | `li.ht-menu__item`, in `ul.ht-menu__list` |
 | `htSeparator`, `htDisabled`, `htSubmenu`, `htCustomMenuRenderer`, `htSelectionDisabled` | `ht-menu__item--separator`, `ht-menu__item--disabled`, `ht-menu__item--submenu`, `ht-menu__item--custom`, `ht-menu__item--unselectable` |
+| – (an item that draws the check mark) | `ht-menu__item--checked` |
 | `current` (the highlighted item) | the `data-ht-active` attribute |
 | `htItemWrapper` | `ht-menu__label` |
 | `span.selected`, `span.htMixed` | `ht-menu__mark--checked`, `ht-menu__mark--mixed` (each with `ht-menu__mark`) |
 | `htSubmenuIcon` | `ht-menu__submenu-icon` |
 | `htFiltersMenuCondition`, `htFiltersMenuOperators`, `htFiltersMenuValue`, `htFiltersMenuActionBar`, `htFiltersMenuLabel` | `ht-filters-panel__condition`, `ht-filters-panel__operators`, `ht-filters-panel__values`, `ht-filters-panel__actions`, `ht-filters-panel__label` |
-| `htUISelect`, `htUIInput`, `htUIInputIcon`, `htUIRadio`, `htUIRadioIcon` | `ht-filters-panel__select`, `ht-filters-panel__input`, `ht-filters-panel__input-icon`, `ht-filters-panel__operator`, `ht-filters-panel__operator-icon` |
+| `htUISelect`, `htUIInput`, `htUIInputIcon`, `htUIRadio`, `htUIRadioIcon` | `ht-filters-panel__select`, `ht-filters-panel__input`, `ht-filters-panel__input-icon`, `ht-filters-panel__operator-option`, `ht-filters-panel__operator-icon` |
 | `htUIMultipleSelect`, `htUIMultipleSelectSearch`, `htUISelectionControls`, `htUISelectAll`, `htUIClearAll` | `ht-filters-panel__value-filter`, `ht-filters-panel__search`, `ht-filters-panel__selection`, `ht-filters-panel__select-all`, `ht-filters-panel__select-none` |
-| `htUIButton`, `htUIButtonOK`, `htUIButtonCancel` | `ht-filters-panel__button`, `ht-filters-panel__button--ok`, `ht-filters-panel__button--cancel` |
+| `htUIButton`, `htUIButtonOK`, `htUIButtonCancel` (each with `htUIInput`) | `ht-filters-panel__button`, `ht-filters-panel__button--ok`, `ht-filters-panel__button--cancel` |
+| `border` (on a condition that draws a line) | `ht-filters-panel__condition--bordered` |
 | `htFiltersConditionsMenu`, `htSelectUI` (the list of conditions) | `ht-filters-condition-list` |
 
 The filter panel itself is `fieldset.ht-menu__section.ht-filters-panel`.
@@ -1070,8 +1072,12 @@ What else changed:
 - **A custom item `renderer` gets the grid.** Its first argument was the menu's own grid. It is now the Handsontable instance the menu belongs to. The other arguments are unchanged.
 - **Disabled items are reachable.** The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, and <kbd>Page Down</kbd> stop on a disabled item, and assistive technology announces it as disabled. <kbd>Enter</kbd> and <kbd>Space</kbd> on a disabled item do nothing. In 19.x, the keys skipped disabled items. Separators, and items that set `disableSelection`, are still skipped.
 - **Keyboard shortcuts.** A menu's keys run in the grid's own shortcut manager, in a context named after the menu. A menu has no shortcut manager of its own.
+- **A submenu opened by hover does not take the keyboard.** The focus and the arrow keys stay on the item under the pointer. <kbd>Arrow Right</kbd> (<kbd>Arrow Left</kbd> in a right-to-left grid) or <kbd>Enter</kbd> moves them into the submenu. In 19.x, a submenu took the focus as soon as it opened, which pulled a screen reader user into it when the pointer followed the reader's cursor.
+- **<kbd>Escape</kbd> closes an open submenu first.** With a submenu open and the focus on its parent item, the first <kbd>Escape</kbd> closes the submenu and the second one closes the menu.
+- **The focus enters a submenu 150 ms after the key.** After <kbd>Arrow Right</kbd> or <kbd>Enter</kbd> on an item with a submenu, the submenu answers the keys at once, and its first item takes the browser focus 150 ms later, so screen readers announce it. A test that reads `document.activeElement` right after the key must wait for the focus.
+- **ARIA.** An item that opens a submenu carries `aria-haspopup="menu"` beside `aria-expanded`. The `div.ht-menu__label` inside an item is `role="presentation"`. An item's `aria-label` is the text the item shows, without the markup its `name` may hold. A test that snapshots the menu's ARIA tree needs an update.
 
-**Affects:** stylesheets, scripts, and tests that select a menu item through `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.wtHider` inside a menu; stylesheets and selectors that use a 19.x class name from the table (they keep working until 21.0); code that reads `hotMenu`; custom item renderers that call methods on their first argument; keyboard tests that expect the arrow keys to skip a disabled item.
+**Affects:** stylesheets, scripts, and tests that select a menu item through `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.wtHider` inside a menu; stylesheets and selectors that use a 19.x class name from the table (they keep working until 21.0); code that reads `hotMenu`; custom item renderers that call methods on their first argument; keyboard tests that expect the arrow keys to skip a disabled item, a hovered submenu to take the focus, or the focus to move into a submenu in the same task as the key.
 
 Before:
 

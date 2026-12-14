@@ -124,7 +124,7 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   text-metric `inherit`s. The menu resets sit under `.handsontable.ht-menu--sheets` in
   `_dropdown-menu.scss`, so the context and dropdown menus that share the check mark keep their
   rules. The check mark the all-sheets rows draw themselves (`#renderSheetName`) carries the same
-  classes as the shared renderer's (`ht-menu__mark ht-menu__mark--checked selected`): the styles read the
+  classes as the shared renderer's (`ht-menu__mark ht-menu__mark--checked selected`, and `ht-menu__item--checked` on the item): the styles read the
   new names only, and a mark with only `selected` was placed 20px off under a host `span` rule. A new span or input needs the same resets and a case in
   `tests/e2e/sheets-bar-host-element-css.spec.ts`. The tab buttons are covered (see "A tab is a native
   `<button>`" below); the Add, All sheets and page arrow buttons are not yet, so a host `button` rule still

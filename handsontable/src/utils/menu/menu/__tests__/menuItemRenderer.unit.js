@@ -575,6 +575,9 @@ describe('menuItemRenderer: class names', () => {
     // Layout only: WebKit exposed the label's `div` as a group, read as "menu item, group".
     expect(byText('Plain').querySelector('.ht-menu__label').getAttribute('role')).toBe('presentation');
     expect(byText('Checked').querySelector('.ht-menu__mark.ht-menu__mark--checked.selected')).not.toBeNull();
+    // The tint of a checked item selects on the item's own modifier.
+    expect(byText('Checked').classList).toContain('ht-menu__item--checked');
+    expect(byText('Plain').classList).not.toContain('ht-menu__item--checked');
     expect(byText('Parent').querySelector('.ht-menu__submenu-icon.htSubmenuIcon')).not.toBeNull();
 
     menu.getNavigator().toFirstItem();

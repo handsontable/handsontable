@@ -133,7 +133,7 @@ A constant does not print a console warning. Your editor shows it as deprecated.
 
 ### CSS class names
 
-A CSS class name does not print a console warning. The element keeps the deprecated name beside the new one until the removal, and the theme stylesheets read the new name only. The codemod reports a deprecated name in your stylesheets and selectors.
+A CSS class name does not print a console warning. The element keeps the deprecated name beside the new one until the removal. The theme styles the menus through the new names, and the form controls of the filter panel through both names. The codemod reports a deprecated name in your stylesheets and selectors.
 
 | Deprecated | Deprecated in | Removal | Replacement | Migration guide |
 | ---------- | ------------- | ------- | ----------- | --------------- |

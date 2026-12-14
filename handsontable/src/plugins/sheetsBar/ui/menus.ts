@@ -2,7 +2,7 @@ import { Menu } from '../../../utils/menu/menu';
 import { SEPARATOR } from '../../../utils/menu/predefinedItems';
 import { getDocumentOffsetByElement, getRectInViewportOf } from '../../../utils/menu/utils';
 import {
-  LEGACY_CHECKED_MARK_CLASS, MENU_MARK_CHECKED_MODIFIER, MENU_MARK_CLASS,
+  LEGACY_CHECKED_MARK_CLASS, MENU_ITEM_CHECKED_MODIFIER, MENU_MARK_CHECKED_MODIFIER, MENU_MARK_CLASS,
 } from '../../../utils/menu/menu/classNames';
 import { setAttribute, getDeepActiveElement } from '../../../helpers/dom/element';
 import { A11Y_LABEL } from '../../../helpers/a11y';
@@ -417,6 +417,8 @@ export class SheetsBarMenus {
     mark.appendChild(createIcon(this.#hot, 'check'));
     setAttribute(mark, [['aria-hidden', 'true']]);
     wrapper.insertBefore(mark, wrapper.firstChild);
+    // The item's own state: the shared menu styles tint an item that draws the check mark.
+    wrapper.parentElement?.classList.add(MENU_ITEM_CHECKED_MODIFIER);
 
     return wrapper;
   }

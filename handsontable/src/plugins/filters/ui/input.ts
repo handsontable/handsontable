@@ -1,3 +1,6 @@
+import {
+  LEGACY_INPUT_CLASS, LEGACY_INPUT_ICON_CLASS, PANEL_INPUT_CLASS, PANEL_INPUT_ICON_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { addClass, eventTargetEl, setAttribute } from '../../../helpers/dom/element';
 import { A11Y_LABELED_BY } from '../../../helpers/a11y';
@@ -59,8 +62,11 @@ export class InputUI extends BaseUI {
 
     this.#input = this._element.firstChild as HTMLInputElement;
 
-    addClass(this._element, ['ht-filters-panel__input', 'htUIInput']);
-    addClass(icon, ['ht-filters-panel__input-icon', 'htUIInputIcon']);
+    // A button's wrapper is `ht-filters-panel__button` (its owner names it); it keeps the 19.x input class only.
+    addClass(this._element, this.options.type === 'button'
+      ? [LEGACY_INPUT_CLASS]
+      : [PANEL_INPUT_CLASS, LEGACY_INPUT_CLASS]);
+    addClass(icon, [PANEL_INPUT_ICON_CLASS, LEGACY_INPUT_ICON_CLASS]);
 
     this._element.appendChild(icon);
 

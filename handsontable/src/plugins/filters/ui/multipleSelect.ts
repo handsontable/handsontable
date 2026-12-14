@@ -1,3 +1,15 @@
+import {
+  LEGACY_SEARCH_CLASS,
+  LEGACY_SELECT_ALL_CLASS,
+  LEGACY_SELECT_NONE_CLASS,
+  LEGACY_SELECTION_CLASS,
+  LEGACY_VALUE_FILTER_CLASS,
+  PANEL_SEARCH_CLASS,
+  PANEL_SELECT_ALL_CLASS,
+  PANEL_SELECT_NONE_CLASS,
+  PANEL_SELECTION_CLASS,
+  PANEL_VALUE_FILTER_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { eventTargetEl } from '../../../helpers/dom/element';
 import { clone, extend } from '../../../helpers/object';
@@ -32,7 +44,7 @@ export class MultipleSelectUI extends BaseUI {
    */
   static get DEFAULTS(): BaseUIOptions {
     return clone({
-      className: 'ht-filters-panel__value-filter htUIMultipleSelect',
+      className: `${PANEL_VALUE_FILTER_CLASS} ${LEGACY_VALUE_FILTER_CLASS}`,
       value: [],
     }) as BaseUIOptions;
   }
@@ -94,16 +106,16 @@ export class MultipleSelectUI extends BaseUI {
 
     this.#searchInput = new InputUI(hotInstance, {
       placeholder: C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH,
-      className: 'ht-filters-panel__search htUIMultipleSelectSearch',
+      className: `${PANEL_SEARCH_CLASS} ${LEGACY_SEARCH_CLASS}`,
       labelledBy: this.options.searchLabelledBy,
     });
     this.#selectAllUI = new LinkUI(hotInstance, {
       textContent: C.FILTERS_BUTTONS_SELECT_ALL,
-      className: 'ht-filters-panel__select-all htUISelectAll',
+      className: `${PANEL_SELECT_ALL_CLASS} ${LEGACY_SELECT_ALL_CLASS}`,
     });
     this.#clearAllUI = new LinkUI(hotInstance, {
       textContent: C.FILTERS_BUTTONS_CLEAR,
-      className: 'ht-filters-panel__select-none htUIClearAll',
+      className: `${PANEL_SELECT_NONE_CLASS} ${LEGACY_SELECT_NONE_CLASS}`,
     });
 
     this.registerHooks();
@@ -326,7 +338,7 @@ export class MultipleSelectUI extends BaseUI {
     const hot = this.hot;
     const rootElement = this._element;
     const selectionControl = new BaseUI(hot, {
-      className: 'ht-filters-panel__selection htUISelectionControls',
+      className: `${PANEL_SELECTION_CLASS} ${LEGACY_SELECTION_CLASS}`,
       children: [this.#selectAllUI, this.#clearAllUI].filter((x): x is LinkUI => x !== null),
     });
 

@@ -1,3 +1,11 @@
+import {
+  LEGACY_CONDITION_BORDERED_CLASS,
+  LEGACY_CONDITION_CLASS,
+  LEGACY_LABEL_CLASS,
+  PANEL_CONDITION_BORDERED_MODIFIER,
+  PANEL_CONDITION_CLASS,
+  PANEL_LABEL_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { addClass, isHTMLElement, setAttribute } from '../../../helpers/dom/element';
 import { stopImmediatePropagation } from '../../../helpers/dom/event';
@@ -200,15 +208,15 @@ export class ConditionComponent extends BaseComponent {
    * @param {HTMLElement} element The component's element.
    */
   renderInto(element: HTMLElement) {
-    addClass(element, ['ht-filters-panel__condition', 'htFiltersMenuCondition']);
+    addClass(element, [PANEL_CONDITION_CLASS, LEGACY_CONDITION_CLASS]);
 
     if (this.addSeparator) {
-      addClass(element, 'border');
+      addClass(element, [PANEL_CONDITION_BORDERED_MODIFIER, LEGACY_CONDITION_BORDERED_CLASS]);
     }
 
     const label = element.ownerDocument.createElement('div');
 
-    addClass(label, ['ht-filters-panel__label', 'htFiltersMenuLabel']);
+    addClass(label, [PANEL_LABEL_CLASS, LEGACY_LABEL_CLASS]);
     label.textContent = typeof this.name === 'function' ? this.name() : this.name;
 
     // The select carries this text as its own name (a `label` hidden from the eye), so a screen

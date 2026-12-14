@@ -15,6 +15,10 @@ export const MENU_ITEM_DISABLED_MODIFIER = 'ht-menu__item--disabled';
 export const MENU_ITEM_SUBMENU_MODIFIER = 'ht-menu__item--submenu';
 export const MENU_ITEM_CUSTOM_MODIFIER = 'ht-menu__item--custom';
 export const MENU_ITEM_UNSELECTABLE_MODIFIER = 'ht-menu__item--unselectable';
+/**
+ * An item that draws the check mark. The mixed state does not set it.
+ */
+export const MENU_ITEM_CHECKED_MODIFIER = 'ht-menu__item--checked';
 export const MENU_LABEL_CLASS = 'ht-menu__label';
 export const MENU_MARK_CLASS = 'ht-menu__mark';
 export const MENU_MARK_CHECKED_MODIFIER = 'ht-menu__mark--checked';
@@ -81,6 +85,7 @@ export const LEGACY_SUBMENU_ICON_CLASS = 'htSubmenuIcon';
  */
 export const ITEM_STATE_CLASS_NAMES = [
   MENU_ITEM_SEPARATOR_MODIFIER, MENU_ITEM_DISABLED_MODIFIER, MENU_ITEM_SUBMENU_MODIFIER, MENU_ITEM_CUSTOM_MODIFIER,
-  MENU_ITEM_UNSELECTABLE_MODIFIER, LEGACY_SEPARATOR_CLASS, LEGACY_DISABLED_CLASS, LEGACY_SUBMENU_CLASS,
+  MENU_ITEM_UNSELECTABLE_MODIFIER, MENU_ITEM_CHECKED_MODIFIER,
+  LEGACY_SEPARATOR_CLASS, LEGACY_DISABLED_CLASS, LEGACY_SUBMENU_CLASS,
   LEGACY_CUSTOM_CLASS, LEGACY_UNSELECTABLE_CLASS,
 ];

@@ -1,3 +1,6 @@
+import {
+  LEGACY_LABEL_CLASS, LEGACY_VALUES_CLASS, PANEL_LABEL_CLASS, PANEL_VALUES_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { addClass, isHTMLElement, removeAttribute, setAttribute } from '../../../helpers/dom/element';
 import { A11Y_GROUP, A11Y_LABELED_BY } from '../../../helpers/a11y';
@@ -356,8 +359,8 @@ export class ValueComponent extends BaseComponent {
   renderInto(element: HTMLElement) {
     const label = element.ownerDocument.createElement('div');
 
-    addClass(element, ['ht-filters-panel__values', 'htFiltersMenuValue']);
-    addClass(label, ['ht-filters-panel__label', 'htFiltersMenuLabel']);
+    addClass(element, [PANEL_VALUES_CLASS, LEGACY_VALUES_CLASS]);
+    addClass(label, [PANEL_LABEL_CLASS, LEGACY_LABEL_CLASS]);
     label.textContent = typeof this.name === 'function' ? this.name() : this.name;
     element.appendChild(label);
 

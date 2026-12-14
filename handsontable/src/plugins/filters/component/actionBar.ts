@@ -1,3 +1,13 @@
+import {
+  LEGACY_ACTIONS_CLASS,
+  LEGACY_BUTTON_CANCEL_CLASS,
+  LEGACY_BUTTON_CLASS,
+  LEGACY_BUTTON_OK_CLASS,
+  PANEL_ACTIONS_CLASS,
+  PANEL_BUTTON_CANCEL_MODIFIER,
+  PANEL_BUTTON_CLASS,
+  PANEL_BUTTON_OK_MODIFIER,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { addClass, isHTMLElement } from '../../../helpers/dom/element';
 import { arrayEach } from '../../../helpers/array';
@@ -48,7 +58,7 @@ export class ActionBarComponent extends BaseComponent {
       new InputUI(hotInstance, {
         type: 'button',
         value: C.FILTERS_BUTTONS_OK,
-        className: 'ht-filters-panel__button ht-filters-panel__button--ok htUIButton htUIButtonOK',
+        className: `${PANEL_BUTTON_CLASS} ${PANEL_BUTTON_OK_MODIFIER} ${LEGACY_BUTTON_CLASS} ${LEGACY_BUTTON_OK_CLASS}`,
         identifier: ActionBarComponent.BUTTON_OK
       })
     );
@@ -56,7 +66,8 @@ export class ActionBarComponent extends BaseComponent {
       new InputUI(hotInstance, {
         type: 'button',
         value: C.FILTERS_BUTTONS_CANCEL,
-        className: 'ht-filters-panel__button ht-filters-panel__button--cancel htUIButton htUIButtonCancel',
+        className:
+          `${PANEL_BUTTON_CLASS} ${PANEL_BUTTON_CANCEL_MODIFIER} ${LEGACY_BUTTON_CLASS} ${LEGACY_BUTTON_CANCEL_CLASS}`,
         identifier: ActionBarComponent.BUTTON_CANCEL
       })
     );
@@ -80,7 +91,7 @@ export class ActionBarComponent extends BaseComponent {
    * @param {HTMLElement} element The component's element.
    */
   renderInto(element: HTMLElement) {
-    addClass(element, ['ht-filters-panel__actions', 'htFiltersMenuActionBar']);
+    addClass(element, [PANEL_ACTIONS_CLASS, LEGACY_ACTIONS_CLASS]);
 
     arrayEach(this.elements, (ui) => {
       const el = (ui as InputUI).element;
