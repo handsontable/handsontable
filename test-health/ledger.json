@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T09:50:24.374Z",
+  "updatedAt": "2026-12-14T09:51:23.355Z",
   "retentionDays": 90,
   "entries": [
     {
@@ -51473,27 +51473,6 @@
       "headSha": "f4047847504ab2d1e1c1e6c8a6744f112d222ecd",
       "event": "pull_request",
       "seenAt": "2026-09-15T10:03:25Z"
-    },
-    {
-      "tier": "playwright",
-      "leg": "e2e-classic",
-      "file": "e2e/unlaid-out-init-scroll-sync.spec.ts",
-      "line": 65,
-      "title": "grid built into a container that has no layout yet › fills its container without any interaction once the detached container is laid out",
-      "status": "flaky",
-      "attempts": 2,
-      "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-      "isolation": null,
-      "quarantine": null,
-      "source": "ci",
-      "runId": "34950093138",
-      "runAttempt": 3,
-      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/34950093138/attempts/3",
-      "workflow": "Tests",
-      "branch": "feature/DEV-2921_Hidden-Column-Indicator-Overhang",
-      "headSha": "fba8447ae24d95d1534a3ec0034bd630ab939f0e",
-      "event": "pull_request",
-      "seenAt": "2026-09-15T09:50:31Z"
     }
   ]
 }

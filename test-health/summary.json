@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T09:48:18.594Z",
+  "generatedAt": "2026-12-14T09:51:23.355Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 499,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2452
+    "entries": 2451
   },
   "rows": [
     {
@@ -5051,14 +5051,13 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the detached container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 24,
+      "countAll": 23,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
       "nightlyRuns30": 0,
       "openBranches30": 0,
       "legs": [
-        "e2e-classic",
         "e2e-classic-min",
         "e2e-horizon",
         "e2e-horizon-min",
