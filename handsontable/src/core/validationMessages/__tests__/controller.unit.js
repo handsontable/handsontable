@@ -272,9 +272,9 @@ describe('the validation message popup controller', () => {
 
     expect(hot.getActiveEditor()).toBe(editor);
     expect(editor.isOpened()).toBe(true);
-    expect(addFinishListener).toHaveBeenCalledTimes(1);
+    expect(addFinishListener).toHaveBeenCalledTimes(2);
 
-    const listener = addFinishListener.mock.calls[0][0];
+    const listener = addFinishListener.mock.calls[1][0];
 
     hot.updateSettings({ validationMessages: false });
 
@@ -292,7 +292,7 @@ describe('the validation message popup controller', () => {
 
     await edit(0, 1, 'maybe');
 
-    const listener = addFinishListener.mock.calls[0][0];
+    const listener = addFinishListener.mock.calls[1][0];
     const otherEditor = { _removeFinishListener: jest.fn(), isOpened: () => false };
     const getActiveEditor = jest.spyOn(hot, 'getActiveEditor').mockReturnValue(otherEditor);
 

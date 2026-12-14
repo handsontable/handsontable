@@ -140,10 +140,17 @@ switch hides a hover comment, the controller shows the selection's stack again.
 - **Escape is read in the capture phase** (`#onDocumentKeyDown`, `{ capture: true }`), before the grid acts on
   the key. The Escape that closes a cell editor reopens the comment (below), and a listener in the bubble phase
   then hid it again in the same press.
-- **A cell editor hides it, and its end reopens it.** `afterBeginEditing` hides the comment and adds a finish
-  listener to the editor (`_addFinishListener()`, `#onEditorFinish`); once the editor closed (saved or canceled),
-  the comment of the highlighted cell opens again, read only, as the error popup does. An editor that reopens on
-  a rejected value keeps it hidden.
+- **A cell editor hides it, and its end reopens it, through the stack controller.** `afterBeginEditing` calls
+  `beginCellPopupEditor()` (`utils/ui/popup/cellPopupStack.ts`), which hides every member (`hideForEditor()`) and
+  adds one finish listener per editor; once the editor closed (saved or canceled), the sync shows the highlighted
+  cell's popups again, read only. While an editor is open the sync shows nothing. An editor that reopens on a
+  rejected value keeps the comment hidden.
+- **A hidden cell moves the comment to the nearest visible cell before it** (`onHiddenCell: 'anchor'`, read by
+  `resolvePopupAnchorCell()` in `utils/ui/popup/cellInView.ts`), as on develop; the error popup of the same cell
+  closes (`'close'`), so the comment stands alone there, and both come back when the cell shows again while it is
+  selected. The difference is deliberate and is a row of `tests/e2e/cell-popups-parity.spec.ts`.
+- **A selection move without a key closes it** (`closeForSelectionMove()`): a press on another cell or an API
+  selection closes the comment wherever it shows, and opens nothing at the pointer. A comment being edited stays.
 - **A press outside every cell leaves a selection comment alone** (`#onMouseDown`): it closes with the
   selection, so it stays open while `outsideClickDeselects: false` keeps the highlight, and closes on Escape or
   when the highlight leaves. A hover comment still hides on such a press.

@@ -27,6 +27,7 @@ import {
   CELL_POPUP_RANK,
   CELL_POPUP_STACK_GAP,
   addSelectionCellPopup,
+  beginCellPopupEditor,
   getCellPopupStackReserve,
   isInOtherCellPopup,
   onCellPopupStackChange,
@@ -276,6 +277,7 @@ export class ValidationMessages {
     this.#addHook('afterDeselect', this.#onSelectionChange);
     this.#addHook('afterScroll', this.#onSelectionChange);
     this.#addHook('postAfterValidate', this.#onPostAfterValidate);
+    this.#addHook('afterBeginEditing', () => beginCellPopupEditor(this.hot));
 
     this.eventManager.addEventListener(rootElement, 'mouseover', this.#onOver);
     this.eventManager.addEventListener(rootElement, 'mouseout', this.#onOut);
@@ -308,8 +310,11 @@ export class ValidationMessages {
     this.#stopSelectionStack = addSelectionCellPopup(this.hot, CELL_POPUP_RANK.validationError, {
       hasContent: cell => !!this.getMessage(cell.row, cell.col),
       isSuppressed: cell => this.#sources.isSuppressed(cell),
+      onHiddenCell: 'close',
       showForSelection: (cell, takeOver) => this.#showForSelection(cell, takeOver),
       hideForSelection: () => this.#hideForSelection(),
+      closeForSelectionMove: cell => this.#closeForSelectionMove(cell),
+      hideForEditor: () => this.#hideForEditor(),
     });
     this.#enabled = true;
   }
@@ -868,6 +873,28 @@ export class ValidationMessages {
     if (pointer && !this.#sources.isSuppressed(pointer) &&
         !isCellPopupHoverPending(this.hot, 'open', CELL_POPUP_RANK.validationError)) {
       this.#show(pointer, 'hover');
+    }
+  }
+
+  /**
+   * Closes the popup when the selection moved to another cell without a key, as the stack controller asks
+   * (`SelectionCellPopup`). A rejected edit keeps it at its editor. Nothing opens at the pointer.
+   *
+   * @param {PopupCell} cell The cell the selection moved to.
+   */
+  #closeForSelectionMove(cell: PopupCell): void {
+    if (this.#isVisible() && !this.#rejected && !isSamePopupCell(cell, this.#activeCell)) {
+      this.#close();
+    }
+  }
+
+  /**
+   * Hides the popup while a cell editor is open, as the stack controller asks (`SelectionCellPopup`). The popup
+   * of a rejected edit stays at its editor.
+   */
+  #hideForEditor(): void {
+    if (this.#isVisible() && !this.#rejected) {
+      this.#close();
     }
   }
 

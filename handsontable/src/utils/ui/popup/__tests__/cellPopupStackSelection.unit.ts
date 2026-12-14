@@ -1,6 +1,7 @@
 import {
   CELL_POPUP_RANK,
   addSelectionCellPopup,
+  beginCellPopupEditor,
   syncSelectionCellPopups,
   type SelectionCellPopup,
   type SelectionCellPopupHost,
@@ -20,6 +21,18 @@ interface GridState {
   selected: PopupCell | null;
   firstRow: number;
   lastRow: number;
+  hiddenRows?: number[];
+  editorOpen?: boolean;
+}
+
+/**
+ * The stub of a cell editor: whether it is open, and the finish listeners it holds.
+ */
+interface StubEditor {
+  isOpened(): boolean;
+  listeners: Array<() => void>;
+  _addFinishListener(listener: () => void): void;
+  _removeFinishListener(listener: () => void): void;
 }
 
 /**
@@ -29,13 +42,41 @@ interface GridState {
  * @param {GridState} state The grid state, read on every call.
  * @returns {SelectionCellPopupHost}
  */
-function createHost(state: GridState): SelectionCellPopupHost {
+function createHost(state: GridState): SelectionCellPopupHost & { editor: StubEditor,
+  getActiveEditor(): StubEditor } {
   const td = document.createElement('td');
+  const isHidden = (index: number) => (state.hiddenRows ?? []).includes(index);
+  const editor: StubEditor = {
+    isOpened: () => !!state.editorOpen,
+    listeners: [],
+    _addFinishListener(listener) {
+      this.listeners.push(listener);
+    },
+    _removeFinishListener(listener) {
+      this.listeners = this.listeners.filter(added => added !== listener);
+    },
+  };
 
   return {
+    editor,
+    getActiveEditor: () => editor,
     rootDocument: document,
-    rowIndexMapper: { getRenderableFromVisualIndex: (index: number) => index },
-    columnIndexMapper: { getRenderableFromVisualIndex: (index: number) => index },
+    rowIndexMapper: {
+      getRenderableFromVisualIndex: (index: number) => (isHidden(index) ? null : index),
+      getNearestNotHiddenIndex: (index: number, direction: 1 | -1) => {
+        for (let row = index; row >= 0 && row < 100; row += direction) {
+          if (!isHidden(row)) {
+            return row;
+          }
+        }
+
+        return null;
+      },
+    },
+    columnIndexMapper: {
+      getRenderableFromVisualIndex: (index: number) => index,
+      getNearestNotHiddenIndex: (index: number) => index,
+    },
     countRows: () => 100,
     countCols: () => 10,
     getCell: () => td,
@@ -63,12 +104,19 @@ function createHost(state: GridState): SelectionCellPopupHost {
  * @param {boolean} [options.suppressed=false] Whether Escape hid it.
  * @returns {SelectionCellPopup}
  */
-function createPopup(name: string, log: string[], { content = true, suppressed = false } = {}): SelectionCellPopup {
+function createPopup(
+  name: string,
+  log: string[],
+  { content = true, suppressed = false, onHiddenCell = 'close' as SelectionCellPopup['onHiddenCell'] } = {},
+): SelectionCellPopup {
   return {
     hasContent: () => content,
     isSuppressed: () => suppressed,
+    onHiddenCell,
     showForSelection: (cell, takeOver) => log.push(`${name} show ${cell.row},${cell.col}${takeOver ? ' take' : ''}`),
     hideForSelection: () => log.push(`${name} hide`),
+    closeForSelectionMove: cell => log.push(`${name} close ${cell.row},${cell.col}`),
+    hideForEditor: () => log.push(`${name} editor`),
   };
 }
 
@@ -124,7 +172,96 @@ describe('syncSelectionCellPopups', () => {
     addSelectionCellPopup(hot, CELL_POPUP_RANK.validationError, createPopup('error', log));
     syncSelectionCellPopups(hot);
 
-    expect(log).toEqual(['error hide']);
+    expect(log).toEqual(['error close 2,1', 'error hide']);
+  });
+
+  it('closes every popup, whatever opened it, once for each move the pointer or the API made', () => {
+    const state: GridState = { selected: { row: 2, col: 1 }, firstRow: 0, lastRow: 10 };
+    const hot = createHost(state);
+    const log: string[] = [];
+
+    addSelectionCellPopup(hot, CELL_POPUP_RANK.validationError, createPopup('error', log));
+    addSelectionCellPopup(hot, CELL_POPUP_RANK.comment, createPopup('comment', log));
+    syncSelectionCellPopups(hot);
+    syncSelectionCellPopups(hot);
+    state.selected = { row: 4, col: 1 };
+    keyboard.keyDown = true;
+    syncSelectionCellPopups(hot);
+
+    expect(log).toEqual([
+      'error close 2,1', 'comment close 2,1', 'error hide', 'comment hide',
+      'error hide', 'comment hide',
+      'error show 4,1 take', 'comment show 4,1 take',
+    ]);
+  });
+
+  it('closes a popup on a hidden cell and keeps one that anchors to the nearest visible cell before it', () => {
+    const state: GridState = { selected: { row: 2, col: 1 }, firstRow: 0, lastRow: 10 };
+    const hot = createHost(state);
+    const log: string[] = [];
+
+    addSelectionCellPopup(hot, CELL_POPUP_RANK.validationError, createPopup('error', log));
+    addSelectionCellPopup(hot, CELL_POPUP_RANK.comment, createPopup('comment', log, { onHiddenCell: 'anchor' }));
+    keyboard.keyDown = true;
+    syncSelectionCellPopups(hot);
+    log.length = 0;
+
+    state.hiddenRows = [2];
+    syncSelectionCellPopups(hot);
+    state.hiddenRows = [0, 1, 2];
+    syncSelectionCellPopups(hot);
+    state.hiddenRows = [];
+    syncSelectionCellPopups(hot);
+
+    expect(log).toEqual([
+      'error hide', 'comment show 2,1',
+      'error hide', 'comment hide',
+      'error show 2,1', 'comment show 2,1',
+    ]);
+  });
+
+  it('hides every popup while a cell editor is open, and shows the stack again once the edit ends', () => {
+    const state: GridState = { selected: { row: 2, col: 1 }, firstRow: 0, lastRow: 10 };
+    const hot = createHost(state);
+    const log: string[] = [];
+
+    addSelectionCellPopup(hot, CELL_POPUP_RANK.validationError, createPopup('error', log));
+    addSelectionCellPopup(hot, CELL_POPUP_RANK.comment, createPopup('comment', log));
+    keyboard.keyDown = true;
+    syncSelectionCellPopups(hot);
+    keyboard.keyDown = false;
+    log.length = 0;
+
+    state.editorOpen = true;
+    beginCellPopupEditor(hot);
+    beginCellPopupEditor(hot);
+    syncSelectionCellPopups(hot);
+
+    expect(hot.editor.listeners).toHaveLength(1);
+
+    state.editorOpen = false;
+    hot.editor.listeners.forEach(listener => listener());
+
+    expect(log).toEqual([
+      'error editor', 'comment editor',
+      'error editor', 'comment editor',
+      'error editor', 'comment editor',
+      'error show 2,1', 'comment show 2,1',
+    ]);
+  });
+
+  it('removes its editor listener once the last popup is removed', () => {
+    const state: GridState = { selected: { row: 2, col: 1 }, firstRow: 0, lastRow: 10, editorOpen: true };
+    const hot = createHost(state);
+    const remove = addSelectionCellPopup(hot, CELL_POPUP_RANK.comment, createPopup('comment', []));
+
+    beginCellPopupEditor(hot);
+
+    expect(hot.editor.listeners).toHaveLength(1);
+
+    remove();
+
+    expect(hot.editor.listeners).toHaveLength(0);
   });
 
   it('keeps a popup hidden at a cell where it has nothing to show or Escape hid it', () => {

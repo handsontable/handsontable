@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Changed the comments: the comment of a cell now opens at once, read only, when the user moves to the cell with the keyboard (a click opens it after the hover delay, and an API selection opens nothing), and it sits under the cell's error popup instead of covering it, stays inside the grid, and follows its cell when the grid or the page scrolls, hiding and coming back together with the error popup.",
+  "title": "Changed the comments: the comment of a cell now opens at once, read only, when the user moves to the cell with the keyboard (a click opens it after the hover delay, and an API selection opens nothing), and it sits under the cell's error popup instead of covering it, stays inside the grid, and follows its cell when the grid or the page scrolls, hiding and coming back together with the error popup. A click on another cell or an API selection closes both popups.",
   "type": "changed",
   "issueOrPR": 14646,
   "breaking": false,

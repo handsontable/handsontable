@@ -38,6 +38,7 @@ import {
   CELL_POPUP_RANK,
   CELL_POPUP_STACK_GAP,
   addSelectionCellPopup,
+  beginCellPopupEditor,
   getCellPopupStackBase,
   isInOtherCellPopup,
   onCellPopupStackChange,
@@ -355,12 +356,6 @@ export class Comments extends BasePlugin {
    */
   #suppressedCell: PopupCell | null = null;
   /**
-   * The cell editor the plugin listens to, so the comment of the selected cell opens again once an edit ends.
-   *
-   * @type {object|null}
-   */
-  #listenedEditor: { _removeFinishListener(listener: () => void): void } | null = null;
-  /**
    * Stops listening to the popups of the grid's cells, the error popup the comment stacks under.
    *
    * @type {Function|null}
@@ -534,8 +529,11 @@ export class Comments extends BasePlugin {
     this.#stopSelectionStack = addSelectionCellPopup(this.hot, CELL_POPUP_RANK.comment, {
       hasContent: cell => !!this.getCommentAtCell(cell.row, cell.col),
       isSuppressed: cell => isSamePopupCell(cell, this.#suppressedCell),
+      onHiddenCell: 'anchor',
       showForSelection: (cell, takeOver) => this.#showForSelection(cell, takeOver),
       hideForSelection: () => this.#hideForSelection(),
+      closeForSelectionMove: cell => this.#closeForSelectionMove(cell),
+      hideForEditor: () => this.hide(),
     });
     this.addHook('afterDocumentKeyDown', this.#onAfterDocumentKeyDown);
     this.addHook('beforeCompositionStart', this.#onAfterDocumentKeyDown);
@@ -570,8 +568,6 @@ export class Comments extends BasePlugin {
     this.#stopSelectionStack = null;
     this.#selectionCell = null;
     this.#suppressedCell = null;
-    this.#listenedEditor?._removeFinishListener(this.#onEditorFinish);
-    this.#listenedEditor = null;
 
     // The hold flag outlives a disable, because it is an instance field and `enablePlugin()` never
     // touches it. A disable that lands between the editor's own "mousedown" and the document's
@@ -1817,34 +1813,24 @@ export class Comments extends BasePlugin {
   };
 
   /**
-   * `afterBeginEditing` hook callback. The comment hides while a cell editor is open, and the plugin listens for
-   * the end of the edit, to open the comment of the selected cell again.
+   * `afterBeginEditing` hook callback. The stack controller hides the popups of the grid while a cell editor is
+   * open and shows the selected cell's again once the edit ends (`beginCellPopupEditor()`).
    */
   #onAfterBeginEditing = () => {
-    this.hide();
-
-    const editor = this.hot.getActiveEditor();
-
-    if (!editor || this.#listenedEditor === editor) {
-      return;
-    }
-
-    this.#listenedEditor?._removeFinishListener(this.#onEditorFinish);
-    editor._addFinishListener(this.#onEditorFinish);
-    this.#listenedEditor = editor;
+    beginCellPopupEditor(this.hot);
   };
 
   /**
-   * Cell editor finish listener. Once the editor closed, the comment of the cell the selection is on opens again,
-   * read only, as the error popup does. An editor that reopened on a rejected value keeps the comment hidden.
+   * Closes the comment when the selection moved to another cell without a key, as the stack controller asks
+   * (`SelectionCellPopup`). A comment the user is editing stays until the edit is done.
+   *
+   * @param {PopupCell} cell The cell the selection moved to.
    */
-  #onEditorFinish = () => {
-    if (!this.enabled || this.hot.getActiveEditor()?.isOpened()) {
-      return;
+  #closeForSelectionMove(cell: PopupCell): void {
+    if (this.#editor?.isVisible() && !this.#editor.isFocused() && !isSamePopupCell(cell, this.#getRangeCoords())) {
+      this.hide();
     }
-
-    syncSelectionCellPopups(this.hot);
-  };
+  }
 
   /**
    * Called when a popup of a cell opens, moves, or closes: the comment is placed again, so it stacks under the

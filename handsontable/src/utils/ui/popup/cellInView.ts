@@ -12,12 +12,26 @@ export interface ViewAxisBand {
 }
 
 /**
+ * What the check reads from one axis's index mapper.
+ */
+export interface CellInViewIndexMapper {
+  getRenderableFromVisualIndex(index: number): number | null;
+  getNearestNotHiddenIndex(index: number, searchDirection: 1 | -1): number | null;
+}
+
+/**
+ * What a popup does when the row or the column of its cell is hidden: `close`, or `anchor` to the nearest
+ * visible cell before it (`resolvePopupAnchorCell()`).
+ */
+export type PopupHiddenCellRule = 'anchor' | 'close';
+
+/**
  * What the check reads from the grid.
  */
 export interface CellInViewHost {
   rootDocument: Document;
-  rowIndexMapper: { getRenderableFromVisualIndex(index: number): number | null };
-  columnIndexMapper: { getRenderableFromVisualIndex(index: number): number | null };
+  rowIndexMapper: CellInViewIndexMapper;
+  columnIndexMapper: CellInViewIndexMapper;
   countRows(): number;
   countCols(): number;
   getCell(row: number, col: number, topmost?: boolean): HTMLTableCellElement | null;
@@ -64,6 +78,28 @@ export function getRenderedPopupCell(hot: CellInViewHost, cell: PopupCell): HTML
   }
 
   return hot.getCell(cell.row, cell.col, true);
+}
+
+/**
+ * Returns the cell a popup stands at under its hidden-cell rule: the cell itself under `close`, and under
+ * `anchor` the nearest visible cell before it on each axis whose index is hidden. Returns `null` when no visible
+ * cell is before it.
+ *
+ * @param {CellInViewHost} hot The Handsontable instance.
+ * @param {PopupCell} cell The cell, by visual coordinates.
+ * @param {PopupHiddenCellRule} rule The popup's hidden-cell rule.
+ * @returns {PopupCell|null}
+ */
+export function resolvePopupAnchorCell(hot: CellInViewHost, cell: PopupCell, rule: PopupHiddenCellRule):
+  PopupCell | null {
+  if (rule === 'close') {
+    return cell;
+  }
+
+  const row = hot.rowIndexMapper.getNearestNotHiddenIndex(cell.row, -1);
+  const col = hot.columnIndexMapper.getNearestNotHiddenIndex(cell.col, -1);
+
+  return row === null || col === null ? null : { row, col };
 }
 
 /**

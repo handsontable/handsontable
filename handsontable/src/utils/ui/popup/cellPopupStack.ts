@@ -1,5 +1,10 @@
 import { isSamePopupCell, type PopupCell } from './cellSources';
-import { isPopupCellInGridView, type CellInViewHost } from './cellInView';
+import {
+  isPopupCellInGridView,
+  resolvePopupAnchorCell,
+  type CellInViewHost,
+  type PopupHiddenCellRule,
+} from './cellInView';
 import { isKeyDownInProgress } from '../../../shortcuts/recorder';
 
 /**
@@ -229,6 +234,12 @@ export interface SelectionCellPopup {
    */
   isSuppressed(cell: PopupCell): boolean;
   /**
+   * What the popup does when the row or the column of its cell is hidden: the error popup closes, the comment
+   * stands at the nearest visible cell before it (`resolvePopupAnchorCell()`). The selected cell is in view
+   * for the popup when the cell it stands at is.
+   */
+  onHiddenCell: PopupHiddenCellRule;
+  /**
    * Shows the popup for the selected cell, as one the selection opened. `takeOver` is `true` when the selection
    * has just moved to the cell: the popup then leaves the cell the pointer or the API showed it at. Otherwise a
    * popup shown for another reason keeps where it is.
@@ -238,6 +249,24 @@ export interface SelectionCellPopup {
    * Hides the popup when the selection opened it. A popup the pointer, an edit, or the API opened stays.
    */
   hideForSelection(): void;
+  /**
+   * Closes the popup when the selection moved to another cell without a key (a press, the API), whatever opened
+   * it, unless it shows at that cell or the user is editing it. It opens nothing at the pointer.
+   */
+  closeForSelectionMove(cell: PopupCell): void;
+  /**
+   * Hides the popup while a cell editor is open. The error popup of a rejected edit stays at its editor.
+   */
+  hideForEditor(): void;
+}
+
+/**
+ * The cell editor, as the stack controller listens to it.
+ */
+interface CellPopupEditor {
+  isOpened(): boolean;
+  _addFinishListener(listener: () => void): void;
+  _removeFinishListener(listener: () => void): void;
 }
 
 /**
@@ -245,6 +274,14 @@ export interface SelectionCellPopup {
  */
 export interface SelectionCellPopupHost extends CellInViewHost {
   getSelectedRangeActive(): { highlight: { row: number | null, col: number | null } } | undefined;
+  getActiveEditor?(): CellPopupEditor | undefined | null;
+}
+
+/**
+ * What the stack controller reads from the grid when a cell editor opens.
+ */
+export interface EditorCellPopupHost extends SelectionCellPopupHost {
+  getActiveEditor(): CellPopupEditor | undefined | null;
 }
 
 /**
@@ -256,6 +293,8 @@ interface SelectionState {
   cell: PopupCell | null;
   byKey: boolean;
   syncing: boolean;
+  editor: CellPopupEditor | null;
+  onEditorFinish: (() => void) | null;
 }
 
 const SELECTION_STATES = new WeakMap<object, SelectionState>();
@@ -273,7 +312,7 @@ export function addSelectionCellPopup(owner: object, rank: number, popup: Select
   let state = SELECTION_STATES.get(owner);
 
   if (!state) {
-    state = { popups: new Map(), cell: null, byKey: false, syncing: false };
+    state = { popups: new Map(), cell: null, byKey: false, syncing: false, editor: null, onEditorFinish: null };
     SELECTION_STATES.set(owner, state);
   }
 
@@ -282,6 +321,11 @@ export function addSelectionCellPopup(owner: object, rank: number, popup: Select
   return () => {
     if (state.popups.get(rank) === popup) {
       state.popups.delete(rank);
+    }
+
+    if (state.popups.size === 0 && state.editor && state.onEditorFinish) {
+      state.editor._removeFinishListener(state.onEditorFinish);
+      state.editor = null;
     }
   };
 }
@@ -300,7 +344,8 @@ function readSelectedCell(hot: SelectionCellPopupHost): PopupCell | null {
 }
 
 /**
- * Shows or hides the popups of the selected cell's stack, all in one task, the one place that decides it. The
+ * Shows or hides the popups of the selected cell's stack, all in one task, the one place that decides it. While a
+ * cell editor is open, every popup hides (`hideForEditor()`, which keeps a rejected edit's error popup). The
  * stack shows while a key moved the selection to the cell (`isKeyDownInProgress()` when the selection moved) and
  * the cell is in the grid's view; each popup shows when it has something for the cell and Escape did not hide it
  * there. Otherwise each hides, when the selection opened it. A popup that the pointer moved to another cell keeps
@@ -329,15 +374,29 @@ export function syncSelectionCellPopups(hot: SelectionCellPopupHost): void {
   }
 
   const cell = state.cell;
-  const shown = cell !== null && state.byKey && isPopupCellInGridView(hot, cell);
+  const popups = Array.from(state.popups.entries()).sort(([a], [b]) => a - b).map(([, popup]) => popup);
+  const isInView = (popup: SelectionCellPopup) => {
+    const anchor = cell && resolvePopupAnchorCell(hot, cell, popup.onHiddenCell);
+
+    return anchor !== null && isPopupCellInGridView(hot, anchor);
+  };
 
   state.syncing = true;
 
   try {
-    Array.from(state.popups.entries())
-      .sort(([a], [b]) => a - b)
-      .forEach(([, popup]) => {
-        if (shown && cell && popup.hasContent(cell) && !popup.isSuppressed(cell)) {
+    if (hot.getActiveEditor?.()?.isOpened()) {
+      popups.forEach(popup => popup.hideForEditor());
+
+      return;
+    }
+
+    if (moved && selected !== null && !state.byKey) {
+      popups.forEach(popup => popup.closeForSelectionMove(selected));
+    }
+
+    popups
+      .forEach((popup) => {
+        if (cell && state.byKey && isInView(popup) && popup.hasContent(cell) && !popup.isSuppressed(cell)) {
           popup.showForSelection(cell, moved);
         } else {
           popup.hideForSelection();
@@ -346,4 +405,40 @@ export function syncSelectionCellPopups(hot: SelectionCellPopupHost): void {
   } finally {
     state.syncing = false;
   }
+}
+
+/**
+ * Hides every popup of the grid while a cell editor is open (`hideForEditor()`), and listens for the end of the
+ * edit, once per editor, to show the selected cell's popups again (`syncSelectionCellPopups()`). An editor that
+ * reopened on a rejected value keeps them hidden. Each popup calls it from its `afterBeginEditing` hook; the calls
+ * after the first change nothing.
+ *
+ * @param {EditorCellPopupHost} hot The grid instance.
+ */
+export function beginCellPopupEditor(hot: EditorCellPopupHost): void {
+  const state = SELECTION_STATES.get(hot);
+
+  if (!state) {
+    return;
+  }
+
+  state.popups.forEach(popup => popup.hideForEditor());
+
+  const editor = hot.getActiveEditor();
+
+  if (!editor || state.editor === editor) {
+    return;
+  }
+
+  if (!state.onEditorFinish) {
+    state.onEditorFinish = () => {
+      if (!hot.getActiveEditor()?.isOpened()) {
+        syncSelectionCellPopups(hot);
+      }
+    };
+  }
+
+  state.editor?._removeFinishListener(state.onEditorFinish);
+  editor._addFinishListener(state.onEditorFinish);
+  state.editor = editor;
 }
