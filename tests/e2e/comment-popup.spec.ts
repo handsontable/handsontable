@@ -348,6 +348,14 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
         .toBeLessThanOrEqual(1);
     }
 
+    /**
+     * Stops the page clock, so only `runFor()` moves it: an installed clock runs at real speed, and a loaded
+     * runner then passes a delay the test checks has not passed yet.
+     */
+    async function pauseClock(page: Page) {
+      await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
+    }
+
     test('on hover in and out', async({ page }) => {
       await grid.startStackRecorder();
       await grid.cell(...ERROR_AND_COMMENT).hover();
@@ -396,6 +404,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
 
     test('after the comments\' displayDelay, which a cell with a comment only keeps too', async({ page }) => {
       await grid.setCommentDisplayDelay(600);
+      await pauseClock(page);
       await grid.startStackRecorder();
       await grid.cell(...ERROR_AND_COMMENT).hover();
       await page.clock.runFor(500);
@@ -425,6 +434,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
     test('an error popup alone keeps its own delay', async({ page }) => {
       await grid.setCommentDisplayDelay(600);
       await grid.setValue(5, 0, 900);
+      await pauseClock(page);
       await grid.cell(5, 0).hover();
       await page.clock.runFor(HOVER_DELAY_MS + 10);
 
