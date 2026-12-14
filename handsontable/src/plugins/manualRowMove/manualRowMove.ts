@@ -97,7 +97,8 @@ export class ManualRowMove extends BasePlugin {
   readonly #mover = new KeyboardMove(this.hot, ROW_MOVE_AXIS, {
     // NestedRows moves the rows by its own path and refuses the drag's result, so the keyboard move and the menu
     // items are off while it is on.
-    canMove: () => this.enabled && this.hot.getPlugin('nestedRows')?.enabled !== true,
+    // a keyboard move started during a held drag would move the tracks the drag's release still points at
+    canMove: () => this.enabled && !this.#isPressed() && this.hot.getPlugin('nestedRows')?.enabled !== true,
     drag: (rows, dropIndex) => this.dragRows(rows, dropIndex),
     countFinalIndex: (rows, dropIndex) => this.countFinalIndex(rows, dropIndex),
     isMovePossible: (rows, finalIndex) => this.isMovePossible(rows, finalIndex),
@@ -154,6 +155,8 @@ export class ManualRowMove extends BasePlugin {
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('beforeLoadData', this.#onBeforeLoadData);
     this.addHook('afterSelection', this.#mover.onSelectionChange);
+    this.addHook('afterDeselect', this.#mover.onGridLeft);
+    this.addHook('afterUnlisten', this.#mover.onGridLeft);
     this.addHook('beforeKeyDown', this.#mover.onBeforeKeyDown);
 
     registerMenuEntries(this, () => createRowMoveItems(this.#mover), { contextMenu: {} });

@@ -23,7 +23,9 @@ type HotWindow = Window & {
     updateSettings(settings: Record<string, unknown>): void;
     getPlugin(name: 'undoRedo'): { isUndoAvailable(): boolean };
     getSelectedRangeActive(): { highlight: { row: number; col: number } } | undefined;
-    addHook(name: string, callback: (...args: unknown[]) => unknown): void;
+    addHook(name: string, callback: (...args: unknown[]) => unknown, orderIndex?: number): void;
+    deselectCell(): void;
+    unlisten(): void;
   };
   moves: MoveRecord[];
   vetoed: number;
@@ -82,6 +84,54 @@ export class ManualMoveKeyboardPage {
       const { hot } = window as unknown as HotWindow;
 
       hot.loadData(hot.getSourceData().map(row => (Array.isArray(row) ? [...row] : row)));
+    });
+  }
+
+  /**
+   * Sends the grid's data back with `updateSettings()`, with the other settings given, as the React and Angular
+   * wrappers do on every render.
+   *
+   * @param {object} settings JSON-serializable settings sent along with `data`.
+   */
+  async resendData(settings: Record<string, unknown> = {}): Promise<void> {
+    await this.page.evaluate((nextSettings) => {
+      const { hot } = window as unknown as HotWindow;
+
+      hot.updateSettings({ ...nextSettings, data: hot.getSourceData() });
+    }, settings);
+  }
+
+  /**
+   * Clears the selection through the API, as a click outside the grid does.
+   */
+  async deselect(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as HotWindow).hot.deselectCell());
+  }
+
+  /**
+   * Makes the grid stop listening to the keyboard, as a click outside the grid with `outsideClickDeselects: false`
+   * does.
+   */
+  async unlisten(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as HotWindow).hot.unlisten());
+  }
+
+  /**
+   * Removes the four move items from the default context menu and column menu, the way the migration guide shows:
+   * `addHook()` with an order index that runs after the plugins' own listeners.
+   */
+  async removeMoveItemsWithHooks(): Promise<void> {
+    await this.page.evaluate(() => {
+      const { hot } = window as unknown as HotWindow;
+      const moveKeys = ['move_column_left', 'move_column_right', 'move_row_up', 'move_row_down'];
+      const removeMoveItems = (options: unknown) => {
+        const menu = options as { items: { key?: string }[] };
+
+        menu.items = menu.items.filter(item => !moveKeys.includes(item.key ?? ''));
+      };
+
+      hot.addHook('afterContextMenuDefaultOptions', removeMoveItems, 2);
+      hot.addHook('afterDropdownMenuDefaultOptions', removeMoveItems, 2);
     });
   }
 

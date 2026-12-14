@@ -67,6 +67,17 @@ describe('getStepDropIndex', () => {
     expect(getStepDropIndex(1, 1, 1, axis)).toBe(3);
   });
 
+  it('never drops past the drawn axis, even when the axis walks further over hidden indexes', () => {
+    // `maxCols: 4` over 6 columns with column 3 hidden: the plugin's walk stops at the not trimmed length (6)
+    const axis: StepAxis = {
+      length: 4,
+      isHidden: index => index === 3,
+      dropIndexAfter: () => 5,
+    };
+
+    expect(getStepDropIndex(1, 1, 1, axis)).toBe(4);
+  });
+
   it('returns null for a block outside the axis', () => {
     expect(getStepDropIndex(-1, 0, 1, axisOf(5))).toBeNull();
     expect(getStepDropIndex(3, 5, -1, axisOf(5))).toBeNull();

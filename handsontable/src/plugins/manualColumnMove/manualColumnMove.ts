@@ -96,7 +96,8 @@ export class ManualColumnMove extends BasePlugin {
    * Moves the selected columns without a drag: the keyboard move and the menu items.
    */
   readonly #mover = new KeyboardMove(this.hot, COLUMN_MOVE_AXIS, {
-    canMove: () => this.enabled,
+    // a keyboard move started during a held drag would move the tracks the drag's release still points at
+    canMove: () => this.enabled && !this.#isPressed(),
     drag: (columns, dropIndex) => this.dragColumns(columns, dropIndex),
     countFinalIndex: (columns, dropIndex) => this.countFinalIndex(columns, dropIndex),
     isMovePossible: (columns, finalIndex) => this.isMovePossible(columns, finalIndex),
@@ -111,8 +112,8 @@ export class ManualColumnMove extends BasePlugin {
    */
   #countCols = 0;
   /**
-   * Whether `updatePlugin()` is restarting the plugin. A restart keeps a held drag: the framework wrappers
-   * send the settings again on every render.
+   * Whether `updatePlugin()` is restarting the plugin. A restart keeps a held drag and a keyboard move: the
+   * framework wrappers send the settings again on every render.
    */
   #restarting = false;
   /**
@@ -177,6 +178,8 @@ export class ManualColumnMove extends BasePlugin {
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterColumnSequenceChange', this.#onAfterColumnSequenceChange);
     this.addHook('afterSelection', this.#mover.onSelectionChange);
+    this.addHook('afterDeselect', this.#mover.onGridLeft);
+    this.addHook('afterUnlisten', this.#mover.onGridLeft);
     this.addHook('beforeKeyDown', this.#mover.onBeforeKeyDown);
 
     registerMenuEntries(this, () => createColumnMoveItems(this.#mover), {
@@ -215,12 +218,9 @@ export class ManualColumnMove extends BasePlugin {
    * Disables the plugin functionality for this Handsontable instance.
    */
   disablePlugin() {
+    // The update cycle keeps a held drag and a keyboard move: the wrappers send the option on every render.
     if (!this.#restarting) {
       this.hot._getDragController().cancelOwner(this);
-    }
-
-    // The update cycle keeps a keyboard move, as it keeps a drag: the wrappers send the option on every render.
-    if (!this.#restarting) {
       this.#mover.cancel();
     }
 

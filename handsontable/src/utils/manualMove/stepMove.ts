@@ -8,7 +8,8 @@ export type StepDirection = -1 | 1;
  */
 export interface StepAxis {
   /**
-   * The number of not trimmed indexes: the visual indexes a move may address.
+   * The number of visual indexes the grid draws on the axis (`countCols()` or `countRows()`): the indexes a move
+   * may address.
    */
   length: number;
   /**
@@ -68,7 +69,9 @@ export function getStepDropIndex(start: number, end: number, direction: StepDire
 
   const passed = findVisible(end + 1, 1, axis);
 
-  return passed === null ? null : axis.dropIndexAfter(passed);
+  // The plugin walks past hidden indexes without knowing that `maxCols` or `maxRows` ends the drawn axis, so a drop
+  // index past that end would move the block where the grid draws nothing.
+  return passed === null ? null : Math.min(axis.dropIndexAfter(passed), axis.length);
 }
 
 /**

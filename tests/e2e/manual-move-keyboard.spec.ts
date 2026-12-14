@@ -224,6 +224,49 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.rowOrder()).toEqual(['A1', 'A3', 'A2', 'A4', 'A5', 'A6']);
     });
 
+    test('keeps running when a wrapper sends the data again after a step, for columns and rows', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      await grid.resendData({ manualColumnMove: true });
+      await press('ArrowRight', 'Enter');
+
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'D1', 'B1', 'E1', 'F1']);
+
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+      await grid.resendData({ manualRowMove: true });
+      await press('ArrowDown', 'Enter');
+
+      expect(await grid.rowOrder()).toEqual(['A1', 'A3', 'A4', 'A2', 'A5', 'A6']);
+    });
+
+    test('ends and records its undo step when the grid loses the selection or the keyboard', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      await grid.deselect();
+
+      expect(await grid.isUndoAvailable()).toBe(true);
+
+      // another cell than the first click's, or the two clicks make a double click that opens the editor
+      await grid.cell(2, 1).click();
+      await press('ArrowRight');
+      // the arrow moves the selection again, not the column
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
+      expect(await grid.selected()).toEqual([[2, 2, 2, 2]]);
+
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+      await grid.unlisten();
+
+      expect(await grid.isUndoAvailable()).toBe(true);
+
+      // one undo puts back the row move alone
+      await grid.cell(0, 0).click();
+      await press('ControlOrMeta+z');
+      expect(await grid.rowOrder()).toEqual(ROWS);
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
+    });
+
     test('ends when the plugin is turned off, and stays ended when it is turned on again', async() => {
       await grid.cell(1, 1).click();
       await press('ControlOrMeta+Alt+g');
@@ -233,6 +276,17 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
 
       expect(await grid.columnOrder()).toEqual(COLUMNS);
       expect(await grid.selected()).toEqual([[1, 2, 1, 2]]);
+    });
+
+    test('ends a row move when the row plugin is turned off', async() => {
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g');
+      await grid.updateSettings({ manualRowMove: false });
+      await grid.updateSettings({ manualRowMove: true });
+      await press('ArrowDown');
+
+      expect(await grid.rowOrder()).toEqual(ROWS);
+      expect(await grid.moves()).toEqual([]);
     });
 
     test('ends when the data is loaded again, for columns and rows', async() => {
@@ -314,6 +368,33 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await grid.dropdownMenu().clickItem('Move column left');
 
       expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
+    });
+
+    test('a listener added with a later order index removes the items from both default menus, also after the ' +
+      'plugins restart', async() => {
+      await grid.removeMoveItemsWithHooks();
+      // a wrapper sends the plugin options again on every render, which adds the plugins' listeners again
+      await grid.updateSettings({ manualColumnMove: true, manualRowMove: true });
+
+      await grid.cell(1, 1).click({ button: 'right' });
+      const contextMenu = grid.contextMenu();
+
+      await contextMenu.expectOpen();
+      expect(await contextMenu.itemLabels()).not.toContain('Move column left');
+      expect(await contextMenu.itemLabels()).toContain('Cut');
+      await press('Escape');
+
+      await grid.rowHeader(2).click({ button: 'right' });
+      await contextMenu.expectOpen();
+      expect(await contextMenu.itemLabels()).not.toContain('Move row down');
+      await press('Escape');
+
+      await grid.dropdownButton(2).click();
+      const columnMenu = grid.dropdownMenu();
+
+      await columnMenu.expectOpen();
+      expect(await columnMenu.itemLabels()).not.toContain('Move column left');
+      expect(await columnMenu.itemLabels()).toContain('Alignment');
     });
 
     test('"Move column left" moves toward the left side of the screen in a right-to-left grid', async() => {

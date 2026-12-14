@@ -390,9 +390,21 @@ export class KeyboardMove {
    * `afterSelection`.
    */
   onSelectionChange = () => {
-    if (!this.#relaying) {
+    // `updateData()` lays the same selection again, and the React and Angular wrappers send `data` on every
+    // render: an app that saves the order in its state after each step would end the move after the first one.
+    if (!this.#relaying && this.#hot.selection.getSelectionSource() !== 'updateData') {
       this.#finish();
     }
+  };
+
+  /**
+   * Ends the keyboard move when the grid loses its selection or the keyboard (a click outside the grid, an opened
+   * menu). The keys that steer the move no longer reach the grid then, and the undo step the move holds would stay
+   * open: `undo()` would do nothing, and a write made meanwhile would join the move's undo step. The plugin
+   * registers it on `afterDeselect` and `afterUnlisten`.
+   */
+  onGridLeft = () => {
+    this.#finish();
   };
 
   /**
