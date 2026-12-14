@@ -46,7 +46,7 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
       // from inside it, and the menu stays open.
       // Asked of the submenus themselves: one closed from inside (Escape, ArrowLeft) keeps its entry until the next
       // `openSubMenu()`.
-      if (Object.values(menu.hotSubMenus).some(subMenu => subMenu.isOpened())) {
+      if (Object.values(menu.subMenus).some(subMenu => subMenu.isOpened())) {
         menu.closeAllSubMenus();
 
         return;

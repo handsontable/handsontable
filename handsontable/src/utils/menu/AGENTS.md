@@ -21,6 +21,7 @@ Until 20.0 every menu was a nested Handsontable grid of one column (`hotMenu`). 
 - **A custom item `renderer` gets the MAIN grid as its first argument** (`renderer(hot, wrapper, index, 0, 'name', value)`). It got the menu grid until 20.0. `menuItemRenderer.ts` draws into the `li`; the positions come from `countMenuItemPositions()` (`menu/utils.ts`).
 - **The container takes the grid's direction**: `dir` from `hot.isRtl()`, which the positioner and the RTL styles read.
 - **A menu in another document injects the core styles there.** With `uiContainer` in another document (an iframe's parent page), `#open()` calls `injectCoreStyles()` on the container's document when the host's injection is on (`isCoreCssInjectionEnabled()`). The host's own injection reaches its own document only. The nested grid did this itself until 20.0.
+- **Submenus are in `subMenus`**, by the key of the item that opens them. `hotSubMenus` is a legacy alias (a getter that returns the same object), kept with no warning for code that read it from `plugin.menu`. Core code reads `subMenus`.
 - **Styles.** The menu box is drawn on `.ht-menu > .ht-menu__list` (on the container under `[data-ht-sections]`), the items are `.ht-menu__item` (`_dropdown-menu.scss`, `_sheets-bar.scss`, `_host-guards.scss`), and a capped list scrolls on the `ul`. The positioner reads a parent menu's insets from `:scope > .ht-menu__list`. The list is a content-box element, so the touch and `scrollInViewport` cap subtracts its own padding and border from the room (`#capHeightToViewport()`), and `revealItem()` measures from the list's content box, not its padding edge.
 
 - **Class names are one BEM block, `ht-menu`** (`menu/classNames.ts`, the one source): the container `ht-menu` with a variant modifier (`ht-menu--context`, `ht-menu--column`, `ht-menu--sheets`, from the `variant` option its owner passes) and `ht-menu--submenu`, the list `ht-menu__list`, the item `ht-menu__item` with state modifiers (`--separator`, `--disabled`, `--submenu`, `--custom`, `--unselectable`), the label `ht-menu__label`, the check mark `ht-menu__mark` (`--checked`, `--mixed`), the submenu arrow `ht-menu__submenu-icon`, and the sections `ht-menu__sections`, `ht-menu__section`, `ht-menu__section-title`. The current item carries `data-ht-active`. **Every element still carries its 19.x name beside the new one** (`LEGACY_*` in `classNames.ts`: `htMenu`, `htContextMenu`, `htSeparator`, `htDisabled`, `current`, `htItemWrapper`, `selected`, `htMixed`, `htSubmenuIcon`, ...): deprecated since 20.0, removed in 21.0. CSS cannot warn, so the deprecation goes through the deprecation policy page, the migration guide table, and the codemod rule `20.0.0/menu-deprecated-class-names`. The theme stylesheets read the new names only, and core code reads the new names only (`menu/utils.ts` `isSeparator()`, `hasSubMenu()` and `isDisabled()` accept either, because a custom item renderer may add a legacy name). A renderer that adds a state name adds both, and lists both in `ITEM_STATE_CLASS_NAMES`, so a re-render removes them. An item that draws the check mark carries `ht-menu__item--checked` (the renderer sets it, and so does the sheets bar's own mark in `#renderSheetName`): the tint of a checked item selects on it, where a `:has()` selector with a stylelint exception stood before. The menu box (border, radius, padding, fill, shadow) is the `menu-box` mixin of `styles/utils/_mixins.scss`, shared by the list, the container of a menu with sections, and the Filters condition list. The Filters panel follows the same rule with its own block (`../../plugins/filters/AGENTS.md`). Pinned by the class-name test in `menu/__tests__/menuItemRenderer.unit.js`.
@@ -195,12 +196,12 @@ of them has a measured failure behind it.
   the parent's `eventManager` for the life of the menu.
 - **"Is this row's sub-menu open" is asked of the sub-menu, never of a remembered row index.**
   Escape and ArrowLeft call `close()` on the *sub-menu itself*, never the parent's
-  `closeSubMenu()`, so the entry in `hotSubMenus` outlives the closing — by design; the next
+  `closeSubMenu()`, so the entry in `subMenus` outlives the closing — by design; the next
   `openSubMenu()` is what destroys it. A remembered index therefore goes on naming a row whose
   sub-menu is already gone, the handler's "already open on this row" branch returns early forever,
   and **the anchor row stops responding to the mouse for the life of the menu**. The old code
   self-healed by accident, because its unconditional `openSubMenu()` cleared the stale entry on the
-  way through. `#isSubMenuOpenAtRow()` reads `hotSubMenus[key]?.isOpened()` instead, which is false
+  way through. `#isSubMenuOpenAtRow()` reads `subMenus[key]?.isOpened()` instead, which is false
   after such a close, so the hover falls through to the switch and reopens.
   Do **not** "fix" this by deleting the entry in an `afterClose` hook: nothing else destroys that
   sub-menu, so its `eventManager` listeners leak and `test/e2e/MemoryLeakTest.js` goes red with a
@@ -210,7 +211,7 @@ of them has a measured failure behind it.
   deciding, so neither may outlive it. The case that bites is the keyboard: hovering moves the page
   cursor but never the menu selection, so the pointer can rest on one row while ArrowRight or Enter
   opens the selected row's sub-menu. The route is real — open with ArrowRight, close with ArrowLeft
-  (focus returns to the parent, and the `hotSubMenus` entry stays), rest the pointer on another row
+  (focus returns to the parent, and the `subMenus` entry stays), rest the pointer on another row
   so a switch is armed, then press ArrowRight again. Without the clear, that switch fires 300ms
   later and tears down what the key just opened.
 
@@ -223,7 +224,7 @@ of them has a measured failure behind it.
   and Enter enter it through `openSubMenu(row)`, which reuses the open sub-menu instead of building it again: built
   again, the focus moved to a node VoiceOver had not seen, and it announced the parent item. Escape on the parent
   closes an open sub-menu first and the menu on the next press, asked of the sub-menus themselves (`isOpened()`),
-  because one closed from inside keeps its `hotSubMenus` entry. Pinned by
+  because one closed from inside keeps its `subMenus` entry. Pinned by
   `tests/e2e/submenu-hover-delay.spec.ts` ("a submenu a hover opens leaves the keyboard on its parent") and
   `tests/e2e/filters-menu-focus-order.spec.ts`.
 
@@ -321,7 +322,7 @@ Rules for anyone touching this:
   `after*Show` runs after the commit point and reads `true`; `after*Hide` runs after the reset and
   reads `false` — all as before the lifecycle existed. That, plus `Menu` being `@private`, is why
   the lifecycle is not a breaking change. The spec below pins all three.
-- **`openSubMenu()` registers into `hotSubMenus` only after `subMenu.open()` returns.** A sub-menu
+- **`openSubMenu()` registers into `subMenus` only after `subMenu.open()` returns.** A sub-menu
   that throws while opening is therefore unreachable from `closeAllSubMenus()` and `destroy()`, so
   it is destroyed in a `catch` before the rethrow. Every hover that reaches the row tries again, and
   without that `catch` each attempt leaks another set of the sub-menu's document listeners. It is
@@ -333,7 +334,7 @@ Rules for anyone touching this:
   `[class*="htContextMenuSub_"]` (or `htDropdownMenuSub_`), as the RTL menu specs under
   `visual-tests/tests/js-only/` do; the visual suite's `waitFor*SubmenuToAppear()` helpers apply the
   same mapping to the label they are given. `closeSubMenu()` does the parent's
-  bookkeeping — the `hotSubMenus` entry, `aria-expanded` — BEFORE destroying the sub-menu, so a
+  bookkeeping — the `subMenus` entry, `aria-expanded` — BEFORE destroying the sub-menu, so a
   throwing teardown cannot leave a destroyed menu registered.
 - **`destroy()` while `opening` stops the build, through `#isDestroyed`.** `close()` cannot do it —
   it is a no-op mid-build — so `destroy()` marks the menu and `#open()` checks the mark twice: after

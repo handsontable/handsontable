@@ -122,6 +122,21 @@ describe('Menu: roles and names', () => {
     expect(subMenu.container.getAttribute('aria-label')).toBe('Alignment');
   });
 
+  it('should keep an open submenu under `subMenus`, and under the legacy `hotSubMenus` name', () => {
+    createGrid();
+
+    const menu = openMenu('contextMenu');
+    const subMenu = menu.openSubMenu(menu.getItemPositionByKey('alignment'));
+
+    expect(menu.subMenus.alignment).toBe(subMenu);
+    expect(menu.hotSubMenus).toBe(menu.subMenus);
+    expect(menu.hotSubMenus.alignment.isOpened()).toBe(true);
+
+    menu.closeAllSubMenus();
+
+    expect(menu.hotSubMenus).toEqual({});
+  });
+
   it('should name a submenu by the text of its item when the item name holds markup', () => {
     createGrid({
       contextMenu: {

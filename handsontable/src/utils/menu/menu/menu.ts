@@ -244,7 +244,18 @@ export class Menu {
    *
    * @type {object}
    */
-  hotSubMenus: Record<string, Menu> = {};
+  subMenus: Record<string, Menu> = {};
+
+  /**
+   * The same collection under its name from before 20.0, when every menu was a Handsontable grid. Kept as a
+   * legacy alias: it returns the object `subMenus` holds.
+   *
+   * @type {object}
+   */
+  get hotSubMenus(): Record<string, Menu> {
+    return this.subMenus;
+  }
+
   /**
    * If the menu acts as the sub-menu then this property contains the reference to the parent menu.
    *
@@ -1578,7 +1589,7 @@ export class Menu {
   /**
    * Whether the row's own sub-menu is currently open on screen.
    *
-   * Read from the sub-menu rather than from a remembered row index, because `hotSubMenus` holds
+   * Read from the sub-menu rather than from a remembered row index, because `subMenus` holds
    * an entry until something destroys it and the Escape and ArrowLeft shortcuts close a sub-menu
    * without going through `closeSubMenu()`. A remembered index would go on naming a row whose
    * sub-menu is already gone.
@@ -1589,7 +1600,7 @@ export class Menu {
   #isSubMenuOpenAtRow(row: number) {
     const key = this.#getItemAt<MenuItemConfig>(row)?.key;
 
-    return !!key && !!this.hotSubMenus[key]?.isOpened();
+    return !!key && !!this.subMenus[key]?.isOpened();
   }
 
   /**
@@ -1639,7 +1650,7 @@ export class Menu {
 
     const cell = this.getItemElement(row);
     const openItem = this.#getItemAt<MenuItemConfig>(row);
-    const openSubMenu = openItem?.key ? this.hotSubMenus[openItem.key] : undefined;
+    const openSubMenu = openItem?.key ? this.subMenus[openItem.key] : undefined;
 
     // The submenu a hover opened is shown already: the keyboard enters it instead of building it again. A screen
     // reader then follows the focus into the submenu; built again, the focus moved to a node it had not seen yet,
@@ -1684,7 +1695,7 @@ export class Menu {
         () => (cell.isConnected ? cell.getBoundingClientRect() : null),
       );
     } catch (error) {
-      // `hotSubMenus` is only assigned below, so a sub-menu that throws while opening is
+      // `subMenus` is only assigned below, so a sub-menu that throws while opening is
       // unreachable from `closeAllSubMenus()` and from `destroy()` - nothing would ever tear it
       // down, and its `document` listeners and portal container would outlive the grid. Every
       // hover that reaches the row tries again, so each attempt would leak another set.
@@ -1697,7 +1708,7 @@ export class Menu {
       throw error;
     }
 
-    this.hotSubMenus[dataItem.key!] = subMenu;
+    this.subMenus[dataItem.key!] = subMenu;
 
     // Update the accessibility tags on the cell being the base for the submenu.
     if (this.hot.getSettings().ariaTags) {
@@ -1716,12 +1727,12 @@ export class Menu {
    */
   closeSubMenu(row: number) {
     const dataItem = this.#getItemAt<MenuItemConfig>(row);
-    const menus = dataItem ? this.hotSubMenus[dataItem.key!] : undefined;
+    const menus = dataItem ? this.subMenus[dataItem.key!] : undefined;
 
     if (menus) {
       // The parent's own bookkeeping comes first: the sub-menu's teardown runs grid hooks and can
       // throw, and it must not leave a destroyed menu registered here.
-      delete this.hotSubMenus[dataItem!.key!];
+      delete this.subMenus[dataItem!.key!];
 
       const cell = this.getItemElement(row);
 
@@ -1752,7 +1763,7 @@ export class Menu {
    * @returns {boolean}
    */
   isAllSubMenusClosed() {
-    return Object.keys(this.hotSubMenus).length === 0;
+    return Object.keys(this.subMenus).length === 0;
   }
 
   /**
@@ -2771,7 +2782,7 @@ export class Menu {
     // The anchor of a submenu is a row of this menu, which was moved just now, and the submenu does not watch
     // the grid on its own. Neither does a menu anchored in this one (the Filters condition list).
     if (this.isOpened()) {
-      Object.values(this.hotSubMenus).forEach(subMenu => subMenu.onAnchorMoved());
+      Object.values(this.subMenus).forEach(subMenu => subMenu.onAnchorMoved());
 
       if (!this.isSubMenu() && !this.options.anchoredInMenu) {
         Array.from(OPEN_MENUS_ANCHORED_IN_MENUS.get(this.hot) ?? []).forEach(menu => menu.onAnchorMoved());
