@@ -121,6 +121,10 @@ test('a guide edit fires only when its headings change, never for prose or a com
   assert.equal(judge({ source: GUIDE, base: GUIDE_TEXT, head: renamed }).pass, false);
   assert.equal(judge({ source: GUIDE, base: GUIDE_TEXT, head: GUIDE_TEXT.replace('### 1.', '### 2.') }).pass, true,
     'a renumbered change keeps its anchor');
+  assert.equal(judge({ source: GUIDE, base: GUIDE_TEXT, head: GUIDE_TEXT.replace('list editors', '`list editors`') }).pass,
+    true, 'a code span keeps the anchor the docs site gives the heading');
+  assert.equal(judge({ source: GUIDE, base: GUIDE_TEXT, head: GUIDE_TEXT.replace('### 1.', '## 1.') }).pass, false,
+    'a heading that changes its level is another section');
   assert.equal(judge(added).pass, false, 'a new guide brings new headings');
 });
 
@@ -151,6 +155,28 @@ test('a new section of the guide takes a rule or an entry, never the marker; a r
   assert.equal(removed.reason, 'marker');
   assert.equal(evaluateCodemodRuleGate(pr({ body, labels: ['Breaking change'] })).pass, true,
     'a label alone may take the marker');
+
+  const withLabel = evaluateCodemodRuleGate(pr({
+    body, labels: ['Breaking change'], changes: [change(GUIDE)], guides: [{ source: GUIDE, base: GUIDE_TEXT, head: NEW_SECTION }],
+  }));
+
+  assert.equal(withLabel.pass, false, 'a new section refuses the marker beside another trigger too');
+  assert.equal(withLabel.markerRefused, true);
+
+  const two = `${GUIDE_TEXT}\n### 2. The fooBar option is removed\n`;
+  const copied = judge({ source: GUIDE, base: two, head: `${two}\n### 3. The fooBar option is removed\n` });
+
+  assert.equal(copied.markerRefused, true, 'a second copy of a heading is a new section');
+  assert.match(copied.triggers[0].detail, /\(\+ ### The fooBar option is removed\)/);
+});
+
+test('the marker reason may hold one level of brackets', () => {
+  const nested = evaluateCodemodRuleGate(pr({
+    labels: ['Breaking change'], body: '[no codemod rule: the change in [the menu] has no pattern in code]',
+  }));
+
+  assert.equal(nested.pass, true);
+  assert.equal(nested.markerReason, 'the change in [the menu] has no pattern in code');
 });
 
 test('with the drafts\' content read, only a new or changed rule or entry answers, whatever files changed', () => {
@@ -247,7 +273,8 @@ test('a base branch outside develop is skipped, and so is a head with no draft m
     assert.equal(result.reason, 'skipped-base', baseRef);
   }
 
-  for (const baseRef of ['develop', 'feature/DEV-1_x', '', undefined]) {
+  for (const baseRef of ['develop', 'feature/DEV-1_x', 'masterpiece', 'feature/release/x', 'docs/prod-docs/x', '',
+    undefined]) {
     assert.equal(isSkippedBase(baseRef), false, String(baseRef));
   }
 

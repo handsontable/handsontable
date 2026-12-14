@@ -42,6 +42,10 @@ test('the job reads the live body and labels, and a failed read fails the job', 
   assert.notEqual(reader, '', 'the job has no step that reads the live pull request');
   assert.match(reader, /github\.rest\.pulls\.get/);
   assert.match(reader, /labels: pr\.labels\.map\(label => label\.name\)/);
+  // The pull request this run is for, in this repository: another owner or number reads another description.
+  assert.match(reader, /owner: context\.repo\.owner, repo: context\.repo\.repo,/);
+  assert.match(reader, /pull_number: context\.payload\.pull_request\.number,/);
+  assert.match(reader, /body: pr\.body \|\| '',/);
   assert.doesNotMatch(reader, /^\s*continue-on-error:/m, 'a blocking gate must not pass for want of the label');
   assert.doesNotMatch(job, /payload\.pull_request\.(body|labels)/, 'the frozen payload is stale after an edit');
 });
@@ -55,10 +59,18 @@ test('the gate diffs from the live tip of the base branch, never the payload bas
   assert.match(gate, /GATE_BASE="origin\/\$\{BASE_REF\}" node \.github\/scripts\/codemod-rule-gate\.mjs/);
   assert.match(gate, /^\s+GATE_MODE: block\s*$/m);
   assert.match(gate, /GATE_BASE_REF: \$\{\{ github\.event\.pull_request\.base\.ref \}\}/);
+  // The ref the gate diffs from: the head ref here would diff the head against itself and pass every PR.
+  assert.match(gate, /^\s+BASE_REF: \$\{\{ github\.event\.pull_request\.base\.ref \}\}\s*$/m);
   assert.match(gate, /GATE_PR_FILE: \$\{\{ runner\.temp \}\}\/pr\.json/);
   assert.doesNotMatch(job, /^\s*continue-on-error:/m);
   // The verdict is piped to `tee`, which exits 0: without pipefail the job could never fail.
-  assert.match(gate, /^\s+set -o pipefail$/m);
+  const script = gate.split('\n');
+  const pipefail = script.findIndex(line => /^\s+set -o pipefail$/.test(line));
+  const verdict = script.findIndex(line => /node \.github\/scripts\/codemod-rule-gate\.mjs \| tee /.test(line));
+
+  assert.notEqual(pipefail, -1, 'the gate step sets no pipefail');
+  assert.notEqual(verdict, -1, 'the gate step pipes no verdict to tee');
+  assert.ok(pipefail < verdict, 'pipefail must be set before the line that pipes the verdict');
 });
 
 test('the gate reads the file the reader writes, and nothing else carries the description or labels', () => {

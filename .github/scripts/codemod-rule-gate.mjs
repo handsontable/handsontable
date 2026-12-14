@@ -23,6 +23,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { evaluateCodemodRuleGate, renderVerdict } from './lib/codemod-rule-gate.mjs';
 
 const base = process.env.GATE_BASE;
@@ -106,7 +107,7 @@ function readDrafts(commit, where) {
     .flatMap((path) => {
       try {
         const manifest = JSON.parse(git(['show', `${commit}:${path}`]));
-        const guideSource = typeof manifest.guide === 'object' ? manifest.guide?.source : undefined;
+        const guideSource = typeof manifest.guide?.source === 'string' ? manifest.guide.source : undefined;
 
         return manifest.status === 'draft'
           ? [{ dir: path.replace(/\/manifest\.json$/, ''), version: manifest.version, guideSource }]
@@ -149,11 +150,14 @@ function draftItems(commit, dir) {
   const items = new Map();
   const read = (file) => {
     try {
-      return JSON.parse(git(['show', `${commit}:${dir}/${file}`]));
+      return JSON.parse(git(['show', `${commit}:${posix.normalize(`${dir}/${file}`)}`]));
     } catch {
       return null;
     }
   };
+  // The shapes the codemod's loader accepts: an included file is an object with a `rules` array, and a rule is
+  // an object. Anything else fails the codemod tests, so here it is no answer, and never a crash.
+  const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const manifest = read('manifest.json');
 
   if (!manifest) {
@@ -163,15 +167,17 @@ function draftItems(commit, dir) {
   const rules = [...(Array.isArray(manifest.rules) ? manifest.rules : [])];
 
   for (const file of Array.isArray(manifest.include) ? manifest.include : []) {
-    const included = read(file);
+    const included = typeof file === 'string' ? read(file) : null;
 
-    rules.push(...(Array.isArray(included) ? included : included?.rules ?? []));
+    if (isObject(included) && Array.isArray(included.rules)) {
+      rules.push(...included.rules);
+    }
   }
-  for (const rule of rules) {
-    items.set(canonical(rule), String(rule?.id ?? 'a rule'));
+  for (const rule of rules.filter(isObject)) {
+    items.set(canonical(rule), String(rule.id ?? 'a rule'));
   }
-  for (const entry of Array.isArray(manifest.notAutomated) ? manifest.notAutomated : []) {
-    items.set(canonical(entry), `notAutomated: ${entry?.guide ?? entry?.title ?? 'an entry'}`);
+  for (const entry of (Array.isArray(manifest.notAutomated) ? manifest.notAutomated : []).filter(isObject)) {
+    items.set(canonical(entry), `notAutomated: ${entry.guide ?? entry.title ?? 'an entry'}`);
   }
 
   return items;
@@ -239,14 +245,24 @@ if (!mergeBase) {
 const changes = parseNameStatus(git(['diff', '-z', '--name-status', '-M', `${base}...${head}`]));
 // A draft at the merge-base still counts when the head deletes it, breaks its JSON, or marks it released: the
 // pull request must not switch the gate off for itself.
-const drafts = [...new Map([...readDrafts(mergeBase, 'the merge-base'), ...readDrafts(headCommit, 'the head')]
-  .map(draft => [draft.dir, draft])).values()]
-  .map((draft) => {
-    const before = draftItems(mergeBase, draft.dir);
-    const answered = [...draftItems(headCommit, draft.dir)].filter(([text]) => !before.has(text)).map(([, name]) => name);
+// A draft at the merge-base still counts when the head deletes it, breaks its JSON, marks it released, or drops or
+// repoints its guide: the pull request must not switch the gate off for itself.
+const baseDrafts = new Map(readDrafts(mergeBase, 'the merge-base').map(draft => [draft.dir, draft]));
+const headDrafts = new Map(readDrafts(headCommit, 'the head').map(draft => [draft.dir, draft]));
+const drafts = [...new Set([...baseDrafts.keys(), ...headDrafts.keys()])].map((dir) => {
+  const baseSource = baseDrafts.get(dir)?.guideSource;
+  const headSource = headDrafts.get(dir)?.guideSource ?? baseSource;
+  const before = draftItems(mergeBase, dir);
+  const answered = [...draftItems(headCommit, dir)].filter(([text]) => !before.has(text)).map(([, name]) => name);
 
-    return { ...draft, answered };
-  });
+  return {
+    ...(headDrafts.get(dir) ?? baseDrafts.get(dir)),
+    guideSource: headSource,
+    guideSources: [...new Set([baseSource, headSource].filter(Boolean))],
+    baseSource: baseSource ?? headSource,
+    answered,
+  };
+});
 const changelogEntries = changes
   .filter(change => change.status !== 'D' && /^\.changelogs\/[^/]+\.json$/.test(change.path))
   .map((change) => {
@@ -256,22 +272,22 @@ const changelogEntries = changes
       return { path: change.path, entry: null };
     }
   });
-const guides = drafts
-  .map(draft => draft.guideSource)
-  .filter(Boolean)
-  .flatMap((source) => {
-    const change = changes.find(entry => entry.path === source || entry.oldPath === source);
+// Each draft's guide, read by the path its manifest names at each end: the merge-base's guide against the head's.
+// A rename (or a delete plus an add that git does not pair) then compares the same text, and a guide the head
+// drops from its manifest is still read at its old path.
+const guides = drafts.flatMap(({ baseSource, guideSource: headSource }) => {
+  const touched = changes.some(entry => [entry.path, entry.oldPath].some(file => file === baseSource || file === headSource));
 
-    if (!change) {
-      return [];
-    }
+  if (!baseSource || (!touched && baseSource === headSource)) {
+    return [];
+  }
 
-    return [{
-      source,
-      base: change.status === 'A' ? null : tryGit(['show', `${mergeBase}:${change.oldPath}`]),
-      head: change.status === 'D' ? null : tryGit(['show', `${headCommit}:${change.path}`]),
-    }];
-  });
+  return [{
+    source: headSource,
+    base: tryGit(['show', `${mergeBase}:${baseSource}`]),
+    head: tryGit(['show', `${headCommit}:${headSource}`]),
+  }];
+});
 const { body, labels } = readPullRequest();
 const baseRef = process.env.GATE_BASE_REF || base.replace(/^origin\//, '');
 const result = evaluateCodemodRuleGate({ baseRef, labels, body, changes, changelogEntries, drafts, guides });

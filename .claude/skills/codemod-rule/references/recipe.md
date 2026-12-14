@@ -2,8 +2,8 @@
 
 Paths in prose are relative to `codemod/`. Each command block says where it runs: A and D from the repository root, C3
 from `codemod/`. The draft is the manifest with `"status": "draft"` (today `versions/20.0.0/`). Its rule
-ids start with `20.0.0/`. Each recipe below was run on develop, and the suite stayed green with only the files listed. The
-snapshot can lag the guide (a section merged without its heading); the map test then names the missing anchor once you
+ids start with `20.0.0/`. Each recipe below was run on develop, and the suite stayed green with the files listed, plus the
+test tables of C4 for a `review` or `option-object` rule. The snapshot can lag the guide (a section merged without its heading); the map test then names the missing anchor once you
 add it.
 
 ## A. New section in the draft guide
@@ -12,14 +12,15 @@ A heading the PR adds to the guide also goes into the snapshot that the codemod 
 document order, in `test/helpers/site-anchors/migration-from-19.0-to-20.0.json`:
 
 ```json
-{ "level": 3, "markdown": "19. The fooBar option is renamed to bazQux", "id": "the-foobar-option-is-renamed-to-bazqux" }
+{ "level": 3, "markdown": "<n>. The fooBar option is renamed to bazQux", "id": "the-foobar-option-is-renamed-to-bazqux" }
 ```
 
-`markdown` is the heading text as written, number included. Get `id` from the slug function of the tests (from the
+`markdown` is the heading text as written, with the number the guide gives the change (`<n>`: the next number after the
+last change in the snapshot). Get `id` from the slug function of the tests (from the
 repository root):
 
 ```bash
-node -e "import('./codemod/test/helpers/guide-anchors.mjs').then(m => console.log(m.slugOf('19. The fooBar option is renamed to bazQux')))"
+node -e "import('./codemod/test/helpers/guide-anchors.mjs').then(m => console.log(m.slugOf('The fooBar option is renamed to bazQux')))"
 ```
 
 Check that the output matches the anchor the docs build gives the heading: no number, lowercase, and a dash for each space.
@@ -50,11 +51,13 @@ Files touched: the manifest, plus the snapshot when the section is new (A). No t
 
 ## C. Rule
 
-1. Add the rule object to a file listed in `include` of the draft manifest (today `rules/detect.json`). Give it
+1. Add the rule object to a file listed in `include` of the draft manifest (today `rules/detect.json`). A new rules file
+   must be added to `include` too: the loader reads only the files listed there, and drops any other without an error. Give it
    `"id": "20.0.0/<slug>"` and `"guide": "<anchor>"` (or `"inGuide": false` when the guide has no section). Fill the
-   fields of its kind (`codemod/AGENTS.md` → "Rule fields by kind"). A `detect` rule needs `match`, `message` (start it with
-   an action verb, and the first sentence becomes the TODO), `severity` (`manual`, or `review` when the old form may still
-   be right), and usually `files`, `requires`, and `precheck`. Copy a shipped rule of the same shape: a `selector` tests
+   fields of its kind (`codemod/AGENTS.md` → "Rule fields by kind"). A `detect` rule needs `match`, `files` (a non-empty list of
+   `js`, `css`, `template`), and `message` (start it with an action verb, and the first sentence becomes the TODO). Set
+   `severity` to `review` when the old form may still be right; left out, it is `manual`. Add `requires` and `precheck`
+   as the shipped rule of the same shape does. Copy a shipped rule of the same shape: a `selector` tests
    stylesheet selectors, js strings, and template text, so it never finds a js identifier (an option or a method name);
    for that, use a `property`, `hook`, or `call` matcher, or a `regex` with `"code": true` (comments blanked).
 2. Remove the `notAutomated` entry of the section when the rule now covers all of it. When it was the last entry, remove
@@ -86,8 +89,8 @@ Files touched: the manifest, plus the snapshot when the section is new (A). No t
    sample to `test/option-object-gate.test.mjs`. A released manifest also updates the README tables (`test/readme.test.mjs`);
    a draft does not.
 
-Files touched: a rule file, two fixture directories, the manifest when an entry goes away, and the snapshot when the
-section is new (A).
+Files touched: a rule file, two fixture directories, the manifest when an entry goes away or a rules file is new, the
+snapshot when the section is new (A), and the test table of step 4 for a `review` or `option-object` rule.
 
 ## D. Check
 

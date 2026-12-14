@@ -21,6 +21,9 @@
  * No network, git, or filesystem access lives here; the CLI (`../codemod-rule-gate.mjs`) feeds it.
  */
 
+// The anchor function of the codemod's own guide tests, which `guide-anchors.test.mjs` pins to the ids of the built
+// docs site: the gate and the codemod must agree on what counts as a new section. It imports nothing but node.
+import { slugOf } from '../../../codemod/test/helpers/guide-anchors.mjs';
 import { bodyMarkerReason } from './presence-gate.mjs';
 
 /**
@@ -53,8 +56,8 @@ export function isSkippedBase(baseRef) {
 
 /**
  * The reason a description gives in `[no codemod rule: <reason>]`, read like the presence gate's
- * `[refactor-only: <reason>]`: prose only (not code, not an HTML comment), at least three words, and no
- * placeholder.
+ * `[refactor-only: <reason>]`: prose only (not code, not an HTML comment), at least three words of two letters or
+ * more, and no placeholder.
  *
  * @param {string|undefined|null} body The live PR description.
  * @returns {string|null} The reason, or null.
@@ -131,17 +134,31 @@ function answerOf(changes, drafts) {
 }
 
 /**
- * The items of one list that the other does not hold, counted: a second copy of an item is an item of its own.
+ * The anchor of a heading line: its level and the slug the docs site gives its text. A reworded heading changes
+ * it; a renumbered one, or one that only gains a code span or bold, does not.
  *
- * @param {string[]} list The list.
- * @param {string[]} other The list to take away.
+ * @param {string} line A `## Title` line of guideHeadings().
+ * @returns {string} The level and the slug.
+ */
+function anchorOf(line) {
+  const [, hashes = '', text = line] = line.match(/^(#+) (.*)$/) ?? [];
+
+  return `${hashes} ${slugOf(text)}`;
+}
+
+/**
+ * The items of one list whose anchor the other does not hold, counted: a second copy of a heading is a section
+ * of its own (its anchor gets a suffix).
+ *
+ * @param {string[]} list The heading lines.
+ * @param {string[]} other The heading lines to take away.
  * @returns {string[]} What is left of `list`.
  */
 function without(list, other) {
-  const left = [...other];
+  const left = other.map(anchorOf);
 
   return list.filter((item) => {
-    const at = left.indexOf(item);
+    const at = left.indexOf(anchorOf(item));
 
     if (at === -1) {
       return true;
@@ -175,17 +192,18 @@ function triggersOf({ labels, changes, changelogEntries, drafts, guides }) {
     }
   }
 
-  const draftGuides = new Set(drafts.map(draft => draft.guideSource).filter(Boolean));
+  const draftGuides = new Set(drafts.flatMap(draft => draft.guideSources ?? [draft.guideSource]).filter(Boolean));
 
   for (const { source, base, head } of guides) {
     const before = guideHeadings(base);
     const after = guideHeadings(head);
 
-    // Compared as sorted lists: an anchor is the heading's text, so a move or a swap changes no anchor, and a
-    // second copy of a heading is a new section (its anchor gets a suffix).
-    if (draftGuides.has(source) && [...before].sort().join('\n') !== [...after].sort().join('\n')) {
-      const added = without(after, before);
-      const removed = without(before, after);
+    // Compared by anchor, as a multiset: a move or a swap changes no anchor, a code span or a number neither, and
+    // a second copy of a heading is a new section.
+    const added = without(after, before);
+    const removed = without(before, after);
+
+    if (draftGuides.has(source) && added.length + removed.length > 0) {
       const named = [...added.map(line => `+ ${line}`), ...removed.map(line => `- ${line}`)];
 
       triggers.push({
@@ -207,8 +225,9 @@ function triggersOf({ labels, changes, changelogEntries, drafts, guides }) {
  * @param {{status: string, oldPath: string, path: string}[]} [pr.changes] The diff, as `--name-status`.
  * @param {{path: string, entry: object|null}[]} [pr.changelogEntries] Each changed `.changelogs/*.json`
  *   at the head, `entry: null` when it does not parse.
- * @param {{dir: string, version: string, guideSource?: string, answered?: string[]}[]} [pr.drafts] The draft
- *   manifests at the merge-base or the head, with the rules and entries the head adds or changes when known.
+ * @param {{dir: string, version: string, guideSource?: string, guideSources?: string[], answered?: string[]}[]}
+ *   [pr.drafts] The draft manifests at the merge-base or the head: their guide (`guideSources` when the merge-base
+ *   and the head name different ones), and the rules and entries the head adds or changes when known.
  * @param {{source: string, base: string|null, head: string|null}[]} [pr.guides] Each draft guide the diff
  *   changed, at the base and the head (null when absent).
  * @returns {{pass: boolean, reason: string, triggers: {type: string, detail: string}[],
@@ -301,7 +320,8 @@ export function renderVerdict(result, { baseRef } = {}) {
       lines.push(`3. **Say why the codemod needs nothing**, only when users have nothing to find in their code and the `
         + 'guide has no section for it, or a rule or entry of an earlier pull request already covers it (name it): '
         + `write \`${MARKER}\` in the pull request description, outside an HTML comment and outside code, with a reason `
-        + 'of at least three words. The brackets are part of the marker: "No codemod rule: ..." in prose does not count. '
+        + 'of at least three words of two letters or more. The brackets are part of the marker: "No codemod rule: ..." in '
+        + 'prose does not count. '
         + 'Then re-run the Checks run (Re-run all jobs): it reads the live description, so no push is needed.');
       lines.push('', 'A reformatted manifest, a removed rule, or a fixture alone does not count: the head must add or change '
         + 'a rule or an entry. A label or description changed after the run starts no new run: re-run the Checks run '

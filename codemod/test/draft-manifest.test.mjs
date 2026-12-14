@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { main, renderList } from '../src/cli.mjs';
 import { UsageError } from '../src/errors.mjs';
-import { RULE_KINDS, VERSIONS_DIR, buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
+import { RULE_KINDS, buildPlan, loadManifest, loadManifests } from '../src/manifest.mjs';
 import { modeOf } from '../src/lib/safety.mjs';
 import { resolvePlan } from '../src/runner.mjs';
 import {
   anchorListOf, changeAnchorsOf, checkAnchors, missingAnchors, uncoveredChanges,
 } from './helpers/guide-anchors.mjs';
+import { listFixtures, parseReport, readOptional } from './helpers/fixtures.mjs';
 import { guidePath } from './helpers/guide-source.mjs';
 
 const GUIDE = '## 1. Keep this\n\n## Rename me later\n';
@@ -331,13 +332,14 @@ describe('a draft manifest with no guide yet', () => {
   it('has, for every rule of the 20.0.0 draft, a fixture it reports in and a negative fixture it stays silent in', async() => {
     // The recipe of the `codemod-rule` skill asks for both, and a selector copied from a rule of another shape
     // reports nothing: the positive fixture would then be a second negative one.
+    // Read like the fixture runner reads them: `report.json` may be a list or `{ exact, entries }`, and
+    // `options.json` may be missing.
     const manifest = (await loadManifests()).find(item => item.version === '20.0.0');
-    const fixturesDir = join(VERSIONS_DIR, '20.0.0', '__fixtures__');
     const counts = new Map();
 
-    for (const name of await readdir(fixturesDir)) {
-      const options = JSON.parse(await readFile(join(fixturesDir, name, 'options.json'), 'utf8'));
-      const { entries } = JSON.parse(await readFile(join(fixturesDir, name, 'report.json'), 'utf8'));
+    for (const fixture of (await listFixtures()).filter(item => item.version === '20.0.0')) {
+      const options = JSON.parse(await readOptional(join(fixture.dir, 'options.json')) ?? '{}');
+      const { entries } = parseReport(await readOptional(join(fixture.dir, 'report.json')));
 
       for (const id of options.only ?? []) {
         counts.set(id, [...(counts.get(id) ?? []), entries.length]);

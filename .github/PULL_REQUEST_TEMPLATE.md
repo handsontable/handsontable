@@ -48,8 +48,8 @@ removed, or reworded in the draft migration guide also adds a rule or a
 notAutomated entry to the draft in codemod/versions/ (the codemod-rule skill).
 Only when users have nothing to find and the guide has no section for it, or
 an earlier PR's rule already covers it, write [no codemod rule: <reason>] in
-this description OUTSIDE any HTML comment, with a reason of three words or
-more – here, inside a comment, it is inert. The `Checks / codemod rule` job
+this description OUTSIDE any HTML comment, with a reason of three words of
+two letters or more – here, inside a comment, it is inert. The `Checks / codemod rule` job
 reads the live description and labels: re-run the Checks run after an edit.
 -->
 

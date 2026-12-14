@@ -44,7 +44,7 @@ branch's PR through `gh`, so before the PR exists it judges without them and say
 
 Prefer a rule to an entry and an entry to the marker. A change with a guide section never takes the marker: its section
 takes an entry, and the gate refuses the marker when the PR adds or rewords a heading. The brackets are part of the
-marker: `No codemod rule: ...` in prose does not count. The gate only checks that the reason has three words or more and is not the `<reason>` placeholder; the
+marker: `No codemod rule: ...` in prose does not count. The gate only checks that the reason has three words of two letters or more (`a b c` and numbers do not count) and is not the `<reason>` placeholder; the
 reviewer judges whether it is true.
 
 ## 3. Do it
