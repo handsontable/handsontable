@@ -1349,6 +1349,18 @@ jobs:
       - name: Update docs changelog
         run: node .github/scripts/update-docs-changelog.mjs '${{ steps.version.outputs.version }}'
 
+      # Freezes every pending docs sidebar chip (`menuTag` without
+      # `menuTagVersion`) to this release, so it expires at the next one. Only
+      # an X.Y.0 release stamps; the script exits without changes for a patch.
+      # It runs here, at the stable release, and not at the first RC: picks to
+      # the release branch after rc1 must be stamped too, and a stamp in the
+      # commit the merge-back carries keeps develop and prod-docs identical.
+      # It skips pages that develop retagged or untagged since the cut.
+      - name: Stamp pending sidebar chips
+        run: |
+          git fetch origin develop
+          node docs/scripts/stamp-menu-tags.mjs '${{ steps.version.outputs.version }}' --develop-ref origin/develop
+
       # Re-check right before `git add .`: every step between the bump and the
       # commit is a chance to touch the lockfile, and `git add .` would commit it.
       - name: Verify the lockfile did not float
@@ -1469,12 +1481,23 @@ jobs:
             fi
           }
 
+          # A conflict resolution that takes develop's side of a page's
+          # frontmatter drops the release's sidebar chip stamp, and the chip
+          # then shows one release too long. Refuse to push that.
+          assert_menu_tag_stamps_kept() {
+            if ! node docs/scripts/stamp-menu-tags.mjs --verify "${{ needs.stable-prepare.outputs.version }}" "origin/${RELEASE_BRANCH}" HEAD; then
+              echo "::error::Refusing to push: the merge dropped a docs sidebar chip stamp (menuTagVersion). Restore it by hand."
+              exit 1
+            fi
+          }
+
           if ! git merge origin/${RELEASE_BRANCH} --no-edit; then
             UNRESOLVED=$(git diff --name-only --diff-filter=U)
             UNEXPECTED=$(echo "$UNRESOLVED" | grep -v '^pnpm-lock.yaml$' || true)
 
             if [ -n "$UNEXPECTED" ]; then
               echo "::warning::Conflicts merging release to develop — creating a PR for manual resolution."
+              echo "::warning::Before merging that PR, run on its resolved branch: node docs/scripts/stamp-menu-tags.mjs --verify ${{ needs.stable-prepare.outputs.version }} origin/${RELEASE_BRANCH} HEAD"
               git merge --abort
 
               # Check if a merge PR already exists before pushing (idempotent for workflow re-runs)
@@ -1523,10 +1546,12 @@ jobs:
               git add pnpm-lock.yaml
               git commit --no-edit
               assert_no_republished_changelog_entries
+              assert_menu_tag_stamps_kept
               git push origin develop
             fi
           else
             assert_no_republished_changelog_entries
+            assert_menu_tag_stamps_kept
             git push origin develop
           fi
 

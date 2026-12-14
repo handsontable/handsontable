@@ -11,12 +11,17 @@ import { readFileSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import matter from 'gray-matter';
+import { resolveHotVersion } from './lib/hot-version.mjs';
+import { isMenuTagVisible, readMenuTag } from './lib/menu-tag.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Resolve paths relative to this file (docs/src/sidebar.mjs)
 const CONTENT_DIR = join(__dirname, '..', 'content');
+
+// The version this build documents decides which stamped chips still show.
+const BUILD_VERSION = resolveHotVersion(join(__dirname, '..'));
 
 const { guides } = require('../content/sidebars.js');
 const { sidebar: apiItems } = require('../content/api/sidebar.js');
@@ -63,7 +68,9 @@ function getTitle(path) {
 }
 
 /**
- * Returns the `menuTag` frontmatter value for a content path, or null if not found.
+ * Returns the `menuTag` frontmatter value for a content path when its chip
+ * shows in this build, or null. A tag stamped by an earlier release
+ * (`menuTagVersion`) has expired; see `src/lib/menu-tag.mjs`.
  * Supported values: 'new' | 'updated'
  *
  * @param {string} path - e.g. "guides/getting-started/installation/installation"
@@ -73,9 +80,9 @@ function getMenuTag(path) {
 
   if (existsSync(mdFile)) {
     try {
-      const { data } = matter(readFileSync(mdFile, 'utf-8'));
+      const menuTag = readMenuTag(matter(readFileSync(mdFile, 'utf-8')).data);
 
-      if (data.menuTag) return String(data.menuTag).toLowerCase();
+      if (isMenuTagVisible(menuTag, BUILD_VERSION)) return menuTag.tag;
     } catch {
       // Fall through to null
     }

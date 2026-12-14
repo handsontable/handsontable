@@ -32,6 +32,11 @@ absent from the target. Signs of `exclude`:
 - a link to a migration guide or changelog section above the target
 - an `menuTag: new` or `menuTag: updated` frontmatter change that advertises
   develop-only content (a badge for a feature the target lacks)
+
+A `menuTagVersion: "X.Y"` frontmatter line is release metadata: the stable
+release writes it to expire the page's `menuTag` chip after that release. Judge
+a change that adds or removes it together with the page's `menuTag`, never as a
+content change of its own.
 - example code that calls an API from that list
 
 Decide `unsure` when the diff is truncated, when the change mixes both kinds and
