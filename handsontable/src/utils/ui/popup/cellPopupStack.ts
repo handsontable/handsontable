@@ -1,4 +1,6 @@
 import { isSamePopupCell, type PopupCell } from './cellSources';
+import { isPopupCellInGridView, type CellInViewHost } from './cellInView';
+import { isKeyDownInProgress } from '../../../shortcuts/recorder';
 
 /**
  * The order popups of one cell stack in, from the one that keeps the cell position down. A popup stacks under
@@ -210,4 +212,138 @@ export function onCellPopupStackChange(owner: object, listener: () => void): () 
   return () => {
     state.listeners.delete(listener);
   };
+}
+
+/**
+ * A popup of the selected cell's stack, as the stack controller drives it (`addSelectionCellPopup()`). The
+ * popup says whether it has something to show for a cell and whether Escape hid it there; the controller decides
+ * when it shows for the selection and when it hides.
+ */
+export interface SelectionCellPopup {
+  /**
+   * Checks whether the popup has something to show for a cell (an error message, a comment).
+   */
+  hasContent(cell: PopupCell): boolean;
+  /**
+   * Checks whether Escape hid the popup at a cell, so the selection does not show it there again.
+   */
+  isSuppressed(cell: PopupCell): boolean;
+  /**
+   * Shows the popup for the selected cell, as one the selection opened. `takeOver` is `true` when the selection
+   * has just moved to the cell: the popup then leaves the cell the pointer or the API showed it at. Otherwise a
+   * popup shown for another reason keeps where it is.
+   */
+  showForSelection(cell: PopupCell, takeOver: boolean): void;
+  /**
+   * Hides the popup when the selection opened it. A popup the pointer, an edit, or the API opened stays.
+   */
+  hideForSelection(): void;
+}
+
+/**
+ * What the stack controller reads from the grid.
+ */
+export interface SelectionCellPopupHost extends CellInViewHost {
+  getSelectedRangeActive(): { highlight: { row: number | null, col: number | null } } | undefined;
+}
+
+/**
+ * What the stack controller keeps for one grid: its popups by rank, the selected cell it last saw, and whether
+ * a key moved the selection there.
+ */
+interface SelectionState {
+  popups: Map<number, SelectionCellPopup>;
+  cell: PopupCell | null;
+  byKey: boolean;
+  syncing: boolean;
+}
+
+const SELECTION_STATES = new WeakMap<object, SelectionState>();
+
+/**
+ * Adds a popup to the selected cell's stack of a grid. From then on `syncSelectionCellPopups()` shows and hides
+ * it with the other popups of the stack.
+ *
+ * @param {object} owner The grid instance.
+ * @param {number} rank The popup's rank (`CELL_POPUP_RANK`).
+ * @param {SelectionCellPopup} popup The popup.
+ * @returns {Function} Removes the popup from the stack.
+ */
+export function addSelectionCellPopup(owner: object, rank: number, popup: SelectionCellPopup): () => void {
+  let state = SELECTION_STATES.get(owner);
+
+  if (!state) {
+    state = { popups: new Map(), cell: null, byKey: false, syncing: false };
+    SELECTION_STATES.set(owner, state);
+  }
+
+  state.popups.set(rank, popup);
+
+  return () => {
+    if (state.popups.get(rank) === popup) {
+      state.popups.delete(rank);
+    }
+  };
+}
+
+/**
+ * Reads the data cell the selection highlights, or `null` for no selection or a header.
+ *
+ * @param {SelectionCellPopupHost} hot The grid instance.
+ * @returns {PopupCell|null}
+ */
+function readSelectedCell(hot: SelectionCellPopupHost): PopupCell | null {
+  const highlight = hot.getSelectedRangeActive()?.highlight;
+
+  return highlight && highlight.row !== null && highlight.col !== null && highlight.row >= 0 && highlight.col >= 0 ?
+    { row: highlight.row, col: highlight.col } : null;
+}
+
+/**
+ * Shows or hides the popups of the selected cell's stack, all in one task, the one place that decides it. The
+ * stack shows while a key moved the selection to the cell (`isKeyDownInProgress()` when the selection moved) and
+ * the cell is in the grid's view; each popup shows when it has something for the cell and Escape did not hide it
+ * there. Otherwise each hides, when the selection opened it. A popup that the pointer moved to another cell keeps
+ * it until the selection moves.
+ *
+ * Every popup of the stack calls it after a render, the grid's own scroll and a selection change, and once its
+ * pointer popup closed. A call that changes nothing does nothing, so the order of the calls does not matter: the
+ * stack follows the state of the grid, not the events on the way. A scroll that takes the cell out of the grid's
+ * view hides the stack, and the one that brings it back shows it again, whatever the pointer did meanwhile.
+ *
+ * @param {SelectionCellPopupHost} hot The grid instance.
+ */
+export function syncSelectionCellPopups(hot: SelectionCellPopupHost): void {
+  const state = SELECTION_STATES.get(hot);
+
+  if (!state || state.syncing) {
+    return;
+  }
+
+  const selected = readSelectedCell(hot);
+  const moved = !isSamePopupCell(selected, state.cell) && !(selected === null && state.cell === null);
+
+  if (moved) {
+    state.cell = selected;
+    state.byKey = selected !== null && isKeyDownInProgress();
+  }
+
+  const cell = state.cell;
+  const shown = cell !== null && state.byKey && isPopupCellInGridView(hot, cell);
+
+  state.syncing = true;
+
+  try {
+    Array.from(state.popups.entries())
+      .sort(([a], [b]) => a - b)
+      .forEach(([, popup]) => {
+        if (shown && cell && popup.hasContent(cell) && !popup.isSuppressed(cell)) {
+          popup.showForSelection(cell, moved);
+        } else {
+          popup.hideForSelection();
+        }
+      });
+  } finally {
+    state.syncing = false;
+  }
 }

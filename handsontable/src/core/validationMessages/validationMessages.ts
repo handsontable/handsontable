@@ -21,14 +21,16 @@ import {
   crossesCellPopupBlockBand,
   measureCellPopupBandEdges,
 } from '../../utils/ui/popup/cellClip';
-import { getRenderedPopupCell, isPopupCellInView } from '../../utils/ui/popup/cellInView';
+import { getRenderedPopupCell, isPopupCellInGridView } from '../../utils/ui/popup/cellInView';
 import {
   CELL_POPUP_RANK,
   CELL_POPUP_STACK_GAP,
+  addSelectionCellPopup,
   getCellPopupStackReserve,
   isInOtherCellPopup,
   onCellPopupStackChange,
   reportCellPopup,
+  syncSelectionCellPopups,
 } from '../../utils/ui/popup/cellPopupStack';
 import {
   CELL_POPUP_HOVER_DELAY,
@@ -37,7 +39,6 @@ import {
   scheduleCellPopupHover,
 } from '../../utils/ui/popup/cellPopupHover';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
-import { isKeyDownInProgress } from '../../shortcuts/recorder';
 import { formatReaderText, readInvalidReason, type InvalidReason } from './message';
 
 /**
@@ -214,6 +215,10 @@ export class ValidationMessages {
    * `true` while the popup places itself, so its own report does not place it again.
    */
   #isPlacing = false;
+  /**
+   * Removes the popup from the selected cell's stack (`addSelectionCellPopup()`).
+   */
+  #stopSelectionStack: (() => void) | null = null;
 
   /**
    * @param {HotInstance} hot The Handsontable instance.
@@ -259,6 +264,7 @@ export class ValidationMessages {
     this.#addHook('afterRender', this.#onAfterRender, AFTER_RENDER_ORDER);
     this.#addHook('afterSelectionEnd', this.#onSelectionChange);
     this.#addHook('afterDeselect', this.#onSelectionChange);
+    this.#addHook('afterScroll', this.#onSelectionChange);
     this.#addHook('postAfterValidate', this.#onPostAfterValidate);
 
     this.eventManager.addEventListener(rootElement, 'mouseover', this.#onOver);
@@ -282,6 +288,12 @@ export class ValidationMessages {
       },
     });
     this.#stopStackListener = onCellPopupStackChange(this.hot, this.#onCellPopupStackChange);
+    this.#stopSelectionStack = addSelectionCellPopup(this.hot, CELL_POPUP_RANK.validationError, {
+      hasContent: cell => !!this.getMessage(cell.row, cell.col),
+      isSuppressed: cell => this.#sources.isSuppressed(cell),
+      showForSelection: (cell, takeOver) => this.#showForSelection(cell, takeOver),
+      hideForSelection: () => this.#hideForSelection(),
+    });
     this.#enabled = true;
   }
 
@@ -301,6 +313,8 @@ export class ValidationMessages {
     this.#follower = null;
     this.#stopStackListener?.();
     this.#stopStackListener = null;
+    this.#stopSelectionStack?.();
+    this.#stopSelectionStack = null;
     this.#hooks.forEach(([name, callback]) => this.hot.removeHook(name, callback));
     this.#hooks = [];
     this.eventManager.clear();
@@ -580,12 +594,14 @@ export class ValidationMessages {
   }
 
   /**
-   * Checks whether the shown popup's cell is in the view (`isPopupCellInView()`).
+   * Checks whether the shown popup's cell is in the grid's view (`isPopupCellInGridView()`). The window is left
+   * out: a scroll outside the grid carries the popup along with its cell, and the stack controller reads the same
+   * view (`syncSelectionCellPopups()`).
    *
    * @returns {boolean}
    */
   #isCellInView(): boolean {
-    return this.#activeCell !== null && isPopupCellInView(this.hot, this.#activeCell);
+    return this.#activeCell !== null && isPopupCellInGridView(this.hot, this.#activeCell);
   }
 
   /**
@@ -703,11 +719,11 @@ export class ValidationMessages {
   }
 
   /**
-   * A source left the shown cell: the popup moves to the cell the other source still holds, or closes. A pointer
-   * cell whose hover delay is still running is left to that delay. The selection's cell gets the popup back only
-   * while it is in the view: a wheel over a resting pointer sends `mouseout` between scroll steps, and the popup
-   * the scroll closed must not open again at a cell out of view. A cell whose popup Escape hid stays hidden while
-   * the selection is on it, whatever moved the selection there, as its comment does.
+   * The pointer left the shown cell, or a rejected edit ended: the popup moves to the invalid cell the pointer is
+   * on, or closes. A popup the selection opened is the stack controller's (`syncSelectionCellPopups()`), so the
+   * pointer leaving leaves it alone, and a popup closed here hands the selected cell back to the controller, which
+   * shows the stack there when the cell is in the grid's view. A cell whose popup Escape hid stays hidden while the
+   * selection is on it, whatever moved the selection there, as its comment does.
    */
   #leave(): void {
     this.#sources.releaseSuppression(this.#sources.isSuppressed(this.#selectedCell));
@@ -716,28 +732,64 @@ export class ValidationMessages {
       return;
     }
 
-    const remaining = this.#sources.remaining();
+    const { pointer } = this.#sources;
 
-    if (remaining && isSamePopupCell(remaining, this.#activeCell)) {
+    if ((pointer && isSamePopupCell(pointer, this.#activeCell)) ||
+        (this.#isVisible() && this.#openedBy === 'selection')) {
       return;
     }
 
     this.#close();
 
-    if (!remaining || this.#sources.isSuppressed(remaining)) {
-      return;
-    }
-
-    if (remaining === this.#sources.pointer) {
-      if (!isCellPopupHoverPending(this.hot, 'open', CELL_POPUP_RANK.validationError)) {
-        this.#show(remaining, 'hover');
+    if (pointer) {
+      if (!this.#sources.isSuppressed(pointer) &&
+          !isCellPopupHoverPending(this.hot, 'open', CELL_POPUP_RANK.validationError)) {
+        this.#show(pointer, 'hover');
       }
 
       return;
     }
 
-    if (isPopupCellInView(this.hot, remaining)) {
-      this.#show(remaining, 'selection');
+    syncSelectionCellPopups(this.hot);
+  }
+
+  /**
+   * Shows the popup for the selected cell, as the stack controller asks (`SelectionCellPopup`). A rejected edit
+   * keeps the popup at its editor. A popup shown for another reason keeps its cell unless the selection has just
+   * moved (`takeOver`).
+   *
+   * @param {PopupCell} cell The selected cell.
+   * @param {boolean} takeOver Whether the selection has just moved to the cell.
+   */
+  #showForSelection(cell: PopupCell, takeOver: boolean): void {
+    if (this.#rejected) {
+      return;
+    }
+
+    if (this.#isVisible() &&
+        (!takeOver || (this.#openedBy === 'selection' && isSamePopupCell(cell, this.#activeCell)))) {
+      return;
+    }
+
+    this.#show(cell, 'selection');
+  }
+
+  /**
+   * Hides the popup the selection opened, as the stack controller asks (`SelectionCellPopup`), and moves it to the
+   * invalid cell the pointer is on. A popup the pointer or an edit opened stays.
+   */
+  #hideForSelection(): void {
+    if (!this.#isVisible() || this.#openedBy !== 'selection') {
+      return;
+    }
+
+    this.#close();
+
+    const { pointer } = this.#sources;
+
+    if (pointer && !this.#sources.isSuppressed(pointer) &&
+        !isCellPopupHoverPending(this.hot, 'open', CELL_POPUP_RANK.validationError)) {
+      this.#show(pointer, 'hover');
     }
   }
 
@@ -891,44 +943,22 @@ export class ValidationMessages {
   }
 
   /**
-   * Applies the selection rule in the render a selection move makes, once per move: the `afterRender` listener
-   * calls it so an invalid cell is described before the focus reaches it, and so the popup opens and closes in
-   * the same render as the cell's comment (a key ends its selection on `keyup` only). A render that did not move
-   * the selection does nothing, or a pending hover popup would open at once.
-   */
-  #followSelectedCell(): void {
-    this.#onSelectionChange();
-  }
-
-  /**
-   * `afterSelectionEnd` and `afterDeselect` hook callback. The popup opens at once for an invalid cell a key moved
-   * the selection to (`isKeyDownInProgress()`), and a popup the selection held moves to the pointer's cell or
-   * closes. A selection the pointer or the API moved holds no popup.
+   * `afterRender`, `afterScroll`, `afterSelectionEnd` and `afterDeselect` hook callback. A selection that moved to
+   * another cell releases the Escape suppression its old cell held. Then the stack controller shows or hides the
+   * popups of the selected cell (`syncSelectionCellPopups()`): they open at once for a cell a key moved the
+   * selection to, hide together when the grid's own scroll takes the cell out of the grid's view, and come back
+   * together with it. A selection the pointer or the API moved holds no popup. The `afterRender` call runs ahead of
+   * the focus manager (`AFTER_RENDER_ORDER`), so an invalid cell is described before the focus reaches it.
    */
   #onSelectionChange = (): void => {
     const cell = this.#readSelectedCell();
 
-    if (isSamePopupCell(cell, this.#selectedCell)) {
-      return;
+    if (!isSamePopupCell(cell, this.#selectedCell) && !(cell === null && this.#selectedCell === null)) {
+      this.#selectedCell = cell;
+      this.#sources.releaseSuppression(this.#sources.isSuppressed(cell));
     }
 
-    this.#selectedCell = cell;
-    this.#sources.selection = cell && isKeyDownInProgress() && this.getMessage(cell.row, cell.col) ? cell : null;
-
-    if (this.#rejected) {
-      return;
-    }
-
-    const selected = this.#sources.selection;
-
-    if (selected && !this.#sources.isSuppressed(selected)) {
-      this.#sources.releaseSuppression();
-      this.#show(selected, 'selection');
-
-      return;
-    }
-
-    this.#leave();
+    syncSelectionCellPopups(this.hot);
   };
 
   /**
@@ -940,7 +970,7 @@ export class ValidationMessages {
    */
   #onAfterRender = (): void => {
     this.#dropStaleRejection();
-    this.#followSelectedCell();
+    this.#onSelectionChange();
 
     const cell = this.#rejected ?? this.#activeCell;
 

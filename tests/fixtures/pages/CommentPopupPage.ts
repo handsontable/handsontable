@@ -74,6 +74,7 @@ export interface StackState {
  */
 interface CommentPopupWindow {
   htValidated?: boolean;
+  htGridScrolls?: number;
   htPageKeys: Array<{ key: string, defaultPrevented: boolean }>;
   hot: {
     selectCell(row: number, col: number): void;
@@ -85,7 +86,8 @@ interface CommentPopupWindow {
     isRtl(): boolean;
     updateSettings(settings: Record<string, unknown>): void;
     setDataAtCell(row: number, col: number, value: unknown): void;
-    view: { getFirstRenderedVisibleRow(): number | null };
+    view: { getFirstRenderedVisibleRow(): number | null, getFirstPartiallyVisibleRow(): number | null };
+    addHook(name: string, callback: () => void): void;
     getPlugin(name: 'comments'): { showAtCell(row: number, col: number): boolean };
   };
 }
@@ -522,9 +524,6 @@ export class CommentPopupPage {
   }
 
   /**
-   * Scrolls the grid's holder down until the first rendered row is past the given one, and waits for that draw.
-   */
-  /**
    * Sets the comments' `displayDelay` through `updateSettings()`.
    */
   async setCommentDisplayDelay(delay: number): Promise<void> {
@@ -603,6 +602,9 @@ export class CommentPopupPage {
     return this.page.evaluate(() => (window as unknown as { htStackChanges: StackChange[] }).htStackChanges);
   }
 
+  /**
+   * Scrolls the grid's holder down until the first rendered row is past the given one, and waits for that draw.
+   */
   async scrollGridPastRow(row: number): Promise<void> {
     await this.page.evaluate((r) => {
       (window as unknown as CommentPopupWindow).hot.scrollViewportTo({ row: r + 20, verticalSnap: 'top' });
@@ -610,5 +612,107 @@ export class CommentPopupPage {
     await expect.poll(() => this.page.evaluate(() => {
       return (window as unknown as CommentPopupWindow).hot.view.getFirstRenderedVisibleRow() ?? -1;
     })).toBeGreaterThan(row);
+  }
+
+  /**
+   * Rests the pointer on the grid: at the center of the first plain cell (no comment, a valid value) of the master
+   * table below the column headers that no popup covers, moved `offset` pixels down (a negative number moves it
+   * up). Where the pointer sits in its row decides which hover events a wheel over it sends between scroll steps.
+   * `at` names the cell to rest on instead, so the rows a scroll moves under the pointer hold no comment and no
+   * error.
+   */
+  async restPointerOnGrid(offset: number, at?: readonly [number, number]): Promise<void> {
+    const point = await this.page.evaluate((testId) => {
+      const cells = Array.from(document.querySelectorAll('[data-testid="grid"] .ht_master td'))
+        .filter(cell => testId === null || cell.getAttribute('data-testid') === testId);
+      const header = document.querySelector('[data-testid="grid"] .ht_clone_top')!.getBoundingClientRect();
+
+      for (const cell of cells) {
+        const { left, top, width, height } = cell.getBoundingClientRect();
+        const x = left + (width / 2);
+        const y = top + (height / 2);
+
+        if (top >= header.bottom && !cell.classList.contains('htCommentCell') &&
+            !cell.classList.contains('htInvalid') && document.elementFromPoint(x, y) === cell) {
+          return { x, y };
+        }
+      }
+
+      return null;
+    }, at ? `cell-${at[0]}-${at[1]}` : null);
+
+    if (!point) {
+      throw new Error('No cell of the grid is free of the popups.');
+    }
+
+    await this.page.mouse.move(point.x, point.y + offset);
+  }
+
+  /**
+   * Turns the mouse wheel where the pointer rests, by a number of pixels down (a negative number scrolls up), and
+   * waits for the grid to handle the scroll: the holder at its new offset and an `afterScroll` after the wheel,
+   * read in one evaluation.
+   */
+  async wheelGridAndDraw(pixels: number): Promise<void> {
+    const read = () => this.page.evaluate(() => {
+      const target = window as unknown as CommentPopupWindow;
+      const holder = document.querySelector('[data-testid="grid"] .ht_master .wtHolder') as HTMLElement;
+
+      if (target.htGridScrolls === undefined) {
+        target.htGridScrolls = 0;
+        target.hot.addHook('afterScroll', () => {
+          target.htGridScrolls! += 1;
+        });
+      }
+
+      return { top: holder.scrollTop, scrolls: target.htGridScrolls };
+    });
+    const before = await read();
+
+    await this.page.mouse.wheel(0, pixels);
+    await expect.poll(async() => {
+      const after = await read();
+
+      return after.top === before.top + pixels && after.scrolls > before.scrolls;
+    }).toBe(true);
+  }
+
+  /**
+   * Turns the mouse wheel where the pointer rests, by a number of pixels down (a negative number scrolls up), and
+   * waits for the page to scroll by them.
+   */
+  async wheelPage(pixels: number): Promise<void> {
+    const before = await this.page.evaluate(() => window.scrollY);
+
+    await this.page.mouse.wheel(0, pixels);
+    await expect.poll(() => this.page.evaluate(() => window.scrollY)).toBe(before + pixels);
+  }
+
+  /**
+   * Scrolls the grid's holder back to its first row through the API, with no pointer involved, and waits for that
+   * draw.
+   */
+  async scrollGridToTop(): Promise<void> {
+    await this.page.evaluate(() => {
+      (window as unknown as CommentPopupWindow).hot.scrollViewportTo({ row: 0, verticalSnap: 'top' });
+    });
+    await expect.poll(() => this.page.evaluate(() => {
+      return (window as unknown as CommentPopupWindow).hot.view.getFirstPartiallyVisibleRow() ?? -1;
+    })).toBe(0);
+  }
+
+  /**
+   * Reads whether the error popup and the comment show, in one evaluation.
+   */
+  async popupsShown(): Promise<{ error: boolean, comment: boolean }> {
+    return this.page.evaluate(() => {
+      const error = document.querySelector('.htValidationMessage') as HTMLElement | null;
+      const comment = document.querySelector('.htCommentsContainer .htComments');
+
+      return {
+        error: error !== null && !error.hidden && error.getClientRects().length > 0,
+        comment: comment !== null && comment.getClientRects().length > 0,
+      };
+    });
   }
 }

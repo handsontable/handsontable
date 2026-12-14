@@ -36,10 +36,12 @@ import {
 import {
   CELL_POPUP_RANK,
   CELL_POPUP_STACK_GAP,
+  addSelectionCellPopup,
   getCellPopupStackBase,
   isInOtherCellPopup,
   onCellPopupStackChange,
   reportCellPopup,
+  syncSelectionCellPopups,
   type StackedPopupBox,
 } from '../../utils/ui/popup/cellPopupStack';
 import { isSamePopupCell, type PopupCell } from '../../utils/ui/popup/cellSources';
@@ -62,7 +64,6 @@ import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/
 import { LICENSE } from './feature.generated';
 import { COMMENT_EDITOR_PHRASES, getCellInputName } from '../../utils/cellInputName';
 import { createControlId } from '../../utils/ui/controls/ids';
-import { isKeyDownInProgress } from '../../shortcuts/recorder';
 
 export const PLUGIN_KEY = 'comments';
 export const PLUGIN_PRIORITY = 60;
@@ -346,13 +347,6 @@ export class Comments extends BasePlugin {
    */
   #selectionCell: PopupCell | null = null;
   /**
-   * Whether a key moved the selection to `#selectionCell` (`isKeyDownInProgress()`). Only then does the selection
-   * open the cell's comment; a click leaves it to the hover delay, and an API selection opens nothing.
-   *
-   * @type {boolean}
-   */
-  #selectionByKey = false;
-  /**
    * The cell whose comment Escape hid while the selection was on it, until the selection leaves it. Neither the
    * selection nor the pointer opens that comment again before then.
    *
@@ -371,6 +365,12 @@ export class Comments extends BasePlugin {
    * @type {Function|null}
    */
   #stopStackListener: (() => void) | null = null;
+  /**
+   * Removes the comment from the selected cell's stack (`addSelectionCellPopup()`).
+   *
+   * @type {Function|null}
+   */
+  #stopSelectionStack: (() => void) | null = null;
   /**
    * Whether the editor is being placed, so its own report to the cell popup stack does not place it again.
    *
@@ -462,8 +462,11 @@ export class Comments extends BasePlugin {
     if (!this.#displaySwitch) {
       this.#displaySwitch = new DisplaySwitch(this.getSetting<number>('displayDelay'), this.hot);
       this.#displaySwitch.addLocalHook('hide', () => {
-        this.hide();
-        this.#showSelectionComment();
+        if (!this.#shownBySelection) {
+          this.hide();
+        }
+
+        syncSelectionCellPopups(this.hot);
       });
       this.#displaySwitch.addLocalHook('show', (row: number, col: number) => {
         if (isSamePopupCell({ row, col }, this.#suppressedCell) || this.#isSelectionCommentShownAt({ row, col })) {
@@ -520,7 +523,14 @@ export class Comments extends BasePlugin {
     this.addHook('afterRender', this.#onSelectionChange);
     this.addHook('afterSelectionEnd', this.#onSelectionChange);
     this.addHook('afterDeselect', this.#onSelectionChange);
+    this.addHook('afterScroll', this.#onSelectionChange);
     this.#stopStackListener = onCellPopupStackChange(this.hot, this.#onCellPopupStackChange);
+    this.#stopSelectionStack = addSelectionCellPopup(this.hot, CELL_POPUP_RANK.comment, {
+      hasContent: cell => !!this.getCommentAtCell(cell.row, cell.col),
+      isSuppressed: cell => isSamePopupCell(cell, this.#suppressedCell),
+      showForSelection: (cell, takeOver) => this.#showForSelection(cell, takeOver),
+      hideForSelection: () => this.#hideForSelection(),
+    });
     this.addHook('afterDocumentKeyDown', this.#onAfterDocumentKeyDown);
     this.addHook('beforeCompositionStart', this.#onAfterDocumentKeyDown);
 
@@ -550,8 +560,9 @@ export class Comments extends BasePlugin {
     this.hide();
     this.#stopStackListener?.();
     this.#stopStackListener = null;
+    this.#stopSelectionStack?.();
+    this.#stopSelectionStack = null;
     this.#selectionCell = null;
-    this.#selectionByKey = false;
     this.#suppressedCell = null;
     this.#listenedEditor?._removeFinishListener(this.#onEditorFinish);
     this.#listenedEditor = null;
@@ -1722,21 +1733,6 @@ export class Comments extends BasePlugin {
   }
 
   /**
-   * Returns the cell the selection's highlight is on, when it holds a comment.
-   *
-   * @returns {PopupCell|null}
-   */
-  #getSelectionCommentCell(): PopupCell | null {
-    const cell = this.#selectionCell;
-
-    if (!cell || !this.#selectionByKey || !this.getCommentAtCell(cell.row, cell.col)) {
-      return null;
-    }
-
-    return cell;
-  }
-
-  /**
    * Checks whether the comment the selection opened is shown at a cell. The pointer over that cell leaves the
    * comment to the selection: a wheel over a resting pointer sends `mouseover` and `mouseout` between scroll steps,
    * and a hover that took the comment over made it close on the next step.
@@ -1750,54 +1746,59 @@ export class Comments extends BasePlugin {
   }
 
   /**
-   * Shows the comment of the cell the selection is on, read only, unless Escape hid it there, and hides a comment
-   * the selection opened when the selection left its cell or its cell left the grid's view, so a pointer that
-   * leaves a cell during a scroll does not open the comment again at a cell out of view. A comment the user edits
-   * is left alone.
+   * Shows the comment of the selected cell, read only, as the stack controller asks (`SelectionCellPopup`). A
+   * comment the user edits, and one under an open cell editor, is left alone. A comment the pointer or the API
+   * showed keeps its cell unless the selection has just moved (`takeOver`).
+   *
+   * @param {PopupCell} cell The selected cell.
+   * @param {boolean} takeOver Whether the selection has just moved to the cell.
    */
-  #showSelectionComment(): void {
-    if (this.#editor?.isFocused()) {
+  #showForSelection(cell: PopupCell, takeOver: boolean): void {
+    if (this.#editor?.isFocused() || this.hot.getActiveEditor()?.isOpened()) {
       return;
     }
 
-    const cell = this.#getSelectionCommentCell();
-
-    if (cell && !isSamePopupCell(cell, this.#suppressedCell) && this.#isAnchorInView(cell)) {
-      if (this.showAtCell(cell.row, cell.col)) {
-        this.#shownBySelection = true;
-      }
-
+    if (this.#isSelectionCommentShownAt(cell) || (!takeOver && this.#editor?.isVisible())) {
       return;
     }
 
-    if (this.#shownBySelection) {
+    if (this.showAtCell(cell.row, cell.col)) {
+      this.#shownBySelection = true;
+    }
+  }
+
+  /**
+   * Hides the comment the selection opened, as the stack controller asks (`SelectionCellPopup`). A comment the
+   * user edits stays.
+   */
+  #hideForSelection(): void {
+    if (this.#shownBySelection && !this.#editor?.isFocused()) {
       this.hide();
     }
   }
 
   /**
-   * `afterRender`, `afterSelectionEnd` and `afterDeselect` hook callback. The comment opens, read only, at once
-   * when a key moves the selection to its cell (`isKeyDownInProgress()`), the rule the error popup of the cell
-   * follows, and a comment the selection opened closes when the selection leaves its cell. A selection the pointer
-   * or the API moved opens nothing: a click leaves the comment to the hover delay.
+   * `afterRender`, `afterScroll`, `afterSelectionEnd` and `afterDeselect` hook callback. A selection that left the
+   * cell whose comment Escape hid ends that hold. Then the stack controller shows or hides the popups of the
+   * selected cell (`syncSelectionCellPopups()`): the comment opens, read only, at once when a key moves the
+   * selection to its cell, hides with the error popup of the cell when the grid's own scroll takes the cell out of
+   * the grid's view, and comes back with it. A selection the pointer or the API moved opens nothing: a click
+   * leaves the comment to the hover delay.
    */
   #onSelectionChange = () => {
     const highlight = this.hot.getSelectedRangeActive()?.highlight;
     const cell = highlight && highlight.row !== null && highlight.col !== null &&
       highlight.row >= 0 && highlight.col >= 0 ? { row: highlight.row, col: highlight.col } : null;
 
-    if (isSamePopupCell(cell, this.#selectionCell)) {
-      return;
+    if (!isSamePopupCell(cell, this.#selectionCell)) {
+      this.#selectionCell = cell;
+
+      if (!isSamePopupCell(cell, this.#suppressedCell)) {
+        this.#suppressedCell = null;
+      }
     }
 
-    this.#selectionCell = cell;
-    this.#selectionByKey = cell !== null && isKeyDownInProgress();
-
-    if (!isSamePopupCell(cell, this.#suppressedCell)) {
-      this.#suppressedCell = null;
-    }
-
-    this.#showSelectionComment();
+    syncSelectionCellPopups(this.hot);
   };
 
   /**
@@ -1827,7 +1828,7 @@ export class Comments extends BasePlugin {
       return;
     }
 
-    this.#showSelectionComment();
+    syncSelectionCellPopups(this.hot);
   };
 
   /**

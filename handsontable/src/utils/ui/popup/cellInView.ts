@@ -14,7 +14,7 @@ export interface ViewAxisBand {
 /**
  * What the check reads from the grid.
  */
-interface CellInViewHost {
+export interface CellInViewHost {
   rootDocument: Document;
   rowIndexMapper: { getRenderableFromVisualIndex(index: number): number | null };
   columnIndexMapper: { getRenderableFromVisualIndex(index: number): number | null };

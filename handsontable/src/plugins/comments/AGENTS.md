@@ -105,29 +105,37 @@ the textarea inside the follower's `ResizeObserver` callback raised the browser'
 
 ## The selection opens the comment, read only
 
-**Only a key opens it at once**, by the error popup's rule and through the same mechanism: `#onSelectionChange`
-sets `#selectionByKey` from `isKeyDownInProgress()` (`../../shortcuts/recorder.ts`), and `#getSelectionCommentCell()`
-answers `null` without it. A click leaves the comment to the hover delay (`displayDelay`, on the shared clock, so a
+**The cell popup stack decides it, not this plugin** (`syncSelectionCellPopups()` in
+`../../utils/ui/popup/cellPopupStack.ts`, `../../utils/ui/AGENTS.md`). `enablePlugin()` registers the comment as a
+member of the stack (`addSelectionCellPopup()`, rank `comment`): it answers whether the cell has a comment and
+whether Escape hid it, and the controller shows and hides it, together with the error popup, in one task.
+**Only a key opens it at once**: the controller records on each selection move whether `isKeyDownInProgress()`
+(`../../shortcuts/recorder.ts`) was true. A click leaves the comment to the hover delay (`displayDelay`, on the shared clock, so a
 cell with an error popup opens both in one task), and `selectCell()` or any other API move opens nothing and closes
 a comment a key opened. Do not use `Selection#getSelectionSource()`: Ctrl+Arrow, Tab and the Enter move after an
 edit do not mark it `keyboard` (`../../core/validationMessages/AGENTS.md`). A repeat of the same cell keeps the
-flag it had (the `#selectionCell` check returns first), so an API call on the cell a key opened changes nothing.
+flag it had, so an API call on the cell a key opened changes nothing.
 
 The comment of the cell the selection's highlight is on opens in the render the selection move makes
-(`afterRender`), and again on `afterSelectionEnd` and `afterDeselect` (`#onSelectionChange`, `#showSelectionComment`,
-which does nothing for a cell it already handled), as the error popup does. A key ends its selection on `keyup`
+(`afterRender`), and the controller runs again on `afterSelectionEnd`, `afterDeselect`, `afterScroll`, the end of a
+cell edit, and the display switch's `hide` hook (`#onSelectionChange`, `syncSelectionCellPopups()`), as for the
+error popup. **A keyboard-opened stack hides when its cell leaves the grid's view and comes back whole when the
+still-selected cell is back** (`isPopupCellInGridView()`), whatever the pointer does. Before, the hide hook reopened
+the comment through its own path after the hover delay, and the error popup's `mouseout` path reopened the error
+at once, each with its own "in view" check at another time, so a wheel with the pointer on the grid brought back
+one popup of the two, or none. A key ends its selection on `keyup`
 only, so with `afterSelectionEnd` alone the comment opened one task, or a whole key hold, after the error popup: the keyboard reaches a comment with no
 pointer. It takes no focus (`#shownBySelection`), and it closes when the highlight leaves the cell. A focused
 editor is left alone. The comment shortcut and "Edit comment" still open it for editing. When the display
-switch hides a hover comment, the selection comment of the highlighted cell opens again.
+switch hides a hover comment, the controller shows the selection's stack again.
 
 - **Escape** hides it too, while its grid has the keyboard (`hot.isListening()`), and the cell is suppressed
   (`#suppressedCell`) until the highlight leaves it, so the next selection change on the same cell does not
   reopen it. `preventDefault()` is never called: the page and the grid's own Escape still get the key. The
   suppression is set whatever opened the comment of the highlighted cell: a click followed by a rest past
   `displayDelay` turns the selection comment into a hover one (`showAtCell()` from the display switch), and
-  without it the display switch's `hide` hook reopened it through `#showSelectionComment()` once the pointer
-  moved on. A hover show of a suppressed cell is skipped too, so the comment and the error popup of one cell stay
+  without it the controller, which the display switch's `hide` hook runs, reopened it once the pointer moved
+  on. A hover show of a suppressed cell is skipped too, so the comment and the error popup of one cell stay
   hidden together until the highlight leaves.
 - **Escape is read in the capture phase** (`#onDocumentKeyDown`, `{ capture: true }`), before the grid acts on
   the key. The Escape that closes a cell editor reopens the comment (below), and a listener in the bubble phase
@@ -433,8 +441,8 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
   - **A hover never takes over the comment the selection opened.** A wheel over a resting pointer sends
     `mouseover` and `mouseout` between scroll steps. The `DisplaySwitch` show hook skips the cell whose comment
     the selection shows (`#isSelectionCommentShownAt()`), or the comment became a hover one and closed on the
-    next step. `#showSelectionComment()`, which the hide hook runs, opens nothing at a cell out of the grid's view,
-    or a `mouseout` after the scroll closed the comment opened it again at a cell nobody sees.
+    next step. The hide hook runs the stack controller, which shows nothing at a cell out of the grid's view, so a
+    `mouseout` after the scroll does not open the comment again at a cell nobody sees.
   - `onScroll` and `onResize` are DOM listeners that run only between `show()` (which calls `start()`) and
     `hide()` (`stop()`). Both place the editor again through `#followCell()`.
   - `afterRefreshDimensions` places the editor again too (the grid refreshes its size a frame after a resize and
