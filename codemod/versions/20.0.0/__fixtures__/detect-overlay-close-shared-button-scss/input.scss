@@ -1,0 +1,9 @@
+$prefix: 'app';
+
+.#{$prefix}-panel .ht-license-popover__close::before {
+  content: 'x';
+}
+
+.#{$prefix}-panel .ht-button.ht-notification__close {
+  color: blue;
+}
