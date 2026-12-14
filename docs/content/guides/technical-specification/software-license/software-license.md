@@ -43,7 +43,7 @@ An enterprise license is available on demand.
 
 ## Free license for non-commercial projects
 
-Non-commercial projects, such as education, research, or a personal project, may qualify for a free license through the [sponsorship program](https://handsontable.com/sponsorship/). The key is valid for one year, and a grid with this key always shows the [Powered by Handsontable DataGrid bar](@/guides/getting-started/license-key/license-key.md#powered-by-handsontable-datagrid-bar).
+Non-commercial projects, such as education, research, or a personal project, may qualify for a free license through the [sponsorship program](https://handsontable.com/sponsorship/). The program issues the key for one year. The key carries the term for the [Powered by Handsontable DataGrid bar](@/guides/getting-started/license-key/license-key.md#powered-by-handsontable-datagrid-bar), so a grid with it shows the bar.
 
 If your project is in any way connected with your commercial activity, you need a commercial license.
 

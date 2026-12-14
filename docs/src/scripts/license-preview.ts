@@ -154,10 +154,38 @@ function renderPreview(preview: HTMLElement): void {
     },
   });
 
+  if (state === 'missing' || state === 'invalid') {
+    // The lock titles itself with an `h2`, which would sit under this section's `h3` in the page
+    // outline. The preview is part of that section, so its title is a level below it.
+    preview.querySelector('.ht-dialog__title')?.setAttribute('aria-level', '4');
+  }
+
   if (state === 'missing-feature') {
     // Core prints this message with `error()` (`utils/licenseNotification.ts`).
     renderConsoleError(preview, _buildMissingFeaturesMessage(SAMPLE_MISSING_FEATURES).text);
   }
 }
 
+/**
+ * Scrolls the heading the URL names back into view. The browser scrolls to it before the previews
+ * render, and the grids above it then push it down the page.
+ */
+function restoreHashTarget(): void {
+  let id = '';
+
+  try {
+    id = decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    // A malformed escape in the URL names no heading.
+    return;
+  }
+
+  const target = id ? document.getElementById(id) : null;
+
+  if (target) {
+    requestAnimationFrame(() => target.scrollIntoView());
+  }
+}
+
 document.querySelectorAll<HTMLElement>('.hot-license-preview').forEach(renderPreview);
+restoreHashTarget();

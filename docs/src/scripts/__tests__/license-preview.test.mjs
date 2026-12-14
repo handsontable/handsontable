@@ -115,6 +115,54 @@ test('the lock content still offers the missing and invalid states, built from n
   assert.match(lockBlock, /\n\s*invalid:\s*\(\)\s*=>/);
 });
 
+/**
+ * Joins the string literals of one field of a lock state, e.g. `description: 'a ' + 'b'` gives `a b`.
+ *
+ * @param {string} block The source of the object that holds the field.
+ * @param {string} field The field name.
+ * @returns {string}
+ */
+function readStringField(block, field) {
+  const match = block.match(new RegExp(`\\b${field}:\\s*((?:'[^']*'\\s*\\+?\\s*)+)`));
+
+  assert.ok(match, `the lock state has no string field ${field}`);
+
+  return [...match[1].matchAll(/'([^']*)'/g)].map(part => part[1]).join('');
+}
+
+/**
+ * Builds the text a lock state shows: its title, then its description with the documentation link.
+ *
+ * @param {string} state `missing` or `invalid`.
+ * @returns {string}
+ */
+function readLockText(state) {
+  const content = readFileSync(join(coreSrc, 'utils', 'licenseBranding', 'content.ts'), 'utf8');
+  const lockBlock = content.slice(content.indexOf('export const LOCK_CONTENT'));
+  const start = lockBlock.search(new RegExp(`\\n\\s*${state}:\\s*\\(\\)\\s*=>`));
+  const block = lockBlock.slice(start, lockBlock.indexOf('\n  }),', start));
+  const docsLink = block.slice(block.indexOf('docsLink:'));
+
+  return `${readStringField(block, 'title')} ${readStringField(block, 'description')}` +
+    `${readStringField(docsLink, 'text')}${readStringField(docsLink, 'trailingText')}`;
+}
+
+test('the guide writes out the text of each lock as core builds it', () => {
+  const guide = readFileSync(
+    join(docsRoot, 'content', 'guides', 'getting-started', 'license-key', 'license-key.md'), 'utf8');
+
+  // The live lock exists only in the rendered page, so Copy Markdown and `llms-full.txt` carry this
+  // box instead. It must say what the lock says.
+  for (const [state, heading] of [['missing', 'Missing license key'], ['invalid', 'Invalid license key']]) {
+    const section = guide.slice(guide.indexOf(`### ${heading}`));
+    const box = section.match(
+      /<p class="hot-license-message__label">Blocking modal<\/p>\n\n([^\n]+)\n\n<\/div>/);
+
+    assert.ok(box, `the "${heading}" section has no blocking modal box`);
+    assert.equal(box[1], readLockText(state), `the "${heading}" box differs from LOCK_CONTENT.${state}`);
+  }
+});
+
 test('the lock still finishes its mount on afterInit, after the init hook the script uses', () => {
   const lock = readFileSync(join(coreSrc, 'utils', 'licenseBranding', 'lockScreen.ts'), 'utf8');
   const core = readFileSync(join(coreSrc, 'core.ts'), 'utf8');

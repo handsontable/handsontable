@@ -3,6 +3,9 @@
  * each license message, labeled by where it appears (a blocking modal, below the grid, the console).
  * ------------------------------------------------------------------------- */
 .hot-license-preview {
+  /* The grid's own scroller is wider than a 320 px column; without a clip it widens the page. */
+  overflow-x: auto;
+  max-width: 100%;
   margin-block: 1.5rem;
 }
 
