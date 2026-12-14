@@ -3,10 +3,10 @@
   "scenario": "date-editor",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T11:21:30.058Z"
+    "at": "2026-12-14T11:40:23.831Z"
   },
   "steps": {
     "open-editor": "06 month start row 1 stepper",

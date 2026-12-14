@@ -3,15 +3,15 @@
   "scenario": "collapsible-headers",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:43:57.867Z"
+    "at": "2026-12-14T10:51:46.386Z"
   },
   "steps": {
-    "arrow-up-to-lower-header": "",
+    "arrow-up-to-lower-header": "b menu pop up",
     "arrow-up-to-group": "b expanded",
-    "enter-collapse": "collapsed column group b",
+    "enter-collapse": "b collapsed collapsed column group b",
     "arrow-right-after-collapse": "f",
     "arrow-left-back": "b collapsed",
     "enter-expand": "expanded column group b",

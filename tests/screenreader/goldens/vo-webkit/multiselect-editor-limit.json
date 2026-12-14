@@ -3,13 +3,13 @@
   "scenario": "multiselect-editor-limit",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:35:15.697Z"
+    "at": "2026-12-14T10:40:15.494Z"
   },
   "steps": {
-    "open-editor": "",
+    "open-editor": "search options for a row 1 search search text field select options for a row 1 group",
     "arrow-down-checked": "alpha checked checkbox select options for a row 1 group",
     "arrow-down-blocked": "alfa dimmed unchecked checkbox select options for a row 1 group",
     "space-on-blocked": "dimmed unchecked alfa checkbox",

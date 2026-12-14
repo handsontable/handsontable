@@ -3,13 +3,13 @@
   "scenario": "read-only",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:49:39.097Z"
+    "at": "2026-12-14T11:04:20.944Z"
   },
   "steps": {
-    "arrow-right-read-only": "",
+    "arrow-right-read-only": "b read only b1",
     "enter-on-read-only": "b read only b2",
     "type-on-read-only": "",
     "delete-on-read-only": "",

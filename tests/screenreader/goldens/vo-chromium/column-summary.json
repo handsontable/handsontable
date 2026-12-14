@@ -3,13 +3,13 @@
   "scenario": "column-summary",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T11:14:56.341Z"
+    "at": "2026-12-14T12:03:01.802Z"
   },
   "steps": {
-    "arrow-down-data-row": "",
+    "arrow-down-data-row": "a 4 column 2 row 4 4 40 d",
     "arrow-down-summary-cell": "a read only 10 column 2 row 5 10 100 e",
     "enter-on-read-only-summary": "",
     "arrow-right-editable-summary": "b 100 column 3 row 5 10 100 e",

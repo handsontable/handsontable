@@ -3,13 +3,13 @@
   "scenario": "row-selection",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T11:38:29.489Z"
+    "at": "2026-12-14T12:02:32.558Z"
   },
   "steps": {
-    "arrow-up-unchecked": "",
+    "arrow-up-unchecked": "select all rows 1 of 5 selected done unchecked column 3 row 1 task 0 unchecked",
     "space-select-row": "row 1 selected",
     "arrow-up-to-header": "select all rows 2 of 5 selected done column 3 row task select all rows 2 of 5 selected done",
     "space-select-all": "5 of 5 rows selected",

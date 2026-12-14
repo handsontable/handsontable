@@ -3,15 +3,15 @@
   "scenario": "shared-demo",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:50:44.502Z"
+    "at": "2026-12-14T11:05:25.634Z"
   },
   "steps": {
-    "arrow-right-past-hidden": "",
+    "arrow-right-past-hidden": "sell date 1 1 20",
     "up-to-header": "sell date menu pop up",
-    "sort-ascending": "sorted by sell date ascending",
+    "sort-ascending": "sell date menu pop upsort up sorted by sell date ascending",
     "right-to-in-stock": "in stock menu pop up",
     "add-to-sort": "sorted by in stock ascending sort priority 2",
     "left-to-first-sort": "sell date 1 menu pop upsort up"

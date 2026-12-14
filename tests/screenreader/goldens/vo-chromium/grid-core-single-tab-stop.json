@@ -3,14 +3,14 @@
   "scenario": "grid-core-single-tab-stop",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T08:47:29.730Z"
+    "at": "2026-12-14T11:25:09.853Z"
   },
   "steps": {
-    "tab-out-forward": "",
-    "shift-tab-back-in": "age 28 column 3 row 2 bruno 28 lima",
+    "tab-out-forward": "after the grid button",
+    "shift-tab-back-in": "age 28 column 3 row 2 bruno 28 lima tree grid 4 columns 6 rows",
     "arrow-left": "name bruno column 2 row 2 bruno 28 lima",
     "tab-out-backward": "before the grid button",
     "tab-back-in": "name bruno column 2 row 2 bruno 28 lima tree grid 4 columns 6 rows"
