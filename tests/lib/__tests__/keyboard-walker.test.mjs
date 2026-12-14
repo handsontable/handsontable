@@ -613,3 +613,12 @@ test('text shown next to the focused cell without a focus move is not opened con
   assert.equal(contextPopupCount([menu]), 1);
   assert.equal(contextPopupCount([menu, readOnlyComment, errorPopup]), 1);
 });
+
+test('a validation message counts as opened context only while it holds the focus, as a comment does', () => {
+  const focusedErrorPopup = { kind: 'validation-message', holdsFocus: true };
+  const errorPopup = { kind: 'validation-message', holdsFocus: false };
+
+  assert.equal(contextPopupCount([focusedErrorPopup]), 1);
+  assert.equal(contextPopupCount([errorPopup]), 0);
+  assert.equal(contextPopupCount([focusedErrorPopup, { kind: 'comment', holdsFocus: false }]), 1);
+});

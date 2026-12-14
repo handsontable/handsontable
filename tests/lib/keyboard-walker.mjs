@@ -60,15 +60,16 @@ export const POPUP_SELECTOR = '[role="menu"], [role="dialog"], [role="alertdialo
 
 /**
  * How many of the visible popups a focus stop read count as opened context (WCAG 3.2.1). A menu, a
- * dialog or a list always counts. A comment counts only while the focus is inside it (the comment
- * editor). A read-only comment and the validation message show text next to the focused cell, take
- * no focus and add no tab stop: that is content on focus (WCAG 1.4.13), not a change of context.
+ * dialog or a list always counts. A comment and the validation message count only while the focus is
+ * inside them (the comment editor). Shown without the focus, they are text next to the focused cell that
+ * takes no focus and adds no tab stop: that is content on focus (WCAG 1.4.13), not a change of context.
  *
  * @param {Array<{kind: 'popup'|'comment'|'validation-message', holdsFocus: boolean}>} popups The visible popups.
  * @returns {number} The count.
  */
 export function contextPopupCount(popups) {
-  return popups.filter(popup => popup.kind === 'popup' || (popup.kind === 'comment' && popup.holdsFocus)).length;
+  return popups.filter(popup => popup.kind === 'popup' ||
+    ((popup.kind === 'comment' || popup.kind === 'validation-message') && popup.holdsFocus)).length;
 }
 
 /**
