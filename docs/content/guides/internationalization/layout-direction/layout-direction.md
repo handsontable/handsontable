@@ -24,7 +24,6 @@ vue:
   metaTitle: Layout direction | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Internationalization
-menuTag: updated
 ---
 Set the layout direction for right-to-left languages. Automatically inherit your HTML file's `dir` property, or set the layout direction manually.
 

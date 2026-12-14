@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Row parent-child
 metaTitle: Row parent-child | Handsontable DataGrid for JavaScript

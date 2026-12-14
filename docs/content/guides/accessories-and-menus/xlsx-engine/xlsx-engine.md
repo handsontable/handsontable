@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: reference
 title: XLSX engines
 metaTitle: XLSX engines | Handsontable DataGrid for JavaScript

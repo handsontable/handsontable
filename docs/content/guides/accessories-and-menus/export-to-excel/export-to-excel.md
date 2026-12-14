@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Export to Excel
 metaTitle: Export to Excel | Handsontable DataGrid for JavaScript

@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Import from Excel
 metaTitle: Import from Excel | Handsontable DataGrid for JavaScript

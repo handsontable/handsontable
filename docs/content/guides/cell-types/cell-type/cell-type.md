@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: explanation
 title: Cell type
 metaTitle: Cell type | Handsontable DataGrid for JavaScript

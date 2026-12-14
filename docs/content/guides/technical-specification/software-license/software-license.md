@@ -13,7 +13,6 @@ vue:
   metaTitle: Software license | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Technical specification
-menuTag: updated
 ---
 Learn about the licensing terms of Handsontable DataGrid.
 

@@ -19,7 +19,6 @@ vue:
   metaTitle: Many grids on one page | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Optimization
-menuTag: new
 ---
 Keep a page with many Handsontable DataGrid instances fast, such as a dashboard or a form with a grid in every section, by giving each grid a fixed height, creating grids as they scroll into view, and changing columns in place.
 

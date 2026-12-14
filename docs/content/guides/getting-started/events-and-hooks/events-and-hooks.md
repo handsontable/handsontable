@@ -23,7 +23,6 @@ vue:
   metaTitle: Events and hooks | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Data management
-menuTag: updated
 ---
 Run your code before or after specific data grid actions, using Handsontable DataGrid's API hooks (callbacks). For example, control what happens with the user's input.
 
