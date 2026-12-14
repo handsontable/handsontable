@@ -35,7 +35,8 @@
  *   run, a target that errored or reported a tooling problem, a finding the reader dropped, an incomplete axe
  *   scan, a transcript that stopped, and a golden that was not compared leave their rows as they were. A row
  *   that comes back after being resolved is `flapping` until it has been seen `A11Y_FLAP_NIGHTS` nights in a
- *   row.
+ *   row. A resolution records whether the row was flapping when it went (`resolvedWhileFlapping`), so an audit reads
+ *   the return of a row that still varied between nights as flapping, a warning at most, and not as a regression.
  * - The artifacts are a nightly's, on develop, but they are read as untrusted input all the same: every
  *   document and transcript is checked field by field, every string is bounded, a file over the cap is
  *   skipped, a map keyed by a name from an artifact is read through `Object.hasOwn`, and the page builds
@@ -1682,6 +1683,9 @@ export function mergeA11yLedger(previous, night, run, catalog, {
     if (nightSourceOf(row) !== source || row.lastRun === run.runId || row.status === 'resolved' || !covered(row, tonight)) {
       continue;
     }
+    // Whether the row still varied between nights when it went: the audit reads its return as flapping, not as a fix
+    // that came undone (`auditClass()` of `tests/lib/a11y-pr-ledger.mjs`). A return keeps it, like `lastResolvedAt`.
+    row.resolvedWhileFlapping = row.status === 'flapping';
     row.status = 'resolved';
     row.resolvedAt = at;
     row.gaps += 1;

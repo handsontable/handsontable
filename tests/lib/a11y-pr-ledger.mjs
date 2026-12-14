@@ -23,7 +23,8 @@
  *
  * On an audit (`auditClass()`, `auditLedgerOf()`) every check run reads the ledger as the audit before left it: the
  * ledger is written after an audit run ends, so while the run posts its check runs it still holds the state before it.
- * Known debt is a warning at most, a regression and a new finding count, and a new finding on a target the latest audit
+ * Known debt is a warning at most, and so is the return of a row resolved while it was flapping (its reading varies
+ * between runs); a regression and a new finding count, and a new finding on a target the latest audit
  * of its source did not measure (`ledgerMeasured()`, the ledger's own `nightMeasured()`) is **unmeasured**, a warning at
  * most. So the weekly audit turns red on what changed since the audit before and on a run that could not measure, never
  * on the debt that stands. A re-run of an audit after the ledger recorded its earlier attempt reads that attempt's rows
@@ -104,6 +105,8 @@ export function ledgerKey(source, check, finding) {
 /**
  * The ledger's rows of one source, by key, and the latest audit of the source's night: when and by which run it was
  * recorded, and what it measured (the coverage the ledger keeps on the latest night of each source only).
+ * A row's `resolvedWhileFlapping` is `false` unless the ledger wrote `true`: a row written before the ledger kept it
+ * counts as it did.
  *
  * @param {unknown} ledger The parsed `a11y.json`.
  * @param {string} [source] The row source.
@@ -121,7 +124,7 @@ export function ledgerIndex(ledger, source = 'checks') {
     if (row?.source === source && typeof row.key === 'string') {
       statuses.set(row.key, row.status);
       rows.set(row.key, { status: row.status, firstRun: row.firstRun ?? null, lastRun: row.lastRun ?? null, gaps: row.gaps ?? 0,
-        seenSinceGap: row.seenSinceGap ?? 0, resolvedAt: row.resolvedAt ?? null });
+        seenSinceGap: row.seenSinceGap ?? 0, resolvedAt: row.resolvedAt ?? null, resolvedWhileFlapping: row.resolvedWhileFlapping === true });
     }
   }
 
@@ -197,13 +200,17 @@ export function ledgerMeasured(index, source, check, finding) {
  *
  * - **known**: its row is open. Known debt, a warning at most.
  * - **regression**: its row is resolved. It counts.
+ * - **flapping**: its row was resolved while it was flapping (`resolvedWhileFlapping`): it had come back after an earlier
+ *   resolution and went again before it was seen `A11Y_FLAP_NIGHTS` nights in a row. The reading varies between runs, so
+ *   its return is a warning at most. A first return after a first resolution looks like a fix that came undone, and the
+ *   ledger cannot tell the two apart, so it stays a regression.
  * - **new**: it has no row, on a target the latest audit measured (or the ledger does not say). It counts.
  * - **unmeasured**: it has no row, on a target the latest audit did not measure (a page, a check, a variant or a
  *   scenario added since, or one that had a tooling problem). A warning at most: nothing was seen to work there.
  *
  * A row this run itself left (an earlier attempt of the run, recorded before a re-run of its failed jobs) is read as it
  * was before the run: one it first saw is new, one that came back on it a regression (the ledger's own test for a row
- * that returned on a night), one it resolved known (the ledger resolves only an open row, and gives it the night's time
+ * that returned on a night, or flapping when the resolution it undid was one while flapping), one it resolved known (the ledger resolves only an open row, and gives it the night's time
  * as `resolvedAt`, so an attempt that missed a flaky finding does not make it a regression on the re-run), any other
  * known. A finding with no row on such a re-run is new, because the latest night's coverage is then the run's own and
  * says nothing about the audit before.
@@ -214,7 +221,7 @@ export function ledgerMeasured(index, source, check, finding) {
  * @param {string} check The check id, or the reader project.
  * @param {object} finding The finding, as `ledgerKey()` takes it.
  * @param {string|null} [runId] This run's id (`GITHUB_RUN_ID`), or `null` when unknown.
- * @returns {'known'|'regression'|'new'|'unmeasured'} The class.
+ * @returns {'known'|'regression'|'flapping'|'new'|'unmeasured'} The class.
  */
 export function auditClass(index, source, check, finding, runId = null) {
   const row = index.rows.get(ledgerKey(source, check, finding));
@@ -225,7 +232,11 @@ export function auditClass(index, source, check, finding, runId = null) {
       return 'new';
     }
 
-    return row.gaps > 0 && row.seenSinceGap === 1 ? 'regression' : 'known';
+    if (row.gaps > 0 && row.seenSinceGap === 1) {
+      return row.resolvedWhileFlapping ? 'flapping' : 'regression';
+    }
+
+    return 'known';
   }
 
   const ownNight = thisRun !== null && String(index.auditRun) === thisRun;
@@ -233,7 +244,11 @@ export function auditClass(index, source, check, finding, runId = null) {
   if (row !== undefined) {
     const resolvedByThisRun = ownNight && row.status === 'resolved' && row.resolvedAt !== null && row.resolvedAt === index.auditAt;
 
-    return row.status === 'resolved' && !resolvedByThisRun ? 'regression' : 'known';
+    if (row.status !== 'resolved' || resolvedByThisRun) {
+      return 'known';
+    }
+
+    return row.resolvedWhileFlapping ? 'flapping' : 'regression';
   }
   if (ownNight) {
     return 'new';

@@ -249,6 +249,45 @@ test('a re-run reads the rows its own earlier attempt left as they were before t
   assert.equal(auditClassOf('pagination', ledger, null), 'known', 'without the run id the rows read as they stand');
 });
 
+// Reading 7: a row the ledger resolved while it was flapping (resolved, back, resolved again within A11Y_FLAP_NIGHTS
+// nights) varies between runs, so its return is a warning at most; a row resolved any other way still comes back a
+// regression, and a row that does not say (written before the ledger kept the field) counts.
+const FLAPPING_LEDGER = {
+  ...AUDIT_LEDGER,
+  rows: [
+    auditRowOf(finding({ page: 'dialog' }), 'resolved', { lastRun: '90', seenSinceGap: 0, gaps: 2, resolvedWhileFlapping: true }),
+    auditRowOf(finding({ page: 'pagination' }), 'resolved', { lastRun: '90', seenSinceGap: 0, gaps: 2, resolvedWhileFlapping: false }),
+    auditRowOf(finding({ page: 'grid' }), 'resolved', { lastRun: '90', seenSinceGap: 0, gaps: 2 }),
+    auditRowOf(finding({ page: 'complex-demo' }), 'flapping', { gaps: 2, seenSinceGap: 1, resolvedWhileFlapping: true }),
+  ],
+};
+
+test('reading 7: on an audit a row resolved while it was flapping comes back flapping; one resolved otherwise is a regression', () => {
+  assert.equal(auditClassOf('dialog', FLAPPING_LEDGER), 'flapping', 'resolved while flapping: the reading varies between runs');
+  assert.equal(auditClassOf('pagination', FLAPPING_LEDGER), 'regression', 'resolved after it settled: a fix came undone');
+  assert.equal(auditClassOf('grid', FLAPPING_LEDGER), 'regression', 'a row that does not say counts: every doubt goes toward counting');
+  assert.equal(auditClassOf('complex-demo', FLAPPING_LEDGER), 'known', 'an open row is known, whatever its last resolution was');
+  assert.equal(ledgerIndex(FLAPPING_LEDGER).rows.get(ledgerKey('checks', 'keyboard-walker', finding({ page: 'grid' }))).resolvedWhileFlapping, false,
+    'the index reads a missing field as false');
+  assert.equal(ledgerClass(ledgerIndex(FLAPPING_LEDGER), 'checks', 'keyboard-walker', finding({ page: 'dialog' })), 'regression',
+    'a pull request reads the ledger as it did');
+});
+
+test('a re-run reads a row its earlier attempt brought back after a resolution while flapping as flapping', () => {
+  const ledger = {
+    ...AUDIT_LEDGER,
+    latest: { a11y: { runId: '200', seenAt: '2026-11-23T01:33:51Z' } },
+    nights: [{ source: 'a11y', runId: '200', coverage: { checks: { 'keyboard-walker': ['dialog|main|'] }, axe: true, reader: [], golden: [] } }],
+    rows: [
+      auditRowOf(finding({ page: 'dialog' }), 'flapping', { lastRun: '200', gaps: 2, seenSinceGap: 1, resolvedWhileFlapping: true }),
+      auditRowOf(finding({ page: 'pagination' }), 'flapping', { lastRun: '200', gaps: 2, seenSinceGap: 1, resolvedWhileFlapping: false }),
+    ],
+  };
+
+  assert.equal(auditClassOf('dialog', ledger), 'flapping');
+  assert.equal(auditClassOf('pagination', ledger), 'regression');
+});
+
 const auditRunOf = (findings, extra = {}) => buildEvidenceCheckRun({
   doc: walkerDoc(findings), pages: new Map([['grid', 3], ['dialog', 9], ['pagination', 12]]), scope: 'audit',
   auditLedger: auditLedgerOf({ index: ledgerIndex(AUDIT_LEDGER), source: 'checks', runId: '200' }), ...extra,
@@ -261,7 +300,7 @@ test('reading 1: on an audit known debt never turns the check run red; it is lis
   assert.match(payload.title, /^⚠ Warning: 0 critical, 0 serious, 0 moderate, 0 minor .* · 2 warning only · ledger: 0 new, 0 regressions, 2 known · 2 findings/);
   assert.deepEqual(payload.annotations.map(item => [item.annotation_level, item.title]), [['warning', 'Known: 2.4.3 focus-lost'], ['warning', 'Known: 2.4.3 focus-lost']]);
   assert.match(payload.summary, /\*\*Audit run\*\* \(a schedule or a dispatch\): every finding is listed, and one the findings ledger does not hold as open counts/);
-  assert.match(payload.summary, /known debt, or a finding on a target the audit before did not measure, on an audit/);
+  assert.match(payload.summary, /known debt, a return of a finding the ledger resolved while it was flapping, or a finding on a target the audit before did not measure, on an audit/);
   assert.match(payload.summary, /as the audit of 2026-11-17 \(run 100\) left it/);
 });
 
@@ -270,7 +309,7 @@ test('readings 2 and 3: on an audit a new finding and a regression count at thei
 
   assert.equal(payload.conclusion, 'failure');
   assert.match(payload.title, /^✖ Red: 0 critical, 2 serious, .* · 1 warning only · ledger: 1 new, 1 regression, 1 known · /);
-  assert.match(payload.summary, /\| 1 \| 1 \| 0 \| 1 \|/);
+  assert.match(payload.summary, /\| 1 \| 1 \| 0 \| 0 \| 1 \|/);
   assert.match(payload.summary, /\| Regression \| serious \| dialog \| main \|[^\n]*\n\| New \| serious \| pagination \| main \|/);
   assert.equal(auditRunOf([finding({ page: 'pagination', severity: 'moderate' })]).conclusion, 'neutral', 'a new moderate finding is a warning, as ever');
 });
@@ -299,6 +338,21 @@ test('reading 6: on an audit a new finding on a target the audit before did not 
   assert.match(payload.title, /ledger: 0 new, 0 regressions, 1 not measured before, 0 known · /);
   assert.equal(payload.annotations[0].title, 'Not measured before: 2.4.3 focus-lost');
   assert.match(payload.summary, /\| Not measured before \| serious \| editable-headers \| main \|/);
+});
+
+test('reading 7: on an audit a flapping finding is a warning at most, listed after the regressions, and named in the title', () => {
+  const payload = auditRunOf([finding({ page: 'dialog' }), finding({ page: 'pagination' })],
+    { auditLedger: auditLedgerOf({ index: ledgerIndex(FLAPPING_LEDGER), source: 'checks', runId: '200' }) });
+
+  assert.equal(payload.conclusion, 'failure', 'the regression beside it still counts');
+  assert.match(payload.title, /ledger: 0 new, 1 regression, 1 flapping, 0 known · /);
+  assert.deepEqual(payload.annotations.map(item => [item.annotation_level, item.title]),
+    [['failure', 'Regression: 2.4.3 focus-lost'], ['warning', 'Flapping: 2.4.3 focus-lost']]);
+  assert.match(payload.summary, /\| Regression \| serious \| pagination \| main \|[^\n]*\n\| Flapping \| serious \| dialog \| main \|/);
+
+  const alone = auditRunOf([finding({ page: 'dialog' })], { auditLedger: auditLedgerOf({ index: ledgerIndex(FLAPPING_LEDGER), source: 'checks', runId: '200' }) });
+
+  assert.equal(alone.conclusion, 'neutral', 'a serious flapping finding alone is a warning');
 });
 
 test('on an audit a ledger that did not load leaves every open finding counted, with a note, never a green run', () => {
