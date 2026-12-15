@@ -64,7 +64,7 @@ hot.getLayoutManager().register('toolbar', toolbar, { side: 'top', weight: 100 }
 
 ### Add a side panel
 
-Register the element in the `start` or `end` slot. The `start` and `end` slots are available since 19.0.0. A side slot spans the full height of the root element, so it sits beside the `top` slot, the grid, and the `bottom` slot. Pagination and other `top` or `bottom` UI stay aligned with the grid, between the side panels.
+Register the element in the `start` or `end` slot. A side slot spans the full height of the root element, so it sits beside the `top` slot, the grid, and the `bottom` slot. Pagination and other `top` or `bottom` UI stay aligned with the grid, between the side panels.
 
 The element sets its own width, either inline or through its own CSS class. The grid takes the remaining width. With a fixed `width` or a `height` it scrolls its own columns, otherwise the page scrolls them (see the next section). Handsontable sets no minimum or maximum width on a side slot.
 
