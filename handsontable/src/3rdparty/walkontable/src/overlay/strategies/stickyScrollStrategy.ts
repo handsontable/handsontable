@@ -173,6 +173,7 @@ export class StickyScrollStrategy {
     const startTop = typeof renderedStartTop === 'number' ? renderedStartTop : 0;
     const startLeft = typeof renderedStartLeft === 'number' ? renderedStartLeft : 0;
 
+    // Both come from the rows, not from the browser's scroll offset, so their difference is the inset as it is.
     const stickyTop = startTop - this.#getScrollTop();
     const stickyLeft = startLeft - this.#getScrollLeft();
 
@@ -248,7 +249,8 @@ export class StickyScrollStrategy {
   }
 
   /**
-   * Returns the current vertical scroll offset in the hider's coordinate system.
+   * Returns the current vertical scroll offset, in pixels of rows from the top of the hider. Past the height
+   * the browser lets one element take, it is not the offset the browser holds.
    *
    * @returns {number}
    */
@@ -271,9 +273,9 @@ export class StickyScrollStrategy {
   }
 
   /**
-   * Sets the scroll position, converting from hider coordinates back to absolute.
+   * Sets the scroll position, converting from offsets inside the table back to absolute.
    *
-   * @param {number} top Vertical offset (hider coordinates).
+   * @param {number} top Vertical offset, in pixels of rows (see `#getScrollTop()`).
    * @param {number} left Horizontal offset (hider coordinates).
    */
   #setScrollPosition(top: number, left: number): void {
