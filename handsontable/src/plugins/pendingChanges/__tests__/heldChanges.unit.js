@@ -300,6 +300,97 @@ describe('PendingChanges and the listeners of the held changes', () => {
     });
   });
 
+  describe('RowSelection with a bound checkbox column', () => {
+    const createBoundGrid = (afterRowSelectionChange) => {
+      createGrid({
+        data: [{ id: 0, selected: false }, { id: 1, selected: false }, { id: 2, selected: false }],
+        columns: [{ data: 'id' }, { data: 'selected', type: 'checkbox' }],
+        rowSelection: { checkboxLocation: { column: 'selected' } },
+        afterRowSelectionChange,
+      });
+    };
+
+    it('selects rows through the API and reports them with the "api" source, once', () => {
+      const afterRowSelectionChange = jest.fn();
+
+      createBoundGrid(afterRowSelectionChange);
+
+      const rowSelection = hot.getPlugin('rowSelection');
+
+      expect(rowSelection.selectRows([0, 1])).toBe(true);
+      expect(rowSelection.getSelectedRows()).toEqual([0, 1]);
+      expect(afterRowSelectionChange).toHaveBeenCalledTimes(1);
+      expect(afterRowSelectionChange).toHaveBeenCalledWith([0, 1], [], 'api');
+
+      pending().commit();
+
+      expect(afterRowSelectionChange).toHaveBeenCalledTimes(1);
+      expect(hot.getSourceData().map(row => row.selected)).toEqual([true, true, false]);
+    });
+
+    it('reports an edit of the column at once, and its discard', () => {
+      const afterRowSelectionChange = jest.fn();
+
+      createBoundGrid(afterRowSelectionChange);
+
+      hot.setDataAtCell(2, 1, true);
+
+      expect(hot.getPlugin('rowSelection').getSelectedRows()).toEqual([2]);
+      expect(afterRowSelectionChange).toHaveBeenCalledTimes(1);
+
+      pending().discard();
+
+      expect(hot.getPlugin('rowSelection').getSelectedRows()).toEqual([]);
+      expect(afterRowSelectionChange).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('the multiselect editor', () => {
+    it('follows a chip the renderer removes while the editor is open, with the plugin off', async() => {
+      createGrid({
+        pendingChanges: false,
+        data: [[['Red', 'Green']]],
+        columns: [{ type: 'multiselect', source: ['Red', 'Green', 'Blue'] }],
+      });
+      hot.selectCell(0, 0);
+
+      const editor = hot.getActiveEditor();
+
+      editor.beginEditing();
+
+      expect(editor.isOpened()).toBe(true);
+      expect(editor.getValue()).toEqual(['Red', 'Green']);
+
+      hot.setDataAtCell(0, 0, ['Red'], 'multiselect-renderer');
+      await nextTask();
+
+      expect(editor.isOpened()).toBe(true);
+      expect(editor.getValue()).toEqual(['Red']);
+    });
+
+    it('follows a chip the renderer removes while the editor is open', async() => {
+      createGrid({
+        data: [[['Red', 'Green']]],
+        columns: [{ type: 'multiselect', source: ['Red', 'Green', 'Blue'] }],
+      });
+      hot.selectCell(0, 0);
+
+      const editor = hot.getActiveEditor();
+
+      editor.beginEditing();
+      // What a click on the chip's remove button writes.
+      hot.setDataAtCell(0, 0, ['Red'], 'multiselect-renderer');
+      await nextTask();
+
+      expect(editor.getValue()).toEqual(['Red']);
+
+      editor.finishEditing();
+      pending().commit();
+
+      expect(hot.getSourceDataAtCell(0, 0)).toEqual(['Red']);
+    });
+  });
+
   describe('CheckboxHeader', () => {
     const headerCheckbox = () => hot.rootElement.querySelector('thead input[type=checkbox]');
 

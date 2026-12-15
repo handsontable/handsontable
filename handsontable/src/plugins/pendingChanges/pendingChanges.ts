@@ -825,6 +825,12 @@ export class PendingChanges extends BasePlugin {
    */
   #rowCountBeforeUpdate: number | null = null;
   /**
+   * The physical column of each `columns[].data` accessor function a held cell is keyed by, noted when the
+   * cell is first held. A settings update that brings new function instances for the same columns (a
+   * framework wrapper builds them on every render) moves the cells to the new ones by it.
+   */
+  #accessorColumns = new WeakMap<Exclude<CellProp, string | number>, number>();
+  /**
    * Whether the `afterGetCellMeta` listener is registered. It is only while a row or column is marked or a cell
    * meta is still forced read-only: a listener on that hook makes every transient meta read run the hook, and
    * AutoColumnSize reads the meta of every row it samples after a structural change.
@@ -913,6 +919,9 @@ export class PendingChanges extends BasePlugin {
     // The rows inserted during the session have no committed values, so a sort would drop them to the end and
     // a filter would hide them. Both leave them where the user put them; the commit sorts and filters them.
     rowsKeptInPlace: () => (this.#isActive ? this.#readStructure().keptRows : null),
+    // The marked rows stay in the data until the commit removes them: they do not count against `maxRows`.
+    // Asked on every `countRows()`: read from the counts, with no list built.
+    countRowsPendingRemoval: () => (this.#isActive ? this.#structure?.markedRowCount ?? 0 : 0),
     // `has()` answers `false` for every cell then, so the bulk reads keep their fast paths and
     // `getSourceData()` returns the rows exactly as a grid without the plugin does.
     isEmpty: () => !this.#isActive || this.#store.size === 0,
@@ -4401,7 +4410,87 @@ export class PendingChanges extends BasePlugin {
     if ('sheetsBar' in settings) {
       this.#dropOrphanedSheetSessions();
     }
+
+    if ('columns' in settings) {
+      this.#remapAccessorProps();
+    }
   };
+
+  /**
+   * Notes the physical column of a `columns[].data` accessor function the first time a cell is held under it.
+   *
+   * @param {string|number|Function} prop The column property.
+   */
+  #noteAccessorColumn(prop: CellProp) {
+    if (typeof prop !== 'function' || this.#accessorColumns.has(prop)) {
+      return;
+    }
+
+    const column = this.#accessorToColumn(prop);
+
+    if (column !== null) {
+      const physicalColumn = this.hot.toPhysicalColumn(column);
+
+      if (physicalColumn !== null) {
+        this.#accessorColumns.set(prop, physicalColumn);
+      }
+    }
+  }
+
+  /**
+   * Returns the visual column a `columns[].data` accessor function belongs to now.
+   *
+   * @param {Function} accessor The accessor function.
+   * @returns {number|null} The visual column, or `null` when no column has the function.
+   */
+  #accessorToColumn(accessor: Exclude<CellProp, string | number>): number | null {
+    // Through `colToProp()`: the public `propToCol()` type takes no function. Read once per accessor.
+    const columnCount = this.hot.countCols();
+
+    for (let column = 0; column < columnCount; column += 1) {
+      const prop: unknown = this.hot.colToProp(column);
+
+      if (prop === accessor) {
+        return column;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Moves the held cells of `columns[].data` accessor functions the columns no longer have to the property
+   * their column has now: the cells are keyed by the function itself, so new instances of the same columns
+   * would leave them where no column reads them, while a commit still wrote them through the old functions.
+   * A cell whose column is gone is dropped, with a warning.
+   */
+  #remapAccessorProps() {
+    const props = new Map<CellProp, CellProp | null>();
+
+    this.#store.entries().forEach(({ prop }) => {
+      if (typeof prop !== 'function' || props.has(prop) || this.#accessorToColumn(prop) !== null) {
+        return;
+      }
+
+      const physicalColumn = this.#accessorColumns.get(prop);
+      const column = physicalColumn === undefined ? null : this.hot.toVisualColumn(physicalColumn);
+      const target = column === null || column >= this.hot.countCols() ? null : this.hot.colToProp(column);
+
+      props.set(prop, target === null || target === undefined ? null : target);
+    });
+
+    if ([...props.values()].includes(null)) {
+      warn('PendingChanges: a settings update removed columns that held pending changes. Those changes were ' +
+        'dropped.');
+    }
+
+    this.#store.replaceProps(props);
+    props.forEach((target) => {
+      if (target !== null) {
+        this.#noteAccessorColumn(target);
+      }
+    });
+  }
 
   /**
    * Drops the sessions kept for sheets the sheets bar no longer has. A settings update that declares other
@@ -5479,6 +5568,7 @@ export class PendingChanges extends BasePlugin {
     // The net for the writes no `beforeChange` precedes (`setSourceDataAtCell()`): a cell walked before returns
     // at once.
     this.#captureFormulaBaselines(physicalRow, prop);
+    this.#noteAccessorColumn(prop);
     this.#store.set(physicalRow, prop, committed, value);
     // After the write: typing the committed value back leaves nothing pending.
     this.#syncStepGroup();

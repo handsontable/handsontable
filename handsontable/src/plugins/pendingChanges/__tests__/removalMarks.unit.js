@@ -26,6 +26,32 @@ describe('PendingChanges removal marks', () => {
     });
   }
 
+  it.each(['strike', 'hide'])('does not count a marked row against maxRows (removed: %s)', (removed) => {
+    const data = [['a'], ['b'], ['c']];
+    const hot = createGrid({ data, maxRows: 3, pendingChanges: { removed } });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('insert_row_below', 2, 1);
+
+    expect(hot.countSourceRows()).toBe(3);
+
+    hot.alter('remove_row', 0, 1);
+    hot.alter('insert_row_below', hot.countRows() - 1, 1);
+
+    expect(hot.countSourceRows()).toBe(4);
+    expect(hot.countRows()).toBe(4);
+    expect(hot.toVisualRow(3)).toBe(3);
+    expect(plugin.getChanges().insertedRows).toEqual([3]);
+
+    // The cap still holds for the rows that stay.
+    hot.alter('insert_row_below', hot.countRows() - 1, 1);
+
+    expect(hot.countSourceRows()).toBe(4);
+
+    expect(plugin.commit()).toBe(true);
+    expect(data.length).toBe(3);
+  });
+
   it('remove_row marks the row: the data keeps it, getChanges() reports it, afterRemoveRow does not fire', () => {
     const data = [['a'], ['b'], ['c']];
     const afterRemoveRow = jest.fn();

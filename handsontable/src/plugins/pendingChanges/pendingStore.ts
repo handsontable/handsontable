@@ -428,6 +428,29 @@ export class PendingStore {
    * @param {Function} toColumn Maps an old physical column to the new one, or `null`.
    */
   #remapProps(toColumn: (column: number) => number | null) {
+    this.#rebuildProps(prop => (typeof prop === 'number' ? toColumn(prop) : prop));
+  }
+
+  /**
+   * Moves the cells of the props the map names to the props it maps them to, in write order, dropping the ones
+   * it maps to `null`. Other props keep their place. A settings update that brings new `columns[].data`
+   * accessor functions uses it: the cells are keyed by the function itself.
+   *
+   * @param {Map} props Maps an old prop to the new one, or to `null`.
+   */
+  replaceProps(props: ReadonlyMap<CellProp, CellProp | null>) {
+    if (props.size > 0) {
+      this.#rebuildProps(prop => (props.has(prop) ? props.get(prop)! : prop));
+    }
+  }
+
+  /**
+   * Rebuilds every row's cells with each prop moved by `toProp`, in write order, dropping the props it maps to
+   * `null`.
+   *
+   * @param {Function} toProp Maps an old prop to the new one, or `null`.
+   */
+  #rebuildProps(toProp: (prop: CellProp) => CellProp | null) {
     const rows = new Map<number, Map<CellProp, CellRecord>>();
     let size = 0;
 
@@ -437,7 +460,7 @@ export class PendingStore {
       const moved = new Map<CellProp, CellRecord>();
 
       cells.forEach((record, prop) => {
-        const target = typeof prop === 'number' ? toColumn(prop) : prop;
+        const target = toProp(prop);
 
         changed = changed || target !== prop;
 

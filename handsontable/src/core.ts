@@ -2244,7 +2244,8 @@ export default function Core(
 
             const numberOfSourceRows = instance.countSourceRows();
 
-            if (tableMeta.maxRows === numberOfSourceRows) {
+            // The rows a cell value layer keeps only until their removal do not count against the cap.
+            if (tableMeta.maxRows === numberOfSourceRows - instance._countRowsPendingRemoval()) {
               return;
             }
 
@@ -9681,6 +9682,17 @@ export default function Core(
   };
 
   /**
+   * Returns how many of the data source's rows the registered cell value layer keeps only until their
+   * removal (`CellValueOverlay#countRowsPendingRemoval()`): `0` with no layer.
+   *
+   * @private
+   * @returns {number}
+   */
+  this._countRowsPendingRemoval = function(): number {
+    return valueOverlay?.countRowsPendingRemoval?.() ?? 0;
+  };
+
+  /**
    * Returns the physical rows the registered cell value layer keeps out of a sort or a filter, or `null`
    * when there are none. Reads the registered layer even inside `_runWithoutValueOverlay()`: the sort gather
    * runs there, and which rows stay where they are is not a value read. With no layer: one `null` check.
@@ -10026,7 +10038,8 @@ export default function Core(
     // idempotent would apply twice – and the source data validator does not judge them again: it
     // could blank a value that was accepted when it was first written. The source is read as the
     // operation reads it, so an array-form call takes it from the second argument.
-    const isReplay = isUndoRedoSource(readOperationSource(row, column, source));
+    const operationSource = readOperationSource(row, column, source);
+    const isReplay = isUndoRedoSource(operationSource);
     const toStoredValue = (
       changeRow: number, changeProp: string | number | ColumnDataGetterSetterFunction, changeValue: unknown,
     ) => (isReplay ? changeValue : getValueSetterValue(changeValue, getCellProperties(changeRow, changeProp), source));
@@ -10053,7 +10066,10 @@ export default function Core(
         // changeProp is a physical column index, a prop name, or a `columns[].data` accessor
         // function for array-based data sources. An undo or a redo writes the prop the journal
         // recorded – a numeric one can name a key past the columns an object row declares (#5409).
-        writeSourceChange(changeRow, changeProp, newValue, isReplay, source);
+        // The cell value layer gets the source as the operation reads it, so an array-form call that
+        // passes it in the second argument reaches the layer with it (PendingChanges lets
+        // `'pendingChanges.bypass'` through). The hook keeps getting the fourth argument.
+        writeSourceChange(changeRow, changeProp, newValue, isReplay, operationSource);
       }
     });
 

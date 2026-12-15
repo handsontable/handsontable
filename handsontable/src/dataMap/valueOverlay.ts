@@ -138,6 +138,15 @@ export interface CellValueOverlay {
   rowsKeptInPlace?(purpose: KeptInPlacePurpose): ReadonlySet<number> | null;
 
   /**
+   * Returns how many of the data source's rows wait for their removal: PendingChanges keeps a row removed
+   * during a session in the data until the commit. The `maxRows` cap leaves them out, so a marked row does
+   * not block the insert of the row that replaces it. An overlay that holds no such rows leaves it out.
+   *
+   * @returns {number}
+   */
+  countRowsPendingRemoval?(): number;
+
+  /**
    * Tells whether the overlay holds no cell, so that `has()` answers `false` for every address. The bulk
    * reads (`DataSource#getData()`, `DataMap#getAtColumnForRows()`) take their fast paths then, and return
    * exactly what they return with no overlay registered. An overlay that leaves it out counts as holding

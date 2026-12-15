@@ -135,6 +135,32 @@ describe('PendingChanges and updateSettings', () => {
     hot.destroy();
   });
 
+  it('keeps a pending value of an accessor column on its column when columns brings new function instances', () => {
+    const data = [{ a: 'a', b: 'b' }, { a: 'c', b: 'd' }];
+    const accessor = key => function(row, value) {
+      if (value === undefined) {
+        return row[key];
+      }
+
+      row[key] = value;
+    };
+    const hot = createGrid({ data, columns: [{ data: accessor('a') }, { data: accessor('b') }] });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 1, 'X');
+    // A framework wrapper builds the columns again on every render.
+    hot.updateSettings({ columns: [{ data: accessor('a') }, { data: accessor('b') }] });
+
+    expect(hot.getDataAtCell(0, 1)).toBe('X');
+    expect(plugin.getChanges().cells).toEqual([
+      expect.objectContaining({ physicalRow: 0, prop: hot.colToProp(1), oldValue: 'b', newValue: 'X' }),
+    ]);
+
+    expect(plugin.commit()).toBe(true);
+    expect(data[0].b).toBe('X');
+    expect(plugin.hasChanges()).toBe(false);
+  });
+
   it('still drops the pending edits when the plugin is turned off', () => {
     const data = [['a']];
     const hot = createGrid({ data });

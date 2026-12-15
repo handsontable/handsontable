@@ -87,6 +87,30 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   committed value of each cell whose pending value was invalid (`#revalidateReverted()`, the same call
   `#revalidateDiscarded()` makes). `afterChange` does not fire (nothing committed), `afterUpdateChanges` fires
   from the operation's settle. A new follow-up of a disappearing pending value goes into `#revertCells()` too.
+- **A listener that throws once the flush starts does not stop the commit.** `#commitSession()` runs the
+  flush (per cell), the removal, the re-apply and the selection restore through `collectError()`: the session
+  closes, `afterChange` and `afterCommitChanges` fire, and `#commitStoredChanges()` rethrows the first error
+  after them. A cell whose write threw keeps its committed value and is left out of `afterChange`. Before the
+  flush (the gate, `beforeCommitChanges`) a throw still leaves the data untouched (`commitListenerThrows`).
+- **A commit keeps the cells of the rows and columns it carries over.** A marked row whose removal was vetoed
+  (or trimmed) stays marked into the next session, and `#resetSession(REMOVED)` puts its store entries back,
+  so `restoreRows()` makes them pending again, as its JSDoc says.
+- **Change sources are compared by name, and a plugin's own source is its registered name.** MergeCells
+  clears the cells a merge covers under `this.pluginName`, which the plugin registry upper-cases
+  (`'MergeCells'`, not the `'mergeCells'` key). It is a pass-through source: held, a merge in the settings
+  opened a session at init.
+- **`columns[].data` accessor functions key their cells by identity.** A wrapper sends new instances on every
+  render, so `#onAfterUpdateSettings` moves the cells of a function no column has any more to the prop its
+  physical column has now (`#accessorColumns`, noted on the first write; `PendingStore#replaceProps()`). The
+  public `propToCol()` type takes no function, so `#accessorToColumn()` scans `colToProp()` instead of casting.
+- **The same array sent again keeps the session, unless its records moved.** `#onAfterUpdateData` ends the
+  session when the row count changed and a held cell's committed value is not under its physical index any
+  more (`#hasShiftedRecords()`): rows were spliced off ahead of it in place. Rows spliced off the end keep it
+  (`suppressedShifts`). A session with marks only and no cells cannot tell, and keeps going.
+- **Marked rows do not count against `maxRows`.** `CellValueOverlay#countRowsPendingRemoval()` (read from
+  `Structure#markedRowCount`, no list built: `DataMap#getLength()` asks it on every `countRows()`) lowers the
+  count both insert guards compare (`core.ts` `alter()`, `DataMap#createRow()`) and raises the `getLength()`
+  cap, so the row inserted in place of a marked one is created and shown.
 - **Only `pendingChanges: false` drops the pending values** (`disablePlugin()`, base branch 1), with one
   warning per grid.
 - **The object settings merge on update.** A key the update leaves out keeps its value, `undefined` means

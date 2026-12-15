@@ -528,8 +528,11 @@ class DataMap {
     const maxRows = this.tableMeta.maxRows;
     const columnCount = (this.getSchema() as unknown[]).length;
     const rowsToAdd = [];
+    // The rows a cell value layer keeps only until their removal (PendingChanges' marked rows) do not count
+    // against the cap.
+    const rowsAgainstMaxRows = sourceRowsCount - this.hot!._countRowsPendingRemoval();
 
-    while (numberOfCreatedRows < amount && sourceRowsCount + numberOfCreatedRows < (maxRows ?? Infinity)) {
+    while (numberOfCreatedRows < amount && rowsAgainstMaxRows + numberOfCreatedRows < (maxRows ?? Infinity)) {
       let row = null;
 
       if (this.hot!.dataType === 'array') {
@@ -1818,7 +1821,9 @@ class DataMap {
       maxRows = 0;
 
     } else {
-      maxRows = maxRowsFromSettings || Infinity;
+      // The rows a cell value layer keeps only until their removal (PendingChanges' marked rows) do not
+      // count against the cap, so the rows inserted in their place are shown.
+      maxRows = (maxRowsFromSettings || Infinity) + this.hot!._countRowsPendingRemoval();
     }
 
     const length = this.hot!.rowIndexMapper.getNotTrimmedIndexesLength();

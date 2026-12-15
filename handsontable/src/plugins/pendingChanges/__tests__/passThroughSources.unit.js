@@ -43,6 +43,20 @@ describe('PendingChanges pass-through sources', () => {
     expect(hot.getPlugin('pendingChanges').hasChanges()).toBe(false);
   });
 
+  it('writes an array-form setSourceDataAtCell write with the bypass source in the second argument to the data source', () => {
+    hot.setSourceDataAtCell([[0, 0, 'Z']], 'pendingChanges.bypass');
+
+    expect(data[0][0]).toBe('Z');
+    expect(hot.getPlugin('pendingChanges').hasChanges()).toBe(false);
+  });
+
+  it('writes an array-form setSourceDataAtCell write with the bypass source in the fourth argument to the data source', () => {
+    hot.setSourceDataAtCell([[0, 1, 'Y']], undefined, undefined, 'pendingChanges.bypass');
+
+    expect(data[0][1]).toBe('Y');
+    expect(hot.getPlugin('pendingChanges').hasChanges()).toBe(false);
+  });
+
   it('keeps a write with any other source pending', () => {
     hot.setDataAtCell(0, 0, 'x', 'myEdit');
 

@@ -193,6 +193,17 @@ export class StructureState {
   }
 
   /**
+   * How many rows carry the removal mark, the ones inserted and then marked too. Costs two reference checks.
+   *
+   * @returns {number}
+   */
+  get markedRowCount(): number {
+    this.reconcile();
+
+    return this.#counts.row.removed;
+  }
+
+  /**
    * Unregisters the maps.
    */
   destroy() {

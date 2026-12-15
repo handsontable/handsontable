@@ -352,6 +352,7 @@ export interface HotInstance {
   _runWithoutValueOverlay<T>(fn: () => T): T;
   _runOnCommittedValues<T>(purpose: CommittedReadPurpose, fn: () => T): T;
   _getRowsKeptInPlace(purpose: KeptInPlacePurpose): ReadonlySet<number> | null;
+  _countRowsPendingRemoval(): number;
   _isTrailingFillerRow(physicalRow: number): boolean;
   _isTrailingFillerColumn(physicalColumn: number): boolean;
   _batchExecutionWithoutHooks<T>(wrappedOperations: () => T, forceFlushChanges?: boolean): T;
