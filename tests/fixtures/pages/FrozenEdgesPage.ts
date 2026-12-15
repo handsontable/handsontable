@@ -261,6 +261,29 @@ export class FrozenEdgesPage {
   }
 
   /**
+   * The column header each exposed data cell points at through `aria-describedby`, by the cell's text. A
+   * cell with no reference, or one that does not resolve to a column header, maps to `null`.
+   *
+   * @returns The header text per cell, for every cell not hidden from the accessibility tree.
+   */
+  async columnHeaderReferences(): Promise<Record<string, string | null>> {
+    return this.page.evaluate(() => {
+      const root = document.querySelector('[data-testid="grid"]') as HTMLElement;
+      const references: Record<string, string | null> = {};
+
+      root.querySelectorAll('td[role="gridcell"]:not([aria-hidden="true"])').forEach((td) => {
+        const header = (td.getAttribute('aria-describedby') ?? '').split(' ')
+          .map(id => (id ? document.getElementById(id) : null))
+          .find(element => element?.getAttribute('role') === 'columnheader');
+
+        references[td.textContent ?? ''] = header ? (header.textContent ?? '').trim() : null;
+      });
+
+      return references;
+    });
+  }
+
+  /**
    * Replaces the data with a grid of the given size in a viewport that scrolls both ways, and scrolls to
    * the given cell. Ends when the cell is rendered.
    *

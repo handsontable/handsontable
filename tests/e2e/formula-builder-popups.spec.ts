@@ -193,23 +193,23 @@ test.describe('formulaBuilder error message by keyboard', { tag: [THEMES_TAG, BU
     const popupId = await grid.errorPopup.getAttribute('id');
 
     await expect(cell).toHaveAttribute('aria-errormessage', popupId!);
-    await expect(cell).toHaveAttribute('aria-describedby', new RegExp(`^\\S+-colheader-2 ${popupId}$`));
-    await expect(cell).toHaveAccessibleDescription(/^C #NAME\? Function name FOO not recognized\.$/);
+    await expect(cell).toHaveAttribute('aria-describedby', popupId!);
+    await expect(cell).toHaveAccessibleDescription(/^#NAME\? Function name FOO not recognized\.$/);
 
     const describedByRightAfterPaint = await grid.repaintAndReadDescribedBy(3, 2);
 
-    expect(describedByRightAfterPaint).not.toContain(popupId!);
+    expect(describedByRightAfterPaint ?? '').not.toContain(popupId!);
     await expect(grid.errorPopup).toBeVisible();
     await expect(cell).toHaveAttribute('aria-errormessage', popupId!);
-    await expect(cell).toHaveAttribute('aria-describedby', new RegExp(`^\\S+-colheader-2 ${popupId}$`));
-    await expect(cell).toHaveAccessibleDescription(/^C #NAME\? Function name FOO not recognized\.$/);
+    await expect(cell).toHaveAttribute('aria-describedby', popupId!);
+    await expect(cell).toHaveAccessibleDescription(/^#NAME\? Function name FOO not recognized\.$/);
 
     await page.keyboard.press('Escape');
     await expect(grid.errorPopup).toBeHidden();
     await expect(cell).toBeFocused();
     await expect(cell).not.toHaveAttribute('aria-errormessage', /.*/);
     await expect(cell).not.toHaveAttribute('aria-describedby', new RegExp(popupId!));
-    await expect(cell).toHaveAccessibleDescription('C');
+    await expect(cell).toHaveAccessibleDescription('');
   });
 });
 
@@ -227,12 +227,12 @@ test.describe('formulaBuilder error description', { tag: [THEMES_TAG, BUNDLES_TA
     await expect(grid.errorPopup).toBeVisible();
 
     await expect.poll(async() => (await grid.chromiumAccessibility(3, 2)).description)
-      .toMatch(/^C #NAME\? Function name FOO not recognized\.$/);
+      .toMatch(/^#NAME\? Function name FOO not recognized\.$/);
 
     await page.keyboard.press('Escape');
     await expect(grid.errorPopup).toBeHidden();
 
-    await expect.poll(async() => (await grid.chromiumAccessibility(3, 2)).description).toBe('C');
+    await expect.poll(async() => (await grid.chromiumAccessibility(3, 2)).description).toBe('');
   });
 });
 

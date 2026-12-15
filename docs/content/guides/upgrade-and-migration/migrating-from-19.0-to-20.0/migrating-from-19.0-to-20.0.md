@@ -116,6 +116,7 @@ markup that carries the ARIA attributes changes for that.
 - Read `aria-level`, `aria-posinset`, or `aria-setsize` from the main table's copy of a frozen top or bottom row
   with the [`NestedRows`](@/api/nestedRows.md) plugin.
 - Read `aria-hidden="true"` on a cell as "the user doesn't see this cell".
+- Read a cell's `aria-describedby` to find its column header.
 - Expect every `tr` to carry `role="row"`, every `thead` and `tbody` to carry `role="rowgroup"`, or no cell to
   carry an `id`.
 - Query the grid by role in tests, for example Playwright's `getByRole('row')` or Testing Library's
@@ -155,6 +156,10 @@ markup that carries the ARIA attributes changes for that.
   rows are copies has no `role`.
 - **`aria-owns` on the row.** The `tr` with `role="row"` lists all of the row's cells in `aria-owns`, in column
   order, when some of them are drawn by another table. A listed cell gets an `id` when it has none.
+- **`aria-describedby` on a cell.** A cell of the table whose row has `role="row"` no longer points at its column
+  header: the table gives the cell its header, and the reference made NVDA read the header twice. A cell of a
+  frozen column, which the row takes through `aria-owns`, still points at it. To find a cell's column header,
+  match the cell's `aria-colindex` with the header's.
 - **`aria-hidden="true"` on covered copies.** Every copy of a cell that another table draws on top gets it. The copy
   the user sees, which is the one that takes the focus, is never hidden.
 - **`NestedRows`.** `aria-level`, `aria-posinset`, and `aria-setsize` are on the `tr` that has `role="row"`.

@@ -4,8 +4,8 @@ import { CellDescriptionPage } from '../fixtures/pages/CellDescriptionPage';
 /**
  * A cell tells assistive technology what it holds beyond its text: that it is read only, that it holds a link,
  * that it is a merged block. The text is the cell's accessible description, not part of its name: a hidden
- * element in the grid's root holds it and the cell points at it through `aria-describedby`, after the reference
- * to its column header. So the cell's name, its own text, its box and its styles stay as they were. axe cannot
+ * element in the grid's root holds it and the cell points at it through `aria-describedby`. A cell of the grid
+ * row's own table gets its column header from the table, so it carries no reference to the header. So the cell's name, its own text, its box and its styles stay as they were. axe cannot
  * see a description, so each case asks Chromium's own accessibility tree through the protocol.
  */
 test.describe('cell description: what a cell holds beyond its text', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
@@ -23,21 +23,21 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
     await expect(grid.cell(0, 1)).toHaveAccessibleDescription(/read only$/);
   });
 
-  test('the cell still points at its column header first', async({ page, theme, bundle }) => {
+  test('a cell points at its description only, because the table gives it its column header', async({ page, theme, bundle }) => {
     const grid = new CellDescriptionPage(page, theme, bundle);
 
     await grid.goto();
 
-    expect(await grid.describedByTexts(0, 1)).toEqual(['B', 'read only']);
+    expect(await grid.describedByTexts(0, 1)).toEqual(['read only']);
   });
 
-  test('a cell with nothing to add points at its column header and nothing else', async({ page, theme, bundle }) => {
+  test('a cell with nothing to add carries no description reference', async({ page, theme, bundle }) => {
     const grid = new CellDescriptionPage(page, theme, bundle);
 
     await grid.goto();
 
-    expect(await grid.describedByTexts(0, 0)).toEqual(['A']);
-    expect(await grid.describedByTexts(3, 1)).toEqual(['B']);
+    expect(await grid.describedByTexts(0, 0)).toEqual([]);
+    expect(await grid.describedByTexts(3, 1)).toEqual([]);
     expect((await grid.chromiumAccessibility(0, 0)).name).toBe('plain');
   });
 
@@ -104,11 +104,11 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
     await grid.goto();
     await grid.setReadOnly(3, 0, true);
 
-    expect(await grid.describedByTexts(3, 0)).toEqual(['A', 'read only']);
+    expect(await grid.describedByTexts(3, 0)).toEqual(['read only']);
 
     await grid.setReadOnly(3, 0, false);
 
-    expect(await grid.describedByTexts(3, 0)).toEqual(['A']);
+    expect(await grid.describedByTexts(3, 0)).toEqual([]);
   });
 
   test('the description follows the cell under renderMode onChange', async({ page, theme, bundle }) => {
@@ -117,11 +117,11 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
     await grid.goto({ render: 'onChange' });
     await grid.setReadOnly(3, 0, true);
 
-    expect(await grid.describedByTexts(3, 0)).toEqual(['A', 'read only']);
+    expect(await grid.describedByTexts(3, 0)).toEqual(['read only']);
 
     await grid.setReadOnly(3, 0, false);
 
-    expect(await grid.describedByTexts(3, 0)).toEqual(['A']);
+    expect(await grid.describedByTexts(3, 0)).toEqual([]);
   });
 
   test('a HYPERLINK formula is described as a link', async({ page, theme, bundle }) => {
@@ -129,7 +129,7 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
 
     await grid.goto();
 
-    expect(await grid.describedByTexts(3, 3)).toEqual(['D', 'link']);
+    expect(await grid.describedByTexts(3, 3)).toEqual(['link']);
   });
 
   test('a link that a formula shows as text is no longer described as a link', async({ page, theme, bundle }) => {
@@ -137,12 +137,12 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
 
     await grid.goto();
 
-    expect(await grid.describedByTexts(3, 2)).toEqual(['C', 'link']);
+    expect(await grid.describedByTexts(3, 2)).toEqual(['link']);
 
     await grid.callPlugin('formulas', 'showFormulas');
 
     await expect(grid.cell(3, 2)).toHaveText('=C1');
-    expect(await grid.describedByTexts(3, 2)).toEqual(['C']);
+    expect(await grid.describedByTexts(3, 2)).toEqual([]);
   });
 
   test('switching a plugin off takes its part out of the description, and back on puts it in', async({
@@ -153,11 +153,11 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
     await grid.goto();
     await grid.callPlugin('autoLink', 'disablePlugin');
 
-    expect(await grid.describedByTexts(0, 2)).toEqual(['C']);
+    expect(await grid.describedByTexts(0, 2)).toEqual([]);
 
     await grid.callPlugin('autoLink', 'enablePlugin');
 
-    expect(await grid.describedByTexts(0, 2)).toEqual(['C', 'link']);
+    expect(await grid.describedByTexts(0, 2)).toEqual(['link']);
   });
 
   test('switching a plugin off and on takes effect under renderMode onChange', async({ page, theme, bundle }) => {
@@ -165,15 +165,15 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
 
     await grid.goto({ render: 'onChange' });
 
-    expect(await grid.describedByTexts(0, 2)).toEqual(['C', 'link']);
+    expect(await grid.describedByTexts(0, 2)).toEqual(['link']);
 
     await grid.callPlugin('autoLink', 'disablePlugin');
 
-    expect(await grid.describedByTexts(0, 2)).toEqual(['C']);
+    expect(await grid.describedByTexts(0, 2)).toEqual([]);
 
     await grid.callPlugin('autoLink', 'enablePlugin');
 
-    expect(await grid.describedByTexts(0, 2)).toEqual(['C', 'link']);
+    expect(await grid.describedByTexts(0, 2)).toEqual(['link']);
   });
 
   test('a merged block gives up its description when it is unmerged, and gets it back when it is merged again', async({
@@ -184,11 +184,11 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
     await grid.goto({ render: 'onChange' });
     await grid.setMerged(false);
 
-    expect(await grid.describedByTexts(1, 0)).toEqual(['A']);
+    expect(await grid.describedByTexts(1, 0)).toEqual([]);
 
     await grid.setMerged(true);
 
-    expect(await grid.describedByTexts(1, 0)).toEqual(['A', 'merged through row 4 column 3']);
+    expect(await grid.describedByTexts(1, 0)).toEqual(['merged through row 4 column 3']);
   });
 
   test('a read-only grid describes every cell it renders with a few shared elements', async({ page, theme, bundle }) => {
@@ -240,9 +240,9 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
       'CellDescription:merged': 'verbunden bis Zeile [row] Spalte [column]',
     });
 
-    expect(await grid.describedByTexts(0, 1)).toEqual(['B', 'nur lesen']);
-    expect(await grid.describedByTexts(0, 2)).toEqual(['C', 'Link']);
-    expect(await grid.describedByTexts(1, 0)).toEqual(['A', 'verbunden bis Zeile 4 Spalte 3']);
+    expect(await grid.describedByTexts(0, 1)).toEqual(['nur lesen']);
+    expect(await grid.describedByTexts(0, 2)).toEqual(['Link']);
+    expect(await grid.describedByTexts(1, 0)).toEqual(['verbunden bis Zeile 4 Spalte 3']);
   });
 
   test('a language that lacks the phrases falls back to the English ones', async({ page, theme, bundle }) => {
@@ -251,7 +251,7 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
     await grid.goto();
     await grid.setLanguage('yy-YY', { 'Some:otherPhrase': 'x' });
 
-    expect(await grid.describedByTexts(0, 1)).toEqual(['B', 'read only']);
+    expect(await grid.describedByTexts(0, 1)).toEqual(['read only']);
   });
 
   test('a read-only cell has no generated content, no position and the box of an editable one', async({
@@ -330,6 +330,6 @@ test.describe('cell description: what a cell holds beyond its text', { tag: [THE
 
     await grid.setLanguage('ar-XX', { 'CellDescription:readOnly': 'للقراءة فقط' });
 
-    expect(await grid.describedByTexts(0, 1)).toEqual(['B', 'للقراءة فقط']);
+    expect(await grid.describedByTexts(0, 1)).toEqual(['للقراءة فقط']);
   });
 });

@@ -2490,6 +2490,15 @@ test live together on `TableRenderer` (`getAriaColumnHeaderIdPrefix`, `ownsAriaC
 `hasColumnHeaders`); the prefix is draw-constant and both renderers hoist it out of their per-element
 loop, appending the column index per element.
 
+**In a grid that joins its tables into one tree, only a cell another table's row takes writes the reference**
+(DEV-3652). A cell of the table whose row is the grid row (`isGridRowOfTable`: the master's row, or the top or bottom
+clone's for a frozen row) is a natural child of that row, so Chromium, WebKit and Firefox give it its column header from
+the table model; a reference on top of that made NVDA read the header twice ("34 age row 2 age column 3", on Firefox and
+Chromium). A cell of a frozen column, which the grid row takes through `aria-owns`, keeps it: Firefox ignores
+`aria-owns` on a row and places such a cell in no column. A hidden copy of a cell may carry the reference too; it is
+`aria-hidden`, so nothing reads it. Pinned by the "only a cell another table's row takes points at its column header"
+cases of `tests/e2e/grid-tree-rows.spec.ts` and `src/__tests__/a11y/cells.spec.js`.
+
 A cell may also point at a description element (`utils/cellDescription/AGENTS.md`): the cell painter appends a reference that starts
 with `CELL_DESCRIPTION_ID_PREFIX` after this one, once the renderer ran. `prepareCellAriaAttributes` keeps such a value
 (`isKeptDescribedBy()` in `render/ariaAttributes.ts`: the cell's own header reference, then only description references) instead of
