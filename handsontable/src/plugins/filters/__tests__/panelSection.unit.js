@@ -149,11 +149,15 @@ describe('Filters: the panel as a section of the column menu', () => {
       ['ht-filters-panel__button', 'htUIButton'],
       ['ht-filters-panel__button--ok', 'htUIButtonOK'],
       ['ht-filters-panel__button--cancel', 'htUIButtonCancel'],
-      // A button's wrapper keeps the 19.x input class and is no `__input`.
-      ['ht-filters-panel__button', 'htUIInput'],
     ];
 
+    // A button is the shared button itself: it carries no `__input` name and not the 19.x `htUIInput`, whose text
+    // field rules would reach it.
     expect(menu.querySelectorAll('.ht-filters-panel__button.ht-filters-panel__input').length).toBe(0);
+    expect(menu.querySelectorAll('.ht-filters-panel__button.htUIInput').length).toBe(0);
+    expect(menu.querySelectorAll('.ht-filters-panel__button').length).toBe(2);
+    expect([...menu.querySelectorAll('.ht-filters-panel__button')].every(button => button.tagName === 'BUTTON'))
+      .toBe(true);
 
     pairs.forEach(([name, legacy]) => {
       const elements = [...menu.querySelectorAll(`.${name}`)];

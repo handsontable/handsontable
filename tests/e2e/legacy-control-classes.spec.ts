@@ -11,8 +11,10 @@ test.describe('19.x form control class names keep their styles', { tag: THEMES_T
   const VARIANTS = [
     {
       name: 'a button',
+      // The 19.x button markup: an `input` in a `div` named as a field and as a button. Its 20.0 names, one for one.
+      // (The panel's own OK button is the shared `button.ht-button` with the button names, and no field name.)
       legacy: 'htUIInput htUIButton htUIButtonOK',
-      current: 'ht-filters-panel__button ht-filters-panel__button--ok',
+      current: 'ht-filters-panel__input ht-filters-panel__button ht-filters-panel__button--ok',
       type: 'button',
     },
     {
