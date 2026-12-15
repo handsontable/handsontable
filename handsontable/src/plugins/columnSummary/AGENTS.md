@@ -15,7 +15,7 @@ The plugin is unusual in two ways, and both are the source of most of its bugs:
 ## Under a value overlay: calculate on committed values, write past it by source (PendingChanges)
 
 - **`calculate()` runs inside `this.hot._runOnCommittedValues('summary', …)`**, so while PendingChanges
-  holds pending values a total is the committed one (AG Grid aggregation does the same), `custom`
+  holds pending values a total is the committed one (AG Grid aggregation does the same: its Batch Editing page, https://www.ag-grid.com/javascript-data-grid/cell-editing-batch/), `custom`
   functions included, since they run inside. The total moves on `commit()`: the commit fires one
   `afterChange` (source `'pendingChanges.commit'`) and `#onAfterChange` refreshes the changed endpoints.
   During the session the edits' `afterChange` is held, so nothing refreshes; `discard()` leaves the total

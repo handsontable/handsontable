@@ -1232,7 +1232,7 @@ export class PendingChanges extends BasePlugin {
    * Opens a session. Edits made from now on are pending until {@link PendingChanges#commit} or
    * {@link PendingChanges#discard}. With `autoStart: true` a session is always open, and this does nothing.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    */
   start(): void {
     this.#isActive = true;
@@ -1241,7 +1241,7 @@ export class PendingChanges extends BasePlugin {
   /**
    * Checks whether a session is open, so edits are held as pending changes.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @returns {boolean} `true` while a session is open.
    */
   isActive(): boolean {
@@ -1261,7 +1261,7 @@ export class PendingChanges extends BasePlugin {
    * receive the step, whose `changeSet` is the committed change set. A row or column marked for removal that
    * the commit could not remove stays marked through both.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @fires Hooks#beforeCommitChanges
    * @fires Hooks#afterChange
    * @fires Hooks#afterCommitChanges
@@ -1299,7 +1299,7 @@ export class PendingChanges extends BasePlugin {
    * A validator that never answers keeps the promise pending until `loadData()`, disabling the plugin or
    * destroying the grid.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @fires Hooks#beforeCommitChanges
    * @fires Hooks#afterChange
    * @fires Hooks#afterCommitChanges
@@ -1351,7 +1351,7 @@ export class PendingChanges extends BasePlugin {
    * nothing, logs a warning and returns `false`: that action's undo step would not know about the rows and
    * columns the discard removes. Call it after the action, for example from a button's click handler.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @fires Hooks#beforeDiscardChanges
    * @fires Hooks#afterDiscardChanges
    * @returns {boolean} `false` when nothing is pending, a change waits for its validator
@@ -1464,7 +1464,7 @@ export class PendingChanges extends BasePlugin {
    * and `insertedRows`, in the same order. The id is read from the saved data, so an inserted row has `null`
    * until the commit.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @returns {object} The pending change set: `cells`, `insertedCells`, `insertedRows`, `removedRows`,
    * `insertedColumns`, `removedColumns`, `affected`, and with the `rowId` option `removedRowIds` and
    * `insertedRowIds`.
@@ -1515,7 +1515,7 @@ export class PendingChanges extends BasePlugin {
   /**
    * Checks whether anything is pending.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @returns {boolean} `true` when anything is pending.
    */
   hasChanges(): boolean {
@@ -1528,7 +1528,7 @@ export class PendingChanges extends BasePlugin {
    * shown. Use this one to warn the user before the page closes. Without the SheetsBar plugin it answers what
    * {@link PendingChanges#hasChanges} answers.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @returns {boolean} `true` when anything is pending on any sheet.
    */
   hasChangesOnAnySheet(): boolean {
@@ -1542,7 +1542,7 @@ export class PendingChanges extends BasePlugin {
    * {@link PendingChanges#commitAsync} waits. A pending value validated again after a
    * `'pendingChanges.bypass'` write to its cell counts too, until its validator answers.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @returns {boolean} `true` while a change waits for its validator.
    */
   hasPendingValidations(): boolean {
@@ -1560,7 +1560,7 @@ export class PendingChanges extends BasePlugin {
    * Checks whether a cell holds a pending value. A cell of a row or column inserted or removed during the
    * session is part of that row or column, so it answers `false`.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {number} row Visual row index.
    * @param {number} column Visual column index.
    * @returns {boolean} `true` when the cell holds a pending value.
@@ -1590,7 +1590,7 @@ export class PendingChanges extends BasePlugin {
    *   its text, not its result),
    * - for an unchanged formula cell, this returns the value calculated from the pending values.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {number} row Visual row index.
    * @param {number} column Visual column index.
    * @returns {*} The committed value.
@@ -1612,7 +1612,7 @@ export class PendingChanges extends BasePlugin {
    *
    * The "Restore row" item of the context menu does the same for the marked rows of the selection.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {number[]} rows Physical row indexes, as `getChanges().removedRows` lists them, so
    * `restoreRows(getChanges().removedRows)` restores every marked row.
    * @returns {boolean} `true` when at least one of the rows was marked.
@@ -1628,7 +1628,7 @@ export class PendingChanges extends BasePlugin {
    *
    * The "Restore column" item of the context menu does the same for the marked columns of the selection.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {number[]} columns Physical column indexes, as `getChanges().removedColumns` lists them.
    * @returns {boolean} `true` when at least one of the columns was marked.
    */
@@ -1652,7 +1652,7 @@ export class PendingChanges extends BasePlugin {
    *
    * The "Revert change" item of the context menu does the same for the changed cells of the selection.
    *
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {object[]} cells The cells, each as `{ physicalRow, prop }`. An entry of `getChanges().cells` works
    * as is.
    * @returns {boolean} `true` when at least one cell was reverted. `false` when none was, and while a change waits

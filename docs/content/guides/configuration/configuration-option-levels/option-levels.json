@@ -518,7 +518,7 @@
       "levels": [
         "columns"
       ],
-      "since": "19.1.0",
+      "since": "20.0.0",
       "note": null
     },
     {
@@ -1280,7 +1280,7 @@
       "levels": [
         "grid"
       ],
-      "since": "19.1.0",
+      "since": "20.0.0",
       "note": null
     },
     {

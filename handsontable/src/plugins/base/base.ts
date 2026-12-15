@@ -709,6 +709,7 @@ export class BasePlugin {
    * `Core#_addHeldChangesListener()`. A plugin that keeps state in step with the values the grid shows
    * passes its `afterChange` listener here too. The function is removed with the plugin's hooks.
    *
+   * @private
    * @param {Function} listener The function to add. It receives the changes and the change source.
    * @param {number} [orderIndex] Its place among the listeners, as in `addHook()`.
    */

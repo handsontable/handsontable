@@ -21,7 +21,7 @@ vue:
 searchCategory: Guides
 category: Data management
 menuTag: new
-addedIn: "19.1.0"
+addedIn: "20.0.0"
 ---
 
 Hold edits as pending changes, review what changed, and save or discard everything at once.
@@ -632,9 +632,9 @@ The plugin adds these classes:
 | `htPendingCell` | A cell that holds a pending value. |
 | `htPendingRow` | A cell of a row or column inserted during the session. |
 | `htPendingRemoved` | A cell of a row or column marked for removal. |
-| `htPendingMarker` | The bar at the start of a pending cell, or on the header of an inserted row. It is drawn only in forced colors mode, where the browser drops the background. |
+| `htPendingMarker` | The bar at the start of a pending cell, or on the header of an inserted row or column. |
 | `htPendingPrevious` | The crossed-out saved value, with `showPrevious: true` and in an affected cell that holds no number. |
-| `htPendingImpact` | A cell whose value follows from a pending change, with `showImpact: true`. In forced colors mode its bar is `htPendingMarker htPendingMarkerImpact` (dotted). |
+| `htPendingImpact` | A cell whose value follows from a pending change, with `showImpact: true`. Its bar is `htPendingMarker htPendingMarkerImpact` (dotted). |
 | `htPendingImpactDelta` | The difference shown before the new value of an affected number, with `htPendingImpactUp` or `htPendingImpactDown` to color a rise and a fall apart. |
 
 The colors come from five theme tokens. The default colors may change before the feature's final release.
@@ -643,7 +643,7 @@ The colors come from five theme tokens. The default colors may change before the
 | --- | --- | --- |
 | `pendingCellBackgroundColor` | `--ht-pending-cell-background-color` | The background of a pending cell and of an inserted row or column. |
 | `pendingCellForegroundColor` | `--ht-pending-cell-foreground-color` | The text of a pending cell. |
-| `pendingCellMarkerColor` | `--ht-pending-cell-marker-color` | The bar at the start of a pending cell, in forced colors mode. |
+| `pendingCellMarkerColor` | `--ht-pending-cell-marker-color` | The bar at the start of a pending cell, and on the header of an inserted row or column. |
 | `pendingRemovedForegroundColor` | `--ht-pending-removed-foreground-color` | The text of a row or column marked for removal. |
 | `pendingImpactForegroundColor` | `--ht-pending-impact-foreground-color` | The difference shown in an affected cell. One color for a rise and a fall. |
 
@@ -668,7 +668,7 @@ The plugin does not rely on color alone:
 - A cell of a removed row or column is described as "marked for removal" and is read-only. **Restore row** and **Restore column** are ordinary context menu items, reached with the menu's own keys.
 - **Revert change** is an ordinary context menu item, reached with the menu's own keys. A reverted cell is no longer described as "unsaved change".
 - A commit announces how many changes were saved, a discard announces "Changes discarded", a revert announces how many changes were reverted, and a refused commit announces how many cells are invalid. The announcements are polite, and need the [`ariaTags`](@/api/options.md#ariatags) option (on by default).
-- In forced colors mode, where the browser drops the background, a pending cell shows a bar at its start, an affected cell a dotted bar, and a removed row its strike line.
+- Besides the background, a pending cell shows a bar at its start, an affected cell a dotted bar, an inserted row or column a bar on its header, and a removed row its strike line. They are borders, so they stay in forced colors mode, where the browser drops the background.
 
 The plugin adds no keyboard shortcuts. For more, see [Accessibility](@/guides/accessibility/accessibility/accessibility.md).
 
@@ -720,7 +720,7 @@ A value the [AsyncValues](@/api/asyncValues.md) plugin resolves during a session
 
 ## Migrate from AG Grid batch editing
 
-If you use batch editing in AG Grid, here is how its API maps to Handsontable's. AG Grid starts a batch with an API call, while Handsontable holds every edit by default (`autoStart: true`). Handsontable also holds inserted and removed rows and columns.
+If you use batch editing in AG Grid, here is how its API maps to Handsontable's. The AG Grid names come from its [Batch Editing](https://www.ag-grid.com/javascript-data-grid/cell-editing-batch/) page (version 37). AG Grid starts a batch with an API call, while Handsontable holds every edit by default (`autoStart: true`). Handsontable also holds inserted and removed rows and columns. In both, sorting, filtering, and summaries use the saved values until the commit.
 
 | AG Grid | Handsontable | Notes |
 | --- | --- | --- |

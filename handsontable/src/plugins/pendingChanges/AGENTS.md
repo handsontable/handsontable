@@ -852,11 +852,11 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   new row, then as a new column (both `htPendingRow`), and never also as changed. The description phrase
   ("marked for removal", "new row", "new column") goes through `cellDescription` at rank
   `PENDING_CHANGE`; a marked cell reads "marked for removal, read only".
-- **The markers are drawn in forced-colors mode only** (`@media not (forced-colors: active)` hides
-  `.htPendingMarker`; Marek, 2026-12-09: the bars were visual noise next to the background, the crossed-out old
-  value and the difference). The elements stay in the DOM in both modes. In forced colors the browser drops the
-  background, so the bar is the one visible cue there; do not remove the elements or the media query.
-  `pending-changes-structure.spec.ts` asserts both: hidden normally, on the header's edge in forced colors.
+- **The markers are drawn in every mode.** They are the cue that is not a color (WCAG 1.4.1): the tint of a
+  changed cell or an inserted row reaches 1.05:1 against a plain cell, and `showPrevious` is off by default. They
+  were hidden outside forced colors for a while as visual noise; that failed 1.4.1 and was reverted in the
+  review of #14619. They are borders, so forced colors keep them. `pending-changes-structure.spec.ts` asserts
+  them on the header's edge.
 - The marker of an inserted row is on its row header, of an inserted column on its column header
   (`htPendingMarkerColumn`), or on the first rendered cell when there is no header. A header keeps its own
   background. A column header that spans several columns is left plain.
@@ -1300,7 +1300,7 @@ The rules:
 - **`affected` order**: by physical row, then by visual column (`#collectAffected()`), whatever order the
   values were kept in.
 - **Drawing** (`decorateImpactCell()`): `htPendingImpact`, the marker with `htPendingMarkerImpact` (a dotted
-  border, drawn in forced colors only), no background. A text-like renderer gets the difference on the value's
+  border), no background. A text-like renderer gets the difference on the value's
   inner side (`span.htPendingImpactDelta`, after the value in the DOM, so a reader meets the value first; the
   stylesheet's `order: -1` draws it before the value in a cell aligned to its end, so the value keeps the cell's
   alignment edge and lines up with the unchanged cells of its column; Marek, 2026-12-09;

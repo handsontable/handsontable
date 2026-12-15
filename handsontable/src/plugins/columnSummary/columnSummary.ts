@@ -386,8 +386,8 @@ export class ColumnSummary extends BasePlugin {
   /**
    * Calculates math for a single endpoint.
    *
-   * The summaries use the committed values while a value overlay holds pending ones (PendingChanges), as
-   * AG Grid aggregation does (`Core#_runOnCommittedValues()`). A `custom` function reads them too, since
+   * The summaries use the committed values while a value overlay holds pending ones (PendingChanges,
+   * `Core#_runOnCommittedValues()`): a summary shows what is saved. A `custom` function reads them too, since
    * it runs inside.
    *
    * @private

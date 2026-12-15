@@ -1743,7 +1743,7 @@ export const REGISTERED_HOOKS = [
    * once per session: again only after a commit or a discard ends the session.
    *
    * @event Hooks#afterStartChanges
-   * @since 19.1.0
+   * @since 20.0.0
    */
   'afterStartChanges',
 
@@ -1752,7 +1752,7 @@ export const REGISTERED_HOOKS = [
    * Return `false` to cancel the commit: the changes stay pending.
    *
    * @event Hooks#beforeCommitChanges
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {object} changes The pending changes, as {@link PendingChanges#getChanges} returns them.
    * @returns {boolean|undefined} Return `false` to cancel the commit.
    * @example
@@ -1771,7 +1771,7 @@ export const REGISTERED_HOOKS = [
    * fired `afterChange` with them.
    *
    * @event Hooks#afterCommitChanges
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {object} changes The changes that were committed, as {@link PendingChanges#getChanges} returned them.
    */
   'afterCommitChanges',
@@ -1781,7 +1781,7 @@ export const REGISTERED_HOOKS = [
    * to cancel the discard: the changes stay pending.
    *
    * @event Hooks#beforeDiscardChanges
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {object} changes The pending changes, as {@link PendingChanges#getChanges} returns them.
    * @returns {boolean|undefined} Return `false` to cancel the discard.
    * @example
@@ -1799,7 +1799,7 @@ export const REGISTERED_HOOKS = [
    * Fired by the {@link PendingChanges} plugin after it threw the pending changes away.
    *
    * @event Hooks#afterDiscardChanges
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {object} changes The changes that were discarded, as {@link PendingChanges#getChanges} returned them.
    */
   'afterDiscardChanges',
@@ -1821,7 +1821,7 @@ export const REGISTERED_HOOKS = [
    * pending value alone does not fire it.
    *
    * @event Hooks#afterUpdateChanges
-   * @since 19.1.0
+   * @since 20.0.0
    * @param {object} summary The counts of what is pending now.
    * @param {boolean} summary.hasChanges What {@link PendingChanges#hasChanges} answers.
    * @param {number} summary.total The changes a commit would save: `cells` plus the inserted and removed rows

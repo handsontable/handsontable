@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Added the PendingChanges plugin, which keeps edits, inserted rows and columns, and removals pending until you commit or discard them.",
+  "title": "Added the PendingChanges plugin, which keeps edits, inserted rows and columns, and removals pending until you commit or discard them. Also, the ColumnSummary plugin no longer empties its summary cells when a `beforeRemoveRow` or `beforeRemoveCol` listener cancels a removal.",
   "type": "added",
   "issueOrPR": 14619,
   "breaking": false,

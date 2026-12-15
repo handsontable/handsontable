@@ -621,14 +621,10 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
       expect(await grid.box(grid.colHeader(1))).toEqual(before.colHeader);
       expect(await grid.box(grid.columnMenuButton(1))).toEqual(before.menuButton);
 
-      // Outside forced-colors mode no bar is drawn: the header's background carries the state.
-      await expect(grid.markerIn(grid.rowHeader(1))).toBeHidden();
-      await expect(grid.markerIn(grid.colHeader(1))).toBeHidden();
-
-      // In forced-colors mode the browser drops the background, and the bars are the cue left. They lie
-      // on the header's own edge, inside its box.
-      await grid.page.emulateMedia({ forcedColors: 'active' });
+      // The bars are the cue that is not a color (WCAG 1.4.1), so they are drawn in every mode, also where
+      // forced colors drop the header's background. They lie on the header's own edge, inside its box.
       await expect(grid.markerIn(grid.rowHeader(1))).toBeVisible();
+      await expect(grid.markerIn(grid.colHeader(1))).toBeVisible();
 
       const rowHeader = await grid.box(grid.rowHeader(1));
       const rowMarker = await grid.box(grid.markerIn(grid.rowHeader(1)));

@@ -2941,7 +2941,7 @@ export default (): Record<string, unknown> => {
      * @memberof Options#
      * @type {Array<string|number>}
      * @default undefined
-     * @since 19.1.0
+     * @since 20.0.0
      * @category PendingChanges
      * @configScope columns
      *
@@ -7013,7 +7013,7 @@ export default (): Record<string, unknown> => {
      * @memberof Options#
      * @type {boolean|object}
      * @default false
-     * @since 19.1.0
+     * @since 20.0.0
      * @category PendingChanges
      * @configScope grid
      *

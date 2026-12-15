@@ -110,16 +110,6 @@
       border-inline-start-style: dotted;
     }
 
-    // The markers are drawn only in forced-colors mode. Outside it the cell background, the crossed-out
-    // old value and the difference carry the state, and the bars were visual noise (product decision,
-    // DEV-4370). In forced-colors mode the browser drops the background, so the bar is the only visible
-    // cue left there. The marker elements stay in the DOM in both modes.
-    @media not (forced-colors: active) {
-      .htPendingMarker {
-        display: none;
-      }
-    }
-
     // The decoration appends its nodes (the marker, the strike line, the hidden messages) after the
     // renderer's own. A checkbox without a label is the renderer's only node and takes its inline-start gap
     // from `.htCheckboxRendererBox:last-child`, which no longer matched once a node followed it: the box
