@@ -452,3 +452,95 @@ for (const direction of ['ltr', 'rtl'] as const) {
   });
 }
 
+/**
+ * A selected cell that turns invalid in place, with the selection left where it is. A key selected the cell, so
+ * its error popup opens at once, without the pointer, and the cell is linked to it: the controller reads the
+ * cell's content again on each render. A cell a click selected opens nothing until the pointer rests on it, as for
+ * any cell a click selects. The cell holds the error alone, or the error and a comment (the stack).
+ */
+const IN_PLACE_CHANGES: Array<{ name: string, run(grid: CellPopupParityPage, page: Page): Promise<void> }> = [
+  {
+    name: 'Ctrl+V pastes an invalid value',
+    run: async(grid, page) => {
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowUp');
+      await expect(grid.cell(0, 0)).toBeFocused();
+      await page.keyboard.press('ControlOrMeta+c');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect(grid.cell(ROW, COL)).toBeFocused();
+      await page.keyboard.press('ControlOrMeta+v');
+    },
+  },
+  {
+    name: 'Delete empties a cell whose validator rejects an empty value',
+    run: async(grid, page) => {
+      await page.keyboard.press('Delete');
+    },
+  },
+  {
+    name: 'Enter commits a typed invalid value and stays on the cell',
+    run: async(grid, page) => {
+      await grid.stayOnEnter();
+      await page.keyboard.type('500');
+      await page.keyboard.press('Enter');
+    },
+  },
+];
+const IN_PLACE_SETUPS: Array<{ name: string, withComment: boolean, holds: ParityVariant }> = [
+  { name: 'the error alone', withComment: false, holds: 'error' },
+  { name: 'the error and a comment', withComment: true, holds: 'stack' },
+];
+
+for (const direction of ['ltr', 'rtl'] as const) {
+  test.describe(`cell popup parity, a selected cell turns invalid in place (${direction})`, {
+    tag: [THEMES_TAG],
+  }, () => {
+    for (const setup of IN_PLACE_SETUPS) {
+      for (const change of IN_PLACE_CHANGES) {
+        test(`a key selected the cell, ${change.name}: ${setup.name} opens at once`, async({ page, theme, bundle }) => {
+          await page.clock.install();
+
+          const grid = new CellPopupParityPage(page, theme, bundle);
+
+          await grid.goto({ direction });
+          await grid.setUpValidCell(setup.withComment);
+          await grid.deselect();
+          await grid.parkPointer();
+          await grid.selectCellWithKey(ROW, COL);
+          await expectOwners(grid, page, { error: null, comment: setup.withComment ? `${ROW},${COL}` : null },
+            'a key selects the valid cell');
+
+          await change.run(grid, page);
+          await expect(grid.cell(ROW, COL)).toHaveClass(/htInvalid/);
+
+          expect(await grid.popupOwners(), 'at once, with no timer run').toEqual(
+            ownersOf(CellPopupParityPage.CELL, setup.holds));
+          await expectOwners(grid, page, ownersOf(CellPopupParityPage.CELL, setup.holds), 'the error popup opens');
+        });
+      }
+
+      test(`a click selected the cell, Delete empties it: ${setup.name} opens on hover only`,
+        async({ page, theme, bundle }) => {
+          await page.clock.install();
+
+          const grid = new CellPopupParityPage(page, theme, bundle);
+
+          await grid.goto({ direction });
+          await grid.setUpValidCell(setup.withComment);
+          await grid.deselect();
+          await grid.cell(ROW, COL).click();
+          await grid.parkPointer();
+          await expectOwners(grid, page, { error: null, comment: null }, 'a click opens nothing at once');
+
+          await page.keyboard.press('Delete');
+          await expect(grid.cell(ROW, COL)).toHaveClass(/htInvalid/);
+          await expectOwners(grid, page, { error: null, comment: null }, 'nothing opens without the pointer');
+
+          await grid.cell(ROW, COL).hover();
+          await expectOwners(grid, page, ownersOf(CellPopupParityPage.CELL, setup.holds), 'the pointer opens it');
+        });
+    }
+  });
+}
+

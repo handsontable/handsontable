@@ -88,6 +88,37 @@ export class CellPopupParityPage extends CommentPopupPage {
   }
 
   /**
+   * Keeps the selection on the edited cell when Enter commits a value.
+   */
+  async stayOnEnter(): Promise<void> {
+    await this.page.evaluate(() => {
+      (window as unknown as ParityWindow).hot.updateSettings({ enterMoves: { row: 0, col: 0 } });
+    });
+  }
+
+  /**
+   * Gives the parity cell a valid quantity, with a comment or without one.
+   */
+  async setUpValidCell(withComment: boolean): Promise<void> {
+    const [row, col] = CellPopupParityPage.CELL;
+
+    await this.page.evaluate(([r, c, comment]) => {
+      const { hot } = window as unknown as ParityWindow;
+      const comments = hot.getPlugin('comments');
+
+      hot.setDataAtCell(r as number, c as number, 1);
+
+      if (comment) {
+        comments.setCommentAtCell(r as number, c as number, 'Count the boxes again.');
+      } else {
+        comments.removeCommentAtCell(r as number, c as number);
+      }
+    }, [row, col, withComment] as const);
+
+    await expect(this.cell(row, col)).not.toHaveClass(/htInvalid/);
+  }
+
+  /**
    * Scrolls the window so that a cell's top edge sits `offset` pixels below the window's top edge, and waits for
    * the scroll to land.
    */
