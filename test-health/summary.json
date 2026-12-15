@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-15T11:19:59.847Z",
+  "generatedAt": "2026-12-15T11:59:18.135Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 502,
+    "tests": 540,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2467
+    "entries": 2506
   },
   "rows": [
     {
@@ -254,7 +254,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 8,
+      "count7": 7,
       "count30": 55,
       "countAll": 55,
       "runs30": 46,
@@ -522,6 +522,40 @@
         "leg": "e2e-classic",
         "status": "failed",
         "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height › a zoomed grid, which the browser lets grow less, still reaches the last row",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 214,
+      "title": "rows past the maximum element height › a zoomed grid, which the browser lets grow less, still reaches the last row",
+      "count7": 2,
+      "count30": 2,
+      "countAll": 2,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox",
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
         "source": "ci"
       },
       "needsTicket": false
@@ -1123,6 +1157,1227 @@
         "leg": "e2e-horizon-min",
         "status": "flaky",
         "error": "Error: expect(locator).toBeInViewport() failed",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height › a grid at its end stays there when it gets taller",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 194,
+      "title": "rows past the maximum element height › a grid at its end stays there when it gets taller",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height › a grid that shrinks back under the limit scrolls by its rows again",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 222,
+      "title": "rows past the maximum element height › a grid that shrinks back under the limit scrolls by its rows again",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height › a page at the end of the grid stays there when the window gets taller",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 204,
+      "title": "rows past the maximum element height › a page at the end of the grid stays there when the window gets taller",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height › rows added at the end keep the rows in view and the pace of the wheel",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 160,
+      "title": "rows past the maximum element height › rows added at the end keep the rows in view and the pace of the wheel",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height › the row move guideline stands under the row the pointer is over",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 150,
+      "title": "rows past the maximum element height › the row move guideline stands under the row the pointer is over",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder › a dragged scrollbar shows the rows on the way and leaves them in place when released",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 100,
+      "title": "rows past the maximum element height, scrolled by the holder › a dragged scrollbar shows the rows on the way and leaves them in place when released",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder › a native scroll reaches the last row and comes back to the first",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 31,
+      "title": "rows past the maximum element height, scrolled by the holder › a native scroll reaches the last row and comes back to the first",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder › every wheel step moves the rows on and leaves no blank area",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 73,
+      "title": "rows past the maximum element height, scrolled by the holder › every wheel step moves the rows on and leaves no blank area",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder › rows added above keep the visible area where it is",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 114,
+      "title": "rows past the maximum element height, scrolled by the holder › rows added above keep the visible area where it is",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder › scrollViewportTo() puts the row at the top of the visible area",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 46,
+      "title": "rows past the maximum element height, scrolled by the holder › scrollViewportTo() puts the row at the top of the visible area",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder › selecting a cell brings its row into view, wherever the row is",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 39,
+      "title": "rows past the maximum element height, scrolled by the holder › selecting a cell brings its row into view, wherever the row is",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder › the editor opens on its cell",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 128,
+      "title": "rows past the maximum element height, scrolled by the holder › the editor opens on its cell",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder › the keyboard moves to the last row and through the rows before it",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 54,
+      "title": "rows past the maximum element height, scrolled by the holder › the keyboard moves to the last row and through the rows before it",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder, with frozen rows and columns › a dragged scrollbar shows the rows on the way and leaves them in place when released",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 100,
+      "title": "rows past the maximum element height, scrolled by the holder, with frozen rows and columns › a dragged scrollbar shows the rows on the way and leaves them in place when released",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder, with frozen rows and columns › a native scroll reaches the last row and comes back to the first",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 31,
+      "title": "rows past the maximum element height, scrolled by the holder, with frozen rows and columns › a native scroll reaches the last row and comes back to the first",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder, with frozen rows and columns › every wheel step moves the rows on and leaves no blank area",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 73,
+      "title": "rows past the maximum element height, scrolled by the holder, with frozen rows and columns › every wheel step moves the rows on and leaves no blank area",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder, with frozen rows and columns › rows added above keep the visible area where it is",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 114,
+      "title": "rows past the maximum element height, scrolled by the holder, with frozen rows and columns › rows added above keep the visible area where it is",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder, with frozen rows and columns › scrollViewportTo() puts the row at the top of the visible area",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 46,
+      "title": "rows past the maximum element height, scrolled by the holder, with frozen rows and columns › scrollViewportTo() puts the row at the top of the visible area",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder, with frozen rows and columns › selecting a cell brings its row into view, wherever the row is",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 39,
+      "title": "rows past the maximum element height, scrolled by the holder, with frozen rows and columns › selecting a cell brings its row into view, wherever the row is",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder, with frozen rows and columns › the editor opens on its cell",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 128,
+      "title": "rows past the maximum element height, scrolled by the holder, with frozen rows and columns › the editor opens on its cell",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the holder, with frozen rows and columns › the keyboard moves to the last row and through the rows before it",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 54,
+      "title": "rows past the maximum element height, scrolled by the holder, with frozen rows and columns › the keyboard moves to the last row and through the rows before it",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window › a dragged scrollbar shows the rows on the way and leaves them in place when released",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 100,
+      "title": "rows past the maximum element height, scrolled by the window › a dragged scrollbar shows the rows on the way and leaves them in place when released",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window › a native scroll reaches the last row and comes back to the first",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 31,
+      "title": "rows past the maximum element height, scrolled by the window › a native scroll reaches the last row and comes back to the first",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window › every wheel step moves the rows on and leaves no blank area",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 73,
+      "title": "rows past the maximum element height, scrolled by the window › every wheel step moves the rows on and leaves no blank area",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window › rows added above keep the visible area where it is",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 114,
+      "title": "rows past the maximum element height, scrolled by the window › rows added above keep the visible area where it is",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window › scrollViewportTo() puts the row at the top of the visible area",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 46,
+      "title": "rows past the maximum element height, scrolled by the window › scrollViewportTo() puts the row at the top of the visible area",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window › selecting a cell brings its row into view, wherever the row is",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 39,
+      "title": "rows past the maximum element height, scrolled by the window › selecting a cell brings its row into view, wherever the row is",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window › the editor opens on its cell",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 128,
+      "title": "rows past the maximum element height, scrolled by the window › the editor opens on its cell",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window › the keyboard moves to the last row and through the rows before it",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 54,
+      "title": "rows past the maximum element height, scrolled by the window › the keyboard moves to the last row and through the rows before it",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window, with frozen rows and columns › a dragged scrollbar shows the rows on the way and leaves them in place when released",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 100,
+      "title": "rows past the maximum element height, scrolled by the window, with frozen rows and columns › a dragged scrollbar shows the rows on the way and leaves them in place when released",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window, with frozen rows and columns › a native scroll reaches the last row and comes back to the first",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 31,
+      "title": "rows past the maximum element height, scrolled by the window, with frozen rows and columns › a native scroll reaches the last row and comes back to the first",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window, with frozen rows and columns › every wheel step moves the rows on and leaves no blank area",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 73,
+      "title": "rows past the maximum element height, scrolled by the window, with frozen rows and columns › every wheel step moves the rows on and leaves no blank area",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window, with frozen rows and columns › rows added above keep the visible area where it is",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 114,
+      "title": "rows past the maximum element height, scrolled by the window, with frozen rows and columns › rows added above keep the visible area where it is",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window, with frozen rows and columns › scrollViewportTo() puts the row at the top of the visible area",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 46,
+      "title": "rows past the maximum element height, scrolled by the window, with frozen rows and columns › scrollViewportTo() puts the row at the top of the visible area",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window, with frozen rows and columns › selecting a cell brings its row into view, wherever the row is",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 39,
+      "title": "rows past the maximum element height, scrolled by the window, with frozen rows and columns › selecting a cell brings its row into view, wherever the row is",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window, with frozen rows and columns › the editor opens on its cell",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 128,
+      "title": "rows past the maximum element height, scrolled by the window, with frozen rows and columns › the editor opens on its cell",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height, scrolled by the window, with frozen rows and columns › the keyboard moves to the last row and through the rows before it",
+      "tier": "playwright",
+      "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
+      "line": 54,
+      "title": "rows past the maximum element height, scrolled by the window, with frozen rows and columns › the keyboard moves to the last row and through the rows before it",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 1,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T11:58:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49525169686",
+        "branch": "feature/DEV-4429_Reach-rows-past-max-element-height",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": false
