@@ -2,7 +2,7 @@
 type: how-to
 title: Migrating from 16.2 to 17.0
 metaTitle: Migrating from 16.2 to 17.0 - JavaScript Data Grid | Handsontable
-description: Migrate from Handsontable 16.2 to Handsontable 17.0, released on released on March 09, 2025.
+description: Migrate from Handsontable 16.2 to Handsontable 17.0, released on March 9, 2026.
 permalink: /migration-from-16.2-to-17.0
 canonicalUrl: /migration-from-16.2-to-17.0
 pageClass: migration-guide
@@ -15,7 +15,7 @@ vue:
 searchCategory: Guides
 category: Upgrade and migration
 ---
-Migrate from Handsontable 16.2 to Handsontable 17.0, released on March 09, 2025.
+Migrate from Handsontable 16.2 to Handsontable 17.0, released on March 9, 2026.
 
 More information about this release can be found in the [`17.0.0` release blog post](https://handsontable.com/blog/handsontable-17.0.0-multiselect-cell-type-simpler-custom-cells-and-a-new-themes-api).<br/>
 For a detailed list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md#_17-0-0).

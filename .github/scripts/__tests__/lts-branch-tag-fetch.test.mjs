@@ -7,7 +7,7 @@ import path from 'node:path';
 import { repoRoot } from '../lib/repo-root.mjs';
 import { job, steps } from '../lib/workflow-text.mjs';
 
-// `stable-merge` runs "Move version tag to post-merge master commit" and then
+// `stable-merge` runs "Move version tag to the post-merge commit" and then
 // "Create LTS branch for previous even major version". The first step moves the
 // remote `X.0.0` tag with the API; the checkout still holds the old local tag.
 // A bare `git fetch --tags origin` after that dies with
@@ -16,7 +16,7 @@ import { job, steps } from '../lib/workflow-text.mjs';
 // the move has to touch only the previous major's tags, with force.
 
 const publishYml = readFileSync(path.join(repoRoot(), '.github/workflows/publish.yml'), 'utf8');
-const MOVE_STEP = 'Move version tag to post-merge master commit';
+const MOVE_STEP = 'Move version tag to the post-merge commit';
 const LTS_STEP = 'Create LTS branch for previous even major version';
 
 // A developer's global git config can sign commits or set core.hooksPath, and a git hook

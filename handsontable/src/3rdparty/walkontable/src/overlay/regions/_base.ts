@@ -49,6 +49,7 @@ export function createOverlayDeps(ctx: EngineContext) {
     rootDocument: ctx.rootDocument,
     rootWindow: ctx.rootWindow,
     geometryReader: ctx.geometryReader,
+    rowScrollScale: ctx.rowScrollScale,
     // The master table (its DOM elements are mirrored onto the overlay at construction).
     getWtTable: ctx.getWtTable,
     // Resolved when the overlay builds its clone (see `createCloneDeps`). The clone shares the
@@ -696,7 +697,7 @@ export abstract class Overlay {
     // spreader-based offsets on every holder-owned axis to align with the visible cell (#10403).
     const tableScrollPosition = {
       horizontal: wtViewport.isHorizontallyScrollableByWindow() ? 0 : wtOverlays.inlineStartOverlay.getScrollPosition(),
-      vertical: wtViewport.isVerticallyScrollableByWindow() ? 0 : wtOverlays.topOverlay.getScrollPosition(),
+      vertical: wtViewport.isVerticallyScrollableByWindow() ? 0 : wtOverlays.topOverlay.getNativeScrollPosition(),
     };
     let horizontalOffset = 0;
     let verticalOffset = 0;
@@ -753,7 +754,7 @@ export abstract class Overlay {
     // with the page too, so subtracting it would offset the result by the whole page scroll.
     const tableScrollPosition = {
       horizontal: wtViewport.isHorizontallyScrollableByWindow() ? 0 : wtOverlays.inlineStartOverlay.getScrollPosition(),
-      vertical: wtViewport.isVerticallyScrollableByWindow() ? 0 : wtOverlays.topOverlay.getScrollPosition(),
+      vertical: wtViewport.isVerticallyScrollableByWindow() ? 0 : wtOverlays.topOverlay.getNativeScrollPosition(),
     };
     let horizontalOffset = 0;
     let verticalOffset = 0;
@@ -808,6 +809,23 @@ export abstract class Overlay {
       previous?.classList.contains(CLONE_CLASS_NAMES.get(CLONE_TOP) as string) ? previous : null;
 
     tableParent.insertBefore(clone, topClone ?? masterRoot);
+  }
+
+  /**
+   * Makes the clone's hider as tall as the master's, for the clones that carry every row. They scroll by the
+   * same offsets as the master, so a hider shorter by a few pixels holds the master back from the last rows.
+   */
+  syncHiderHeight() {
+    if (!this.clone) {
+      return;
+    }
+
+    const { rowScrollScale } = this.#deps;
+    const elementHeight = rowScrollScale.getElementHeight();
+    const hiderStyle = this.clone.wtTable.hider.style;
+
+    hiderStyle.height = elementHeight === null ? '' : `${elementHeight}px`;
+    hiderStyle.overflowY = rowScrollScale.isScaled() ? 'clip' : '';
   }
 
   /**

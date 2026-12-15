@@ -94,6 +94,12 @@ Using row virtualization has the following side effects:
 - A screen reader reads only the rows that are in the DOM. The grid states the number of rows in `aria-rowcount`.
   Read more in the
   [Accessibility](@/guides/accessibility/accessibility/accessibility.md#screen-readers-and-row-virtualization) guide.
+- Browsers limit the height of an element. When all rows together are taller than that limit, the mouse wheel, touch, and
+  the scrollbar move the grid by more than the distance you scroll. The limit is about 33.5 million pixels in Chrome and
+  Safari, and about 8.9 million pixels in Firefox. In Chrome, it gets lower on high-density screens and at a higher
+  browser zoom. For example, 1,000,000 rows of 29 pixels scroll about 1.75 times faster in Chrome on a screen with a
+  device pixel ratio of 2, and about 3.3 times faster in Firefox. The keyboard and the API still scroll to the exact
+  row.
 
 ## Related articles
 
