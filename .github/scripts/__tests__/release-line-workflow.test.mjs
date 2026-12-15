@@ -309,7 +309,7 @@ test('the pull request falls back to the workflow token, then to a link, and a r
   withOrigin((origin) => {
     mergePatch(origin, '19.0.1', 'master', { GH_DENY: 'app' });
     assert.match(origin.readLog(), /\[workflow\] pr create/);
-    assert.match(readFileSync(origin.env.GITHUB_STEP_SUMMARY, 'utf8'), /close and reopen it/);
+    assert.match(readFileSync(origin.env.GITHUB_STEP_SUMMARY, 'utf8'), /approve the workflows to run/);
 
     const pushed = origin.onOrigin('merge/19.0.1-to-develop');
 

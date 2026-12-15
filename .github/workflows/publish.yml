@@ -1833,8 +1833,9 @@ jobs:
 
       # A person merges this pull request, so it must not hold back the publish.
       # It is opened with the App token because a pull request opened with
-      # GITHUB_TOKEN gets no CI until it is closed and reopened; that token is
-      # the fallback, as the App may lack the `pull_requests: write` permission.
+      # GITHUB_TOKEN runs no CI until a maintainer approves its workflows; that
+      # token is the fallback, as the App may lack the `pull_requests: write`
+      # permission.
       - name: Prepare the merge-back pull request
         id: merge-back
         if: ${{ needs.stable-prepare.outputs.is-patch == 'true' }}
@@ -1878,7 +1879,7 @@ jobs:
                 --title "Merge ${VERSION} back to develop" --body-file "$BODY_FILE" || true)
 
               if [ -n "$PR_URL" ] && [ "$TOKEN" = "$WORKFLOW_TOKEN" ]; then
-                NOTE="The release App could not open it, so its checks do not start: close and reopen it first."
+                NOTE="The release App could not open it, so its checks wait: approve the workflows to run on the pull request."
                 echo "::warning::${NOTE}"
               fi
             fi

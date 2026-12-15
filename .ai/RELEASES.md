@@ -60,7 +60,7 @@ The `approvers` environment holds every npm and NuGet publish, as for a minor.
 - **Newest line: use "Create a merge commit".** The commit has the release branch as its second parent. A squash drops it, and the next release then conflicts with `master`. The repository allows squash merges only, so a repository admin turns merge commits on for this merge, and off again after it.
 - **It carries the release commits, with their task IDs.** On the newest line the second parent brings them in, as in every merge-back. The description leaves the IDs out.
 - **LTS line: squash as usual.** The pull request has no version bumps, because `develop` is on a newer line.
-- **No checks started?** The release App could not open the pull request, so `GITHUB_TOKEN` did. Close it and reopen it.
+- **No checks started?** The release App could not open the pull request, so `GITHUB_TOKEN` did. Approve the workflows to run on the pull request.
 - **The fix is already in a newer release's changelog?** Remove the duplicate line by hand.
 
 When the step failed, fetch the branches and tags, build the commit locally, and push it to a branch:
