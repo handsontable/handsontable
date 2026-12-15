@@ -226,3 +226,16 @@ test('the checkout and the branches stay as they were', () => {
     assert.equal(git('worktree', 'list').split('\n').length, 1);
   });
 });
+
+test('a hand run with no tags fetched, or with a wrong version, says so and leaves nothing behind', () => {
+  withRelease(({ cwd, git }) => {
+    git('tag', '--delete', '2.0.0');
+
+    for (const isLts of [true, false]) {
+      assert.throws(() => buildMergeBack({ ...INPUT, isLts, cwd }), /No stable release found below 2\.0\.1/);
+    }
+
+    assert.throws(() => buildMergeBack({ ...INPUT, version: '2.0', isLts: false, cwd }), /not a stable version/);
+    assert.equal(git('worktree', 'list').split('\n').length, 1);
+  });
+});

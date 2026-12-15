@@ -188,12 +188,21 @@ function contains(cwd, ancestor, descendant) {
  *
  * @param {string} version The patch version.
  * @param {string[]} tags The repository's tags.
- * @returns {string|null} The previous version, or null when the minor has no release below it.
+ * @returns {string} The previous version. It throws when the minor has no release below the patch.
  */
 export function previousRelease(version, tags) {
-  const [major, minor] = parse(version);
+  if (!parse(version)) {
+    throw new Error(`"${version}" is not a stable version. Expected X.Y.Z.`);
+  }
 
-  return newestStable(tags.filter(tag => tag.startsWith(`${major}.${minor}.`) && parse(tag) && compareVersions(tag, version) < 0));
+  const [major, minor] = parse(version);
+  const previous = newestStable(tags.filter(tag => tag.startsWith(`${major}.${minor}.`) && parse(tag) && compareVersions(tag, version) < 0));
+
+  if (previous === null) {
+    throw new Error(`No stable release found below ${version} in its minor, so there is nothing to patch. Are the tags fetched?`);
+  }
+
+  return previous;
 }
 
 /**
@@ -212,18 +221,14 @@ function releaseCommits(cwd, tag) {
 }
 
 /**
- * Finds the previous release of a patch, or fails.
+ * Finds the previous release of a patch and its commits.
  *
  * @param {string} cwd The repository.
  * @param {string} version The patch version.
  * @returns {{previous: string, commits: string[]}} The previous version and the commits its tag can stand for.
  */
-function requirePrevious(cwd, version) {
+function previousCommits(cwd, version) {
   const previous = previousRelease(version, git(cwd, 'tag', '--list').split('\n'));
-
-  if (previous === null) {
-    throw new Error(`No stable release found below ${version} in its minor, so there is nothing to patch.`);
-  }
 
   return { previous, commits: releaseCommits(cwd, previous) };
 }
@@ -248,7 +253,7 @@ export function patchBase({ version, isLts, mergeTarget, cwd = process.cwd() }) 
     throw new Error(`${newest} is already released, so ${version} cannot be cut.`);
   }
 
-  const { previous, commits } = requirePrevious(cwd, version);
+  const { previous, commits } = previousCommits(cwd, version);
   const branch = isLts ? `origin/${mergeTarget}` : `origin/release/${previous}`;
   const branchSha = commitOf(cwd, branch);
   const isUsable = branchSha !== null && commits.some(commit => contains(cwd, commit, branchSha));
@@ -280,7 +285,7 @@ export function patchBase({ version, isLts, mergeTarget, cwd = process.cwd() }) 
  * @returns {string} The previous release the branch continues.
  */
 export function checkPatchBranch({ version, ref, develop = 'origin/develop', cwd = process.cwd() }) {
-  const { previous, commits } = requirePrevious(cwd, version);
+  const { previous, commits } = previousCommits(cwd, version);
 
   // What the branch shares with develop has to be part of the previous release, or of its branch,
   // which a patch is cut from. `--all`, because histories that merged into each other share more

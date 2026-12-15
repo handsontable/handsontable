@@ -129,7 +129,8 @@ test('the previous release is the highest stable tag of the same minor below the
 
   assert.equal(previousRelease('19.0.2', tags), '19.0.1');
   assert.equal(previousRelease('19.0.11', tags), '19.0.10');
-  assert.equal(previousRelease('20.0.1', tags), null);
+  assert.throws(() => previousRelease('20.0.1', tags), /No stable release found below 20\.0\.1/);
+  assert.throws(() => previousRelease('19.0', tags), /not a stable version/);
 });
 
 /**
