@@ -30,6 +30,7 @@ import { printTree } from '../lib/print.mjs';
 import { createHop, isReference } from '../lib/resolve.mjs';
 import { suggestFor } from '../lib/suggest/index.mjs';
 import { findReferences, identifierIndex, lookup, referenceSpace } from '../lib/scope.mjs';
+import { withMatchCount } from '../lib/spots.mjs';
 import { blankCodeComments, blankHtmlComments, blankToolComments } from '../lib/tool-comments.mjs';
 import { CSS_PRECHECK } from '../adapters/css.mjs';
 import { TEMPLATE_PRECHECK } from '../adapters/template.mjs';
@@ -3903,6 +3904,9 @@ function applyRule(env, rule) {
     return;
   }
 
+  const spotMessage = shown.variableMessage && matches.every(match => match.variable)
+    ? shown.variableMessage : shown.message;
+
   ctx.report({
     ruleId: rule.id,
     severity,
@@ -3911,9 +3915,8 @@ function applyRule(env, rule) {
     ...(matches.some(match => match.column !== undefined) ? { markColumns: matches.map(match => match.column) } : {}),
     ...(suggestions.size > 0 ? { suggestions: matches.filter(match => suggestions.has(match))
       .map(match => suggestions.get(match)) } : {}),
-    message: `${shown.variableMessage && matches.every(match => match.variable)
-      ? shown.variableMessage : shown.message} `
-      + `This part has ${matches.length} matches.`,
+    spotMessage,
+    message: withMatchCount(spotMessage, matches.length),
   });
 }
 
