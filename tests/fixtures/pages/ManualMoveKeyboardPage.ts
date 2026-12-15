@@ -17,17 +17,20 @@ type HotWindow = Window & {
     getSourceData(): unknown[];
     loadData(data: unknown[]): void;
     getDataAtCol(col: number): unknown[];
+    setDataAtCell(row: number, col: number, value: unknown): void;
     getSelected(): number[][] | undefined;
     selectCell(row: number, col: number, endRow?: number, endCol?: number): boolean;
     selectCells(ranges: number[][]): boolean;
     updateSettings(settings: Record<string, unknown>): void;
     getPlugin(name: 'undoRedo'): { isUndoAvailable(): boolean };
     getPlugin(name: 'manualColumnMove'): { destroy(): void };
+    getPlugin(name: 'autoColumnSize'): { recalculateAllColumnsWidth(): void };
     destroy(): void;
     rootElement: HTMLElement;
     getSelectedRangeActive(): { highlight: { row: number; col: number } } | undefined;
     addHook(name: string, callback: (...args: unknown[]) => unknown, orderIndex?: number): void;
     deselectCell(): void;
+    batch(callback: () => void): void;
     unlisten(): void;
   };
   moves: MoveRecord[];
@@ -223,6 +226,36 @@ export class ManualMoveKeyboardPage {
   }
 
   /**
+   * Runs an empty `batch()`, an operation that writes nothing.
+   */
+  async runEmptyBatch(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as HotWindow).hot.batch(() => {}));
+  }
+
+  /**
+   * Measures every column again, as AutoColumnSize does on its own for the columns it measures after a draw.
+   */
+  async measureColumns(): Promise<void> {
+    await this.page.evaluate(() =>
+      (window as unknown as HotWindow).hot.getPlugin('autoColumnSize').recalculateAllColumnsWidth());
+  }
+
+  /**
+   * Makes every `afterColumnMove` write a cell, as an application that saves the order next to the data does.
+   */
+  async writeOnEachColumnMove(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as HotWindow;
+      let count = 0;
+
+      win.hot.addHook('afterColumnMove', () => {
+        count += 1;
+        win.hot.setDataAtCell(5, 5, `moved ${count}`);
+      });
+    });
+  }
+
+  /**
    * Reads how many moves `vetoMoves()` refused.
    */
   async vetoedCount(): Promise<number> {
@@ -252,6 +285,27 @@ export class ManualMoveKeyboardPage {
    */
   async columnOrder(): Promise<unknown[]> {
     return this.page.evaluate(() => (window as unknown as HotWindow).hot.getDataAtRow(0));
+  }
+
+  /**
+   * Reads the values of a visual column.
+   *
+   * @param {number} col The visual column.
+   */
+  async columnValues(col: number): Promise<unknown[]> {
+    return this.page.evaluate(index => (window as unknown as HotWindow).hot.getDataAtCol(index), col);
+  }
+
+  /**
+   * Writes a cell through the API, as an application's timer or save callback does.
+   *
+   * @param {number} row The visual row.
+   * @param {number} col The visual column.
+   * @param {unknown} value The value.
+   */
+  async writeCell(row: number, col: number, value: unknown): Promise<void> {
+    await this.page.evaluate(([r, c, v]) => (window as unknown as HotWindow).hot.setDataAtCell(r as number, c as number, v),
+      [row, col, value]);
   }
 
   /**

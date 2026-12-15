@@ -131,6 +131,11 @@ export class OperationScope {
    */
   #broken = new WeakSet<OperationTransaction>();
   /**
+   * The held transactions that end before something else opens one (`hold(onForeignOperation)`), in the order
+   * their holds were taken.
+   */
+  #yieldingHolds: Map<OperationTransaction, () => void> = new Map();
+  /**
    * The order each journal entry was recorded in, across every transaction – what puts the entries of
    * two transactions that ran interleaved back into one sequence.
    */
@@ -291,6 +296,27 @@ export class OperationScope {
   }
 
   /**
+   * Runs the callback as an operation of the grid's own bookkeeping (a measured size, the page of an
+   * automatic page size), which changes nothing a user did. It is `run()`, except that a step a gesture holds
+   * open between its steps (`hold(onForeignOperation)`) takes it in and goes on, instead of ending.
+   *
+   * @param {string} name The operation name.
+   * @param {Function} callback The operation.
+   * @returns {*} The callback's return value.
+   */
+  runBookkeeping<T>(name: string, callback: () => T): T {
+    if (this.#suppressDepth === 0 && this.#stack.length === 0) {
+      const [held] = this.#yieldingHolds.keys();
+
+      if (held && !this.#settled.has(held)) {
+        return this.#runInside(held, callback);
+      }
+    }
+
+    return this.run(name, undefined, callback);
+  }
+
+  /**
    * Starts an operation. Each call must be matched by one `leave()` call – prefer `run()`.
    *
    * @param {string} name The operation name.
@@ -310,6 +336,8 @@ export class OperationScope {
 
       return;
     }
+
+    this.#yieldHolds();
 
     const transaction: OperationTransaction = {
       id: this.#nextId,
@@ -373,9 +401,16 @@ export class OperationScope {
    * a change that waits for an asynchronous validator: the transaction must record the values the
    * change writes once the validator answers.
    *
+   * A hold a gesture keeps between its steps (a keyboard move) passes `onForeignOperation`, which runs
+   * right before a transaction of something else opens. The gesture ends there and releases the hold, so
+   * its step settles with the state it made. Otherwise the state before the other step, read as that one
+   * opens, already holds the gesture's changes, and they end up in no step at all. `runBookkeeping()`
+   * does not count as something else.
+   *
+   * @param {Function} [onForeignOperation] Called once, before a transaction of something else opens.
    * @returns {OperationHold}
    */
-  hold(): OperationHold {
+  hold(onForeignOperation?: () => void): OperationHold {
     if (this.#suppressDepth > 0) {
       return this.#suppressedHold;
     }
@@ -387,6 +422,10 @@ export class OperationScope {
     }
 
     transaction.holds += 1;
+
+    if (onForeignOperation) {
+      this.#yieldingHolds.set(transaction, onForeignOperation);
+    }
 
     let released = false;
 
@@ -411,6 +450,11 @@ export class OperationScope {
 
         released = true;
         transaction.holds -= 1;
+
+        if (onForeignOperation) {
+          this.#yieldingHolds.delete(transaction);
+        }
+
         this.#settleIfDone(transaction);
       },
     };
@@ -476,6 +520,7 @@ export class OperationScope {
     this.#stack.length = 0;
     this.#openListeners.clear();
     this.#settleListeners.clear();
+    this.#yieldingHolds.clear();
     this.#journaling = false;
   }
 
@@ -524,6 +569,16 @@ export class OperationScope {
       // The last hold can be released inside its own continuation, while `depth` still counted it.
       this.#settleIfDone(transaction);
     }
+  }
+
+  /**
+   * Tells the gestures that hold a step open to end, before a transaction of something else opens.
+   */
+  #yieldHolds() {
+    Array.from(this.#yieldingHolds).forEach(([transaction, onForeignOperation]) => {
+      this.#yieldingHolds.delete(transaction);
+      onForeignOperation();
+    });
   }
 
   /**

@@ -29,13 +29,14 @@ function createMoveItem(
   return {
     key,
     name(this: HotInstance): string {
-      return this.getTranslatedPhrase(phrase) as string;
+      return this.getTranslatedPhrase(phrase, mover.getPluralForm()) as string;
     },
     callback(this: HotInstance) {
-      mover.step(getDirection(this));
+      mover.menuStep(getDirection(this));
     },
     // `executeCommand()` reaches an item the menu hides, and it gates on `disabled`, not `hidden`. A step the
-    // plugin refuses (an edge, the frozen end columns) is disabled too, so a click never does nothing.
+    // plugin refuses (an edge, the frozen end columns) is disabled too. A `before*Move` hook answers only when the
+    // move runs, so a step it refuses stays enabled and announces the refusal.
     disabled(this: HotInstance) {
       return !mover.canStep(getDirection(this));
     },

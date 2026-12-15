@@ -51,8 +51,8 @@ const AFTER_FILTERS_ORDER_INDEX = 1;
  *
  * Columns also move without a drag. `Ctrl`/`Cmd`+`Alt`+`G` starts a keyboard move of the columns of the selected
  * cells: the left and right arrow keys move the columns one place, `Enter` ends the move, and `Escape` puts the
- * columns back. The context menu and the column menu list the `move_column_left` and `move_column_right` items
- * while the plugin is enabled.
+ * columns back. The default context menu lists the `move_column_left` and `move_column_right` items while the plugin
+ * is enabled. The column menu lists them only when the `dropdownMenu` option names them.
  *
  * @class ManualColumnMove
  * @plugin ManualColumnMove

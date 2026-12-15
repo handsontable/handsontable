@@ -47,13 +47,15 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   core's `operationScope.destroy()` runs first and empties the stack, so the release records nothing and throws
   nothing there.
 - **The end is announced (`MANUAL_MOVE_FINISHED`) and shown.** `#finish()` announces it on `Enter`, on a selection
-  change, on another key and on `cancel()`; `Escape` announces `Canceled.`, or `MANUAL_MOVE_BLOCKED` when a
+  change, on another key and on `cancel()`; `Escape` announces `Canceled.`, or `MANUAL_MOVE_REFUSED` when a
   `before*Move` hook refused the move back (the block stays and the move is recorded there). While the mode runs the
   grid's root carries `on-keyboard-moving--columns` or `--rows` (`MoveAxis#keyboardMovingClassName`), and the move
   plugins' stylesheets outline the highlighted headers with `--ht-move-indicator-color`. An outline, not a shadow,
   so it stays in forced colors mode. `tests/e2e/manual-move-keyboard-cue.spec.ts` pins it on every theme.
 - **Any key that is not the mode's own ends the mode** (`onBeforeKeyDown`, registered on `beforeKeyDown`): the
-  arrows of the axis, `Enter`, `Escape`, the modifiers alone and the starting chord keep it. Without that, a letter
+  arrows of the axis, `Enter` and `Escape` pressed with no modifier, the modifiers alone and the starting chord keep
+  it (`#isModeKey()`). A mode key with a modifier is another key: `Ctrl`/`Cmd`+`Enter` fills the selection, and while
+  it kept the mode the fill was written in the middle of the move. Without the rule, a letter
   opened the editor, `Escape` closed it without changing the selection, and the next arrow moved the column instead
   of the selection. `Ctrl`/`Cmd`+`Alt`+`R` ends it the same way, so the move and the keyboard resize never run
   together. The starting chord pressed during a move is claimed by its shortcut (`runOnlyIf` is true while the mode
@@ -63,7 +65,21 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
 - **A step the plugin refuses fires no hook and is announced.** `#getPossibleStep()` asks `isMovePossible()` before
   `drag*()`, so pressing an arrow into the `fixedColumnsEnd` band does not fire a pair of hooks with
   `movePossible: false` on each press, and the menu item is disabled for the same reason. A keyboard step that could
-  not move (the edge, the band, a vetoing `before*Move` hook) announces `MANUAL_MOVE_BLOCKED`.
+  not move because of the edge or the band announces `MANUAL_MOVE_BLOCKED`.
+- **A step a `before*Move` hook refuses announces `MANUAL_MOVE_REFUSED`, from the keyboard and from a menu item.** It
+  is not an edge, so the "cannot move further" phrase was wrong for it. The hook answers only when the move runs, so
+  the menu item of such a step stays enabled: asking the hook to decide `disabled` would fire it on every menu open.
+- **Anything else that opens a transaction ends the mode first, and the move is recorded.** A move changes index maps
+  only, which are in UndoRedo's snapshot and not in the journal, so UndoRedo does not see the held move as a join
+  host (`#findHost()`): the next transaction to open, even an empty `batch()`, moved `#lastState` past the move, and
+  the move ended up in no undo step. `start()` therefore takes the hold with `scope.hold(() => this.#finish())`, and
+  `OperationScope#enter()` runs that callback before the other transaction opens. Do not replace it with
+  `beforeChange` or the row and column hooks: they run after the transaction opened, which is too late, and they miss
+  a hide, a sort and a `batch()`. A change a move hook makes during a step runs inside the move and stays in it. The
+  grid's own measurements (`_batchExecutionWithoutHooks()`) go through `runBookkeeping()`, which joins the held move:
+  otherwise AutoColumnSize measuring a column after a step ended the move.
+- **The labels and the start announcement have a plural.** The four item phrases and the two `*_STARTED` phrases are
+  `[singular, plural]` pairs, and `getPluralForm()` picks by the size of the selected block.
 - **Every step goes through `drag*()`, not `move*()`.** `drag*()` converts the drop index with `countFinalIndex()`
   and calls `move*()`, so it is one pair of hooks, and the hooks get the drop index a pointer drop would give.
 - **NestedRows turns the row move off.** Its `beforeRowMove` listener (`../../plugins/nestedRows/utils/rowMoveController.ts`)

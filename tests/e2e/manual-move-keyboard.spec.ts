@@ -5,6 +5,7 @@ const COLUMNS = ['A1', 'B1', 'C1', 'D1', 'E1', 'F1'];
 const ROWS = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'];
 const BLOCKED = 'Cannot move further in this direction.';
 const FINISHED = 'Move finished.';
+const REFUSED = 'This move is not allowed.';
 
 /**
  * Moving columns and rows without a drag. The keyboard path is a move mode (`Ctrl`/`Cmd`+`Alt`+`G`, the arrow
@@ -73,7 +74,9 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
     test('moves a block of selected columns together', async() => {
       await grid.columnHeaderLabel(1).click();
       await grid.columnHeaderLabel(2).click({ modifiers: ['Shift'] });
-      await press('ControlOrMeta+Alt+g', 'ArrowRight', 'Enter');
+      await press('ControlOrMeta+Alt+g');
+      await expect(grid.politeRegion()).toContainText('Moving the columns');
+      await press('ArrowRight', 'Enter');
 
       expect(await grid.columnOrder()).toEqual(['A1', 'D1', 'B1', 'C1', 'E1', 'F1']);
       expect(await grid.selected()).toEqual([[-1, 2, 5, 3]]);
@@ -183,12 +186,123 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await grid.vetoMoves();
       await press('Escape');
 
-      await expect(grid.politeRegion()).toHaveText(BLOCKED);
+      await expect(grid.politeRegion()).toHaveText(REFUSED);
       expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
       expect(await grid.isMarkedAsMoving('columns')).toBe(false);
 
       // the move is recorded where the block stayed
       expect(await grid.isUndoAvailable()).toBe(true);
+    });
+
+    test('a move key pressed with a modifier ends the move and does what the grid does with it', async() => {
+      await grid.cell(1, 1).click();
+      await grid.cell(3, 1).click({ modifiers: ['Shift'] });
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
+
+      // Ctrl/Cmd+Enter fills the selection with the value of its active cell, after the move ended
+      await press('ControlOrMeta+Enter');
+      await expect(grid.politeRegion()).toHaveText(FINISHED);
+      expect((await grid.columnValues(2)).slice(1, 4)).toEqual(['B2', 'B2', 'B2']);
+      expect(await grid.isMarkedAsMoving('columns')).toBe(false);
+
+      // the arrow key moves the selection, not the column
+      await press('ArrowRight');
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
+
+      // the fill and the move are two undo steps, in that order
+      await press('ControlOrMeta+z');
+      expect((await grid.columnValues(2)).slice(1, 4)).toEqual(['B2', 'B3', 'B4']);
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
+      await press('ControlOrMeta+z');
+      expect(await grid.columnOrder()).toEqual(COLUMNS);
+    });
+
+    test('a write the application makes during a move ends the move, and both stay undoable', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      await grid.writeCell(5, 5, 'X');
+
+      await expect(grid.politeRegion()).toHaveText(FINISHED);
+      expect(await grid.isMarkedAsMoving('columns')).toBe(false);
+
+      // the write is undone first, and leaves the move in place
+      await press('ControlOrMeta+z');
+      expect((await grid.columnValues(5))[5]).toBe('F6');
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
+
+      await press('ControlOrMeta+z');
+      expect(await grid.columnOrder()).toEqual(COLUMNS);
+      expect(await grid.isUndoAvailable()).toBe(false);
+    });
+
+    test('an operation that writes nothing ends the move too, and the move stays undoable', async() => {
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+      await grid.runEmptyBatch();
+
+      await expect(grid.politeRegion()).toHaveText(FINISHED);
+      expect(await grid.rowOrder()).toEqual(['A1', 'A3', 'A2', 'A4', 'A5', 'A6']);
+
+      await press('ControlOrMeta+z');
+      expect(await grid.rowOrder()).toEqual(ROWS);
+    });
+
+    test('the grid measuring its columns during a move does not end it', async() => {
+      await grid.rebuild({ autoColumnSize: true });
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      await grid.measureColumns();
+
+      expect(await grid.isMarkedAsMoving('columns')).toBe(true);
+      await press('ArrowRight', 'Enter');
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'D1', 'B1', 'E1', 'F1']);
+
+      await press('ControlOrMeta+z');
+      expect(await grid.columnOrder()).toEqual(COLUMNS);
+      expect(await grid.isUndoAvailable()).toBe(false);
+    });
+
+    test('a move that scrolls the grid goes on, and undoes in one step', async() => {
+      const columns = Array.from({ length: 30 }, (_, index) => `wide column ${index}`);
+
+      await grid.rebuild({ data: [columns, columns], width: 300, autoColumnSize: true });
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g');
+
+      for (let step = 1; step <= 12; step++) {
+        // eslint-disable-next-line no-await-in-loop
+        await press('ArrowRight');
+        // each step settles, so the columns it scrolled in are measured before the next key
+        // eslint-disable-next-line no-await-in-loop
+        await expect(grid.politeRegion()).toHaveText(`Moved to column ${step + 2} of 30`);
+      }
+
+      expect(await grid.isMarkedAsMoving('columns')).toBe(true);
+      await press('Enter');
+      expect((await grid.columnOrder())[13]).toBe('wide column 1');
+
+      await press('ControlOrMeta+z');
+      expect(await grid.columnOrder()).toEqual(columns);
+      expect(await grid.isUndoAvailable()).toBe(false);
+    });
+
+    test('a write a move hook makes during a step stays in the move', async() => {
+      await grid.writeOnEachColumnMove();
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight', 'ArrowRight');
+
+      // the move keeps running after its own steps wrote
+      expect(await grid.isMarkedAsMoving('columns')).toBe(true);
+      await press('Enter');
+
+      expect((await grid.columnValues(5))[5]).toBe('moved 2');
+
+      // one undo puts back the order and the writes of its steps
+      await press('ControlOrMeta+z');
+      expect(await grid.columnOrder()).toEqual(COLUMNS);
+      expect((await grid.columnValues(5))[5]).toBe('F6');
+      expect(await grid.isUndoAvailable()).toBe(false);
     });
 
     test('any other key ends the move where the block is', async() => {
@@ -229,7 +343,8 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await grid.cell(1, 2).click();
       await press('ControlOrMeta+Alt+g', 'ArrowLeft');
 
-      await expect(grid.politeRegion()).toHaveText(BLOCKED);
+      // a hook's refusal is not an edge, so it is not announced as one
+      await expect(grid.politeRegion()).toHaveText(REFUSED);
       expect(await grid.vetoedCount()).toBe(1);
       expect(await grid.columnOrder()).toEqual(COLUMNS);
       expect(await grid.selected()).toEqual([[1, 2, 1, 2]]);
@@ -483,6 +598,32 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
         await press('ControlOrMeta+z');
         expect(await grid.columnOrder()).toEqual(COLUMNS);
       });
+
+    test('a column item a move hook refuses stays enabled, and announces the refusal', async() => {
+      await grid.vetoMoves();
+      await grid.cell(1, 1).click({ button: 'right' });
+
+      const menu = grid.contextMenu();
+
+      // the hook answers only when the move runs
+      expect((await menu.itemState('Move column right')).disabled).toBe(false);
+      await menu.clickItem('Move column right');
+
+      await expect(grid.politeRegion()).toHaveText(REFUSED);
+      expect(await grid.vetoedCount()).toBe(1);
+      expect(await grid.columnOrder()).toEqual(COLUMNS);
+    });
+
+    test('the items name the columns in the plural for a block of columns', async() => {
+      await grid.columnHeaderLabel(1).click();
+      await grid.columnHeaderLabel(2).click({ modifiers: ['Shift'] });
+      await grid.columnHeaderLabel(2).click({ button: 'right' });
+
+      const menu = grid.contextMenu();
+
+      await menu.expectOpen();
+      expect(await menu.itemLabels()).toEqual(expect.arrayContaining(['Move columns left', 'Move columns right']));
+    });
 
     test('the default context menu moves a selected row, and shows no column items for it', async() => {
       await grid.rowHeader(1).click();

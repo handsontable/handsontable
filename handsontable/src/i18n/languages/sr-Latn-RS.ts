@@ -39,10 +39,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'Zamrzni kolonu',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'Odmrzni kolonu',
-  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: 'Pomeri kolonu levo',
-  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: 'Pomeri kolonu desno',
-  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: 'Pomeri red gore',
-  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: 'Pomeri red dole',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['Pomeri kolonu levo', 'Pomeri kolone levo'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['Pomeri kolonu desno', 'Pomeri kolone desno'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['Pomeri red gore', 'Pomeri redove gore'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['Pomeri red dole', 'Pomeri redove dole'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'Ivica',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'Gore',
@@ -201,14 +201,19 @@ const dictionary = {
     'Promena veličine polja za komentar. Strelicama menjate veličinu, Enter primenjuje, Escape otkazuje.',
   [C.MANUAL_RESIZE_WIDTH]: 'Širina: [size] piksela',
   [C.MANUAL_RESIZE_HEIGHT]: 'Visina: [size] piksela',
-  [C.MANUAL_MOVE_COLUMN_STARTED]:
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
     'Pomeranje kolone. Strelicama levo i desno pomerate kolonu, Enter završava, Escape otkazuje.',
-  [C.MANUAL_MOVE_ROW_STARTED]:
+    'Pomeranje kolona. Strelicama levo i desno pomerate kolone, Enter završava, Escape otkazuje.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
     'Pomeranje reda. Strelicama gore i dole pomerate red, Enter završava, Escape otkazuje.',
+    'Pomeranje redova. Strelicama gore i dole pomerate redove, Enter završava, Escape otkazuje.',
+  ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Pomereno na kolonu [position] od [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Pomereno na red [position] od [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Nije moguće pomeriti dalje u ovom smeru.',
   [C.MANUAL_MOVE_FINISHED]: 'Pomeranje završeno.',
+  [C.MANUAL_MOVE_REFUSED]: 'Ovo pomeranje nije dozvoljeno.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Proširen red [label], prikazani prošireni redovi: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Skupljen red [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Nivo [level], [position] od [setSize]',

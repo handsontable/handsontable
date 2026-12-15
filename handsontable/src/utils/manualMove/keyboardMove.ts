@@ -10,10 +10,15 @@ import { isRowSelection } from '../manualResize/axis';
 import { getRestoreDropIndex, getStepDropIndex, type StepDirection } from './stepMove';
 
 /**
- * The keys that do not end a keyboard move: its own (the arrows of the axis, `Enter`, `Escape`) and the modifiers
- * alone. Any other key ends the move where the block is, as any other key ends a keyboard resize.
+ * The keys of a keyboard move besides the arrows of its axis. They keep the move only when pressed alone: with a
+ * modifier they are other keys (`Ctrl`+`Enter` fills the selection).
  */
-const MODE_KEYS = new Set(['Enter', 'Escape', 'Shift', 'Control', 'Alt', 'Meta']);
+const MODE_KEYS = new Set(['Enter', 'Escape']);
+
+/**
+ * The modifiers, which keep the move when pressed alone.
+ */
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
 
 /**
  * Tells whether the key is the chord that starts a keyboard move, `Ctrl`/`Cmd`+`Alt`+`G`. The letter is read the way
@@ -36,6 +41,16 @@ function isStartChord(event: KeyboardEvent): boolean {
  */
 function isAltGraphHeld(event?: KeyboardEvent): boolean {
   return event?.getModifierState?.('AltGraph') === true;
+}
+
+/**
+ * Tells whether a modifier is held with the key.
+ *
+ * @param {KeyboardEvent} event The key event.
+ * @returns {boolean}
+ */
+function hasModifier(event: KeyboardEvent): boolean {
+  return event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
 }
 
 /**
@@ -382,9 +397,9 @@ export class KeyboardMove {
     // Every step of the move runs in this one transaction, so one undo puts the whole move back, and a move that
     // `Escape` puts back records nothing.
     scope.run(this.#axis.operationName, this.#axis.operationSource, () => {
-      this.#pendingStep = scope.hold();
+      this.#pendingStep = scope.hold(() => this.#finish());
     });
-    announce(String(this.#hot.getTranslatedPhrase(this.#axis.startedPhrase) ?? ''), 'polite');
+    announce(String(this.#hot.getTranslatedPhrase(this.#axis.startedPhrase, this.getPluralForm()) ?? ''), 'polite');
 
     return true;
   }
@@ -413,6 +428,17 @@ export class KeyboardMove {
    */
   isActive(): boolean {
     return this.#active;
+  }
+
+  /**
+   * Gets the plural form of the phrases that name the selected block: `0` for one index, `1` for more.
+   *
+   * @returns {number}
+   */
+  getPluralForm(): number {
+    const block = this.#getBlock();
+
+    return block !== null && block.end > block.start ? 1 : 0;
   }
 
   /**
@@ -453,6 +479,18 @@ export class KeyboardMove {
   }
 
   /**
+   * Makes one step from a menu item, and announces when a `before*Move` hook refused it. The item is disabled for
+   * a step the plugin refuses, but a hook's answer is known only once the move runs.
+   *
+   * @param {StepDirection} direction The direction of the move.
+   */
+  menuStep(direction: StepDirection) {
+    if (!this.step(direction)) {
+      this.#announce(C.MANUAL_MOVE_REFUSED);
+    }
+  }
+
+  /**
    * Ends the keyboard move when the selection changes by anything but the mover itself. The plugin registers it on
    * `afterSelection`.
    */
@@ -481,11 +519,35 @@ export class KeyboardMove {
    * @param {KeyboardEvent} event The key event.
    */
   onBeforeKeyDown = (event: KeyboardEvent) => {
-    if (this.#active && !MODE_KEYS.has(event.key) && !isStartChord(event) &&
-        !this.#axis.getArrowKeys(this.#hot).includes(event.key)) {
+    if (this.#active && !this.#isModeKey(event)) {
       this.#finish();
     }
   };
+
+  /**
+   * Tells whether the key keeps the keyboard move: a modifier alone, the starting chord, or one of the move's own
+   * keys pressed with no modifier.
+   *
+   * @param {KeyboardEvent} event The key event.
+   * @returns {boolean}
+   */
+  #isModeKey(event: KeyboardEvent): boolean {
+    if (MODIFIER_KEYS.has(event.key) || isStartChord(event)) {
+      return true;
+    }
+
+    return !hasModifier(event) &&
+      (MODE_KEYS.has(event.key) || this.#axis.getArrowKeys(this.#hot).includes(event.key));
+  }
+
+  /**
+   * Announces a phrase politely.
+   *
+   * @param {string} phrase The i18n phrase.
+   */
+  #announce(phrase: string) {
+    announce(String(this.#hot.getTranslatedPhrase(phrase) ?? ''), 'polite');
+  }
 
   /**
    * Makes one step of the keyboard move, inside the undo step the move holds, and announces when the block cannot
@@ -494,10 +556,12 @@ export class KeyboardMove {
    * @param {StepDirection} direction The direction of the move.
    */
   #keyboardStep(direction: StepDirection) {
+    const possible = this.canStep(direction);
     const moved = this.#runInStep(() => this.step(direction));
 
     if (!moved) {
-      announce(String(this.#hot.getTranslatedPhrase(C.MANUAL_MOVE_BLOCKED) ?? ''), 'polite');
+      // An edge, or the frozen end band, is "cannot move further"; a `before*Move` hook that refused is not an edge.
+      this.#announce(possible ? C.MANUAL_MOVE_REFUSED : C.MANUAL_MOVE_BLOCKED);
     }
   }
 
@@ -540,7 +604,7 @@ export class KeyboardMove {
     }
 
     if (announceEnd) {
-      announce(String(this.#hot.getTranslatedPhrase(C.MANUAL_MOVE_FINISHED) ?? ''), 'polite');
+      this.#announce(C.MANUAL_MOVE_FINISHED);
     }
   }
 
@@ -571,8 +635,7 @@ export class KeyboardMove {
 
     this.#finish(false);
     // A `before*Move` hook can refuse the move back: the block stays where it is, and the move is recorded there.
-    announce(String(this.#hot.getTranslatedPhrase(restored ? C.ARMED_PICK_CANCELED : C.MANUAL_MOVE_BLOCKED) ?? ''),
-      'polite');
+    this.#announce(restored ? C.ARMED_PICK_CANCELED : C.MANUAL_MOVE_REFUSED);
   }
 
   /**
