@@ -281,6 +281,17 @@ export class SubmenuHoverDelayPage {
   }
 
   /**
+   * The focus mark the focused item draws: its computed `box-shadow`, `none` when it draws none.
+   */
+  async focusedItemMark(): Promise<string | null> {
+    return this.page.evaluate(() => {
+      const focused = document.activeElement;
+
+      return focused ? getComputedStyle(focused).boxShadow : null;
+    });
+  }
+
+  /**
    * Whether the parent menu's "Alignment" item reports its submenu open (`aria-expanded`).
    */
   async alignmentExpanded(): Promise<string | null> {

@@ -121,6 +121,9 @@
 
       & > .ht-menu__list {
         @include mixins.menu-box;
+        // A list capped in height scrolls itself (the sheets bar's list of every sheet, a menu kept in the
+        // viewport), as the menu grid's holder did.
+        @include mixins.scrollbar-styles;
 
         display: block;
         box-sizing: content-box;
@@ -128,6 +131,12 @@
         margin: 0;
         list-style: none;
         outline: 0;
+
+        // `display: block` above beats the browser's own `[hidden]` rule: a menu that shows its sections alone
+        // hides the list.
+        &[hidden] {
+          display: none;
+        }
       }
 
       // A menu that shows sections (`Menu`'s `sections` option: the entries of the column menu's `dropdownMenu`
@@ -135,6 +144,8 @@
       // together, in place of the box above, which holds the items only.
       &[data-ht-sections] {
         @include mixins.menu-box;
+        // A capped menu with sections scrolls on the container, around the items and the sections.
+        @include mixins.scrollbar-styles;
 
         white-space: normal;
 
@@ -203,7 +214,9 @@
         position: relative;
         display: block;
         box-sizing: border-box;
-        height: calc(var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px);
+        // A minimum, as the cell's height was: an item with a taller custom renderer, or a theme with a larger item
+        // padding, grows instead of being clipped.
+        min-height: calc(var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px);
         margin: 0;
         padding: var(--ht-menu-item-vertical-padding, 4px)
           var(--ht-menu-item-horizontal-padding, 8px);
@@ -226,15 +239,18 @@
             background: color-mix(in srgb, var(--ht-menu-item-hover-color) var(--ht-menu-item-hover-color-opacity, 100%), transparent);
           }
 
-          &[data-ht-active]:not([aria-expanded="true"]) {
+          // An item whose submenu is open is left unmarked once the submenu holds the focus. While the item keeps the
+          // focus (a hover opened the submenu), it stays marked, or no item in either menu shows where the keys are.
+          &[data-ht-active]:not([aria-expanded="true"]),
+          &[data-ht-active]:focus {
             box-shadow: inset 0 0 0 1px var(--ht-accent-color);
           }
 
           // In forced colors the two marks above become one outline: the hover background and the
-          // inset shadow are both dropped there. An item whose submenu is open is left unmarked, as
-          // outside forced colors.
+          // inset shadow are both dropped there.
           &:hover,
-          &[data-ht-active]:not([aria-expanded="true"]) {
+          &[data-ht-active]:not([aria-expanded="true"]),
+          &[data-ht-active]:focus {
             @include mixins.forced-colors-item-mark;
           }
         }
@@ -265,6 +281,7 @@
 
         &.ht-menu__item--separator {
           border-top: 1px solid var(--ht-border-color);
+          min-height: 0;
           height: 0;
           padding: 0;
           cursor: default;

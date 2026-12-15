@@ -233,6 +233,18 @@ test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, 
     await expect(grid.cell(0, 1)).toBeFocused();
   });
 
+  // The list of the items is `hidden`, and the menu stylesheet's `display: block` must not draw it back (an empty
+  // box with the list's padding above the section).
+  test('draws no list of items in a menu that lists no item', async() => {
+    await grid.goto({ noItems: true });
+    await grid.openWithKeyboard(1);
+
+    const list = grid.popup.locator(':scope > .ht-menu__list');
+
+    await expect(list).toHaveAttribute('hidden', '');
+    expect(await list.evaluate(element => getComputedStyle(element).display)).toBe('none');
+  });
+
   test('Tab past the last control closes a menu that lists no item', async({ page }) => {
     await grid.goto({ noItems: true });
     await grid.openWithKeyboard(1);

@@ -265,6 +265,21 @@ test.describe('a submenu a hover opens leaves the keyboard on its parent', { tag
     await expect.poll(() => menu.focusedItemName()).toBe('Center');
   });
 
+  // The submenu a hover opened does not take the focus, so the item that keeps it is the only one that can show
+  // where the keys are, also once the pointer is in the submenu.
+  test('keeps the focus mark on the item the keyboard reached while the pointer is in the submenu', async () => {
+    await menu.openAlignmentSubmenu();
+
+    const left = await menu.submenuItemPoint('Left');
+
+    await menu.travelTo(left.x, left.y);
+    await menu.settlePastHoverDelay();
+
+    await expect(menu.alignmentSubmenu).toBeVisible();
+    expect(await menu.focusedItemName()).toBe('Alignment');
+    expect(await menu.focusedItemMark()).not.toBe('none');
+  });
+
   test('closes the submenu a hover opened when the keys move to another item', async () => {
     await menu.openAlignmentSubmenu();
     await menu.page.keyboard.press('ArrowDown');

@@ -31,6 +31,8 @@ export interface MenuScroll {
   scrollTop: number;
   overflowY: string;
   overscrollBehavior: string;
+  // The computed `scrollbar-color`: the theme's scrollbar colors, `auto` when the scroller has none.
+  scrollbarColor: string;
 }
 
 // A submenu container carries its parent menu's class as well, and the grid keeps a ghost table of
@@ -185,6 +187,7 @@ export class MenuViewportClampPage {
           scrollTop: list.scrollTop,
           overflowY: (list.parentElement?.style.maxHeight ?? '') === '' ? 'visible' : 'auto',
           overscrollBehavior: list.style.overscrollBehavior,
+          scrollbarColor: getComputedStyle(list).scrollbarColor,
         };
       }
 
@@ -203,6 +206,7 @@ export class MenuViewportClampPage {
         scrollTop: holder.scrollTop,
         overflowY: holder.style.overflowY === '' ? 'visible' : holder.style.overflowY,
         overscrollBehavior: holder.style.overscrollBehavior,
+        scrollbarColor: getComputedStyle(holder).scrollbarColor,
       };
     }, MENU_SELECTOR[kind]);
   }

@@ -45,6 +45,8 @@ test.describe('menu taller than the viewport', { tag: THEMES_TAG }, () => {
     expect(scroll.overflowY).toBe('auto');
     // The end of the scroll range does not hand a swipe on to the page, which would move the menu off its anchor.
     expect(scroll.overscrollBehavior).toBe('contain');
+    // The list that scrolls draws the theme's scrollbar, as the menu grid's holder did.
+    expect(scroll.scrollbarColor).not.toBe('auto');
     expect(top).toBeGreaterThanOrEqual(-EDGE_TOLERANCE_PX);
     expect(bottom).toBeLessThanOrEqual(viewportHeight + EDGE_TOLERANCE_PX);
   });
