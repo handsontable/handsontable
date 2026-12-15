@@ -235,15 +235,6 @@ export class CommentPopupPage {
   }
 
   /**
-   * Opens a cell's comment through the API.
-   */
-  async showCommentThroughApi(row: number, col: number): Promise<void> {
-    await this.page.evaluate(([r, c]) => {
-      (window as unknown as CommentPopupWindow).hot.getPlugin('comments').showAtCell(r, c);
-    }, [row, col]);
-  }
-
-  /**
    * Moves the pointer to the page's top-left corner, away from the grid and its popups.
    */
   async parkPointer(): Promise<void> {

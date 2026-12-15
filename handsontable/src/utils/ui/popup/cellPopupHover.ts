@@ -198,14 +198,3 @@ export function cancelCellPopupHover(owner: object, kind: CellPopupHoverStep, ra
   }
 }
 
-/**
- * Checks whether a popup waits on a hover step.
- *
- * @param {object} owner The grid instance.
- * @param {CellPopupHoverStep} kind The step.
- * @param {number} rank The popup's rank (`CELL_POPUP_RANK`).
- * @returns {boolean}
- */
-export function isCellPopupHoverPending(owner: object, kind: CellPopupHoverStep, rank: number): boolean {
-  return getClock(owner).get(kind)?.runs.has(rank) ?? false;
-}

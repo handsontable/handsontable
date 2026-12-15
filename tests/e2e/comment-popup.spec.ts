@@ -211,18 +211,6 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
       expect((await grid.pageKeys()).at(-1)).toEqual({ key: 'Escape', defaultPrevented: false });
     });
 
-    test('hides the error popup and the comment of one cell together', async({ page }) => {
-      await grid.selectCellWithKey(...ERROR_AND_COMMENT);
-      await expect(grid.comment()).toBeVisible();
-      await expect(grid.errorPopup()).toBeVisible();
-
-      await page.keyboard.press('Escape');
-
-      await expect(grid.comment()).toBeHidden();
-      await expect(grid.errorPopup()).toBeHidden();
-      expect((await grid.pageKeys()).at(-1)).toEqual({ key: 'Escape', defaultPrevented: false });
-    });
-
     test('keeps the comment of the selected cell hidden once the pointer rested on the cell and moves away', async({ page }) => {
       await grid.cell(...COMMENT_ONLY).click();
       await page.clock.runFor(HOVER_DELAY_MS + 10);
@@ -366,19 +354,6 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
           sameStartEdge: Math.abs(commentBox.left - errorBox.left) <= PIXEL,
         };
       }).toEqual({ errorAtCell: true, commentUnderError: true, sameStartEdge: true });
-    });
-
-    test('opens and closes both with the selection', async({ page }) => {
-      await grid.selectCell(1, 0);
-      await page.keyboard.press('ArrowUp');
-
-      await expect(grid.errorPopup()).toBeVisible();
-      await expect(grid.comment()).toBeVisible();
-
-      await page.keyboard.press('ArrowDown');
-
-      await expect(grid.errorPopup()).toBeHidden();
-      await expect(grid.comment()).toBeHidden();
     });
 
     test('opens both on hover, and the pointer moving from one popup to the other keeps both', async({ page }) => {

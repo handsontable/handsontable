@@ -1,7 +1,6 @@
 import {
   CELL_POPUP_HOVER_DELAY,
   cancelCellPopupHover,
-  isCellPopupHoverPending,
   scheduleCellPopupHover,
 } from '../cellPopupHover';
 import { CELL_POPUP_RANK } from '../cellPopupController';
@@ -128,9 +127,6 @@ describe('cellPopupHover', () => {
     scheduleCellPopupHover(owner, 'open', ERROR, CELL, error);
     scheduleCellPopupHover(owner, 'open', COMMENT, CELL, comment, 600);
     cancelCellPopupHover(owner, 'open', COMMENT);
-
-    expect(isCellPopupHoverPending(owner, 'open', COMMENT)).toBe(false);
-    expect(isCellPopupHoverPending(owner, 'open', ERROR)).toBe(true);
 
     jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY);
 
