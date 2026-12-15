@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { UsageError } from '../src/errors.mjs';
+import { loadManifests } from '../src/manifest.mjs';
 import {
+  EARLIER_GUIDES,
   compareVersions,
   defaultTo,
   detectInstalledVersion,
@@ -300,5 +302,51 @@ describe('detectInstalledVersion', () => {
       // A hoisted install above the temp directory would be a valid answer on a developer machine.
       assert.ok(detected === null || detected.source === 'node_modules/handsontable');
     });
+  });
+});
+
+/**
+ * What keeps the migrations and the earlier guides from being one chain: each migration must start at the line the step
+ * below it ends at, so no project falls between two steps, and a step is either a manifest or an earlier guide.
+ *
+ * @param {Array<{version: string, from: string}>} migrations Manifests in any order.
+ * @param {Array<[string, string]>} guides The earlier guides, as `[from, to]` pairs.
+ * @returns {string[]} The problems.
+ */
+function chainProblems(migrations, guides) {
+  const line = text => `${parseVersion(text).major}.${parseVersion(text).minor}`;
+  const byVersion = (a, b) => compareVersions(parseVersion(a), parseVersion(b));
+  const ordered = [...migrations].sort((a, b) => byVersion(a.version, b.version));
+  const targets = guides.map(([, to]) => to);
+  const problems = ordered.flatMap((manifest, index) => {
+    const below = index === 0 ? targets.at(-1) : ordered[index - 1].version;
+
+    return below === undefined || line(manifest.from) === line(below) ? []
+      : [`${manifest.version} starts at ${manifest.from}, and the step below it ends at ${line(below)}`];
+  });
+
+  if (targets.some((to, index) => index > 0 && byVersion(targets[index - 1], to) >= 0)) {
+    problems.push('the earlier guides are not in ascending order');
+  }
+
+  return [...problems, ...ordered.filter(manifest => targets.some(to => line(to) === line(manifest.version)))
+    .map(manifest => `${manifest.version} has a manifest and is an earlier guide too`)];
+}
+
+describe('the migrations and the earlier guides are one chain', () => {
+  it('has no gap and no step twice in the shipped manifests', async() => {
+    assert.deepEqual(chainProblems(await loadManifests(), EARLIER_GUIDES), []);
+  });
+
+  it('finds a start taken from the name of the guide, a missing step, and a guide left in the list', () => {
+    const guides = [['13.1', '14.0']];
+
+    assert.deepEqual(chainProblems([{ version: '15.0.0', from: '14' }, { version: '16.0.0', from: '15' }], guides), []);
+    assert.deepEqual(chainProblems([{ version: '15.0.0', from: '14.6' }], guides),
+      ['15.0.0 starts at 14.6, and the step below it ends at 14.0']);
+    assert.deepEqual(chainProblems([{ version: '15.0.0', from: '14' }, { version: '16.1.0', from: '16.0' }], guides),
+      ['16.1.0 starts at 16.0, and the step below it ends at 15.0']);
+    assert.deepEqual(chainProblems([{ version: '15.0.0', from: '15.0' }], [...guides, ['14.6', '15.0']]),
+      ['15.0.0 has a manifest and is an earlier guide too']);
   });
 });

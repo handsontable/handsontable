@@ -7,6 +7,9 @@ import { rangeEach } from '../../helpers/number';
 import BacklightUI from './ui/backlight';
 import GuidelineUI from './ui/guideline';
 import { LICENSE } from './feature.generated';
+import { registerMenuEntries } from '../../utils/menu/menuEntries';
+import { KeyboardMove, ROW_MOVE_AXIS } from '../../utils/manualMove/keyboardMove';
+import { createRowMoveItems } from '../../utils/manualMove/menuItems';
 
 Hooks.getSingleton().register('beforeRowMove');
 Hooks.getSingleton().register('afterRowMove');
@@ -37,6 +40,11 @@ const CSS_AFTER_SELECTION = 'after-selection--rows';
  * The plugin creates additional components to make moving possibly using user interface:
  * - backlight - highlight of selected rows.
  * - guideline - line which shows where rows has been moved.
+ *
+ * Rows also move without a drag. With whole rows selected, or a row header focused, `Ctrl`/`Cmd`+`Alt`+`G` starts
+ * a keyboard move: the up and down arrow keys move the rows one place, `Enter` ends the move, and `Escape` puts
+ * the rows back. The context menu lists the `move_row_up` and `move_row_down` items while the plugin is enabled.
+ * Neither is available while the [`NestedRows`](@/api/nestedRows.md) plugin is enabled.
  *
  * @class ManualRowMove
  * @plugin ManualRowMove
@@ -84,11 +92,24 @@ export class ManualRowMove extends BasePlugin {
    */
   readonly #guideline = new GuidelineUI(this.hot);
   /**
+   * Moves the selected rows without a drag: the keyboard move and the menu items.
+   */
+  readonly #mover = new KeyboardMove(this.hot, ROW_MOVE_AXIS, {
+    // NestedRows moves the rows by its own path and refuses the drag's result, so the keyboard move and the menu
+    // items are off while it is on.
+    // a keyboard move started during a held drag would move the tracks the drag's release still points at
+    canMove: () => this.enabled && !this.#isPressed() && this.hot.getPlugin('nestedRows')?.enabled !== true,
+    drag: (rows, dropIndex) => this.dragRows(rows, dropIndex),
+    countFinalIndex: (rows, dropIndex) => this.countFinalIndex(rows, dropIndex),
+    isMovePossible: (rows, finalIndex) => this.isMovePossible(rows, finalIndex),
+    dropIndexAfter: row => this.getLowerHalfDropIndex(row),
+  });
+  /**
    * @type {number[]}
    */
   #rowsToMove: number[] = [];
   /**
-   * Whether `updatePlugin()` is restarting the plugin. A restart keeps a held drag: the framework wrappers
+   * Whether `updatePlugin()` is restarting the plugin. A restart keeps a held drag and a keyboard move: the framework wrappers
    * send the settings again on every render.
    */
   #restarting = false;
@@ -132,6 +153,14 @@ export class ManualRowMove extends BasePlugin {
         this.#onBeforeOnCellMouseOverOutside(controller as Record<string, unknown>));
     this.addHook('afterScrollHorizontally', this.#onAfterScrollHorizontally);
     this.addHook('afterLoadData', this.#onAfterLoadData);
+    this.addHook('beforeLoadData', this.#onBeforeLoadData);
+    this.addHook('afterSelection', this.#mover.onSelectionChange);
+    this.addHook('afterDeselect', this.#mover.onGridLeft);
+    this.addHook('afterUnlisten', this.#mover.onGridLeft);
+    this.addHook('beforeKeyDown', this.#mover.onBeforeKeyDown);
+
+    registerMenuEntries(this, () => createRowMoveItems(this.#mover), { contextMenu: {} });
+    this.#mover.registerShortcuts();
 
     this.buildPluginUI();
     this.registerEvents();
@@ -154,7 +183,11 @@ export class ManualRowMove extends BasePlugin {
     this.#restarting = false;
     this.enablePlugin();
 
-    this.moveBySettingsOrLoad();
+    // The wrappers send the option on every render. Applied again during a keyboard move, an array order would
+    // move the tracks under the move, and `Escape` would then put the block back into that order, not the start.
+    if (!this.#mover.isActive()) {
+      this.moveBySettingsOrLoad();
+    }
 
     super.updatePlugin();
   }
@@ -165,7 +198,10 @@ export class ManualRowMove extends BasePlugin {
   disablePlugin() {
     if (!this.#restarting) {
       this.hot._getDragController().cancelOwner(this);
+      this.#mover.cancel();
     }
+
+    this.#mover.unregisterShortcuts();
 
     removeClass(this.hot.rootElement, CSS_PLUGIN);
 
@@ -521,6 +557,13 @@ export class ManualRowMove extends BasePlugin {
       (coords.row > 0 && this.hot.stylesHandler.firstRenderedRowDrawsTopBorder()) ? 1 : 0;
     let tdStartPixel = this.hot.view.THEAD.offsetHeight +
       this.getRowsHeight(0, coords.row - 1) + firstRowBorderCompensation;
+
+    // The pointer and the hider are measured in boxes the browser drew, which past the tallest element it allows
+    // is not where a sum of row heights puts the row. A frozen top row stands at the start of both.
+    if (!this.isFixedRowTop(coords.row)) {
+      tdStartPixel = this.hot.view.getDrawnRowPosition(tdStartPixel);
+    }
+
     const isBelowTable = pixelsRelToTableStart >= tdStartPixel + tdMiddle;
 
     if (this.isFixedRowTop(coords.row)) {
@@ -829,6 +872,15 @@ export class ManualRowMove extends BasePlugin {
   }
 
   /**
+   * Callback for the `beforeLoadData` hook. Ends a keyboard move: it holds visual indexes of the data it
+   * started on, as a drag does. The drag controller cancels a pointer drag on the same hook, but the keyboard
+   * move is not a drag controller session.
+   */
+  #onBeforeLoadData = () => {
+    this.#mover.cancel();
+  };
+
+  /**
    * Callback for the `afterLoadData` hook.
    */
   #onAfterLoadData = () => {
@@ -839,6 +891,8 @@ export class ManualRowMove extends BasePlugin {
    * Destroys the plugin instance.
    */
   destroy() {
+    this.#mover.dispose();
+    this.#mover.unregisterShortcuts();
     this.hot._getDragController().cancelOwner(this);
     this.#backlight.destroy();
     this.#guideline.destroy();

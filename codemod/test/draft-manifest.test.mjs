@@ -10,7 +10,7 @@ import { RULE_KINDS, buildPlan, loadManifest, loadManifests } from '../src/manif
 import { modeOf } from '../src/lib/safety.mjs';
 import { resolvePlan } from '../src/runner.mjs';
 import {
-  anchorListOf, changeAnchorsOf, checkAnchors, missingAnchors, uncoveredChanges,
+  STEP_PREFIX, anchorListOf, changesOf, checkAnchors, missingAnchors, uncoveredChanges,
 } from './helpers/guide-anchors.mjs';
 import { listFixtures, parseReport, readOptional } from './helpers/fixtures.mjs';
 import { guidePath } from './helpers/guide-source.mjs';
@@ -633,7 +633,8 @@ describe('notAutomated', () => {
       // other people, and a new change there must not fail this package's CI, so the checks below read the snapshot,
       // which only changes when someone refreshes it. A refresh that adds a change then needs a rule or an entry.
       // A flat guide (16.2 to 17.0, 17.1 to 18.0, 18.0 to 18.1) has a numbered `##` heading per change. A grouped one (18.1 to 19.0) has
-      // unnumbered `##` groups that hold the numbered `###` changes (`changeAnchorsOf()`).
+      // unnumbered `##` groups that hold the numbered `###` changes, and the snapshot of an older one with no number in
+      // its headings lists the changes (`changesOf()`).
       const GUIDES = {
         '17.0.0': { snapshot: 'migration-from-16.2-to-17.0.json', changes: 8 },
         '18.0.0': { snapshot: 'migration-from-17.1-to-18.0.json', changes: 10 },
@@ -673,11 +674,11 @@ describe('notAutomated', () => {
         describe(`${version}`, () => {
           it('has a rule or a notAutomated entry for every change of the guide', async() => {
             const { snapshot, covered } = await mapOf(version);
-            const changes = changeAnchorsOf(snapshot.headings);
+            const changes = changesOf(snapshot);
 
             assert.equal(changes.length >= GUIDES[version].changes, true, 'the snapshot holds the guide changes');
             assert.equal(new Set(changes).size, changes.length, 'two changes share an anchor');
-            assert.deepEqual(uncoveredChanges(snapshot.headings, covered), [],
+            assert.deepEqual(uncoveredChanges(snapshot, covered), [],
               'changes with neither a rule nor a notAutomated entry (the map of what the tool leaves to the user)');
           });
 
@@ -711,7 +712,7 @@ describe('notAutomated', () => {
             const { manifest } = await mapOf(version);
             const snapshot = JSON.parse(await readFile(new URL(`./helpers/site-anchors/${
               manifest.guide.url.split('/').at(-1)}.json`, import.meta.url), 'utf8'));
-            const plain = markdown => markdown.replace(/^\d+\.\s+/, '').replace(/<\/?kbd>/g, '')
+            const plain = markdown => markdown.replace(STEP_PREFIX, '').replace(/<\/?kbd>/g, '')
               .replaceAll('**', '').replaceAll('`', '');
 
             (manifest.notAutomated ?? []).filter(item => item.guide).forEach((item) => {

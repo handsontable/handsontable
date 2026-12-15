@@ -90,7 +90,7 @@
       "twins": ["18.0.0/pikaday-leftovers"],
       "files": ["css", "template"],
       "requires": "none",
-      "mergeKey": "pikaday",
+      "twinText": "earliest",
       "unlessFileMatches": "pikaday",
       "match": { "selector": "\\.pika-(?:single|next|prev)(?![\\w-])" },
       "message": "Remove this rule unless you load Pikaday yourself. Handsontable no longer ships Pikaday styles."

@@ -17,7 +17,8 @@ means "these rows, in this order, at the top" — it is a **move instruction**, 
 it replays on every load.
 
 Consequence: a grid configured with an array reverts a row the user had since dragged, whenever the replay
-runs again. The manual *resize* plugins hit the same class of problem and document it in detail —
+runs again. `updatePlugin()` skips the replay while a keyboard move runs (`../../utils/manualMove/AGENTS.md`), as the
+column plugin does, so `Escape` puts the rows back where the move started. The manual *resize* plugins hit the same class of problem and document it in detail —
 `../../utils/manualResize/AGENTS.md`.
 
 Formulas reloading the engine sheet a grid built without `data` is bound to (every `updateSettings()`) does
@@ -159,6 +160,21 @@ indexes of the data it started on, and the release moved the rows of the data th
 Not on `updateData()`: the React wrapper sends `data` on every re-render, so a parent re-render would cancel the gesture. ManualColumnMove cancels on every column order reset instead, `updateSettings()` with `columns` included
 (`../manualColumnMove/AGENTS.md`); this plugin still covers `loadData()` only. Pinned by
 `tests/e2e/sheets-bar-in-flight-drags.spec.ts`.
+
+## Moving without a drag: the keyboard move and the menu items
+
+The row half of `KeyboardMove` (`../../utils/manualMove/AGENTS.md`): a whole-row selection or a focused row header
+starts it with `Ctrl`/`Cmd`+`Alt`+`G`, `↑`/`↓` move the rows, and `move_row_up` and `move_row_down` join the default
+context menu. Each step passes `getLowerHalfDropIndex()` of the row it steps past to `dragRows()`, so the keyboard
+lands rows where a lower-half drop would, with the same band and merged-cell exceptions. While NestedRows is enabled
+the mover's `canMove()` is `false`, so neither the shortcut nor the items move rows (NestedRows moves them by its
+own path and reports the drag as refused; `../../utils/manualMove/AGENTS.md`). This plugin's
+`updatePlugin()` sets `#restarting`, which keeps a held drag and a running keyboard move through the update cycle.
+`beforeLoadData`, a real `disablePlugin()`, a cleared selection (`afterDeselect`) and the grid losing the keyboard
+(`afterUnlisten`) end the mode. `canMove()` also answers `false` while a header press of this plugin is held, so the
+shortcut cannot start a move whose rows the drag's release still points at. The keyboard spec pins the update cycle,
+the disable, the deselect and the unlisten paths; for a data load it pins that the move ends, not that
+`beforeLoadData` is the path that ended it (`../../utils/manualMove/AGENTS.md`).
 
 ## Where to look next
 

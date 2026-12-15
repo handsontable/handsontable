@@ -61,6 +61,7 @@ const REVIEW = [
   '20.0.0/editor-shortcut-context',
   '20.0.0/list-editor-textarea-selector',
   '20.0.0/menu-item-predefined-key',
+  '20.0.0/move-menu-items-in-defaults',
   '20.0.0/type-under-higher-type',
 ];
 
