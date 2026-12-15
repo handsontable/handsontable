@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../../core/types';
 import { clone, extend } from '../../../helpers/object';
 import { arrayEach } from '../../../helpers/array';
+import { addClass } from '../../../helpers/dom/element';
 import * as C from '../../../i18n/constants';
 import { SEPARATOR } from '../../../utils/menu/predefinedItems';
 import { Positioner } from '../../../utils/menu/menu/positioner';
@@ -113,8 +114,6 @@ export class SelectUI extends BaseUI {
    * Build DOM structure.
    */
   build() {
-    super.build();
-
     if (!this.hot || !this._element || !this.eventManager) {
       return;
     }
@@ -143,7 +142,11 @@ export class SelectUI extends BaseUI {
       this.runLocalHooks('focus', event, this);
     });
 
-    this._element.appendChild(select.element);
+    // The select's field is the element, with the panel's class names on it (`htUISelect`): the base class's own
+    // `div` is not built, so no element wraps the shared field, and the base class adds no listeners.
+    this._element = select.element;
+    this._element.dataset.hotInput = 'true';
+    addClass(this._element, String(this.options.className ?? ''));
     this.#select = select;
     this.update();
   }

@@ -726,7 +726,7 @@ describe('Filters UI Conditional component', () => {
     // Is equal to '5'
     document.activeElement.value = '5';
     await keyUp('5');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
 
     await dropdownMenu(0);
 
@@ -747,7 +747,7 @@ describe('Filters UI Conditional component', () => {
     // Is equal to '5'
     document.activeElement.value = '5';
     await keyUp('5');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
 
     await dropdownMenu(5);
 

@@ -21,10 +21,10 @@ describe('a11y DOM attributes (ARIA tags)', () => {
 
     await dropdownMenu(0);
 
-    expect(document.querySelector('.htUISelectAll button').type).toEqual('button');
-    expect(document.querySelector('.htUIClearAll button').type).toEqual('button');
-    expect(document.querySelector('.htUISelectAll button').hasAttribute('role')).toBe(false);
-    expect(document.querySelector('.htUIClearAll button').hasAttribute('role')).toBe(false);
+    expect(document.querySelector('.htUISelectAll').type).toEqual('button');
+    expect(document.querySelector('.htUIClearAll').type).toEqual('button');
+    expect(document.querySelector('.htUISelectAll').hasAttribute('role')).toBe(false);
+    expect(document.querySelector('.htUIClearAll').hasAttribute('role')).toBe(false);
     expect(document.querySelector('.htUISelectAll').hasAttribute('role')).toBe(false);
     expect(document.querySelector('.htUIClearAll').hasAttribute('role')).toBe(false);
   });

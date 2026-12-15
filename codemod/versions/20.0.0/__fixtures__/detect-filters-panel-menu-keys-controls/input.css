@@ -2,10 +2,11 @@
   font-weight: bold;
 }
 
-.handsontable .htUIRadio > input[type="radio"] {
-  accent-color: red;
+.htUIInput > input {
+  color: red;
 }
 
-.htUISelectAll button {
-  color: blue;
+.htUIInput input,
+.htUIRadio > input[type="radio"] {
+  accent-color: red;
 }

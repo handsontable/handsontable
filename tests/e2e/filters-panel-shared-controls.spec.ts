@@ -18,10 +18,10 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
 
     await expect(menu.getByRole('button', { name: 'OK', exact: true })).toHaveClass(/\bht-button--primary\b/);
     await expect(menu.getByRole('button', { name: 'Cancel', exact: true })).toHaveClass(/\bht-button--secondary\b/);
-    await expect(menu.locator('.htUIButtonOK > .ht-button')).toHaveCount(1);
+    await expect(menu.locator('.htUIButtonOK')).toHaveCount(1);
     await expect(menu.getByRole('button', { name: 'Select all', exact: true })).toHaveClass(/\bht-button--link\b/);
     await expect(menu.getByRole('button', { name: 'Select none', exact: true })).toHaveClass(/\bht-button--link\b/);
-    await expect(menu.locator('.htUISelectAll > .ht-button, .htUIClearAll > .ht-button')).toHaveCount(2);
+    await expect(menu.locator('.htUISelectAll, .htUIClearAll')).toHaveCount(2);
     await expect(menu.getByRole('searchbox', { name: 'Filter by value:', exact: true }))
       .toHaveClass(/\bht-input--search\b/);
 
@@ -36,6 +36,31 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
     await expect(operators).toHaveClass(/\bht-radio-group\b/);
     await expect(operators.getByRole('radio', { name: 'And', exact: true })).toBeChecked();
     await expect(operators.locator('label.ht-radio.htUIRadio')).toHaveCount(2);
+  });
+
+  // The panel puts its class names on the shared controls themselves: no element is wrapped around a button, a field,
+  // the radio group or the condition select, and the value filter holds no empty element.
+  test('each control is a child of its part, with no wrapper of its own', async({ page, theme, bundle }) => {
+    const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
+
+    await grid.goto();
+    await grid.openMenuWithKeyboard(0, 0);
+    await page.keyboard.press('Tab');
+    await grid.chooseConditionWithKeyboard('Contains');
+
+    const { menu } = grid;
+
+    await expect(menu.locator('.htFiltersMenuActionBar > button.ht-button.htUIButton.htUIButtonOK')).toHaveCount(1);
+    await expect(menu.locator('.htFiltersMenuActionBar > button.ht-button.htUIButton.htUIButtonCancel')).toHaveCount(1);
+    await expect(menu.locator('.htUIButton.htUIInput')).toHaveCount(0);
+    await expect(menu.locator('.htUISelectionControls > button.ht-button--link.htUISelectAll')).toHaveCount(1);
+    await expect(menu.locator('.htUISelectionControls > button.ht-button--link.htUIClearAll')).toHaveCount(1);
+    await expect(menu.locator('.htFiltersMenuCondition > .ht-field.htUISelect .ht-select').first()).toBeVisible();
+    await expect(menu.locator('.htFiltersMenuCondition > .ht-field.htUIInput input.ht-input').first()).toBeVisible();
+    await expect(menu.locator('.htFiltersMenuOperators > fieldset.ht-radio-group')).toHaveCount(1);
+    await expect(menu.locator('.htUIMultipleSelect > .ht-field.htUIInput.htUIMultipleSelectSearch[role="search"]'))
+      .toHaveCount(1);
+    await expect(menu.locator('.htUIMultipleSelect > div:empty')).toHaveCount(0);
   });
 
   test('the And and Or radios are one Tab stop, and the arrow keys move between them', async({

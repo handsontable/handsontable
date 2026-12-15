@@ -79,7 +79,7 @@ export class UiLayerStylesPage {
     // The column has a condition, so the panel focuses the condition's value input a moment after it opens. The
     // input is compared at rest, so the focus moves on to "Select all", which no pair compares.
     await expect(this.page.locator(TODAY.input).first()).toBeFocused();
-    await this.page.locator('.htUISelectAll button').focus();
+    await this.page.locator('.htUISelectAll').focus();
   }
 
   /**

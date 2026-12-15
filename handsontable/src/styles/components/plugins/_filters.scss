@@ -59,11 +59,10 @@
         padding-block: calc(var(--ht-menu-item-vertical-padding, 4px) * 2) var(--ht-menu-item-vertical-padding, 4px);
 
         // OK and Cancel share the bar, as they did in the menu row of 19.x.
+        // The shared button carries `htUIButton` itself; `input` inside it is the 19.x markup.
         .htUIButton {
           width: calc(50% - var(--ht-gap-size));
 
-          // The shared button (`ht-button`) fills its half; `input` is the 19.x markup.
-          > .ht-button,
           input {
             width: 100%;
           }
@@ -216,6 +215,12 @@
         margin-inline-start: 0;
         margin-inline-end: calc(2 * var(--ht-gap-size, 2px));
       }
+    }
+
+    // The OK button of the panel: the shared button carries the 19.x names, without `htUIInput`.
+    .ht-button.htUIButtonOK {
+      margin-inline-start: 0;
+      margin-inline-end: calc(2 * var(--ht-gap-size, 2px));
     }
   }
 }

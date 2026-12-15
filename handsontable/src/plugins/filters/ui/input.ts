@@ -19,9 +19,10 @@ const LEGACY_ICON_CLASS = 'htUIInputIcon';
 /**
  * A text field of the Filters panel: a thin adapter that keeps the `BaseUI` API the components use (the
  * `keydown`, `input` and `change` local hooks, `setType()`, `focus()`, `element`) over the text input and
- * the search input of the shared UI layer (`utils/ui/controls/textInput.ts`). The element is a `div` that
- * carries the panel's class names (`htUIInput` and the owner's), with the shared field inside it. The
- * field's `label` is visually hidden: the placeholder is never the name.
+ * the search input of the shared UI layer (`utils/ui/controls/textInput.ts`). The element is the shared field
+ * (`div.ht-field`) itself, with the panel's class names on it (`htUIInput` and the owner's): a 19.x selector such as
+ * `.htUIInput input` still reaches the input. The field's `label` is visually hidden: the placeholder is never the
+ * name.
  *
  * @private
  * @class InputUI
@@ -86,6 +87,8 @@ export class InputUI extends BaseUI {
       : createTextInput({ ...fieldOptions, type: String(options.type ?? 'text') });
     const input = field.control;
 
+    // The field is the element: the `div` the base class made is dropped before it reaches the document.
+    this._element = field.element;
     // Prevents `hot.unlisten()` when the field is pressed (see `BaseUI#build()`).
     this._element.dataset.hotInput = 'true';
     input.dataset.hotInput = 'true';
@@ -102,7 +105,6 @@ export class InputUI extends BaseUI {
     });
 
     this.#field = field;
-    this._element.appendChild(field.element);
 
     this.update();
   }

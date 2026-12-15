@@ -74,6 +74,8 @@ export class RadioGroupUI extends BaseUI {
       value: String(this.options.value ?? options.value),
     });
 
+    // The group is the element: the `div` the base class made is dropped before it reaches the document.
+    this._element = group.element;
     // Prevents `hot.unlisten()` when a radio is pressed (see `BaseUI#build()`).
     this._element.dataset.hotInput = 'true';
     group.element.querySelectorAll<HTMLElement>('label, input').forEach((element) => {
@@ -89,7 +91,6 @@ export class RadioGroupUI extends BaseUI {
     });
 
     this.#group = group;
-    this._element.appendChild(group.element);
   }
 
   /**
