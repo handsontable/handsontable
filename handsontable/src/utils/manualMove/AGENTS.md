@@ -34,7 +34,9 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   (`scope.hold()`, as the resize press does), every arrow step runs inside it (`#runInStep()`), and `#finish()`
   releases it: on `Enter`, on any other key, on a selection change, and on `cancel()`. `Escape` moves the block back
   inside the same transaction, and UndoRedo does not record a transaction that changed nothing. One step per press
-  left three undo steps behind `Escape` that cancelled out. A menu step is not inside a keyboard move, so it is one
+  left three undo steps behind `Escape` that cancelled out. Known limit: with `customBorders` on, `Escape` still leaves
+  a step that changes nothing, because CustomBorders records its state as a version that every move raises; a
+  `batch()` that moves a column there and back does the same without this mode. A menu step is not inside a keyboard move, so it is one
   undo step of its own.
 - **The undo step is described in `#finish()`, through the hold.** Each arrow step runs one level down in the
   transaction (`resume()` adds a level and `drag*()` opens its own operation inside), where `describe()` is
