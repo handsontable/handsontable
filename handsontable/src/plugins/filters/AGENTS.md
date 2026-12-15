@@ -417,10 +417,11 @@ variant, the search field and the two condition values are `InputUI` over `creat
 `createTextInput()`, each named by a hidden `label` (the placeholder is never the name), and the And/Or
 operators are one `RadioGroupUI` over `createRadioGroup()`, a `fieldset` named by a hidden legend
 (`Filters:labels.operator`, "Combine conditions") with one Tab stop and the arrow keys between And and Or.
-The element around each control keeps its 19.x class names (`htUIInput`, `htUIButton`, `htUIButtonOK`,
-`htUIButtonCancel`, `htUISelectAll`, `htUIClearAll`, `htUIMultipleSelectSearch`), and the shared radio and its
-dot keep `htUIRadio` and `htUIRadioIcon`, as legacy names. The look is the shared controls' own: the 19.x look
-rules in `_filters.scss`, `_dropdown-menu.scss` and `form-elements/` are scoped with `:not(.ht-button)`,
+The element around each control keeps its `ht-filters-panel__*` name and its 19.x name (`htUIInput`, `htUIButton`,
+`htUIButtonOK`, `htUIButtonCancel`, `htUISelectAll`, `htUIClearAll`, `htUIMultipleSelectSearch`, legacy), and the
+shared radio and its dot keep `ht-filters-panel__operator-option` / `ht-filters-panel__operator-icon` and
+`htUIRadio` / `htUIRadioIcon`. The look is the shared controls' own: the 19.x look
+rules in `_filters.scss` and `form-elements/` (which read both names) are scoped with `:not(.ht-button)`,
 `:not(.ht-input)` and `:not(.ht-radio)`, so they reach markup an application builds with the 19.x names and never
 a shared control. Do not draw a control's look in this plugin's stylesheet: a missing look is a variant of the
 shared control. `refreshIcons()` re-applies the theme's icon mapping to the radio dots and the search icon on
