@@ -162,7 +162,8 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  * row band (`slidesUnderBand`) is not clamped at that band's side, so the popup slides under the band with the cell
  * and its owner cuts it at the band's edge. The other side keeps its clamp.
  *
- * A `reserve` is the room the popups stacked under this one need at their smallest (`getCellPopupStackReserve()`).
+ * A `reserve` is the room the popups stacked under this one need at their smallest (the cell popup controller's
+ * stack placement, `#placeStack()` in `popup/cellPopupController.ts`).
  * The popup and that room are placed as one block that never leaves the limit: the popup is moved up and capped,
  * so the popups under it fit without covering it. The cap stops at `minHeight`: when the limit holds less than the
  * popup's minimum and the reserve, the popup keeps its minimum at the limit's top edge, and the block runs past the

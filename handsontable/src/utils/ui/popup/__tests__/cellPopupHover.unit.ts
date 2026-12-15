@@ -4,7 +4,7 @@ import {
   isCellPopupHoverPending,
   scheduleCellPopupHover,
 } from '../cellPopupHover';
-import { CELL_POPUP_RANK } from '../cellPopupStack';
+import { CELL_POPUP_RANK } from '../cellPopupController';
 
 const ERROR = CELL_POPUP_RANK.validationError;
 const COMMENT = CELL_POPUP_RANK.comment;

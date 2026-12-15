@@ -73,18 +73,14 @@ describe('Comments: Escape and a comment opened by a hover', () => {
 
   it('leaves a comment the API opened when the show a hover armed failed', () => {
     const plugin = hot.getPlugin('comments');
-    const showAtCell = jest.spyOn(plugin, 'showAtCell');
 
     plugin.showAtCell(0, 1);
     jest.useFakeTimers();
     hover(hot.getCell(1, 0));
-    // The hovered row leaves the grid inside the display delay, with no pointer event to overrule
-    // the armed show: the show runs and fails.
     hot.alter('remove_row', 1);
     jest.advanceTimersByTime(600);
 
-    expect(showAtCell).toHaveBeenLastCalledWith(1, 0);
-    expect(showAtCell).toHaveLastReturnedWith(false);
+    expect(hot.getPlugin('comments').getCommentAtCell(0, 1)).toBe(plugin.getEditorInputElement().value);
     expect(isEditorVisible()).toBe(true);
 
     pressEscape();

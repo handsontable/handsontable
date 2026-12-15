@@ -40,7 +40,8 @@ interface Scenario {
 }
 
 /**
- * Works out what `Comments#placeEditor()` writes for one scenario.
+ * Works out what the comment editor's placement writes for one scenario (`#measureEditor()` in `comments.ts`, placed by
+ * `#placeStack()` in `cellPopupController.ts`).
  *
  * @param {object} reads The scenario's reads.
  * @param {object} editor The editor's size before it is capped.
