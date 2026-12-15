@@ -1,0 +1,7 @@
+.htFocusCatcher[tabindex="0"] {
+  outline: 0;
+}
+
+.handsontable .htFocusCatcher[tabindex=0]:focus {
+  opacity: 0;
+}

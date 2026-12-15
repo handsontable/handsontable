@@ -421,6 +421,15 @@ export abstract class Overlay {
   }
 
   /**
+   * Tells whether this overlay's clone was moved into or out of its rail since the last call.
+   *
+   * @returns {boolean}
+   */
+  takeMovedClone(): boolean {
+    return this.#rail !== null && this.#rail.takeMoved();
+  }
+
+  /**
    * The axis this overlay follows while the window owns it, which decides whether a rail already
    * carries its offset. The corners follow both, so they name none and keep the default: there is no
    * single axis to answer for, and {@link Overlay#getOverlayTransformOffset} then reports the whole

@@ -17,6 +17,14 @@
   $grid-body-row: "table.htCore > tbody > tr, #{$ghost-table} > tbody > tr";
   $grid-body: "table.htCore > tbody, #{$ghost-table} > tbody";
   $grid-sections: "table.htCore > thead, table.htCore > tbody, #{$ghost-table} > thead, #{$ghost-table} > tbody";
+  // The first and the last row of a section are its first and last child, unless that child is a row
+  // kept outside the rendered band (a persisted row). The renderer then marks
+  // the band's own first or last row with `htBandFirstRow` or `htBandLastRow`. Only `:first-child` and
+  // `:last-child` may find a body row by position: a pseudo-class of the `nth` family (`:nth-child()`,
+  // `:nth-last-child()`, `:first-of-type`) makes the browser restyle every sibling row on each row
+  // insert or removal, which costs time in proportion to the rows the body holds.
+  $first-row: ":first-child:where(:not(.htPersistedRow))";
+  $last-row: ":last-child:where(:not(.htPersistedRow))";
   // Anything a user renders inside a body cell. Used with `:not(:where(...))` to keep grid
   // normalize rules off user content without changing their specificity (`:where()` = 0) (#4363).
   // Two carve-outs keep grid-owned in-cell chrome normalized:
@@ -155,6 +163,26 @@
 
   .ht-grid-content {
     height: 100%;
+
+    // The grid's root element holds the keyboard focus, with no cell selected, after a focus that no Tab
+    // key press brought (assistive technology that moves the focus with its own cursor, a script). The
+    // ring is drawn inside the root, because the ancestors of the root clip what is drawn outside it,
+    // and as a pseudo-element above the frozen overlays (the top corners are at 180,
+    // `base/_z-index-map.scss`) and below an open editor (200), because the tables paint over an
+    // outline of the root itself. The child combinator keeps the ring off the nested grids a menu or
+    // an editor builds, whose root takes the focus too.
+    > .ht-wrapper:focus-visible {
+      outline: none;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 190;
+        border: 2px solid var(--ht-accent-color);
+        pointer-events: none;
+      }
+    }
   }
 
   .ht-slot-top, .ht-slot-bottom {
@@ -632,7 +660,8 @@
 
         // Prevents the first row from "jumping" by adding a pseudo-element
         // that maintains the minimum height when the cell is empty
-        &:first-of-type {
+        &#{$first-row},
+        &.htBandFirstRow {
           > th,
           > td {
             &:first-child:empty::after {
@@ -708,7 +737,8 @@
     }
 
     // First/last row borders — grid rows only, never a nested user table (#4363)
-    :where(#{$grid-sections}) > tr:first-child {
+    :where(#{$grid-sections}) > tr#{$first-row},
+    :where(table.htCore > tbody) > tr.htBandFirstRow {
       > th,
       > td {
         border-top-color: var(--ht-border-color);
@@ -735,14 +765,16 @@
     // row is the one under the header). The bottom clones' `thead` is always empty, so their first
     // row keeps its `border-top` — there it is the bottom-freeze seam, not a header seam. A grid with
     // no column headers keeps the border everywhere for the same reason: it is the grid's top frame.
-    :where(table.htCore, #{$ghost-table}) > thead:not(:empty) + tbody > tr:first-child {
+    :where(table.htCore, #{$ghost-table}) > thead:not(:empty) + tbody > tr#{$first-row},
+    :where(table.htCore) > thead:not(:empty) + tbody > tr.htBandFirstRow {
       > th,
       > td {
         border-top-width: 0;
       }
     }
 
-    :where(#{$grid-sections}) > tr:last-child {
+    :where(#{$grid-sections}) > tr#{$last-row},
+    :where(table.htCore > tbody) > tr.htBandLastRow {
       > th,
       > td {
         border-bottom-color: var(--ht-border-color);
@@ -1042,6 +1074,22 @@
         display: inline-block;
         font-size: var(--ht-font-size);
         line-height: var(--ht-line-height);
+      }
+    }
+
+    table.htCore > tbody > tr.htPersistedRow {
+      position: absolute;
+      inset-inline-start: 0;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+
+      &:first-child {
+        bottom: 100%;
+      }
+
+      &:last-child {
+        top: 100%;
       }
     }
 

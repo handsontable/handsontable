@@ -55,6 +55,20 @@
       "reason": "20.0.0/broad-ht-button-selector and 20.0.0/bar-button-shared-rules read selectors only; a focus outline set on every button of the page (button:focus-visible) has no pattern that does not match almost every stylesheet, and a query of .ht-button that builds its selector at run time or reads elements by another route is not seen."
     },
     {
+      "guide": "aria-rowcount-states-the-number-of-rows",
+      "heading": "aria-rowcount states the number of rows",
+      "partial": true,
+      "kind": "behavior",
+      "reason": "20.0.0/aria-rowcount-unknown reads a selector and a comparison written next to the read of the attribute; a value that your code stores first and compares with -1 later, or a selector that it builds at run time, has no pattern that does not match every -1 in a file."
+    },
+    {
+      "guide": "the-grid-root-is-the-tab-stop-above-the-rows",
+      "heading": "The grid root is the tab stop above the rows",
+      "partial": true,
+      "kind": "behavior",
+      "reason": "20.0.0/focus-catcher-tabindex-selector and 20.0.0/top-focus-catcher-focus read the selector and a focus() call on the first .htFocusCatcher; code that expects the grid's root element to have no tabindex, and a focus catcher that it keeps in a variable and focuses later, have no pattern the tool can read."
+    },
+    {
       "guide": "a-validator-function-gets-this-typed-as-cellproperties",
       "heading": "A validator function gets this typed as CellProperties",
       "kind": "compiler",

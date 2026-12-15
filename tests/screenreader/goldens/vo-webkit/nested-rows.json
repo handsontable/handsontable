@@ -3,13 +3,13 @@
   "scenario": "nested-rows",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:17:25.072Z"
+    "at": "2026-12-15T09:28:45.003Z"
   },
   "steps": {
-    "collapse-parent": "collapsed row 1",
+    "collapse-parent": "1 collapsed collapsed row 1",
     "expand-parent": "1 expanded expanded row 1 expanded rows shown 5",
     "into-parent-cell": "name level 1 1 of 2 expanded root a",
     "down-to-child": "name level 2 1 of 3 a 1"

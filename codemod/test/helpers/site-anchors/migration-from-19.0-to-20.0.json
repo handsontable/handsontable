@@ -18,6 +18,16 @@
       "id": "each-grid-row-and-each-cell-is-exposed-to-screen-readers-once"
     },
     {
+      "level": 3,
+      "markdown": "3. `aria-rowcount` states the number of rows",
+      "id": "aria-rowcount-states-the-number-of-rows"
+    },
+    {
+      "level": 3,
+      "markdown": "4. The grid root is the tab stop above the rows",
+      "id": "the-grid-root-is-the-tab-stop-above-the-rows"
+    },
+    {
       "level": 2,
       "markdown": "Changes in specific features",
       "id": "changes-in-specific-features"

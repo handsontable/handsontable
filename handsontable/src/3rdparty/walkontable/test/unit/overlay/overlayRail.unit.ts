@@ -1,5 +1,6 @@
 import { OverlayRail, railCarriesAxis, type RailPlacement } from '../../../src/overlay/overlayRail';
 import { OVERLAY_RAIL_CLASS_NAME } from '../../../src/overlay/constants';
+import { takeAttached } from '../../../src/utils/attachedRows';
 
 /**
  * Makes the rail's DOM moves behave like an engine that blurs a detached element at once. jsdom, like
@@ -562,6 +563,80 @@ describe('OverlayRail', () => {
 
       expect(rail.isPinned()).toBe(false);
       expect(clone.parentElement).toBe(wrapper);
+    });
+  });
+
+  describe('the rows of a clone it moves', () => {
+    const placement: RailPlacement = {
+      isRtl: false, width: 900, height: 4000, inline: true, block: { pinned: false, edge: 'top' },
+    };
+    let rows: HTMLElement[];
+
+    beforeEach(() => {
+      const table = document.createElement('table');
+
+      table.appendChild(document.createElement('thead')).appendChild(document.createElement('tr'));
+      table.appendChild(document.createElement('tbody')).append(
+        document.createElement('tr'), document.createElement('tr'),
+      );
+      clone.appendChild(table);
+      rows = Array.from(clone.querySelectorAll('tr'));
+    });
+
+    it('should record every row of the clone as attached when the clone goes into the rail', () => {
+      new OverlayRail(clone, document).pin(placement);
+
+      expect(rows.map(row => takeAttached(row))).toEqual([true, true, true]);
+    });
+
+    it('should record every row of the clone as attached when the clone leaves the rail', () => {
+      const rail = new OverlayRail(clone, document);
+
+      rail.pin(placement);
+      rows.forEach(row => takeAttached(row));
+      rail.release();
+
+      expect(rows.map(row => takeAttached(row))).toEqual([true, true, true]);
+    });
+
+    it('should record no row on a repeated pin, which moves nothing', () => {
+      const rail = new OverlayRail(clone, document);
+
+      rail.pin(placement);
+      rows.forEach(row => takeAttached(row));
+      rail.pin(placement);
+      rail.pin({ ...placement, width: 1500 });
+
+      expect(rows.map(row => takeAttached(row))).toEqual([false, false, false]);
+    });
+
+    it('should report the move once, and none for a repeated pin', () => {
+      const rail = new OverlayRail(clone, document);
+
+      expect(rail.takeMoved()).toBe(false);
+
+      rail.pin(placement);
+
+      expect(rail.takeMoved()).toBe(true);
+      expect(rail.takeMoved()).toBe(false);
+
+      rail.pin(placement);
+
+      expect(rail.takeMoved()).toBe(false);
+
+      rail.release();
+
+      expect(rail.takeMoved()).toBe(true);
+
+      rail.release();
+
+      expect(rail.takeMoved()).toBe(false);
+    });
+
+    it('should record no row on a release while not pinned', () => {
+      new OverlayRail(clone, document).release();
+
+      expect(rows.map(row => takeAttached(row))).toEqual([false, false, false]);
     });
   });
 

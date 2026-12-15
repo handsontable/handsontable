@@ -3,20 +3,20 @@
   "scenario": "filters-by-condition",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T11:23:27.930Z"
+    "at": "2026-12-14T16:45:48.199Z"
   },
   "steps": {
-    "open-menu": "",
-    "tab-to-condition": "none filter by condition list box pop up collapsed combo box column menu menu",
+    "open-menu": "clear column menu item group column menu menu",
+    "tab-to-condition": "none filter by condition list box pop up collapsed combo box",
     "open-conditions": "",
     "arrow-down-is-empty": "is empty not selected menu item 2 of 10",
     "arrow-down-is-not-empty": "is not empty not selected menu item 3 of 10",
     "arrow-down-is-equal-to": "is equal to not selected menu item 4 of 10",
     "choose-condition": "handsontable e2e fixture filters availableconditions web content value edit text blank column menu menu",
-    "type-value": "",
+    "type-value": "90 1890",
     "shift-tab-to-select": "is equal to filter by condition list box pop up collapsed combo box",
     "shift-tab-to-menu": "clear column menu item group",
     "shift-tab-to-cancel": "cancel button",

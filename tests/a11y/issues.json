@@ -54,7 +54,7 @@
       "id": "reading-skips-band-edge",
       "title": "Reading mode skips a row at the edge of the rendered band of a long grid (A5 of 200 rows), on every reader but NVDA with Chromium",
       "defectClass": "C01",
-      "tracker": "DEV-4006",
+      "tracker": "DEV-4426",
       "match": [
         { "source": "reader", "kinds": ["traversal-off"], "pages": ["virtualization-reading"] }
       ]

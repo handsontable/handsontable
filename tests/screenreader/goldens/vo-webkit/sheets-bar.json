@@ -3,13 +3,13 @@
   "scenario": "sheets-bar",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:57:39.367Z"
+    "at": "2026-12-15T10:11:00.357Z"
   },
   "steps": {
-    "tab-add-sheet": "",
+    "tab-add-sheet": "add sheet button",
     "tab-all-sheets": "all sheets menu pop up button",
     "tab-active-sheet": "alpha menu pop up current item button sheets group",
     "arrow-right-sheet": "beta button",
@@ -24,6 +24,6 @@
     "enter-refused-rename": "sheet name not changed alpha is already in use",
     "shift-tab-all-sheets": "all sheets menu pop up button",
     "shift-tab-add-sheet": "add sheet button",
-    "shift-tab-grid": "b b4 budget table 3 columns"
+    "shift-tab-grid": "b b4 budget table 3 columns 3 rows"
   }
 }

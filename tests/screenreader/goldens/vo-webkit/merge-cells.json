@@ -3,13 +3,13 @@
   "scenario": "merge-cells",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:47:29.261Z"
+    "at": "2026-12-15T10:04:38.945Z"
   },
   "steps": {
-    "arrow-down-into-merge": "",
+    "arrow-down-into-merge": "merged through row 3 column 3 1 1",
     "arrow-down-out-below": "3 1",
     "arrow-up-back-in": "merged through row 3 column 3 1 1",
     "arrow-right-out-right": "1 3",

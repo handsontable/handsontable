@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-10T10:11:20.872Z"
+    "at": "2026-12-15T09:22:53.838Z"
   },
   "steps": {
     "open-editor": "formula editor combo box collapsed has auto complete multi line editable equals a 1 plus b 1",

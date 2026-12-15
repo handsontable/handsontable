@@ -10,6 +10,7 @@ import {
   CLONE_TOP_INLINE_START_CORNER,
 } from './constants';
 import { MASTER_TABLE, resolveOwningOverlay } from './overlayOwnership';
+import { takeAttached } from '../utils/attachedRows';
 import type { OverlayOwnershipLayout } from './overlayOwnership';
 
 const [HIDDEN, HIDDEN_VALUE] = A11Y_HIDDEN();
@@ -92,6 +93,11 @@ export interface AriaCellsTable {
   TBODY: HTMLElement | null;
   rowFilter: { renderedToSource(index: number): number } | null;
   columnFilter: { renderedToSource(index: number): number } | null;
+  /**
+   * Returns the body rows that hold cells, with their grid rows, while the body holds more than the
+   * rendered band (a row kept for the focus); `null` when the body's children are the band.
+   */
+  getTreeRows?(): Array<{ row: HTMLElement, gridRow: number }> | null;
 }
 
 /**
@@ -152,7 +158,8 @@ export function getLeadingSegment(layout: AriaTreeLayout): ColumnSegment {
 /**
  * Checks whether a table's row is the one that stands for the grid row in the accessibility tree: the table
  * draws the row's band (a frozen top row is a row of the top tables, not of the master, which draws a copy
- * of it underneath), and it belongs to the leading column segment.
+ * of it underneath), and it belongs to the leading column segment (`getLeadingSegment`): with a column
+ * between the frozen ones, the master, the top clone and the bottom clone.
  *
  * @param {string} tableName The table's name: `master` or a clone type.
  * @param {AriaTreeLayout} layout The layout.
@@ -594,13 +601,15 @@ function reconcileSection(
 ): Map<number, RowSlice> {
   const { layout } = context;
   const slices = new Map<number, RowSlice>();
+  const treeRows = section === table.TBODY ? table.getTreeRows?.() ?? null : null;
   const rows = section.children;
+  const rowsCount = treeRows === null ? rows.length : treeRows.length;
   const { rowHeadersCount } = layout;
   const hasRowHeaders = COLUMN_SEGMENTS[table.name] !== 'end';
 
-  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-    const row = rows[rowIndex] as HTMLElement;
-    const gridRow = toGridRow(rowIndex);
+  for (let rowIndex = 0; rowIndex < rowsCount; rowIndex++) {
+    const row = treeRows === null ? rows[rowIndex] as HTMLElement : treeRows[rowIndex].row;
+    const gridRow = treeRows === null ? toGridRow(rowIndex) : treeRows[rowIndex].gridRow;
     const cells = row.children;
     const headers = hasRowHeaders ? Math.min(rowHeadersCount, cells.length) : 0;
     const ownCells: Element[] = [];
@@ -634,44 +643,77 @@ function reconcileSection(
 }
 
 /**
+ * The cells a grid row lists, and whether a renderer put one of its rows into a table since the last pass.
+ */
+interface BandRow {
+  owned: Element[][];
+  wasAttached: boolean;
+}
+
+/**
+ * Reads what the row of the leading table lists for one grid row: its own cells and the cells the other
+ * tables of the band own, in reading order. The record of an attached row is taken from every table's row.
+ *
+ * @param {Array<Map<number, RowSlice> | undefined>} tables The rows of the band's tables, in reading order.
+ * @param {number} leading The index of the leading table.
+ * @param {number} gridRow The grid row.
+ * @returns {BandRow}
+ */
+function readBandRow(tables: Array<Map<number, RowSlice> | undefined>, leading: number, gridRow: number): BandRow {
+  const lists: Element[][] = [];
+  let takesCells = false;
+  let wasAttached = false;
+
+  // The tables are walked in the `BAND_TABLES` order, which is the column order whichever table leads (the
+  // start clone's cells come before the main table's). The row's own cells are listed too: WebKit drops the
+  // natural children of a row that owns others (measured in WebKit 18.2), and a full list reads the same in
+  // Chromium and Firefox.
+  for (let index = 0; index < tables.length; index++) {
+    const slice = tables[index]?.get(gridRow);
+
+    if (slice !== undefined) {
+      wasAttached = takeAttached(slice.row) || wasAttached;
+
+      if (slice.ownCells.length > 0) {
+        lists.push(slice.ownCells);
+        takesCells = takesCells || index !== leading;
+      }
+    }
+  }
+
+  // A row that takes no cell from another table needs no list.
+  return { owned: takesCells ? lists : [], wasAttached };
+}
+
+/**
  * Joins the rows of one band: the row of the leading table takes the cells the other tables of the band own.
+ *
+ * A list is written when it changed, and written again, unchanged, when a renderer put the row or the row
+ * of a listed cell into a table since the last pass (`noteAttached`): assistive technology resolves the
+ * list when the attribute is written, and it does not resolve it again for an element that left its place
+ * and came back. A pass over rows that no renderer attached writes nothing. The record of a row that stands
+ * for no grid row is dropped here too, so it cannot make a later pass write.
  *
  * @param {Array<Map<number, RowSlice> | undefined>} tables The rows of the band's tables, in reading order.
  * @param {number} leading The index of the leading table.
  * @param {string} guid The grid's instance id.
  */
 function joinBandRows(tables: Array<Map<number, RowSlice> | undefined>, leading: number, guid: string): void {
-  const leadingRows = tables[leading];
+  tables[leading]?.forEach((slice, gridRow) => {
+    const { owned, wasAttached } = readBandRow(tables, leading, gridRow);
+
+    if (wasAttached || !isOwnedListCurrent(slice.row, owned)) {
+      writeOwned(slice.row, owned, guid, wasAttached);
+    }
+  });
 
   tables.forEach((rows, index) => {
     if (index !== leading) {
       // A row that does not stand for a grid row takes no cells.
-      rows?.forEach(slice => dropOwned(slice.row));
-    }
-  });
-
-  leadingRows?.forEach((slice, gridRow) => {
-    const lists: Element[][] = [];
-    let takesCells = false;
-
-    // The tables are walked in the `BAND_TABLES` order, which is the column order whichever table leads (the
-    // start clone's cells come before the main table's). The row's own cells are listed too: WebKit drops the
-    // natural children of a row that owns others (measured in WebKit 18.2), and a full list reads the same in
-    // Chromium and Firefox.
-    for (let index = 0; index < tables.length; index++) {
-      const cells = tables[index]?.get(gridRow)?.ownCells;
-
-      if (cells && cells.length > 0) {
-        lists.push(cells);
-        takesCells = takesCells || index !== leading;
-      }
-    }
-
-    // A row that takes no cell from another table needs no list.
-    const owned = takesCells ? lists : [];
-
-    if (!isOwnedListCurrent(slice.row, owned)) {
-      writeOwned(slice.row, owned, guid);
+      rows?.forEach((slice) => {
+        dropOwned(slice.row);
+        takeAttached(slice.row);
+      });
     }
   });
 }
@@ -720,8 +762,10 @@ function isOwnedListCurrent(row: Element, others: Element[][]): boolean {
  * @param {Element} row The row.
  * @param {Element[][]} others The cells the row takes, per table, in reading order.
  * @param {string} guid The grid's instance id.
+ * @param {boolean} [rewrite] Whether to write the list again when it did not change: the attribute is
+ * removed and set in the same step, which makes assistive technology resolve the list again.
  */
-function writeOwned(row: Element, others: Element[][], guid: string): void {
+function writeOwned(row: Element, others: Element[][], guid: string, rewrite = false): void {
   const cells = others.flat();
 
   if (cells.length === 0) {
@@ -745,6 +789,10 @@ function writeOwned(row: Element, others: Element[][], guid: string): void {
     if (current !== null && !owned.startsWith(`${current} `)) {
       rebuildOwnedElements(row);
     }
+
+  } else if (rewrite) {
+    row.removeAttribute(OWNS);
+    row.setAttribute(OWNS, owned);
   }
 }
 
@@ -755,8 +803,10 @@ function writeOwned(row: Element, others: Element[][], guid: string): void {
  * leaves exactly one copy of each cell exposed: the one in the table that owns it, which is the copy the
  * user sees and the one that takes the focus (`resolveOwningOverlay`); every other copy gets `aria-hidden`.
  * It then joins each grid row, whose cells are spread over up to three tables, into one row: the row of the
- * leading table (`isGridRowOfTable`, which the row renderers use to give it the `row` role) takes the cells
- * the other tables own (`aria-owns`, in column order).
+ * leading table (`isGridRowOfTable`, which the row renderers use to give it the `row` role; the master and
+ * the top and bottom clones whenever a column stands between the frozen ones, `getLeadingSegment`) takes the
+ * cells the other tables own (`aria-owns`, in column order: row headers, frozen start columns, the columns
+ * between, frozen end columns).
  *
  * The pass is the only writer of both attributes, and it runs for every rendered row whatever the cell
  * renderers painted: a cell that kept its content (`renderMode: 'onChange'`) can still change its owner,

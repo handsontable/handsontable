@@ -60,9 +60,11 @@ type FixtureWindow = Window & {
 
 /**
  * One write of a master cell's `role`. `removed` is `true` for the removal and `false` for the write that
- * follows; `focused` says whether the cell held the focus when the observer delivered it.
+ * follows; `focused` says whether the cell held the focus when the observer delivered it. `first` is `true`
+ * for the write that gives a role to an element that had none and lost none while the recorder ran: an
+ * element the grid built, not one it rebuilt.
  */
-export type RoleMutation = { tag: 'TD' | 'TH'; focused: boolean; removed: boolean };
+export type RoleMutation = { tag: 'TD' | 'TH'; focused: boolean; removed: boolean; first: boolean };
 
 /**
  * Page Object for the cell ARIA recycle fixture.
@@ -449,16 +451,28 @@ export class CellAriaRecyclePage {
 
       fixtureWindow.roleObserver?.disconnect();
       fixtureWindow.roleMutations = [];
+
+      const stripped = new WeakSet<Element>();
+
       fixtureWindow.collectRoleRecords = (records) => {
         records.forEach((record) => {
           const target = record.target as Element;
+          const removed = record.oldValue !== null;
+          const first = !removed && !stripped.has(target);
+
+          if (removed) {
+            stripped.add(target);
+          } else {
+            stripped.delete(target);
+          }
 
           // Column B's custom renderer writes its own role on every paint of the rows it takes.
           if (['TD', 'TH'].includes(target.tagName) && !fixtureWindow.customPainted.has(target)) {
             fixtureWindow.roleMutations!.push({
               tag: target.tagName as 'TD' | 'TH',
               focused: target === document.activeElement,
-              removed: record.oldValue !== null,
+              removed,
+              first,
             });
           }
         });

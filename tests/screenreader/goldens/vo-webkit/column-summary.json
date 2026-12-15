@@ -3,13 +3,13 @@
   "scenario": "column-summary",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:23:24.388Z"
+    "at": "2026-12-15T10:00:24.762Z"
   },
   "steps": {
-    "arrow-down-data-row": "",
+    "arrow-down-data-row": "a 4",
     "arrow-down-summary-cell": "a read only 10",
     "enter-on-read-only-summary": "",
     "arrow-right-editable-summary": "b 100",

@@ -980,6 +980,19 @@ The rules:
   (the file of that subclass is reported). Each needs a binding-aware matcher instead of the regex, and a new matcher
   needs a round in the codemod QA repository. The two fixtures of the rule are `detect-editor-shortcut-context` and
   `detect-editor-shortcut-context-negative`.
+- `20.0.0/aria-rowcount-unknown` (`manual`): the root's `aria-rowcount` holds the row count in 20.0, where it was
+  always `-1`. An `anyOf` of a `selector` (`[aria-rowcount="-1"]` with any attribute operator, quoted or not, and not
+  `-10`) and a `regex` with `code: true` for a comparison written next to the read: `getAttribute('aria-rowcount')` or
+  `.ariaRowCount` followed by `===`, `!==`, `==`, `!=`, `toBe`, `toEqual`, or `toStrictEqual` of `-1` or `'-1'`, and
+  `toHaveAttribute('aria-rowcount', '-1')`. A value stored first and compared later is not seen (the `partial` entry of
+  the section says so). `requires: "none"` with a `precheck` of the attribute name, because a test file reads it.
+- `20.0.0/focus-catcher-tabindex-selector` (`review`, because the selector still matches the bottom focus catcher) and
+  `20.0.0/top-focus-catcher-focus` (`manual`): the root element is the tab stop above the rows in 20.0, and the top
+  `.htFocusCatcher` has no `tabindex`. The first is a `selector` of `.htFocusCatcher[tabindex="0"]` in either order of
+  the class and the attribute, and not `[tabindex="-1"]`, a bare `[tabindex]`, or a descendant `[tabindex="0"]`. The
+  second is a `regex` (`code: true`, js only) of `querySelector('.htFocusCatcher')` followed by `.focus(` or
+  `?.focus(`: the first match is the top one. A catcher kept in a variable is not seen. Both say `requires: "none"` with
+  a `precheck` of the class.
 
 `20.0.0/page-size-select-field`, `20.0.0/sheets-bar-tab-button`, `20.0.0/filters-value-list-checkboxes`,
 `20.0.0/multi-select-editor-shared-controls`, and `20.0.0/comment-textarea-field` report a selector that stops matching

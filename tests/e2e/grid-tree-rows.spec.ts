@@ -41,6 +41,38 @@ test.describe('the grid as one tree of rows', () => {
     });
   }
 
+  for (const [layout, settings] of [
+    ['row headers', {}],
+    ['row headers and frozen start columns', { fixedColumnsStart: 2 }],
+  ] as const) {
+    test(`a focused cell between the frozen columns is a child of its grid row (${layout})`, async() => {
+      await grid.goto('none');
+      await grid.updateSettings(settings);
+      await grid.selectCell(2, 3);
+
+      await expect.poll(() => grid.focused()).toEqual({ text: 'D3', hidden: false });
+      expect(await grid.focusedTable()).toBe('ht_master');
+      expect(await grid.focusedCellRow())
+        .toEqual({ parentRole: 'row', sectionRole: 'rowgroup', ownerRole: 'row', ownerIsParent: true });
+
+      const tree = await grid.accessibilityTree();
+
+      expect(tree.names).toEqual(FULL_GRID);
+      expect(tree.names.length + tree.emptyRows).toBe(1 + 6);
+    });
+  }
+
+  test('a focused frozen start cell belongs to the grid row of the master through aria-owns', async() => {
+    await grid.goto('none');
+    await grid.updateSettings({ fixedColumnsStart: 2 });
+    await grid.selectCell(2, 0);
+
+    await expect.poll(() => grid.focused()).toEqual({ text: 'A3', hidden: false });
+    expect(await grid.focusedTable()).toBe('ht_clone_inline_start');
+    expect(await grid.focusedCellRow())
+      .toEqual({ parentRole: 'presentation', sectionRole: null, ownerRole: 'row', ownerIsParent: false });
+  });
+
   test('a grid without headers reads as its rows of cells', async() => {
     await grid.goto('all', 'off');
 

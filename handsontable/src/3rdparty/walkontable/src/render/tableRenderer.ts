@@ -166,6 +166,22 @@ export class TableRenderer {
    */
   paintFromRow: number = 0;
   /**
+   * The source row that holds the browser focus in the other table that draws the same grid rows (the
+   * inline-start clone for the master, the master for that clone), `-1` when none does. The rows
+   * renderer keeps its own row of that grid row with its cells, as it keeps the row that holds the
+   * focus itself.
+   *
+   * @type {number}
+   */
+  partnerFocusedRow: number = -1;
+  /**
+   * Whether the rows renderer keeps the row of the browser focus out of row reuse: the master and the
+   * inline-start clone, whose rows follow the scroll.
+   *
+   * @type {boolean}
+   */
+  keepsFocusedRow: boolean = false;
+  /**
    * An array of functions to be used as a content factory to row headers.
    *
    * @type {Function[]}
@@ -340,6 +356,31 @@ export class TableRenderer {
     this.paintFromRow = Math.max(0, fromVisibleRow);
 
     return this;
+  }
+
+  /**
+   * Sets how the rows renderer treats the row of the browser focus on the next renders.
+   *
+   * @param {boolean} keepsFocusedRow Whether the row that holds the focus is kept out of row reuse.
+   * @param {number} partnerFocusedRow The source row that holds the focus in the other table that draws
+   *   the same grid rows, `-1` for none.
+   * @returns {TableRenderer}
+   */
+  setFocusedRowKeeping(keepsFocusedRow: boolean, partnerFocusedRow: number) {
+    this.keepsFocusedRow = keepsFocusedRow;
+    this.partnerFocusedRow = keepsFocusedRow ? partnerFocusedRow : -1;
+
+    return this;
+  }
+
+  /**
+   * Returns the source row of the row of this table that holds the browser focus
+   * (`RowsRenderer#getFocusedSourceRow`).
+   *
+   * @returns {number}
+   */
+  getFocusedSourceRow(): number {
+    return this.rows?.getFocusedSourceRow() ?? -1;
   }
 
   /**

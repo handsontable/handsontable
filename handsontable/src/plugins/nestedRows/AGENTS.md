@@ -838,7 +838,9 @@ row semantics. Six things look simpler than they are.
   (Walkontable's `isGridRowOfTable`): the main table's row whenever a column lies between the frozen
   ones, the top or bottom clone's for a frozen row, and the inline-start clone's (or its corner's) only
   when every column is frozen. Every other copy of the row carries no role, where axe reports all three
-  as not allowed (`aria-allowed-attr`, critical). `updateRowAttributes()` clears a copy that is no `row`. The row
+  as not allowed (`aria-allowed-attr`, critical). The master draws a hidden copy of each row header too, and
+  `afterGetRowHeader` fires for it, so that copy is the one whose `TR` gets the attributes.
+  `updateRowAttributes()` clears a copy that is no `row`. The row
   renderer runs before the row header renderer, so the role is final when the hook reads it. Two cleanups exist because the writer is a header hook. `disablePlugin()` walks
   `tbody tr` (`removeRenderedRowAttributes()`), not the headers, and skips it while `updatePlugin()`
   rebuilds (`#isRebuilding`): a rebuild runs on every React re-render, and stripping there made the

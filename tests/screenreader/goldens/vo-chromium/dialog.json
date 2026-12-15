@@ -3,20 +3,20 @@
   "scenario": "dialog",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:26:25.952Z"
+    "at": "2026-12-15T11:01:59.098Z"
   },
   "steps": {
     "dialog-opens": "cancel button confirm this is a confirm alert dialog",
     "tab-ok": "ok button",
     "tab-past-ok": "cancel button",
     "shift-tab-ok": "ok button",
-    "escape-closes": "country country 1 column 3 row 2 company 1 country 1 name 1 1 tree grid 5 columns 15 rows",
+    "escape-closes": "country country 1 column 3 row 2 company 1 country 1 name 1 1 tree grid 5 columns 31 rows",
     "arrow-down-after-close": "country country 2 column 3 row 3 company 2 country 2 name 2 2",
     "dialog-opens-again": "cancel button confirm this is a confirm alert dialog",
     "tab-ok-again": "ok button",
-    "enter-ok": "country country 2 column 3 row 3 company 2 country 2 name 2 2 tree grid 5 columns 15 rows"
+    "enter-ok": "country country 2 column 3 row 3 company 2 country 2 name 2 2 tree grid 5 columns 31 rows"
   }
 }

@@ -3,13 +3,13 @@
   "scenario": "grid-core-horizon",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T11:03:05.366Z"
+    "at": "2026-12-15T10:16:44.776Z"
   },
   "steps": {
-    "arrow-right": "",
+    "arrow-right": "age 34 column 3 row 1 alice 34 oslo",
     "arrow-down": "age 28 column 3 row 2 bruno 28 lima",
     "arrow-left": "name bruno column 2 row 2 bruno 28 lima",
     "arrow-up": "name alice column 2 row 1 alice 34 oslo",

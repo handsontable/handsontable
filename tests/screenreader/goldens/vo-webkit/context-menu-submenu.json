@@ -3,16 +3,16 @@
   "scenario": "context-menu-submenu",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:28:16.712Z"
+    "at": "2026-12-15T09:39:35.100Z"
   },
   "steps": {
-    "down-to-alignment": "",
+    "down-to-alignment": "alignment collapsed menu item group 10 of 17 menu context menu 17 items",
     "open-submenu": "alignment expanded menu item group 10 of 17",
     "down-to-center": "center menu item group 2 of 7",
     "close-submenu": "alignment collapsed menu item group 10 of 17",
-    "close-menu": "a a1 table 6 columns"
+    "close-menu": "a a1 table 6 columns 6 rows"
   }
 }

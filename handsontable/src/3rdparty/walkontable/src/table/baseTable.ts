@@ -335,6 +335,63 @@ class Table {
   }
 
   /**
+   * Returns the number of TR elements in the TBODY that belong to the rendered band. A row kept
+   * outside the band because it holds the focus (`RowsRenderer#getPersistedRow`) is not counted.
+   *
+   * @returns {number}
+   */
+  getBandRowsCount(): number {
+    if (this.TBODY === null) {
+      return 0;
+    }
+
+    return this.TBODY.childNodes.length - (this.tableRenderer.getPersistedRow() === null ? 0 : 1);
+  }
+
+  /**
+   * Tells whether a row element keeps its cells outside the rendered band because it holds the browser
+   * focus. No render pass paints such a row, so what the last pass wrote on its cells stays.
+   *
+   * @param {Node | null} TR The row element.
+   * @returns {boolean}
+   */
+  isRowKeptOutsideBand(TR: Node | null): boolean {
+    return this.tableRenderer.isRowKeptOutsideBand(TR);
+  }
+
+  /**
+   * Returns the rows of the TBODY that hold cells, with the grid row each one shows, while the TBODY
+   * holds more than the rendered band (`RowsRenderer#getTreeRows`); `null` when it holds exactly the band.
+   *
+   * @returns {Array<{ row: HTMLElement, gridRow: number }> | null}
+   */
+  getTreeRows(): Array<{ row: HTMLElement, gridRow: number }> | null {
+    return this.tableRenderer.getTreeRows();
+  }
+
+  /**
+   * Returns the TR element at the given index of the rendered band. A row kept before the band
+   * because it holds the focus (`RowsRenderer#getPersistedRow`) is skipped.
+   *
+   * @param {number} renderedRowIndex The index of the row in the rendered band.
+   * @returns {ChildNode | undefined}
+   */
+  getBandRow(renderedRowIndex: number): ChildNode | undefined {
+    if (renderedRowIndex < 0 || this.TBODY === null) {
+      return undefined;
+    }
+
+    const rows = this.TBODY.childNodes;
+    const persistedRow = this.tableRenderer.getPersistedRow();
+
+    if (persistedRow === null) {
+      return rows[renderedRowIndex];
+    }
+
+    return renderedRowIndex < rows.length - 1 ? rows[renderedRowIndex + (persistedRow.leading ? 1 : 0)] : undefined;
+  }
+
+  /**
    * Returns a boolean that is true if this Table represents a specific overlay, identified by the overlay name.
    * For MasterTable, it returns false.
    *

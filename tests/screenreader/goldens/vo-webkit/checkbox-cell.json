@@ -3,13 +3,13 @@
   "scenario": "checkbox-cell",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:38:57.885Z"
+    "at": "2026-12-15T09:51:26.415Z"
   },
   "steps": {
-    "arrow-up-unchecked": "",
+    "arrow-up-unchecked": "done unchecked",
     "space-check": "done checked",
     "space-uncheck": "done unchecked",
     "arrow-down-checked": "done checked",

@@ -6,12 +6,12 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:58:41.207Z"
+    "at": "2026-12-15T10:15:36.207Z"
   },
   "steps": {
-    "open-editor": "",
+    "open-editor": "a1 b1 formula editor list box pop up collapsed combo box",
     "select-all": "",
-    "type-sum": "collapsed sum sum",
+    "type-sum": "sum collapsed sum sum",
     "type-range": "3 a3",
     "type-comma": "",
     "type-close": "1 b1",

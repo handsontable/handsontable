@@ -460,6 +460,69 @@
         "selector": "\\.ht_master(?![\\w-])[^,{}\\\"'`]*?\\btr\\s*\\[\\s*(?:aria-rowindex|aria-level|aria-posinset|aria-setsize|role\\s*=\\s*[\\\"']?row(?![\\w-]))"
       },
       "message": "Check whether this selector can reach a frozen top or bottom row, and if it can, select the row that has role=\"row\" wherever it is in the grid. Handsontable 20.0 exposes each grid row once: a frozen row's role, aria-rowindex, and tree attributes are on the top or bottom overlay's row, not on the main table's copy."
+    },
+    {
+      "id": "20.0.0/aria-rowcount-unknown",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js", "css", "template"],
+      "requires": "none",
+      "precheck": "aria-rowcount|ariaRowCount",
+      "guide": "aria-rowcount-states-the-number-of-rows",
+      "example": {
+        "before": "const root = document.querySelector('[aria-rowcount=\"-1\"]');\n\nexpect(hot.rootElement.getAttribute('aria-rowcount')).toBe('-1');",
+        "after": "const root = hot.rootElement;\n\nexpect(hot.rootElement.getAttribute('aria-rowcount')).toBe('101');"
+      },
+      "match": {
+        "anyOf": [
+          {
+            "selector": "\\[\\s*aria-rowcount\\s*[~|^$*]?=\\s*[\"']?-1(?![\\w.-])"
+          },
+          {
+            "regex": "\\bgetAttribute\\s*\\(\\s*['\"`]aria-rowcount['\"`]\\s*\\)\\s*\\)?\\s*(?:[!=]==?\\s*|\\.\\s*(?:not\\s*\\.\\s*)?to(?:Be|Equal|StrictEqual)\\s*\\(\\s*)(?:['\"`]-1['\"`]|-1(?![\\d.]))|\\btoHaveAttribute\\s*\\(\\s*['\"`]aria-rowcount['\"`]\\s*,\\s*['\"`]-1['\"`]|\\.ariaRowCount\\s*\\)?\\s*(?:[!=]==?\\s*|\\.\\s*(?:not\\s*\\.\\s*)?to(?:Be|Equal|StrictEqual)\\s*\\(\\s*)(?:['\"`]-1['\"`]|-1(?![\\d.]))",
+            "code": true
+          }
+        ]
+      },
+      "message": "Remove this check of aria-rowcount against -1, and get the grid's root element from hot.rootElement. Handsontable 20.0 writes the number of rows the grid can show (the column header rows plus the data rows) to aria-rowcount on the root element, where 19.0 always wrote -1, so the attribute is -1 only before the first render."
+    },
+    {
+      "id": "20.0.0/focus-catcher-tabindex-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js", "css", "template"],
+      "requires": "none",
+      "precheck": "htFocusCatcher",
+      "guide": "the-grid-root-is-the-tab-stop-above-the-rows",
+      "example": {
+        "before": "const topStop = document.querySelector('.htFocusCatcher[tabindex=\"0\"]');",
+        "after": "const topStop = document.querySelector('[data-ht-focus-source=\"tab_from_above\"][tabindex=\"0\"]');"
+      },
+      "match": {
+        "selector": "\\.htFocusCatcher(?![\\w-])\\[\\s*tabindex\\s*=\\s*[\"']?0(?![\\w-])|\\[\\s*tabindex\\s*=\\s*[\"']?0[\"']?\\s*\\]\\.htFocusCatcher(?![\\w-])"
+      },
+      "message": "Check whether this selector is meant for the tab stop above the rows, and if it is, select [data-ht-focus-source=\"tab_from_above\"][tabindex=\"0\"]. In Handsontable 20.0 the grid's root element is the tab stop above the rows and the top .htFocusCatcher has no tabindex, so this selector matches only the bottom focus catcher."
+    },
+    {
+      "id": "20.0.0/top-focus-catcher-focus",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js"],
+      "requires": "none",
+      "precheck": "htFocusCatcher",
+      "guide": "the-grid-root-is-the-tab-stop-above-the-rows",
+      "example": {
+        "before": "document.querySelector('.htFocusCatcher').focus();",
+        "after": "hot.selectCell(0, 0);"
+      },
+      "match": {
+        "regex": "\\bquerySelector\\s*\\(\\s*['\"`]\\s*\\.htFocusCatcher\\s*['\"`]\\s*\\)\\s*(?:\\?\\s*)?\\.\\s*focus\\s*\\(",
+        "code": true
+      },
+      "message": "Call selectCell() to select a cell, and do not focus the top focus catcher. In Handsontable 20.0 the grid's root element is the tab stop above the rows, and the first .htFocusCatcher has no tabindex, so a focus() call on it does not move the focus into the grid."
     }
   ]
 }

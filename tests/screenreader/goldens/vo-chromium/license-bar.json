@@ -3,10 +3,10 @@
   "scenario": "license-bar",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:28:17.976Z"
+    "at": "2026-12-15T11:04:49.486Z"
   },
   "steps": {
     "tab-to-renew": "link renew",

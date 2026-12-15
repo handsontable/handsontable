@@ -121,18 +121,21 @@ export function generateASCIITable(context) {
     $$('thead tr:first-of-type th', topStartCornerOverlayTable).length;
   const fixedTopCellsCount = $$('tbody tr', topOverlayTable).length;
   const fixedLeftCellsCount = $$('tbody tr:first-of-type td', inlineStartOverlayTable).length;
-  const rowsLength = masterTable.rows.length;
+  // The row that holds the browser focus stays in the table after it scrolled out of the rendered rows, out
+  // of the table's flow. It is not part of what the grid shows.
+  const masterRows = Array.from(masterTable.rows).filter(row => !row.classList.contains('htPersistedRow'));
+  const rowsLength = masterRows.length;
   const isRtl = $('.ht_master').dir === 'rtl';
   const stringRows = [];
   let headerRootSymbol = '';
 
   for (let r = 0; r < rowsLength; r++) {
     const stringCells = [];
-    const columnsLength = masterTable.rows[0].cells.length;
+    const columnsLength = masterRows[0].cells.length;
 
     for (let c = 0; c < columnsLength; c++) {
-      const cellElement = masterTable.rows[r].cells[c];
-      const nextCellElement = masterTable.rows[r].cells[c + 1];
+      const cellElement = masterRows[r].cells[c];
+      const nextCellElement = masterRows[r].cells[c + 1];
       let symbol = getSelectionSymbol(cellElement);
       let separatorSymbol = COLUMN_SEPARATOR;
 

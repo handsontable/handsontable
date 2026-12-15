@@ -247,7 +247,7 @@ class HeadersUI extends BaseUI {
 
     // A grid row is a `row` in one table only (the one Walkontable's `isGridRowOfTable` names, usually the main
     // table); the copies of it in the other tables carry no role, and none of the three attributes is allowed
-    // there.
+    // there. Each table draws its copy of the row header, so the hook reaches that row.
     if (!treePosition || !this.hot.getSettings().ariaTags || TR.getAttribute('role') !== 'row') {
       clearRowAttributes(TR);
 
