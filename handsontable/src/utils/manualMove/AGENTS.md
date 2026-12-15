@@ -35,9 +35,10 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   releases it: on `Enter`, on any other key, on a selection change, and on `cancel()`. `Escape` moves the block back
   inside the same transaction, and UndoRedo does not record a transaction that changed nothing. One step per press
   left three undo steps behind `Escape` that cancelled out. Known limit: with `customBorders` on, `Escape` still leaves
-  a step that changes nothing, because CustomBorders records its state as a version that every move raises; a
-  `batch()` that moves a column there and back does the same without this mode. A menu step is not inside a keyboard move, so it is one
-  undo step of its own.
+  a step that changes nothing, because CustomBorders records its state as a version that every move raises, the move
+  back included. Do not drop the raise on a move: undoing a real move rebuilds the borders only when the version
+  differs. The keyboard shortcuts guide names the limit. A menu step is not inside a keyboard move, so it is one undo
+  step of its own.
 - **The undo step is described in `#finish()`, through the hold.** Each arrow step runs one level down in the
   transaction (`resume()` adds a level and `drag*()` opens its own operation inside), where `describe()` is
   ignored, so the step carried no `columns`/`finalColumnIndex` and an undo or redo left the selection where it was.
