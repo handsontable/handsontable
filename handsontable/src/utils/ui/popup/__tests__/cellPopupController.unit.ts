@@ -44,6 +44,7 @@ interface MemberOptions {
   cells?: string[];
   onHiddenCell?: PopupHiddenCellRule;
   keepsMinHeight?: boolean;
+  anchor?: { left: number, top: number, width: number, height: number };
   size?: { width: number, height: number, minHeight: number };
   box?: { left: number, top: number, width: number, height: number };
 }
@@ -62,6 +63,7 @@ function createMember(name: string, log: string[], options: MemberOptions = {}):
     cells = ['0,0'],
     onHiddenCell = 'close',
     keepsMinHeight = true,
+    anchor = { left: 100, top: 100, width: 50, height: 20 },
     size = { width: 200, height: 60, minHeight: 30 },
     box = { left: 150, top: 100, width: 200, height: 60 },
   } = options;
@@ -85,7 +87,6 @@ function createMember(name: string, log: string[], options: MemberOptions = {}):
     element,
     content,
     onHiddenCell,
-    padsTop: false,
     keepsMinHeight,
     hasContent: (cell: PopupCell) => content.has(`${cell.row},${cell.col}`),
     getElement: () => element,
@@ -98,8 +99,13 @@ function createMember(name: string, log: string[], options: MemberOptions = {}):
       log.push(`${name} close`);
     }),
     measure: jest.fn(() => ({
-      cell: { left: 100, top: 100, right: 150, bottom: 120 },
-      anchor: { left: 100, top: 100, width: 50, height: 20 },
+      cell: {
+        left: anchor.left,
+        top: anchor.top,
+        right: anchor.left + anchor.width,
+        bottom: anchor.top + anchor.height,
+      },
+      anchor,
       ...size,
     })),
     write: jest.fn(),
@@ -442,6 +448,23 @@ describe('addCellPopup', () => {
       add(CELL_POPUP_RANK.comment, comment).show({ row: 0, col: 0 }, 'api');
 
       expect(error.write).toHaveBeenLastCalledWith({ left: 150, top: 12, maxHeight: 200 - (2 * 12) - (50 + 4) });
+    });
+
+    it('keeps the stack 12px below the top of the window, the error popup and the comment under it alike', () => {
+      buildGrid();
+      stubGap();
+
+      const anchor = { left: 100, top: 4, width: 50, height: 20 };
+      const error = createMember('error', log, { anchor, box: { left: 150, top: 12, width: 200, height: 60 } });
+      const comment = createMember('comment', log, { anchor, cells: ['1,1'] });
+
+      add(CELL_POPUP_RANK.validationError, error).show({ row: 0, col: 0 }, 'api');
+
+      expect(error.write).toHaveBeenLastCalledWith({ left: 150, top: 12 });
+
+      add(CELL_POPUP_RANK.comment, comment).show({ row: 1, col: 1 }, 'api');
+
+      expect(comment.write).toHaveBeenLastCalledWith({ left: 150, top: 12 });
     });
 
     it('shrinks a popup alone to the room only when it does not keep its minimum height', () => {

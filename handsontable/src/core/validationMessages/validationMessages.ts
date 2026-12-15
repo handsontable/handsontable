@@ -221,7 +221,6 @@ export class ValidationMessages {
     this.#handle = addCellPopup(this.hot, CELL_POPUP_RANK.validationError, {
       hasContent: cell => !!this.getMessage(cell.row, cell.col),
       onHiddenCell: 'close',
-      padsTop: false,
       keepsMinHeight: true,
       getElement: () => this.#popup,
       open: cell => this.#open(cell),

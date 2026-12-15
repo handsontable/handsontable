@@ -29,7 +29,10 @@ interface ParityWindow {
     selectCell(row: number, col: number): void;
     updateSettings(settings: Record<string, unknown>): void;
     getCell(row: number, col: number, topmost?: boolean): HTMLElement | null;
-    getPlugin(name: 'comments'): { setCommentAtCell(row: number, col: number, value: string): void };
+    getPlugin(name: 'comments'): {
+      setCommentAtCell(row: number, col: number, value: string): void,
+      removeCommentAtCell(row: number, col: number): void,
+    };
     getPlugin(name: 'undoRedo'): {
       isUndoAvailable(): boolean;
       isRedoAvailable(): boolean;
@@ -48,26 +51,42 @@ export class CellPopupParityPage extends CommentPopupPage {
   static readonly CELL = [2, 0] as const;
 
   /**
-   * Fills the parity cell for a variant: an invalid quantity, a comment, or both.
+   * Fills a cell of the quantity column for a variant: an invalid quantity, a comment, or both. A valid quantity
+   * and no comment replace what the variant does not hold. The parity cell is the default.
    */
-  async setUpVariant(variant: ParityVariant): Promise<void> {
-    const [row, col] = CellPopupParityPage.CELL;
-
+  async setUpVariant(variant: ParityVariant, [row, col]: readonly [number, number] = CellPopupParityPage.CELL):
+    Promise<void> {
     await this.page.evaluate(([r, c, v]) => {
       const { hot } = window as unknown as ParityWindow;
+      const comments = hot.getPlugin('comments');
 
-      if (v !== 'comment') {
-        hot.setDataAtCell(r as number, c as number, 500);
-      }
+      hot.setDataAtCell(r as number, c as number, v === 'comment' ? 1 : 500);
 
-      if (v !== 'error') {
-        hot.getPlugin('comments').setCommentAtCell(r as number, c as number, 'Count the boxes again.');
+      if (v === 'error') {
+        comments.removeCommentAtCell(r as number, c as number);
+      } else {
+        comments.setCommentAtCell(r as number, c as number, 'Count the boxes again.');
       }
     }, [row, col, variant] as const);
 
-    if (variant !== 'comment') {
+    if (variant === 'comment') {
+      await expect(this.cell(row, col)).not.toHaveClass(/htInvalid/);
+    } else {
       await expect(this.cell(row, col)).toHaveClass(/htInvalid/);
     }
+  }
+
+  /**
+   * Scrolls the window so that a cell's top edge sits `offset` pixels below the window's top edge, and waits for
+   * the scroll to land.
+   */
+  async scrollCellToWindowTop(row: number, col: number, offset: number): Promise<void> {
+    const target = await this.cell(row, col).evaluate((cell, gap) => {
+      return Math.round(cell.getBoundingClientRect().top + window.scrollY - gap);
+    }, offset);
+
+    await this.page.evaluate(top => window.scrollTo(0, top), target);
+    await expect.poll(() => this.page.evaluate(() => Math.round(window.scrollY))).toBe(target);
   }
 
   /**

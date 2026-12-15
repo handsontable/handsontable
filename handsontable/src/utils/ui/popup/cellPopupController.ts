@@ -104,11 +104,6 @@ export interface CellPopupMember {
    */
   onHiddenCell: PopupHiddenCellRule;
   /**
-   * Whether the popup keeps a padding above it when it is the first popup of its stack
-   * (`computeCellPopupPosition()`'s `padsTop`).
-   */
-  padsTop: boolean;
-  /**
    * Whether the popup keeps its `minHeight` when it stands beside its cell. The error popup keeps its title and two
    * lines; the comment shrinks to the room left, and uses its `minHeight` only under another popup of its cell.
    */
@@ -664,7 +659,6 @@ class CellPopupController {
         reserve: measured.slice(index + 1).reduce((sum, next) => sum + next.measure.minHeight + gap, 0),
         minHeight: entry.member.keepsMinHeight ? measure.minHeight : undefined,
         followsCell: follow.followsCell,
-        padsTop: entry.member.padsTop,
       });
 
       entry.member.write({

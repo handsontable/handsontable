@@ -333,3 +333,48 @@ for (const direction of ['ltr', 'rtl'] as const) {
     }
   });
 }
+
+/**
+ * The top rule is one for the whole stack: a popup whose cell starts less than the padding below the window's top
+ * edge stands the padding (12px) below that edge, the error popup and the comment alike, and a comment under an
+ * error popup stands under it.
+ */
+const TOP_CELL = [0, 0] as const;
+const TOP_CELL_OFFSET = 5;
+const TOP_PADDING = 12;
+
+for (const direction of ['ltr', 'rtl'] as const) {
+  test.describe(`cell popup parity at the window top (${direction})`, { tag: THEMES_TAG }, () => {
+    for (const variant of VARIANTS) {
+      test(`a key opens ${variant === 'stack' ? 'both popups' : `the ${variant} popup`} of a cell at row 0 ` +
+        `${TOP_CELL_OFFSET}px below the window top, ${TOP_PADDING}px below it`, async({ page, theme, bundle }) => {
+        const grid = new CellPopupParityPage(page, theme, bundle);
+
+        await grid.goto({ direction });
+        await grid.setUpVariant(variant, TOP_CELL);
+        await grid.deselect();
+        await grid.scrollCellToWindowTop(...TOP_CELL, TOP_CELL_OFFSET);
+        await grid.selectCellWithKey(...TOP_CELL);
+
+        await expect.poll(async() => {
+          const { error, comment, cell } = await grid.boxes(...TOP_CELL);
+          const first = error ?? comment;
+
+          return {
+            cellTop: cell ? Math.round(cell.top) : null,
+            error: error !== null,
+            comment: comment !== null,
+            firstTop: first ? Math.round(first.top) : null,
+            commentUnderError: error && comment ? comment.top >= error.bottom : null,
+          };
+        }).toEqual({
+          cellTop: TOP_CELL_OFFSET,
+          error: variant !== 'comment',
+          comment: variant !== 'error',
+          firstTop: TOP_PADDING,
+          commentUnderError: variant === 'stack' ? true : null,
+        });
+      });
+    }
+  });
+}

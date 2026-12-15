@@ -156,16 +156,16 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 250, top: 50 + CELL_POPUP_PADDING });
     });
 
-    it('moves to the padding when the cell starts 1 to 11 px below the top of the limit and it pads the top', () => {
+    it('moves to the padding when the cell starts 1 to 11 px below the top of the limit', () => {
       [51, 55, 61].forEach((top) => {
         expect(computeCellPopupPosition({
-          cell: { left: 200, top, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr', padsTop: true,
+          cell: { left: 200, top, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
         })).toEqual({ left: 250, top: 50 + CELL_POPUP_PADDING });
       });
     });
 
-    it('stays at its cell when the cell starts 1 to 11 px below the top of the limit', () => {
-      [51, 55, 61].forEach((top) => {
+    it('stays at its cell when the cell starts the padding or more below the top of the limit', () => {
+      [62, 80].forEach((top) => {
         expect(computeCellPopupPosition({
           cell: { left: 200, top, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
         })).toEqual({ left: 250, top });
