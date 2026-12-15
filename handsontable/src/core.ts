@@ -6159,8 +6159,9 @@ export default function Core(
   this._batchExecutionWithoutHooks = function<T>(wrappedOperations: () => T, forceFlushChanges = false): T {
     const executionState = instance as HotInstance & CoreInternals;
 
-    // An operation, like `batchExecution()`: UndoRedo reads the batch as one `'batch'` entry.
-    return operationScope.run('batch', undefined, () => {
+    // An operation, like `batchExecution()`: UndoRedo reads the batch as one `'batch'` entry. A keyboard move
+    // that waits for its next key takes it in: a measurement after a step scrolled the grid must not end the move.
+    return operationScope.runBookkeeping('batch', () => {
       suspendExecution.call(executionState, false);
 
       let completed = false;

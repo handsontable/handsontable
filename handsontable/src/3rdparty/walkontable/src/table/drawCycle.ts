@@ -167,6 +167,7 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
   if (ctx.runFastDraw) {
     snapshotSelectionVisibleRange(table, wtOverlays);
     wtOverlays.refresh(true);
+    wtOverlays.followScaledScroll();
     // Fast (scroll) draws skip the full-render header-height pass below, so the master/top
     // header heights can drift against the frozen overlays during scrolling (a tall wrapped
     // frozen header that the master never renders). Re-sync here. The method is a cheap no-op

@@ -795,6 +795,25 @@ describe('siblingKey and annotatedObject matchers', () => {
     assert.deepEqual((await run(sibling, source, 'a.tsx')).lines, [2, 4]);
   });
 
+  it('skips an object or element whose sibling is set to false or null when siblingValueIsNot says so', async() => {
+    const off = rule({ match: { property: 'pattern', siblingKey: 'culture', siblingValueIsNot: [false, null] } });
+    const source = `${HOT}const on = { pattern: '0', culture: true };\nconst no = { pattern: '0', culture: false };\n`
+      + 'const nothing = { pattern: \'0\', culture: null };\nconst listed = { pattern: \'0\', culture: [1] };\n'
+      + 'const again = { culture: true, pattern: \'0\', culture: false };\n'
+      + 'const bare = <Sheet pattern="a" culture />;\nconst off2 = <Sheet pattern="a" culture={false} />;\n';
+
+    assert.deepEqual((await run(off, source, 'a.tsx')).lines, [2, 5, 7]);
+  });
+
+  it('validates siblingValueIsNot', () => {
+    assert.match(validateDetectRule(rule({ match: { property: 'a', siblingValueIsNot: false } })).join(),
+      /siblingValueIsNot/);
+    const withKey = siblingValueIsNot => rule({ match: { property: 'a', siblingKey: 'b', siblingValueIsNot } });
+
+    assert.match(validateDetectRule(withKey(true)).join(), /siblingValueIsNot/);
+    assert.deepEqual(validateDetectRule(withKey([false])), []);
+  });
+
   it('does not read a template or take a dotted path', async() => {
     assert.deepEqual((await run(rule({ files: ['js', 'template'], match: sibling.match }),
       '<hot-column pattern="0" culture="x"></hot-column>\n', 'a.html')).lines, []);

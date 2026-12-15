@@ -2632,6 +2632,18 @@ class TableView {
   }
 
   /**
+   * Turns a position among the scrolled rows, given as a sum of row heights, into the position where the browser
+   * draws it, measured from the top of the table. The two differ only in a grid taller than the tallest element
+   * the browser allows.
+   *
+   * @param {number} rowPosition The sum of the heights above the position, the column headers included.
+   * @returns {number}
+   */
+  getDrawnRowPosition(rowPosition: number): number {
+    return this._wt.wtOverlays.topOverlay.getPositionInHider(rowPosition);
+  }
+
+  /**
    * Resolves the Walkontable instance that renders the given element: the overlay clone that owns
    * it, or the master instance when the element sits outside every clone.
    *

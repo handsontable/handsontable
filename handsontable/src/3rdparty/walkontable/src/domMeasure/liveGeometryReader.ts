@@ -9,6 +9,7 @@ import {
   getMaximumScrollTop,
   getMaximumScrollLeft,
 } from '../../../../helpers/dom/element';
+import { measureMaxElementHeight } from './maxElementHeight';
 import type { GeometryReader } from './geometryReader';
 
 /**
@@ -183,6 +184,14 @@ export class LiveGeometryReader implements GeometryReader {
    */
   getScrollbarWidth(rootDocument?: Document): number {
     return getScrollbarWidth(rootDocument);
+  }
+
+  /**
+   * @param {HTMLElement} element The element to measure beside.
+   * @returns {number}
+   */
+  getMaxElementHeight(element: HTMLElement): number {
+    return measureMaxElementHeight(element);
   }
 
   /**

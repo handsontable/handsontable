@@ -1,0 +1,150 @@
+{
+  "page": "migration-from-7.4-to-8.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-7.4-to-8.0/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 25). The levels are the same there. The headings carry no number, so `changes` lists the ones that are a change. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "changes": [
+    "index-related-handsontable-hooks-were-removed",
+    "modifyrow-unmodifyrow-modifycol-unmodifycol",
+    "handsontables-hiddenrow-and-hiddencolumn-hooks",
+    "removing-redundant-render-from-handsontables-after-hooks",
+    "plugins-no-longer-enable-other-plugins",
+    "data-reference-and-the-observechanges-plugin",
+    "manualrowmove-and-manualcolumnmove-changes",
+    "changes-to-the-manualcolumnfreeze-plugin",
+    "using-the-minsparerows-option-with-the-trimrows-plugin",
+    "custom-editors",
+    "indexes-that-exceed-the-data-length",
+    "recordtranslator-in-plugins",
+    "cell-selection",
+    "different-arguments-order-in-handsontables-loaddata-hooks",
+    "different-arguments-order-in-handsontables-column-resizing-and-row-resizing-hooks",
+    "selection-range-can-have-negative-indexes",
+    "removals"
+  ],
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Overview",
+      "id": "overview"
+    },
+    {
+      "level": 2,
+      "markdown": "Context",
+      "id": "context"
+    },
+    {
+      "level": 2,
+      "markdown": "General guidelines",
+      "id": "general-guidelines"
+    },
+    {
+      "level": 2,
+      "markdown": "Keywords (alphabetically)",
+      "id": "keywords-alphabetically"
+    },
+    {
+      "level": 2,
+      "markdown": "Installation",
+      "id": "installation"
+    },
+    {
+      "level": 3,
+      "markdown": "Using with wrappers",
+      "id": "using-with-wrappers"
+    },
+    {
+      "level": 2,
+      "markdown": "Breaking changes of Handsontable 8.0.0",
+      "id": "breaking-changes-of-handsontable-800"
+    },
+    {
+      "level": 3,
+      "markdown": "Index-related Handsontable hooks were removed",
+      "id": "index-related-handsontable-hooks-were-removed"
+    },
+    {
+      "level": 3,
+      "markdown": "`modifyRow`, `unmodifyRow`, `modifyCol`, `unmodifyCol`",
+      "id": "modifyrow-unmodifyrow-modifycol-unmodifycol"
+    },
+    {
+      "level": 3,
+      "markdown": "Handsontable's `hiddenRow` and `hiddenColumn` hooks",
+      "id": "handsontables-hiddenrow-and-hiddencolumn-hooks"
+    },
+    {
+      "level": 3,
+      "markdown": "Removing redundant `render()` from Handsontable's `after*` hooks",
+      "id": "removing-redundant-render-from-handsontables-after-hooks"
+    },
+    {
+      "level": 3,
+      "markdown": "Plugins no longer enable other plugins",
+      "id": "plugins-no-longer-enable-other-plugins"
+    },
+    {
+      "level": 3,
+      "markdown": "Data reference and the `ObserveChanges` plugin",
+      "id": "data-reference-and-the-observechanges-plugin"
+    },
+    {
+      "level": 3,
+      "markdown": "`ManualRowMove` and `ManualColumnMove` changes",
+      "id": "manualrowmove-and-manualcolumnmove-changes"
+    },
+    {
+      "level": 3,
+      "markdown": "Changes to the `ManualColumnFreeze` plugin",
+      "id": "changes-to-the-manualcolumnfreeze-plugin"
+    },
+    {
+      "level": 3,
+      "markdown": "Using the `minSpareRows` option with the `TrimRows` plugin",
+      "id": "using-the-minsparerows-option-with-the-trimrows-plugin"
+    },
+    {
+      "level": 3,
+      "markdown": "Custom editors",
+      "id": "custom-editors"
+    },
+    {
+      "level": 3,
+      "markdown": "Indexes that exceed the data length",
+      "id": "indexes-that-exceed-the-data-length"
+    },
+    {
+      "level": 3,
+      "markdown": "`RecordTranslator` in plugins",
+      "id": "recordtranslator-in-plugins"
+    },
+    {
+      "level": 3,
+      "markdown": "Cell selection",
+      "id": "cell-selection"
+    },
+    {
+      "level": 3,
+      "markdown": "Different arguments order in Handsontable's `*loadData` hooks",
+      "id": "different-arguments-order-in-handsontables-loaddata-hooks"
+    },
+    {
+      "level": 3,
+      "markdown": "Different arguments order in Handsontable's column-resizing and row-resizing hooks",
+      "id": "different-arguments-order-in-handsontables-column-resizing-and-row-resizing-hooks"
+    },
+    {
+      "level": 3,
+      "markdown": "Selection range can have negative indexes",
+      "id": "selection-range-can-have-negative-indexes"
+    },
+    {
+      "level": 3,
+      "markdown": "Removals",
+      "id": "removals"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}

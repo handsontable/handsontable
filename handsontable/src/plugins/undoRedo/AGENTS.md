@@ -56,6 +56,12 @@ Read this before touching anything in this directory, `core/operationScope.ts`,
    other renumbered - a meta write on the row below a removal was undone at the post-removal row.
    While such a host is pending, `#onTransactionOpen` neither moves `#lastState` nor runs the
    structure check: the host's partial changes are its own, not changes made outside any step.
+   **A held transaction that changed index maps only is no host either**: nothing is journaled, so the next
+   transaction to open moves `#lastState` past its changes and it records nothing. A gesture that holds such a
+   step open between its moves takes the hold with a callback (`hold(onForeignOperation)`), which
+   `OperationScope#enter()` runs before another transaction opens, so the gesture ends and its step settles
+   first. The keyboard move does (`../../utils/manualMove/AGENTS.md`). The grid's own measurements
+   (`_batchExecutionWithoutHooks()`) run through `runBookkeeping()` and join the held step instead.
    **An unrecorded transaction is never a host** (root source `auto` or `UndoRedo.*`, or opened under
    `ignoreNewActions`): it records no step, so an edit that joined it was lost with it - a public
    `runOperation(name, fn, 'auto')` with an async-validated write dropped the user's edit made
@@ -482,7 +488,8 @@ stack hook pair, and with no `afterUndo`/`afterRedo`.
 - A settings update that changes the row count while a transaction that already journaled a change
   is pending (a join host) is folded into that step's "after" state instead of dropping the history.
 - Every transaction that joins a host adds its names to the step's `operations` and `sources`, a
-  no-op one included (an AutoRowSize `_batchExecutionWithoutHooks()` during a scroll reads as a `'batch'` entry).
+  no-op one included (an AutoRowSize `_batchExecutionWithoutHooks()` during a scroll reads as a `'batch'` entry,
+  also inside a keyboard move, whose held step it joins through `runBookkeeping()`).
   Only a capture per settle could tell a no-op from a hide, which changes no journal either.
 
 ## Testing

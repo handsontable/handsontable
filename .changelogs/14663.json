@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "public",
+  "title": "Fixed an issue where the last rows were out of reach in a grid taller than the maximum height a browser allows for an element.",
+  "type": "fixed",
+  "issueOrPR": 14663,
+  "breaking": false,
+  "framework": "none"
+}

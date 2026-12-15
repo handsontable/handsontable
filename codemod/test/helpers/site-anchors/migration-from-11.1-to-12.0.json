@@ -1,0 +1,111 @@
+{
+  "page": "migration-from-11.1-to-12.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-11.1-to-12.0/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 21). The levels are the ones of the Markdown: they were corrected after the published page was built, which has other levels and the same ids. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Step 1: Verify your `updateSettings()` calls",
+      "id": "verify-your-updatesettings-calls"
+    },
+    {
+      "level": 3,
+      "markdown": "Migrating to Handsontable 12.0",
+      "id": "migrating-to-handsontable-120"
+    },
+    {
+      "level": 3,
+      "markdown": "Framework wrappers",
+      "id": "framework-wrappers"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 2: Adjust to the `updatePlugin()` changes",
+      "id": "adjust-to-the-updateplugin-changes"
+    },
+    {
+      "level": 3,
+      "markdown": "Before",
+      "id": "before"
+    },
+    {
+      "level": 3,
+      "markdown": "After",
+      "id": "after"
+    },
+    {
+      "level": 3,
+      "markdown": "Migrating to Handsontable 12.0",
+      "id": "migrating-to-handsontable-120-1"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 3: Adjust to the `afterDocumentKeyDown` changes",
+      "id": "adjust-to-the-afterdocumentkeydown-changes"
+    },
+    {
+      "level": 3,
+      "markdown": "Before",
+      "id": "before-1"
+    },
+    {
+      "level": 3,
+      "markdown": "After",
+      "id": "after-1"
+    },
+    {
+      "level": 3,
+      "markdown": "Migrating to Handsontable 12.0",
+      "id": "migrating-to-handsontable-120-2"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 4: Adjust to the default keyboard shortcuts changes",
+      "id": "adjust-to-the-default-keyboard-shortcuts-changes"
+    },
+    {
+      "level": 3,
+      "markdown": "<kbd>**Ctrl**</kbd> vs <kbd>⌘</kbd>",
+      "id": "ctrl-vs-"
+    },
+    {
+      "level": 3,
+      "markdown": "Keyboard shortcuts changes: Navigation",
+      "id": "keyboard-shortcuts-changes-navigation"
+    },
+    {
+      "level": 3,
+      "markdown": "Keyboard shortcuts changes: Selection",
+      "id": "keyboard-shortcuts-changes-selection"
+    },
+    {
+      "level": 3,
+      "markdown": "Keyboard shortcuts changes: Edition",
+      "id": "keyboard-shortcuts-changes-edition"
+    },
+    {
+      "level": 3,
+      "markdown": "Keyboard shortcuts changes: Cell merging",
+      "id": "keyboard-shortcuts-changes-cell-merging"
+    },
+    {
+      "level": 3,
+      "markdown": "Migrating to Handsontable 12.0",
+      "id": "migrating-to-handsontable-120-3"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 5: Avoid referring to `_wt`",
+      "id": "avoid-referring-to-_wt"
+    },
+    {
+      "level": 3,
+      "markdown": "Migrating to Handsontable 12.0",
+      "id": "migrating-to-handsontable-120-4"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}
