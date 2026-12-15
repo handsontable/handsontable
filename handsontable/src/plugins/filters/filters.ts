@@ -168,6 +168,17 @@ const REMOVED_MENU_KEYS = [
   'filter_by_condition', 'filter_operators', 'filter_by_condition2', 'filter_by_value', 'filter_action_bar',
 ];
 /**
+ * The part of the panel each of those keys stands for. The keys are deprecated: a `dropdownMenu` list that names
+ * them still shows these parts, until 21.0.
+ */
+const DEPRECATED_MENU_KEY_PARTS: Record<string, FiltersPanelPart> = {
+  filter_by_condition: 'byCondition',
+  filter_operators: 'byCondition',
+  filter_by_condition2: 'byCondition',
+  filter_by_value: 'byValue',
+  filter_action_bar: 'buttons',
+};
+/**
  * The per-column settings read from a `filters` object inside `columns`.
  */
 const COLUMN_SETTING_KEYS = [AVAILABLE_CONDITIONS_KEY, PANEL_KEY, CONDITIONS_KEY];
@@ -382,8 +393,10 @@ export class Filters extends BasePlugin {
       searchMode: (value: unknown) => typeof value === 'string' && ['show', 'apply'].includes(value),
       filterFixedRows: (value: unknown) => typeof value === 'boolean',
       availableConditions: (value: unknown) => isAvailableConditionsSetting(value),
-      panel: isPanelSetting,
-      conditions: isConditionsSetting,
+      // `undefined` resets the setting to its default, as it does for `availableConditions`: a wrapper prop left
+      // unset sends it.
+      panel: (value: unknown) => value === undefined || isPanelSetting(value),
+      conditions: (value: unknown) => value === undefined || isConditionsSetting(value),
     };
   }
 
@@ -1004,24 +1017,67 @@ export class Filters extends BasePlugin {
   };
 
   /**
-   * Warns when the `dropdownMenu` setting lists a key the parts of the panel had as menu items until 20.0. The
-   * menu drops such a key; this names what replaces it. A list given as a function is not read here.
+   * Warns when the `dropdownMenu` setting lists a key the parts of the panel had as menu items until 20.0. Such a
+   * key still places the panel and picks its parts (`#getDeprecatedPanelSettings()`); this names what replaces
+   * it. A list given as a function is not read here.
    */
   #warnAboutRemovedMenuKeys() {
+    if (this.#readDeprecatedMenuKeys().length > 0) {
+      warnAboutRemovedMenuKeys(this.hot.rootElement, REMOVED_MENU_KEYS);
+    }
+  }
+
+  /**
+   * Reads the keys the parts of the panel had until 20.0 from the `dropdownMenu` setting, in the order listed: the
+   * string entries of the array form, and the keys and string values of the object form of `items`. An object entry
+   * of the array form is an item of its own, whatever its `key`. A list given as a function is not read.
+   *
+   * @returns {string[]}
+   */
+  #readDeprecatedMenuKeys(): string[] {
     const settings = this.hot.getSettings().dropdownMenu as unknown;
     const list = isObject(settings) ? (settings as Record<string, unknown>).items : settings;
     let keys: unknown[] = [];
 
     if (Array.isArray(list)) {
-      keys = (list as unknown[]).map(entry => (isObject(entry) ? (entry as Record<string, unknown>).key : entry));
+      keys = list as unknown[];
 
     } else if (isObject(list)) {
       keys = [...Object.keys(list as object), ...Object.values(list as Record<string, unknown>)];
     }
 
-    if (keys.some(key => REMOVED_MENU_KEYS.includes(key as string))) {
-      warnAboutRemovedMenuKeys(this.hot.rootElement, REMOVED_MENU_KEYS);
+    return keys.filter((key): key is string => typeof key === 'string' && REMOVED_MENU_KEYS.includes(key));
+  }
+
+  /**
+   * Translates the keys the parts of the panel had until 20.0 into the `panel` and `conditions` settings they
+   * meant: a part is drawn where its first key is listed, `filter_by_condition`, `filter_operators`, and
+   * `filter_by_condition2` make the conditions part, and the second condition comes with `filter_operators` or
+   * `filter_by_condition2`. Returns `null` when the setting lists none of the keys.
+   *
+   * @returns {{ panel: FiltersPanelPart[], conditions: 1 | 2 } | null}
+   */
+  #getDeprecatedPanelSettings(): { panel: FiltersPanelPart[]; conditions: 1 | 2 } | null {
+    const keys = this.#readDeprecatedMenuKeys();
+
+    if (keys.length === 0) {
+      return null;
     }
+
+    const panel: FiltersPanelPart[] = [];
+
+    keys.forEach((key) => {
+      const part = DEPRECATED_MENU_KEY_PARTS[key];
+
+      if (!panel.includes(part)) {
+        panel.push(part);
+      }
+    });
+
+    return {
+      panel,
+      conditions: keys.some(key => key === 'filter_operators' || key === 'filter_by_condition2') ? 2 : 1,
+    };
   }
 
   /**
@@ -1038,8 +1094,11 @@ export class Filters extends BasePlugin {
       warnAboutPerColumnFilterSettings(this.hot.rootElement, PLUGIN_KEY);
     }
 
-    if ((hasOwnProperty(settings, PANEL_KEY) && !isPanelSetting(settings[PANEL_KEY])) ||
-        (hasOwnProperty(settings, CONDITIONS_KEY) && !isConditionsSetting(settings[CONDITIONS_KEY]))) {
+    // An own `undefined` (a wrapper prop left unset) falls back to the grid-level value without a warning.
+    const isInvalidOwn = (key: string, isValid: (value: unknown) => boolean) =>
+      settings[key] !== undefined && !isValid(settings[key]);
+
+    if (isInvalidOwn(PANEL_KEY, isPanelSetting) || isInvalidOwn(CONDITIONS_KEY, isConditionsSetting)) {
       warnAboutInvalidColumnPanelSettings(this.hot.rootElement, PLUGIN_KEY);
     }
 
@@ -1212,7 +1271,6 @@ export class Filters extends BasePlugin {
     this.components.forEach(component => component?.show());
 
     this.addHook('afterDropdownMenuDefaultOptions', this.#onAfterDropdownMenuDefaultOptions);
-    this.addHook('beforeDropdownMenuShow', this.#onBeforeDropdownMenuShow);
     this.addHook('afterDropdownMenuShow', this.#onAfterDropdownMenuShow);
     this.addHook('afterDropdownMenuHide', this.#onAfterDropdownMenuHide);
     this.addHook('afterChange', this.#onAfterChange);
@@ -2792,28 +2850,18 @@ export class Filters extends BasePlugin {
   };
 
   /**
-   * Closes the column menu before it opens for another column.
-   */
-  #onBeforeDropdownMenuShow = () => {
-    this.dropdownMenuPlugin?.close();
-  };
-
-  /**
    * Adds the Filters panel to the column menu, as a section. The menu shows it by default, and where its list
    * names `'filters'`. A column with filtering off, or with no part to show, gets none.
    *
    * @param {object} defaultOptions The menu's default options.
    */
   #onAfterDropdownMenuDefaultOptions = (defaultOptions: Record<string, unknown[]>) => {
-    // The keys the parts of the panel had until 20.0 answer as sections with nothing to show. The menu then
-    // leaves them out without its own warning about an unknown key, one per key: this plugin logs one warning
-    // that names what replaces them (`#warnAboutRemovedMenuKeys()`).
-    REMOVED_MENU_KEYS.forEach((key) => {
-      defaultOptions.items.push({ key, title: key, hidden: () => true, render: () => {} });
-    });
-
     defaultOptions.items.push({
       key: SECTION_KEY,
+      // The keys the parts of the panel had until 20.0. The menu leaves them out of a list the setting declares
+      // without its own warning about an unknown key, one per key: this plugin logs one warning that names what
+      // replaces them (`#warnAboutRemovedMenuKeys()`).
+      retiredKeys: REMOVED_MENU_KEYS,
       hidden: () => this.#getPanelComponents().length === 0,
       title: () => this.hot.getTranslatedPhrase(constants.FILTERS_LABELS_PANEL),
       isTitleHidden: true,
@@ -2850,7 +2898,8 @@ export class Filters extends BasePlugin {
   }
 
   /**
-   * Reads a setting of the panel for a column: the column's own valid value, or the grid-level one.
+   * Reads a setting of the panel for a column: the column's own valid value, the grid-level one when the grid sets
+   * it, the parts a `dropdownMenu` list picks with the deprecated keys of 19.x, or the default.
    *
    * @param {number} visualColumn The visual column index, or `-1` for no column.
    * @param {string} key The setting's key.
@@ -2865,6 +2914,19 @@ export class Filters extends BasePlugin {
 
       if (isValid(value)) {
         return value;
+      }
+    }
+
+    const pluginSettings = this.hot.getSettings()[PLUGIN_KEY] as unknown;
+    const isSetByUser = isObject(pluginSettings) &&
+      (pluginSettings as Record<string, unknown>)[key] !== undefined;
+
+    if (!isSetByUser) {
+      // A `dropdownMenu` list with the keys of 19.x picks the parts, unless the grid-level setting does.
+      const deprecated = this.#getDeprecatedPanelSettings();
+
+      if (deprecated) {
+        return deprecated[key as 'panel' | 'conditions'] as T;
       }
     }
 

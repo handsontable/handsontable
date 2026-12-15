@@ -63,13 +63,14 @@ export function warnAboutInvalidColumnPanelSettings(scope: object, pluginKey: st
 }
 
 /**
- * Warn that the `dropdownMenu` setting lists a key the parts of the Filters panel had as menu items until 20.0.
+ * Warn that the `dropdownMenu` setting lists a deprecated key the parts of the Filters panel had as menu items
+ * until 20.0.
  */
 export function warnAboutRemovedMenuKeys(scope: object, removedKeys: string[]) {
   warnOnce(scope, 'filters.removedMenuKeys', toSingleLine`The \`dropdownMenu\` option lists a Filters key that\x20
-    is no longer a menu item (${removedKeys.map(key => `\`${key}\``).join(', ')}), so it is left out. List\x20
-    \`'filters'\` to place the Filters panel, and pick its parts with the \`filters.panel\` and\x20
-    \`filters.conditions\` options.`);
+    is deprecated (${removedKeys.map(key => `\`${key}\``).join(', ')}) and will be removed in 21.0. The keys\x20
+    still show the Filters panel and its parts. List \`'filters'\` to place the panel, and pick its parts with\x20
+    the \`filters.panel\` and \`filters.conditions\` options.`);
 }
 
 /**

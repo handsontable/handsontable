@@ -159,7 +159,8 @@ export function createValueList(options: ValueListOptions): ValueList {
 
       if (!checkbox) {
         checkbox = createCheckbox({ rootDocument, eventManager, ariaTags, iconHost, label });
-        // The arrow keys move between the values; Tab leaves the list.
+        // The arrow keys move between the values; Tab leaves the list. One value is the list's Tab stop
+        // (`afterDraw`), the others are not.
         checkbox.control.tabIndex = -1;
         checkboxes.set(li, checkbox);
         li.classList.add(ITEM_CLASS);
@@ -175,11 +176,35 @@ export function createValueList(options: ValueListOptions): ValueList {
     // The checked state is written after every draw, not when an element is filled: "Select all"
     // changes it on the objects the rows already hold.
     afterDraw: (li, index) => {
-      checkboxes.get(li)?.setChecked(rows[index].item.checked === true);
+      const checkbox = checkboxes.get(li);
+
+      checkbox?.setChecked(rows[index].item.checked === true);
       li.toggleAttribute(ACTIVE_ATTRIBUTE, index === active);
+
+      if (checkbox) {
+        checkbox.control.tabIndex = index === getTabStopIndex() ? 0 : -1;
+      }
     },
   });
   const { element } = view;
+
+  /**
+   * Returns the value that is the list's one Tab stop (a roving stop, as in a listbox): the current value, or,
+   * with none, the first value the list shows. A Tab from the control before the list, or a Shift+Tab from the
+   * one after it, lands there.
+   *
+   * @returns {number}
+   */
+  function getTabStopIndex() {
+    if (active !== -1) {
+      return active;
+    }
+
+    const rowHeight = view.getRowHeight();
+    const firstShown = rowHeight > 0 ? Math.floor(element.scrollTop / rowHeight) : 0;
+
+    return Math.min(firstShown, rows.length - 1);
+  }
 
   const hasFocus = () => {
     const focused = getDeepActiveElement(rootDocument);
@@ -315,6 +340,14 @@ export function createValueList(options: ValueListOptions): ValueList {
         active = index;
         previous?.removeAttribute(ACTIVE_ATTRIBUTE);
         view.getItemElement(index)?.setAttribute(ACTIVE_ATTRIBUTE, '');
+
+        // The Tab stop moves with the current value.
+        view.redraw();
+
+        if (cameFromOutside) {
+          // Tab lands on the first value the list shows, which can be cut by the list's edge.
+          view.reveal(index);
+        }
       }
 
       if (cameFromOutside) {

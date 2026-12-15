@@ -161,6 +161,36 @@ test.describe('filters value list – a named group of checkboxes', { tag: CROSS
     await expect(grid.valueLabels.filter({ hasText: /^Name 002$/ })).toBeInViewport();
   });
 
+  for (const { key, next } of [
+    { key: 'Tab', next: 'OK' },
+    { key: 'Shift+Tab', next: 'Select none' },
+  ] as const) {
+    test(`${key} on a value scrolled out of view goes to the control ${next === 'OK' ? 'after' : 'before'} the list`,
+      async({ page }) => {
+        await grid.goto();
+        await grid.replaceData(Array.from({ length: 200 },
+          (_, index) => [`Name ${String(index + 1).padStart(3, '0')}`, 'Blue']));
+        await expect(grid.cell(0, 0)).toHaveText('Name 001');
+        await grid.openMenuWithKeyboard(0, 0);
+        await grid.pressTab(2);
+        await page.keyboard.press('ArrowDown');
+        await expect(grid.listItem('Name 001')).toBeFocused();
+
+        await grid.valueListHolder.hover();
+        await expect(async() => {
+          await page.mouse.wheel(0, 2000);
+          await expect(grid.listItem('Name 004')).toHaveCount(0, { timeout: 500 });
+        }).toPass();
+        await expect(grid.listItem('Name 001')).toBeFocused();
+
+        // The list drops its current value only once the focus has moved: dropped first, the redraw took the
+        // focused value out of the document, and the menu moved the focus from the body.
+        await page.keyboard.press(key);
+        await expect(next === 'OK' ? grid.okButton : grid.clearLink).toBeFocused();
+        await expect(grid.focusedListItems()).toHaveCount(0);
+      });
+  }
+
   test('Space and a click toggle the value once, and OK filters by what is checked', async({ page }) => {
     await grid.goto();
     await grid.openMenuWithKeyboard(0, 0);

@@ -51,12 +51,17 @@ visualTest(__filename, {
   await expect(conditionsMenu).toBeHidden();
   await expect(conditionCaption).toHaveText('Is not empty');
 
-  // From the select, the Tab order runs through the operators, the second condition, the value search and the
-  // value list's controls to the action bar. The stops are not counted: the panel decides how many there are.
-  await expect(async() => {
-    await tablePage.keyboard.press('Tab');
-    await expect(okButton).toBeFocused({ timeout: 500 });
-  }).toPass({ timeout: 10000 });
+  // From the select, the Tab order runs through the And/Or operators (one stop), the second condition, the value
+  // search, "Select all", "Select none" and the list of values (one stop) to the action bar.
+  await tablePage.keyboard.press('Tab');
+  await tablePage.keyboard.press('Tab');
+  await tablePage.keyboard.press('Tab');
+  await tablePage.keyboard.press('Tab');
+  await tablePage.keyboard.press('Tab');
+  await tablePage.keyboard.press('Tab');
+  await tablePage.keyboard.press('Tab');
+
+  await expect(okButton).toBeFocused();
 
   await tablePage.keyboard.press('Enter'); // apply the filter
   await expect(dropdownMenu).toBeHidden();

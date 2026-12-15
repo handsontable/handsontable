@@ -39,6 +39,7 @@ visualTest(__filename, {
   await tablePage.screenshot({ path: helpers.screenshotPath() });
 
   await tablePage.keyboard.press('Tab'); // the "Select none" link
+  await tablePage.keyboard.press('Tab'); // the list of values, one stop
   await tablePage.keyboard.press('Tab');
   await expect(menu.locator('.htUIButtonOK input')).toBeFocused();
 
@@ -52,12 +53,17 @@ visualTest(__filename, {
   await tablePage.screenshot({ path: helpers.screenshotPath() });
 
   // A Tab past "Cancel" leaves the menu, so the way back to the items is Shift+Tab before the first
-  // control. The number of stops on the way depends on the column's conditions, so the walk ends on the
-  // state it photographs and not on a count of presses.
-  await expect(async() => {
-    await tablePage.keyboard.press('Shift+Tab');
-    await expect(highlightedItem).toHaveText('Insert column left', { timeout: 500 });
-  }).toPass();
+  // control: "OK", the list of values, "Select none", "Select all", the search input, the condition select,
+  // then the menu. A missing or extra stop fails here.
+  await tablePage.keyboard.press('Shift+Tab');
+  await tablePage.keyboard.press('Shift+Tab');
+  await tablePage.keyboard.press('Shift+Tab');
+  await tablePage.keyboard.press('Shift+Tab');
+  await tablePage.keyboard.press('Shift+Tab');
+  await tablePage.keyboard.press('Shift+Tab');
+  await tablePage.keyboard.press('Shift+Tab');
+
+  await expect(highlightedItem).toHaveText('Insert column left');
   await expect(menu.getByRole('menuitem', { name: 'Insert column left', exact: true })).toBeFocused();
 
   // the menu focused again, with the item it opened on highlighted

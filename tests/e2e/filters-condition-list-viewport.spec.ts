@@ -105,9 +105,9 @@ test.describe('Filters condition list on a page that cannot scroll', { tag: THEM
       // Only the condition list asks to be capped on a desktop browser. The menus that rely on the window scroll do not.
       const scroll = await grid.scrollState('dropdown');
 
-      // The menu holds the Filters panel, a section, so its scroll box is its container, which is capped with
-      // `overflow-y: auto` and left without the style otherwise.
-      expect(scroll.overflowY).not.toBe('auto');
+      // The menu holds the Filters panel, a section, so its scroll box is its container, which is capped with an
+      // inline `overflow-y: auto` and carries no inline overflow otherwise (`scrollState()` reads that as `visible`).
+      expect(scroll.overflowY).toBe('visible');
       expect(scroll.clientHeight).toBe(scroll.scrollHeight);
     });
 

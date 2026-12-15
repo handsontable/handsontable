@@ -2739,7 +2739,11 @@ export class Menu {
 
     if (row >= 0) {
       this.#navigator!.setCurrentPage(row);
-    } else {
+    }
+
+    // A row the keyboard cannot stop on (a separator, or an item that sets `disableSelection`, the pointer moved
+    // over) selects nothing: the first item takes the highlight, so the keys still have an item to start from.
+    if (this.#currentIndex < 0) {
       this.#navigator!.toFirstItem();
     }
   }

@@ -371,8 +371,10 @@ export class MultipleSelectUI extends BaseUI {
       },
       onEscape: event => this.runLocalHooks('keydown', event, this),
       // The column menu moves the focus on Tab, from the value the keyboard is on to the control after the list.
+      // The current value stays until the focus has moved (the list's `focusin` listener drops it then): dropped
+      // here, it redraws a list scrolled away from that value, the value's element leaves the document, and the
+      // menu finds the focus on the body.
       onTab: (event) => {
-        this.#list?.clearActive();
         this.runLocalHooks('keydown', event, this);
       },
     });

@@ -480,6 +480,7 @@ declare namespace Handsontable {
       export type AvailableConditionsExclusion = import('./plugins/filters').AvailableConditionsExclusion;
       export type AvailableConditionsDataType = import('./plugins/filters').AvailableConditionsDataType;
       export type AvailableCondition = import('./plugins/filters').AvailableCondition;
+      export type PanelPart = import('./plugins/filters').FiltersPanelPart;
     }
     export type FormulaBuilder = import('./plugins/formulaBuilder').FormulaBuilder;
     export type Formulas = import('./plugins/formulas').Formulas;

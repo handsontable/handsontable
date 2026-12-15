@@ -268,32 +268,167 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(warnings()).toEqual([]);
   });
 
-  it('should warn once, naming the new options, when the list holds a removed Filters key', () => {
+  it('should warn once, naming the removing version and the new options, when the list holds a deprecated key', () => {
     buildGrid({ dropdownMenu: ['col_left', 'filter_by_condition', 'filter_action_bar'] });
 
-    const removedKeyWarnings = warnings().filter(message => message.includes('is no longer a menu item'));
+    const deprecatedKeyWarnings = warnings().filter(message => message.includes('is deprecated'));
 
-    expect(removedKeyWarnings.length).toBe(1);
-    expect(removedKeyWarnings[0]).toContain('`filters.panel`');
+    expect(deprecatedKeyWarnings.length).toBe(1);
+    expect(deprecatedKeyWarnings[0]).toContain('will be removed in 21.0');
+    expect(deprecatedKeyWarnings[0]).toContain('`filters.panel`');
 
-    const menu = openMenu();
+    openMenu();
 
-    expect(menu.querySelector('.ht-filters-panel')).toBeNull();
     expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toEqual(['col_left']);
     // One warning in all: the menu adds none of its own about a key it does not know.
     expect(warnings().length).toBe(1);
   });
 
-  it('should warn about a removed Filters key of the object form of `items`', () => {
-    buildGrid({ dropdownMenu: { items: { col_left: {}, filter_by_value: {} } } });
+  it('should keep a 19.x list of the deprecated keys working: the keys place the panel and pick its parts', () => {
+    buildGrid({ dropdownMenu: ['col_left', '---------', 'filter_by_condition', 'filter_action_bar'] });
 
-    expect(warnings().filter(message => message.includes('is no longer a menu item')).length).toBe(1);
+    expect(drawnParts(openMenu())).toEqual(['condition', 'buttons']);
+  });
 
+  it('should draw the parts the deprecated keys name, in the order of their first key', () => {
+    buildGrid({ dropdownMenu: ['filter_by_value', 'filter_by_condition', 'filter_action_bar'] });
+
+    expect(drawnParts(openMenu())).toEqual(['value', 'condition', 'buttons']);
+  });
+
+  it('should offer the second condition when the deprecated list names `filter_by_condition2`', () => {
+    buildGrid({
+      dropdownMenu: ['col_left', '---------', 'filter_by_condition', 'filter_operators', 'filter_by_condition2',
+        'filter_by_value', 'filter_action_bar'],
+    });
+    hot.getPlugin('filters').addCondition(0, 'contains', ['a']);
+    hot.getPlugin('filters').filter();
+
+    expect(drawnParts(openMenu(0))).toEqual(['condition', 'operators', 'condition', 'value', 'buttons']);
+  });
+
+  it('should offer one condition when the deprecated list names `filter_by_condition` alone', () => {
+    buildGrid({ dropdownMenu: ['filter_by_condition', 'filter_action_bar'] });
+    hot.getPlugin('filters').addCondition(0, 'contains', ['a']);
+    hot.getPlugin('filters').filter();
+
+    expect(drawnParts(openMenu(0))).toEqual(['condition', 'buttons']);
+  });
+
+  it('should not warn about the order for a separator listed between deprecated keys', () => {
+    buildGrid({ dropdownMenu: ['col_left', 'filter_by_condition', '---------', 'filter_by_value'] });
     openMenu();
 
-    // The removed key draws no row of its own.
+    expect(warnings().filter(message => message.includes('stands before a menu item'))).toEqual([]);
+  });
+
+  it('should read the grid-level `panel` and `conditions` over the parts the deprecated keys pick', () => {
+    buildGrid({
+      dropdownMenu: ['filter_by_condition', 'filter_by_value', 'filter_action_bar'],
+      filters: { panel: ['byValue'] },
+    });
+
+    expect(drawnParts(openMenu())).toEqual(['value']);
+  });
+
+  it('should keep the deprecated keys of the object form of `items` working', () => {
+    buildGrid({ dropdownMenu: { items: { col_left: {}, filter_by_value: {} } } });
+
+    expect(warnings().filter(message => message.includes('is deprecated')).length).toBe(1);
+
+    const menu = openMenu();
+
+    // The key draws no row of its own: it places the panel.
     expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toEqual(['col_left']);
+    expect(drawnParts(menu)).toEqual(['value']);
     expect(warnings().length).toBe(1);
+  });
+
+  it('should not read an object entry with a deprecated `key` as that key', () => {
+    buildGrid({ dropdownMenu: ['col_left', { key: 'filter_by_value', name: 'My item' }] });
+
+    const menu = openMenu();
+
+    expect(warnings().filter(message => message.includes('is deprecated'))).toEqual([]);
+    expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key))
+      .toEqual(['col_left', 'filter_by_value']);
+    expect(menu.querySelector('.ht-filters-panel')).toBeNull();
+  });
+
+  it('should report a deprecated key of a list given as a function as a key that names no item', () => {
+    buildGrid({ dropdownMenu: () => ['col_left', 'filter_by_value'] });
+    openMenu();
+
+    expect(warnings().some(message => message.includes('filter_by_value'))).toBe(true);
+  });
+
+  it('should hand the default-options hook no entry for the deprecated keys', () => {
+    const keys = [];
+
+    buildGrid({
+      afterDropdownMenuDefaultOptions(options) {
+        options.items.forEach(item => keys.push(item.key));
+        // A 19.x listener that hid a part of the panel finds no item to change, and throws nothing.
+        options.items.filter(item => item.key === 'filter_by_value').forEach((item) => {
+          item.hidden = function() {
+            return this.getSelectedRangeLast().to.col > 0;
+          };
+        });
+      },
+    });
+
+    expect(() => openMenu(1)).not.toThrow();
+    expect(keys.filter(key => /^filter_/.test(String(key)))).toEqual([]);
+  });
+
+  it('should call the `hidden` function of a plugin section with the grid as `this`', () => {
+    const contexts = [];
+
+    buildGrid({
+      afterDropdownMenuDefaultOptions(options) {
+        const section = options.items.find(item => item.key === 'filters');
+        const hidden = section.hidden;
+
+        section.hidden = function() {
+          contexts.push(this);
+
+          return hidden();
+        };
+      },
+    });
+    openMenu();
+
+    expect(contexts.length).toBeGreaterThan(0);
+    expect(contexts.every(context => context === hot)).toBe(true);
+  });
+
+  it('should draw the panel once when the list names the `filters` key twice', () => {
+    buildGrid({ dropdownMenu: ['col_left', 'filters', 'filters'] });
+
+    const menu = openMenu();
+
+    expect(menu.querySelectorAll('.ht-filters-panel').length).toBe(1);
+    expect(drawnParts(menu)).toEqual(['condition', 'value', 'buttons']);
+    expect(menu.querySelector('.ht-filters-panel legend').textContent).toBe('Filters');
+  });
+
+  it('should warn when an item of the object form of `items` is stored under the `filters` key', () => {
+    buildGrid({ dropdownMenu: { items: { col_left: {}, filters: { name: 'My item', callback() {} } } } });
+    openMenu();
+
+    expect(warnings().filter(message => message.includes('places a section')).length).toBe(1);
+  });
+
+  it('should keep an item pushed in the default-options hook with a `render` property and a `name` an item', () => {
+    buildGrid({
+      afterDropdownMenuDefaultOptions(options) {
+        options.items.push({ key: 'my_item', name: 'My item', render: () => {} });
+      },
+    });
+    openMenu();
+
+    expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toContain('my_item');
+    expect(warnings()).toEqual([]);
   });
 
   it('should show the operators and the second condition once a condition that takes them is chosen', () => {
@@ -348,6 +483,24 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(controls.every(control => control.tabIndex === 0)).toBe(true);
   });
 
+  it('should reset `panel` and `conditions` to their defaults on `undefined`, with no warning', () => {
+    buildGrid({ filters: { panel: ['byValue'], conditions: 1 } });
+    hot.updateSettings({ filters: { panel: undefined, conditions: undefined } });
+
+    expect(drawnParts(openMenu())).toEqual(['condition', 'value', 'buttons']);
+    expect(warnings()).toEqual([]);
+  });
+
+  it('should fall back to the grid-level value with no warning for a column `panel` or `conditions` of `undefined`', () => {
+    buildGrid({
+      filters: { panel: ['byValue', 'buttons'] },
+      columns: [{ filters: { panel: undefined, conditions: undefined } }, {}, {}],
+    });
+
+    expect(drawnParts(openMenu(0))).toEqual(['value', 'buttons']);
+    expect(warnings()).toEqual([]);
+  });
+
   it('should reject an invalid grid-level `panel` or `conditions`', () => {
     const { SETTINGS_VALIDATORS } = Filters;
 
@@ -360,5 +513,7 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(SETTINGS_VALIDATORS.conditions(2)).toBe(true);
     expect(SETTINGS_VALIDATORS.conditions(3)).toBe(false);
     expect(SETTINGS_VALIDATORS.conditions('2')).toBe(false);
+    expect(SETTINGS_VALIDATORS.panel(undefined)).toBe(true);
+    expect(SETTINGS_VALIDATORS.conditions(undefined)).toBe(true);
   });
 });
