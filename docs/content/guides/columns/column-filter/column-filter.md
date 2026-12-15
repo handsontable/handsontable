@@ -1877,12 +1877,12 @@ At the moment, filtering comes with the following limitations:
 
 Use keyboard and pointer interactions together to control the filtering UI:
 
-- Press <kbd>**Tab**</kbd> and <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to move between filtering components, such as the search input, **Select all**, **Select none**, condition controls, and action bar controls.
+- Press <kbd>**Tab**</kbd> and <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to move between filtering components: the condition controls, the search input, **Select all**, **Select none**, the **Filter by value** list, and the action bar controls. The **Filter by value** list is one stop.
 - Press <kbd>**Tab**</kbd> on the last control to close the column menu and move the selection to the next column. Press <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> on the first filtering component to return to the menu item you left.
-- When the search input is focused, press <kbd>**Arrow up**</kbd> and <kbd>**Arrow down**</kbd> to move through the **Filter by value** list.
+- When the search input is focused, press <kbd>**Arrow down**</kbd> to enter the **Filter by value** list. In the list, press <kbd>**Arrow up**</kbd> and <kbd>**Arrow down**</kbd> to move through the values.
 - When **Select all** or **Select none** is focused, press <kbd>**Enter**</kbd> or <kbd>**Space**</kbd> to run the action.
-- If you hover a non-filter menu item (for example, **Clear column**), the filter-components focus order resets. The next <kbd>**Tab**</kbd> focuses the first filter component.
-- When the column menu holds [sections](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu), <kbd>**Tab**</kbd> moves from the last filtering component to the first control of the sections, and <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> moves back.
+- Hovering a menu item moves neither the focus nor the next <kbd>**Tab**</kbd> stop. If you move the pointer over a menu item while a filtering component has the focus, <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> on the first filtering component returns to that item.
+- When the column menu holds other [sections](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu), their controls join the same <kbd>**Tab**</kbd> order, in the order the sections are drawn. <kbd>**Tab**</kbd> on the last control of the last section closes the menu.
 
 For a reference list of filter-related shortcuts, see [Keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#column-filter-keyboard-shortcuts).
 
