@@ -557,6 +557,13 @@ export class ManualRowMove extends BasePlugin {
       (coords.row > 0 && this.hot.stylesHandler.firstRenderedRowDrawsTopBorder()) ? 1 : 0;
     let tdStartPixel = this.hot.view.THEAD.offsetHeight +
       this.getRowsHeight(0, coords.row - 1) + firstRowBorderCompensation;
+
+    // The pointer and the hider are measured in boxes the browser drew, which past the tallest element it allows
+    // is not where a sum of row heights puts the row. A frozen top row stands at the start of both.
+    if (!this.isFixedRowTop(coords.row)) {
+      tdStartPixel = this.hot.view.getDrawnRowPosition(tdStartPixel);
+    }
+
     const isBelowTable = pixelsRelToTableStart >= tdStartPixel + tdMiddle;
 
     if (this.isFixedRowTop(coords.row)) {

@@ -185,32 +185,11 @@ export class BottomOverlay extends Overlay {
   /**
    * Sets the main overlay's vertical scroll position.
    *
-   * @param {number} pos The scroll position.
+   * @param {number} pos The scroll position, as a sum of row heights (see `RowScrollScale`).
    * @returns {boolean}
    */
   setScrollPosition(pos: number) {
-    const { rootWindow } = this.deps;
-    const scrollableElement = this.mainTableScrollableElement;
-    const scrollEl = scrollableElement as HTMLElement;
-    const getScrollPosition = () => {
-      return scrollableElement === rootWindow ? rootWindow.scrollY : scrollEl.scrollTop;
-    };
-    const setScrollPosition = (newPosition: number) => {
-      if (scrollableElement === rootWindow) {
-        rootWindow.scrollTo(rootWindow.scrollX, newPosition);
-      } else {
-        scrollEl.scrollTop = newPosition;
-      }
-    };
-    const oldScrollPosition = getScrollPosition();
-    let result = false;
-
-    if (pos !== oldScrollPosition) {
-      setScrollPosition(pos);
-      result = oldScrollPosition !== getScrollPosition();
-    }
-
-    return result;
+    return this.deps.getWtOverlays().topOverlay.setScrollPosition(pos);
   }
 
   /**
@@ -414,7 +393,12 @@ export class BottomOverlay extends Overlay {
     const suspended = this.deps.getWtOverlays().isStickyScrollActive();
 
     if (typeof rowsRenderCalculator?.startPosition === 'number') {
-      setSpreaderOffset(this.spreader, 'y', rowsRenderCalculator.startPosition, suspended);
+      setSpreaderOffset(
+        this.spreader,
+        'y',
+        this.deps.getWtOverlays().topOverlay.getPositionInHider(rowsRenderCalculator.startPosition),
+        suspended
+      );
 
     } else if (total === 0 || rowsRenderCalculator === null) {
       // 0 rows, or nothing rendered yet — a `null` calculator is the drawn-but-never-rendered state
@@ -496,11 +480,22 @@ export class BottomOverlay extends Overlay {
   }
 
   /**
-   * Gets the main overlay's vertical scroll position.
+   * Gets the main overlay's vertical scroll position, as a sum of row heights. Past the height the browser
+   * lets one element take it is not the offset the browser holds: for a position among the boxes inside the
+   * hider, read {@link BottomOverlay#getNativeScrollPosition}.
    *
    * @returns {number} Main table's vertical scroll position.
    */
   getScrollPosition() {
+    return this.deps.getWtOverlays().topOverlay.getScrollPosition();
+  }
+
+  /**
+   * Gets the vertical scroll offset the browser holds.
+   *
+   * @returns {number}
+   */
+  getNativeScrollPosition() {
     return getScrollTop(this.mainTableScrollableElement, this.deps.rootWindow);
   }
 
@@ -521,7 +516,7 @@ export class BottomOverlay extends Overlay {
         this.deps.geometryReader.clientHeight(this.deps.rootDocument.documentElement);
 
       overlayOffset = Math.max(
-        this.getTableParentOffset() - this.getScrollPosition() - docClientHeight + rootHeight, 0);
+        this.getTableParentOffset() - this.getNativeScrollPosition() - docClientHeight + rootHeight, 0);
 
       if (overlayOffset > maxOffset) {
         overlayOffset = 0;
