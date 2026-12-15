@@ -37,7 +37,7 @@ The steps are the same for the newest line and for an LTS line.
    gh workflow run publish.yml --ref develop -f cut-release=19.0.1
    ```
 
-   The run summary names the commit it was cut from. When the previous release branch has commits made after that release, they are included, and the log lists them.
+   The run summary names the commit it was cut from. When the previous release branch has commits made after that release, they are included, and the log lists them. The push needs the release App to hold the `workflows` permission, because the workflows of an older line differ from those on `develop`. Without it GitHub rejects the new branch.
 2. Open the fixes as pull requests to `release/19.0.1`, as cherry-picks with their `.changelogs/*.json` entries. Never merge `develop` into the branch.
 3. Cut a release candidate. The first one also builds the changelog section and creates the GitHub pre-release.
 
@@ -77,6 +77,6 @@ A patch that reaches `master` after `release/19.1.0` was cut makes that branch c
 
 A `release` event uses the `publish.yml` at the tagged commit, and a dispatch uses the one on its branch. A change on `develop` reaches a patch only after it is ported to the line the patch is cut from. `cut-release` refuses a base whose `publish.yml` cannot release a patch.
 
-Port `publish.yml` together with every script it runs, `bin/changelog` with `bin/lib/`, and the `release/**` push trigger in `test.yml`. Keep the runner label of that line. The test `every script publish.yml runs exists` in `release-line-workflow.test.mjs` fails when a script is missing, so port the test too.
+Port `publish.yml` together with every script it runs, their tests with `.github/scripts/lib/`, `bin/changelog` with `bin/lib/`, and the `release/**` push trigger in `test.yml`. Keep the runner label of that line. The test `every script publish.yml runs exists` in `release-line-workflow.test.mjs` fails when a script is missing, so port the test too.
 
 Never rename `publish.yml` or move a publish job out of it. npm trusted publishing is pinned to that filename.

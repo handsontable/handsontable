@@ -79,6 +79,10 @@ test('a failed docs preview does not fail an RC that is already on npm', () => {
   assert.match(readFileSync(path.join(root, '.github/workflows/docs-staging.yml'), 'utf8'), /^ {2}workflow_dispatch:$/m);
 });
 
+test('the merge job may push the branches and open the merge-back pull request', () => {
+  assert.match(job(publishYml, 'stable-merge'), /^ {4}permissions:\n {6}contents: write\n {6}pull-requests: write\b/m);
+});
+
 test('the branch cut publishes nothing', () => {
   const body = job(publishYml, 'cut-release-branch');
 
