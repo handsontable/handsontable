@@ -25,6 +25,7 @@ Route to the lowest correct scope. `AGENTS.md` answers "what must I never get wr
 | Vue 3 wrapper | `wrappers/vue3/AGENTS.md` |
 | Visual regression tests | `visual-tests/AGENTS.md` |
 | Playwright functional E2E tier (`tests/`) | `tests/AGENTS.md` |
+| Releasing a version: the steps for a major, a minor, a patch, or an LTS patch | `.ai/RELEASES.md` |
 | Test-generation evals (meaningfulness scorer + fixtures) | `evals/README.md` |
 | Step-by-step task workflows | `.claude/skills/` (e.g., `handsontable-dev`, `handsontable-plugin-dev`, `handsontable-code-review`, `pr-creation`) |
 
@@ -163,7 +164,7 @@ These standards apply to **all** documentation across the monorepo — guides, t
 
 - Every PR that changes package source code must include a changelog entry. Use the `changelog-creation` and `pr-creation` skills for the entry format and PR flow.
 - The changelog gate is path-aware: docs-, test-, and CI/tooling-only PRs pass it automatically. To skip it on a genuine source change (`handsontable/src/**` or `wrappers/**`), write `[skip changelog]` in the PR description — outside HTML comments; a commented mention (like the PR template's hint) is inert.
-- PRs are merged using **"Squash and merge"** in the GitHub UI by the PR author after full approval.
+- PRs are merged using **"Squash and merge"** in the GitHub UI by the PR author after full approval. The one exception is a release merge-back, which needs a merge commit (`.ai/RELEASES.md`).
 - The PR author addresses reviewer comments. The reviewer confirms resolution by clicking **Resolve conversation**.
 
 ### Changelog format
