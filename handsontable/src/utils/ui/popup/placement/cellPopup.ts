@@ -79,7 +79,7 @@ function clampIntoLimit(
     top = limit.bottom - size.height - CELL_POPUP_PADDING;
   }
 
-  if (top < limit.top + CELL_POPUP_PADDING) {
+  if (top < limit.top) {
     top = limit.top + CELL_POPUP_PADDING;
   }
 
