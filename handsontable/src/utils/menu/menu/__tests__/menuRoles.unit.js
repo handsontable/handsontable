@@ -137,6 +137,45 @@ describe('Menu: roles and names', () => {
     expect(menu.hotSubMenus).toEqual({});
   });
 
+  it('should mark collapsed the item that opened a submenu, not the current item, when the submenu closes', () => {
+    createGrid();
+
+    const menu = openMenu('contextMenu');
+    const alignmentRow = menu.getItemPositionByKey('alignment');
+    const rowAboveRow = menu.getItemPositionByKey('row_above');
+
+    // The keys are on "Insert row above" while a hover opens the Alignment submenu.
+    menu.getNavigator().setCurrentPage(rowAboveRow);
+
+    const subMenu = menu.openSubMenu(alignmentRow, { focus: false });
+
+    expect(menu.getItemElement(alignmentRow).getAttribute('aria-expanded')).toBe('true');
+
+    subMenu.close();
+
+    expect(menu.getItemElement(alignmentRow).getAttribute('aria-expanded')).toBe('false');
+    expect(menu.getItemElement(rowAboveRow).hasAttribute('aria-expanded')).toBe(false);
+  });
+
+  it('should not open the submenu of an item that disables its selection', () => {
+    createGrid({
+      contextMenu: {
+        items: {
+          more: {
+            name: 'More',
+            disableSelection: true,
+            submenu: { items: [{ key: 'more:one', name: 'One' }] },
+          },
+        },
+      },
+    });
+
+    const menu = openMenu('contextMenu');
+
+    expect(menu.openSubMenu(menu.getItemPositionByKey('more'))).toBe(false);
+    expect(menu.subMenus).toEqual({});
+  });
+
   it('should name a submenu by the text of its item when the item name holds markup', () => {
     createGrid({
       contextMenu: {

@@ -94,13 +94,24 @@ const SECTIONS_ATTRIBUTE = 'data-ht-sections';
 const ITEMS_LIST_CLASS_NAME = MENU_LIST_CLASS;
 
 let menuIdCounter = 0;
+/**
+ * The ids of the destroyed top-level menus. The grid's shortcut manager keeps a context for the grid's life, so a
+ * new menu takes a free id, and with it the context a destroyed menu left, instead of adding one more.
+ */
+const freeMenuIds: number[] = [];
 
 /**
- * Returns a new id for a top-level menu, for the names of its shortcuts context and focus scope.
+ * Returns an id for a top-level menu, for the names of its shortcuts context and focus scope.
  *
  * @returns {number}
  */
 function nextMenuId() {
+  const freeId = freeMenuIds.shift();
+
+  if (freeId !== undefined) {
+    return freeId;
+  }
+
   menuIdCounter += 1;
 
   return menuIdCounter;
@@ -419,6 +430,14 @@ export class Menu {
    */
   #focusOnOpen = true;
   /**
+   * The row of the parent's item that opened this submenu. `-1` for a top-level menu.
+   */
+  #anchorRow = -1;
+  /**
+   * The id in the names of a top-level menu's shortcuts context and focus scope. Freed by `destroy()`.
+   */
+  #menuId: number | null = null;
+  /**
    * Whether the DOM focus waits `SUB_MENU_FOCUS_DELAY` before it enters this submenu, while its keys and its
    * current item move at once (a submenu the keyboard opened). VoiceOver announced the parent item's expanded state
    * and not the submenu's first item when the focus entered nodes built in the same task.
@@ -514,9 +533,14 @@ export class Menu {
     this.container = this.createContainer(this.options.name);
     this.positioner = new Positioner(this.options.keepInViewport, this.options.scrollInViewport);
     this.parentMenu = this.options.parent || null;
+
+    if (!this.parentMenu) {
+      this.#menuId = nextMenuId();
+    }
+
     this.shortcutsContextName = this.parentMenu
       ? `${this.parentMenu.shortcutsContextName}:sub`
-      : `menu:${nextMenuId()}`;
+      : `menu:${this.#menuId}`;
 
     this.eventManager = new EventManager(this);
     // No resize listener: a resize that leaves the grid where it was on the page leaves the menu where it opened. A
@@ -1267,7 +1291,12 @@ export class Menu {
       return;
     }
 
-    if (manager.getActiveContextName().startsWith(this.shortcutsContextName) && manager.getContext(contextName)) {
+    const activeContextName = manager.getActiveContextName();
+    // The menu's own context, or one under it (`menu:1:sub`), never another menu's (`menu:10`).
+    const isMenuContextActive = activeContextName === this.shortcutsContextName ||
+      activeContextName.startsWith(`${this.shortcutsContextName}:`);
+
+    if (isMenuContextActive && manager.getContext(contextName)) {
       manager.setActiveContextName(contextName);
     }
   }
@@ -1450,6 +1479,9 @@ export class Menu {
       }
 
       this.runLocalHooks('afterClose');
+      // `open()` switched the host grid to the menu's context before it failed: the grid gets its own back, or
+      // its keys stay dead.
+      this.#restoreContextBeforeOpen();
     } catch {
       // Dropped on purpose. `open()` rethrows the error that started this rollback, and that one is
       // the application's own bug. A second failure here - a grid that cannot tear down after a
@@ -1596,7 +1628,8 @@ export class Menu {
     }
 
     const parent = this.parentMenu!;
-    const anchor = parent.getItemElement(parent.getSelectedIndex());
+    // The item that opened this submenu. The parent's current item is another one when a hover opened it.
+    const anchor = parent.getItemElement(this.#anchorRow);
 
     if (anchor && this.hot.getSettings().ariaTags) {
       setAttribute(anchor, [
@@ -1722,7 +1755,7 @@ export class Menu {
     const dataItem = this.#getItemAt<MenuItemConfig>(row);
 
     if (!cell || !dataItem || !isItemSubMenu(dataItem as MenuItemLike) ||
-        isItemDisabled(dataItem as MenuItemLike, this.hot)) {
+        isItemDisabled(dataItem as MenuItemLike, this.hot) || isItemSelectionDisabled(dataItem as MenuItemLike)) {
       return false;
     }
 
@@ -1740,6 +1773,7 @@ export class Menu {
     });
 
     subMenu.setMenuItems(dataItem.submenu!.items);
+    subMenu.#anchorRow = row;
     subMenu.#focusOnOpen = focus;
     subMenu.#deferFocus = focus && deferFocus;
 
@@ -1902,6 +1936,12 @@ export class Menu {
 
       this.parentMenu = null;
       this.eventManager.destroy();
+
+      // Its contexts hold no shortcut once the menu is closed: the next menu built takes them over.
+      if (this.#menuId !== null) {
+        freeMenuIds.push(this.#menuId);
+        this.#menuId = null;
+      }
 
       if (menuContainerParentElement) {
         menuContainerParentElement.removeChild(this.container);

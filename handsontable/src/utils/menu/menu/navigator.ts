@@ -96,6 +96,12 @@ export function createMenuNavigator({ size, isReachable, onItemSelect, onClear }
    * @returns {number}
    */
   const findPageTarget = (from: number, target: number): number => {
+    // Already at the end the move goes to: the item stays current. It is selected again, because the cursor may be
+    // an item the pointer rests on, which a hover does not make current.
+    if (target === from) {
+      return from;
+    }
+
     const direction = target >= from ? -1 : 1;
 
     for (let index = target; index !== from; index += direction) {

@@ -1,7 +1,6 @@
 import type { Shortcut } from '../../../shortcuts/context';
 import type { Menu } from './menu';
 import { isItemDisabled } from './utils';
-import { stopImmediatePropagation } from '../../../helpers/dom/event';
 
 /**
  * Creates a keyboard shortcuts list with default keyboards binds.
@@ -95,8 +94,9 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
     callback: (event: Event) => {
       // The menu runs its keys in the grid's shortcut manager, so the key reaches the grid's own keydown
       // listeners after this callback, when the menu may be closed already: Space is a printable key that opens
-      // the cell editor there.
-      stopImmediatePropagation(event);
+      // the cell editor there. The flag only: `stopImmediatePropagation()` also sets `cancelBubble`, which kept the
+      // key from the page's own `document` and `window` listeners.
+      (event as Event & { isImmediatePropagationEnabled: boolean }).isImmediatePropagationEnabled = false;
 
       const index = menu.getSelectedIndex();
       const item = menu.getSelectedItem();

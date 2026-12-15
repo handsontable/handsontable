@@ -36,6 +36,17 @@ describe('Menu navigator', () => {
     expect(selected).toEqual([0, 1, 3, 4]);
   });
 
+  it('stays on the first item on a page up, and on the last one on a page down', () => {
+    const { navigator, selected } = createNavigator(['item', 'item', 'item', 'item', 'item']);
+
+    navigator.toFirstItem();
+    navigator.toPreviousPage(3);
+    navigator.toLastItem();
+    navigator.toNextPage(3);
+
+    expect(selected).toEqual([0, 0, 4, 4]);
+  });
+
   it('wraps around at both ends', () => {
     const { navigator, selected } = createNavigator(['item', 'skip', 'item']);
 
