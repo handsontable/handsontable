@@ -104,7 +104,7 @@
       "browserslist": "^4.28.7",
       "colord": "^2.9.4",
       "compression": "^1.8.2",
-      "dompurify": "^3.4.17",
+      "dompurify": "^3.5.0",
       "esbuild@0.28.0": "^0.28.1",
       "fast-uri": "^3.1.9",
       "follow-redirects": "^1.16.2",
