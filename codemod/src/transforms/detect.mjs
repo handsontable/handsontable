@@ -55,8 +55,8 @@ const REGISTER_ALL = new Set(['registerAllPlugins', 'registerAllModules']);
  */
 const MODIFIERS = {
   import: [],
-  property: ['withKey', 'siblingKey', 'withoutSiblingKey', 'valueMatches', 'viaReference', 'valueIs', 'in', 'above',
-    'flags'],
+  property: ['withKey', 'siblingKey', 'siblingValueIsNot', 'withoutSiblingKey', 'valueMatches', 'viaReference',
+    'valueIs', 'in', 'above', 'flags'],
   annotatedObject: ['recordEntries', 'withKey', 'flags'],
   call: ['argMatches', 'argHasKey', 'receiver', 'flags'],
   hook: [],
@@ -230,6 +230,11 @@ function validateMatch(spec, files, where) {
   if (spec.siblingKey !== undefined && (typeof spec.siblingKey !== 'string' || !spec.siblingKey
     || listOf(spec.property).some(item => item.includes('.')))) {
     problems.push(`${where}.siblingKey must be a key name, and goes with a property of one segment`);
+  }
+
+  if (spec.siblingValueIsNot !== undefined && (spec.siblingKey === undefined
+    || !listOf(spec.siblingValueIsNot).every(kind => kind === false || kind === null))) {
+    problems.push(`${where}.siblingValueIsNot must be false, null, or a list of them, and goes with siblingKey`);
   }
 
   if (spec.withoutSiblingKey !== undefined && (typeof spec.withoutSiblingKey !== 'string' || !spec.withoutSiblingKey
@@ -1811,11 +1816,21 @@ function matchProperty(env, node) {
       const value = valueOfProperty(path.node);
 
       if (spec.siblingKey !== undefined) {
-        const siblings = origin.element
-          ? origin.element.node.attributes.map(item => (item.type === 'JSXAttribute' ? attributeName(item) : null))
-          : origin.object.node.properties.map(item => propertyName(item));
+        const members = origin.element
+          ? origin.element.node.attributes.filter(item => item.type === 'JSXAttribute')
+          : origin.object.node.properties;
+        const nameOf = item => (origin.element ? attributeName(item) : propertyName(item));
+        const named = members.filter(item => nameOf(item) === spec.siblingKey);
 
-        if (!siblings.includes(spec.siblingKey)) {
+        if (named.length === 0) {
+          continue;
+        }
+
+        // The last member of that name is the one that counts. A sibling set to `false` or `null` is off.
+        const effective = named[named.length - 1];
+
+        if (spec.siblingValueIsNot !== undefined
+          && listOf(spec.siblingValueIsNot).some(kind => isValueKind(effective, valueOfProperty(effective), kind))) {
           continue;
         }
       }

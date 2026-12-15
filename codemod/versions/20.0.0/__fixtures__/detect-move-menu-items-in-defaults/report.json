@@ -10,6 +10,11 @@
       "ruleId": "20.0.0/move-menu-items-in-defaults",
       "severity": "review",
       "line": 11
+    },
+    {
+      "ruleId": "20.0.0/move-menu-items-in-defaults",
+      "severity": "review",
+      "line": 17
     }
   ]
 }

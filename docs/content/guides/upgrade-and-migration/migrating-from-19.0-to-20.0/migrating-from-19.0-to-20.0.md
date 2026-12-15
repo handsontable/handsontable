@@ -50,7 +50,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The `autocomplete` and `dropdown` lists are a listbox](#the-autocomplete-and-dropdown-lists-are-a-listbox) | CSS, code, or tests that reach into the list of an `autocomplete` or `dropdown` editor: `.autocompleteEditor`, or `.handsontable.listbox` and table cells of these two lists (the `handsontable` cell type keeps them); custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `htEditor`, `htContainer`, or `htOptions`; cells that set the `handsontable` option; CSS on `.handsontableEditor` for the `multiselect` editor | Target `.ht-editor__list` and `.ht-listbox__option`; read choices from the editor, not from a nested grid |
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
 | [A `dropdownMenu` entry with a `render` function is a section](#a-dropdownmenu-entry-with-a-render-function-is-a-section) | `dropdownMenu` arrays that hold an object with a `render` function | Rename a `render` property that is your own. To draw an item, use `renderer` |
-| [Moving columns and rows adds menu items and a keyboard shortcut](#moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut) | Grids with `contextMenu: true` and `manualColumnMove` or `manualRowMove`, or with `dropdownMenu: true` and `manualColumnMove`; apps that use <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> themselves | Nothing, unless you want the 19.x menus: remove the move keys in menu listeners added with `addHook()` and order index `2` |
+| [Moving columns and rows adds menu items and a keyboard shortcut](#moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut) | Grids with `contextMenu: true` and `manualColumnMove` or `manualRowMove`; apps that use <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> themselves | Nothing, unless you want the 19.x context menu: remove the move keys in an `afterContextMenuDefaultOptions` listener added with `addHook()` and order index `2`, or list the items you want |
 
 ### 1. The list editors edit in a single-line input
 
@@ -1001,56 +1001,50 @@ dropdownMenu: [{ key: 'note', name: 'Note', render(element) { /* ... */ } }],
 
 ### 22. Moving columns and rows adds menu items and a keyboard shortcut
 
-Moving a column or a row no longer needs a drag. While the [`ManualColumnMove`](@/api/manualColumnMove.md) plugin is enabled, the default [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md) and the default [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md) show two new items: **Move column left** (`move_column_left`) and **Move column right** (`move_column_right`). While the [`ManualRowMove`](@/api/manualRowMove.md) plugin is enabled, the default context menu shows **Move row up** (`move_row_up`) and **Move row down** (`move_row_down`). A separator comes before them.
+Moving a column or a row no longer needs a drag. While the [`ManualColumnMove`](@/api/manualColumnMove.md) plugin is enabled, the default [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md) gains two items: **Move column left** (`move_column_left`) and **Move column right** (`move_column_right`). While the [`ManualRowMove`](@/api/manualRowMove.md) plugin is enabled, the default context menu gains **Move row up** (`move_row_up`) and **Move row down** (`move_row_down`). A separator comes before them. The [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md) does not gain them by default. It offers `move_column_left` and `move_column_right` as keys you can list.
 
 Both plugins also add a [keyboard shortcut](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md): <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> starts a move of the selected columns or rows, the arrow keys move them, <kbd>**Enter**</kbd> ends the move, and <kbd>**Escape**</kbd> puts them back.
 
-In 19.x, `contextMenu: true` and `dropdownMenu: true` showed none of these items, and the shortcut did nothing.
+In 19.x, `contextMenu: true` showed none of these items, and the shortcut did nothing.
 
 ```js
-// 19.x: the menus have no move items
-// 20.0: for a cell or a column selection, the context menu and the column menu end with
-// "Move column left" and "Move column right"; for a row selection, the context menu ends with
-// "Move row up" and "Move row down"
+// 19.x: the context menu has no move items
+// 20.0: for a cell or a column selection, the context menu gains "Move column left" and
+// "Move column right"; for a whole-row selection, it gains "Move row up" and "Move row down"
 const hot = new Handsontable(container, {
   contextMenu: true,
-  dropdownMenu: true,
   manualColumnMove: true,
   manualRowMove: true,
 });
 ```
 
-A menu you configure as a list of items is not affected: it shows the items you list.
+A menu you configure as a list of items shows only the items you list. If one of your entries uses one of the four move keys, that entry becomes the move item: it keeps the move item's action and its hidden and disabled rules, as [step 20](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) describes.
 
-**Do this:** nothing, unless you want the menus as they were in 19.x. Remove the move keys in an
-[`afterContextMenuDefaultOptions`](@/api/hooks.md#aftercontextmenudefaultoptions) and an
-[`afterDropdownMenuDefaultOptions`](@/api/hooks.md#afterdropdownmenudefaultoptions) listener that you add with
+**Do this:** nothing, unless you want the context menu as it was in 19.x. Remove the move keys in an
+[`afterContextMenuDefaultOptions`](@/api/hooks.md#aftercontextmenudefaultoptions) listener that you add with
 [`addHook()`](@/api/core.md#addhook) and an order index of `2`. A listener with a higher order index runs after the
 plugins' own listeners, also after a plugin restarts on [`updateSettings()`](@/api/core.md#updatesettings). A listener
-in the settings object runs before the plugins add their items, so it cannot remove them. Each menu drops a separator
-that has no item after it.
+in the settings object removes the items only until a plugin restarts, because the plugin adds its hooks again after
+the settings listener. The context menu drops a separator that has no item after it.
 
 ```js
 const moveKeys = ['move_column_left', 'move_column_right', 'move_row_up', 'move_row_down'];
-const withoutMoveItems = (options) => {
-  options.items = options.items.filter(item => !moveKeys.includes(item.key));
-};
 
 const hot = new Handsontable(container, {
   contextMenu: true,
-  dropdownMenu: true,
   manualColumnMove: true,
   manualRowMove: true,
 });
 
-hot.addHook('afterContextMenuDefaultOptions', withoutMoveItems, 2);
-hot.addHook('afterDropdownMenuDefaultOptions', withoutMoveItems, 2);
+hot.addHook('afterContextMenuDefaultOptions', (options) => {
+  options.items = options.items.filter(item => !moveKeys.includes(item.key));
+}, 2);
 ```
 
 You can also list the items of a menu yourself, as an array.
 
 If your app uses <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> for an action of its own,
-the grid now takes the key while it has the focus and a move can start: for columns, with a cell or a column selected;
+the grid now takes the key while it has the focus, a move plugin is enabled, and a move can start: for columns, with a cell or a column selected;
 for rows, with whole rows or a row header selected. The key then no longer reaches your listener. Move your action to
 another key.
 

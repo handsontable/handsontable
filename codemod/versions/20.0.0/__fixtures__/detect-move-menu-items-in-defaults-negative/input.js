@@ -21,9 +21,23 @@ new Handsontable(document.querySelector('#moves'), {
   manualColumnMove: true,
 });
 
-// The column menu gets no row items.
+// The default column menu gets no move items, so it is not reported.
 new Handsontable(document.querySelector('#rows'), {
   data: [[1]],
   dropdownMenu: true,
   manualRowMove: true,
+});
+
+new Handsontable(document.querySelector('#columns'), {
+  data: [[1]],
+  dropdownMenu: true,
+  manualColumnMove: true,
+});
+
+// A move plugin that is off adds no items.
+new Handsontable(document.querySelector('#off'), {
+  data: [[1]],
+  contextMenu: true,
+  manualColumnMove: false,
+  manualRowMove: null,
 });
