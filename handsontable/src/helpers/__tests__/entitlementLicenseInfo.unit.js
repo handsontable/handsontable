@@ -35,6 +35,16 @@ const SUBSCRIPTION_HARD_STOP = Date.parse('2027-12-01T00:00:00Z'); // past the g
 // The perpetual fixture covers builds released on or before 2027-08-12.
 const BUILD_COVERED = '30/06/2027';
 const BUILD_PAST_MAINTENANCE = '30/09/2027';
+// The console copy of a missing and of an invalid key. Both point a developer, or the AI agent
+// writing the code, to the two ways of getting a key without buying one.
+const TRIAL_AND_SPONSORED_CLAUSE =
+  'To get a free trial key, go to https://handsontable.com/evaluation/. ' +
+  'For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/. ' +
+  'If you need any help, contact us at support@handsontable.com.';
+const MISSING_KEY_CONSOLE_MESSAGE = 'The license key for Handsontable is missing. ' +
+  `Use your purchased key to activate the product. ${TRIAL_AND_SPONSORED_CLAUSE}`;
+const INVALID_KEY_CONSOLE_MESSAGE = 'The license key for Handsontable is invalid. ' +
+  `${TRIAL_AND_SPONSORED_CLAUSE}`;
 
 describe('entitlement license notification (via _injectProductInfo)', () => {
   let _injectProductInfo;
@@ -281,20 +291,14 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
     it('should treat a key granting only another product as invalid, with no bar', () => {
       const { node } = inject(HF_ONLY_KEY, { now: SUBSCRIPTION_RUNNING });
 
-      expect(console.warn).toHaveBeenCalledWith(
-        'The license key for Handsontable is invalid. If you need any help, contact us at ' +
-        'support@handsontable.com.'
-      );
+      expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
       expect(node).toBe(null);
     });
 
     it('should treat a tampered key as invalid, with no bar', () => {
       const { node } = inject(`${SUBSCRIPTION_KEY.slice(0, -3)}00]`, { now: SUBSCRIPTION_RUNNING });
 
-      expect(console.warn).toHaveBeenCalledWith(
-        'The license key for Handsontable is invalid. If you need any help, contact us at ' +
-        'support@handsontable.com.'
-      );
+      expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
       expect(node).toBe(null);
     });
 
@@ -306,10 +310,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       it(`should treat ${form} as invalid`, () => {
         inject(key, { now: SUBSCRIPTION_RUNNING });
 
-        expect(console.warn).toHaveBeenCalledWith(
-          'The license key for Handsontable is invalid. If you need any help, contact us at ' +
-          'support@handsontable.com.'
-        );
+        expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
       });
     });
   });
@@ -318,19 +319,17 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
     it('should keep reporting a missing key in the console, and no longer in a bar', () => {
       const { node } = inject(undefined, { now: SUBSCRIPTION_RUNNING });
 
-      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(
-        'The license key for Handsontable is missing.'
-      ));
-      // The console message is untouched; only the bar gave way to the blocking modal.
+      expect(console.warn).toHaveBeenCalledWith(MISSING_KEY_CONSOLE_MESSAGE);
+      // Only the bar gave way to the blocking modal.
       expect(node).toBe(null);
     });
 
     it('should report the non-commercial key as invalid, without a bar (Handsontable 19.0)', () => {
       const { node } = inject('non-commercial-and-evaluation', { now: SUBSCRIPTION_RUNNING });
 
-      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(
-        'The license key for Handsontable is invalid.'
-      ));
+      // The key an AI agent still writes from older docs: the message sends it to a trial or a
+      // sponsored license.
+      expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
       expect(console.error).not.toHaveBeenCalled();
       expect(node).toBe(null);
     });

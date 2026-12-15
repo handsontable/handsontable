@@ -500,7 +500,7 @@ The license key for Handsontable is missing. Use your purchased key to activate 
 <div class="hot-license-message hot-license-message--console">
 <p class="hot-license-message__label">Console warning</p>
 
-The license key for Handsontable is missing. Use your purchased key to activate the product. If you need any help, contact us at `[email]`.
+The license key for Handsontable is missing. Use your purchased key to activate the product. To get a free trial key, go to https://handsontable.com/evaluation/. For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/. If you need any help, contact us at `[email]`.
 
 </div>
 
@@ -518,7 +518,7 @@ The license key for Handsontable is invalid. Read more in the documentation on h
 <div class="hot-license-message hot-license-message--console">
 <p class="hot-license-message__label">Console warning</p>
 
-The license key for Handsontable is invalid. If you need any help, contact us at `[email]`.
+The license key for Handsontable is invalid. To get a free trial key, go to https://handsontable.com/evaluation/. For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/. If you need any help, contact us at `[email]`.
 
 </div>
 

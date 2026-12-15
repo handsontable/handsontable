@@ -111,6 +111,8 @@ const _entitlementNotified = new Set<string>();
 const consoleMessages: Record<string, (params: { keyValidityDate?: string; hotVersion?: string }) => string> = {
   invalid: () => toSingleLine`
     The license key for Handsontable is invalid.\x20
+    To get a free trial key, go to https://handsontable.com/evaluation/.\x20
+    For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/.\x20
     If you need any help, contact us at support@handsontable.com.`,
   expired: ({ keyValidityDate, hotVersion }: { keyValidityDate?: string; hotVersion?: string }) => toSingleLine`
     The license key for Handsontable expired on ${keyValidityDate}, and is not valid for the installed\x20
@@ -118,6 +120,8 @@ const consoleMessages: Record<string, (params: { keyValidityDate?: string; hotVe
     to ${keyValidityDate}. If you need any help, contact us at sales@handsontable.com.`,
   missing: () => toSingleLine`
     The license key for Handsontable is missing. Use your purchased key to activate the product.\x20
+    To get a free trial key, go to https://handsontable.com/evaluation/.\x20
+    For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/.\x20
     If you need any help, contact us at support@handsontable.com.`,
 };
 

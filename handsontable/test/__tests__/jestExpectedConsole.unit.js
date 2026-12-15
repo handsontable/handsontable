@@ -57,6 +57,15 @@ describe('Jest expected console allowlist', () => {
         .toBe(true);
       expect(LICENSE_KEY_MESSAGE.test('The license key for Handsontable expired on May 23, 2011, and is not'))
         .toBe(true);
+      // The console copy that sends a developer to a free trial or a sponsored license.
+      expect(LICENSE_KEY_MESSAGE.test(
+        'The license key for Handsontable is missing. Use your purchased key to activate the product. ' +
+        'To get a free trial key, go to https://handsontable.com/evaluation/. '
+      )).toBe(true);
+      expect(LICENSE_KEY_MESSAGE.test(
+        'The license key for Handsontable is invalid. ' +
+        'To get a free trial key, go to https://handsontable.com/evaluation/. '
+      )).toBe(true);
 
       expect(LICENSE_KEY_MESSAGE.test('Your Handsontable subscription license expired on')).toBe(false);
       expect(LICENSE_KEY_MESSAGE.test(' The license key for Handsontable is missing.')).toBe(false);

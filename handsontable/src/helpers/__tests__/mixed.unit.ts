@@ -7,6 +7,17 @@ import {
   isRegExp,
 } from '../mixed';
 
+// The console copy of a missing and of an invalid key. Both point a developer, or the AI agent
+// writing the code, to the two ways of getting a key without buying one.
+const TRIAL_AND_SPONSORED_CLAUSE =
+  'To get a free trial key, go to https://handsontable.com/evaluation/. ' +
+  'For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/. ' +
+  'If you need any help, contact us at support@handsontable.com.';
+const MISSING_KEY_CONSOLE_MESSAGE = 'The license key for Handsontable is missing. ' +
+  `Use your purchased key to activate the product. ${TRIAL_AND_SPONSORED_CLAUSE}`;
+const INVALID_KEY_CONSOLE_MESSAGE = 'The license key for Handsontable is invalid. ' +
+  `${TRIAL_AND_SPONSORED_CLAUSE}`;
+
 describe('Mixed helper', () => {
   describe('stringify', () => {
     it('should convert properly `null` to `string`', () => {
@@ -316,15 +327,12 @@ describe('Mixed helper', () => {
       _injectProductInfo({ className: LICENSE_INFO_CLASS, key: '', element, releaseDate: '23/05/2010' });
 
       // DEV-2562: no bottom bar for a missing key any more - those sentences moved into the
-      // blocking modal (`utils/licenseBranding/lockScreen.ts`). The console message is untouched.
+      // blocking modal (`utils/licenseBranding/lockScreen.ts`).
       expect(element.parentNode.querySelector('.hot-display-license-info_inner')).toBe(null);
       expect(console.error).not.toHaveBeenCalled();
       expect(console.info).not.toHaveBeenCalled();
       expect(console.log).not.toHaveBeenCalled();
-      expect(console.warn).toHaveBeenCalledWith([
-        'The license key for Handsontable is missing. Use your purchased key to activate the product. ',
-        'If you need any help, contact us at support@handsontable.com.',
-      ].join(''));
+      expect(console.warn).toHaveBeenCalledWith(MISSING_KEY_CONSOLE_MESSAGE);
     });
 
     it('should print information about invalid license key', () => {
@@ -337,15 +345,12 @@ describe('Mixed helper', () => {
 
       _injectProductInfo({ className: LICENSE_INFO_CLASS, key: 'invalidKey', element, releaseDate: '23/05/2010' });
 
-      // DEV-2562: the bar gave way to the blocking modal; the console message is untouched.
+      // DEV-2562: the bar gave way to the blocking modal.
       expect(element.parentNode.querySelector('.hot-display-license-info_inner')).toBe(null);
       expect(console.error).not.toHaveBeenCalled();
       expect(console.info).not.toHaveBeenCalled();
       expect(console.log).not.toHaveBeenCalled();
-      expect(console.warn).toHaveBeenCalledWith([
-        'The license key for Handsontable is invalid. ',
-        'If you need any help, contact us at support@handsontable.com.',
-      ].join(''));
+      expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
     });
 
     it('should print information about invalidation only once in the console, and never in the DOM', () => {
@@ -363,10 +368,7 @@ describe('Mixed helper', () => {
       expect(console.info).not.toHaveBeenCalled();
       expect(console.log).not.toHaveBeenCalled();
       expect(console.warn).toHaveBeenCalledTimes(1);
-      expect(console.warn).toHaveBeenCalledWith([
-        'The license key for Handsontable is invalid. ',
-        'If you need any help, contact us at support@handsontable.com.',
-      ].join(''));
+      expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
 
       const element2 = document.createElement('div').appendChild(document.createElement('div'));
 
@@ -399,10 +401,7 @@ describe('Mixed helper', () => {
       expect(console.error).not.toHaveBeenCalled();
       expect(console.info).not.toHaveBeenCalled();
       expect(console.log).not.toHaveBeenCalled();
-      expect(console.warn).toHaveBeenCalledWith([
-        'The license key for Handsontable is invalid. ',
-        'If you need any help, contact us at support@handsontable.com.',
-      ].join(''));
+      expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
     });
   });
 });
