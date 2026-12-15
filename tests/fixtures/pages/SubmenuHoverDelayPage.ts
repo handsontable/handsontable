@@ -292,6 +292,35 @@ export class SubmenuHoverDelayPage {
   }
 
   /**
+   * Sends a key to the focused element and reads, in the same task, the labels of the menu items that draw a focus
+   * mark (a computed `box-shadow` other than `none`), in every open menu. One task, because a submenu the keyboard
+   * opens takes the DOM focus 150 ms after the key, and a read in a later round trip can land after that.
+   *
+   * @param {string} key The `KeyboardEvent#key` value.
+   * @param {number} keyCode The legacy key code the shortcut manager also reads.
+   */
+  async markedItemsRightAfterKey(key: string, keyCode: number): Promise<string[]> {
+    return this.page.evaluate(([eventKey, eventKeyCode]) => {
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {
+        key: eventKey, code: eventKey, keyCode: eventKeyCode, bubbles: true, cancelable: true,
+      }));
+
+      return Array.from(document.querySelectorAll<HTMLElement>('.ht-menu__list > .ht-menu__item'))
+        .filter(item => getComputedStyle(item).boxShadow !== 'none')
+        .map(item => item.getAttribute('aria-label') ?? item.textContent?.trim() ?? '');
+    }, [key, keyCode] as const);
+  }
+
+  /**
+   * The labels of the menu items that draw a focus mark, in every open menu.
+   */
+  async markedItems(): Promise<string[]> {
+    return this.page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.ht-menu__list > .ht-menu__item'))
+      .filter(item => getComputedStyle(item).boxShadow !== 'none')
+      .map(item => item.getAttribute('aria-label') ?? item.textContent?.trim() ?? ''));
+  }
+
+  /**
    * Whether the parent menu's "Alignment" item reports its submenu open (`aria-expanded`).
    */
   async alignmentExpanded(): Promise<string | null> {

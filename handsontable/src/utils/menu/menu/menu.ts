@@ -75,6 +75,8 @@ const SUB_MENU_HOVER_DELAY = 300;
 // item are its own at once. Measured with VoiceOver in WebKit: at 0 and 50 ms it announced the parent item's expanded
 // state and not the submenu's first item, at 150 ms the first item, on every try.
 const SUB_MENU_FOCUS_DELAY = 150;
+// Set on a parent's item while its submenu holds the keys and waits out `SUB_MENU_FOCUS_DELAY`; read by the stylesheet.
+const SUB_MENU_FOCUS_PENDING_ATTRIBUTE = 'data-ht-submenu-focus-pending';
 /**
  * The elements a custom item renderer can put in a row that act on a tap's `click`, so the menu
  * leaves that tap's mouse events to the browser.
@@ -943,8 +945,12 @@ export class Menu {
     // have the focus pulled into the submenu each time it reached an item that opens one.
     if (this.#focusOnOpen && this.#deferFocus) {
       this.listen();
+      // The parent's item keeps the DOM focus for the delay while this submenu's first item already shows where the
+      // keys are, so the parent's item drops its focus mark until the focus follows.
+      this.#markAnchorFocusPending(true);
       this.hot._registerTimeout(() => {
         this.#deferFocus = false;
+        this.#markAnchorFocusPending(false);
 
         if (this.isOpened()) {
           this.focus();
@@ -1619,6 +1625,21 @@ export class Menu {
   }
 
   /**
+   * Marks the parent's item that opened this submenu while the submenu holds the keys and the DOM focus has not
+   * followed yet (`SUB_MENU_FOCUS_DELAY`). The stylesheet draws no focus mark on such an item, or the parent's item
+   * and the submenu's current item would both show one. Does nothing for a top-level menu.
+   *
+   * @param {boolean} pending `true` while the focus is pending.
+   */
+  #markAnchorFocusPending(pending: boolean) {
+    if (!this.isSubMenu()) {
+      return;
+    }
+
+    this.parentMenu!.getItemElement(this.#anchorRow)?.toggleAttribute(SUB_MENU_FOCUS_PENDING_ATTRIBUTE, pending);
+  }
+
+  /**
    * After a sub-menu closes, marks its anchor row collapsed and hands the keyboard and the browser
    * focus back to the parent menu. Does nothing for a top-level menu.
    */
@@ -1626,6 +1647,8 @@ export class Menu {
     if (!this.isSubMenu()) {
       return;
     }
+
+    this.#markAnchorFocusPending(false);
 
     const parent = this.parentMenu!;
     // The item that opened this submenu. The parent's current item is another one when a hover opened it.

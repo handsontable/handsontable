@@ -280,6 +280,15 @@ test.describe('a submenu a hover opens leaves the keyboard on its parent', { tag
     expect(await menu.focusedItemMark()).not.toBe('none');
   });
 
+  // The submenu takes the keys at once and the DOM focus 150 ms later, so for that wait the parent's item still has
+  // the focus. It must not keep its mark then, or the parent's item and the submenu's first item are both marked.
+  test('marks one item while a submenu the keyboard opened waits to take the focus', async () => {
+    expect(await menu.markedItemsRightAfterKey('ArrowRight', 39)).toEqual(['Left']);
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    expect(await menu.markedItems()).toEqual(['Left']);
+  });
+
   test('closes the submenu a hover opened when the keys move to another item', async () => {
     await menu.openAlignmentSubmenu();
     await menu.page.keyboard.press('ArrowDown');

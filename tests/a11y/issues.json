@@ -91,7 +91,7 @@
     },
     {
       "id": "focus-not-returned-after-escape",
-      "title": "The focus is not returned to the cell after Escape, Enter, Tab or a shortcut closes an editor, a menu or the comment editor, or an arrow key closes a submenu: it stays on the closed editor's field or falls to the document, and a screen reader does not announce the cell or the parent item",
+      "title": "The focus is not returned to the cell after Escape, Enter, Tab or a shortcut closes an editor, a menu or the comment editor, or an arrow key closes a submenu: it stays on the closed editor's field or falls to the document, and a screen reader does not announce the cell or the parent item (a menu returns it to the cell since 20.0; its rows clear when the weekly reader audit no longer finds them)",
       "defectClass": "C04",
       "tracker": ["DEV-3603", "DEV-3604", "DEV-4008"],
       "match": [
@@ -246,7 +246,7 @@
     },
     {
       "id": "menu-semantics",
-      "title": "A screen reader hears the context and column menus as a table, NVDA without the word menu, and VoiceOver's next item (VO+Right) moves along the table's row and out of the menu",
+      "title": "A screen reader hears the context and column menus as a table, NVDA without the word menu, and VoiceOver's next item (VO+Right) moves along the table's row and out of the menu (the menus are lists since 20.0; the cluster stays until the weekly reader audit no longer finds its rows)",
       "defectClass": "C02",
       "tracker": "DEV-3491",
       "match": [

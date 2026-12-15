@@ -241,8 +241,10 @@
 
           // An item whose submenu is open is left unmarked once the submenu holds the focus. While the item keeps the
           // focus (a hover opened the submenu), it stays marked, or no item in either menu shows where the keys are.
+          // A submenu the keyboard opened takes the keys at once and the focus 150 ms later; for that wait the item
+          // carries `data-ht-submenu-focus-pending` and stays unmarked, as the submenu's first item is marked.
           &[data-ht-active]:not([aria-expanded="true"]),
-          &[data-ht-active]:focus {
+          &[data-ht-active]:focus:not([data-ht-submenu-focus-pending]) {
             box-shadow: inset 0 0 0 1px var(--ht-accent-color);
           }
 
@@ -250,7 +252,7 @@
           // inset shadow are both dropped there.
           &:hover,
           &[data-ht-active]:not([aria-expanded="true"]),
-          &[data-ht-active]:focus {
+          &[data-ht-active]:focus:not([data-ht-submenu-focus-pending]) {
             @include mixins.forced-colors-item-mark;
           }
         }
