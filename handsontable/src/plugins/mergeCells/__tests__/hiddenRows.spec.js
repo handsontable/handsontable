@@ -2253,7 +2253,8 @@ describe('MergeCells cooperation with hidden rows', () => {
 
     await scrollViewportTo({ row: 27, col: 0 });
 
-    expect(getHtCore().find('tr:first td:first').text()).toBe('A1');
+    expect(getHtCore().find('tr.htPersistedRow td:first').text()).toBe('A1');
+    expect(getHtCore().find('tr:not(.htPersistedRow):first td:first').text()).toBe('A1');
     expect(getHtCore().find('tr:last td:first').text()).toBe('A1');
     expect(`
       | # :   :   :   :   |
@@ -2261,7 +2262,8 @@ describe('MergeCells cooperation with hidden rows', () => {
 
     await scrollViewportTo({ row: 28, col: 0 });
 
-    expect(getHtCore().find('tr:first td:first').text()).toBe('A22');
+    expect(getHtCore().find('tr.htPersistedRow td:first').text()).toBe('A1');
+    expect(getHtCore().find('tr:not(.htPersistedRow):first td:first').text()).toBe('A22');
     expect(getHtCore().find('tr:last td:first').text()).toBe('A30');
     expect(`
       |   :   :   :   :   |
