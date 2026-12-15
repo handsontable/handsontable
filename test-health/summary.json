@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-15T11:59:18.135Z",
+  "generatedAt": "2026-12-15T12:33:19.571Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 540,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2506
+    "entries": 2508
   },
   "rows": [
     {
@@ -20,7 +20,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 493,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 4,
+      "count7": 3,
       "count30": 21,
       "countAll": 21,
       "runs30": 16,
@@ -1157,6 +1157,86 @@
         "leg": "e2e-horizon-min",
         "status": "flaky",
         "error": "Error: expect(locator).toBeInViewport() failed",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/mergeCells/__tests__/hiddenRows.spec.js|MergeCells cooperation with hidden rows should display properly high merged cell containing hidden columns (virtualized)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/mergeCells/__tests__/hiddenRows.spec.js",
+      "line": null,
+      "title": "MergeCells cooperation with hidden rows should display properly high merged cell containing hidden columns (virtualized)",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 7,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: classic)",
+        "UMD (theme: horizon)",
+        "UMD (theme: main)",
+        "UMD.min (theme: classic)",
+        "UMD.min (theme: horizon)",
+        "UMD.min (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (1 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T12:32:25Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49533036639",
+        "branch": "feature/DEV-4006_Reading-mode-band-edge",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected 'A1' to be 'A22'.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/mergeCells/__tests__/mergeCells.spec.js|MergeCells should display properly high virtualized merged cell",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/mergeCells/__tests__/mergeCells.spec.js",
+      "line": null,
+      "title": "MergeCells should display properly high virtualized merged cell",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 7,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: classic)",
+        "UMD (theme: horizon)",
+        "UMD (theme: main)",
+        "UMD.min (theme: classic)",
+        "UMD.min (theme: horizon)",
+        "UMD.min (theme: main)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (1 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-15T12:32:25Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49533036639",
+        "branch": "feature/DEV-4006_Reading-mode-band-edge",
+        "leg": "UMD (theme: main)",
+        "status": "failed",
+        "error": "Expected 'A1' to be 'A22'.",
         "source": "ci"
       },
       "needsTicket": false
@@ -17383,44 +17463,6 @@
       "needsTicket": false
     },
     {
-      "key": "jasmine|handsontable/src/plugins/mergeCells/__tests__/hiddenRows.spec.js|MergeCells cooperation with hidden rows should display properly high merged cell containing hidden columns (virtualized)",
-      "tier": "jasmine",
-      "file": "handsontable/src/plugins/mergeCells/__tests__/hiddenRows.spec.js",
-      "line": null,
-      "title": "MergeCells cooperation with hidden rows should display properly high merged cell containing hidden columns (virtualized)",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-18T13:55:05Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35350768101",
-        "branch": "feature/DEV-2579_Filter-value-list-order",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected the pattern selection ",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
       "key": "jasmine|handsontable/src/plugins/mergeCells/__tests__/mergeCells.spec.js|MergeCells cooperation with the `Autofill` plugin should add new merged areas when dragged the merged cell",
       "tier": "jasmine",
       "file": "handsontable/src/plugins/mergeCells/__tests__/mergeCells.spec.js",
@@ -17528,44 +17570,6 @@
         "leg": "UMD (theme: horizon)",
         "status": "failed",
         "error": "Expected 'A22' to be 'A1'.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/plugins/mergeCells/__tests__/mergeCells.spec.js|MergeCells should display properly high virtualized merged cell",
-      "tier": "jasmine",
-      "file": "handsontable/src/plugins/mergeCells/__tests__/mergeCells.spec.js",
-      "line": null,
-      "title": "MergeCells should display properly high virtualized merged cell",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-18T13:55:05Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35350768101",
-        "branch": "feature/DEV-2579_Filter-value-list-order",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected the pattern selection ",
         "source": "ci"
       },
       "needsTicket": false
