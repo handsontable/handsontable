@@ -3582,6 +3582,12 @@ export class AsyncValues extends BasePlugin {
       return;
     }
 
+    // A cell value layer gives values up with no write (a PendingChanges discard): a discard neither waits for a
+    // request nor cancels it, so a value that lands later joins the next session.
+    if (this.hot._isNotifyingDiscardedChanges()) {
+      return;
+    }
+
     this.#onCellsChanged(changes.map(change => [this.hot.getPhysicalRowOfChange(change), change[1], change]), source);
   };
 

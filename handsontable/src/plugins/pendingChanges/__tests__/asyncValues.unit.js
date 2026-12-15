@@ -136,6 +136,41 @@ describe('PendingChanges with AsyncValues', () => {
     expect(pending().getChanges().cells.map(({ prop, newValue }) => [prop, newValue])).toEqual([['name', 'AI']]);
   });
 
+  it.each([
+    ['with no rows inserted or marked', () => {}],
+    ['with an inserted row', () => hot.alter('insert_row_below', 1, 1)],
+  ])('does not cancel the request of a discarded cell (%s): its value becomes a change of the next session',
+    async(name, addStructure) => {
+      createGrid();
+
+      hot.setDataAtCell(0, 1, 'typed');
+
+      const request = deferred();
+      const result = asyncValues().setAsyncValue(0, 1, () => request.promise);
+
+      addStructure();
+      pending().discard();
+      request.resolve('AI');
+
+      expect(await result).toEqual({ status: 'resolved', value: 'AI' });
+      expect(data[0].name).toBe('a');
+      expect(pending().getChanges().cells.map(({ prop, newValue }) => [prop, newValue])).toEqual([['name', 'AI']]);
+    });
+
+  it('does not cancel the request of a cell discardCells() reverts', async() => {
+    createGrid();
+
+    hot.setDataAtCell(0, 1, 'typed');
+
+    const request = deferred();
+    const result = asyncValues().setAsyncValue(0, 1, () => request.promise);
+
+    pending().discardCells([{ physicalRow: 0, prop: 'name' }]);
+    request.resolve('AI');
+
+    expect(await result).toEqual({ status: 'resolved', value: 'AI' });
+  });
+
   it('does not wait for a request in commit(): its value becomes a change of the next session', async() => {
     createGrid();
 

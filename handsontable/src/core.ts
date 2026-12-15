@@ -784,6 +784,11 @@ export default function Core(
    */
   let isReportingHeldChanges = false;
   /**
+   * Whether the cell value layer tells the held changes listeners about values it discarded (`_notifyHeldChanges()`
+   * with `discarded`), see `_isNotifyingDiscardedChanges()`.
+   */
+  let isNotifyingDiscardedChanges = false;
+  /**
    * Adds a function to `heldChangesListeners`, after the ones of the same or a lower order index.
    *
    * @param {Function} listener The function to add.
@@ -7732,9 +7737,30 @@ export default function Core(
    * @private
    * @param {Array} changes The changes, in the `afterChange` format.
    * @param {string} source The change source.
+   * @param {boolean} [discarded=false] `true` when the user threw the values away (a discard), not when a
+   * restore put others back (an undo): `_isNotifyingDiscardedChanges()` answers it while the call runs.
    */
-  this._notifyHeldChanges = function(changes: CellChange[], source: string) {
-    notifyHeldChanges(changes, source);
+  this._notifyHeldChanges = function(changes: CellChange[], source: string, discarded: boolean = false) {
+    const wasNotifyingDiscarded = isNotifyingDiscardedChanges;
+
+    isNotifyingDiscardedChanges = discarded;
+
+    try {
+      notifyHeldChanges(changes, source);
+    } finally {
+      isNotifyingDiscardedChanges = wasNotifyingDiscarded;
+    }
+  };
+
+  /**
+   * Tells whether the held changes listeners hear values the cell value layer discarded now. AsyncValues
+   * keeps a request running then: a discard neither waits for a request nor cancels it.
+   *
+   * @private
+   * @returns {boolean}
+   */
+  this._isNotifyingDiscardedChanges = function(): boolean {
+    return isNotifyingDiscardedChanges;
   };
 
   /**

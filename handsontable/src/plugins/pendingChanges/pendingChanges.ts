@@ -1418,7 +1418,7 @@ export class PendingChanges extends BasePlugin {
       // After the close: the store is empty, so the validator reads the committed value.
       this.#revalidateDiscarded(changeSet);
       // No hook reports a discarded value: the plugins that follow the shown values hear of it here.
-      this.hot._notifyHeldChanges(givenUp, DISCARD_SOURCE);
+      this.hot._notifyHeldChanges(givenUp, DISCARD_SOURCE, true);
     } finally {
       this.hot.resumeRender();
       this.#structureRemovals = [];
@@ -2781,7 +2781,7 @@ export class PendingChanges extends BasePlugin {
 
       this.hot.render();
       this.#revalidateReverted(invalid);
-      this.hot._notifyHeldChanges(this.#toGivenUpTuples(givenUp), DISCARD_SOURCE);
+      this.hot._notifyHeldChanges(this.#toGivenUpTuples(givenUp), DISCARD_SOURCE, true);
       this.#announce(targets.length === 1
         ? this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_REVERTED_ONE)
         : this.hot.getTranslatedPhrase(PENDING_CHANGES_ANNOUNCE_REVERTED_MANY, { count: targets.length }));

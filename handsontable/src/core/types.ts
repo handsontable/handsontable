@@ -371,7 +371,8 @@ export interface HotInstance {
   _runAfterValidatorAnswer(callback: () => void): void;
   _addHeldChangesListener(listener: (changes: CellChange[], source: string) => void, orderIndex?: number): void;
   _removeHeldChangesListener(listener: (changes: CellChange[], source: string) => void): void;
-  _notifyHeldChanges(changes: CellChange[], source: string): void;
+  _notifyHeldChanges(changes: CellChange[], source: string, discarded?: boolean): void;
+  _isNotifyingDiscardedChanges(): boolean;
   _reportHeldChanges(changes: CellChange[], source: string): void;
   _isReportingHeldChanges(): boolean;
   _addDroppedChangesListener(

@@ -1065,7 +1065,9 @@ validator's correction written before the validator answered.
   `CellDelta#overlay` when the layer took the write (`PendingWrite#heldBefore`, read again on finalize), or the
   undo replayed a source write the session declines. `commit()`, `commitAsync()` and `discard()` neither wait
   for a request nor cancel it: a late value joins the next session, or with `autoStart: false` and no session
-  goes to the data source. A request writes into a row marked for removal too. All of it is in the guide.
+  goes to the data source. A discard and `discardCells()` tell the held changes listeners with
+  `_notifyHeldChanges(…, true)`, and AsyncValues skips that call (`_isNotifyingDiscardedChanges()`); an undo
+  restore passes no flag, so it cancels as the source write it stands for would. A request writes into a row marked for removal too. All of it is in the guide.
 - **A sheet rename.** The sheets bar writes the renamed committed formula text through `setDataAtCell()`
   under `'SheetsBar.api.rename'` / `'SheetsBar.ui.rename'`. Taken as pending, every formula that named the
   sheet became a changed cell, and a discard put the old name back as `#REF!`. `isSheetRenameSource()` lets
