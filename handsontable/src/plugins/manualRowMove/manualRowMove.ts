@@ -494,7 +494,7 @@ export class ManualRowMove extends BasePlugin {
       }
     }
 
-    const { wtTable, wtOverlays: { topOverlay } } = this.hot.view._wt;
+    const wtTable = this.hot.view._wt.wtTable;
     const rootElement = this.hot.rootElement;
     const rootElementOffset = offset(rootElement);
     const trimmingContainer = getTrimmingContainer(rootElement);
@@ -525,13 +525,13 @@ export class ManualRowMove extends BasePlugin {
     // The pointer and the hider are measured in boxes the browser drew, which past the tallest element it allows
     // is not where a sum of row heights puts the row. A frozen top row stands at the start of both.
     if (!this.isFixedRowTop(coords.row)) {
-      tdStartPixel = topOverlay.getPositionInHider(tdStartPixel);
+      tdStartPixel = this.hot.view.getDrawnRowPosition(tdStartPixel);
     }
 
     const isBelowTable = pixelsRelToTableStart >= tdStartPixel + tdMiddle;
 
     if (this.isFixedRowTop(coords.row)) {
-      tdStartPixel += topOverlay.getOverlayOffset();
+      tdStartPixel += this.hot.view._wt.wtOverlays.topOverlay.getOverlayOffset();
     }
 
     if (coords.row < 0) {

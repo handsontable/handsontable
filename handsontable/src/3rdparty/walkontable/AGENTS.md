@@ -1075,7 +1075,7 @@ how far a sticky child gets, so the hider stays under both.
 |---|---|
 | Which rows are in view, anything compared with a sum of row heights | `topOverlay.getScrollPosition()` / `setScrollPosition()` |
 | A place among drawn boxes: inside the hider, next to `getSpreaderOffset()`, `offsetTop`, `getTotalHeight()` | `topOverlay.getNativeScrollPosition()` |
-| Where a sum of row heights stands inside the hider | `topOverlay.getPositionInHider(sum)` |
+| Where a sum of row heights stands inside the hider | `topOverlay.getPositionInHider(sum)`; from a plugin, `TableView#getDrawnRowPosition(sum)` |
 
 - **Never write `holder.scrollTop` or `rootWindow.scrollTo` with a sum of row heights.** `setScrollPosition()` also pins
   the pair it wrote, which is what puts a row on its exact pixel although one pixel of scroll stands for several of rows.
