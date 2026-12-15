@@ -1295,6 +1295,37 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   O(rows × cols) per `loadData()` by design — the `syncLimit` contract is "first paint exact" — so a
   switch cannot be made proportional to the viewport without an opt-in that drops that guarantee. The
   Formulas `afterCellMetaReset` bookkeeping now runs once, in phase C, against the arriving sheet.
+- **A plugin that owns a sheet marks its tab through `_setSheetTabMark(sheetId, mark | null)`** (`@private`
+  on the plugin class, read through `hot.getPlugin('sheetsBar')`; not public API, no option, no hook). The
+  mark is `{ icon: IconKey, description?: () => string }` (`TabMark` in `ui/tabStrip.ts`). The bar draws
+  it: `TabStrip#syncMark` puts the icon before the label through the injected `syncIcon()` (slot class
+  `ht-sheets-bar__tab-mark`, `aria-hidden`), so it follows the theme, the color scheme, and an `icons`
+  change like every other icon of the bar, and writes the description as the tab's `aria-description`. Do
+  not move it into a hidden element inside the tab for `aria-describedby`: the tab's `textContent` then
+  reads "Pivot 1Pivot", which broke a name lookup by text. The tab's name, role, and keys do not change. The only
+  caller is the Pivot plugin (the tab of a pivot table in its own sheet, icon `pivotRows`). Another plugin
+  may use it for a sheet it added and owns; do not let a host or a setting reach it, and do not let a
+  plugin restyle or query the tabs instead. Rules:
+  - **The bar keeps the mark by sheet id** (`#tabMarks`), so a switch, a rename, a move, a repaint, and an
+    `updatePlugin()` round trip keep it. `#removeSheet` drops it with the sheet, and `destroy()` drops all.
+    A duplicate starts plain: the caller marks the copy from `afterSheetTabAdd` when the copy is its own
+    too (Pivot does, for the copy of a pivot tab). A workbook rebuilt with new ids leaves the old entries
+    in the map; they match no tab, because ids are never reused.
+  - **Setting a mark never repaints** (`refreshTabMarks()`, then the sizer, the overflow refresh, and
+    `settleReveal()`): `TabStrip#render()` aborts a drag. `#buildTab` and `#updateTab` sync the mark on
+    every paint, which is also when `description()` is read again, so it follows a language change
+    (`#onAfterLanguageChange` repaints). `refreshIcons()` syncs the marks too, for a theme change.
+  - **The icon is one more flex item of the tab**, so the tab's own `gap` separates it from the name in
+    LTR and RTL, and it is painted with the tab's text color (the mask's `currentColor`), so it has the
+    contrast of the name in every state. It has no SCSS rule of its own. The sizer line of a marked tab
+    carries `ht-sheets-bar__tabs-sizer-line--marked` (`SheetsBarUI#setTabLabels(names, marked)`), which
+    adds the icon and the gap to the bar's minimum width. The drag ghost clones the icon with the label,
+    and the rename `div` keeps it (the children move over).
+  - **With `ariaTags: false` the icon shows and no description is written.**
+  - The all-sheets menu lists names only; it does not show the mark.
+  Pinned by `__tests__/tabMark.unit.js`, the "pivot icon of a sheet tab" block of
+  `../pivot/__tests__/sheets.unit.ts`, and "the tab of a pivot table shows the pivot icon" in
+  `tests/e2e/pivot-sheets.spec.ts`.
 - **The bar's icons (paging arrows, add/all-sheets buttons, tab chevrons) are kept through an
   injected `syncIcon()`** — `bar.ts` and `tabStrip.ts` receive `syncIcon` (bound to the
   grid in `sheetsBar.ts`), not `createIcon`, and each owns one slot class
@@ -1558,7 +1589,7 @@ such state and is missing from this list loses it on every switch.
 | DataProvider | last response, failures | `#serverViews` |
 | Formulas | engine order, formula text | `#engineOrders`, the formula text capture |
 | ImportFile | the imported stylesheet's rules (the classes live in the cell meta) | `#importedStyles`, restored from `#onAfterSheetLoad` |
-| Pivot | per tab: the layout, the shown view, the collapsed groups, the by-value filters of a pivot tab, and the source sheet of a pivot tab | nothing in the bar: the Pivot plugin keeps one session per sheet id (its own controller and nested grid) and follows `beforeSheetTabChange`, `afterSheetTabChange`, `afterSheetTabAdd` (`duplicateOfId`), and `afterSheetTabRemove`. A pivot tab is a sheet added with `addSheet(name, [], undefined, 'Pivot.create')` that holds no rows. A drill-through from it switches to the source sheet and back with the source `Pivot.drillThrough`. See `../pivot/AGENTS.md`, "With the SheetsBar plugin" |
+| Pivot | per tab: the layout, the shown view, the collapsed groups, the by-value filters of a pivot tab, and the source sheet of a pivot tab | only the tab mark of a pivot tab (`#tabMarks`, set by the Pivot plugin through `_setSheetTabMark()`); the rest is not in the bar: the Pivot plugin keeps one session per sheet id (its own controller and nested grid) and follows `beforeSheetTabChange`, `afterSheetTabChange`, `afterSheetTabAdd` (`duplicateOfId`), and `afterSheetTabRemove`. A pivot tab is a sheet added with `addSheet(name, [], undefined, 'Pivot.create')` that holds no rows. A drill-through from it switches to the source sheet and back with the source `Pivot.drillThrough`. See `../pivot/AGENTS.md`, "With the SheetsBar plugin" |
 
 `collapsedColumns`, `columnMembership`, and `checkedRows` are restored after the restore batch: the header tree
 a collapse is laid on is derived through the column index cache, which the batch holds at the order from before

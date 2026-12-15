@@ -20,6 +20,7 @@ import { truncateSheetName } from '../sheetModel';
 import type { SheetDescriptor } from '../sheetModel';
 import { entranceElapsedMs } from './switchTiming';
 import type { IconSlotSync } from '../../../themes/engine/icons';
+import type { IconKey } from '../../../themes/types';
 
 /**
  * The `syncIcon()` slot class of the icon inside a tab's menu chevron.
@@ -27,6 +28,29 @@ import type { IconSlotSync } from '../../../themes/engine/icons';
  * @type {string}
  */
 const CHEVRON_ICON_SLOT_CLASS = 'ht-sheets-bar__tab-chevron-icon';
+
+/**
+ * The `syncIcon()` slot class of the icon a marked tab shows before its name.
+ *
+ * @type {string}
+ */
+const MARK_ICON_SLOT_CLASS = 'ht-sheets-bar__tab-mark';
+
+/**
+ * What a marked sheet tab shows beside its name: the mark of a plugin that owns the sheet (the Pivot
+ * plugin marks the tab of a pivot table).
+ */
+export interface TabMark {
+  /**
+   * The icon drawn before the name. It is decoration: assistive technology gets the description.
+   */
+  icon: IconKey;
+  /**
+   * Returns the text that describes the tab to assistive technology (`aria-description`), in the
+   * grid's language. Read on every paint of the tab.
+   */
+  description?: () => string;
+}
 
 /**
  * The class of the temporary element that slides the active tab marker to a new tab.
@@ -253,6 +277,11 @@ export interface TabStripOptions {
    * tab switching sheets only. Without it, every tab offers them.
    */
   tabMenuFor?: (id: number) => boolean;
+  /**
+   * Answers, for one sheet by its id, the mark its tab shows, or `null` for a plain tab. Without it, every
+   * tab is plain.
+   */
+  tabMarkFor?: (id: number) => TabMark | null;
 }
 
 /**
@@ -343,6 +372,12 @@ export class TabStrip {
    */
   #tabMenuFor: ((id: number) => boolean) | null = null;
   /**
+   * Answers the mark of one sheet's tab (`TabStripOptions#tabMarkFor`), or `null` when no tab is marked.
+   *
+   * @type {Function|null}
+   */
+  #tabMarkFor: ((id: number) => TabMark | null) | null = null;
+  /**
    * The strip's `scrollLeft` right after the last reveal of the active tab, or `null` before the
    * first one. While the strip still sits there, the user has not paged it since, so a layout
    * change may repeat the reveal (`settleReveal()`).
@@ -427,6 +462,7 @@ export class TabStrip {
     this.#labelIdPrefix = options.labelIdPrefix;
     this.#committedLabel = options.committedLabel ?? null;
     this.#tabMenuFor = options.tabMenuFor ?? null;
+    this.#tabMarkFor = options.tabMarkFor ?? null;
     this.#drag = new TabDrag(
       {
         host: options.host,
@@ -679,7 +715,9 @@ export class TabStrip {
     this.#setAria(ghost, [['aria-hidden', 'true']]);
     ghost.style.setProperty('--ht-private-tab-ghost-x', `${tab.offsetLeft}px`);
     ghost.style.setProperty('--ht-private-tab-ghost-width', `${tab.offsetWidth}px`);
-    Array.from(tab.querySelectorAll('.ht-sheets-bar__tab-label, .ht-sheets-bar__tab-chevron'))
+    Array.from(tab.querySelectorAll(
+      `.${MARK_ICON_SLOT_CLASS}, .ht-sheets-bar__tab-label, .ht-sheets-bar__tab-chevron`
+    ))
       .forEach(part => ghost.appendChild(part.cloneNode(true)));
 
     return ghost;
@@ -1197,6 +1235,7 @@ export class TabStrip {
     label.dir = 'auto';
 
     tab.appendChild(label);
+    this.#syncMark(tab, sheet.id);
     this.#syncChevron(tab, sheet.id);
     this.#applyEntrance(tab, sheet.id);
 
@@ -1276,6 +1315,36 @@ export class TabStrip {
   }
 
   /**
+   * Gives a marked tab its icon, before the name, and its description, and takes both from a tab that is
+   * not marked. Runs on every build and every in-place update, and from `refreshTabMarks()`. The icon
+   * is decoration (`aria-hidden`); the description is the tab's `aria-description`, so the tab's name and
+   * its text content stay the sheet name.
+   *
+   * @param {HTMLElement} tab The tab.
+   * @param {number} id The sheet id.
+   */
+  #syncMark(tab: HTMLElement, id: number) {
+    const mark = this.#tabMarkFor?.(id) ?? null;
+    const icon = this.#syncIcon(tab, MARK_ICON_SLOT_CLASS, mark?.icon ?? null);
+
+    if (icon) {
+      this.#setAria(icon, [['aria-hidden', 'true']]);
+
+      if (tab.firstElementChild !== icon) {
+        tab.insertBefore(icon, tab.firstChild);
+      }
+    }
+
+    const description = mark?.description?.() ?? '';
+
+    if (description === '' || !this.#ariaTags) {
+      removeAttribute(tab, 'aria-description');
+    } else if (tab.getAttribute('aria-description') !== description) {
+      setAttribute(tab, [['aria-description', description]]);
+    }
+  }
+
+  /**
    * Updates a tab from the previous paint in place to show a sheet: its active state, its Tab
    * stop, its ARIA, its label and its chevron. The tab under an open rename keeps its input, and its ARIA
    * stays as the rename set it. The motion a tab is in (an entrance, a slide, the marker's path)
@@ -1301,6 +1370,8 @@ export class TabStrip {
       label.title = sheet.name;
       this.#syncChevron(tab, sheet.id);
     }
+
+    this.#syncMark(tab, sheet.id);
 
     return tab;
   }
@@ -1405,6 +1476,16 @@ export class TabStrip {
     this.#host.querySelectorAll<HTMLElement>('.ht-sheets-bar__tab-chevron').forEach((chevron) => {
       this.#syncIcon(chevron, CHEVRON_ICON_SLOT_CLASS, 'selectArrow');
     });
+    this.refreshTabMarks();
+  }
+
+  /**
+   * Brings the mark of every tab in step with `TabStripOptions#tabMarkFor`, in place: the icon before
+   * the name and the description. Like `refreshIcons()`, it touches nothing else, so a mark set or
+   * cleared while a tab is renamed or dragged ends neither.
+   */
+  refreshTabMarks(): void {
+    this.#tabs().forEach(tab => this.#syncMark(tab, Number(tab.dataset.sheetId)));
   }
 
   /**

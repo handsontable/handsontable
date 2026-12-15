@@ -12,7 +12,7 @@ import {
   type SheetDescriptor,
 } from './sheetModel';
 import { SheetsBarUI } from './ui/bar';
-import { TabStrip, type TabBox, type TabStripMotion } from './ui/tabStrip';
+import { TabStrip, type TabBox, type TabMark, type TabStripMotion } from './ui/tabStrip';
 import { resolveSwitchTransition, pillDurationMs, tabSlideDurationMs } from './ui/switchTiming';
 import { MotionGate } from './ui/motionGate';
 import {
@@ -1098,6 +1098,13 @@ export class SheetsBar extends BasePlugin {
    */
   #declaredEntries = new Map<number, SheetsBarSheetConfig>();
   /**
+   * The mark each marked sheet's tab shows (`_setSheetTabMark()`), by sheet id. It outlives an update of
+   * the bar's options, as the sheet ids do, and an entry goes with its sheet.
+   *
+   * @type {Map<number, object>}
+   */
+  #tabMarks = new Map<number, TabMark>();
+  /**
    * Whether the top-level `data` / `sheets` clash has been reported, so a workbook that keeps
    * loading is warned about once rather than on every switch.
    *
@@ -1408,6 +1415,7 @@ export class SheetsBar extends BasePlugin {
         labelIdPrefix: `${this.hot.guid}-sheet-tab-label`,
         committedLabel: (id: number, draft: string) => this.#committedTabLabel(id, draft),
         tabMenuFor: (id: number) => this.#offersTabMenu(id),
+        tabMarkFor: (id: number) => this.#tabMarks.get(id) ?? null,
       });
       this.#tabStrip.setDragSlide(this.#animation().move);
       this.#tabStrip
@@ -2357,6 +2365,7 @@ export class SheetsBar extends BasePlugin {
     this.#releaseState();
     this.#forgetTopLevelData();
     this.#detachedDataSheet = null;
+    this.#tabMarks.clear();
     super.destroy();
   }
 
@@ -2564,6 +2573,38 @@ export class SheetsBar extends BasePlugin {
    */
   removeSheet(id: number, source: string = SOURCE_API): boolean {
     return this.#removeSheet(id, source);
+  }
+
+  /**
+   * Marks a sheet's tab for a plugin that owns the sheet, or clears the mark: an icon before the tab's name,
+   * drawn by the bar through the theme's icons, and a description for assistive technology
+   * (`aria-description`; the tab's name stays the sheet name). The mark is kept by sheet id, so it follows a
+   * switch, a rename, a move, and an update of the bar's options. It goes when the sheet is removed, and a
+   * duplicate starts without it: the caller marks the copy in `afterSheetTabAdd` when the copy is its own
+   * too. A sheet the workbook does not have is ignored. Internal; not public API. The Pivot plugin marks
+   * the tab of a pivot table with it.
+   *
+   * @private
+   * @param {number} sheetId The sheet id.
+   * @param {object|null} mark `{ icon, description }`: an icon key and a function that returns the
+   * description in the grid's language. `null` clears the mark.
+   */
+  _setSheetTabMark(sheetId: number, mark: TabMark | null): void {
+    if (mark === null) {
+      if (!this.#tabMarks.delete(sheetId)) {
+        return;
+      }
+    } else if (this.#model?.getSheetById(sheetId)) {
+      this.#tabMarks.set(sheetId, mark);
+    } else {
+      return;
+    }
+
+    // In place, never through `#refreshUI()`: a repaint aborts a tab drag.
+    this.#syncTabSizer();
+    this.#tabStrip?.refreshTabMarks();
+    this.#overflow?.refresh();
+    this.#tabStrip?.settleReveal();
   }
 
   /**
@@ -4886,11 +4927,21 @@ export class SheetsBar extends BasePlugin {
   }
 
   /**
+   * Hands the bar's sizer the name of every tab, and whether the tab shows a mark icon, so the bar's
+   * minimum width fits the widest tab.
+   */
+  #syncTabSizer() {
+    const sheets = this.getSheets();
+
+    this.#ui?.setTabLabels(sheets.map(sheet => sheet.name), sheets.map(sheet => this.#tabMarks.has(sheet.id)));
+  }
+
+  /**
    * Re-renders the tab strip against the current model state and recomputes
    * paging arrow visibility.
    */
   #refreshUI() {
-    this.#ui?.setTabLabels(this.getSheets().map(sheet => sheet.name));
+    this.#syncTabSizer();
     this.#tabStrip?.render(this.getSheets());
     this.#overflow?.refresh();
     this.#tabStrip?.settleReveal();
@@ -5364,6 +5415,8 @@ export class SheetsBar extends BasePlugin {
         if (!model.removeSheet(id)) {
           return false;
         }
+
+        this.#tabMarks.delete(id);
 
         if (removedSheet) {
           this.#removeFormulaSheet(removedSheet);

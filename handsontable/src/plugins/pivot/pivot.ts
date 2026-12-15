@@ -5,6 +5,7 @@ import { registerMenuEntries } from '../../utils/menu/menuEntries';
 import { isRootInstance } from '../../utils/rootInstance';
 import * as C from '../../i18n/constants';
 import type { HotInstance } from '../../core/types';
+import type { IconKey } from '../../themes/types';
 import { warn, warnOnce } from '../../helpers/console';
 import { localeLowerCase } from '../../helpers/string';
 import { announce } from '../../utils/a11yAnnouncer';
@@ -105,7 +106,8 @@ export interface PivotDescriptor {
 }
 
 /**
- * The parts of the SheetsBar plugin the Pivot plugin calls: its public API only.
+ * The parts of the SheetsBar plugin the Pivot plugin calls: its public API, and the one private seam
+ * the bar keeps for a plugin that owns a sheet (`_setSheetTabMark()`).
  */
 interface SheetsBarApi {
   enabled: boolean;
@@ -115,7 +117,18 @@ interface SheetsBarApi {
     name?: string, data?: unknown[], settings?: Record<string, unknown>, source?: string
   ): { id: number; name: string } | null;
   setActiveSheet(idOrName: number | string, source?: string): boolean;
+  /**
+   * The bar's private seam for a plugin that owns a sheet: an icon before the tab's name and a
+   * description for assistive technology. See `_setSheetTabMark()` in the SheetsBar plugin.
+   */
+  _setSheetTabMark?(sheetId: number, mark: { icon: IconKey; description: () => string } | null): void;
 }
+
+/**
+ * The icon the tab of a pivot table shows before its name. The themes have no icon of a pivot table
+ * as a whole; of the four zone icons this one is a table outline with rows.
+ */
+const PIVOT_TAB_ICON: IconKey = 'pivotRows';
 
 /**
  * The parts of a pivot table that are mounted once per pivot and options update: they hang on the
@@ -884,6 +897,7 @@ export class Pivot extends BasePlugin {
     this.#loadedSheetId = id;
 
     if (session) {
+      this.#markTab(session, false);
       session.id = id;
       session.sourceId = id;
       this.#sessions.set(id, session);
@@ -937,8 +951,31 @@ export class Pivot extends BasePlugin {
       onToggle: isShown => this.#onSessionToggle(session, isShown),
     });
     this.#sessions.set(seed.id, session);
+    this.#markTab(session, true);
 
     return session;
+  }
+
+  /**
+   * Marks the sheet tab of a pivot table that has its own tab with the pivot icon, or clears the mark.
+   * The SheetsBar plugin draws it and keeps it by sheet id. A pivot table shown in place of the rows of
+   * a sheet leaves the tab plain: that tab is still a data sheet, and the Pivot switch gives the rows back.
+   *
+   * @param {PivotSession} session The pivot table.
+   * @param {boolean} isMarked `true` to mark the tab, `false` to clear the mark.
+   */
+  #markTab(session: PivotSession, isMarked: boolean): void {
+    if (session.destination !== 'newSheet' || session.id === null) {
+      return;
+    }
+
+    // Not `#getSheetsBar()`: a mark is cleared also while the bar is disabled.
+    const sheetsBar = this.hot.getPlugin('sheetsBar') as unknown as SheetsBarApi | undefined;
+
+    sheetsBar?._setSheetTabMark?.(session.id, isMarked ? {
+      icon: PIVOT_TAB_ICON,
+      description: () => this.hot.getTranslatedPhrase(C.PIVOT_LABEL) ?? '',
+    } : null);
   }
 
   /**
@@ -1002,6 +1039,7 @@ export class Pivot extends BasePlugin {
     }
 
     this.#unmountSessionUi(session);
+    this.#markTab(session, false);
     session.controller.destroy();
     session.host.destroy();
     this.#sessions.delete(session.id);

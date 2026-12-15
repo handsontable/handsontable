@@ -425,7 +425,7 @@ pivot.getPivots();
 
 The layout keys and `enabled` of the grid-level `pivot` option apply to the sheet the grid opens with. A sheet's own `pivot` object, in `sheets[].settings.pivot`, sets only `fieldsUi`, `wizard`, `headerMenu`, and `drillThrough`.
 
-A pivot tab is a sheet of the bar, so users rename, duplicate, move, and remove it as any other tab. A copy of a tab that has a pivot table gets a copy of the pivot table.
+A pivot tab is a sheet of the bar, so users rename, duplicate, move, and remove it as any other tab. Its tab shows a pivot icon before the name, so it stays recognizable after a rename; a sheet that shows a pivot table in place of its own rows keeps a plain tab. Assistive technology reads the tab's name and the description "Pivot". A copy of a tab that has a pivot table gets a copy of the pivot table.
 
 ### Limits with sheet tabs
 

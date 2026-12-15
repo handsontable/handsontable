@@ -311,6 +311,62 @@ test.describe('Pivot with sheet tabs', { tag: THEMES_TAG }, () => {
     expect((await pivot.getConfig()).rows).toEqual(['category', 'product']);
   });
 
+  test('the tab of a pivot table shows the pivot icon before its name, and a data tab stays plain', async() => {
+    await pivot.goto({ fieldsUi: 'sidebar', sheetsBar: true });
+
+    const [source] = await sheets();
+
+    await showPivot('newSheet', BY_REGION);
+
+    const created = await activeSheet();
+    const icon = (name: string) => tab(name).locator('.ht-sheets-bar__tab-mark');
+    const label = (name: string) => tab(name).locator('.ht-sheets-bar__tab-label');
+
+    await expect(icon(created.name)).toBeVisible();
+    await expect(icon(source.name)).toHaveCount(0);
+
+    // The icon is decoration: the name stays the sheet name, and the description says what the tab is.
+    await expect(icon(created.name)).toHaveAttribute('aria-hidden', 'true');
+    await expect(tab(created.name)).toHaveAccessibleDescription('Pivot');
+    await expect(tab(source.name)).toHaveAccessibleDescription('');
+
+    // The icon is painted (a mask over the text color), sits before the name, and is inside the tab.
+    const paint = await icon(created.name).evaluate((element) => {
+      const style = getComputedStyle(element);
+      const tabStyle = getComputedStyle(element.parentElement as HTMLElement);
+
+      return {
+        mask: style.maskImage || style.webkitMaskImage, color: style.backgroundColor, tabColor: tabStyle.color,
+      };
+    });
+
+    expect(paint.mask).toContain('url(');
+    expect(paint.color).toBe(paint.tabColor);
+
+    const iconBox = await icon(created.name).boundingBox();
+    const labelBox = await label(created.name).boundingBox();
+    const tabBox = await tab(created.name).boundingBox();
+
+    expect(iconBox!.width).toBeGreaterThan(0);
+    expect(iconBox!.x).toBeGreaterThanOrEqual(tabBox!.x);
+    expect(iconBox!.x + iconBox!.width).toBeLessThanOrEqual(labelBox!.x);
+    expect(iconBox!.y).toBeGreaterThanOrEqual(tabBox!.y);
+    expect(iconBox!.y + iconBox!.height).toBeLessThanOrEqual(tabBox!.y + tabBox!.height);
+
+    // It stays after a rename and a tab switch.
+    await sheetsBar('renameSheet', created.id, 'By region');
+    await expect(icon('By region')).toBeVisible();
+
+    await tab(source.name).click();
+    await expect(pivot.pivotView).toBeHidden();
+    await expect(icon('By region')).toBeVisible();
+    await expect(icon(source.name)).toHaveCount(0);
+
+    await tab('By region').click();
+    await expect(pivot.pivotView).toBeVisible();
+    await expect(icon('By region')).toBeVisible();
+  });
+
   test('removing the source tab keeps the pivot tab, with a message in place of its rows', async() => {
     await pivot.goto({ fieldsUi: 'sidebar', sheetsBar: true });
 

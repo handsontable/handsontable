@@ -21,6 +21,7 @@ interface SheetsBar {
   removeSheet(id: number | string): boolean;
   duplicateSheet(id: number | string): { id: number; name: string } | null;
   renameSheet(id: number | string, name: string): boolean;
+  moveSheetToIndex(id: number, to: number): boolean;
   updateSheetSettings(id: number | string, settings: Record<string, unknown>): boolean;
 }
 
@@ -582,6 +583,105 @@ describe('Pivot with the SheetsBar plugin', () => {
         .toEqual([`${CREATE_PIVOT_KEY}:current`, `${CREATE_PIVOT_KEY}:new_sheet`]);
 
       menu.close();
+    });
+  });
+
+  describe('the pivot icon of a sheet tab', () => {
+    const tabOf = (sheetId: number) => mounted.container
+      .querySelector(`.ht-sheets-bar__tab[data-sheet-id="${sheetId}"]`) as HTMLElement;
+    const iconOf = (sheetId: number) => tabOf(sheetId).querySelector('.ht-sheets-bar__tab-mark');
+    const describedBy = (sheetId: number) => tabOf(sheetId).getAttribute('aria-description');
+
+    it('marks the tab of a pivot in a new sheet, and leaves the source tab plain', () => {
+      mount();
+
+      const source = activeId();
+
+      mounted.plugin.showPivot({ destination: 'newSheet', config: REGION_LAYOUT });
+
+      const pivotSheet = activeId();
+
+      expect(iconOf(pivotSheet)?.classList.contains('ht-icon-pivot-rows')).toBe(true);
+      expect(iconOf(pivotSheet)?.getAttribute('aria-hidden')).toBe('true');
+      expect(describedBy(pivotSheet)).toBe(mounted.raw.getTranslatedPhrase(C.PIVOT_LABEL));
+      expect(iconOf(source)).toBeNull();
+      expect(describedBy(source)).toBeNull();
+    });
+
+    it('leaves the tab plain for a pivot shown in place of the rows of its sheet', () => {
+      mount();
+
+      const source = activeId();
+
+      mounted.plugin.showPivot({ config: REGION_LAYOUT });
+
+      expect(mounted.plugin.isPivotShown()).toBe(true);
+      expect(iconOf(source)).toBeNull();
+      expect(describedBy(source)).toBeNull();
+    });
+
+    it('keeps the icon across a tab switch, a rename, and a move', () => {
+      mount();
+
+      const source = activeId();
+
+      mounted.plugin.showPivot({ destination: 'newSheet', config: REGION_LAYOUT });
+
+      const pivotSheet = activeId();
+
+      bar.setActiveSheet(source);
+      expect(iconOf(pivotSheet)).not.toBeNull();
+
+      bar.renameSheet(pivotSheet, 'By region');
+      expect(tabOf(pivotSheet).querySelector('.ht-sheets-bar__tab-label')?.textContent).toBe('By region');
+      expect(iconOf(pivotSheet)).not.toBeNull();
+
+      bar.moveSheetToIndex(pivotSheet, 0);
+      expect(bar.getSheets()[0]?.id).toBe(pivotSheet);
+      expect(iconOf(pivotSheet)).not.toBeNull();
+      expect(iconOf(source)).toBeNull();
+    });
+
+    it('marks the copy of a pivot tab, and not the copy of a source tab', () => {
+      mount();
+
+      const source = activeId();
+
+      mounted.plugin.showPivot({ destination: 'newSheet', config: REGION_LAYOUT });
+
+      const pivotCopy = bar.duplicateSheet(activeId())?.id as number;
+      const sourceCopy = bar.duplicateSheet(source)?.id as number;
+
+      expect(iconOf(pivotCopy)).not.toBeNull();
+      expect(iconOf(sourceCopy)).toBeNull();
+    });
+
+    it('keeps the icon when an update of the options builds the pivots again', () => {
+      mount();
+
+      mounted.plugin.showPivot({ destination: 'newSheet', config: REGION_LAYOUT });
+
+      const pivotSheet = activeId();
+
+      mounted.raw.updateSettings({ pivot: { defaults: false } });
+      expect(iconOf(pivotSheet)).not.toBeNull();
+
+      mounted.raw.updateSettings({ pivot: { fieldsUi: 'toolbar' } });
+      expect(iconOf(pivotSheet)).not.toBeNull();
+    });
+
+    it('takes the icon away when the plugin is disabled: the tab is a plain empty sheet then', () => {
+      mount();
+
+      mounted.plugin.showPivot({ destination: 'newSheet', config: REGION_LAYOUT });
+
+      const pivotSheet = activeId();
+
+      mounted.raw.updateSettings({ pivot: false });
+
+      expect(tabOf(pivotSheet)).not.toBeNull();
+      expect(iconOf(pivotSheet)).toBeNull();
+      expect(describedBy(pivotSheet)).toBeNull();
     });
   });
 });

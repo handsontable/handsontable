@@ -163,6 +163,13 @@ $all-sheets-visible-items: 8;
             (2 * var(--ht-private-sheets-bar-button-width)) + 1px + (2 * var(--ht-gap-size))
           );
         }
+
+        // A tab with a mark icon before its name is wider by the icon and the tab's gap.
+        > .ht-sheets-bar__tabs-sizer-line--marked {
+          padding-inline-start: calc(
+            var(--ht-sheets-bar-tab-horizontal-padding) + var(--ht-icon-size) + var(--ht-sizing-size-1)
+          );
+        }
       }
 
       .ht-sheets-bar__controls,
@@ -524,6 +531,11 @@ $all-sheets-visible-items: 8;
         outline: 1px solid var(--ht-pagination-button-focus-border-color);
         outline-offset: -1px;
       }
+
+      // The mark of a tab a plugin owns (`.ht-sheets-bar__tab-mark`, the pivot icon of a pivot table's
+      // tab) needs no rule of its own: it is a `.ht-icon`, one more item of the tab's flex row before
+      // the name, so the tab's gap separates them in both directions, and it is painted with the tab's
+      // text color, so it follows the hover and active states with the contrast of the name.
 
       .ht-sheets-bar__tab-chevron {
         position: relative;

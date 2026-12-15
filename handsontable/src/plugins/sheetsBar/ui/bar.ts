@@ -19,6 +19,13 @@ import type { ResolvedSheetsBarControls } from './controlsSettings';
  */
 const BUTTON_ICON_SLOT_CLASS = 'ht-sheets-bar__button-icon';
 
+/**
+ * The class of a sizer line that stands for a tab with a mark icon before its name.
+ *
+ * @type {string}
+ */
+const SIZER_MARKED_CLASS = 'ht-sheets-bar__tabs-sizer-line--marked';
+
 const TEMPLATE: TemplateSpec = {
   tag: 'div',
   ref: 'container',
@@ -324,24 +331,32 @@ export class SheetsBarUI {
    * only when the names change.
    *
    * @param {string[]} names The sheet names, in tab order.
+   * @param {boolean[]} [marked] Whether each tab shows a mark icon before its name, in tab order.
    */
-  setTabLabels(names: string[]): void {
+  setTabLabels(names: string[], marked: boolean[] = []): void {
     const sizer = this.#refs?.tabsSizer;
 
     if (!sizer) {
       return;
     }
 
-    const current = Array.from(sizer.children).map(line => line.textContent);
+    const lines = Array.from(sizer.children);
+    const isCurrent = lines.length === names.length && lines.every((line, index) => (
+      line.textContent === names[index] && line.classList.contains(SIZER_MARKED_CLASS) === (marked[index] === true)
+    ));
 
-    if (current.length === names.length && current.every((name, index) => name === names[index])) {
+    if (isCurrent) {
       return;
     }
 
-    sizer.replaceChildren(...names.map((name) => {
+    sizer.replaceChildren(...names.map((name, index) => {
       const line = this.#rootDocument.createElement('div');
 
       line.textContent = name;
+
+      if (marked[index] === true) {
+        line.className = SIZER_MARKED_CLASS;
+      }
 
       return line;
     }));

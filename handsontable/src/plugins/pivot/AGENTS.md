@@ -285,6 +285,24 @@ ui/               the fields UI; talks to the controller only
   (state `pivot-wizard` in `tests/a11y/harness.ts`, reached with the keyboard). The screen reader
   entry `pivot-wizard` of `tests/screenreader/coverage.mjs` is a declared `gap`.
 
+## Accessibility plan of the pivot tab icon
+
+- Surface: a sheet tab of the SheetsBar plugin (the bar's `button`), drawn by the bar.
+- Pattern: unchanged. The tab is the bar's native `button` in its roving tab stop; the icon is an
+  `aria-hidden` `i.ht-icon` inside it.
+- Names: the tab's name stays the sheet name (no suffix: a suffix would change the name the user gave
+  and every lookup by name). The icon is the only thing that tells a renamed pivot tab from a data
+  sheet, so it has a text alternative: the tab's accessible description is `PIVOT_LABEL` ("Pivot"),
+  through `aria-description` on the tab (every browser of `browser-targets.js` maps it; an element
+  inside the tab for `aria-describedby` would add its text to the tab's `textContent`). A data tab has
+  no description.
+- Keyboard and focus: unchanged, the bar's.
+- Announcements: none for the icon. "Pivot table created in sheet <name>" still follows a new pivot tab.
+- Theme: the theme's icon through `syncIcon()`, `--ht-icon-size`, painted with the tab's text color, so
+  its contrast is the name's in `main` and `horizon`, in every tab state. No new token.
+- Proof: "the tab of a pivot table shows the pivot icon" in `tests/e2e/pivot-sheets.spec.ts` (the icon,
+  its place, `aria-hidden`, the accessible description, a rename, a tab switch).
+
 ## With the SheetsBar plugin
 
 Without `sheetsBar` nothing changes: one pivot table, shown in place of the rows. With it, each sheet
@@ -305,6 +323,20 @@ the bar's. The pivot view is still the grid replacement: one rendering path, and
 `nestedHeaders` settings on a sheet of the host grid. The price is that the sheet under the view is
 empty (see the limits).
 
+**A pivot tab shows the pivot icon before its name; a `'current'` tab stays plain.** `#markTab()` calls
+the bar's `@private` `_setSheetTabMark(sheetId, { icon, description })` (see `../sheetsBar/AGENTS.md`)
+from `#createSession()` for a `'newSheet'` session and clears it in `#destroySession()`, so the mark has
+the life of the session: a copy of a pivot tab is marked (its session is built in `afterSheetTabAdd`), an
+update that rebuilds the sessions marks again, and disabling the plugin or turning the bar off clears it
+(the tab stays, as the plain empty sheet it then is). The bar keeps the mark by sheet id and draws it,
+so a rename, a move, a tab switch, a theme or color scheme change, and RTL need nothing here. The plugin
+never touches the bar's DOM and imports nothing from its folder. The icon is `pivotRows`
+(`PIVOT_TAB_ICON`): the themes have no icon of a pivot table as a whole, icons are generated from Figma,
+and of the four zone icons it is the table outline (the POC drew a table glyph in the accent color from
+the demo's own CSS). Replace the key when Figma has a pivot table icon. A `'current'` tab is not marked
+on purpose: it is a data sheet whose rows the Pivot switch gives back, and the POC had only owned pivot
+tabs.
+
 **Storage is a private map, not `sheets[].settings.pivot`.** A write-through with
 `updateSheetSettings()` runs a settings cycle on every layout change, a `PivotConfig` may hold the
 `BLANK` symbol, and the source sheet id is runtime state. `getPivots()` reads the map
@@ -324,7 +356,7 @@ destroyed when its tab is left, and `getPivots()` leaves it out.
 | `afterSheetTabChange` (`#syncActiveSession()`) | hides the other views (`controller.setActive(false)`), drops untouched sessions, mounts the fields UI for the session of the active tab, shows its view when it is on |
 | `afterSheetTabAdd` with `duplicateOfId` | the copy of a tab that has a pivot table gets a copy of it: same layout, same shown state; a pivot tab keeps the same source and its filters; a `'current'` copy reads its own rows. The copy of a source sheet gets no pivot tabs |
 | `afterSheetTabRemove` | the session of the removed tab is destroyed. A pivot tab that read the removed sheet **stays**, with the message `PIVOT_EMPTY_SOURCE_REMOVED` (`PivotEmptyReason` `'source'`) and its layout: removing a tab never removes another tab |
-| rename, move | nothing: sessions are keyed by sheet id |
+| rename, move | nothing: sessions are keyed by sheet id, and the bar keeps the tab's pivot icon by sheet id |
 | `updateSettings({ pivot })` | applies to the session of the active tab; `fields` or `defaults` rebuild every kept session (`#carry()`, `#restoreSession()`) |
 | a sheet's own `pivot` object (a switch, `updateSheetSettings()`) | only `fieldsUi`, `wizard`, `headerMenu`, `drillThrough` apply (`_getObjectSettingDefaults()`); `updatePlugin()` ignores layout keys and `enabled` while `isDataWorkDeferred()` |
 
