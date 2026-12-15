@@ -230,6 +230,13 @@ export class ManualMoveKeyboardPage {
   }
 
   /**
+   * Reads the first and the last column of the last selected range.
+   */
+  async selectedColumns(): Promise<number[]> {
+    return (await this.selected() ?? []).slice(-1).flatMap(([, fromColumn, , toColumn]) => [fromColumn, toColumn]);
+  }
+
+  /**
    * Makes the next `afterColumnMove` throw, as a broken listener of an application does.
    */
   async throwFromNextMove(): Promise<void> {

@@ -610,13 +610,14 @@ export class KeyboardMove {
 
   /**
    * Runs the callback inside the undo step the keyboard move holds. A callback that throws (a listener of a move
-   * hook) ends the move: the order may have changed with the selection left behind, so the next arrow key would move
-   * other tracks. The error is caught inside the step, so the step is still recorded as one.
+   * hook) ends the move. The error is caught inside the step, so the step is still recorded as one, and thrown again
+   * after the end.
    *
    * @param {Function} callback The callback.
+   * @param {Function} [endMove] Ends the move when the callback throws.
    * @returns {boolean}
    */
-  #runInStep(callback: () => boolean): boolean {
+  #runInStep(callback: () => boolean, endMove = () => this.#finish()): boolean {
     if (this.#pendingStep === null) {
       return callback();
     }
@@ -634,7 +635,7 @@ export class KeyboardMove {
     });
 
     if (failure !== null) {
-      this.#finish();
+      endMove();
 
       throw (failure as { error: unknown }).error;
     }
@@ -647,19 +648,30 @@ export class KeyboardMove {
    */
   #cancelKeyboardMove() {
     const block = this.#getBlock();
-    let restored = true;
 
     if (block && block.start !== this.#originStart) {
       const indexes = this.#indexesOf(block);
       const dropIndex = getRestoreDropIndex(block.start, this.#originStart, indexes.length);
       const finalIndex = this.#owner.countFinalIndex(indexes, dropIndex);
 
-      restored = this.#runInStep(() => this.#moveTo({ indexes, dropIndex, finalIndex }, false));
+      this.#runInStep(
+        () => this.#moveTo({ indexes, dropIndex, finalIndex }, false),
+        () => this.#finishCanceled()
+      );
     }
 
+    this.#finishCanceled();
+  }
+
+  /**
+   * Ends a canceled move, and announces whether the block is back. A `before*Move` hook can refuse the move back: the
+   * block stays where it is, and the move is recorded there.
+   */
+  #finishCanceled() {
+    const isRestored = this.#currentStart === this.#originStart;
+
     this.#finish(false);
-    // A `before*Move` hook can refuse the move back: the block stays where it is, and the move is recorded there.
-    this.#announce(restored ? C.ARMED_PICK_CANCELED : C.MANUAL_MOVE_REFUSED);
+    this.#announce(isRestored ? C.ARMED_PICK_CANCELED : C.MANUAL_MOVE_REFUSED);
   }
 
   /**
@@ -670,25 +682,49 @@ export class KeyboardMove {
    * @returns {boolean} `true` when the order changed.
    */
   #moveTo({ indexes, dropIndex, finalIndex }: StepTarget, announcePosition = true): boolean {
-    const moved = this.#owner.drag(indexes, dropIndex);
+    const mapper = this.#axis.getIndexMapper(this.#hot);
+    const firstPhysicalIndex = mapper.getPhysicalFromVisualIndex(indexes[0]!);
+    let moved = false;
+
+    try {
+      moved = this.#owner.drag(indexes, dropIndex);
+
+    } catch (error) {
+      // An `after*Move` listener throws once the order has changed: draw that order and keep the selection on the block.
+      if (firstPhysicalIndex !== null && mapper.getVisualFromPhysicalIndex(firstPhysicalIndex) === finalIndex) {
+        this.#showMovedBlock(indexes, finalIndex);
+      }
+
+      throw error;
+    }
 
     if (!moved) {
       return false;
     }
 
-    if (this.#active) {
-      this.#currentStart = finalIndex;
-    }
-
-    // `moveColumns()` and `moveRows()` leave the render to the caller, as a drop does.
-    this.#hot.render();
-    this.#followSelection(finalIndex - indexes[0]!);
+    this.#showMovedBlock(indexes, finalIndex);
 
     if (announcePosition) {
       this.#announcePosition(finalIndex);
     }
 
     return true;
+  }
+
+  /**
+   * Draws the new order and lays the selection on the moved block. `moveColumns()` and `moveRows()` leave the render
+   * to the caller, as a drop does.
+   *
+   * @param {number[]} indexes The visual indexes of the block before the move.
+   * @param {number} finalIndex The visual index the block starts at now.
+   */
+  #showMovedBlock(indexes: number[], finalIndex: number) {
+    if (this.#active) {
+      this.#currentStart = finalIndex;
+    }
+
+    this.#hot.render();
+    this.#followSelection(finalIndex - indexes[0]!);
   }
 
   /**

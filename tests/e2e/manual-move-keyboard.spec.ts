@@ -352,6 +352,9 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await expect.poll(() => pageErrors).toEqual(['A listener failed']);
       expect(await grid.isMarkedAsMoving('columns')).toBe(false);
       expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'D1', 'B1', 'E1', 'F1']);
+      // the grid draws the new order, and the selection is on the moved column
+      await expect(grid.cell(0, 3)).toHaveText('B1');
+      expect(await grid.selected()).toEqual([[1, 3, 1, 3]]);
 
       // the arrow goes back to moving the selection
       await page.keyboard.press('ArrowRight');
@@ -359,6 +362,29 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
 
       await page.keyboard.press('ControlOrMeta+z');
       expect(await grid.columnOrder()).toEqual(['A1', 'B1', 'C1', 'D1', 'E1', 'F1']);
+      expect(await grid.isUndoAvailable()).toBe(false);
+
+      await page.keyboard.press('ControlOrMeta+Shift+z');
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'D1', 'B1', 'E1', 'F1']);
+      expect(await grid.selectedColumns()).toEqual([3, 3]);
+    });
+
+    test('Escape announces the cancel when a move hook throws on the way back', async({ page }) => {
+      const pageErrors: string[] = [];
+
+      page.on('pageerror', error => pageErrors.push(error.message));
+
+      await grid.cell(1, 1).click();
+      await page.keyboard.press('ControlOrMeta+Alt+g');
+      await page.keyboard.press('ArrowRight');
+      await grid.throwFromNextMove();
+      await page.keyboard.press('Escape');
+
+      await expect.poll(() => pageErrors).toEqual(['A listener failed']);
+      await expect(grid.politeRegion()).toHaveText('Canceled.');
+      await expect(grid.cell(0, 1)).toHaveText('B1');
+      expect(await grid.columnOrder()).toEqual(['A1', 'B1', 'C1', 'D1', 'E1', 'F1']);
+      expect(await grid.isMarkedAsMoving('columns')).toBe(false);
       expect(await grid.isUndoAvailable()).toBe(false);
     });
 
