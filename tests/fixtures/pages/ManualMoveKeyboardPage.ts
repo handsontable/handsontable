@@ -22,6 +22,9 @@ type HotWindow = Window & {
     selectCells(ranges: number[][]): boolean;
     updateSettings(settings: Record<string, unknown>): void;
     getPlugin(name: 'undoRedo'): { isUndoAvailable(): boolean };
+    getPlugin(name: 'manualColumnMove'): { destroy(): void };
+    destroy(): void;
+    rootElement: HTMLElement;
     getSelectedRangeActive(): { highlight: { row: number; col: number } } | undefined;
     addHook(name: string, callback: (...args: unknown[]) => unknown, orderIndex?: number): void;
     deselectCell(): void;
@@ -29,6 +32,7 @@ type HotWindow = Window & {
   };
   moves: MoveRecord[];
   vetoed: number;
+  pageErrors?: string[];
   buildGrid(extraSettings?: Record<string, unknown>): void;
 };
 
@@ -117,8 +121,8 @@ export class ManualMoveKeyboardPage {
   }
 
   /**
-   * Removes the four move items from the default context menu and column menu, the way the migration guide shows:
-   * `addHook()` with an order index that runs after the plugins' own listeners.
+   * Removes the four move items from the default context menu, the way the migration guide shows: `addHook()` with
+   * an order index that runs after the plugins' own listeners.
    */
   async removeMoveItemsWithHooks(): Promise<void> {
     await this.page.evaluate(() => {
@@ -131,8 +135,73 @@ export class ManualMoveKeyboardPage {
       };
 
       hot.addHook('afterContextMenuDefaultOptions', removeMoveItems, 2);
-      hot.addHook('afterDropdownMenuDefaultOptions', removeMoveItems, 2);
     });
+  }
+
+  /**
+   * Sends a `keydown` of `Ctrl`+`Alt`+`G` to the focused element, as Windows reports `AltGr`+`G`, or as a plain
+   * chord when `altGraph` is `false`. A real key press cannot set the `AltGraph` modifier state.
+   *
+   * @param {boolean} altGraph Whether the event reports `AltGr` held.
+   */
+  async dispatchStartChord(altGraph: boolean): Promise<void> {
+    await this.page.evaluate((withAltGraph) => {
+      const target = document.activeElement ?? document.body;
+      // the grid reads `Cmd` as the chord's first key on macOS, `Ctrl` elsewhere
+      const isMac = /Mac/.test(navigator.platform);
+      const init: KeyboardEventInit & { modifierAltGraph?: boolean; keyCode?: number; which?: number } = {
+        key: 'g', code: 'KeyG', keyCode: 71, which: 71, ctrlKey: !isMac, metaKey: isMac, altKey: true,
+        modifierAltGraph: withAltGraph, bubbles: true, cancelable: true, composed: true,
+      };
+      const event = new KeyboardEvent('keydown', init);
+
+      // `keyCode` and `which` are read-only on a constructed event, and the shortcut manager reads them
+      Object.defineProperty(event, 'keyCode', { value: 71 });
+      Object.defineProperty(event, 'which', { value: 71 });
+
+      if (withAltGraph) {
+        Object.defineProperty(event, 'getModifierState', { value: (key: string) => key === 'AltGraph' });
+      }
+
+      target.dispatchEvent(event);
+    }, altGraph);
+  }
+
+  /**
+   * Tells whether the grid's root element carries the class that marks a running keyboard move of the axis.
+   *
+   * @param {string} axis `columns` or `rows`.
+   */
+  async isMarkedAsMoving(axis: 'columns' | 'rows'): Promise<boolean> {
+    return this.page.evaluate(name => (window as unknown as HotWindow).hot.rootElement
+      .classList.contains(`on-keyboard-moving--${name}`), axis);
+  }
+
+  /**
+   * Destroys the ManualColumnMove plugin alone, as a plugin's teardown does.
+   */
+  async destroyColumnMovePlugin(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as HotWindow).hot.getPlugin('manualColumnMove').destroy());
+  }
+
+  /**
+   * Destroys the grid, and records the errors the page throws from then on.
+   */
+  async destroyGrid(): Promise<void> {
+    await this.page.evaluate(() => {
+      const win = window as unknown as HotWindow;
+
+      win.pageErrors = [];
+      win.addEventListener('error', event => win.pageErrors!.push(String(event.message)));
+      win.hot.destroy();
+    });
+  }
+
+  /**
+   * Reads the errors the page threw since `destroyGrid()`.
+   */
+  async pageErrors(): Promise<string[]> {
+    return this.page.evaluate(() => (window as unknown as HotWindow).pageErrors ?? []);
   }
 
   /**

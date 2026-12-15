@@ -209,6 +209,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'به ستون [position] از [count] منتقل شد',
   [C.MANUAL_MOVE_ROW_POSITION]: 'به ردیف [position] از [count] منتقل شد',
   [C.MANUAL_MOVE_BLOCKED]: 'در این جهت نمی‌توان بیشتر جابه‌جا کرد.',
+  [C.MANUAL_MOVE_FINISHED]: 'جابه‌جایی تمام شد.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'ردیف [label] باز شد، ردیف‌های بازشدهٔ نمایش داده‌شده: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'ردیف [label] بسته شد',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'سطح [level]، [position] از [setSize]',

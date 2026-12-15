@@ -34,12 +34,32 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   (`scope.hold()`, as the resize press does), every arrow step runs inside it (`#runInStep()`), and `#finish()`
   releases it: on `Enter`, on any other key, on a selection change, and on `cancel()`. `Escape` moves the block back
   inside the same transaction, and UndoRedo does not record a transaction that changed nothing. One step per press
-  left three undo steps behind `Escape` that cancelled out. `dispose()` drops the hold without releasing it, for a
-  grid being destroyed. A menu step is not inside a keyboard move, so it is one undo step of its own.
+  left three undo steps behind `Escape` that cancelled out. A menu step is not inside a keyboard move, so it is one
+  undo step of its own.
+- **The undo step is described in `#finish()`, through the hold.** Each arrow step runs one level down in the
+  transaction (`resume()` adds a level and `drag*()` opens its own operation inside), where `describe()` is
+  ignored, so the step carried no `columns`/`finalColumnIndex` and an undo or redo left the selection where it was.
+  `#finish()` calls `hold.resume(() => scope.describe(axis.describeMove(origin indexes, current start)))` before
+  `release()`, which runs at the top of the transaction. The current start is mover state (`#currentStart`,
+  written by `#moveTo()`), not read from the selection: the move often ends on a selection change.
+- **`dispose()` (a plugin's `destroy()`) records the move, without an announcement.** It releases the hold, so a
+  plugin destroyed in the middle of a move leaves an undo step that puts the tracks back. Inside `hot.destroy()`
+  core's `operationScope.destroy()` runs first and empties the stack, so the release records nothing and throws
+  nothing there.
+- **The end is announced (`MANUAL_MOVE_FINISHED`) and shown.** `#finish()` announces it on `Enter`, on a selection
+  change, on another key and on `cancel()`; `Escape` announces `Canceled.`, or `MANUAL_MOVE_BLOCKED` when a
+  `before*Move` hook refused the move back (the block stays and the move is recorded there). While the mode runs the
+  grid's root carries `on-keyboard-moving--columns` or `--rows` (`MoveAxis#keyboardMovingClassName`), and the move
+  plugins' stylesheets outline the highlighted headers with `--ht-move-indicator-color`. An outline, not a shadow,
+  so it stays in forced colors mode. `tests/e2e/manual-move-keyboard-cue.spec.ts` pins it on every theme.
 - **Any key that is not the mode's own ends the mode** (`onBeforeKeyDown`, registered on `beforeKeyDown`): the
-  arrows of the axis, `Enter`, `Escape` and the modifiers alone keep it. Without that, a letter opened the editor,
-  `Escape` closed it without changing the selection, and the next arrow moved the column instead of the selection.
-  `Ctrl`/`Cmd`+`Alt`+`R` ends it the same way, so the move and the keyboard resize never run together.
+  arrows of the axis, `Enter`, `Escape`, the modifiers alone and the starting chord keep it. Without that, a letter
+  opened the editor, `Escape` closed it without changing the selection, and the next arrow moved the column instead
+  of the selection. `Ctrl`/`Cmd`+`Alt`+`R` ends it the same way, so the move and the keyboard resize never run
+  together. The starting chord pressed during a move is claimed by its shortcut (`runOnlyIf` is true while the mode
+  runs) and does nothing: ending the move there and starting another left two undo steps and two start
+  announcements. `isStartChord()` reads the letter through `normalizeEventKey()`, because `event.key` is what the
+  layout typed (`©` for `Option`+`G`).
 - **A step the plugin refuses fires no hook and is announced.** `#getPossibleStep()` asks `isMovePossible()` before
   `drag*()`, so pressing an arrow into the `fixedColumnsEnd` band does not fire a pair of hooks with
   `movePossible: false` on each press, and the menu item is disabled for the same reason. A keyboard step that could
@@ -77,22 +97,29 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
 - **One selection never starts both moves.** `ownsSelection()` splits them as the keyboard resize does
   (`isRowSelection()` in `../manualResize/axis.ts`): whole rows or a row header move rows, anything else moves
   columns. The menu items use the same rule to hide the other axis's items.
+- **The chord starts nothing with `AltGr` held, or when no step is possible.** Windows reports `AltGr` as
+  `Ctrl`+`Alt`, and `AltGr`+`G` types a character on some layouts (`]` on the Croatian, Slovenian and Hungarian
+  ones), so `runOnlyIf` skips an event whose `getModifierState('AltGraph')` is true. It also asks `#canStart()`:
+  a block that cannot move either way (`Ctrl`+`A` selects every row, which reads as a row selection) leaves the key
+  to the grid instead of starting a mode whose every arrow is refused.
 - **Shortcut traps, copied from the keyboard resize** (`../manualResize/AGENTS.md`): every callback returns `false`,
   `Enter` sits before `EDITOR_EDIT_GROUP`, and the starting chord is a letter, so it needs `stopPropagation` or the
   grid takes it as the start of an edit. `Control/Meta` is Cmd on macOS, so a test presses `ControlOrMeta+Alt+g`.
 - **The update cycle keeps the mode.** The wrappers send the plugin option on every render, and `updatePlugin()`
   runs `disablePlugin(); enablePlugin();` with `#restarting` set, so the plugins call `cancel()` only on a real
-  disable. `unregisterShortcuts()` never ends the mode by itself.
-- **The menu items join the default menus** (`registerMenuEntries()` with `inDefaults: true`): the context menu for
-  both axes, the column menu for columns. That is a visible change for every grid with `contextMenu: true` or
-  `dropdownMenu: true` and a move plugin on: migration guide 19.0 to 20.0, step 22, and the codemod rule
-  `20.0.0/move-menu-items-in-defaults`. The column menu's entries use `AFTER_FILTERS_ORDER_INDEX`, so they are added
-  after a settings-level `afterDropdownMenuDefaultOptions` listener, and it cannot remove them. A context menu
-  listener in the settings removes them only until the plugin restarts: `updatePlugin()` adds the plugin's hooks
-  again at the end of the list, after the settings listener. The guide's recipe is `hot.addHook(name, fn, 2)` on
-  both hooks, which runs after the plugins' listeners in both menus, also after a restart; the keyboard spec pins it.
-  Do not move the menu entries to order index `-1` to make a settings listener work: they would land before Copy and
-  Cut.
+  disable. `unregisterShortcuts()` never ends the mode by itself. `updatePlugin()` also skips
+  `moveBySettingsOrLoad()` while the mode runs (`isActive()`): an array option replayed under the move moved the
+  tracks, and `Escape` then put the block back into that order instead of the start.
+- **The menu items join the default context menu, and the column menu only when listed.** The context menu
+  entries use `inDefaults: true` for both axes; that is a visible change for every grid with `contextMenu: true` and
+  a move plugin on: migration guide 19.0 to 20.0, step 22, and the codemod rule `20.0.0/move-menu-items-in-defaults`.
+  The column menu's entries are `inDefaults: false` (the `utils/menu/AGENTS.md` rule for a plugin new to that menu),
+  so `move_column_left` and `move_column_right` show there only when the `dropdownMenu` list names them; they keep
+  `AFTER_FILTERS_ORDER_INDEX` for a listed menu. A context menu listener in the settings removes the items only
+  until the plugin restarts: `updatePlugin()` adds the plugin's hooks again at the end of the list, after the
+  settings listener. The guide's recipe is `hot.addHook('afterContextMenuDefaultOptions', fn, 2)`, which runs after
+  the plugins' listeners, also after a restart or a disable and enable; the keyboard spec pins it. Do not move the
+  menu entries to order index `-1` to make a settings listener work: they would land before Copy and Cut.
 - **The labels name screen sides.** "Move column left" moves toward the higher visual indexes in a right-to-left
   grid, and the arrow keys act in the direction they point (`COLUMN_MOVE_AXIS.getArrowKeys()`).
 
@@ -106,5 +133,6 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
 
 - `npm run test:unit --prefix handsontable -- --testPathPattern=manualMove`
 - `cd tests && npx playwright test --project=e2e-main e2e/manual-move-keyboard.spec.ts`
+- The visible cue, on every theme: `cd tests && npx playwright test --project=e2e-main --project=e2e-horizon --project=e2e-classic e2e/manual-move-keyboard-cue.spec.ts`
 - The pointer check's `column-move` and `row-move` entries in `tests/a11y/checks/drag-operations.mjs`
   (`A11Y_CHECKS=pointer npm --prefix tests run test:a11y-checks`).

@@ -211,6 +211,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Přesunuto na sloupec [position] z [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Přesunuto na řádek [position] z [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'V tomto směru již nelze přesunout dál.',
+  [C.MANUAL_MOVE_FINISHED]: 'Přesun dokončen.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Rozbalen řádek [label], zobrazené rozbalené řádky: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Sbalen řádek [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Úroveň [level], [position] z [setSize]',

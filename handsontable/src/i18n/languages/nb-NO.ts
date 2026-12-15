@@ -216,6 +216,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Flyttet til kolonne [position] av [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Flyttet til rad [position] av [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Kan ikke flytte lenger i denne retningen.',
+  [C.MANUAL_MOVE_FINISHED]: 'Flytting fullført.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Utvidet rad [label], viste utvidede rader: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Slått sammen rad [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Nivå [level], [position] av [setSize]',

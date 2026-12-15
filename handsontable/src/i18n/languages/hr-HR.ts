@@ -217,6 +217,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Premješteno na stupac [position] od [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Premješteno na redak [position] od [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Nije moguće premjestiti dalje u ovom smjeru.',
+  [C.MANUAL_MOVE_FINISHED]: 'Premještanje završeno.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Proširen redak [label], prikazani prošireni retci: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Sažet redak [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Razina [level], [position] od [setSize]',

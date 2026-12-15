@@ -189,7 +189,7 @@ Pinned by `tests/e2e/manual-column-move-data-replace.spec.ts`.
 
 `Ctrl`/`Cmd`+`Alt`+`G` starts a keyboard move of the columns of the selection, the arrow keys move them one place
 per press, `Enter` ends it and `Escape` puts them back. The `move_column_left` and `move_column_right` items join
-the default context menu and column menu. Both are `KeyboardMove` from `../../utils/manualMove/` (read its
+the default context menu, and the column menu when its list names them. Both are `KeyboardMove` from `../../utils/manualMove/` (read its
 `AGENTS.md`), which every step sends through `dragColumns()`, so a step fires the move hooks and records an undo
 step the way a drop does. The plugin owns the cancels: `disablePlugin()` (not inside `updatePlugin()`, as for a
 drag), the `'init'` column sequence change, a cleared selection (`afterDeselect`) and the grid losing the keyboard

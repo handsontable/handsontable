@@ -29,6 +29,13 @@
         }
       }
 
+      // The visible cue of a keyboard move: the headers of the columns that the arrow keys move. An outline, not a
+      // shadow, so it stays in forced colors mode.
+      &.on-keyboard-moving--columns thead th.ht__highlight {
+        outline: 2px solid var(--ht-move-indicator-color, #1a42e8);
+        outline-offset: -2px;
+      }
+
       &--guideline,
       &--backlight {
         position: absolute;

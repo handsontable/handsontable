@@ -213,6 +213,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Spostata alla colonna [position] di [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Spostata alla riga [position] di [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Impossibile spostare oltre in questa direzione.',
+  [C.MANUAL_MOVE_FINISHED]: 'Spostamento completato.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Riga [label] espansa, righe espanse visualizzate: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Riga [label] compressa',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Livello [level], [position] di [setSize]',

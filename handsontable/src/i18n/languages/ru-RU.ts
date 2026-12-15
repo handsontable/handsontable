@@ -211,6 +211,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Перемещено в столбец [position] из [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Перемещено в строку [position] из [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Дальше в этом направлении переместить нельзя.',
+  [C.MANUAL_MOVE_FINISHED]: 'Перемещение завершено.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Развёрнута строка [label], показано развёрнутых строк: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Свёрнута строка [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Уровень [level], [position] из [setSize]',

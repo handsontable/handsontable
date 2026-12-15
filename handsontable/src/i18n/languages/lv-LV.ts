@@ -210,6 +210,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Pārvietots uz kolonnu [position] no [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Pārvietots uz rindu [position] no [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Šajā virzienā tālāk pārvietot nevar.',
+  [C.MANUAL_MOVE_FINISHED]: 'Pārvietošana pabeigta.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Izvērsta rinda [label], parādītās izvērstās rindas: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Sakļauta rinda [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Līmenis [level], [position] no [setSize]',

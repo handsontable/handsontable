@@ -216,6 +216,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Verschoben zu Spalte [position] von [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Verschoben zu Zeile [position] von [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'In diese Richtung kann nicht weiter verschoben werden.',
+  [C.MANUAL_MOVE_FINISHED]: 'Verschieben abgeschlossen.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Zeile [label] aufgeklappt, angezeigte aufgeklappte Zeilen: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Zeile [label] zugeklappt',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Ebene [level], [position] von [setSize]',

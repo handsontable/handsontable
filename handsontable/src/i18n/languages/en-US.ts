@@ -208,6 +208,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Moved to column [position] of [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Moved to row [position] of [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Cannot move further in this direction.',
+  [C.MANUAL_MOVE_FINISHED]: 'Move finished.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Expanded row [label], expanded rows shown: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Collapsed row [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Level [level], [position] of [setSize]',

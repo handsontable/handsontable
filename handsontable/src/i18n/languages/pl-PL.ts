@@ -211,6 +211,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Przeniesiono do kolumny [position] z [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Przeniesiono do wiersza [position] z [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Nie można przenieść dalej w tym kierunku.',
+  [C.MANUAL_MOVE_FINISHED]: 'Zakończono przenoszenie.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Rozwinięto wiersz [label], widoczne rozwinięte wiersze: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Zwinięto wiersz [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Poziom [level], [position] z [setSize]',

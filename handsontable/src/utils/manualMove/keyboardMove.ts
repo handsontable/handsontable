@@ -2,6 +2,8 @@ import type { HotInstance } from '../../core/types';
 import type { IndexMapper } from '../../translations';
 import type { OperationHold } from '../../core/operationScope';
 import { announce } from '../a11yAnnouncer';
+import { addClass, removeClass } from '../../helpers/dom/element';
+import { normalizeEventKey } from '../../shortcuts/utils';
 import * as C from '../../i18n/constants';
 import { EDITOR_EDIT_GROUP, GRID_GROUP } from '../../shortcuts/contexts';
 import { isRowSelection } from '../manualResize/axis';
@@ -12,6 +14,29 @@ import { getRestoreDropIndex, getStepDropIndex, type StepDirection } from './ste
  * alone. Any other key ends the move where the block is, as any other key ends a keyboard resize.
  */
 const MODE_KEYS = new Set(['Enter', 'Escape', 'Shift', 'Control', 'Alt', 'Meta']);
+
+/**
+ * Tells whether the key is the chord that starts a keyboard move, `Ctrl`/`Cmd`+`Alt`+`G`. The letter is read the way
+ * the shortcut manager reads it (`normalizeEventKey()`), because `event.key` is what the layout typed with the
+ * modifiers (`©` for `Alt`+`G` on macOS).
+ *
+ * @param {KeyboardEvent} event The key event.
+ * @returns {boolean}
+ */
+function isStartChord(event: KeyboardEvent): boolean {
+  return (event.ctrlKey || event.metaKey) && event.altKey && normalizeEventKey(event) === 'g';
+}
+
+/**
+ * Tells whether `AltGr` is held. On Windows it reaches the page as `Ctrl`+`Alt`, so `AltGr`+`G`, which types a
+ * character on some layouts (`]` on the Croatian, Slovenian and Hungarian ones), would match the chord.
+ *
+ * @param {KeyboardEvent} [event] The key event.
+ * @returns {boolean}
+ */
+function isAltGraphHeld(event?: KeyboardEvent): boolean {
+  return event?.getModifierState?.('AltGraph') === true;
+}
 
 /**
  * The plugin that owns the moves: ManualColumnMove or ManualRowMove. The mover never touches an index map itself,
@@ -67,6 +92,15 @@ export interface MoveAxis {
    */
   positionPhrase: string;
   /**
+   * The class name the grid's root element carries while a keyboard move runs, the visible cue of the mode.
+   */
+  keyboardMovingClassName: string;
+  /**
+   * Gets the details the undo step of a move carries: the moved indexes and the index they landed at, under the
+   * names the move plugin's own operation uses, so an undo and a redo select the moved tracks.
+   */
+  describeMove(indexes: number[], finalIndex: number): Record<string, unknown>;
+  /**
    * The arrow keys that move the block toward the lower and the higher visual indexes.
    */
   getArrowKeys(hot: HotInstance): [string, string];
@@ -110,6 +144,10 @@ export const COLUMN_MOVE_AXIS: MoveAxis = {
   operationSource: 'manualColumnMove.col_move',
   startedPhrase: C.MANUAL_MOVE_COLUMN_STARTED,
   positionPhrase: C.MANUAL_MOVE_COLUMN_POSITION,
+  keyboardMovingClassName: 'on-keyboard-moving--columns',
+  describeMove(indexes, finalIndex) {
+    return { columns: indexes, finalColumnIndex: finalIndex };
+  },
   getArrowKeys(hot) {
     // The arrows act in the direction they point on the screen, so a right-to-left grid swaps them.
     return hot.isRtl() ? ['ArrowRight', 'ArrowLeft'] : ['ArrowLeft', 'ArrowRight'];
@@ -148,6 +186,10 @@ export const ROW_MOVE_AXIS: MoveAxis = {
   operationSource: 'manualRowMove.row_move',
   startedPhrase: C.MANUAL_MOVE_ROW_STARTED,
   positionPhrase: C.MANUAL_MOVE_ROW_POSITION,
+  keyboardMovingClassName: 'on-keyboard-moving--rows',
+  describeMove(indexes, finalIndex) {
+    return { rows: indexes, finalRowIndex: finalIndex };
+  },
   getArrowKeys() {
     return ['ArrowUp', 'ArrowDown'];
   },
@@ -213,6 +255,15 @@ export class KeyboardMove {
    */
   #originStart = 0;
   /**
+   * The visual index the block starts at now, for the undo step the keyboard move records. The selection cannot
+   * tell: the move often ends on a selection change.
+   */
+  #currentStart = 0;
+  /**
+   * The number of indexes the moved block holds.
+   */
+  #blockLength = 0;
+  /**
    * Whether the mover is laying the selection itself, so its own selection change does not end the keyboard move.
    */
   #relaying = false;
@@ -251,12 +302,15 @@ export class KeyboardMove {
     context?.addShortcut({
       keys: [['Control/Meta', 'Alt', 'G']],
       callback: () => {
-        this.start();
+        // The chord pressed during a move is claimed and does nothing: it must not end the move and start another.
+        if (!this.#active) {
+          this.start();
+        }
 
         // `false` ends the walk through the actions of the key, so the grid does not take the letter as an edit
         return false;
       },
-      runOnlyIf: () => !this.#active && this.#getBlock() !== null,
+      runOnlyIf: (event?: KeyboardEvent) => !isAltGraphHeld(event) && (this.#active || this.#canStart()),
       group,
       // the key is a letter, which the grid would otherwise take as the start of an edit
       stopPropagation: true,
@@ -314,7 +368,7 @@ export class KeyboardMove {
   start(): boolean {
     const block = this.#getBlock();
 
-    if (!block || this.#active) {
+    if (!block || this.#active || !this.#canStart()) {
       return false;
     }
 
@@ -322,6 +376,9 @@ export class KeyboardMove {
 
     this.#active = true;
     this.#originStart = block.start;
+    this.#currentStart = block.start;
+    this.#blockLength = block.end - block.start + 1;
+    addClass(this.#hot.rootElement, this.#axis.keyboardMovingClassName);
     // Every step of the move runs in this one transaction, so one undo puts the whole move back, and a move that
     // `Escape` puts back records nothing.
     scope.run(this.#axis.operationName, this.#axis.operationSource, () => {
@@ -333,19 +390,29 @@ export class KeyboardMove {
   }
 
   /**
-   * Ends the keyboard move where the block is now, without announcing or moving anything. The plugins call it when
-   * the indexes it holds stop meaning the same tracks (new data, a new column order, a disabled plugin).
+   * Ends the keyboard move where the block is now, without moving anything, and announces the end. The plugins call
+   * it when the indexes it holds stop meaning the same tracks (new data, a new column order, a disabled plugin).
    */
   cancel() {
     this.#finish();
   }
 
   /**
-   * Forgets the keyboard move without recording it, for a grid that is being destroyed.
+   * Ends the keyboard move without an announcement, for a plugin that is being destroyed. The move is recorded, so a
+   * plugin destroyed in the middle of a move leaves an undo step that puts the tracks back. Inside `hot.destroy()`
+   * the operation scope is torn down first, so the release records nothing there.
    */
   dispose() {
-    this.#active = false;
-    this.#pendingStep = null;
+    this.#finish(false);
+  }
+
+  /**
+   * Tells whether the keyboard move is running.
+   *
+   * @returns {boolean}
+   */
+  isActive(): boolean {
+    return this.#active;
   }
 
   /**
@@ -414,7 +481,8 @@ export class KeyboardMove {
    * @param {KeyboardEvent} event The key event.
    */
   onBeforeKeyDown = (event: KeyboardEvent) => {
-    if (this.#active && !MODE_KEYS.has(event.key) && !this.#axis.getArrowKeys(this.#hot).includes(event.key)) {
+    if (this.#active && !MODE_KEYS.has(event.key) && !isStartChord(event) &&
+        !this.#axis.getArrowKeys(this.#hot).includes(event.key)) {
       this.#finish();
     }
   };
@@ -434,14 +502,46 @@ export class KeyboardMove {
   }
 
   /**
-   * Ends the keyboard move and releases its undo step, which records it.
+   * Tells whether the shortcut may start a keyboard move: something of this axis is selected and it can move at
+   * least one way. A selection that cannot move at all (every row selected with `Ctrl`+`A`) leaves the chord to the
+   * grid, and starts no mode whose every arrow key would be refused.
+   *
+   * @returns {boolean}
    */
-  #finish() {
+  #canStart(): boolean {
+    return this.#getBlock() !== null && (this.canStep(-1) || this.canStep(1));
+  }
+
+  /**
+   * Ends the keyboard move and releases its undo step, which records it. The undo step is described as one move
+   * from where the block started to where it is now, so an undo and a redo select the moved tracks.
+   *
+   * @param {boolean} [announceEnd=true] Whether to announce that the move ended.
+   */
+  #finish(announceEnd = true) {
+    if (!this.#active) {
+      return;
+    }
+
     const step = this.#pendingStep;
+    const scope = this.#hot._getOperationScope();
+    const origin = this.#originStart;
+    const indexes = this.#indexesOf({ start: origin, end: origin + this.#blockLength - 1 });
+    const finalIndex = this.#currentStart;
 
     this.#active = false;
     this.#pendingStep = null;
-    step?.release();
+    removeClass(this.#hot.rootElement, this.#axis.keyboardMovingClassName);
+
+    if (step) {
+      // The steps ran one level down in the transaction, where `describe()` is ignored; the hold runs this at its top.
+      step.resume(() => scope.describe(this.#axis.describeMove(indexes, finalIndex)));
+      step.release();
+    }
+
+    if (announceEnd) {
+      announce(String(this.#hot.getTranslatedPhrase(C.MANUAL_MOVE_FINISHED) ?? ''), 'polite');
+    }
   }
 
   /**
@@ -459,17 +559,20 @@ export class KeyboardMove {
    */
   #cancelKeyboardMove() {
     const block = this.#getBlock();
+    let restored = true;
 
     if (block && block.start !== this.#originStart) {
       const indexes = this.#indexesOf(block);
       const dropIndex = getRestoreDropIndex(block.start, this.#originStart, indexes.length);
       const finalIndex = this.#owner.countFinalIndex(indexes, dropIndex);
 
-      this.#runInStep(() => this.#moveTo({ indexes, dropIndex, finalIndex }, false));
+      restored = this.#runInStep(() => this.#moveTo({ indexes, dropIndex, finalIndex }, false));
     }
 
-    this.#finish();
-    announce(String(this.#hot.getTranslatedPhrase(C.ARMED_PICK_CANCELED) ?? ''), 'polite');
+    this.#finish(false);
+    // A `before*Move` hook can refuse the move back: the block stays where it is, and the move is recorded there.
+    announce(String(this.#hot.getTranslatedPhrase(restored ? C.ARMED_PICK_CANCELED : C.MANUAL_MOVE_BLOCKED) ?? ''),
+      'polite');
   }
 
   /**
@@ -484,6 +587,10 @@ export class KeyboardMove {
 
     if (!moved) {
       return false;
+    }
+
+    if (this.#active) {
+      this.#currentStart = finalIndex;
     }
 
     // `moveColumns()` and `moveRows()` leave the render to the caller, as a drop does.

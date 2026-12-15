@@ -183,7 +183,11 @@ export class ManualRowMove extends BasePlugin {
     this.#restarting = false;
     this.enablePlugin();
 
-    this.moveBySettingsOrLoad();
+    // The wrappers send the option on every render. Applied again during a keyboard move, an array order would
+    // move the tracks under the move, and `Escape` would then put the block back into that order, not the start.
+    if (!this.#mover.isActive()) {
+      this.moveBySettingsOrLoad();
+    }
 
     super.updatePlugin();
   }

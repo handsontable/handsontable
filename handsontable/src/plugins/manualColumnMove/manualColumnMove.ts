@@ -184,7 +184,8 @@ export class ManualColumnMove extends BasePlugin {
 
     registerMenuEntries(this, () => createColumnMoveItems(this.#mover), {
       contextMenu: {},
-      dropdownMenu: { orderIndex: AFTER_FILTERS_ORDER_INDEX },
+      // The column menu offers the items only when its list names their keys: `dropdownMenu: true` stays as it was.
+      dropdownMenu: { inDefaults: false, orderIndex: AFTER_FILTERS_ORDER_INDEX },
     });
     this.#mover.registerShortcuts();
 
@@ -209,7 +210,11 @@ export class ManualColumnMove extends BasePlugin {
     this.#restarting = false;
     this.enablePlugin();
 
-    this.moveBySettingsOrLoad();
+    // The wrappers send the option on every render. Applied again during a keyboard move, an array order would
+    // move the tracks under the move, and `Escape` would then put the block back into that order, not the start.
+    if (!this.#mover.isActive()) {
+      this.moveBySettingsOrLoad();
+    }
 
     super.updatePlugin();
   }

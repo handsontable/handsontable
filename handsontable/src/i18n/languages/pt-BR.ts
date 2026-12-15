@@ -215,6 +215,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Movida para a coluna [position] de [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Movida para a linha [position] de [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Não é possível mover mais nesta direção.',
+  [C.MANUAL_MOVE_FINISHED]: 'Movimentação concluída.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Linha [label] expandida, linhas expandidas exibidas: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Linha [label] recolhida',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Nível [level], [position] de [setSize]',

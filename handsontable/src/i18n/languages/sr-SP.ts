@@ -216,6 +216,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Pomereno na kolonu [position] od [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Pomereno na red [position] od [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Nije moguće pomeriti dalje u ovom smeru.',
+  [C.MANUAL_MOVE_FINISHED]: 'Pomeranje završeno.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Proširen red [label], prikazani prošireni redovi: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Skupljen red [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Nivo [level], [position] od [setSize]',

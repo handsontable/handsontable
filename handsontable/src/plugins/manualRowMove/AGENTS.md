@@ -17,7 +17,8 @@ means "these rows, in this order, at the top" — it is a **move instruction**, 
 it replays on every load.
 
 Consequence: a grid configured with an array reverts a row the user had since dragged, whenever the replay
-runs again. The manual *resize* plugins hit the same class of problem and document it in detail —
+runs again. `updatePlugin()` skips the replay while a keyboard move runs (`../../utils/manualMove/AGENTS.md`), as the
+column plugin does, so `Escape` puts the rows back where the move started. The manual *resize* plugins hit the same class of problem and document it in detail —
 `../../utils/manualResize/AGENTS.md`.
 
 Formulas reloading the engine sheet a grid built without `data` is bound to (every `updateSettings()`) does

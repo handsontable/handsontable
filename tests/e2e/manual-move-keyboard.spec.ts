@@ -4,11 +4,12 @@ import { ManualMoveKeyboardPage } from '../fixtures/pages/ManualMoveKeyboardPage
 const COLUMNS = ['A1', 'B1', 'C1', 'D1', 'E1', 'F1'];
 const ROWS = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'];
 const BLOCKED = 'Cannot move further in this direction.';
+const FINISHED = 'Move finished.';
 
 /**
  * Moving columns and rows without a drag. The keyboard path is a move mode (`Ctrl`/`Cmd`+`Alt`+`G`, the arrow
  * keys, `Enter`, `Escape`); the single-pointer path is the "Move column left/right" and "Move row up/down" menu
- * items, which the default context menu (and, for columns, the default column menu) lists.
+ * items, which the default context menu lists, and the column menu lists when its items name them.
  */
 test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
   let grid: ManualMoveKeyboardPage;
@@ -41,6 +42,7 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
         expect((await grid.moves()).map(move => move.finalIndex)).toEqual([2, 3]);
 
         await press('Enter');
+        await expect(grid.politeRegion()).toHaveText(FINISHED);
         // Enter ends the move and opens no editor: the arrow keys move the selection again
         await press('ArrowRight');
         expect(await grid.selected()).toEqual([[1, 4, 1, 4]]);
@@ -77,6 +79,77 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.selected()).toEqual([[-1, 2, 5, 3]]);
     });
 
+    test('selects the moved column where it was on undo and where it went on redo', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight', 'ArrowRight', 'Enter');
+      await grid.cell(4, 5).click();
+
+      await press('ControlOrMeta+z');
+      expect(await grid.columnOrder()).toEqual(COLUMNS);
+      expect(await grid.selected()).toEqual([[-1, 1, 5, 1]]);
+
+      await press('ControlOrMeta+Shift+z');
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'D1', 'B1', 'E1', 'F1']);
+      expect(await grid.selected()).toEqual([[-1, 3, 5, 3]]);
+    });
+
+    test('marks the grid while a column or a row move runs', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g');
+      expect(await grid.isMarkedAsMoving('columns')).toBe(true);
+      expect(await grid.isMarkedAsMoving('rows')).toBe(false);
+
+      await press('Enter');
+      expect(await grid.isMarkedAsMoving('columns')).toBe(false);
+
+      await grid.rowHeader(2).click();
+      await press('ControlOrMeta+Alt+g');
+      expect(await grid.isMarkedAsMoving('rows')).toBe(true);
+
+      await press('Escape');
+      expect(await grid.isMarkedAsMoving('rows')).toBe(false);
+    });
+
+    test('the starting keys pressed during a move keep it running as one move', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      await press('ControlOrMeta+Alt+g');
+
+      await expect(grid.politeRegion()).toHaveText('Moved to column 3 of 6');
+
+      await press('ArrowRight', 'Enter');
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'D1', 'B1', 'E1', 'F1']);
+
+      // still one undo step
+      await press('ControlOrMeta+z');
+      expect(await grid.columnOrder()).toEqual(COLUMNS);
+      expect(await grid.isUndoAvailable()).toBe(false);
+    });
+
+    test('does not start on AltGr+G, which types a character on some Windows layouts', async() => {
+      await grid.cell(1, 1).click();
+      await grid.dispatchStartChord(true);
+      await press('ArrowRight');
+
+      expect(await grid.columnOrder()).toEqual(COLUMNS);
+      expect(await grid.selected()).toEqual([[1, 2, 1, 2]]);
+
+      // the same event without AltGr starts the move
+      await grid.dispatchStartChord(false);
+      await expect(grid.politeRegion()).toContainText('Moving the column');
+      await press('ArrowRight', 'Enter');
+      expect(await grid.columnOrder()).toEqual(['A1', 'B1', 'D1', 'C1', 'E1', 'F1']);
+    });
+
+    test('does not start when every row is selected, as no row can move', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+a');
+      await press('ControlOrMeta+Alt+g');
+
+      await expect(grid.politeRegion()).not.toContainText('Moving the');
+      expect(await grid.isMarkedAsMoving('rows')).toBe(false);
+    });
+
     test('keeps the focus where it was inside a moved range', async() => {
       await grid.cell(1, 1).click();
       // a range of three cells in column B, with the focus moved by Enter to its second cell
@@ -103,6 +176,20 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
         await press('ArrowRight');
         expect(await grid.selected()).toEqual([[2, 2, 2, 2]]);
       });
+
+    test('Escape announces that the block stayed when a move hook refuses the move back', async() => {
+      await grid.cell(2, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      await grid.vetoMoves();
+      await press('Escape');
+
+      await expect(grid.politeRegion()).toHaveText(BLOCKED);
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
+      expect(await grid.isMarkedAsMoving('columns')).toBe(false);
+
+      // the move is recorded where the block stayed
+      expect(await grid.isUndoAvailable()).toBe(true);
+    });
 
     test('any other key ends the move where the block is', async() => {
       await grid.cell(1, 1).click();
@@ -151,11 +238,12 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
     test('steps over a hidden column, as a drop does', async() => {
       await grid.rebuild({ hiddenColumns: { columns: [2] } });
       await grid.cell(1, 1).click();
-      await press('ControlOrMeta+Alt+g', 'ArrowRight', 'Enter');
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      await expect(grid.politeRegion()).toHaveText('Moved to column 3 of 5');
+      await press('Enter');
 
       // B passes the hidden C and the visible D
       expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'D1', 'B1', 'E1', 'F1']);
-      await expect(grid.politeRegion()).toHaveText('Moved to column 3 of 5');
     });
 
     test('steps over a hidden row, as a lower-half drop does', async() => {
@@ -270,7 +358,9 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
     test('ends when the plugin is turned off, and stays ended when it is turned on again', async() => {
       await grid.cell(1, 1).click();
       await press('ControlOrMeta+Alt+g');
+      await expect(grid.politeRegion()).toContainText('Moving the column');
       await grid.updateSettings({ manualColumnMove: false });
+      await expect(grid.politeRegion()).toHaveText(FINISHED);
       await grid.updateSettings({ manualColumnMove: true });
       await press('ArrowRight');
 
@@ -281,7 +371,9 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
     test('ends a row move when the row plugin is turned off', async() => {
       await grid.rowHeader(1).click();
       await press('ControlOrMeta+Alt+g');
+      await expect(grid.politeRegion()).toContainText('Moving the row');
       await grid.updateSettings({ manualRowMove: false });
+      await expect(grid.politeRegion()).toHaveText(FINISHED);
       await grid.updateSettings({ manualRowMove: true });
       await press('ArrowDown');
 
@@ -292,14 +384,18 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
     test('ends when the data is loaded again, for columns and rows', async() => {
       await grid.cell(1, 1).click();
       await press('ControlOrMeta+Alt+g');
+      expect(await grid.isMarkedAsMoving('columns')).toBe(true);
       await grid.reloadData();
+      expect(await grid.isMarkedAsMoving('columns')).toBe(false);
       await press('ArrowRight');
 
       expect(await grid.columnOrder()).toEqual(COLUMNS);
 
       await grid.rowHeader(1).click();
       await press('ControlOrMeta+Alt+g');
+      expect(await grid.isMarkedAsMoving('rows')).toBe(true);
       await grid.reloadData();
+      expect(await grid.isMarkedAsMoving('rows')).toBe(false);
       await press('ArrowDown');
 
       expect(await grid.rowOrder()).toEqual(ROWS);
@@ -309,7 +405,9 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
     test('ends when the selection changes', async() => {
       await grid.cell(1, 1).click();
       await press('ControlOrMeta+Alt+g');
+      expect(await grid.isMarkedAsMoving('columns')).toBe(true);
       await grid.cell(3, 4).click();
+      expect(await grid.isMarkedAsMoving('columns')).toBe(false);
       await press('ArrowRight');
 
       expect(await grid.columnOrder()).toEqual(COLUMNS);
@@ -317,6 +415,12 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
     });
 
     test('is off for rows while NestedRows moves them', async() => {
+      // the same keys start a row move without NestedRows
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g');
+      await expect(grid.politeRegion()).toContainText('Moving the row');
+      await press('Escape');
+
       await grid.rebuild({
         data: [
           { name: 'Engineering', __children: [{ name: 'Ana García' }, { name: 'Li Wei' }] },
@@ -331,6 +435,36 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await expect(grid.politeRegion()).not.toContainText('Moving the row');
       expect(await grid.moves()).toEqual([]);
     });
+
+    test('a plugin destroyed in the middle of a move leaves the move as an undo step', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      await grid.destroyColumnMovePlugin();
+
+      expect(await grid.isUndoAvailable()).toBe(true);
+    });
+
+    test('a grid destroyed in the middle of a move throws nothing', async() => {
+      await grid.cell(1, 1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowRight');
+      await grid.destroyGrid();
+      await press('ArrowRight', 'Enter');
+
+      expect(await grid.pageErrors()).toEqual([]);
+    });
+
+    test('Escape puts the block back where it started when the wrapper sends an array order during the move',
+      async() => {
+        await grid.rebuild({ manualColumnMove: [1, 0] });
+        expect(await grid.columnOrder()).toEqual(['B1', 'A1', 'C1', 'D1', 'E1', 'F1']);
+
+        await grid.cell(1, 2).click();
+        await press('ControlOrMeta+Alt+g', 'ArrowRight');
+        await grid.updateSettings({ manualColumnMove: [1, 0] });
+        await press('Escape');
+
+        expect(await grid.columnOrder()).toEqual(['B1', 'A1', 'C1', 'D1', 'E1', 'F1']);
+      });
   });
 
   test.describe('menu items', () => {
@@ -363,17 +497,56 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.rowOrder()).toEqual(['A1', 'A3', 'A2', 'A4', 'A5', 'A6']);
     });
 
-    test('the default column menu moves the column', async() => {
-      await grid.dropdownButton(2).click();
-      await grid.dropdownMenu().clickItem('Move column left');
+    test('the default column menu has no move items, and a column menu that lists them moves the column',
+      async() => {
+        await grid.dropdownButton(2).click();
+        const defaultMenu = grid.dropdownMenu();
 
-      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
-    });
+        await defaultMenu.expectOpen();
+        expect(await defaultMenu.itemLabels()).toContain('Alignment');
+        expect(await defaultMenu.itemLabels()).not.toContain('Move column left');
+        await press('Escape');
 
-    test('a listener added with a later order index removes the items from both default menus, also after the ' +
-      'plugins restart', async() => {
+        await grid.rebuild({ dropdownMenu: ['move_column_left', 'move_column_right'] });
+        await grid.dropdownButton(2).click();
+        await grid.dropdownMenu().clickItem('Move column left');
+
+        expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'B1', 'D1', 'E1', 'F1']);
+      });
+
+    test('the context menu moves a column with the keyboard alone, and gives the keyboard back to the grid',
+      async() => {
+        await grid.cell(1, 0).click();
+        await press('Shift+F10');
+
+        const menu = grid.contextMenu();
+
+        await menu.expectOpen();
+        expect((await menu.itemState('Move column left')).role).toBe('menuitem');
+        expect((await menu.itemAttributes('Move column left')).ariaDisabled).toBe(true);
+
+        // walk down to the item, which the disabled one before it does not stop
+        for (let step = 0; step < 30 && await menu.highlightedItem() !== 'Move column right'; step += 1) {
+          // eslint-disable-next-line no-await-in-loop
+          await press('ArrowDown');
+        }
+        expect(await menu.highlightedItem()).toBe('Move column right');
+        await press('Enter');
+
+        await menu.expectClosed();
+        expect(await grid.columnOrder()).toEqual(['B1', 'A1', 'C1', 'D1', 'E1', 'F1']);
+
+        // the arrow keys move the selection of the grid again
+        await press('ArrowDown');
+        expect(await grid.selected()).toEqual([[2, 1, 2, 1]]);
+      });
+
+    test('a listener added with a later order index removes the items from the default context menu, also ' +
+      'after the plugins restart or are turned off and on', async() => {
       await grid.removeMoveItemsWithHooks();
       // a wrapper sends the plugin options again on every render, which adds the plugins' listeners again
+      await grid.updateSettings({ manualColumnMove: true, manualRowMove: true });
+      await grid.updateSettings({ manualColumnMove: false, manualRowMove: false });
       await grid.updateSettings({ manualColumnMove: true, manualRowMove: true });
 
       await grid.cell(1, 1).click({ button: 'right' });
@@ -387,14 +560,6 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await grid.rowHeader(2).click({ button: 'right' });
       await contextMenu.expectOpen();
       expect(await contextMenu.itemLabels()).not.toContain('Move row down');
-      await press('Escape');
-
-      await grid.dropdownButton(2).click();
-      const columnMenu = grid.dropdownMenu();
-
-      await columnMenu.expectOpen();
-      expect(await columnMenu.itemLabels()).not.toContain('Move column left');
-      expect(await columnMenu.itemLabels()).toContain('Alignment');
     });
 
     test('"Move column left" moves toward the left side of the screen in a right-to-left grid', async() => {

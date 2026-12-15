@@ -209,6 +209,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'تم النقل إلى العمود [position] من [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'تم النقل إلى الصف [position] من [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'لا يمكن النقل أكثر في هذا الاتجاه.',
+  [C.MANUAL_MOVE_FINISHED]: 'انتهى النقل.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'تم توسيع الصف [label]، الصفوف الموسّعة المعروضة: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'تم طي الصف [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'المستوى [level]، [position] من [setSize]',

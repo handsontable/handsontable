@@ -203,6 +203,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: '已移至第 [position] 欄，共 [count] 欄',
   [C.MANUAL_MOVE_ROW_POSITION]: '已移至第 [position] 列，共 [count] 列',
   [C.MANUAL_MOVE_BLOCKED]: '無法再往此方向移動。',
+  [C.MANUAL_MOVE_FINISHED]: '移動已完成。',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: '已展開列 [label]，顯示的展開列數：[count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: '已摺疊列 [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: '第 [level] 層，第 [position] 項，共 [setSize] 項',

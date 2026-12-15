@@ -203,6 +203,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: '[count]개 중 [position]번째 열로 이동했습니다',
   [C.MANUAL_MOVE_ROW_POSITION]: '[count]개 중 [position]번째 행으로 이동했습니다',
   [C.MANUAL_MOVE_BLOCKED]: '이 방향으로는 더 이상 이동할 수 없습니다.',
+  [C.MANUAL_MOVE_FINISHED]: '이동을 마쳤습니다.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: '[label]행 펼침, 펼쳐진 행: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: '[label]행 접음',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: '수준 [level], [setSize]개 중 [position]번째',

@@ -206,6 +206,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: '[count] 列中 [position] 列目に移動しました',
   [C.MANUAL_MOVE_ROW_POSITION]: '[count] 行中 [position] 行目に移動しました',
   [C.MANUAL_MOVE_BLOCKED]: 'この方向にはこれ以上移動できません。',
+  [C.MANUAL_MOVE_FINISHED]: '移動を終了しました。',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: '行 [label] を展開しました。展開された行数: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: '行 [label] を折りたたみました',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'レベル [level]、[setSize] 件中 [position] 件目',

@@ -217,6 +217,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Verplaatst naar kolom [position] van [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Verplaatst naar rij [position] van [count]',
   [C.MANUAL_MOVE_BLOCKED]: 'Kan niet verder verplaatsen in deze richting.',
+  [C.MANUAL_MOVE_FINISHED]: 'Verplaatsen voltooid.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Rij [label] uitgevouwen, getoonde uitgevouwen rijen: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Rij [label] samengevouwen',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Niveau [level], [position] van [setSize]',

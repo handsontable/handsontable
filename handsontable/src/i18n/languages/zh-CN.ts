@@ -203,6 +203,7 @@ const dictionary = {
   [C.MANUAL_MOVE_COLUMN_POSITION]: '已移动到第 [position] 列，共 [count] 列',
   [C.MANUAL_MOVE_ROW_POSITION]: '已移动到第 [position] 行，共 [count] 行',
   [C.MANUAL_MOVE_BLOCKED]: '无法再向此方向移动。',
+  [C.MANUAL_MOVE_FINISHED]: '移动已完成。',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: '已展开行 [label]，显示的展开行数：[count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: '已折叠行 [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: '第 [level] 级，第 [position] 项，共 [setSize] 项',
