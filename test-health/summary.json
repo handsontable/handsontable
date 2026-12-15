@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-15T07:46:53.939Z",
+  "generatedAt": "2026-12-15T08:25:22.080Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -121,7 +121,7 @@
       "file": "e2e/editor-rejection-a11y.spec.ts",
       "line": 626,
       "title": "Announcements of a rejected value, counted › a rejected confirm taken back before it is announced is not announced",
-      "count7": 1,
+      "count7": 0,
       "count30": 5,
       "countAll": 5,
       "runs30": 2,
