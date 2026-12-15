@@ -26,7 +26,7 @@ visualTest(__filename, {
   );
 
   const submenu = tablePage.locator('.htContextMenuSub_Alignment');
-  const highlighted = submenu.locator(':scope > .ht_master .htCore tbody td.current');
+  const highlighted = submenu.locator('.ht-menu__item[data-ht-active]');
 
   await clickRelativeToViewport(80, 80, 'right'); // top-left
   await selectFromContextMenu('Alignment');

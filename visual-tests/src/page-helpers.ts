@@ -625,7 +625,7 @@ export async function filterByCondition(
 
   // The first condition select of the open column menu. Its list keeps its options in the DOM while
   // closed, so the option is read from the open list only.
-  await page.locator(helpers.selectors.dropdownMenu).locator('.htUISelect button').first().click();
+  await page.locator(helpers.selectors.dropdownMenu).locator('.htUISelect .ht-select').first().click();
   await page.locator('.htFiltersConditionsMenu[data-ht-open]').getByText(condition, { exact: true }).click();
 
   if (value !== undefined) {

@@ -1372,7 +1372,18 @@ export class Menu {
       return;
     }
 
-    this.#shouldAutoCloseMenu = !this.isCommandPassive(this.getSelectedItem()!);
+    const item = this.getSelectedItem()!;
+
+    // A click on an item that opens a submenu opens it at once and gives it the keys, as Enter does. A hover opens
+    // it after a delay and leaves the keys with this menu (`#onItemPointerEnter()`), so without this the arrow keys
+    // after the click moved through this menu while the submenu stayed open beside it.
+    if (isItemSubMenu(item as MenuItemLike) && !isItemDisabled(item as MenuItemLike, this.hot)) {
+      this.openSubMenu(this.#currentIndex, { deferFocus: true });
+
+      return;
+    }
+
+    this.#shouldAutoCloseMenu = !this.isCommandPassive(item);
 
     if (this.#shouldAutoCloseMenu) {
       this.#endTapBeforeCommand(event);

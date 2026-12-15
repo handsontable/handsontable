@@ -124,6 +124,15 @@ export class SubmenuHoverDelayPage {
   }
 
   /**
+   * Clicks a parent-menu item by its visible label, with the pointer coming from where it rests.
+   */
+  async clickItem(label: string): Promise<void> {
+    const item = await this.itemBox(label);
+
+    await this.page.mouse.click(item.left + 20, (item.top + item.bottom) / 2);
+  }
+
+  /**
    * The centre point of one item inside the open "Alignment" submenu.
    */
   async submenuItemPoint(label: string): Promise<{ x: number; y: number }> {

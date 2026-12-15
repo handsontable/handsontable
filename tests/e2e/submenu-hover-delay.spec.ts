@@ -256,6 +256,35 @@ test.describe('a submenu a hover opens leaves the keyboard on its parent', { tag
     await expect.poll(() => menu.focusedItemName()).toBe('Center');
   });
 
+  // A hover leaves the keys with the parent menu; a click is an activation, as Enter is, and gives them to the
+  // submenu. Without that the arrow keys after the click moved through the parent while the submenu stayed open.
+  test('gives the submenu the keys when its item is clicked', async () => {
+    await menu.clickItem('Alignment');
+
+    await expect(menu.alignmentSubmenu).toBeVisible();
+    await expect.poll(() => menu.alignmentExpanded()).toBe('true');
+
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    expect(await menu.keyboardSelection()).toBe('alignment');
+
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Center');
+  });
+
+  test('gives the keys to the submenu a hover opened when its item is clicked, without building it again', async () => {
+    await menu.openAlignmentSubmenu();
+    await menu.markSubmenu();
+    await menu.clickItem('Alignment');
+
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    expect(await menu.submenuMark()).toBe('original');
+  });
+
   test('closes the hover submenu first on Escape, then the menu', async () => {
     await menu.openAlignmentSubmenu();
     await menu.page.keyboard.press('Escape');

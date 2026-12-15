@@ -182,8 +182,17 @@ test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, 
 
     await expect(grid.noteField).toBeFocused();
 
-    // "Alignment" opens its submenu on a press and keeps the menu open.
+    // A press on "Alignment" opens its submenu and gives it the keys, as Enter does, and keeps the menu open. The
+    // keys are the items' again, not the section's: ArrowDown moves in the submenu, ArrowLeft returns to the item.
     await grid.item('Alignment').click();
+    await page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Left');
+
+    await page.keyboard.press('ArrowLeft');
+
+    await expect.poll(() => grid.highlightedItem()).toBe('Alignment');
+
     await page.keyboard.press('ArrowDown');
 
     await expect.poll(() => grid.highlightedItem()).toBe('Clear column');

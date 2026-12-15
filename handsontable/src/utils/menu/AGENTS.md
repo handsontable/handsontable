@@ -229,6 +229,8 @@ of them has a measured failure behind it.
   `tests/e2e/submenu-hover-delay.spec.ts` ("a submenu a hover opens leaves the keyboard on its parent") and
   `tests/e2e/filters-menu-focus-order.spec.ts`.
 
+- **A click on an item that opens a sub-menu opens it at once and gives it the keys** (`#onItemRelease()` calls `openSubMenu(row, { deferFocus: true })`, the path Enter takes). A click is an activation, a hover is not. Without it the sub-menu opened only when the hover timer fired, took no keys, and the arrow keys after the click walked the parent menu while the sub-menu stayed open beside it; 19.x gave a clicked sub-menu the keys, and the visual specs of the open Alignment sub-menu click and then press ArrowDown. A sub-menu a hover opened first is reused, not built again. Pinned by `tests/e2e/submenu-hover-delay.spec.ts` ("gives the submenu the keys when its item is clicked").
+
 Resting on a plain row for longer than the delay still closes the sub-menu — the delay is a delay,
 not a block. Coverage is `tests/e2e/submenu-hover-delay.spec.ts`; it must move the pointer with
 `steps` and settle past 300ms before asserting survival, or it passes on a build with the cancels
