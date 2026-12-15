@@ -25,6 +25,7 @@ interface ValidationMessagesWindow {
   };
   hot: {
     selectCell(row: number, col: number): void;
+    getSelectedLast(): number[] | undefined;
     addHookOnce(name: string, callback: () => void): void;
     setCellMeta(row: number, col: number, key: string, value: unknown): void;
     render(): void;
@@ -61,6 +62,8 @@ export class ValidationMessagesPage {
    * @param options.shadow `on` renders the grid inside an open shadow root.
    * @param options.fixedStart `1` freezes the first column.
    * @param options.second `on` adds a second grid below the first.
+   * @param options.menus `all` turns on the context menu, the column menu, and Filters; `dropdown` turns on the
+   * column menu alone.
    */
   async goto(options: {
     direction?: 'ltr' | 'rtl',
@@ -68,11 +71,13 @@ export class ValidationMessagesPage {
     shadow?: 'on' | 'off',
     fixedStart?: 0 | 1,
     second?: 'on' | 'off',
+    menus?: 'off' | 'all' | 'dropdown',
   } = {}): Promise<void> {
     await this.page.goto(
       `/tests/fixtures/demo/validation-messages.html?theme=${this.theme}&bundle=${this.bundle}` +
       `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}` +
-      `&shadow=${options.shadow ?? 'off'}&fixedStart=${options.fixedStart ?? 0}&second=${options.second ?? 'off'}`);
+      `&shadow=${options.shadow ?? 'off'}&fixedStart=${options.fixedStart ?? 0}&second=${options.second ?? 'off'}` +
+      `&menus=${options.menus ?? 'off'}`);
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await this.page.waitForFunction(
@@ -102,6 +107,24 @@ export class ValidationMessagesPage {
    */
   secondGridCell(row: number, col: number): Locator {
     return this.page.getByTestId('grid-2').locator('.ht_master').getByTestId(`cell-${row}-${col}`);
+  }
+
+  /**
+   * The menu that is open: the context menu or the column menu.
+   */
+  openMenu(): Locator {
+    return this.page.locator('.htContextMenu:visible, .htDropdownMenu:visible').first();
+  }
+
+  /**
+   * The cell the first grid's selection is on: its visual row and column.
+   */
+  async selectedCell(): Promise<number[]> {
+    return this.page.evaluate(() => {
+      const last = (window as unknown as ValidationMessagesWindow).hot.getSelectedLast() ?? [];
+
+      return last.slice(0, 2);
+    });
   }
 
   /**

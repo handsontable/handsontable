@@ -505,6 +505,45 @@ test.describe('Validation message popup, frozen first column', { tag: THEMES_TAG
   });
 });
 
+test.describe('Validation message popup, a key in the grid\'s own menu', { tag: THEMES_TAG }, () => {
+  test('Tab in the context menu opens the popup on the cell it moves to, at once', async({ page, theme, bundle }) => {
+    const grid = new ValidationMessagesPage(page, theme, bundle);
+
+    await grid.goto({ menus: 'all' });
+    await grid.cell(1, COLUMN.answer).click({ button: 'right' });
+    await expect(grid.openMenu()).toBeVisible();
+    await grid.pauseClock();
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Tab');
+
+    await expect(grid.openMenu()).toBeHidden();
+    expect(await grid.selectedCell()).toEqual([1, COLUMN.last]);
+    await expect(grid.shownPopups()).toHaveCount(1);
+    await expect(grid.shownPopups()).toContainText(QTY_MESSAGE);
+    await expect(grid.cell(1, COLUMN.last)).toHaveAccessibleDescription(QTY_READER_TEXT);
+  });
+
+  test('Shift+Tab in the column menu opens the popup on the cell it moves to, at once', async({ page, theme, bundle }) => {
+    const grid = new ValidationMessagesPage(page, theme, bundle);
+
+    await grid.goto({ menus: 'dropdown' });
+    await grid.selectCell(0, COLUMN.code);
+    await page.keyboard.press('Shift+Alt+ArrowDown');
+    await expect(grid.openMenu()).toBeVisible();
+    await grid.pauseClock();
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Shift+Tab');
+
+    await expect(grid.openMenu()).toBeHidden();
+    expect(await grid.selectedCell()).toEqual([0, COLUMN.qty]);
+    await expect(grid.shownPopups()).toHaveCount(1);
+    await expect(grid.shownPopups()).toContainText(QTY_MESSAGE);
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
+  });
+});
+
 test.describe('Validation message popup, two grids on one page', { tag: THEMES_TAG }, () => {
   test('Escape in the second grid hides its popup and leaves the first grid\'s popup working', async({ page, theme, bundle }) => {
     const grid = new ValidationMessagesPage(page, theme, bundle);

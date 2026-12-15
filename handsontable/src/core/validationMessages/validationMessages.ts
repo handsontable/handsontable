@@ -18,6 +18,7 @@ import {
 import { computeCellPopupPosition } from '../../utils/ui/popup/placement/cellPopup';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
 import { formatReaderText, readInvalidReason, type InvalidReason } from './message';
+import { isKeyDownInProgress } from '../../shortcuts/keyDownState';
 
 /**
  * The grid option that turns the popup on.
@@ -877,8 +878,9 @@ export class ValidationMessages {
 
   /**
    * `afterSelectionEnd` and `afterDeselect` hook callback. The popup opens at once for an invalid cell a key moved
-   * the selection to in this grid (`getShortcutManager().isKeyDownInProgress()`), and a popup the selection held moves to the pointer's cell or
-   * closes. A selection the pointer or the API moved holds no popup.
+   * the selection to, in this grid or in one of its own menus (`isKeyDownInProgress()` of
+   * `shortcuts/keyDownState.ts`), and a popup the selection held moves to the pointer's cell or closes. A selection
+   * the pointer or the API moved holds no popup.
    */
   #onSelectionChange = (): void => {
     const cell = this.#readSelectedCell();
@@ -888,7 +890,7 @@ export class ValidationMessages {
     }
 
     this.#selectedCell = cell;
-    this.#sources.selection = cell && this.hot.getShortcutManager().isKeyDownInProgress()
+    this.#sources.selection = cell && isKeyDownInProgress(this.hot.getShortcutManager())
       && this.getMessage(cell.row, cell.col) ? cell : null;
 
     if (this.#rejected) {

@@ -1,4 +1,5 @@
 import { createShortcutManager } from '../manager';
+import { isKeyDownInProgress, linkKeyDownSource } from '../keyDownState';
 
 /**
  * Managers created by a test, torn down in `afterEach`.
@@ -376,15 +377,52 @@ describe('Shortcut Manager', () => {
       const managerB = createTestManager();
       const managerA = createTestManager({
         beforeKeyDown: () => {
-          seen.own = managerA.isKeyDownInProgress();
-          seen.other = managerB.isKeyDownInProgress();
+          seen.own = isKeyDownInProgress(managerA);
+          seen.other = isKeyDownInProgress(managerB);
         },
       });
 
       document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
 
       expect(seen).toEqual({ own: true, other: false });
-      expect(managerA.isKeyDownInProgress()).toBe(false);
+      expect(isKeyDownInProgress(managerA)).toBe(false);
+    });
+
+    it('counts a key a linked manager handles, and stops once the link is removed', () => {
+      const seen: boolean[] = [];
+      const host = createTestManager();
+      const menu = createTestManager({
+        beforeKeyDown: () => {
+          seen.push(isKeyDownInProgress(host));
+        },
+      });
+      const unlink = linkKeyDownSource(host, menu);
+
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      unlink();
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+
+      expect(seen).toEqual([true, false]);
+      expect(isKeyDownInProgress(host)).toBe(false);
+    });
+
+    it('does not count a key of the host for the linked manager', () => {
+      let seen: boolean | null = null;
+      const menu = createTestManager();
+      const host = createTestManager({
+        beforeKeyDown: () => {
+          seen = isKeyDownInProgress(menu);
+        },
+      });
+
+      linkKeyDownSource(host, menu);
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+
+      expect(seen).toBe(false);
+    });
+
+    it('is not a member of the manager', () => {
+      expect('isKeyDownInProgress' in createTestManager()).toBe(false);
     });
   });
 });
