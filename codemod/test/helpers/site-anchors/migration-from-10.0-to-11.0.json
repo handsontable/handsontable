@@ -1,0 +1,76 @@
+{
+  "page": "migration-from-10.0-to-11.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-10.0-to-11.0/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 14). The levels are the ones of the Markdown: they were corrected after the published page was built, which has other levels and the same ids. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Step 1: React, Angular, Vue – register your modules",
+      "id": "react-angular-vue--register-your-modules"
+    },
+    {
+      "level": 3,
+      "markdown": "Using all modules",
+      "id": "using-all-modules"
+    },
+    {
+      "level": 3,
+      "markdown": "Using individual modules",
+      "id": "using-individual-modules"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 2: Adapt to the type definition changes",
+      "id": "adapt-to-the-type-definition-changes"
+    },
+    {
+      "level": 3,
+      "markdown": "TypeScript definitions files",
+      "id": "typescript-definitions-files"
+    },
+    {
+      "level": 4,
+      "markdown": "Before",
+      "id": "before"
+    },
+    {
+      "level": 4,
+      "markdown": "Now",
+      "id": "now"
+    },
+    {
+      "level": 3,
+      "markdown": "Editors' interfaces",
+      "id": "editors-interfaces"
+    },
+    {
+      "level": 4,
+      "markdown": "Before",
+      "id": "before-1"
+    },
+    {
+      "level": 4,
+      "markdown": "Now",
+      "id": "now-1"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 3: Adapt to the `populateFromArray()` method's changes",
+      "id": "adapt-to-the-populatefromarray-methods-changes"
+    },
+    {
+      "level": 3,
+      "markdown": "Before",
+      "id": "before-2"
+    },
+    {
+      "level": 3,
+      "markdown": "Now",
+      "id": "now-2"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}
