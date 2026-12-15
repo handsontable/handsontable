@@ -1,4 +1,4 @@
-import { type Page, type Locator, expect } from '@playwright/test';
+import { type Page, type Locator, type FrameLocator, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt, BUNDLE_POLLING_MS, type Bundle } from '../bundle';
 
 /**
@@ -105,6 +105,7 @@ export class CommentPopupPage {
   readonly page: Page;
   readonly theme: string;
   readonly bundle: Bundle;
+  #mount: 'page' | 'shadow' | 'iframe' = 'page';
 
   constructor(page: Page, theme = 'main', bundle: Bundle = 'umd') {
     this.page = page;
@@ -122,6 +123,7 @@ export class CommentPopupPage {
    * invalid Note cell (1, 2) with a comment.
    * @param options.stack `long` makes the grid 120px tall, gives (0, 0) a long error message and a long comment,
    * and selects (0, 0) on load.
+   * @param options.mount `shadow` renders the grid in a shadow root, `iframe` in an iframe of the page.
    */
   async goto(options: {
     direction?: 'ltr' | 'rtl',
@@ -130,12 +132,14 @@ export class CommentPopupPage {
     frozen?: 'on' | 'off',
     stack?: 'normal' | 'long',
     scroller?: 'on' | 'off',
+    mount?: 'page' | 'shadow' | 'iframe',
   } = {}): Promise<void> {
+    this.#mount = options.mount ?? 'page';
     await this.page.goto(
       `/tests/fixtures/demo/comment-popup.html?theme=${this.theme}&bundle=${this.bundle}` +
       `&direction=${options.direction ?? 'ltr'}&messages=${options.messages ?? 'on'}` +
       `&outsideClickDeselects=${options.outsideClickDeselects ?? 'on'}&frozen=${options.frozen ?? 'off'}` +
-      `&stack=${options.stack ?? 'normal'}&scroller=${options.scroller ?? 'off'}`);
+      `&stack=${options.stack ?? 'normal'}&scroller=${options.scroller ?? 'off'}&mount=${this.#mount}`);
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await this.page.waitForFunction(
@@ -147,10 +151,17 @@ export class CommentPopupPage {
   }
 
   /**
+   * The frame the grid renders in: the page, or the iframe with `mount: 'iframe'`.
+   */
+  root(): Page | FrameLocator {
+    return this.#mount === 'iframe' ? this.page.frameLocator('[data-testid="frame"]') : this.page;
+  }
+
+  /**
    * A data cell of the master table, by visual row and column.
    */
   cell(row: number, col: number): Locator {
-    return this.page.getByTestId('grid').locator('.ht_master').getByTestId(`cell-${row}-${col}`);
+    return this.root().getByTestId('grid').locator('.ht_master').getByTestId(`cell-${row}-${col}`);
   }
 
   /**

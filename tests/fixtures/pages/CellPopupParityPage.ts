@@ -20,11 +20,22 @@ export interface ParityState {
 
 interface ParityWindow {
   hot: {
+    rootDocument: Document;
+    getCurrentThemeName(): string | undefined;
+    useTheme(themeName: string): void;
+    getSourceData(): unknown[][];
+    loadData(data: unknown[][]): void;
     setDataAtCell(row: number, col: number, value: unknown): void;
     selectCell(row: number, col: number): void;
     updateSettings(settings: Record<string, unknown>): void;
     getCell(row: number, col: number, topmost?: boolean): HTMLElement | null;
     getPlugin(name: 'comments'): { setCommentAtCell(row: number, col: number, value: string): void };
+    getPlugin(name: 'undoRedo'): {
+      isUndoAvailable(): boolean;
+      isRedoAvailable(): boolean;
+      undo(): void;
+      redo(): void;
+    };
   };
 }
 
@@ -71,6 +82,43 @@ export class CellPopupParityPage extends CommentPopupPage {
   }
 
   /**
+   * Sets the grid's theme again (`useTheme()`), which fires `afterSetTheme` as a switch to another theme does,
+   * and keeps the look of the page.
+   */
+  async switchTheme(): Promise<void> {
+    await this.page.evaluate(() => {
+      const { hot } = window as unknown as ParityWindow;
+
+      hot.useTheme(hot.getCurrentThemeName()!);
+    });
+  }
+
+  /**
+   * Loads a copy of the grid's data (`loadData()`), which drops the cell meta the API wrote: the parity cell's
+   * comment and its invalid state.
+   */
+  async loadSameData(): Promise<void> {
+    await this.page.evaluate(() => {
+      const { hot } = window as unknown as ParityWindow;
+
+      hot.loadData(hot.getSourceData().map(row => [...row]));
+    });
+  }
+
+  /**
+   * Undoes every step, or redoes every step, through the API.
+   */
+  async undoAll(direction: 'undo' | 'redo'): Promise<void> {
+    await this.page.evaluate((way) => {
+      const undoRedo = (window as unknown as ParityWindow).hot.getPlugin('undoRedo');
+
+      while (way === 'undo' ? undoRedo.isUndoAvailable() : undoRedo.isRedoAvailable()) {
+        undoRedo[way]();
+      }
+    }, direction);
+  }
+
+  /**
    * Scrolls the grid's own holder to a block offset.
    */
   async scrollGrid(top: number): Promise<void> {
@@ -107,8 +155,8 @@ export class CellPopupParityPage extends CommentPopupPage {
       };
 
       return {
-        error: boxOf(document.querySelector('.htValidationMessage')),
-        comment: boxOf(document.querySelector('.htCommentsContainer .htComments')),
+        error: boxOf(hot.rootDocument.querySelector('.htValidationMessage')),
+        comment: boxOf(hot.rootDocument.querySelector('.htCommentsContainer .htComments')),
         cell: boxOf(hot.getCell(r, c, true)),
         cellBefore: boxOf(hot.getCell(r - 1, c, true)),
       };

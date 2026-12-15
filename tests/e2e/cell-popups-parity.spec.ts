@@ -10,7 +10,9 @@ import {
  * The parity matrix of the two cell popups. The error popup and the comment open, follow and close on the same
  * triggers, whether a cell holds one of them or both (the stack). Each row of `TRIGGERS` is one trigger and
  * what it leaves on screen, and every row runs on each variant of the cell, in both directions and all three
- * themes. A popup the variant does not hold is closed in every row.
+ * themes. A popup the variant does not hold is closed in every row. The rows cover the grid's own changes too
+ * (a theme switch, `loadData()`, undo and redo), and a row with `mount` builds the grid inside a shadow root or
+ * an iframe (`?mount=` of the fixture page), for the pointer, the keys and Escape there.
  *
  * One row is an expected difference, and the table says so: when the cell's row is hidden, the error popup
  * closes and the comment moves to the nearest visible cell before it, alone.
@@ -25,6 +27,7 @@ interface Outcome {
 interface Trigger {
   name: string;
   difference?: string;
+  mount?: 'shadow' | 'iframe';
   run(grid: CellPopupParityPage, page: Page): Promise<void>;
   expected: Outcome;
   then?: {
@@ -52,6 +55,34 @@ async function hoverCell(grid: CellPopupParityPage, page: Page) {
   await page.clock.runFor(HOVER_DELAY);
 }
 
+/**
+ * Moves the selection to the cell with a key, then presses Escape in the grid.
+ */
+async function escapeAfterKey(grid: CellPopupParityPage, page: Page) {
+  await grid.selectCellWithKey(ROW, COL);
+  await expect(grid.cell(ROW, COL)).toBeFocused();
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * Hovers the cell, then presses Escape with the focus in a field of the page, outside the grid (and outside the
+ * frame of a grid in an iframe).
+ */
+async function escapeAfterHover(grid: CellPopupParityPage, page: Page) {
+  await hoverCell(grid, page);
+  await grid.outsideField().focus();
+  await page.keyboard.press('Escape');
+}
+
+const AWAY_AND_BACK = {
+  name: 'a key moves the selection away and back',
+  run: async(grid: CellPopupParityPage, page: Page) => {
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+  },
+  expected: OPEN,
+};
+
 const TRIGGERS: Trigger[] = [
   {
     name: 'a key moves the selection to the cell',
@@ -67,22 +98,16 @@ const TRIGGERS: Trigger[] = [
     name: 'the API selects the cell',
     run: grid => grid.selectCell(ROW, COL),
     expected: CLOSED,
-    then: {
-      name: 'a key moves the selection away and back',
-      run: async(grid, page) => {
-        await page.keyboard.press('ArrowDown');
-        await page.keyboard.press('ArrowUp');
-      },
-      expected: OPEN,
-    },
+    then: AWAY_AND_BACK,
   },
   {
     name: 'Escape after a key opened them',
-    run: async(grid, page) => {
-      await grid.selectCellWithKey(ROW, COL);
-      await expect(grid.cell(ROW, COL)).toBeFocused();
-      await page.keyboard.press('Escape');
-    },
+    run: escapeAfterKey,
+    expected: CLOSED,
+  },
+  {
+    name: 'Escape in a field outside the grid after the pointer opened them',
+    run: escapeAfterHover,
     expected: CLOSED,
   },
   {
@@ -146,6 +171,91 @@ const TRIGGERS: Trigger[] = [
   },
 ];
 
+TRIGGERS.push(
+  {
+    name: 'the theme changes after a key opened them',
+    run: async(grid) => {
+      await grid.selectCellWithKey(ROW, COL);
+      await grid.switchTheme();
+    },
+    expected: CLOSED,
+    then: AWAY_AND_BACK,
+  },
+  {
+    name: 'the theme changes after the pointer opened them',
+    run: async(grid, page) => {
+      await hoverCell(grid, page);
+      await grid.switchTheme();
+    },
+    expected: CLOSED,
+  },
+  {
+    name: 'loadData drops what the cell holds after a key opened them',
+    run: async(grid) => {
+      await grid.selectCellWithKey(ROW, COL);
+      await grid.loadSameData();
+    },
+    expected: CLOSED,
+  },
+  {
+    name: 'loadData drops what the cell holds after the pointer opened them',
+    run: async(grid, page) => {
+      await hoverCell(grid, page);
+      await grid.loadSameData();
+    },
+    expected: CLOSED,
+  },
+  {
+    name: 'an undo of every step after a key opened them',
+    run: async(grid) => {
+      await grid.selectCellWithKey(ROW, COL);
+      await grid.undoAll('undo');
+    },
+    expected: CLOSED,
+    then: {
+      name: 'a redo of every step',
+      run: grid => grid.undoAll('redo'),
+      expected: OPEN,
+    },
+  },
+  {
+    name: 'a key moves the selection to the cell in a shadow root',
+    mount: 'shadow',
+    run: grid => grid.selectCellWithKey(ROW, COL),
+    expected: OPEN,
+  },
+  {
+    name: 'the pointer rests on the cell in a shadow root',
+    mount: 'shadow',
+    run: hoverCell,
+    expected: OPEN,
+  },
+  {
+    name: 'Escape after a key opened them in a shadow root',
+    mount: 'shadow',
+    run: escapeAfterKey,
+    expected: CLOSED,
+  },
+  {
+    name: 'Escape in a field outside the grid after the pointer opened them in a shadow root',
+    mount: 'shadow',
+    run: escapeAfterHover,
+    expected: CLOSED,
+  },
+  {
+    name: 'Escape after a key opened them in an iframe',
+    mount: 'iframe',
+    run: escapeAfterKey,
+    expected: CLOSED,
+  },
+  {
+    name: 'Escape in the page around the frame after the pointer opened them in an iframe',
+    mount: 'iframe',
+    run: escapeAfterHover,
+    expected: CLOSED,
+  },
+);
+
 const VARIANTS: ParityVariant[] = ['stack', 'error', 'comment'];
 
 /**
@@ -197,22 +307,19 @@ for (const direction of ['ltr', 'rtl'] as const) {
   test.describe(`cell popup parity (${direction})`, { tag: THEMES_TAG }, () => {
     for (const variant of VARIANTS) {
       test.describe(`the cell holds ${variant === 'stack' ? 'both popups' : `the ${variant} popup alone`}`, () => {
-        let grid: CellPopupParityPage;
-
-        test.beforeEach(async({ page, theme, bundle }) => {
-          await page.clock.install();
-          grid = new CellPopupParityPage(page, theme, bundle);
-          await grid.goto({ direction });
-          await grid.setUpVariant(variant);
-          await grid.deselect();
-          await grid.parkPointer();
-        });
-
         for (const trigger of TRIGGERS) {
           const title = trigger.difference ? `${trigger.name} (expected difference: ${trigger.difference})` :
             trigger.name;
 
-          test(title, async({ page }) => {
+          test(title, async({ page, theme, bundle }) => {
+            await page.clock.install();
+
+            const grid = new CellPopupParityPage(page, theme, bundle);
+
+            await grid.goto({ direction, mount: trigger.mount });
+            await grid.setUpVariant(variant);
+            await grid.deselect();
+            await grid.parkPointer();
             await trigger.run(grid, page);
             await expectOutcome(grid, page, forVariant(trigger.expected, variant), trigger.name);
 

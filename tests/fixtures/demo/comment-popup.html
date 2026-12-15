@@ -40,6 +40,10 @@
     if (window.htOutsideClickDeselects === undefined) {
       throw new Error('Unknown ?outsideClickDeselects= value: ' + JSON.stringify(htParams.get('outsideClickDeselects')));
     }
+    window.htMount = ({ page: 'page', shadow: 'shadow', iframe: 'iframe' })[htParams.get('mount') ?? 'page'];
+    if (!window.htMount) {
+      throw new Error('Unknown ?mount= value: ' + JSON.stringify(htParams.get('mount')));
+    }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
@@ -63,6 +67,9 @@
       (1, 0) open a short error popup with a long comment under it.
     - With `?scroller=on` only: the grid and the block under it sit in an element that fills the window and
       scrolls (`data-testid="scroller"`), so the element scrolls and the window does not.
+    - With `?mount=shadow` the grid renders in an open shadow root of the grid host, with the stylesheets linked
+      inside it. With `?mount=iframe` the page builds no grid: it loads itself with `mount=page` in an iframe
+      (`data-testid="frame"`) and sets `window.hot` to the grid of the frame once its cells are validated.
     The page records every `keydown` that reaches its document in `window.htPageKeys`, and the 600px block
     under the grid lets the window scroll.
   -->
@@ -87,10 +94,26 @@
     });
 
     const container = document.createElement('div');
+    const gridHost = document.querySelector('[data-testid="grid-host"]');
 
     container.setAttribute('data-testid', 'grid');
     container.className = `ht-theme-${window.htTheme}`;
-    document.querySelector('[data-testid="grid-host"]').appendChild(container);
+
+    if (window.htMount === 'shadow') {
+      const shadowRoot = gridHost.attachShadow({ mode: 'open' });
+
+      ['/handsontable/styles/handsontable.min.css', `/handsontable/styles/ht-theme-${window.htTheme}.min.css`]
+        .forEach((href) => {
+          const link = document.createElement('link');
+
+          link.rel = 'stylesheet';
+          link.href = href;
+          shadowRoot.appendChild(link);
+        });
+      shadowRoot.appendChild(container);
+    } else if (window.htMount === 'page') {
+      gridHost.appendChild(container);
+    }
 
     const qty = (value, callback) => {
       const number = Number(value);
@@ -137,44 +160,71 @@
       cell.push({ row: 1, col: 2, comment: { value: 'Rewrite this note.' } });
     }
 
-    try {
-      window.hot = new Handsontable(container, {
-        data,
-        rowHeaders: true,
-        colHeaders: ['Qty', 'Code', 'Note', 'Answer', 'Last'],
-        width: 520,
-        height: window.htStack === 'long' ? 120 : 220,
-        colWidths: window.htFrozen ? 150 : 90,
-        fixedColumnsStart: window.htFrozen ? 1 : 0,
-        fixedRowsTop: window.htFrozen ? 1 : 0,
-        layoutDirection: window.htDirection,
-        comments: true,
-        validationMessages: window.htMessages,
-        outsideClickDeselects: window.htOutsideClickDeselects,
-        columns: [
-          { validator: qty },
-          {},
-          window.htFrozen ? { validator: note } : {},
-          window.htStack === 'long' ? { validator: answer } : {},
-          {},
-        ],
-        cell,
-        afterRenderer: (td, row, col) => {
-          td.setAttribute('data-testid', `cell-${row}-${col}`);
-        },
-        licenseKey: window.htTestLicenseKey,
-      });
+    if (window.htMount === 'iframe') {
+      const frame = document.createElement('iframe');
+      const frameParams = new URLSearchParams(location.search);
 
-      window.hot.validateCells(() => {
-        if (window.htStack === 'long') {
-          window.hot.selectCell(1, 0);
+      frameParams.set('mount', 'page');
+      frame.setAttribute('data-testid', 'frame');
+      frame.setAttribute('title', 'Grid frame');
+      frame.style.cssText = 'width: 700px; height: 500px; border: 0;';
+      frame.src = `${location.pathname}?${frameParams}`;
+      gridHost.appendChild(frame);
+
+      const waitForFrameGrid = () => {
+        const frameWindow = frame.contentWindow;
+
+        if (frameWindow && frameWindow.htBuildError) {
+          window.htBuildError = frameWindow.htBuildError;
+        } else if (frameWindow && frameWindow.htValidated) {
+          window.htValidated = true;
+          window.hot = frameWindow.hot;
+        } else {
+          setTimeout(waitForFrameGrid, 20);
         }
+      };
 
-        window.htValidated = true;
-      });
-    } catch (error) {
-      window.htBuildError = String((error && error.stack) || error);
-      throw error;
+      waitForFrameGrid();
+    } else {
+      try {
+        window.hot = new Handsontable(container, {
+          data,
+          rowHeaders: true,
+          colHeaders: ['Qty', 'Code', 'Note', 'Answer', 'Last'],
+          width: 520,
+          height: window.htStack === 'long' ? 120 : 220,
+          colWidths: window.htFrozen ? 150 : 90,
+          fixedColumnsStart: window.htFrozen ? 1 : 0,
+          fixedRowsTop: window.htFrozen ? 1 : 0,
+          layoutDirection: window.htDirection,
+          comments: true,
+          validationMessages: window.htMessages,
+          outsideClickDeselects: window.htOutsideClickDeselects,
+          columns: [
+            { validator: qty },
+            {},
+            window.htFrozen ? { validator: note } : {},
+            window.htStack === 'long' ? { validator: answer } : {},
+            {},
+          ],
+          cell,
+          afterRenderer: (td, row, col) => {
+            td.setAttribute('data-testid', `cell-${row}-${col}`);
+          },
+          licenseKey: window.htTestLicenseKey,
+        });
+
+        window.hot.validateCells(() => {
+          if (window.htStack === 'long') {
+            window.hot.selectCell(1, 0);
+          }
+
+          window.htValidated = true;
+        });
+      } catch (error) {
+        window.htBuildError = String((error && error.stack) || error);
+        throw error;
+      }
     }
   </script>
 </body>
