@@ -745,11 +745,20 @@ describe('ContextMenu', () => {
 
       const item = $('.htContextMenu .ht-menu__list').find('> li').not('.htSeparator').eq(9);
 
+      expect(item.text()).toBe('Alignment');
+
       item.simulate('mouseover');
 
-      const contextSubMenu = $(`.htContextMenuSub_${item.text()}`).find('tbody td');
+      // The submenu container holds its list of items once it opens; neither exists yet.
+      const contextSubMenuItems = $(`.htContextMenuSub_${item.text()} .ht-menu__list > .ht-menu__item`);
 
-      expect(contextSubMenu.length).toEqual(0);
+      expect(contextSubMenuItems.length).toEqual(0);
+      expect(getPlugin('contextMenu').menu.subMenus.alignment?.isOpened() ?? false).toBe(false);
+
+      await sleep(300);
+
+      // The control: the same selector finds the items once the delay has passed.
+      expect($(`.htContextMenuSub_${item.text()} .ht-menu__list > .ht-menu__item`).length).toBeGreaterThan(0);
     });
 
     it('should open subMenu with delay', async() => {

@@ -1926,6 +1926,9 @@ describe('SheetsBar plugin', () => {
     expect(rows[0].getAttribute('aria-checked')).toBe('true');
     expect(rows[0].getAttribute('aria-label')).toBe('A');
     expect(rows[1].getAttribute('aria-checked')).toBe('false');
+    // The row of the active sheet carries the checked modifier the shared menu styles tint.
+    expect(rows[0].classList.contains('ht-menu__item--checked')).toBe(true);
+    expect(rows[1].classList.contains('ht-menu__item--checked')).toBe(false);
     // The name carries its own `dir="auto"`; the wrapper keeps the menu's direction, so the
     // check mark stays at the menu's inline end whatever script the sheet name uses.
     expect(rows[0].querySelector('.htItemWrapper').dir).toBe('');
