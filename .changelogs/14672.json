@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the console messages for a missing and an invalid license key to link to a free trial and a sponsored license.",
+  "type": "changed",
+  "issueOrPR": 14672,
+  "breaking": false,
+  "framework": "none"
+}
