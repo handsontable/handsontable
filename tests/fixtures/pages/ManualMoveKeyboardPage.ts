@@ -230,6 +230,23 @@ export class ManualMoveKeyboardPage {
   }
 
   /**
+   * Makes the next `afterColumnMove` throw, as a broken listener of an application does.
+   */
+  async throwFromNextMove(): Promise<void> {
+    await this.page.evaluate(() => {
+      const { hot } = window as unknown as HotWindow;
+      let thrown = false;
+
+      hot.addHook('afterColumnMove', () => {
+        if (!thrown) {
+          thrown = true;
+          throw new Error('A listener failed');
+        }
+      });
+    });
+  }
+
+  /**
    * Runs an empty `batch()`, an operation that writes nothing.
    */
   async runEmptyBatch(): Promise<void> {

@@ -83,6 +83,10 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   a hide, a sort and a `batch()`. A change a move hook makes during a step runs inside the move and stays in it. The
   grid's own measurements (`_batchExecutionWithoutHooks()`) go through `runBookkeeping()`, which joins the held move:
   otherwise AutoColumnSize measuring a column after a step ended the move.
+- **A move hook that throws ends the mode.** The order may have changed while the selection stayed behind, so the next
+  arrow moved another column. `#runInStep()` catches the error inside the hold, ends the move and throws it again: an
+  error that leaves `hold.resume()` settles the transaction at once, and the rest of the move became a second undo step.
+  Bookkeeping that throws inside the held step does not settle it (`runBookkeeping()`).
 - **The labels and the start announcement have a plural.** The four item phrases and the two `*_STARTED` phrases are
   `[singular, plural]` pairs, and `getPluralForm()` picks by the size of the selected block.
 - **Every step goes through `drag*()`, not `move*()`.** `drag*()` converts the drop index with `countFinalIndex()`

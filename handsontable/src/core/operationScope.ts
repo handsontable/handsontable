@@ -67,6 +67,14 @@ export interface OperationHold {
   release(): void;
 }
 
+/**
+ * A hold that ends before something else opens a transaction.
+ */
+interface YieldingHold {
+  transaction: OperationTransaction;
+  onForeignOperation: () => void;
+}
+
 type OpenListener = (transaction: OperationTransaction) => void;
 type SettleListener = (transaction: OperationTransaction) => void;
 
@@ -131,10 +139,10 @@ export class OperationScope {
    */
   #broken = new WeakSet<OperationTransaction>();
   /**
-   * The held transactions that end before something else opens one (`hold(onForeignOperation)`), in the order
-   * their holds were taken.
+   * The holds that end before something else opens a transaction (`hold(onForeignOperation)`), in the order they
+   * were taken. A hold leaves the set when it is released, and when its transaction settles.
    */
-  #yieldingHolds: Map<OperationTransaction, () => void> = new Map();
+  #yieldingHolds: Set<YieldingHold> = new Set();
   /**
    * The order each journal entry was recorded in, across every transaction – what puts the entries of
    * two transactions that ran interleaved back into one sequence.
@@ -298,7 +306,8 @@ export class OperationScope {
   /**
    * Runs the callback as an operation of the grid's own bookkeeping (a measured size, the page of an
    * automatic page size), which changes nothing a user did. It is `run()`, except that a step a gesture holds
-   * open between its steps (`hold(onForeignOperation)`) takes it in and goes on, instead of ending.
+   * open between its steps (`hold(onForeignOperation)`) takes it in and goes on, instead of ending. Bookkeeping
+   * that throws does not settle that step, because the gesture did not fail.
    *
    * @param {string} name The operation name.
    * @param {Function} callback The operation.
@@ -306,10 +315,10 @@ export class OperationScope {
    */
   runBookkeeping<T>(name: string, callback: () => T): T {
     if (this.#suppressDepth === 0 && this.#stack.length === 0) {
-      const [held] = this.#yieldingHolds.keys();
+      const [held] = this.#yieldingHolds;
 
-      if (held && !this.#settled.has(held)) {
-        return this.#runInside(held, callback);
+      if (held) {
+        return this.#runInside(held.transaction, callback, false);
       }
     }
 
@@ -423,8 +432,10 @@ export class OperationScope {
 
     transaction.holds += 1;
 
-    if (onForeignOperation) {
-      this.#yieldingHolds.set(transaction, onForeignOperation);
+    const yieldingHold = onForeignOperation ? { transaction, onForeignOperation } : null;
+
+    if (yieldingHold) {
+      this.#yieldingHolds.add(yieldingHold);
     }
 
     let released = false;
@@ -451,8 +462,8 @@ export class OperationScope {
         released = true;
         transaction.holds -= 1;
 
-        if (onForeignOperation) {
-          this.#yieldingHolds.delete(transaction);
+        if (yieldingHold) {
+          this.#yieldingHolds.delete(yieldingHold);
         }
 
         this.#settleIfDone(transaction);
@@ -531,9 +542,11 @@ export class OperationScope {
    *
    * @param {OperationTransaction} transaction The held transaction.
    * @param {Function} callback The continuation.
+   * @param {boolean} [settlesOnError=true] Whether a callback that throws aborts the transaction and settles it
+   * without waiting for its holds.
    * @returns {*} The callback's return value.
    */
-  #runInside<T>(transaction: OperationTransaction, callback: () => T): T {
+  #runInside<T>(transaction: OperationTransaction, callback: () => T, settlesOnError = true): T {
     const isOpen = this.#stack.includes(transaction);
 
     if (!isOpen) {
@@ -551,7 +564,7 @@ export class OperationScope {
 
       return result;
     } finally {
-      if (threw) {
+      if (threw && settlesOnError) {
         transaction.aborted = true;
         this.#broken.add(transaction);
       }
@@ -575,9 +588,11 @@ export class OperationScope {
    * Tells the gestures that hold a step open to end, before a transaction of something else opens.
    */
   #yieldHolds() {
-    Array.from(this.#yieldingHolds).forEach(([transaction, onForeignOperation]) => {
-      this.#yieldingHolds.delete(transaction);
-      onForeignOperation();
+    Array.from(this.#yieldingHolds).forEach((yieldingHold) => {
+      // ending one gesture can release another hold of the snapshot, or settle its transaction
+      if (this.#yieldingHolds.delete(yieldingHold)) {
+        yieldingHold.onForeignOperation();
+      }
     });
   }
 
@@ -604,6 +619,11 @@ export class OperationScope {
     }
 
     this.#settled.add(transaction);
+    this.#yieldingHolds.forEach((yieldingHold) => {
+      if (yieldingHold.transaction === transaction) {
+        this.#yieldingHolds.delete(yieldingHold);
+      }
+    });
     this.#settleListeners.forEach(listener => listener(transaction));
   }
 }

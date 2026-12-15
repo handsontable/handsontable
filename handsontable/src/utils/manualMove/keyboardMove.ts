@@ -609,13 +609,37 @@ export class KeyboardMove {
   }
 
   /**
-   * Runs the callback inside the undo step the keyboard move holds.
+   * Runs the callback inside the undo step the keyboard move holds. A callback that throws (a listener of a move
+   * hook) ends the move: the order may have changed with the selection left behind, so the next arrow key would move
+   * other tracks. The error is caught inside the step, so the step is still recorded as one.
    *
    * @param {Function} callback The callback.
    * @returns {boolean}
    */
   #runInStep(callback: () => boolean): boolean {
-    return this.#pendingStep === null ? callback() : this.#pendingStep.resume(callback);
+    if (this.#pendingStep === null) {
+      return callback();
+    }
+
+    let failure: { error: unknown } | null = null;
+
+    const result = this.#pendingStep.resume(() => {
+      try {
+        return callback();
+      } catch (error) {
+        failure = { error };
+
+        return false;
+      }
+    });
+
+    if (failure !== null) {
+      this.#finish();
+
+      throw (failure as { error: unknown }).error;
+    }
+
+    return result;
   }
 
   /**

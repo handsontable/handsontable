@@ -338,6 +338,30 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.selected()).toEqual([[3, 5, 3, 5]]);
     });
 
+    test('a move hook that throws ends the move, and the move stays one undo step', async({ page }) => {
+      const pageErrors: string[] = [];
+
+      page.on('pageerror', error => pageErrors.push(error.message));
+
+      await grid.cell(1, 1).click();
+      await page.keyboard.press('ControlOrMeta+Alt+g');
+      await page.keyboard.press('ArrowRight');
+      await grid.throwFromNextMove();
+      await page.keyboard.press('ArrowRight');
+
+      await expect.poll(() => pageErrors).toEqual(['A listener failed']);
+      expect(await grid.isMarkedAsMoving('columns')).toBe(false);
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'D1', 'B1', 'E1', 'F1']);
+
+      // the arrow goes back to moving the selection
+      await page.keyboard.press('ArrowRight');
+      expect(await grid.columnOrder()).toEqual(['A1', 'C1', 'D1', 'B1', 'E1', 'F1']);
+
+      await page.keyboard.press('ControlOrMeta+z');
+      expect(await grid.columnOrder()).toEqual(['A1', 'B1', 'C1', 'D1', 'E1', 'F1']);
+      expect(await grid.isUndoAvailable()).toBe(false);
+    });
+
     test('keeps the order when a move hook refuses the move', async() => {
       await grid.vetoMoves();
       await grid.cell(1, 2).click();

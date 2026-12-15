@@ -172,6 +172,59 @@ describe('OperationScope', () => {
       expect(settled.length).toBe(1);
     });
 
+    it('should keep the held transaction open when the bookkeeping throws', () => {
+      let hold;
+
+      scope.run('column_move', undefined, () => {
+        hold = scope.hold(() => {});
+      });
+
+      expect(() => scope.runBookkeeping('batch', () => {
+        throw new Error('measure');
+      })).toThrow('measure');
+      expect(settled.length).toBe(0);
+
+      hold.resume(() => scope.describe({ finalColumnIndex: 2 }));
+      hold.release();
+
+      expect(opened.length).toBe(1);
+      expect(settled.length).toBe(1);
+      expect(settled[0].aborted).toBe(false);
+      expect(settled[0].details).toEqual({ finalColumnIndex: 2 });
+    });
+
+    it('should run the callback of each hold of one transaction, except of a released one', () => {
+      const calls = [];
+      const holds = [];
+
+      scope.run('column_move', undefined, () => {
+        ['first', 'second', 'third'].forEach((name) => {
+          holds.push(scope.hold(() => calls.push(name)));
+        });
+      });
+      holds[2].release();
+      scope.run('change', undefined, () => {});
+
+      expect(calls).toEqual(['first', 'second']);
+    });
+
+    it('should not run the callback of a transaction that settled because its continuation threw', () => {
+      const onForeignOperation = jest.fn();
+      let hold;
+
+      scope.run('column_move', undefined, () => {
+        hold = scope.hold(onForeignOperation);
+      });
+
+      expect(() => hold.resume(() => {
+        throw new Error('continuation');
+      })).toThrow('continuation');
+
+      scope.run('change', undefined, () => {});
+
+      expect(onForeignOperation).not.toHaveBeenCalled();
+    });
+
     it('should run the bookkeeping as an operation of its own when no such hold is open', () => {
       scope.run('change', undefined, () => {
         scope.hold();
