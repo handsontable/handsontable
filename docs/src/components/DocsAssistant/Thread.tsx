@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Message } from './Message';
-import { BACK_TO_BOT_NOTICE_MS, STARTER_SUGGESTIONS, SUPPORT_UI, WELCOME } from './constants';
+import { BACK_TO_BOT_NOTICE_MS, INPUT_PLACEHOLDER, SUPPORT_UI, WELCOME } from './constants';
 import { IconClose, IconRetry, IconSend, IconStop, IllustrationWelcome } from './icons';
 import { outgoingMessage, retryableAssistantId } from './agentReplies';
 import type { ChatMessage } from './useAssistant';
@@ -115,20 +115,6 @@ export function Thread({
               </div>
               <IllustrationWelcome className="da-welcome-illustration" />
             </div>
-            <div className="da-suggestions">
-              {STARTER_SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="da-suggestion"
-                  onClick={() => onSend(s)}
-                  disabled={streaming}
-                >
-                  <span>{s}</span>
-                  <span className="da-suggestion-arrow">→</span>
-                </button>
-              ))}
-            </div>
           </div>
         ) : (
           <div className="da-messages" role="log">
@@ -186,7 +172,13 @@ export function Thread({
           <textarea
             ref={composerRef}
             className="da-input"
-            placeholder={toSupport ? SUPPORT_UI.placeholder : 'Ask a question...'}
+            placeholder={
+              toSupport
+                ? SUPPORT_UI.placeholder
+                : empty
+                  ? INPUT_PLACEHOLDER.empty
+                  : INPUT_PLACEHOLDER.default
+            }
             rows={2}
             value={draft}
             onChange={(e) => {
