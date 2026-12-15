@@ -57,9 +57,13 @@ export class ManualMoveKeyboardPage {
 
   /**
    * Navigates to the fixture and waits for the default grid.
+   *
+   * @param {string} [scheme='light'] The color scheme of the theme.
    */
-  async goto(): Promise<void> {
-    await this.page.goto(`/tests/fixtures/demo/manual-move-keyboard.html?theme=${this.theme}&bundle=${this.bundle}`);
+  async goto(scheme: 'light' | 'dark' = 'light'): Promise<void> {
+    const query = `theme=${this.theme}&bundle=${this.bundle}&scheme=${scheme}`;
+
+    await this.page.goto(`/tests/fixtures/demo/manual-move-keyboard.html?${query}`);
     await awaitBundle(this.page);
     await this.expectBuilt();
   }

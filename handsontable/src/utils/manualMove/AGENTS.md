@@ -53,8 +53,10 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   change, on another key and on `cancel()`; `Escape` announces `Canceled.`, or `MANUAL_MOVE_REFUSED` when a
   `before*Move` hook refused the move back (the block stays and the move is recorded there). While the mode runs the
   grid's root carries `on-keyboard-moving--columns` or `--rows` (`MoveAxis#keyboardMovingClassName`), and the move
-  plugins' stylesheets outline the highlighted headers with `--ht-move-indicator-color`. An outline, not a shadow,
-  so it stays in forced colors mode. `tests/e2e/manual-move-keyboard-cue.spec.ts` pins it on every theme.
+  plugins' stylesheets outline the highlighted headers with `currentcolor`, the header's text color. Not with
+  `--ht-move-indicator-color`: that is the accent color on `main` and `horizon`, which fills a selected header, so the
+  outline of a row move was invisible there. An outline, not a shadow, so it stays in forced colors mode.
+  `tests/e2e/manual-move-keyboard-cue.spec.ts` pins it and its 3:1 contrast on every theme, light and dark.
 - **Any key that is not the mode's own ends the mode** (`onBeforeKeyDown`, registered on `beforeKeyDown`): the
   arrows of the axis, `Enter` and `Escape` pressed with no modifier, the modifiers alone and the starting chord keep
   it (`#isModeKey()`). A mode key with a modifier is another key: `Ctrl`/`Cmd`+`Enter` fills the selection, and while

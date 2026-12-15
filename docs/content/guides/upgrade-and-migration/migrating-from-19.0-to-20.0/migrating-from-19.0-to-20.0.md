@@ -1018,7 +1018,7 @@ const hot = new Handsontable(container, {
 });
 ```
 
-A menu you configure as a list of items shows only the items you list. If one of your entries uses one of the four move keys, that entry becomes the move item: it keeps the move item's action and its hidden and disabled rules, as [step 20](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) describes.
+A menu you configure as a list of items shows only the items you list. If one of your entries uses one of the four move keys, that entry becomes the move item and keeps every property you don't set, as [step 20](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) describes. A `callback` you set replaces the move, but the item still follows the move item's hidden and disabled rules: a `move_row_up` entry shows only for a selection of whole rows, and is disabled at the first row. Give an item of your own a key of its own.
 
 **Do this:** nothing, unless you want the context menu as it was in 19.x. Remove the move keys in an
 [`afterContextMenuDefaultOptions`](@/api/hooks.md#aftercontextmenudefaultoptions) listener that you add with

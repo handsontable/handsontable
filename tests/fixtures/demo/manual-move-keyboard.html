@@ -11,6 +11,11 @@
     if (!window.htTheme) {
       throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
     }
+    // `?scheme=dark` adds the theme's dark class; an unknown value throws, like the theme's.
+    window.htScheme = ({ light: '', dark: '-dark' })[htParams.get('scheme') ?? 'light'];
+    if (window.htScheme === undefined) {
+      throw new Error('Unknown ?scheme= value: ' + JSON.stringify(htParams.get('scheme')));
+    }
     document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
     window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
     if (!window.htBundle) {
@@ -34,7 +39,7 @@
   <script>
     const container = document.querySelector('[data-testid="grid"]');
 
-    container.className = `ht-theme-${window.htTheme}`;
+    container.className = `ht-theme-${window.htTheme}${window.htScheme}`;
 
     window.buildGrid = function(extraSettings) {
       if (window.hot) {
