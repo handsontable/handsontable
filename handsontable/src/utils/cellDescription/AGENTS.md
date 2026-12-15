@@ -19,11 +19,13 @@ and `#describeCell()` after the last `afterRenderer` listener. In between, a plu
   link, read only with link, one per distinct merged phrase), never one per cell. They sit in the root, not in the page's
   portal, because an id has to resolve in the tree the cell is in (a grid inside a shadow root). They are `hidden` and never
   in a cell, so `textContent`, `innerText`, the copied text, the cell's box and its accessible **name** do not change.
-- **The cell's `aria-describedby` keeps the column header first.** Walkontable writes `aria-describedby = <column header id>`
-  on every paint (`3rdparty/walkontable/src/render/cells.ts`, `prepareCellAriaAttributes`), and a renderer's own value
-  survives `restoreCellAriaAttributes`. `applyCellDescription()` runs after that, drops any token that starts with the id
-  prefix, appends the current one, and writes only when the value changes. A grid without column headers has our token
-  alone. A screen reader reads the description after the name and the header, as it reads the header.
+- **When the cell keeps a column header reference, it stays first.** Walkontable writes `aria-describedby = <column header id>`
+  on every paint of a cell another table's row takes (a frozen column's; `3rdparty/walkontable/src/render/cells.ts`,
+  `prepareCellAriaAttributes`), and a renderer's own value survives `restoreCellAriaAttributes`. A cell of the grid row's
+  own table gets its header from the table and has no reference (DEV-3652), so it has our token alone, as a grid without
+  column headers does. `applyCellDescription()` runs after that, drops any token that starts with the id prefix, appends
+  the current one, and writes only when the value changes. A screen reader reads the description after the name and the
+  header.
 
 | Rank | Part | Fed by |
 |---|---|---|

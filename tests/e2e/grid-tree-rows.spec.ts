@@ -73,6 +73,30 @@ test.describe('the grid as one tree of rows', () => {
       .toEqual({ parentRole: 'presentation', sectionRole: null, ownerRole: 'row', ownerIsParent: false });
   });
 
+  // The columns each preset freezes: a frozen column's cell is drawn by an inline overlay and taken into the
+  // grid row through `aria-owns`.
+  const FROZEN_COLUMNS: Record<FrozenEdges, string[]> = {
+    none: [],
+    'top-start': ['A'],
+    'bottom-end': ['E'],
+    all: ['A', 'E'],
+  };
+
+  for (const edges of EDGES) {
+    test(`only a cell another table's row takes points at its column header (frozen edges: ${edges})`, async() => {
+      await grid.goto(edges);
+
+      // A cell of the grid row's own table gets its column header from the table, and a reference would make
+      // NVDA read the header twice. Firefox ignores `aria-owns` on a row, so a taken cell keeps the reference.
+      const expected = Object.fromEntries(FULL_GRID.slice(1).flatMap(row => row.slice(1)).map(cell => [
+        cell,
+        FROZEN_COLUMNS[edges].includes(cell[0]) ? cell[0] : null,
+      ]));
+
+      expect(await grid.columnHeaderReferences()).toEqual(expected);
+    });
+  }
+
   test('a grid without headers reads as its rows of cells', async() => {
     await grid.goto('all', 'off');
 

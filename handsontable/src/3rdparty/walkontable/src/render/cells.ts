@@ -19,6 +19,7 @@ import {
   setAttributeIfChanged,
   setAttributeIfMissing,
 } from './ariaAttributes';
+import { isGridRowOfTable } from '../overlay/ariaCells';
 
 const [ROLE, GRIDCELL] = A11Y_GRIDCELL();
 const TABINDEX = A11Y_TABINDEX(-1)[0];
@@ -216,6 +217,11 @@ export class CellsRenderer extends BaseRenderer {
     const ariaEnabled = this.table.isAriaEnabled();
     const hasColumnHeaders = ariaEnabled && this.table.hasColumnHeaders();
     const columnHeaderIdPrefix = hasColumnHeaders ? this.table.getAriaColumnHeaderIdPrefix() : '';
+    // In a grid that joins its tables into one tree, a cell of the table whose row stands for the grid row is
+    // a natural child of that row, so every browser gives it its column header from the table model, and a
+    // reference would make NVDA say the header twice. Only a cell another table's row takes (`aria-owns`)
+    // keeps the reference: Firefox ignores `aria-owns` on a row and gives such a cell no column.
+    const treeLayout = columnHeaderIdPrefix ? this.table.getAriaTreeLayout() : null;
     const ariaColIndexOffset = ariaEnabled
       ? ((this.table.rowUtils?.deps?.getRowHeaders() as Function[])?.length ?? 0) + 1
       : 0;
@@ -233,6 +239,8 @@ export class CellsRenderer extends BaseRenderer {
 
       const orderView = this.obtainOrderView(TR);
       const rowHeadersView = rowHeaders!.obtainOrderView(TR);
+      const isOwnRowOfGrid = treeLayout !== null && isGridRowOfTable(activeOverlayName, treeLayout, sourceRowIndex);
+      const columnHeaderIdPrefixForRow = isOwnRowOfGrid ? '' : columnHeaderIdPrefix;
 
       orderView
         .prependView(rowHeadersView)
@@ -269,14 +277,14 @@ export class CellsRenderer extends BaseRenderer {
 
         // `aria-colindex` is incremented by both tbody and thead rows.
         const ariaColIndex = ariaEnabled ? String(sourceColumnIndex + ariaColIndexOffset) : '';
-        // Point the cell at its column header so a screen reader announces the header label with the
-        // cell - the header is read after the cell's own name, so "C1" becomes "C1, Position". The
-        // header is stamped by whichever overlay owns the column (master or inline-start), so a cell
+        // Point a cell that another table's row takes at its column header, so a reader that cannot place
+        // it in the table model (Firefox ignores `aria-owns` on a row) still announces the header label.
+        // The header is stamped by whichever overlay owns the column (master or inline-start), so a cell
         // in any overlay resolves to it (see `ownsAriaColumnHeaderId`). The prefix is grid-wide and
         // draw-constant, so a bottom-overlay cell - whose own clone renders no header row - still
-        // gets the reference; it is empty when the grid has no column headers, and then no attribute
-        // is written.
-        const columnHeaderId = columnHeaderIdPrefix ? `${columnHeaderIdPrefix}${sourceColumnIndex}` : '';
+        // gets the reference; it is empty for a cell of the grid row's own table, when the grid has no
+        // column headers, and then no attribute is written.
+        const columnHeaderId = columnHeaderIdPrefixForRow ? `${columnHeaderIdPrefixForRow}${sourceColumnIndex}` : '';
 
         prepareCellAriaAttributes(TD, ariaEnabled, ariaColIndex, columnHeaderId);
 
