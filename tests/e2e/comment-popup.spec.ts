@@ -423,6 +423,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
 
       await expect(grid.errorPopup()).toBeVisible();
       await expect(grid.comment()).toBeVisible();
+      await grid.waitForStackRecorded(true);
 
       await grid.cell(3, 0).hover();
       await page.clock.runFor(HOVER_DELAY_MS * 2);
@@ -453,6 +454,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
 
       await expect(grid.errorPopup()).toBeVisible();
       await expect(grid.comment()).toBeVisible();
+      await grid.waitForStackRecorded(true);
 
       await page.keyboard.press('ArrowDown');
 
@@ -475,6 +477,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
 
       await expect(grid.errorPopup()).toBeVisible();
       await expect(grid.comment()).toBeVisible();
+      await grid.waitForStackRecorded(true);
 
       await grid.parkPointer();
       await page.clock.runFor(HOVER_DELAY_MS * 2);
@@ -499,6 +502,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
 
       await expect(grid.errorPopup()).toBeVisible();
       await expect(grid.comment()).toBeVisible();
+      await grid.waitForStackRecorded(true);
 
       await grid.selectCell(...COMMENT_ONLY);
       await page.clock.runFor(HOVER_DELAY_MS * 2);
@@ -523,6 +527,7 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
 
       await expect(grid.errorPopup()).toBeVisible();
       await expect(grid.comment()).toBeVisible();
+      await grid.waitForStackRecorded(true);
 
       expectTogether(await grid.stackChanges());
 

@@ -709,6 +709,20 @@ export class CommentPopupPage {
   }
 
   /**
+   * Waits until the stack recorder (`startStackRecorder()`) has read the error popup and the comment both shown, or
+   * both hidden, in its latest entry. A visibility assertion does not prove the recorder's task ran: on a busy
+   * machine the next step of a test can close the popups before the recorder reads them.
+   */
+  async waitForStackRecorded(shown: boolean): Promise<void> {
+    await expect.poll(() => this.page.evaluate(() => {
+      const changes = (window as unknown as { htStackChanges: StackChange[] }).htStackChanges;
+      const last = changes[changes.length - 1];
+
+      return last ? last.error && last.comment : null;
+    })).toBe(shown);
+  }
+
+  /**
    * Reads what the stack recorder saw since it started (`startStackRecorder()`).
    */
   async stackChanges(): Promise<StackChange[]> {
