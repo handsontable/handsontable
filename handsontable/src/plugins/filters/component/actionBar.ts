@@ -3,6 +3,7 @@ import {
   LEGACY_BUTTON_CANCEL_CLASS,
   LEGACY_BUTTON_CLASS,
   LEGACY_BUTTON_OK_CLASS,
+  LEGACY_INPUT_CLASS,
   PANEL_ACTIONS_CLASS,
   PANEL_BUTTON_CANCEL_MODIFIER,
   PANEL_BUTTON_CLASS,
@@ -13,7 +14,7 @@ import { addClass, isHTMLElement } from '../../../helpers/dom/element';
 import { arrayEach } from '../../../helpers/array';
 import * as C from '../../../i18n/constants';
 import { BaseComponent } from './_base';
-import { InputUI } from '../ui/input';
+import { ButtonUI } from '../ui/button';
 
 /**
  * @private
@@ -54,20 +55,25 @@ export class ActionBarComponent extends BaseComponent {
 
     this.name = options.name;
 
+    // The shared buttons of the UI layer. The element around each keeps the 19.x class names.
     this.elements.push(
-      new InputUI(hotInstance, {
-        type: 'button',
-        value: C.FILTERS_BUTTONS_OK,
-        className: `${PANEL_BUTTON_CLASS} ${PANEL_BUTTON_OK_MODIFIER} ${LEGACY_BUTTON_CLASS} ${LEGACY_BUTTON_OK_CLASS}`,
+      new ButtonUI(hotInstance, {
+        label: C.FILTERS_BUTTONS_OK,
+        variant: 'primary',
+        className: [
+          PANEL_BUTTON_CLASS, PANEL_BUTTON_OK_MODIFIER, LEGACY_INPUT_CLASS, LEGACY_BUTTON_CLASS, LEGACY_BUTTON_OK_CLASS,
+        ].join(' '),
         identifier: ActionBarComponent.BUTTON_OK
       })
     );
     this.elements.push(
-      new InputUI(hotInstance, {
-        type: 'button',
-        value: C.FILTERS_BUTTONS_CANCEL,
-        className:
-          `${PANEL_BUTTON_CLASS} ${PANEL_BUTTON_CANCEL_MODIFIER} ${LEGACY_BUTTON_CLASS} ${LEGACY_BUTTON_CANCEL_CLASS}`,
+      new ButtonUI(hotInstance, {
+        label: C.FILTERS_BUTTONS_CANCEL,
+        variant: 'secondary',
+        className: [
+          PANEL_BUTTON_CLASS, PANEL_BUTTON_CANCEL_MODIFIER,
+          LEGACY_INPUT_CLASS, LEGACY_BUTTON_CLASS, LEGACY_BUTTON_CANCEL_CLASS,
+        ].join(' '),
         identifier: ActionBarComponent.BUTTON_CANCEL
       })
     );
@@ -81,7 +87,8 @@ export class ActionBarComponent extends BaseComponent {
    */
   registerHooks() {
     arrayEach(this.elements, (element) => {
-      (element as InputUI).addLocalHook('click', (event: Event, button: InputUI) => this.#onButtonClick(event, button));
+      (element as ButtonUI)
+        .addLocalHook('click', (event: Event, button: ButtonUI) => this.#onButtonClick(event, button));
     });
   }
 
@@ -94,7 +101,7 @@ export class ActionBarComponent extends BaseComponent {
     addClass(element, [PANEL_ACTIONS_CLASS, LEGACY_ACTIONS_CLASS]);
 
     arrayEach(this.elements, (ui) => {
-      const el = (ui as InputUI).element;
+      const el = (ui as ButtonUI).element;
 
       if (el) {
         element.appendChild(el);
@@ -120,9 +127,9 @@ export class ActionBarComponent extends BaseComponent {
    * On button click listener.
    *
    * @param {Event} event DOM event.
-   * @param {InputUI} button InputUI object.
+   * @param {ButtonUI} button ButtonUI object.
    */
-  #onButtonClick(event: Event, button: InputUI) {
+  #onButtonClick(event: Event, button: ButtonUI) {
     if (button.options.identifier === ActionBarComponent.BUTTON_OK) {
       this.accept();
     } else {

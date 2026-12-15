@@ -28,7 +28,7 @@ test.describe('filters value list – a named group of checkboxes', { tag: CROSS
 
     // The field that narrows the list sits in a search region, the values in a list, and the two
     // controls above the list are buttons.
-    await expect(group.getByRole('search').getByRole('textbox', { name: 'Filter by value:', exact: true }))
+    await expect(group.getByRole('search').getByRole('searchbox', { name: 'Filter by value:', exact: true }))
       .toBeVisible();
     await expect(group.getByRole('list').getByRole('listitem')).toHaveCount(5);
     await expect(group.getByRole('button', { name: 'Select all', exact: true })).toBeVisible();

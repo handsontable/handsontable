@@ -58,10 +58,11 @@ export interface ButtonOptions extends ControlOptions {
   /**
    * The visual weight. Any other value falls back to `secondary`. `ghost` draws no border and no
    * fill and takes its colors from the icon button tokens (`--ht-icon-button-*`), for a borderless
-   * icon such as a close button. It belongs to the control only: it is not a `ButtonType`, so a
-   * settings value never resolves to it.
+   * icon such as a close button. `link` draws text in the link color, with no border and no fill, for a
+   * text action that sits among other content (the Filters panel's "Select all" and "Select none"). Both
+   * belong to the control only: neither is a `ButtonType`, so a settings value never resolves to them.
    */
-  variant?: ButtonType | 'ghost';
+  variant?: ButtonType | 'ghost' | 'link';
   /**
    * An icon from the theme's icon set.
    */

@@ -42,7 +42,7 @@ visualTest(__filename, {
   await expect(menu.locator('.htUIClearAll button')).toBeFocused();
   await tablePage.keyboard.press('Enter');
   await tablePage.keyboard.press('Tab');
-  await expect(menu.locator('.htUIButtonOK input')).toBeFocused();
+  await expect(menu.locator('.htUIButtonOK button')).toBeFocused();
   await tablePage.keyboard.press('Enter');
 
   await expect(menu).toBeHidden();

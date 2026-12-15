@@ -11,7 +11,8 @@ import { getOperationName } from '../logicalOperationRegisterer';
 import { OPERATION_ID as OPERATION_AND } from '../logicalOperations/conjunction';
 import { OPERATION_ID as OPERATION_OR } from '../logicalOperations/disjunction';
 import { OPERATION_ID as OPERATION_OR_THEN_VARIABLE } from '../logicalOperations/disjunctionWithExtraCondition';
-import { RadioInputUI } from '../ui/radioInput';
+import * as C from '../../../i18n/constants';
+import { RadioGroupUI } from '../ui/radioGroup';
 import type { BaseUI } from '../ui/_base';
 
 const SELECTED_AT_START_ELEMENT_INDEX = 0;
@@ -63,28 +64,29 @@ export class OperatorsComponent extends BaseComponent {
   }
 
   /**
-   * Add RadioInputUI elements to component.
+   * Add the radio group of the operators to the component: one Tab stop, and the arrow keys between And and Or.
    *
    * @private
    */
   buildOperatorsElement(hotInstance: HotInstance) {
     const operationKeys = [OPERATION_AND, OPERATION_OR];
-
-    arrayEach(operationKeys, (operation: string) => {
-      const radioInput = new RadioInputUI(hotInstance, {
-        name: 'operator',
-        label: {
-          htmlFor: operation,
-          textContent: getOperationName(operation)
-        },
-        value: operation,
-        checked: operation === operationKeys[SELECTED_AT_START_ELEMENT_INDEX],
-        id: operation
-      });
-
-      radioInput.addLocalHook('change', (event: Event) => this.#onRadioInputChange(event));
-      this.elements.push(radioInput);
+    const group = new RadioGroupUI(hotInstance, {
+      legend: C.FILTERS_LABELS_OPERATOR,
+      choices: operationKeys.map(operation => ({ value: operation, label: getOperationName(operation) })),
+      value: operationKeys[SELECTED_AT_START_ELEMENT_INDEX],
     });
+
+    group.addLocalHook('change', (event: Event) => this.#onRadioInputChange(event));
+    this.elements.push(group);
+  }
+
+  /**
+   * The radio group of the operators.
+   *
+   * @returns {RadioGroupUI}
+   */
+  #getGroup(): RadioGroupUI {
+    return this.elements[0] as RadioGroupUI;
   }
 
   /**
@@ -93,13 +95,13 @@ export class OperatorsComponent extends BaseComponent {
    * @param {number} searchedIndex Index of radio input to check.
    */
   setChecked(searchedIndex: number) {
-    if (this.elements.length < searchedIndex) {
+    const operationKeys = [OPERATION_AND, OPERATION_OR];
+
+    if (searchedIndex >= operationKeys.length) {
       throwWithCause(toSingleLine`Radio button with index ${searchedIndex} doesn't exist.`);
     }
 
-    arrayEach(this.elements as RadioInputUI[], (element: RadioInputUI, index: number) => {
-      element.setChecked(index === searchedIndex);
-    });
+    this.#getGroup().setValue(operationKeys[searchedIndex]);
   }
 
   /**
@@ -108,13 +110,7 @@ export class OperatorsComponent extends BaseComponent {
    * @returns {string}
    */
   getActiveOperationId(): string {
-    const operationElement = this.elements.find(element => element instanceof RadioInputUI && element.isChecked());
-
-    if (operationElement) {
-      return String((operationElement as RadioInputUI).getValue() ?? OPERATION_AND);
-    }
-
-    return OPERATION_AND;
+    return String(this.#getGroup().getValue() ?? OPERATION_AND);
   }
 
   /**
@@ -135,9 +131,7 @@ export class OperatorsComponent extends BaseComponent {
     this.reset();
 
     if (value && this.getActiveOperationId() !== value) {
-      arrayEach(this.elements as RadioInputUI[], (element: RadioInputUI) => {
-        element.setChecked(element.getValue() === value);
-      });
+      this.#getGroup().setValue(value);
     }
   }
 

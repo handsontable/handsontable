@@ -273,7 +273,7 @@ export class FiltersFixedRowsPage {
    * Confirm the menu with the "OK" button and wait for it to close.
    */
   async confirmMenu(): Promise<void> {
-    await this.menu.locator('.htUIButtonOK input').click();
+    await this.menu.locator('.htUIButtonOK button').click();
     await expect(this.menu).toBeHidden();
   }
 

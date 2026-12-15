@@ -558,7 +558,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
       await conditionsMenu.locator('li', { hasText: /^Is equal to$/ }).click();
       await expect(conditionsMenu).toBeHidden();
 
-      // Setting a condition reveals the AND/OR operators row - two `RadioInputUI` instances.
+      // Setting a condition reveals the AND/OR operators row - the two radios of the shared radio group.
       const operators = menu.locator('.htFiltersMenuOperators');
       const radios = operators.locator('.htUIRadio input[type="radio"]');
 
@@ -594,7 +594,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
       // Click the way a real user does - on the row's label, which is the actual top element at
       // every point in the row (icon included) and natively toggles its associated input.
-      await operators.locator('label[for="disjunction"]').click();
+      await operators.locator('.htUIRadio').filter({ has: operators.page().locator('input[value="disjunction"]') }).click();
       await expect(secondRadio).toBeChecked();
     });
 

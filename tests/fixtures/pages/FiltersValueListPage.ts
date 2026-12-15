@@ -64,8 +64,8 @@ export class FiltersValueListPage {
     // Each of the two condition selects owns a `.htFiltersConditionsMenu` container; only the
     // opened one is rendered.
     this.conditionsMenu = page.locator('.htFiltersConditionsMenu:visible');
-    this.okButton = this.menu.locator('.htUIButtonOK input');
-    this.cancelButton = this.menu.locator('.htUIButtonCancel input');
+    this.okButton = this.menu.locator('.htUIButtonOK button');
+    this.cancelButton = this.menu.locator('.htUIButtonCancel button');
     // The two links above the list, found by the plugin's class names and not by their text, which
     // follows the language and the default label.
     this.valueActionLinks = this.menu.locator('.htUIMultipleSelect button');

@@ -41,13 +41,13 @@ visualTest(__filename, {
   await tablePage.keyboard.press('Tab'); // the "Select none" link
   await tablePage.keyboard.press('Tab'); // the list of values, one stop
   await tablePage.keyboard.press('Tab');
-  await expect(menu.locator('.htUIButtonOK input')).toBeFocused();
+  await expect(menu.locator('.htUIButtonOK button')).toBeFocused();
 
   // the "OK" button focused
   await tablePage.screenshot({ path: helpers.screenshotPath() });
 
   await tablePage.keyboard.press('Tab');
-  await expect(menu.locator('.htUIButtonCancel input')).toBeFocused();
+  await expect(menu.locator('.htUIButtonCancel button')).toBeFocused();
 
   // the "Cancel" button focused
   await tablePage.screenshot({ path: helpers.screenshotPath() });

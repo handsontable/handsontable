@@ -5,9 +5,10 @@
 
 @mixin output {
   .handsontable {
-    // The 20.0 class name and the 19.x one (a legacy name, kept), which also styles a radio an application builds
-    // with it.
-    :is(.htUIRadio, .ht-filters-panel__operator-option) {
+    // The 20.0 class name and the 19.x one (a legacy name, kept), for a radio an application builds with them. The
+    // panel builds the And/Or operators with the shared radio group, whose radios (`ht-radio`) keep both names and
+    // draw themselves.
+    :is(.htUIRadio, .ht-filters-panel__operator-option):not(.ht-radio) {
       position: relative;
       display: inline-flex;
       margin: 0;

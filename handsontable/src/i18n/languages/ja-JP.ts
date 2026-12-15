@@ -116,6 +116,7 @@ const dictionary = {
   [C.FILTERS_LABELS_DISJUNCTION]: 'もしくは',
   [C.FILTERS_LABELS_SECOND_CONDITION]: '2 番目の条件',
   [C.FILTERS_LABELS_PANEL]: 'フィルター',
+  [C.FILTERS_LABELS_OPERATOR]: '条件の結合',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'すべて選択',
   [C.FILTERS_BUTTONS_CLEAR]: 'すべて選択解除',

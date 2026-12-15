@@ -325,13 +325,13 @@ describe('Filters UI', () => {
 
     // Select "OR"
     await simulateClick(conditionRadioInput(1).element.querySelector('input'));
-    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
     await dropdownMenu(2);
 
     // uncheck the second record
     await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) [type=checkbox]'));
-    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
     hot().alter('insert_col_start', 0);
     hot().alter('remove_col', 2);
@@ -399,7 +399,7 @@ describe('Filters UI', () => {
     await openDropdownByConditionMenu();
     await selectDropdownByConditionMenuOption('Is empty');
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'))
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'))
       .simulate('click');
 
     expect(getSelectedRange()).toBeUndefined();
@@ -407,7 +407,7 @@ describe('Filters UI', () => {
     await dropdownMenu(2);
     await openDropdownByConditionMenu();
     await selectDropdownByConditionMenuOption('None');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'))
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'))
       .simulate('click');
 
     expect(getSelectedRange()).toEqualCellRange(['highlight: 0,2 from: 0,2 to: 0,2']);
@@ -428,7 +428,7 @@ describe('Filters UI', () => {
     await openDropdownByConditionMenu();
     await selectDropdownByConditionMenuOption('Is empty');
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'))
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'))
       .simulate('click');
 
     expect(getSelectedRange()).toEqualCellRange(['highlight: -1,2 from: -1,2 to: -1,2']);
@@ -437,7 +437,7 @@ describe('Filters UI', () => {
     await openDropdownByConditionMenu();
     await selectDropdownByConditionMenuOption('None');
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'))
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'))
       .simulate('click');
 
     expect(getSelectedRange()).toEqualCellRange(['highlight: -1,2 from: -1,2 to: -1,2']);
@@ -458,7 +458,7 @@ describe('Filters UI', () => {
       await openDropdownByConditionMenu();
       await selectDropdownByConditionMenuOption('Is empty');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'))
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'))
         .simulate('click');
 
       expect(getData().length).toBe(0);
@@ -467,7 +467,7 @@ describe('Filters UI', () => {
       await openDropdownByConditionMenu();
       await selectDropdownByConditionMenuOption('None');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'))
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'))
         .simulate('click');
 
       expect(getData().length).toBe(39);
@@ -491,7 +491,7 @@ describe('Filters UI', () => {
       // Greater than 12
       document.activeElement.value = '12';
       await keyUp('2');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getData().length).toEqual(27);
       expect(getData()[0][0]).toBe(13);
@@ -522,7 +522,7 @@ describe('Filters UI', () => {
       // Contains ej
       document.activeElement.value = 'ej';
       await keyUp('j');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getData().length).toEqual(1);
       expect(getData()[0][0]).toBe(23);
@@ -548,7 +548,7 @@ describe('Filters UI', () => {
       await dropdownMenu(3);
       await openDropdownByConditionMenu();
       await selectDropdownByConditionMenuOption('Yesterday');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getData().length).toEqual(3);
       expect(getData()[0][0]).toBe(26);
@@ -587,7 +587,7 @@ describe('Filters UI', () => {
 
       await keyUp('t');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getData().length).toEqual(18);
       expect(getData()[0][0]).toBe(1);
@@ -620,7 +620,7 @@ describe('Filters UI', () => {
       $(byValueBoxRootElement()).find('li:nth-child(3) :checkbox').simulate('click');
       $(byValueBoxRootElement()).find('li:nth-child(4) :checkbox').simulate('click');
       $(byValueBoxRootElement()).find('li:nth-child(5) :checkbox').simulate('click');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getData().length).toBe(10);
       expect(getDataAtCol(2).join())
@@ -647,7 +647,7 @@ describe('Filters UI', () => {
 
       await keyUp('5');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getData().length).toEqual(1);
 
@@ -661,7 +661,7 @@ describe('Filters UI', () => {
 
       await keyUp('8');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(16);
 
@@ -689,7 +689,7 @@ describe('Filters UI', () => {
 
       await keyUp('8');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getData().length).toBe(7);
 
@@ -702,7 +702,7 @@ describe('Filters UI', () => {
       await sleep(208);
       await dropdownMenu(0);
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(16);
 
@@ -723,13 +723,13 @@ describe('Filters UI', () => {
       await sleep(208);
 
       byValueMultipleSelect().setValue(['Bowie', 'Coral']);
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await dropdownMenu(2);
       await sleep(208);
 
       byValueMultipleSelect().setValue(['Alamo', 'Coral', 'Canby']);
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getDataAtCol(2).join()).toBe('Alamo,Canby,Coral');
     });
@@ -757,7 +757,7 @@ describe('Filters UI', () => {
 
       await keyUp('2');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await dropdownMenu(2);
       await openDropdownByConditionMenu();
@@ -768,7 +768,7 @@ describe('Filters UI', () => {
 
       await keyUp('b');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       // this condition needs extra time to apply filters
       await sleep(16);
@@ -781,7 +781,7 @@ describe('Filters UI', () => {
 
       await keyUp('n');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(16);
 
@@ -821,7 +821,7 @@ describe('Filters UI', () => {
       document.activeElement.value = '12';
 
       await keyUp('2');
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await dropdownMenu(2);
       await openDropdownByConditionMenu();
@@ -830,14 +830,14 @@ describe('Filters UI', () => {
 
       document.activeElement.value = 'b';
       await keyUp('b');
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await dropdownMenu(4);
       // uncheck first record
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
 
       await sleep(208);
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await sleep(16);
 
@@ -878,7 +878,7 @@ describe('Filters UI', () => {
       document.activeElement.value = '12';
 
       await keyUp('2');
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await dropdownMenu(2);
       await openDropdownByConditionMenu();
@@ -889,7 +889,7 @@ describe('Filters UI', () => {
       document.activeElement.value = 'b';
 
       await keyUp('b');
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       // Change first added filter condition. First added condition is responsible for defining data root chain.
       await dropdownMenu(0);
@@ -903,7 +903,7 @@ describe('Filters UI', () => {
       inputs[1].value = '15';
       await keyUp('1', { target: inputs[0] });
       await keyUp('5', { target: inputs[1] });
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await sleep(16);
 
@@ -936,7 +936,7 @@ describe('Filters UI', () => {
       // Greater than 25
       document.activeElement.value = '25';
       await keyUp('5');
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await dropdownMenu(2);
       await sleep(208);
@@ -945,7 +945,7 @@ describe('Filters UI', () => {
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(3) [type=checkbox]'));
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(4) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await dropdownMenu(1);
       await sleep(208);
@@ -953,7 +953,7 @@ describe('Filters UI', () => {
       // uncheck
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       expect(byValueMultipleSelect().getItems().length).toBe(11);
       expect(byValueMultipleSelect().getValue().length).toBe(9);
@@ -964,7 +964,7 @@ describe('Filters UI', () => {
       // uncheck
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       expect(byValueMultipleSelect().getItems().length).toBe(3);
       expect(byValueMultipleSelect().getValue().length).toBe(1);
@@ -976,7 +976,7 @@ describe('Filters UI', () => {
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(3) [type=checkbox]'));
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(4) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await dropdownMenu(1);
       await sleep(208);
@@ -1005,7 +1005,7 @@ describe('Filters UI', () => {
       await dropdownMenu(1);
       await openDropdownByConditionMenu();
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await sleep(208);
       await alter('remove_col', 0);
@@ -1049,7 +1049,7 @@ describe('Filters UI', () => {
       await dropdownMenu(1);
 
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(4) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       await sleep(304);
 
@@ -1085,7 +1085,7 @@ describe('Filters UI', () => {
       // disjunction
       $(conditionRadioInput(1).element).find('input[type="radio"]').simulate('click');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
       expect(getData().length).toBe(5);
     });
 
@@ -1111,7 +1111,7 @@ describe('Filters UI', () => {
 
       // conjunction
       $(conditionRadioInput(1).element).find('input[type="radio"]').simulate('click');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await dropdownMenu(1);
       await sleep(304);
@@ -1120,7 +1120,7 @@ describe('Filters UI', () => {
 
       // disjunction
       $(conditionRadioInput(0).element).find('input[type="radio"]').simulate('click');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(304);
 
@@ -1156,7 +1156,7 @@ describe('Filters UI', () => {
 
       await keyUp('e');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getData().length).toBe(3);
 
@@ -1166,14 +1166,14 @@ describe('Filters UI', () => {
       // disjunction
       $(conditionRadioInput(1).element).find('input[type="radio"]').simulate('click');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
       expect(getData().length).toBe(7);
 
       await dropdownMenu(1);
       await sleep(304);
       // conjunction
       $(conditionRadioInput(0).element).find('input[type="radio"]').simulate('click');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       expect(getData().length).toBe(3);
     });
@@ -1205,7 +1205,7 @@ describe('Filters UI', () => {
 
       await keyUp('e');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(208);
       await dropdownMenu(1);
@@ -1215,7 +1215,7 @@ describe('Filters UI', () => {
 
       await keyUp('Backspace');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(208);
 
@@ -1249,7 +1249,7 @@ describe('Filters UI', () => {
 
       await keyUp('e');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(304);
       await dropdownMenu(1);
@@ -1258,7 +1258,7 @@ describe('Filters UI', () => {
       await openDropdownByConditionMenu('second');
       await selectDropdownByConditionMenuOption('None', 'second');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(304);
 
@@ -1287,7 +1287,7 @@ describe('Filters UI', () => {
 
       await keyUp('m');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(16);
 
@@ -1302,7 +1302,7 @@ describe('Filters UI', () => {
 
       // disjunction
       $(conditionRadioInput(1).element).find('input[type="radio"]').simulate('click');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(16);
 
@@ -1336,7 +1336,7 @@ describe('Filters UI', () => {
 
       await keyUp('e');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await dropdownMenu(1);
       await sleep(208);
@@ -1345,7 +1345,7 @@ describe('Filters UI', () => {
       // so the item to uncheck is picked by its label.
       await uncheckByValueItem('Mathis Boone');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(16);
 
@@ -1384,7 +1384,7 @@ describe('Filters UI', () => {
 
       // Alice Blake
       $multipleSelectElements.eq(0).simulate('click');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(16);
 
@@ -1429,7 +1429,7 @@ describe('Filters UI', () => {
       await waitUntil(() => findValue() !== undefined);
       await simulateClick(findValue().querySelector('input'));
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await sleep(16);
 
@@ -1481,7 +1481,7 @@ describe('Filters UI', () => {
       await dropdownMenu(1);
       await sleep(208);
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await dropdownMenu(1);
       await sleep(208);
@@ -1515,7 +1515,7 @@ describe('Filters UI', () => {
       // so the item to uncheck is picked by its label.
       await uncheckByValueItem('Mathis Boone');
 
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await dropdownMenu(1);
       await sleep(208);
@@ -1552,7 +1552,7 @@ describe('Filters UI', () => {
         .querySelectorAll('.ht-filters-value-list li input'));
 
       $multipleSelectElements.eq(0).simulate('click');
-      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
       await dropdownMenu(1);
       await sleep(208);
@@ -1593,7 +1593,7 @@ describe('Filters UI', () => {
       document.activeElement.value = 'c';
       document.activeElement.dispatchEvent(event);
 
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       expect(getData()[0][2]).toBe('Cascades');
       expect(getData().length).toBe(5);
@@ -1633,7 +1633,7 @@ describe('Filters UI', () => {
 
       await sleep(208);
 
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
 
       expect(getData()[0][2]).toBe('Canby');
       expect(getData().length).toBe(1);
@@ -1967,7 +1967,7 @@ describe('Filters UI', () => {
 
     await dropdownMenu(0);
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'))
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'))
       .simulate('click');
 
     expect(onErrorSpy).not.toHaveBeenCalled();
@@ -2072,7 +2072,7 @@ describe('Filters UI', () => {
 
     await dropdownMenu(1);
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'))
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'))
       .simulate('click');
 
     expect(countRows()).toBe(1);

@@ -121,6 +121,7 @@ const dictionary = {
   [C.FILTERS_LABELS_DISJUNCTION]: 'Ili',
   [C.FILTERS_LABELS_SECOND_CONDITION]: 'Drugi uslov',
   [C.FILTERS_LABELS_PANEL]: 'Filteri',
+  [C.FILTERS_LABELS_OPERATOR]: 'Kombinovanje uslova',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Selektuj sve',
   [C.FILTERS_BUTTONS_CLEAR]: 'Poništi izbor',

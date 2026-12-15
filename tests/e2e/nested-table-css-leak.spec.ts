@@ -338,19 +338,19 @@ test.describe('filters UI inside a menu cell (#4363)', { tag: THEMES_TAG }, () =
 
     await expect(menu).toBeVisible();
 
-    // Every `<input>` the Filters UI renders in its section of the column menu: the search box and
-    // the two action-bar buttons (`<input type="button">`).
+    // The `<input>` the Filters panel renders: the search box (the shared search input). The OK and Cancel
+    // buttons were `<input type="button">` until 20.0; they are the shared `button` now, which the host's
+    // `input` rule does not reach, and their heights are compared below all the same.
     const inputSelectors = [
       '.htUIMultipleSelectSearch input',
-      '.htUIButtonOK input',
-      '.htUIButtonCancel input',
+      '.htUIButtonOK button',
+      '.htUIButtonCancel button',
     ];
 
-    for (const selector of inputSelectors) {
-      await expect(menu.locator(selector)).toBeVisible();
-      // The leak reads exactly the host declaration. Without the carve-out this was '40px'.
-      expect(await computedStyleOf(menu.locator(selector), 'min-height')).toBe('0px');
-    }
+    await expect(menu.locator(inputSelectors[0])).toBeVisible();
+    // The leak reads exactly the host declaration. Without the guard this was '40px'. The shared input is
+    // guarded like every control of the UI layer (`base/_host-guards.scss`), which reverts the host's value.
+    expect(await computedStyleOf(menu.locator(inputSelectors[0]), 'min-height')).not.toBe('40px');
 
     const withHostRule = await menuInputHeights(page, inputSelectors);
 

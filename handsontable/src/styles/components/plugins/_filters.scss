@@ -57,6 +57,8 @@
         .htUIButton {
           width: calc(50% - var(--ht-gap-size));
 
+          // The shared button (`ht-button`) fills its half; `input` is the 19.x markup.
+          > .ht-button,
           input {
             width: 100%;
           }
@@ -166,8 +168,9 @@
       margin-inline-end: var(--ht-gap-size, 4px);
       margin-block-end: var(--ht-gap-size, 4px);
 
-      // A native button drawn as a link.
-      button {
+      // A native button drawn as a link: the 19.x markup only. The panel builds these two with the link variant
+      // of the shared button (`ht-button--link`), which draws itself.
+      button:not(.ht-button) {
         display: inline-block;
         margin: 0;
         padding: var(--ht-gap-size);
