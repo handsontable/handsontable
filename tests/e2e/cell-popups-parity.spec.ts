@@ -544,3 +544,45 @@ for (const direction of ['ltr', 'rtl'] as const) {
   });
 }
 
+/**
+ * A Tab from a field above the grid selects the first cell, and a Shift+Tab from a field below it selects the last
+ * one. The entry cell is selected from the focus catcher's `focus` event, after the `keydown` ended, and the scope
+ * activation runs as a keyboard move, so the entry cell's popups open at once, whatever the cell holds.
+ */
+const TAB_ENTRIES: Array<{ name: string, key: string, from: 'above' | 'below', cell: readonly [number, number] }> = [
+  { name: 'Tab from a field above the grid', key: 'Tab', from: 'above', cell: [0, 0] },
+  { name: 'Shift+Tab from a field below the grid', key: 'Shift+Tab', from: 'below', cell: [39, 4] },
+];
+
+for (const direction of ['ltr', 'rtl'] as const) {
+  test.describe(`cell popup parity, Tab into the grid (${direction})`, { tag: THEMES_TAG }, () => {
+    for (const entry of TAB_ENTRIES) {
+      for (const variant of VARIANTS) {
+        test(`${entry.name} onto a cell with the ${variant} opens it at once`, async({ page, theme, bundle }) => {
+          await page.clock.install();
+
+          const grid = new CellPopupParityPage(page, theme, bundle);
+
+          await grid.goto({ direction });
+          await grid.scrollGridToCell(...entry.cell);
+          await grid.validateLikeQty(...entry.cell);
+          await grid.setUpVariant(variant, entry.cell);
+          await grid.deselect();
+          await grid.parkPointer();
+
+          const fields = await grid.addFieldsAroundGrid();
+
+          await fields[entry.from].focus();
+          await expectOwners(grid, page, { error: null, comment: null }, 'the field holds the focus');
+
+          await page.keyboard.press(entry.key);
+          await expect(grid.cell(...entry.cell)).toBeFocused();
+
+          expect(await grid.popupOwners(), 'at once, with no timer run').toEqual(ownersOf(entry.cell, variant));
+          await expectOwners(grid, page, ownersOf(entry.cell, variant), 'the entry cell\'s popups open');
+        });
+      }
+    }
+  });
+}
+

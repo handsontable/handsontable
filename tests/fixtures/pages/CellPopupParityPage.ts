@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { CommentPopupPage, type Box } from './CommentPopupPage';
 
 /**
@@ -36,7 +36,10 @@ interface ParityWindow {
     getSourceData(): unknown[][];
     loadData(data: unknown[][]): void;
     setDataAtCell(row: number, col: number, value: unknown): void;
+    getCellMeta(row: number, col: number): { validator?: unknown };
+    setCellMeta(row: number, col: number, key: string, value: unknown): void;
     selectCell(row: number, col: number): void;
+    scrollViewportTo(options: { row?: number, col?: number, verticalSnap?: 'top' | 'bottom' }): boolean;
     updateSettings(settings: Record<string, unknown>): void;
     getCell(row: number, col: number, topmost?: boolean): HTMLElement | null;
     getPlugin(name: 'comments'): {
@@ -85,6 +88,48 @@ export class CellPopupParityPage extends CommentPopupPage {
     } else {
       await expect(this.cell(row, col)).toHaveClass(/htInvalid/);
     }
+  }
+
+  /**
+   * Scrolls the grid's holder through the API until the cell is drawn, with no pointer involved.
+   */
+  async scrollGridToCell(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => {
+      (window as unknown as ParityWindow).hot.scrollViewportTo({ row: r, col: c, verticalSnap: 'bottom' });
+    }, [row, col]);
+    await expect(this.cell(row, col)).toBeVisible();
+  }
+
+  /**
+   * Gives a cell the quantity validator of column 0, so a value of 500 makes it invalid.
+   */
+  async validateLikeQty(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => {
+      const { hot } = window as unknown as ParityWindow;
+
+      hot.setCellMeta(r, c, 'validator', hot.getCellMeta(0, 0).validator);
+    }, [row, col]);
+  }
+
+  /**
+   * Adds a text field before the grid and one after it, so a Tab from the first or a Shift+Tab from the second
+   * enters the grid.
+   */
+  async addFieldsAroundGrid(): Promise<{ above: Locator, below: Locator }> {
+    await this.page.evaluate(() => {
+      const host = document.querySelector('[data-testid="grid-host"]')!;
+      const above = document.createElement('input');
+      const below = document.createElement('input');
+
+      above.setAttribute('data-testid', 'field-above');
+      above.setAttribute('aria-label', 'Field above');
+      below.setAttribute('data-testid', 'field-below');
+      below.setAttribute('aria-label', 'Field below');
+      host.before(above);
+      host.after(below);
+    });
+
+    return { above: this.page.getByTestId('field-above'), below: this.page.getByTestId('field-below') };
   }
 
   /**
