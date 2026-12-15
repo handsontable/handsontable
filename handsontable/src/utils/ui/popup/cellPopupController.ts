@@ -820,7 +820,9 @@ class CellPopupController {
 
   /**
    * The open step of the hover: every member with content for the cell shows there, except one the selection
-   * shows there already; a member the pointer or the API showed at another cell and without content here closes.
+   * shows there already. One cell's stack shows at a time, and the pointer takes over: a member shown at another
+   * cell and without content here closes, also one the selection showed (`#sync()` shows it again once the pointer
+   * left). A member an edit shows, or one that is edited, stays.
    *
    * @param {PopupCell} cell The cell.
    */
@@ -842,7 +844,7 @@ class CellPopupController {
         if (!(isSamePopupCell(entry.cell, cell) && entry.shownBy !== 'api') && entry.shownBy !== 'edit') {
           toShow.push(entry);
         }
-      } else if (entry.shownBy === 'hover' || entry.shownBy === 'api') {
+      } else if (entry.shownBy !== null && entry.shownBy !== 'edit' && !this.#isEditing(entry)) {
         this.#close(entry);
       }
     });
@@ -1010,9 +1012,10 @@ class CellPopupController {
    * the error popup of a rejected edit. The stack shows while a key moved the selection to the cell
    * (`isKeyDownInProgress()` of the grid's shortcut manager, which counts the grid's own menus) and the cell is in
    * the grid's view; each popup shows when it has something for the cell and Escape did not hide it there.
-   * Otherwise each popup the selection opened hides. A popup the pointer moved to another cell keeps it until the
-   * selection moves. A call that changes nothing does nothing, so the stack follows the state of the grid, not the
-   * events on the way.
+   * Otherwise each popup the selection opened hides. One cell's stack shows at a time: while the pointer holds
+   * another cell (`#isPointerElsewhere()`), a hidden popup of the selected cell stays hidden until the pointer
+   * leaves; a key move takes the stack back and closes what the pointer showed elsewhere. A call that changes
+   * nothing does nothing, so the stack follows the state of the grid, not the events on the way.
    */
   #sync(): void {
     if (this.#syncing) {
@@ -1039,6 +1042,7 @@ class CellPopupController {
 
       const cell = this.#syncedCell;
       const toShow: Entry[] = [];
+      const pointerHolds = cell !== null && !(moved && this.#byKey) && this.#isPointerElsewhere(cell);
 
       this.#sorted().forEach((entry) => {
         if (this.#isEditing(entry) || entry.shownBy === 'edit') {
@@ -1050,7 +1054,7 @@ class CellPopupController {
           const keeps = entry.cell !== null &&
             (!moved || (entry.shownBy === 'selection' && isSamePopupCell(cell, entry.cell)));
 
-          if (!keeps) {
+          if (!keeps && !pointerHolds) {
             toShow.push(entry);
           }
         } else if (entry.shownBy === 'selection') {
@@ -1059,6 +1063,7 @@ class CellPopupController {
       });
 
       if (cell && toShow.length > 0) {
+        this.#closeElsewhere(cell);
         this.#showEntries(toShow, cell, 'selection');
       } else {
         this.#placeAll();
@@ -1066,6 +1071,40 @@ class CellPopupController {
     } finally {
       this.#syncing = false;
     }
+  }
+
+  /**
+   * Whether the pointer holds another cell than the selected one: a popup the pointer showed stands at another
+   * cell, or the pointer rests on another cell a member has content for. The selected cell's stack then does not
+   * show (one cell's stack at a time), until the pointer leaves or a key moves the selection.
+   *
+   * @param {PopupCell} cell The selected cell.
+   * @returns {boolean}
+   */
+  #isPointerElsewhere(cell: PopupCell): boolean {
+    const entries = this.#sorted();
+    const { pointer } = this.#sources;
+
+    if (entries.some(entry => entry.shownBy === 'hover' && !isSamePopupCell(entry.cell, cell))) {
+      return true;
+    }
+
+    return pointer !== null && !isSamePopupCell(pointer, cell) &&
+      entries.some(entry => this.#hasContent(entry, pointer));
+  }
+
+  /**
+   * Closes the popups the pointer showed at another cell than the one the selection shows its stack at, so a key
+   * move leaves one cell's stack on screen.
+   *
+   * @param {PopupCell} cell The selected cell.
+   */
+  #closeElsewhere(cell: PopupCell): void {
+    this.#sorted().forEach((entry) => {
+      if (entry.shownBy === 'hover' && !isSamePopupCell(entry.cell, cell) && !this.#isEditing(entry)) {
+        this.#close(entry);
+      }
+    });
   }
 
   /**

@@ -18,9 +18,19 @@ export interface ParityState {
   cellBefore: Box | null;
 }
 
+/**
+ * The cell each popup shows for, as `row,col`, or `null` while the popup is closed.
+ */
+export interface PopupOwners {
+  error: string | null;
+  comment: string | null;
+}
+
 interface ParityWindow {
   hot: {
+    guid: string;
     rootDocument: Document;
+    getCoords(element: Element): { row: number, col: number } | null;
     getCurrentThemeName(): string | undefined;
     useTheme(themeName: string): void;
     getSourceData(): unknown[][];
@@ -32,6 +42,7 @@ interface ParityWindow {
     getPlugin(name: 'comments'): {
       setCommentAtCell(row: number, col: number, value: string): void,
       removeCommentAtCell(row: number, col: number): void,
+      range: { from?: { row: number, col: number } },
     };
     getPlugin(name: 'undoRedo'): {
       isUndoAvailable(): boolean;
@@ -180,5 +191,28 @@ export class CellPopupParityPage extends CommentPopupPage {
         cellBefore: boxOf(hot.getCell(r - 1, c, true)),
       };
     }, [row, col] as const);
+  }
+
+  /**
+   * Reads the cell each popup shows for: the cell the error popup is linked to (`aria-describedby`), and the
+   * comment's range. A closed popup reads `null`.
+   */
+  async popupOwners(): Promise<PopupOwners> {
+    return this.page.evaluate(() => {
+      const { hot } = window as unknown as ParityWindow;
+      const isShown = (element: Element | null) => element !== null &&
+        getComputedStyle(element).display !== 'none' && !(element as HTMLElement).hidden &&
+        element.getClientRects().length > 0;
+      const linked = hot.rootDocument.querySelector(`[aria-describedby~="${hot.guid}-validation-message"]`);
+      const errorCoords = linked && isShown(hot.rootDocument.querySelector('.htValidationMessage')) ?
+        hot.getCoords(linked) : null;
+      const { from } = hot.getPlugin('comments').range;
+      const commentShown = isShown(hot.rootDocument.querySelector('.htCommentsContainer .htCommentTextArea'));
+
+      return {
+        error: errorCoords ? `${errorCoords.row},${errorCoords.col}` : null,
+        comment: commentShown && from ? `${from.row},${from.col}` : null,
+      };
+    });
   }
 }

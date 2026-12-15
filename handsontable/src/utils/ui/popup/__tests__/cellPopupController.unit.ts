@@ -242,7 +242,7 @@ describe('addCellPopup', () => {
       ]);
     });
 
-    it('hides the popups a key opened on an API move, keeps the ones the pointer opened, and shows for a key', () => {
+    it('lets the pointer take over a key-opened stack, keeps it on an API move, and gives it back to a key', () => {
       buildGrid();
       add(CELL_POPUP_RANK.validationError, createMember('error', log, { cells: ['0,0'] }));
 
@@ -250,21 +250,47 @@ describe('addCellPopup', () => {
 
       moveByKey([1, 0], 'ArrowUp');
       pointAt(hot!.getCell(1, 1)!);
-      jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY);
+      jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY - 1);
 
-      expect(log).toEqual(['error open 0,0 selection', 'comment open 1,1 hover']);
+      expect(log).toEqual(['error open 0,0 selection']);
 
+      jest.advanceTimersByTime(1);
+
+      expect(log).toEqual(['error open 0,0 selection', 'error close', 'comment open 1,1 hover']);
+
+      hot!.render();
       hot!.selectCell(1, 0);
 
-      expect(log).toEqual(['error open 0,0 selection', 'comment open 1,1 hover', 'error close']);
+      expect(log).toEqual(['error open 0,0 selection', 'error close', 'comment open 1,1 hover']);
       expect(comment.getShownBy()).toBe('hover');
       expect(comment.getCell()).toEqual({ row: 1, col: 1 });
 
       pressKey('ArrowUp');
 
       expect(log).toEqual([
-        'error open 0,0 selection', 'comment open 1,1 hover', 'error close', 'error open 0,0 selection',
+        'error open 0,0 selection', 'error close', 'comment open 1,1 hover', 'comment close',
+        'error open 0,0 selection',
       ]);
+    });
+
+    it('shows the key-opened stack again once the pointer left the cell that took it over', () => {
+      buildGrid();
+      add(CELL_POPUP_RANK.validationError, createMember('error', log, { cells: ['0,0'] }));
+      add(CELL_POPUP_RANK.comment, createMember('comment', log, { cells: ['1,1'] }));
+      moveByKey([1, 0], 'ArrowUp');
+      pointAt(hot!.getCell(1, 1)!);
+      jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY);
+      log.length = 0;
+
+      pointAt(document.body);
+      hot!.render();
+      jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY - 1);
+
+      expect(log).toEqual([]);
+
+      jest.advanceTimersByTime(1);
+
+      expect(log).toEqual(['comment close', 'error open 0,0 selection']);
     });
 
     it('closes a popup whose row is hidden and keeps one that anchors to the nearest visible cell before it', () => {
@@ -488,20 +514,23 @@ describe('addCellPopup', () => {
     it('closes the popups a key and the pointer opened on a theme switch, and opens none again until a move', () => {
       buildGrid();
       add(CELL_POPUP_RANK.validationError, createMember('error', log, { cells: ['0,0'] }));
-      add(CELL_POPUP_RANK.comment, createMember('comment', log, { cells: ['1,1'] }));
+      add(CELL_POPUP_RANK.comment, createMember('comment', log, { cells: ['0,0', '1,1'] }));
       moveByKey([1, 0], 'ArrowUp');
-      pointAt(hot!.getCell(1, 1)!);
-      jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY);
       log.length = 0;
 
       hot!.useTheme('ht-theme-horizon');
 
       expect(log).toEqual(['error close', 'comment close']);
 
+      pointAt(hot!.getCell(1, 1)!);
+      jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY);
+      log.length = 0;
+
+      hot!.useTheme('ht-theme-main');
       hot!.render();
       jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY);
 
-      expect(log).toEqual(['error close', 'comment close']);
+      expect(log).toEqual(['comment close']);
     });
 
     it('closes a popup whose cell has no content after loadData() and refreshes one that still has content', () => {
@@ -549,6 +578,26 @@ describe('addCellPopup', () => {
   describe('Escape', () => {
     it('hides the popups the pointer and a key opened', () => {
       buildGrid();
+      add(CELL_POPUP_RANK.validationError, createMember('error', log, { cells: ['0,0', '1,1'] }));
+      add(CELL_POPUP_RANK.comment, createMember('comment', log, { cells: ['0,0'] }));
+      moveByKey([1, 0], 'ArrowUp');
+      log.length = 0;
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+      expect(log).toEqual(['error close', 'comment close']);
+
+      pointAt(hot!.getCell(1, 1)!);
+      jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY);
+      log.length = 0;
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+      expect(log).toEqual(['error close']);
+    });
+
+    it('keeps the key-opened stack hidden while the pointer rests on the cell whose popups Escape hid', () => {
+      buildGrid();
       add(CELL_POPUP_RANK.validationError, createMember('error', log, { cells: ['0,0'] }));
       add(CELL_POPUP_RANK.comment, createMember('comment', log, { cells: ['1,1'] }));
       moveByKey([1, 0], 'ArrowUp');
@@ -557,8 +606,15 @@ describe('addCellPopup', () => {
       log.length = 0;
 
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      hot!.render();
+      jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY);
 
-      expect(log).toEqual(['error close', 'comment close']);
+      expect(log).toEqual(['comment close']);
+
+      pointAt(document.body);
+      hot!.render();
+
+      expect(log).toEqual(['comment close', 'error open 0,0 selection']);
     });
 
     it('keeps the cell Escape hid closed until the selection and the pointer leave it', () => {

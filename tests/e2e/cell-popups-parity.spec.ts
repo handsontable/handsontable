@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, THEMES_TAG } from '../fixtures/test';
 import {
   CellPopupParityPage,
+  type PopupOwners,
   type ParityState,
   type ParityVariant,
 } from '../fixtures/pages/CellPopupParityPage';
@@ -383,3 +384,71 @@ for (const direction of ['ltr', 'rtl'] as const) {
     }
   });
 }
+
+/**
+ * One cell's stack at a time, and the pointer takes over. While a key-opened stack shows, the pointer resting on
+ * another cell with content shows that cell's stack only, and the selected cell's stack hides. When the pointer
+ * leaves, the selected cell's stack comes back. Each hovered cell holds a stack, an error alone, or a comment
+ * alone, and sits where no popup of the selected cell covers it and the grid needs no scroll to show it in every
+ * theme (a scroll would take the selected cell out of the grid's view).
+ */
+const HOVERED_CELLS: Array<{ name: string, cell: readonly [number, number], holds: ParityVariant }> = [
+  { name: 'both popups', cell: [0, 0], holds: 'stack' },
+  { name: 'an error alone', cell: [1, 0], holds: 'error' },
+  { name: 'a comment alone', cell: [1, 4], holds: 'comment' },
+];
+
+/**
+ * The owners a cell's stack leaves on screen: each popup the cell holds shows for it, the other one is closed.
+ */
+function ownersOf([row, col]: readonly [number, number], holds: ParityVariant): PopupOwners {
+  return {
+    error: holds === 'comment' ? null : `${row},${col}`,
+    comment: holds === 'error' ? null : `${row},${col}`,
+  };
+}
+
+/**
+ * Waits for the owners, runs the clock past every popup timer, and checks that they held.
+ */
+async function expectOwners(grid: CellPopupParityPage, page: Page, expected: PopupOwners, step: string) {
+  await expect.poll(() => grid.popupOwners(), { message: step }).toEqual(expected);
+  await page.clock.runFor(PAST_ALL_TIMERS);
+  await grid.settleFrames();
+  expect(await grid.popupOwners(), `${step}, after every timer`).toEqual(expected);
+}
+
+for (const direction of ['ltr', 'rtl'] as const) {
+  test.describe(`cell popup parity, one stack at a time (${direction})`, { tag: THEMES_TAG }, () => {
+    for (const variant of VARIANTS) {
+      for (const hovered of HOVERED_CELLS) {
+        test(`hover another cell with ${hovered.name} while a key-opened ${variant} shows`,
+          async({ page, theme, bundle }) => {
+            await page.clock.install();
+
+            const grid = new CellPopupParityPage(page, theme, bundle);
+
+            await grid.goto({ direction });
+            await grid.setUpVariant(variant);
+
+            if (hovered.holds !== 'stack') {
+              await grid.setUpVariant(hovered.holds, hovered.cell);
+            }
+
+            await grid.deselect();
+            await grid.parkPointer();
+            await grid.selectCellWithKey(ROW, COL);
+            await expectOwners(grid, page, ownersOf(CellPopupParityPage.CELL, variant), 'a key opens the stack');
+
+            await grid.cell(...hovered.cell).hover();
+            await expectOwners(grid, page, ownersOf(hovered.cell, hovered.holds), 'the hovered stack only');
+
+            await grid.parkPointer();
+            await expectOwners(grid, page, ownersOf(CellPopupParityPage.CELL, variant),
+              'the selected stack comes back after the pointer leaves');
+          });
+      }
+    }
+  });
+}
+
