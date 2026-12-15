@@ -290,6 +290,10 @@ handsontable/src/
     ├── valueAccessors.ts        # Value getter/setter utilities
     ├── a11yAnnouncer.ts         # Accessibility announcer
     ├── menu/                    # Menu library shared by ContextMenu and DropdownMenu (Menu, ItemsFactory, registerMenuEntries)
+    ├── manualMove/              # Keyboard move and menu items shared by the two manual move plugins
+    │   ├── keyboardMove.ts      # KeyboardMove: Ctrl/Cmd+Alt+G, arrow keys, Enter, Escape, announcements
+    │   ├── stepMove.ts          # Pure step math (getStepDropIndex, getRestoreDropIndex)
+    │   └── menuItems.ts         # move_column_left/right and move_row_up/down menu items
     ├── manualResize/            # Drag gesture shared by the two manual resize plugins
     │   ├── resizeGesture.ts     # ResizeGesture: handle, guide, drag state, resize hooks
     │   ├── axis.ts              # ROW_RESIZE_AXIS / COLUMN_RESIZE_AXIS descriptors
@@ -309,7 +313,8 @@ handsontable/src/
   plugin's own knowledge - read it before changing the plugin. `base/AGENTS.md` documents the plugin contract
   itself, including the full `PLUGIN_PRIORITY` table. The drag gesture and helpers the two resize plugins
   share are not a plugin, so they live outside this directory, in `src/utils/manualResize/` - see its own
-  `AGENTS.md`.
+  `AGENTS.md`. The same holds for the keyboard move and menu items of the two move plugins, in
+  `src/utils/manualMove/`.
 
 **`handsontable/src/3rdparty/walkontable/`:**
 - Purpose: Self-contained rendering engine with its own test suite

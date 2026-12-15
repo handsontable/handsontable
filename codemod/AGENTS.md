@@ -2282,7 +2282,9 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   twice). `hot?.undo()` still moves, because the optional link is the member.
 - **`detect` vocabulary added with the 19.0 rules.** `property` takes `<hook>` for every hook the core registers
   (`lib/hook-names.json`, a copy of the `REGISTERED_HOOKS` of `handsontable/src/core/hooks/constants.ts`; only `19.0.0/hook-set-to-null` uses it, and the test that compares the copy with the core prints a diagnostic and never fails, because another team changes that list: it fails only for a hook that a rule names and the copy lacks), and
-  `valueIs: null` also matches a conditional with a `null` branch and `a ?? null`. `withoutSiblingKey` (one-segment path,
+  `valueIs: null` also matches a conditional with a `null` branch and `a ?? null`. `siblingValueIsNot` (`false`, `null`, or a list of them; needs `siblingKey`) skips an object or element whose last
+  member of that key is set to one of them, so `contextMenu: true` beside `manualColumnMove: false` is not reported
+  (`20.0.0/move-menu-items-in-defaults`). `withoutSiblingKey` (one-segment path,
   not with `siblingKey`) wants an object or element that certainly lacks a key: no such key, no computed key, no spread
   that does not resolve (`exact`) or that holds it. It reads js and JSX, not templates and not assignments.
   `18.0.0/date-default-format` and `time-default-format` use it: 17.1.0 defaults `dateFormat` to `'DD/MM/YYYY'` and
