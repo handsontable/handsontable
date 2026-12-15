@@ -1162,6 +1162,7 @@ export class Menu {
     documents.forEach((doc) => {
       this.#listListenerRemovers.push(
         this.eventManager.addEventListener(doc, 'focusin', (event: Event) => this.#onFocusOutsideTheGrid(event)),
+        this.eventManager.addEventListener(doc, 'click', (event: Event) => this.#onClickWithoutPress(event)),
       );
     });
   }
@@ -1181,7 +1182,42 @@ export class Menu {
       return;
     }
 
-    // The focus scopes answer the same `focusin` and unlisten the grid; the menu takes the keys back after them.
+    this.#takeKeysBack();
+  }
+
+  /**
+   * Gives the open menu the keys back after a `click` that no press on the page came before. A press outside the
+   * menu closes it (`onDocumentMouseDown`), so a `click` that finds it open came from a button released after a
+   * drag that started before the menu opened: Firefox then dispatches the `click` on the common ancestor of the
+   * two targets, which can be an element of the grid. The focus scopes answer it by giving the grid its own keys
+   * (or by stopping it listening), and the menu would stay open with no key reaching it.
+   *
+   * @param {Event} event The `click` event.
+   */
+  #onClickWithoutPress(event: Event) {
+    const target = event.target as Element | null;
+
+    if (!target || typeof target.closest !== 'function' || target.closest(`.${MENU_CLASS}, .ht-popup`) ||
+        !this.isAllSubMenusClosed()) {
+      return;
+    }
+
+    // A click in another grid belongs to that grid, which listens now.
+    const otherGrid = target.closest('.ht-root-wrapper, .ht-portal, .handsontable');
+
+    if (otherGrid && !this.hot.rootWrapperElement?.contains(otherGrid) && !otherGrid.contains(this.hot.rootElement)) {
+      return;
+    }
+
+    this.#takeKeysBack();
+  }
+
+  /**
+   * Makes the host grid listen and the menu's scope the active one again, after the focus scopes answered the
+   * event that took them away.
+   */
+  #takeKeysBack() {
+    // The focus scopes answer the same event and unlisten the grid; the menu takes the keys back after them.
     this.hot._registerMicrotask(() => {
       if (!this.isOpened() || !this.#hasFocusScope || this.hot.isDestroyed) {
         return;

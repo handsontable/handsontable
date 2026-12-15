@@ -3,7 +3,7 @@ import { TEST_LICENSE_KEY } from '../../../../../test/helpers/licenseKey';
 
 /**
  * A script that moves the focus out of a grid with an open menu: to an element of the page, the menu keeps the
- * keys (#6550); to another grid, that grid gets them.
+ * keys (#6550); to another grid, that grid gets them. A `click` with no press before it does the same.
  */
 describe('Menu: a focus moved out of the grid while the menu is open', () => {
   let first;
@@ -43,6 +43,43 @@ describe('Menu: a focus moved out of the grid while the menu is open', () => {
     expect(first.isListening()).toBe(true);
     expect(first.getShortcutManager().getActiveContextName())
       .toBe(first.getPlugin('contextMenu').menu.shortcutsContextName);
+  });
+
+  it('should keep the keys with the menu after a click no press came before, on the grid or the page', async() => {
+    // Firefox sends the `click` of a button released after a drag that began before the menu opened to the common
+    // ancestor of the press and the release, which can be an element of the grid.
+    const targets = [
+      first.rootElement,
+      first.rootElement.querySelector('.ht_master .wtHolder'),
+      first.rootWrapperElement.parentElement,
+      document.documentElement,
+    ];
+
+    for (const target of targets) {
+      openMenu();
+
+      const { menu } = first.getPlugin('contextMenu');
+
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(first.isListening()).toBe(true);
+      expect(first.getShortcutManager().getActiveContextName()).toBe(menu.shortcutsContextName);
+
+      menu.close();
+    }
+  });
+
+  it('should leave the keys with another grid a click without a press lands in', async() => {
+    openMenu();
+    second.selectCell(1, 1);
+    second.rootElement.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(second.isListening()).toBe(true);
+    expect(first.isListening()).toBe(false);
   });
 
   it('should leave the keys with another grid the focus moves to', async() => {
