@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T16:47:08.666Z",
+  "updatedAt": "2026-12-15T17:03:14.219Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-main",
+      "file": "e2e/date-editor-incomplete-input.spec.ts",
+      "line": 505,
+      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(received).toEqual(expected) // deep equality",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "49581787125",
+      "runAttempt": 2,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49581787125/attempts/2",
+      "workflow": "Tests",
+      "branch": "feature/PRO-1443_Validator-error-popup",
+      "headSha": "be0cd3ac36441efc5bbc09d1efb9f76c55f1fdb1",
+      "event": "pull_request",
+      "seenAt": "2026-12-15T17:02:03Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-main",
