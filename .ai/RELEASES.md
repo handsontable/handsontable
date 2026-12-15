@@ -14,7 +14,7 @@ The version decides the route. `.github/scripts/release-line.mjs` is the only pl
 | npm tag of an RC | `rc` (1) | `rc` (1) | `rc-lts-<major>` |
 | npm tag of the release | `latest` | `latest` | `lts-<major>` |
 | Merges into | `master` and `develop` | `master` | `lts/<major>.x` |
-| Back to `develop` | by the workflow | prepared pull request | prepared pull request, changelog only |
+| Back to `develop` | by the workflow | prepared pull request | prepared pull request, docs changelog only |
 | GitHub "Latest" | this release | this release | stays on the newest release |
 
 (1) `rc-<major>` while npm `rc` is on a newer version.
@@ -54,12 +54,13 @@ The `approvers` environment holds every npm and NuGet publish, as for a minor.
 
 ## The prepared pull request
 
-`.github/scripts/patch-merge-back.mjs` builds it. It starts from `develop` and adds release data only: the version bumps, the changelog sections, and the removal of the changelog entries the release published. A patch holds fixes adapted to older code, so merging its branch as text conflicts with `develop` every time.
+`.github/scripts/patch-merge-back.mjs` builds it. It starts from `develop` and adds release data only. For the newest line that is the version bumps, the changelog sections, and the removal of the changelog entries the release published. A patch holds fixes adapted to older code, so merging its branch as text conflicts with `develop` every time.
 
 - **Check the listed commits.** The description lists each release commit with no counterpart on `develop`. Its code is not in the pull request. Port it when `develop` needs it.
 - **Newest line: use "Create a merge commit".** The commit has the release branch as its second parent. A squash drops it, and the next release then conflicts with `master`. The repository allows squash merges only, so a repository admin turns merge commits on for this merge, and off again after it.
 - **It carries the release commits, with their task IDs.** On the newest line the second parent brings them in, as in every merge-back. ClickUp did not attach the tasks of the 19.0.0 merge-back (#14486), which had the same shape. The description leaves the IDs out, because an ID there does attach its task.
 - **LTS line: squash as usual.** The pull request has no version bumps, because `develop` is on a newer line.
+- **LTS line: docs changelog pages only.** The root `CHANGELOG.md` of `develop` does not list the patch, and the pending changelog entries stay. A fix that went to `develop` and to an LTS patch is then listed in both, the patch and the next minor. With the section in `CHANGELOG.md`, `changelog consume` refuses the entry as already published.
 - **No checks started?** The release App could not open the pull request, so `GITHUB_TOKEN` did. Approve the workflows to run on the pull request.
 - **The fix is already in a newer release's changelog?** Remove the duplicate line by hand.
 

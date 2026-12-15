@@ -170,14 +170,16 @@ test('it has both branches as parents, so a later release from develop merges in
   });
 });
 
-test('an LTS patch brings its changelog only: no version bump and no second parent', () => {
+test('an LTS patch brings its docs changelog only, so the next minor still lists the same fix', () => {
   withRelease(({ cwd, git }) => {
     const { commit } = buildMergeBack({ ...INPUT, isLts: true, cwd });
 
     assert.equal(git('log', '-1', '--format=%P', commit), git('rev-parse', 'develop'));
-    assert.equal(git('show', `${commit}:handsontable/package.json`), pkg('2.0.0').trim());
-    assert.equal(git('show', `${commit}:hot.config.js`), hotConfig('2.0.0', '01/01/2026').trim());
-    assert.match(git('show', `${commit}:CHANGELOG.md`), /## \[2\.0\.1\]/);
+    assert.deepEqual(git('diff', '--name-status', 'origin/develop', commit).split('\n').sort(), [
+      `M\t${DOCS}/changelog-2/changelog-2.md`,
+      `M\t${DOCS}/changelog/changelog.md`,
+    ], 'a section in CHANGELOG.md beside the pending entry would fail `changelog consume` on every pull request');
+    assert.match(git('show', `${commit}:${DOCS}/changelog/changelog.md`), /^## 2\.0\.1$/m);
   });
 });
 

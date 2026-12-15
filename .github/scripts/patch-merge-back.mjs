@@ -15,6 +15,8 @@
  * For a patch of the newest line the commit has both branches as parents. The next release is cut
  * from develop and merges into master, where this patch already is, so without the second parent that
  * merge conflicts. An LTS patch never reaches master, so it gets a normal commit and no version bump.
+ * Its section goes to the docs pages only. In develop's CHANGELOG.md it would mark its fixes as
+ * published, and the next minor, which brings them to the newest line, could not list them.
  *
  * Usage: patch-merge-back.mjs <version> <true|false: is LTS> <body file>
  * Reads origin/develop and origin/release/<version>. Prints the commit and writes the body file.
@@ -142,8 +144,8 @@ function describe({ version, isLts, unmatched, notes }) {
   // A task ID in a pull request attaches that task to it permanently, so subjects lose theirs.
   const clean = subject => subject.replace(TASK_ID, '');
   const contents = isLts
-    ? 'It adds the changelog sections of the release and removes the changelog entries it published. '
-      + 'The versions stay as they are, because `develop` is on a newer line.'
+    ? 'It adds the release to the docs changelog pages. `CHANGELOG.md`, the pending changelog entries and the versions '
+      + 'stay as they are, because `develop` is on a newer line: its next release lists the same fixes again.'
     : 'It adds the version bumps and the changelog sections of the release, and removes the changelog entries it published.';
   const landing = isLts
     ? 'Merge it with "Squash and merge", as usual.'
@@ -207,7 +209,7 @@ export function buildMergeBack({
 
   try {
     const [major] = version.split('.');
-    const pages = ['CHANGELOG.md', `${DOCS_DIR}/changelog/changelog.md`, `${DOCS_DIR}/changelog-${major}/changelog-${major}.md`];
+    const pages = [...(isLts ? [] : ['CHANGELOG.md']), `${DOCS_DIR}/changelog/changelog.md`, `${DOCS_DIR}/changelog-${major}/changelog-${major}.md`];
     const onRelease = new Set(git('ls-tree', '-r', '--name-only', releaseRef, '--', ...pages).split('\n'));
 
     for (const page of pages) {
@@ -222,17 +224,17 @@ export function buildMergeBack({
       }
     }
 
-    const published = extractSection(readFileSync(inTree('CHANGELOG.md'), 'utf8'), version) ?? '';
-    const pending = existsSync(inTree('.changelogs'))
-      ? readdirSync(inTree('.changelogs')).filter(file => file.endsWith('.json'))
-        .map(file => ({ file, entry: JSON.parse(readFileSync(inTree(`.changelogs/${file}`), 'utf8')) }))
-      : [];
-
-    findRepublishedEntries(pending, published)
-      .filter(({ severity }) => severity === 'error')
-      .forEach(({ file }) => rmSync(inTree(`.changelogs/${file}`)));
-
     if (!isLts) {
+      const published = extractSection(readFileSync(inTree('CHANGELOG.md'), 'utf8'), version) ?? '';
+      const pending = existsSync(inTree('.changelogs'))
+        ? readdirSync(inTree('.changelogs')).filter(file => file.endsWith('.json'))
+          .map(file => ({ file, entry: JSON.parse(readFileSync(inTree(`.changelogs/${file}`), 'utf8')) }))
+        : [];
+
+      findRepublishedEntries(pending, published)
+        .filter(({ severity }) => severity === 'error')
+        .forEach(({ file }) => rmSync(inTree(`.changelogs/${file}`)));
+
       git('diff', '--name-only', previous, releaseRef, '--', 'package.json', '*/package.json')
         .split('\n')
         .filter(file => file && existsSync(inTree(file)) && VERSION_LINE.exec(readRelease(file))?.[2] === version)
