@@ -159,7 +159,11 @@ export function createMenuItemRenderer(mainTableHot: HotInstance) {
       element.tabIndex = -1;
     }
 
-    element.appendChild(wrapper);
+    // A separator draws its line on the item itself and holds no text, so it takes no label element: an empty `div`
+    // per separator was all the 19.x grid cell left behind.
+    if (!isItemSeparator(item)) {
+      element.appendChild(wrapper);
+    }
 
     if (isItemSeparator(item)) {
       addClass(element, [MENU_ITEM_SEPARATOR_MODIFIER, LEGACY_SEPARATOR_CLASS]);

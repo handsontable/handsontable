@@ -1107,7 +1107,7 @@ The menus and the filter panel of the column menu take class names in one style,
 | `htSeparator`, `htDisabled`, `htSubmenu`, `htCustomMenuRenderer`, `htSelectionDisabled` | `ht-menu__item--separator`, `ht-menu__item--disabled`, `ht-menu__item--submenu`, `ht-menu__item--custom`, `ht-menu__item--unselectable` |
 | – (an item that draws the check mark) | `ht-menu__item--checked` |
 | `current` (the highlighted item) | the `data-ht-active` attribute |
-| `htItemWrapper` | `ht-menu__label` |
+| `htItemWrapper` | `ht-menu__label` (a separator item holds none) |
 | `span.selected`, `span.htMixed` | `ht-menu__mark--checked`, `ht-menu__mark--mixed` (each with `ht-menu__mark`) |
 | `htSubmenuIcon` | `ht-menu__submenu-icon` |
 | `htFiltersMenuCondition`, `htFiltersMenuOperators`, `htFiltersMenuValue`, `htFiltersMenuActionBar`, `htFiltersMenuLabel` | `ht-filters-panel__condition`, `ht-filters-panel__operators`, `ht-filters-panel__values`, `ht-filters-panel__actions`, `ht-filters-panel__label` |

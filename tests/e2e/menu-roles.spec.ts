@@ -56,6 +56,10 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
         - menuitem "Insert row above"
         - menuitem "Insert row below"
     `);
+    // A separator draws its line on the item and holds no element (no empty label `div`).
+    await expect(contextMenu.getByRole('separator').first()).toBeAttached();
+    expect(await contextMenu.getByRole('separator').evaluateAll(items => items.every(item => item.childElementCount === 0)))
+      .toBe(true);
     await expect(contextMenu.getByRole('table')).toHaveCount(0);
     await expect(contextMenu.getByRole('rowgroup')).toHaveCount(0);
     await expect(contextMenu.getByRole('row')).toHaveCount(0);

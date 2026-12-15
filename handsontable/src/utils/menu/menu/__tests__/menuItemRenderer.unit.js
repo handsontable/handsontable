@@ -317,6 +317,19 @@ describe('menuItemRenderer', () => {
       expect(TD.classList.contains('htSeparator')).toBe(true);
     });
 
+    it('should hold no label element, also on an element reused from an item that had one', () => {
+      const TD = document.createElement('li');
+      const render = createMenuItemRenderer(createMainTableHot({ ariaTags: true }));
+
+      render(TD, { key: 'a', name: 'Top' }, 0, { position: 1, setSize: 1 });
+
+      expect(TD.querySelector('.ht-menu__label')).not.toBe(null);
+
+      render(TD, { name: SEPARATOR }, 0, null);
+
+      expect(TD.childElementCount).toBe(0);
+    });
+
     it('should drop the item attributes a reused element carried from an earlier item', () => {
       const separator = { name: SEPARATOR };
       const item = { key: 'a', name: 'Top', checked: true, disabled: true, submenu: { items: [] } };
