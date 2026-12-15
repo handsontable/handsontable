@@ -709,8 +709,8 @@ All features still work, but you're not entitled to use that version under an ex
 <div class="boxes-list gray">
 
 - [Software license](@/guides/technical-specification/software-license/software-license.md)
-- [Export to Excel](@/guides/accessories-and-menus/export-to-excel/export-to-excel.md#what-your-license-unlocks)
-- [Import from Excel](@/guides/accessories-and-menus/import-from-excel/import-from-excel.md#what-your-license-unlocks)
+- [Export to Excel](@/guides/accessories-and-menus/export-to-excel/export-to-excel.md)
+- [Import from Excel](@/guides/accessories-and-menus/import-from-excel/import-from-excel.md)
 
 </div>
 

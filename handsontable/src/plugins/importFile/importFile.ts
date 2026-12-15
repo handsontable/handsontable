@@ -303,9 +303,7 @@ export interface ImportResult {
    * Formulas that were not imported live, because the Formulas plugin is off, `importFormulas` is
    * `false`, the formula cannot resolve in the grid, or it is an array formula HyperFormula cannot
    * evaluate the way Excel did (`formula:arraySpill`). Their cells hold the cached value in `data`.
-   * Live formulas are in `data` as `=` strings. Left out when the license does not unlock
-   * `xlsx:formulas`: the formula cells then hold their cached values, and `dropped` lists
-   * `license:xlsx:formulas`.
+   * Live formulas are in `data` as `=` strings.
    */
   formulas?: Array<{ row: number; col: number; formula: string }>;
   /**
@@ -372,12 +370,7 @@ export interface ImportResult {
   /**
    * Names of the features the file carried and the grid did not take: what the engine could not
    * read, what the plugin could not apply (an unregistered cell type, a missing plugin, a layout
-   * direction the grid does not follow), and a feature the license did not unlock, as
-   * `license:xlsx:<token>`. A license entry is listed only for a feature the file carried, the import
-   * was asked to bring over, and the license did not unlock: with `importStyles`, `importLayout` or
-   * `importFormulas` off, `inferCellTypes` off (for data validation), or the `Comments` plugin off,
-   * the license took nothing, and the entry the option drives (`cellStyles`, `comments`) is listed as
-   * on any key.
+   * direction the grid does not follow).
    */
   dropped: string[];
 }
@@ -1420,10 +1413,7 @@ export class ImportFile extends BasePlugin {
 
   /**
    * Returns `true` when the format can be read: `xlsx`, through the built-in engine or the one
-   * configured in `engines`. An engine of unknown shape reads nothing and answers `false`. `'xlsx'` also
-   * answers `false` whenever an xlsx import would throw for the license: when the license key names
-   * tiers and none of them includes `feat:import_file`, the plugin's own feature, or none includes
-   * `xlsx:import`. A key that names no tier is not restricted.
+   * configured in `engines`. An engine of unknown shape reads nothing and answers `false`.
    *
    * @param {string} format The import format, e.g. `'xlsx'`.
    * @returns {boolean}
@@ -1470,7 +1460,6 @@ export class ImportFile extends BasePlugin {
    *   data: importFile.convertToInferredTypes(rows, result),
    * });
    * ```
-   * @throws {Error} When the license key names tiers and none of them includes Import from file.
    */
   inferColumnTypes(data: InferenceData, options: InferColumnTypesOptions | null = {}): InferColumnTypesResult {
     assertLicensedCall(this.hot, LICENSE);
@@ -1485,7 +1474,6 @@ export class ImportFile extends BasePlugin {
    * local date and time. A value the column cannot read, such as a `Total` row, is kept as it is, so the
    * cell type's validator marks it. When the result found a header row, that row is left out.
    * `data` itself is not changed.
-   * @throws {Error} When the license key names tiers and none of them includes Import from file.
    */
   convertToInferredTypes<T extends InferenceData>(data: T, result: InferColumnTypesResult): ConvertedData<T> {
     assertLicensedCall(this.hot, LICENSE);
@@ -1510,7 +1498,6 @@ export class ImportFile extends BasePlugin {
    * @param {ArrayBuffer|ArrayBufferView} buffer The file's bytes.
    * @param {ImportOptions} [options] Import options.
    * @returns {Promise<ImportResult>}
-   * @throws {Error} The returned promise rejects when the license key names tiers and none of them includes Import from file.
    */
   async importFromArrayBuffer(
     format: string, buffer: ArrayBuffer | ArrayBufferView, options: ImportOptions = {}
@@ -1545,7 +1532,6 @@ export class ImportFile extends BasePlugin {
    * @param {Blob} blob The file.
    * @param {ImportOptions} [options] Import options.
    * @returns {Promise<ImportResult>}
-   * @throws {Error} The returned promise rejects when the license key names tiers and none of them includes Import from file.
    */
   async importFromBlob(format: string, blob: Blob, options: ImportOptions = {}): Promise<ImportResult> {
     assertLicensedCall(this.hot, LICENSE);
@@ -1599,7 +1585,6 @@ export class ImportFile extends BasePlugin {
    * @param {Blob|ArrayBuffer|ArrayBufferView} source The file, or its bytes.
    * @param {ImportWorkbookOptions} [options] Import options.
    * @returns {Promise<ImportWorkbookResult>}
-   * @throws {Error} The returned promise rejects when the license key names tiers and none of them includes Import from file.
    * @throws {Error} The returned promise rejects when the sheets bar refuses to remove a previous tab or to rename a new one (a `beforeSheetTabRemove` listener returned `false`).
    */
   async importWorkbook(
