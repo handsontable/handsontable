@@ -34,6 +34,7 @@ Route to the lowest correct scope. `AGENTS.md` answers "what must I never get wr
 | Playwright functional E2E tier (`tests/`) | `tests/AGENTS.md` |
 | Migration codemod (`codemod/`: per-version manifests, transforms, the `handsontable-codemod` CLI) | `codemod/AGENTS.md`; the `codemod-rule` skill to add a rule or entry for a change (and when the `codemod rule` check is red); the `codemod-release` skill for a release; `.ai/BREAKING-CHANGES.md` → Codemod rule for when a change needs a rule |
 | CI workflows and actions, release cuts, lockfiles, Dependabot remediation | `.ai/CI.md` |
+| Releasing a version: the steps for a major, a minor, a patch, or an LTS patch | `.ai/RELEASES.md` |
 | Performance suite (`performance-tests/`, the PR perf comment, gh-pages goldens) | the `performance-testing` skill; `performance-tests/README.md` |
 | Test-generation evals (meaningfulness scorer + fixtures) | `evals/README.md` |
 | Step-by-step task workflows | `.claude/skills/` (e.g., `handsontable-dev`, `handsontable-plugin-dev`, `handsontable-code-review`, `pr-creation`) |
@@ -185,7 +186,7 @@ For the rarer case of work tracked in a public GitHub issue rather than ClickUp,
 - The changelog gate is path-aware: docs-, test-, and CI/tooling-only PRs pass it automatically. To skip it on a genuine source change (`handsontable/src/**` or `wrappers/**`), write `[skip changelog]` in the PR description — outside HTML comments; a commented mention (like the PR template's hint) is inert.
 - **One PR, one entry — machine-enforced, and in two places.** An entry file is always `<issueOrPR>.json`, a plain number matching the field, which `assertEntryFilenames` in `bin/changelog` asserts over the whole directory on `consume` and `sync` (so `checks.yml`'s `consume --dry-run` step covers every PR, and the pre-push hook covers the push). That is the load-bearing half: a number owns one file, so `13442-changed.json` beside `13442.json` cannot exist, and no diff is involved so a rename cannot dodge it. `evaluateChangelogGate` adds the count ceiling of two files per PR. A different `type` or `framework` is **not** grounds for a second entry — fold the titles; the sanctioned second entry cites a separate GitHub issue. A maintenance PR back-filling entries for other PRs writes `[multiple changelogs]` in the description, which is deliberately not `[skip changelog]`.
 - **At most one ClickUp task ID per PR, everywhere.** The ClickUp GitHub integration attaches every task ID it finds in a PR title, body, commit message, or comment, and moves each attached task with the PR (to code review on open, onward on merge). The attachment is permanent. The PR title, body, commits, and comments may name at most one ID: the task in the branch name, or none when the branch has no task (`feature/issue-xxxx`). Refer to any other task in words or by PR number. Details: the `pr-creation` skill.
-- PRs are merged using **"Squash and merge"** in the GitHub UI by the PR author after full approval.
+- PRs are merged using **"Squash and merge"** in the GitHub UI by the PR author after full approval. The one exception is a release merge-back, which needs a merge commit (`.ai/RELEASES.md`).
 - The PR author addresses reviewer comments. The reviewer confirms resolution by clicking **Resolve conversation**.
 
 ### Changelog format
