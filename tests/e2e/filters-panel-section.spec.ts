@@ -43,8 +43,8 @@ test.describe('filter panel as a section of the column menu', { tag: CROSS_BROWS
     await expect(grid.conditionInput(0)).toBeFocused();
     await page.keyboard.type('zzz-no-such-value');
 
-    // The And/Or choice, the second select, the search input, "Select all", "Select none", then "OK".
-    await grid.pressTab(6);
+    // The And/Or choice, the second select, the search input, "Select all", "Select none", the list, then "OK".
+    await grid.pressTab(7);
     await expect(grid.okButton).toBeFocused();
     await page.keyboard.press('Enter');
 
@@ -89,7 +89,7 @@ test.describe('filter panel as a section of the column menu', { tag: CROSS_BROWS
     await expect(grid.menu.locator('.htFiltersMenuSection')).toHaveCount(0);
   });
 
-  test('warns once when the list names a key the parts of the panel had as menu items', async({ page }) => {
+  test('keeps a 19.x list of the deprecated keys working, and warns once that they are deprecated', async({ page }) => {
     const warnings: string[] = [];
 
     page.on('console', (message) => {
@@ -101,10 +101,15 @@ test.describe('filter panel as a section of the column menu', { tag: CROSS_BROWS
     await grid.updateSettings('{ dropdownMenu: ["col_left", "filter_by_condition", "filter_action_bar"] }');
     await grid.openMenuOnly(0, 0);
 
+    // The keys place the panel and pick its parts: one condition and the buttons, as in 19.x.
     await expect(grid.menuRows).toHaveCount(1);
-    await expect(grid.menu.locator('.htFiltersMenuSection')).toHaveCount(0);
-    await expect.poll(() => warnings.filter(text => text.includes('is no longer a menu item')).length).toBe(1);
-    expect(warnings.find(text => text.includes('is no longer a menu item'))).toContain('`filters.panel`');
+    await expect(grid.menu.locator('.htFiltersMenuSection')).toBeVisible();
+    await expect(grid.menu.locator('.htFiltersMenuSection > div')).toHaveClass([
+      /htFiltersMenuCondition/,
+      /htFiltersMenuActionBar/,
+    ]);
+    await expect.poll(() => warnings.filter(text => text.includes('is deprecated')).length).toBe(1);
+    expect(warnings.find(text => text.includes('is deprecated'))).toContain('will be removed in 21.0');
     expect(grid.pageErrors).toEqual([]);
   });
 });

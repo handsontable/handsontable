@@ -1,5 +1,7 @@
 import Handsontable from 'handsontable';
-import type { AvailableCondition, AvailableConditions, AvailableConditionsRule } from 'handsontable/plugins/filters';
+import type {
+  AvailableCondition, AvailableConditions, AvailableConditionsRule, FiltersPanelPart,
+} from 'handsontable/plugins/filters';
 
 // `availableConditions` is checked at both levels: in `FiltersSettings` and in the per-column
 // `FiltersColumnSettings`. The exported types are what a user annotates a value with.
@@ -222,6 +224,17 @@ Handsontable(document.createElement('div'), {
   columns: [{ filters: { panel: ['byValue', 'buttons'], conditions: 1 } }, { filters: false }],
   dropdownMenu: ['col_left', '---------', 'filters'],
 });
+
+// The parts are a type of their own, so a list can be built before it is passed.
+const panelParts: FiltersPanelPart[] = ['byValue', 'buttons'];
+const panelPartsByNamespace: Handsontable.plugins.Filters.PanelPart[] = panelParts;
+
+Handsontable(document.createElement('div'), {
+  filters: { panel: panelPartsByNamespace },
+});
+
+// @ts-expect-error - a part of the panel is one of three names
+const badPanelPart: FiltersPanelPart = 'byColor';
 
 Handsontable(document.createElement('div'), {
   // @ts-expect-error - a part of the panel is one of three names

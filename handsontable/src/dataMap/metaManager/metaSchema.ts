@@ -4046,8 +4046,8 @@ export default (): Record<string, unknown> => {
      * | `searchMode`          | `'show'` \| `'apply'`                   | `'show'`    | Enable filtering only visible elements                                                                                                                              |
      * | `filterFixedRows`     | `true` \| `false`                       | `true`      | `true`: Filter the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Leave the pinned rows out of the filter |
      * | `availableConditions` | An array \| An object                   | `undefined` | The operators the **Filter by condition** lists offer. See below.                                                                                                  |
-     * | `panel`               | An array  | All parts                   | The parts of the filter panel the column menu shows, in drawing order: `'byCondition'`, `'byValue'`, and `'buttons'`. |
-     * | `conditions`          | `1` \| `2`| `2`                         | How many conditions the **Filter by condition** part offers. With `2`, the **And** and **Or** operators join them. |
+     * | `panel`               | An array                                | All parts   | The parts of the filter panel the column menu shows, in drawing order: `'byCondition'`, `'byValue'`, and `'buttons'`. |
+     * | `conditions`          | `1` \| `2`                              | `2`         | How many conditions the **Filter by condition** part offers. With `2`, the **And** and **Or** operators join them. |
      *
      * `availableConditions` takes one of three shapes:
      *

@@ -1,7 +1,7 @@
 import type { HotInstance } from '../../core/types';
 import { BasePlugin } from '../base';
 import { arrayEach } from '../../helpers/array';
-import { objectEach } from '../../helpers/object';
+import { hasOwnProperty, objectEach } from '../../helpers/object';
 import { CommandExecutor } from '../../utils/menu/commandExecutor';
 import { getDocumentOffsetByElement, getRectInViewportOf } from '../../utils/menu/utils';
 import { returnFocusToGrid } from '../../utils/menu/menu/utils';
@@ -412,7 +412,7 @@ export class DropdownMenu extends BasePlugin {
     for (let index = predefinedItems.items.length - 1; index >= 0; index--) {
       const entry = predefinedItems.items[index];
 
-      if (this.#isSectionEntry(entry)) {
+      if (this.#isPluginSectionEntry(entry)) {
         predefinedItems.items.splice(index, 1);
 
         if (this.#isValidSection(entry)) {
@@ -760,26 +760,35 @@ export class DropdownMenu extends BasePlugin {
   ): { itemsPattern: unknown; sections: MenuSection[] } {
     // A plugin's section that has nothing to show for this column still answers for its key, so the key is not
     // reported as one that names nothing.
-    const isHidden = (section: DropdownMenuSection) =>
-      (section as DropdownMenuSection & { hidden?: () => boolean }).hidden?.() === true;
+    const isHidden = (section: DropdownMenuSection) => this.#isSectionHidden(section);
+    const retiredKeys = this.#collectRetiredKeys(pluginSections);
     let itemsPattern: unknown = settings;
     let sections: DropdownMenuSection[] = [];
+    // A section listed twice is drawn once: its `render` moves the same controls.
+    const addSection = (section: DropdownMenuSection) => {
+      if (!sections.some(listed => listed.key === section.key)) {
+        sections.push(section);
+      }
+    };
 
     if (list) {
       const items: unknown[] = [];
 
       list.forEach((entry) => {
-        const pluginSection = typeof entry === 'string' ? pluginSections.get(entry) : undefined;
+        // A retired key places the section that replaced it (`'filter_by_value'` places the Filters panel).
+        const pluginSection = typeof entry === 'string'
+          ? pluginSections.get(entry) ?? retiredKeys.get(entry) : undefined;
 
         if (pluginSection) {
           if (!isHidden(pluginSection)) {
-            sections.push(pluginSection);
+            addSection(pluginSection);
           }
 
         } else if (!this.#isSectionEntry(entry)) {
           // Not on the build made while the plugin is enabled: a plugin that enables later has not added its
-          // section yet, so its key still reads as an item there (`['col_left', section, 'filters']`).
-          if (reportsOrder) {
+          // section yet, so its key still reads as an item there (`['col_left', section, 'filters']`). A separator
+          // after a section draws nothing next to it, so it is no item to report.
+          if (reportsOrder && entry !== SEPARATOR) {
             // Every section listed so far stands before this item, not only the last one.
             sections.forEach(section => this.#warnAboutSectionOrder(section));
           }
@@ -787,7 +796,7 @@ export class DropdownMenu extends BasePlugin {
           items.push(entry);
 
         } else if (this.#isValidSection(entry)) {
-          sections.push(entry);
+          addSection(entry);
         }
       });
 
@@ -801,9 +810,17 @@ export class DropdownMenu extends BasePlugin {
           ...Object.keys(keyedItems),
           ...Object.values(keyedItems).filter(value => typeof value === 'string'),
         ]);
+        const isTakenKey = (key: unknown) => pluginSections.has(key as string) || retiredKeys.has(key as string);
         const ownItems = Object.fromEntries(Object.entries(keyedItems)
-          .filter(([key, value]) => !pluginSections.has(key) && !pluginSections.has(value as string)));
+          .filter(([key, value]) => !isTakenKey(key) && !isTakenKey(value)));
 
+        this.#warnAboutItemsUnderSectionKeys(keyedItems, pluginSections);
+
+        retiredKeys.forEach((section, key) => {
+          if (listedKeys.has(key)) {
+            listedKeys.add(section.key);
+          }
+        });
         sections = Array.from(pluginSections.values())
           .filter(section => listedKeys.has(section.key) && !isHidden(section));
         itemsPattern = { ...(settings as object), items: ownItems };
@@ -920,6 +937,79 @@ export class DropdownMenu extends BasePlugin {
   #isSectionEntry(entry: unknown): entry is DropdownMenuSection {
     return typeof entry === 'object' && entry !== null &&
       typeof (entry as Record<string, unknown>).render === 'function';
+  }
+
+  /**
+   * Tells whether an entry a listener of `afterDropdownMenuDefaultOptions` pushed is a section. Until 20.0 a
+   * `render` property meant nothing on an item there, so an entry that also carries a `name`, a `callback`, or a
+   * `renderer` stays an item.
+   *
+   * @param {unknown} entry The entry.
+   * @returns {boolean}
+   */
+  #isPluginSectionEntry(entry: unknown): entry is DropdownMenuSection {
+    return this.#isSectionEntry(entry) &&
+      !['name', 'callback', 'renderer'].some(key => hasOwnProperty(entry, key));
+  }
+
+  /**
+   * Tells whether a plugin's section has nothing to show for this build. Its `hidden` function is called with the
+   * grid as `this`, as the `hidden` function of an item is.
+   *
+   * @param {DropdownMenuSection} section The section.
+   * @returns {boolean}
+   */
+  #isSectionHidden(section: DropdownMenuSection): boolean {
+    const { hidden } = section as DropdownMenuSection & { hidden?: unknown };
+
+    return typeof hidden === 'function' && hidden.call(this.hot) === true;
+  }
+
+  /**
+   * Warns, once per grid and key, about an item of the object form of `items` stored under the key of a plugin's
+   * section. That key places the section, so the item is not drawn. A value that only places the section (`true`,
+   * an empty object, or the key as a string) does not warn.
+   *
+   * @param {object} keyedItems The object form of `items`.
+   * @param {Map<string, DropdownMenuSection>} pluginSections The sections the plugins added, by key.
+   */
+  #warnAboutItemsUnderSectionKeys(
+    keyedItems: Record<string, unknown>, pluginSections: Map<string, DropdownMenuSection>,
+  ) {
+    Object.entries(keyedItems).forEach(([key, value]) => {
+      if (pluginSections.has(key) && typeof value === 'object' && value !== null && Object.keys(value).length > 0) {
+        warnOnce(this.hot, `dropdownMenu.section-key-taken:${key}`,
+          `The "${key}" key of the \`dropdownMenu\` items places a section, so the item stored under it is not ` +
+          'drawn. Store the item under another key.');
+      }
+    });
+  }
+
+  /**
+   * Maps the keys the plugins' sections retire to their section: keys that named menu items until a section
+   * replaced them. In a list the setting declares, such a key places its section, as the section's own key does,
+   * without the menu's warning about an unknown key: the plugin that retired the key warns about it. A list given
+   * as a function is not read by the plugin, so there the key is reported like any key that names no item.
+   *
+   * @param {Map<string, DropdownMenuSection>} pluginSections The sections the plugins added, by key.
+   * @returns {Map<string, DropdownMenuSection>}
+   */
+  #collectRetiredKeys(pluginSections: Map<string, DropdownMenuSection>): Map<string, DropdownMenuSection> {
+    const retiredKeys = new Map<string, DropdownMenuSection>();
+
+    if (this.#isListFunction) {
+      return retiredKeys;
+    }
+
+    pluginSections.forEach((section) => {
+      const { retiredKeys: keys } = section as DropdownMenuSection & { retiredKeys?: unknown };
+
+      if (Array.isArray(keys)) {
+        keys.forEach(key => retiredKeys.set(String(key), section));
+      }
+    });
+
+    return retiredKeys;
   }
 
   /**
