@@ -10,10 +10,9 @@ import { getObserverRootBox } from './placement/geometry';
 export type CellPopupOpener = 'hover' | 'selection' | 'edit';
 
 /**
- * What a popup anchored at a cell does on a scroll or a resize: nothing (it is closed), follow its cell, or
- * close.
+ * What an open popup anchored at a cell does on a scroll or a resize: follow its cell, or close.
  */
-export type CellPopupScrollDecision = 'none' | 'follow' | 'close';
+export type CellPopupScrollDecision = 'follow' | 'close';
 
 /**
  * The shared scroll rule of a popup anchored at a cell. A popup the pointer opened closes when the grid
@@ -23,21 +22,17 @@ export type CellPopupScrollDecision = 'none' | 'follow' | 'close';
  * opened follows its cell there also after the cell left the view, as a comment shown by the pointer does: the
  * pointer leaving the cell closes it.
  *
- * @param {CellPopupOpener|null} openedBy What opened the popup, or `null` while it is closed.
+ * @param {CellPopupOpener} openedBy What opened the popup.
  * @param {'grid'|'outside'} source `grid` for the grid's own scroll, `outside` for a scroll around the grid
  * or a resize of the window.
  * @param {boolean} isCellInView Whether the popup's cell is still in the view.
  * @returns {CellPopupScrollDecision}
  */
 export function decideCellPopupScroll(
-  openedBy: CellPopupOpener | null,
+  openedBy: CellPopupOpener,
   source: 'grid' | 'outside',
   isCellInView: boolean,
 ): CellPopupScrollDecision {
-  if (openedBy === null) {
-    return 'none';
-  }
-
   if (openedBy === 'hover') {
     return source === 'grid' ? 'close' : 'follow';
   }
@@ -312,7 +307,7 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
 
     if (decision === 'follow') {
       cellPopup!.follow();
-    } else if (decision === 'close') {
+    } else {
       cellPopup!.close();
     }
   };

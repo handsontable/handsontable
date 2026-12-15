@@ -23,13 +23,13 @@ import { isKeyDownInProgress } from '../../shortcuts/keyDownState';
 /**
  * The grid option that turns the popup on.
  */
-export const SETTING_KEY = 'validationMessages';
+const SETTING_KEY = 'validationMessages';
 
 /**
  * How long the pointer rests on an invalid cell before the popup opens, and how long the popup stays after the
  * pointer left the cell and the popup, in milliseconds.
  */
-export const HOVER_DELAY = 250;
+const HOVER_DELAY = 250;
 
 const POPUP_CLASS_NAME = 'htValidationMessage';
 const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';

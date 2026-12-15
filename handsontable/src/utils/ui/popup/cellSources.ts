@@ -72,13 +72,10 @@ export class PopupCellSources {
   }
 
   /**
-   * Ends the suppression unless the pointer or the selection still holds its cell, or the owner says it is held
-   * another way.
-   *
-   * @param {boolean} [heldElsewhere=false] Whether the owner holds the cell another way.
+   * Ends the suppression unless the pointer or the selection still holds its cell.
    */
-  releaseSuppression(heldElsewhere: boolean = false): void {
-    if (!heldElsewhere && !this.isSuppressionHeld()) {
+  releaseSuppression(): void {
+    if (!this.isSuppressionHeld()) {
       this.suppressed = null;
     }
   }

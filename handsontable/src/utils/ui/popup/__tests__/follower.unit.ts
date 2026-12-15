@@ -1199,11 +1199,6 @@ describe('createPopupFollower', () => {
 });
 
 describe('decideCellPopupScroll', () => {
-  it('does nothing for a popup that is not open', () => {
-    expect(decideCellPopupScroll(null, 'grid', true)).toBe('none');
-    expect(decideCellPopupScroll(null, 'outside', false)).toBe('none');
-  });
-
   it('closes a popup a hover opened on the grid\'s own scroll, also while its cell stays in view', () => {
     expect(decideCellPopupScroll('hover', 'grid', true)).toBe('close');
     expect(decideCellPopupScroll('hover', 'grid', false)).toBe('close');

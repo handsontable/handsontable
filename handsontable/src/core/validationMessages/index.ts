@@ -1,5 +1,4 @@
 export {
-  ValidationMessages,
   installValidationMessages,
   getValidationMessages,
   uninstallValidationMessages,
