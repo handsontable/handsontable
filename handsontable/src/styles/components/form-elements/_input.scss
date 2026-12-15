@@ -38,8 +38,8 @@
       }
     }
 
-    // Input
-    :is(.htUIInput, .ht-filters-panel__input, .ht-filters-panel__button) {
+    // Input. The panel's OK and Cancel are shared buttons without `htUIInput`, so this rule leaves them alone.
+    :is(.htUIInput, .ht-filters-panel__input) {
       position: relative;
       padding: 0;
       outline: none !important;

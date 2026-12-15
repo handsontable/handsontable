@@ -277,8 +277,8 @@ export class HostSpanStylesPage {
     this.valueCheckboxText = this.valueCheckboxLabel.locator('.ht-checkbox__label');
     this.valueCheckboxBox = this.valueCheckboxLabel.locator('.ht-icon');
     this.valueCheckboxInput = this.valueCheckboxLabel.locator('.ht-checkbox__input');
-    this.okButton = this.dropdownMenu.locator('.htUIButtonOK button');
-    this.cancelButton = this.dropdownMenu.locator('.htUIButtonCancel button');
+    this.okButton = this.dropdownMenu.locator('.htUIButtonOK');
+    this.cancelButton = this.dropdownMenu.locator('.htUIButtonCancel');
 
     this.activeTab = page.locator('.ht-sheets-bar__tab--active');
     this.tabLabel = this.activeTab.locator('.ht-sheets-bar__tab-label');

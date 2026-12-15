@@ -98,7 +98,7 @@ describe('Filters UI cooperation with UndoRedo', () => {
     document.activeElement.value = 'R';
     await keyUp('R');
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
 
     expect(getData().length).toEqual(2);
 
@@ -116,7 +116,7 @@ describe('Filters UI cooperation with UndoRedo', () => {
     document.activeElement.value = '';
     await keyUp('Backspace');
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
 
     expect(getData().length).toEqual(39);
     expect(getDataAtCell(0, 1).includes('!')).toBe(false);

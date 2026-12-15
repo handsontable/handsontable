@@ -282,7 +282,7 @@ describe('Filters UI Value component', () => {
     // deselect "E, F"
     $(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li:nth-of-type(2) input'))
       .simulate('click');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
 
     await selectCell(toPhysicalRow(0), 1);
     await keyDownUp('enter');
@@ -327,21 +327,21 @@ describe('Filters UI Value component', () => {
 
     // deselect "(Blank cells)"
     $(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li input')).simulate('click');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
     await dropdownMenu(2);
 
     await waitForNextAnimationFrames(2);
 
     // deselect "Alamo"
     $(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li input')).simulate('click');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
     await dropdownMenu(1);
 
     await waitForNextAnimationFrames(2);
 
     // select "(Blank cells)"
     $(byValueMultipleSelect().element.querySelector('.ht-filters-value-list li input')).simulate('click');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
     await dropdownMenu(2);
 
     await waitForNextAnimationFrames(2);
@@ -505,7 +505,7 @@ describe('Filters UI Value component', () => {
       await dropdownMenu(2);
 
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
       await setDataAtCell(0, 2, 'BBB City - modified');
 
       await dropdownMenu(2);
@@ -581,7 +581,7 @@ describe('Filters UI Value component', () => {
       await dropdownMenu(2);
 
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
       await setDataAtCell(0, 2, 'CCC City'); // BBB City -> CCC City
       await dropdownMenu(2);
@@ -636,7 +636,7 @@ describe('Filters UI Value component', () => {
       await dropdownMenu(2);
 
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
       await setDataAtCell(0, 2, 'AAA City'); // AAAA City -> AAA City
 
@@ -685,7 +685,7 @@ describe('Filters UI Value component', () => {
       await dropdownMenu(2);
 
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
       await setDataAtCell(1, 2, 'CCC City');
       await dropdownMenu(2);
@@ -741,7 +741,7 @@ describe('Filters UI Value component', () => {
       await dropdownMenu(2);
 
       await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
-      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+      await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
       await setDataAtCell(0, 2, 'AAA City');
 

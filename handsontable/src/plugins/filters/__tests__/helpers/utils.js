@@ -172,7 +172,7 @@ export function conditionFactory(funcForCall) {
  * @returns {HTMLElement}
  */
 export function getFilterDropdownMenuOKButton() {
-  return dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button');
+  return dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK');
 }
 
 /**
@@ -181,7 +181,7 @@ export function getFilterDropdownMenuOKButton() {
  * @returns {HTMLElement}
  */
 export function getFilterDropdownMenuCancelButton() {
-  return dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonCancel button');
+  return dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonCancel');
 }
 
 /**

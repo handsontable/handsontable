@@ -11,7 +11,7 @@ import {
   PANEL_VALUE_FILTER_CLASS,
 } from '../classNames';
 import type { HotInstance } from '../../../core/types';
-import { eventTargetEl } from '../../../helpers/dom/element';
+import { addClass, eventTargetEl } from '../../../helpers/dom/element';
 import { clone, extend } from '../../../helpers/object';
 import { isKey } from '../../../helpers/unicode';
 import * as C from '../../../i18n/constants';
@@ -334,14 +334,17 @@ export class MultipleSelectUI extends BaseUI {
    * Build DOM structure.
    */
   build() {
-    super.build();
-
     if (!this.hot || !this._element || !this.eventManager) {
       return;
     }
 
     const hot = this.hot;
     const rootElement = this._element;
+
+    // The base class's build is not run: with nothing to wrap it would add an empty `div` and listeners no one reads.
+    rootElement.dataset.hotInput = 'true';
+    addClass(rootElement, String(this.options.className ?? ''));
+
     const selectionControl = new BaseUI(hot, {
       className: `${PANEL_SELECTION_CLASS} ${LEGACY_SELECTION_CLASS}`,
       children: [this.#selectAllUI, this.#clearAllUI].filter((x): x is ButtonUI => x !== null),

@@ -53,7 +53,7 @@ describe('Filters UI cooperation with ManualColumnMove', () => {
     await dropdownMenu(0);
 
     await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
-    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
     // moving column
     manualColumnMove.moveColumn(0, 1);
@@ -63,7 +63,7 @@ describe('Filters UI cooperation with ManualColumnMove', () => {
     await dropdownMenu(2);
 
     await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
-    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
     expect(getData().length).toBe(2);
   });
@@ -111,7 +111,7 @@ describe('Filters UI cooperation with ManualColumnMove', () => {
     await dropdownMenu(0);
 
     await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(1) [type=checkbox]'));
-    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
     // moving column
     manualColumnMove.moveColumn(0, 1);
@@ -121,7 +121,7 @@ describe('Filters UI cooperation with ManualColumnMove', () => {
     await dropdownMenu(1);
 
     await simulateClick(byValueBoxRootElement().querySelector('li:nth-child(2) [type=checkbox]'));
-    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
     expect(getData().length).toEqual(2);
   });
@@ -150,13 +150,13 @@ describe('Filters UI cooperation with ManualColumnMove', () => {
     await dropdownMenu(0);
 
     // All should be checked by default, keep them checked
-    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
     // Filter the Sold on column (now at index 2) - select the date values
     await dropdownMenu(2);
 
     // Keep all checked
-    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button'));
+    await simulateClick(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'));
 
     // Add a new row and set data
     const hot = getPlugin('filters').hot;

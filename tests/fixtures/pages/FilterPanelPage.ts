@@ -43,8 +43,8 @@ export class FilterPanelPage {
     this.#panel = scope.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"])').filter({ visible: true });
     this.#valueSearch = this.#panel.locator('.htUIMultipleSelectSearch input');
     this.#valueRows = this.#panel.locator('.htUIMultipleSelect .ht-filters-value-list > li');
-    this.#okButton = this.#panel.locator('.htUIButtonOK button');
-    this.#cancelButton = this.#panel.locator('.htUIButtonCancel button');
+    this.#okButton = this.#panel.locator('.htUIButtonOK');
+    this.#cancelButton = this.#panel.locator('.htUIButtonCancel');
   }
 
   /**
@@ -310,14 +310,14 @@ export class FilterPanelPage {
    * Checks every value with the "Select all" link.
    */
   async selectAllValues(): Promise<void> {
-    await this.#panel.locator('.htUIMultipleSelect .htUISelectAll button').click();
+    await this.#panel.locator('.htUIMultipleSelect .htUISelectAll').click();
   }
 
   /**
    * Unchecks every value with the "Clear" link.
    */
   async clearValues(): Promise<void> {
-    await this.#panel.locator('.htUIMultipleSelect .htUIClearAll button').click();
+    await this.#panel.locator('.htUIMultipleSelect .htUIClearAll').click();
   }
 
   /**

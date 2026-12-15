@@ -16,7 +16,7 @@ export interface ButtonUIOptions {
    */
   variant: ButtonType | 'ghost' | 'link';
   /**
-   * The class names of the element around the button (the 19.x names stay on it as legacy names).
+   * Extra class names of the button (the panel's and the 19.x legacy names).
    */
   className?: string;
   /**
@@ -28,8 +28,8 @@ export interface ButtonUIOptions {
 /**
  * A button of the Filters panel: a thin adapter that keeps the `BaseUI` API the components use (the
  * `click` local hook, `focus()`, `element`) over the button of the shared UI layer
- * (`utils/ui/controls/button.ts`). The element is a `div` that carries the panel's class names, with the
- * shared `button` inside it.
+ * (`utils/ui/controls/button.ts`). The element is the shared `button` itself, with the panel's class names on it:
+ * no element is wrapped around it.
  *
  * @private
  * @class ButtonUI
@@ -74,16 +74,16 @@ export class ButtonUI extends BaseUI {
     });
 
     // Prevents `hot.unlisten()` when the button is pressed (see `BaseUI#build()`).
-    this._element.dataset.hotInput = 'true';
     button.control.dataset.hotInput = 'true';
 
     if (options.className) {
-      addClass(this._element, options.className);
+      addClass(button.control, options.className);
     }
 
     button.onActivate(event => this.runLocalHooks('click', event, this));
     this.#button = button;
-    this._element.appendChild(button.element);
+    // The button is the element: the `div` the base class made is dropped before it reaches the document.
+    this._element = button.control;
   }
 
   /**

@@ -46,8 +46,8 @@ export class FiltersMenuKeyboardPage extends FiltersValueListPage {
     this.highlightedItem = this.menu.locator(':scope > .ht-menu__list > li.current');
     // `Menu.createContainer()` names a submenu after its item: `<menu class>Sub_<item name>`.
     this.alignmentSubmenu = page.locator('.htDropdownMenuSub_Alignment');
-    this.selectAllLink = this.menu.locator('.htUISelectAll button');
-    this.clearLink = this.menu.locator('.htUIClearAll button');
+    this.selectAllLink = this.menu.locator('.htUISelectAll');
+    this.clearLink = this.menu.locator('.htUIClearAll');
     // The class the plugin puts on the header cell of a filtered column.
     this.activeFilterHeaders = page.locator('.ht_clone_top th.htFiltersActive');
     this.separatorRows = this.menu.locator(':scope > .ht-menu__list > li.htSeparator');

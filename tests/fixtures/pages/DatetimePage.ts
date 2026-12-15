@@ -125,7 +125,7 @@ export class DatetimePage {
   async applyFilterCondition(conditionName: string): Promise<void> {
     await this.page.locator('.htDropdownMenu .htUISelect').first().click();
     await this.page.locator('.htFiltersConditionsMenu li', { hasText: conditionName }).first().click();
-    await this.page.locator('.htDropdownMenu .htUIButtonOK button').click();
+    await this.page.locator('.htDropdownMenu .htUIButtonOK').click();
   }
 
   /** The number of rendered data rows in the master overlay. */

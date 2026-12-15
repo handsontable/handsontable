@@ -3,7 +3,6 @@ import {
   LEGACY_BUTTON_CANCEL_CLASS,
   LEGACY_BUTTON_CLASS,
   LEGACY_BUTTON_OK_CLASS,
-  LEGACY_INPUT_CLASS,
   PANEL_ACTIONS_CLASS,
   PANEL_BUTTON_CANCEL_MODIFIER,
   PANEL_BUTTON_CLASS,
@@ -55,13 +54,14 @@ export class ActionBarComponent extends BaseComponent {
 
     this.name = options.name;
 
-    // The shared buttons of the UI layer. The element around each keeps the 19.x class names.
+    // The shared buttons of the UI layer, with the 19.x class names on them. `htUIInput` stays off: it would pull the
+    // 19.x text field rules onto a button.
     this.elements.push(
       new ButtonUI(hotInstance, {
         label: C.FILTERS_BUTTONS_OK,
         variant: 'primary',
         className: [
-          PANEL_BUTTON_CLASS, PANEL_BUTTON_OK_MODIFIER, LEGACY_INPUT_CLASS, LEGACY_BUTTON_CLASS, LEGACY_BUTTON_OK_CLASS,
+          PANEL_BUTTON_CLASS, PANEL_BUTTON_OK_MODIFIER, LEGACY_BUTTON_CLASS, LEGACY_BUTTON_OK_CLASS,
         ].join(' '),
         identifier: ActionBarComponent.BUTTON_OK
       })
@@ -72,7 +72,7 @@ export class ActionBarComponent extends BaseComponent {
         variant: 'secondary',
         className: [
           PANEL_BUTTON_CLASS, PANEL_BUTTON_CANCEL_MODIFIER,
-          LEGACY_INPUT_CLASS, LEGACY_BUTTON_CLASS, LEGACY_BUTTON_CANCEL_CLASS,
+          LEGACY_BUTTON_CLASS, LEGACY_BUTTON_CANCEL_CLASS,
         ].join(' '),
         identifier: ActionBarComponent.BUTTON_CANCEL
       })

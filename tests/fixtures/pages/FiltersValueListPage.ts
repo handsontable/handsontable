@@ -64,13 +64,13 @@ export class FiltersValueListPage {
     // Each of the two condition selects owns a `.htFiltersConditionsMenu` container; only the
     // opened one is rendered.
     this.conditionsMenu = page.locator('.htFiltersConditionsMenu:visible');
-    this.okButton = this.menu.locator('.htUIButtonOK button');
-    this.cancelButton = this.menu.locator('.htUIButtonCancel button');
+    this.okButton = this.menu.locator('.htUIButtonOK');
+    this.cancelButton = this.menu.locator('.htUIButtonCancel');
     // The two links above the list, found by the plugin's class names and not by their text, which
     // follows the language and the default label.
     this.valueActionLinks = this.menu.locator('.htUIMultipleSelect button');
-    this.selectAllLink = this.menu.locator('.htUIMultipleSelect .htUISelectAll button');
-    this.clearAllLink = this.menu.locator('.htUIMultipleSelect .htUIClearAll button');
+    this.selectAllLink = this.menu.locator('.htUIMultipleSelect .htUISelectAll');
+    this.clearAllLink = this.menu.locator('.htUIMultipleSelect .htUIClearAll');
   }
 
 
@@ -495,7 +495,7 @@ export class FiltersValueListPage {
    */
   async clearLinkOverflow(): Promise<number> {
     return this.menu.locator('.htUISelectionControls').evaluate((row) => {
-      const link = row.querySelector('.htUIClearAll button') as HTMLElement;
+      const link = row.querySelector('.htUIClearAll') as HTMLElement;
 
       return Math.round(link.getBoundingClientRect().right - row.getBoundingClientRect().right);
     });

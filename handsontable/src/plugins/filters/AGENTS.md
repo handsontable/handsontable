@@ -417,10 +417,16 @@ variant, the search field and the two condition values are `InputUI` over `creat
 `createTextInput()`, each named by a hidden `label` (the placeholder is never the name), and the And/Or
 operators are one `RadioGroupUI` over `createRadioGroup()`, a `fieldset` named by a hidden legend
 (`Filters:labels.operator`, "Combine conditions") with one Tab stop and the arrow keys between And and Or.
-The element around each control keeps its `ht-filters-panel__*` name and its 19.x name (`htUIInput`, `htUIButton`,
-`htUIButtonOK`, `htUIButtonCancel`, `htUISelectAll`, `htUIClearAll`, `htUIMultipleSelectSearch`, legacy), and the
-shared radio and its dot keep `ht-filters-panel__operator-option` / `ht-filters-panel__operator-icon` and
-`htUIRadio` / `htUIRadioIcon`. The look is the shared controls' own: the 19.x look
+No element is wrapped around a control: each adapter makes the shared control its `element` and puts its `ht-filters-panel__*` name and its 19.x
+class names on it (legacy names): `button.htUIButton.htUIButtonOK` (never `htUIInput`, which would pull the
+19.x text field rules onto a button), `button.htUISelectAll` / `.htUIClearAll`, `div.ht-field.htUIInput` (so
+`.htUIInput input` still matches), `div.ht-field.htUISelect`, the search field `div.ht-field.htUIInput
+.htUIMultipleSelectSearch` with the `search` role, and the radio group `fieldset` directly in the operators part, its
+radios and dots keeping `ht-filters-panel__operator-option` / `ht-filters-panel__operator-icon` and `htUIRadio` /
+`htUIRadioIcon`. `SelectUI` and `MultipleSelectUI` do not run
+`BaseUI#build()`: with `wrapIt` it built an empty `div` and listeners on it that no one read, and `MultipleSelectUI`
+must not listen on its root (its `keydown` hook is the list's Escape and Tab, which a root listener would fire twice).
+An adapter that replaces `_element` does it in `build()`, before the element reaches the document. The look is the shared controls' own: the 19.x look
 rules in `_filters.scss` and `form-elements/` (which read both names) are scoped with `:not(.ht-button)`,
 `:not(.ht-input)` and `:not(.ht-radio)`, so they reach markup an application builds with the 19.x names and never
 a shared control. Do not draw a control's look in this plugin's stylesheet: a missing look is a variant of the

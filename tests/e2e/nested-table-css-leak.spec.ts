@@ -343,8 +343,8 @@ test.describe('filters UI inside a menu cell (#4363)', { tag: THEMES_TAG }, () =
     // `input` rule does not reach, and their heights are compared below all the same.
     const inputSelectors = [
       '.htUIMultipleSelectSearch input',
-      '.htUIButtonOK button',
-      '.htUIButtonCancel button',
+      '.htUIButtonOK',
+      '.htUIButtonCancel',
     ];
 
     await expect(menu.locator(inputSelectors[0])).toBeVisible();
