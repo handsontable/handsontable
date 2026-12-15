@@ -32,6 +32,7 @@ interface ValidationMessagesWindow {
     getActiveEditor(): { isOpened(): boolean } | undefined;
     getCellMeta(row: number, col: number): Record<string, unknown>;
     getDataAtCell(row: number, col: number): unknown;
+    setDataAtCell(row: number, col: number, value: unknown): void;
     scrollViewportTo(options: { row?: number, col?: number, verticalSnap?: 'top' | 'bottom' }): boolean;
     view: { getFirstRenderedVisibleRow(): number | null };
   };
@@ -250,6 +251,39 @@ export class ValidationMessagesPage {
       hot.setCellMeta(r as number, c as number, 'invalidReason', text);
       hot.render();
     }, [row, col, reason] as const);
+  }
+
+  /**
+   * Adds a text field before the grid and one after it, so a Tab from the first or a Shift+Tab from the second
+   * enters the grid.
+   */
+  async addFieldsAroundGrid(): Promise<{ above: Locator, below: Locator }> {
+    await this.page.evaluate(() => {
+      const host = document.querySelector('[data-testid="grid-host"]')!;
+      const above = document.createElement('input');
+      const below = document.createElement('input');
+
+      above.setAttribute('data-testid', 'field-above');
+      above.setAttribute('aria-label', 'Field above');
+      below.setAttribute('data-testid', 'field-below');
+      below.setAttribute('aria-label', 'Field below');
+      host.before(above);
+      host.after(below);
+    });
+
+    return { above: this.page.getByTestId('field-above'), below: this.page.getByTestId('field-below') };
+  }
+
+  /**
+   * Writes a value into a cell through the API and waits until the cell's validator has marked it invalid.
+   */
+  async setInvalidValue(row: number, col: number, value: unknown): Promise<void> {
+    await this.page.evaluate(([r, c, v]) => {
+      (window as unknown as ValidationMessagesWindow).hot.setDataAtCell(r as number, c as number, v);
+    }, [row, col, value]);
+    await expect.poll(() => this.page.evaluate(([r, c]) => (
+      (window as unknown as ValidationMessagesWindow).hot.getCellMeta(r, c).valid
+    ), [row, col])).toBe(false);
   }
 
   /**

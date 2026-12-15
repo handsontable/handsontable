@@ -505,6 +505,47 @@ test.describe('Validation message popup, frozen first column', { tag: THEMES_TAG
   });
 });
 
+test.describe('Validation message popup, Tab into the grid', { tag: THEMES_TAG }, () => {
+  test('Tab from a field above the grid opens the popup on the invalid first cell, at once', async({ page, theme, bundle }) => {
+    const grid = new ValidationMessagesPage(page, theme, bundle);
+
+    await grid.goto();
+
+    const { above } = await grid.addFieldsAroundGrid();
+
+    await above.focus();
+    await grid.pauseClock();
+
+    await page.keyboard.press('Tab');
+
+    expect(await grid.selectedCell()).toEqual([0, COLUMN.qty]);
+    await expect(grid.cell(0, COLUMN.qty)).toBeFocused();
+    await expect(grid.shownPopups()).toHaveCount(1);
+    await expect(grid.shownPopups()).toContainText(QTY_MESSAGE);
+    await expect(grid.cell(0, COLUMN.qty)).toHaveAccessibleDescription(QTY_READER_TEXT);
+  });
+
+  test('Shift+Tab from a field below the grid opens the popup on the invalid last cell, at once', async({ page, theme, bundle }) => {
+    const grid = new ValidationMessagesPage(page, theme, bundle);
+
+    await grid.goto();
+    await grid.setInvalidValue(39, COLUMN.last, 500);
+
+    const { below } = await grid.addFieldsAroundGrid();
+
+    await below.focus();
+    await grid.pauseClock();
+
+    await page.keyboard.press('Shift+Tab');
+
+    expect(await grid.selectedCell()).toEqual([39, COLUMN.last]);
+    await expect(grid.cell(39, COLUMN.last)).toBeFocused();
+    await expect(grid.shownPopups()).toHaveCount(1);
+    await expect(grid.shownPopups()).toContainText(QTY_MESSAGE);
+    await expect(grid.cell(39, COLUMN.last)).toHaveAccessibleDescription(QTY_READER_TEXT);
+  });
+});
+
 test.describe('Validation message popup, a key in the grid\'s own menu', { tag: THEMES_TAG }, () => {
   test('Tab in the context menu opens the popup on the cell it moves to, at once', async({ page, theme, bundle }) => {
     const grid = new ValidationMessagesPage(page, theme, bundle);
