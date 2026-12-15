@@ -490,6 +490,14 @@ test('cut-release refuses a line whose publish.yml cannot release a patch, and c
     commit('Old workflow', { '.github/workflows/publish.yml': 'on:\n  push:\n' });
     assert.equal(runStep('cut-release-branch', 'Verify the base can release a patch', valuesFor('HEAD')).status, 1, 'an old publish.yml');
 
+    commit('Mention the new flow', { '.github/workflows/publish.yml': '# publish-rc: see release-line.mjs\non:\n  push:\n' });
+    assert.equal(runStep('cut-release-branch', 'Verify the base can release a patch', valuesFor('HEAD')).status, 1, 'a comment is not the flow');
+
+    for (const line of [/^ +publish-rc:.*$/m, /^ +run: node \.github\/scripts\/release-line\.mjs .*$/gm]) {
+      commit('Half a port', { '.github/workflows/publish.yml': publishYml.replace(line, '') });
+      assert.equal(runStep('cut-release-branch', 'Verify the base can release a patch', valuesFor('HEAD')).status, 1, `a base without ${line}`);
+    }
+
     commit('Port the release workflow', { '.github/workflows/publish.yml': publishYml });
     assert.equal(runStep('cut-release-branch', 'Verify the base can release a patch', valuesFor('HEAD')).status, 0);
     assert.equal(runStep('cut-release-branch', 'Verify the base can release a patch', valuesFor('HEAD~1')).status, 1,

@@ -253,9 +253,11 @@ jobs:
           BASE_REF: ${{ steps.base.outputs.base-ref }}
           BASE_SHA: ${{ steps.base.outputs.base-sha }}
         run: |
-          for NEEDED in publish-rc release-line.mjs; do
-            if ! git show "${BASE_SHA}:.github/workflows/publish.yml" | grep -q -- "$NEEDED"; then
-              echo "::error::publish.yml on ${BASE_REF} has no '${NEEDED}', so it cannot release a patch. Port the release workflow to that line first. See .ai/RELEASES.md."
+          # The input's definition and a step that runs the script: a comment
+          # that names them proves nothing.
+          for NEEDED in '^ +publish-rc:' '^ +run: node \.github/scripts/release-line\.mjs '; do
+            if ! git show "${BASE_SHA}:.github/workflows/publish.yml" | grep -qE -- "$NEEDED"; then
+              echo "::error::publish.yml on ${BASE_REF} has no line that matches '${NEEDED}', so it cannot release a patch. Port the release workflow to that line first. See .ai/RELEASES.md."
               exit 1
             fi
           done
