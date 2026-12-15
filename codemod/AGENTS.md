@@ -558,7 +558,7 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 | `callUnwrap` | `callee*` (dotted path), `arg` |
 | `cssVariable`, `themeToken` | `from*`, then `to` or `removed` + `advice`; `themeToken` also `callees` |
 | `dependency` | `bump`, `replaced`, `add`, `reportMissing`, `reportPresent`, `facts`, `browserslist` (item fields below) |
-| `detect` | `match*`, `files`, `message`, `severity`, `requires`, `precheck` (regex source, tested without case, only with `requires: "none"` or with `unmarked`: a file the adapter's precheck rejects still runs this rule when it matches), `unmarked` (`{ severity: "review" | "warning", message }`, a stylesheet only: see the traps of the 19.0 migration), `emitsFact`, `unlessFileMatches` (regex on the part text: the rule skips a part that matches), `mergeKey` (rules of other versions with the same key report a spot once, the earliest one wins), `todo` (`false` leaves no marker for the rule) |
+| `detect` | `match*`, `files`, `message`, `severity`, `requires`, `precheck` (regex source, tested without case, only with `requires: "none"` or with `unmarked`: a file the adapter's precheck rejects still runs this rule when it matches), `unmarked` (`{ severity: "review" | "warning", message }`, a stylesheet only: see the traps of the 19.0 migration), `emitsFact`, `unlessFileMatches` (regex on the part text: the rule skips a part that matches), `mergeKey` (rules of other versions with the same key report a spot once, the earliest one wins, up to five matches in a file: use `twins` instead), `todo` (`false` leaves no marker for the rule) |
 | `custom` | `module*`, plus whatever the module reads (`mode`, `match`, `files`, `requires`) |
 
 `dependency` item fields: `bump` maps a package name to a target version. `replaced` maps a package name to the
@@ -1920,7 +1920,7 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   empty list, an empty name, and a non-string in every list-valued matcher field (`import`, `call`, `hook`, `property`,
   `annotatedObject`, `namespaceMember`, `whenAnyKey`): an empty list passes `every()` and would match nothing (the shape check
   only requires `match`). `unlessFileMatches` is a regex on the part text, and `mergeKey` makes the reports of two
-  rules on one line collapse into the later one. `requires` defaults to
+  rules on one line collapse into the earliest one (use `twins` instead, see "Twin rules report one spot once"). `requires` defaults to
   `hot-file`: a js part must import or use Handsontable. `option-object` makes `property` and `hook` matchers sit in
   an object `findOptionObjects` finds, or on a wrapper element. It never applies to css or template parts.
   `match` is one matcher object, `{ anyOf: [...] }`, or `{ allOf: [first, ...gates] }` (the first reports, the others

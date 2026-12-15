@@ -694,7 +694,7 @@ function createContext({
     // later rule says.
     if (twin) {
       twin.rules.add(ruleId);
-      adopt(twin.stored, ruleId, shortText ?? text, text);
+      adopt(twin.stored, ruleId, shortText ?? text, withMatchCount(text, twin.stored.lines?.length));
 
       return false;
     }

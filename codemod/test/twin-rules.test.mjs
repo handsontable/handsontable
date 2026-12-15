@@ -579,6 +579,18 @@ describe('a later rule that repeats several earlier ones', () => {
     assert.deepEqual(told(result), ['16.0.0/a: Rewrote it.', '17.0.0/a: Check the rest.']);
   });
 
+  it('keeps the count of the earlier group when the later rule leaves its note with `ctx.todo()`', async() => {
+    const result = await runFake('a();\nb();\n', {
+      '16.0.0/a': (ctx, ruleId) => ctx.report({
+        ruleId, severity: 'manual', line: 1, lines: [1, 2], message: 'Early. This part has 2 matches.',
+      }),
+      '17.0.0/a': (ctx, ruleId) => ctx.root.find(ctx.j.CallExpression)
+        .forEach(path => ctx.todo(path, ruleId, 'Late.')),
+    });
+
+    assert.deepEqual(told(result), ['16.0.0/a: Late. This part has 2 matches.']);
+  });
+
   it('pairs the spots of rules that ask for a look (`review`)', async() => {
     const look = (ctx, ruleId) => ctx.report({
       ruleId, severity: 'manual', line: 1, message: `Look, says ${ruleId}.`,
