@@ -1,5 +1,5 @@
 import { createShortcutManager } from '../manager';
-import { isKeyDownInProgress, linkKeyDownSource } from '../keyDownState';
+import { isKeyDownInProgress, linkKeyDownSource, runAsKeyboardMove } from '../keyDownState';
 
 /**
  * Managers created by a test, torn down in `afterEach`.
@@ -419,6 +419,25 @@ describe('Shortcut Manager', () => {
       document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
 
       expect(seen).toBe(false);
+    });
+
+    it('is true for its own manager only while a keyboard move runs, also when the move throws', () => {
+      const manager = createTestManager();
+      const other = createTestManager();
+      const seen: boolean[] = [];
+
+      runAsKeyboardMove(manager, () => {
+        seen.push(isKeyDownInProgress(manager), isKeyDownInProgress(other));
+        runAsKeyboardMove(manager, () => seen.push(isKeyDownInProgress(manager)));
+        seen.push(isKeyDownInProgress(manager));
+      });
+
+      expect(seen).toEqual([true, false, true, true]);
+      expect(isKeyDownInProgress(manager)).toBe(false);
+      expect(() => runAsKeyboardMove(manager, () => {
+        throw new Error('move');
+      })).toThrow('move');
+      expect(isKeyDownInProgress(manager)).toBe(false);
     });
 
     it('is not a member of the manager', () => {
