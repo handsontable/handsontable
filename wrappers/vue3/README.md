@@ -46,7 +46,7 @@
 &nbsp;&nbsp;✅&nbsp; [Keyboard shortcuts](https://handsontable.com/docs/vue-data-grid/keyboard-shortcuts/) <br>
 &nbsp;&nbsp;✅&nbsp; [Sorting data](https://handsontable.com/docs/vue-data-grid/rows-sorting/) <br>
 &nbsp;&nbsp;✅&nbsp; [Filtering data](https://handsontable.com/docs/vue-data-grid/column-filter/) <br>
-&nbsp;&nbsp;✅&nbsp; [450+ built-in formulas](https://handsontable.com/docs/vue-data-grid/formula-calculation/) <br>
+&nbsp;&nbsp;✅&nbsp; [400+ built-in formulas](https://handsontable.com/docs/vue-data-grid/formula-calculation/) <br>
 &nbsp;&nbsp;✅&nbsp; [Formula bar and builder](https://handsontable.com/docs/vue-data-grid/formula-builder/) <br>
 &nbsp;&nbsp;✅&nbsp; [Multiple sheets](https://handsontable.com/docs/vue-data-grid/sheets-bar/) <br>
 &nbsp;&nbsp;✅&nbsp; [Configurable selection](https://handsontable.com/docs/vue-data-grid/selection/) <br>
@@ -118,7 +118,7 @@ Use this data grid as you would any other component in your application. [Option
 **Vue 3 Component**
 ```vue
 <template>
-  <!-- license-key="your-license-key" (get a key at https://handsontable.com/pricing/) -->
+  <!-- license-key="your-license-key" (get a key: see the License Key section) -->
   <hot-table
     :data="data"
     :row-headers=true
@@ -214,7 +214,7 @@ Handsontable DataGrid is a data grid component written in JavaScript, not a spre
 ### Spreadsheet-like features in Handsontable:
 
 - Keyboard shortcuts compliant with either Google Sheets or Excel
-- 450+ spreadsheet formulas via native integration with [HyperFormula](https://github.com/handsontable/hyperformula)
+- 400+ spreadsheet formulas via native integration with [HyperFormula](https://github.com/handsontable/hyperformula)
 - Keyboard navigation across headers that can be disabled, making only cells navigable
 - TAB navigation across cells that can be disabled
 - Built-in undo-redo functionality
@@ -261,7 +261,7 @@ Businesses and other organizations can evaluate Handsontable DataGrid for free. 
 For commercial use, a paid license is required. This license includes support and maintenance to ensure you get the most out of Handsontable. The commercial license can be purchased directly from Handsoncode or through an [authorized reseller](https://handsontable.com/resellers). See the [pricing page](https://handsontable.com/pricing) for details.
 
 ### ③ Free license for non-commercial projects
-Education, research, study, and personal projects with no commercial purpose may qualify for a free one-year license through the [sponsorship program](https://handsontable.com/sponsorship/). We review each application by hand, which takes about two business days, and send the key by email. A grid with this key always shows the "Powered by Handsontable DataGrid" bar below the table.
+Education, research, study, and personal projects with no commercial purpose may qualify for a free one-year license through the [sponsorship program](https://handsontable.com/sponsorship/). We review each application by hand, which takes about two business days, and send the key by email. As a condition of the program, a grid with this key shows the "Powered by Handsontable DataGrid" bar below the table.
 
 <br>
 

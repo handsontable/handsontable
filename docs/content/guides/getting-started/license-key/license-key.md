@@ -547,9 +547,9 @@ In the console, `[features]` lists each missing feature as its name and token, f
 
 ## Get a license key
 
-- **Evaluation:** start a free trial. Get a trial key at [handsontable.com/pricing](https://handsontable.com/pricing/). The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable.
+- **Evaluation:** start a free trial. Fill in the [trial form](https://handsontable.com/evaluation/), and the key arrives by email, usually within a few minutes. The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable.
 - **Commercial use:** buy a commercial license. Contact our [Sales Team](https://handsontable.com/get-a-quote).
-- **Non-commercial projects:** projects such as teaching or academic research may qualify for a free license. To apply, [contact our sales team](https://handsontable.com/contact/) and tell us about your project.
+- **Non-commercial projects:** education, research, study, and personal projects with no commercial purpose may qualify for a free license through the [sponsorship program](https://handsontable.com/sponsorship/). We review each application by hand, which takes about two business days, and send the key by email. As a condition of the program, a grid with a sponsored key shows the "Powered by Handsontable DataGrid" bar below the table.
 
 ## FAQ
 

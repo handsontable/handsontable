@@ -89,7 +89,7 @@ new Handsontable(document.getElementById('handsontable-grid'), {
   tabNavigation: true,
   multiColumnSorting: true,
   headerClassName: 'htLeft',
-  // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/
+  // licenseKey: 'your-license-key', // get a key: see the License section
 });
 ```
 
@@ -114,7 +114,7 @@ If your environment does not support imports, load the full bundle from jsDelivr
     ],
     colHeaders: true,
     rowHeaders: true,
-    // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/
+    // licenseKey: 'your-license-key', // get a key: see the License section
   });
 </script>
 ```
@@ -129,7 +129,7 @@ You can also install from [Yarn](https://yarnpkg.com/package/handsontable) or [N
 
 &nbsp;&nbsp;✅&nbsp; [Sorting data](https://handsontable.com/docs/rows-sorting/) <br>
 &nbsp;&nbsp;✅&nbsp; [Filtering data](https://handsontable.com/docs/column-filter/) <br>
-&nbsp;&nbsp;✅&nbsp; [450+ built-in formulas](https://handsontable.com/docs/formula-calculation/) <br>
+&nbsp;&nbsp;✅&nbsp; [400+ built-in formulas](https://handsontable.com/docs/formula-calculation/) <br>
 &nbsp;&nbsp;✅&nbsp; [Formula bar and builder](https://handsontable.com/docs/javascript-data-grid/formula-builder/) <br>
 &nbsp;&nbsp;✅&nbsp; [Multiple sheets](https://handsontable.com/docs/javascript-data-grid/sheets-bar/) <br>
 &nbsp;&nbsp;✅&nbsp; [Import and export Excel (XLSX)](https://handsontable.com/docs/javascript-data-grid/import-and-export/) <br>
@@ -189,7 +189,7 @@ Pass your key in the `licenseKey` option. Without a valid key, a blocking screen
 | **Non-commercial** | Education, research, study, and personal projects | [Sponsorship program](https://handsontable.com/sponsorship/) | About two business days, after a review |
 | **Commercial** | Commercial use, with support and maintenance | [Pricing](https://handsontable.com/pricing) or an [authorized reseller](https://handsontable.com/resellers) | After purchase |
 
-Since Handsontable 19.0, `'non-commercial-and-evaluation'` is not a valid key: it locks the grid, as any invalid key does. If you used it for a non-commercial project, apply for a free sponsored key through the [sponsorship program](https://handsontable.com/sponsorship/). A sponsored key always shows the "Powered by Handsontable DataGrid" bar below the grid.
+Since Handsontable 19.0, `'non-commercial-and-evaluation'` is not a valid key: it locks the grid, as any invalid key does. If you used it for a non-commercial project, apply for a free sponsored key through the [sponsorship program](https://handsontable.com/sponsorship/). A sponsored key shows the "Powered by Handsontable DataGrid" bar below the grid as a condition of the program.
 
 <details>
 <summary><b>What a trial key shows</b></summary>
@@ -213,7 +213,7 @@ During a trial, the grid shows the Handsontable badge, plus a "Powered by Handso
 A data grid, with many features you know from spreadsheets, because spreadsheet patterns work well for data entry:
 
 - Keyboard shortcuts that follow Google Sheets or Excel
-- 450+ spreadsheet formulas through [HyperFormula](https://github.com/handsontable/hyperformula)
+- 400+ spreadsheet formulas through [HyperFormula](https://github.com/handsontable/hyperformula)
 - Keyboard navigation across headers and cells, which you can turn off
 - Undo and redo, and copy and paste with the clipboard
 - Scrolling inside a container or with the page
