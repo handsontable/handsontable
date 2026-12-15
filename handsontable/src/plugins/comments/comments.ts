@@ -355,6 +355,7 @@ export class Comments extends BasePlugin {
       hasContent: cell => !!this.getCommentAtCell(cell.row, cell.col),
       onHiddenCell: 'anchor',
       padsTop: true,
+      keepsMinHeight: false,
       hoverDelay: () => this.getSetting<number>('displayDelay'),
       getElement: () => (this.#editor?.getEditorElement() as HTMLElement | undefined) ?? null,
       open: cell => this.#openEditor(cell),

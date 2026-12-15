@@ -43,6 +43,7 @@ interface TestMember extends CellPopupMember {
 interface MemberOptions {
   cells?: string[];
   onHiddenCell?: PopupHiddenCellRule;
+  keepsMinHeight?: boolean;
   size?: { width: number, height: number, minHeight: number };
   box?: { left: number, top: number, width: number, height: number };
 }
@@ -60,6 +61,7 @@ function createMember(name: string, log: string[], options: MemberOptions = {}):
   const {
     cells = ['0,0'],
     onHiddenCell = 'close',
+    keepsMinHeight = true,
     size = { width: 200, height: 60, minHeight: 30 },
     box = { left: 150, top: 100, width: 200, height: 60 },
   } = options;
@@ -84,6 +86,7 @@ function createMember(name: string, log: string[], options: MemberOptions = {}):
     content,
     onHiddenCell,
     padsTop: false,
+    keepsMinHeight,
     hasContent: (cell: PopupCell) => content.has(`${cell.row},${cell.col}`),
     getElement: () => element,
     open: jest.fn((cell: PopupCell, shownBy: string) => {
@@ -439,6 +442,22 @@ describe('addCellPopup', () => {
       add(CELL_POPUP_RANK.comment, comment).show({ row: 0, col: 0 }, 'api');
 
       expect(error.write).toHaveBeenLastCalledWith({ left: 150, top: 12, maxHeight: 200 - (2 * 12) - (50 + 4) });
+    });
+
+    it('shrinks a popup alone to the room only when it does not keep its minimum height', () => {
+      Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 60 });
+      buildGrid();
+      stubGap();
+
+      const size = { width: 200, height: 150, minHeight: 50 };
+      const error = createMember('error', log, { size });
+      const comment = createMember('comment', log, { size, keepsMinHeight: false, cells: ['1,1'] });
+
+      add(CELL_POPUP_RANK.validationError, error).show({ row: 0, col: 0 }, 'api');
+      add(CELL_POPUP_RANK.comment, comment).show({ row: 1, col: 1 }, 'api');
+
+      expect(error.write).toHaveBeenLastCalledWith(expect.objectContaining({ maxHeight: 50 }));
+      expect(comment.write).toHaveBeenLastCalledWith(expect.objectContaining({ maxHeight: 60 - (2 * 12) }));
     });
   });
 

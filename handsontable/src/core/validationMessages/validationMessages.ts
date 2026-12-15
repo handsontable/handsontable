@@ -222,6 +222,7 @@ export class ValidationMessages {
       hasContent: cell => !!this.getMessage(cell.row, cell.col),
       onHiddenCell: 'close',
       padsTop: false,
+      keepsMinHeight: true,
       getElement: () => this.#popup,
       open: cell => this.#open(cell),
       close: () => this.#close(),

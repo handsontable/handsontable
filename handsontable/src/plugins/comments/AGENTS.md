@@ -108,8 +108,9 @@ the textarea inside the controller's follower `ResizeObserver` callback raised t
 handle (`#handle`). The controller shows and hides the comment together with the error popup of the cell, in one
 task. The plugin answers for what only the comment knows:
 
-- `hasContent()`: the cell holds a comment with a value (`getCommentAtCell()`). `onHiddenCell` is `'anchor'` and
-  `padsTop` is `true`. `hoverDelay()` is `displayDelay`, read on each hover, so `updatePlugin()` needs no code for it.
+- `hasContent()`: the cell holds a comment with a value (`getCommentAtCell()`). `onHiddenCell` is `'anchor'`,
+  `padsTop` is `true`, and `keepsMinHeight` is `false`: a comment alone in a cramped window shrinks to the room left
+  (the placement fixtures' `cramped` spot pins it), and its two-line `minHeight` counts only under the error popup. `hoverDelay()` is `displayDelay`, read on each hover, so `updatePlugin()` needs no code for it.
 - `open()` and `close()`: the range moves to the cell and the editor takes its text and name (`#openEditor()`);
   `#closeEditor()` cancels a resize mode and hides the editor.
 - `measure()` and `write()`: `#measureEditor()` and `#writeEditor()` (see "Editor positioning").
