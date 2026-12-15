@@ -286,7 +286,8 @@ Escape is handled in two places, and both are needed (DEV-4008).
   browser does not let the grid read (another origin) never gets it.
 - After Escape the pointer still rests on the cell, and the comment stays hidden until the pointer and the
   selection leave the cell (`PopupCellSources`).
-- A pending hover open is canceled by Escape, so a comment armed for the cell does not open after the key.
+- Escape cancels a pending hover open only when it hides a shown popup. With nothing shown it returns early, so a
+  comment armed for the cell under the pointer still opens after the key.
 - Escape in a focused editor with no cell selected (the editor opened through the API and focused by a
   click) depends on the grid's state, and neither case returns the focus to a cell, because
   `returnFocusToGrid()` needs a highlight. On a grid that was not listening before the click, the active
