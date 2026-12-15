@@ -180,6 +180,34 @@ describe('PendingChanges restoreRows() and restoreColumns()', () => {
       expect(plugin.restoreColumns([0])).toBe(false);
     });
 
+    it('keeps the edits of a marked row a commit carried over, and restoring the row makes them pending again', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const data = [['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i']];
+      const plugin = createGrid(true, {
+        data,
+        beforeRemoveRow: (index, amount, rows, source) => (source === 'pendingChanges.commit' ? false : undefined),
+      });
+
+      hot.setDataAtCell(0, 0, 'A');
+      hot.setDataAtCell(1, 0, 'D');
+      hot.alter('remove_row', 0);
+
+      expect(plugin.commit()).toBe(true);
+      expect(data[1][0]).toBe('D');
+      expect(data[0][0]).toBe('a');
+      expect(plugin.getChanges().removedRows).toEqual([0]);
+
+      expect(plugin.restoreRows([0])).toBe(true);
+      expect(hot.getDataAtCell(0, 0)).toBe('A');
+      expect(plugin.getChanges().cells).toEqual([
+        expect.objectContaining({ physicalRow: 0, prop: 0, oldValue: 'a', newValue: 'A' }),
+      ]);
+
+      expect(plugin.commit()).toBe(true);
+      expect(data[0][0]).toBe('A');
+      warn.mockRestore();
+    });
+
     it('unmarks a mark a commit carried over', () => {
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
       const plugin = createGrid(true, {

@@ -1,8 +1,9 @@
 import Handsontable from 'handsontable/base';
-import { registerPlugin, PendingChanges } from 'handsontable/plugins';
+import { registerPlugin, PendingChanges, MergeCells } from 'handsontable/plugins';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 registerPlugin(PendingChanges);
+registerPlugin(MergeCells);
 
 // A write made under a pass-through change source reaches the data source during a session, and its
 // `afterChange` fires right away. ColumnSummary writes its results that way, and `'pendingChanges.bypass'`
@@ -59,5 +60,41 @@ describe('PendingChanges pass-through sources', () => {
     expect(hot.getPlugin('pendingChanges').getChanges().cells).toEqual([
       expect.objectContaining({ physicalRow: 0, prop: 0, newValue: 'x' }),
     ]);
+  });
+});
+
+describe('PendingChanges with merged cells at init', () => {
+  let container;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+
+  afterEach(() => {
+    container.remove();
+  });
+
+  it('leaves the cells MergeCells clears under a merge out of the session', () => {
+    const data = [['a'], ['b'], ['c']];
+    const afterStartChanges = jest.fn();
+    const hot = new Handsontable(container, {
+      data,
+      mergeCells: [{ row: 0, col: 0, rowspan: 3, colspan: 1 }],
+      pendingChanges: true,
+      afterStartChanges,
+      licenseKey: TEST_LICENSE_KEY,
+    });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    expect(plugin.getChanges().cells).toEqual([]);
+    expect(plugin.hasChanges()).toBe(false);
+    expect(afterStartChanges).not.toHaveBeenCalled();
+    expect(data).toEqual([['a'], [null], [null]]);
+
+    expect(plugin.discard()).toBe(false);
+    expect(data).toEqual([['a'], [null], [null]]);
+
+    hot.destroy();
   });
 });

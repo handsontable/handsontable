@@ -55,6 +55,35 @@ describe('PendingChanges editing', () => {
     hot.destroy();
   });
 
+  it('fires afterStartChanges once when the first pending value of a session comes from setSourceDataAtCell()', () => {
+    const afterStartChanges = jest.fn();
+    const hot = createGrid({ afterStartChanges });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setSourceDataAtCell(0, 0, 'x');
+
+    expect(plugin.hasChanges()).toBe(true);
+    expect(afterStartChanges).toHaveBeenCalledTimes(1);
+
+    hot.setDataAtCell(1, 1, 'y');
+    hot.setSourceDataAtCell(1, 0, 'z');
+
+    expect(afterStartChanges).toHaveBeenCalledTimes(1);
+
+    hot.destroy();
+  });
+
+  it('does not fire afterStartChanges for setSourceDataAtCell() that writes the value the cell holds', () => {
+    const afterStartChanges = jest.fn();
+    const hot = createGrid({ afterStartChanges });
+
+    hot.setSourceDataAtCell(0, 0, 'a');
+
+    expect(afterStartChanges).not.toHaveBeenCalled();
+
+    hot.destroy();
+  });
+
   it('does not fire afterStartChanges for an edit that writes the value the cell holds', () => {
     const afterStartChanges = jest.fn();
     const hot = createGrid({ afterStartChanges });

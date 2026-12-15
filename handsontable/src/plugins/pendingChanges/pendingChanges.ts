@@ -117,12 +117,16 @@ const CHANGES_UPDATE_HOOK = 'afterUpdateChanges';
 
 /**
  * The change sources whose writes reach the data source during a session, with their `afterChange` fired at
- * once: ColumnSummary's results (derived from the committed values, so committed data themselves), and
- * `'pendingChanges.bypass'`, the source an application writes with to keep a write out of the session.
+ * once: ColumnSummary's results (derived from the committed values, so committed data themselves), MergeCells
+ * clearing the cells a merge covers (layout, not an edit: held as pending, a merge in the settings opened a
+ * session at init, and a discard put the cleared values back under the merge), and `'pendingChanges.bypass'`,
+ * the source an application writes with to keep a write out of the session.
  */
 const PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
   'ColumnSummary.set',
   'ColumnSummary.reset',
+  // The registered plugin name: `this.pluginName`, with the first letter upper-cased by the plugin registry.
+  'MergeCells',
   BYPASS_SOURCE,
 ]);
 
@@ -187,6 +191,26 @@ function isSheetRenameSource(source: string | undefined): boolean {
  */
 function hasNoProp(change: readonly unknown[]): boolean {
   return change[1] === null || change[1] === undefined;
+}
+
+/**
+ * Runs a step of a commit that may call listeners, and keeps the error one of them throws instead of letting it
+ * skip the steps after it.
+ *
+ * @param {Array} errors The list the error is added to.
+ * @param {Function} step The step to run.
+ * @returns {boolean} `true` when the step finished without an error.
+ */
+function collectError(errors: unknown[], step: () => void): boolean {
+  try {
+    step();
+
+    return true;
+  } catch (error) {
+    errors.push(error);
+
+    return false;
+  }
 }
 
 /**
@@ -796,6 +820,11 @@ export class PendingChanges extends BasePlugin {
    */
   #sessionData: unknown = null;
   /**
+   * The number of physical rows right before a data update, while the row index map still describes the data
+   * the session holds, or `null` outside an update.
+   */
+  #rowCountBeforeUpdate: number | null = null;
+  /**
    * Whether the `afterGetCellMeta` listener is registered. It is only while a row or column is marked or a cell
    * meta is still forced read-only: a listener on that hook makes every transient meta read run the hook, and
    * AutoColumnSize reads the meta of every row it samples after a structural change.
@@ -983,6 +1012,7 @@ export class PendingChanges extends BasePlugin {
     // First: the pending values described the data that is gone, and a listener that reads the new data (the
     // Formulas plugin fills its engine from these hooks, ahead of the default order) would read them over it.
     this.addHook('afterLoadData', this.#onAfterLoadData, Number.MIN_SAFE_INTEGER);
+    this.addHook('beforeUpdateData', this.#onBeforeUpdateData);
     this.addHook('afterUpdateData', this.#onAfterUpdateData, Number.MIN_SAFE_INTEGER);
     // Each sheet of the sheets bar keeps its own session. Last: an application's listener may cancel the switch
     // or change the departing sheet first.
@@ -1437,9 +1467,9 @@ export class PendingChanges extends BasePlugin {
     const toCellChange = (entry: PendingCellEntry): PendingCellChange => ({
       ...entry,
       valid: this.#isEntryValid(entry),
-      ...(namesRowIds ? { rowId: this.hot.getRowIdAtPhysicalRow(entry.physicalRow) } : null),
+      ...(namesRowIds ? { rowId: this.#readRowId(entry.physicalRow) } : null),
     });
-    const toRowIds = (physicalRows: number[]) => physicalRows.map(row => this.hot.getRowIdAtPhysicalRow(row));
+    const toRowIds = (physicalRows: number[]) => physicalRows.map(row => this.#readRowId(row));
 
     return {
       cells: this.#entriesOfKind('changed').map(toCellChange),
@@ -1454,6 +1484,23 @@ export class PendingChanges extends BasePlugin {
         removedRowIds: toRowIds(structure.removedRows),
       } : null),
     };
+  }
+
+  /**
+   * Reads the id of a physical row for the change set. A `rowId` function that throws (one that reads a field
+   * a blank inserted row does not have yet) reads as no id, as the record tracking reads it, so the change set,
+   * the commit, and the discard that build it still work.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @returns {*} The id, or `null` when the row has none.
+   */
+  #readRowId(physicalRow: number): unknown {
+    try {
+      return this.hot.getRowIdAtPhysicalRow(physicalRow);
+
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -1659,7 +1706,16 @@ export class PendingChanges extends BasePlugin {
       // Before anything changes: the session's steps become this operation's step when it is recorded.
       this.#getHistory()?._mergeStepGroup();
 
-      return this.#fireCommitEvents(changeSet, this.#writeCommit(changeSet));
+      const errors: unknown[] = [];
+      const changedData = this.#fireCommitEvents(changeSet, this.#writeCommit(changeSet, errors));
+
+      // Once the flush starts, a listener that throws does not stop the commit: the data source and the session
+      // stay in step, the events fire, and the first error reaches the caller after them.
+      if (errors.length > 0) {
+        throw errors[0];
+      }
+
+      return changedData;
     }, { changeSet }, COMMIT_SOURCE);
   }
 
@@ -1668,9 +1724,10 @@ export class PendingChanges extends BasePlugin {
    * re-filter and the re-sort.
    *
    * @param {object} changeSet The change set being committed.
+   * @param {Array} errors Collects the errors listeners throw once the flush starts.
    * @returns {object[]} The cells written to the data source.
    */
-  #writeCommit(changeSet: PendingChangeSet): PendingCellEntry[] {
+  #writeCommit(changeSet: PendingChangeSet, errors: unknown[]): PendingCellEntry[] {
     // Read before the commit ends the session.
     const hadStructure = this.#hasStructure();
     let written: PendingCellEntry[] = [];
@@ -1682,7 +1739,7 @@ export class PendingChanges extends BasePlugin {
     this.hot.suspendRender();
 
     try {
-      written = this.#commitSession(changeSet);
+      written = this.#commitSession(changeSet, errors);
 
       // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells. With
       // inserted or marked rows or columns the change set's indexes are stale after the removals, and nothing
@@ -1767,12 +1824,15 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * The work of a commit, inside its operation: the flush, the removal of the marked rows and columns, the end
-   * of the session, the re-apply, and the selection put back on its records.
+   * of the session, the re-apply, and the selection put back on its records. A listener that throws in one of
+   * these steps does not skip the rest: its error is collected, and a cell whose write threw keeps its committed
+   * value and is left out of the cells written.
    *
    * @param {object} changeSet The change set being committed.
+   * @param {Array} errors Collects the errors listeners throw.
    * @returns {object[]} The cells written to the data source.
    */
-  #commitSession(changeSet: PendingChangeSet): PendingCellEntry[] {
+  #commitSession(changeSet: PendingChangeSet, errors: unknown[]): PendingCellEntry[] {
     const toWrite = this.#store.entries().filter(({ physicalRow, prop }) => !this.#isMarkedCell(physicalRow, prop));
     // Before the flush and the removals: a column removal renumbers the props the plan reads.
     const plan = this.#planReapply(changeSet, toWrite);
@@ -1781,8 +1841,14 @@ export class PendingChanges extends BasePlugin {
 
     // With the overlay in force the writes would go straight back into the store. Before any removal, so the
     // store's physical keys are still valid.
+    const written: PendingCellEntry[] = [];
+
     this.hot._runWithoutValueOverlay(() => {
-      toWrite.forEach(({ physicalRow, prop, newValue }) => this.#writeSourceCell(physicalRow, prop, newValue));
+      toWrite.forEach((entry) => {
+        if (collectError(errors, () => this.#writeSourceCell(entry.physicalRow, entry.prop, entry.newValue))) {
+          written.push(entry);
+        }
+      });
       // The flushed cells hold their pending value in the data source now: their committed text is no longer
       // held outside the engine, so the removal below must not rewrite it over the flushed value.
       this.#isFlushed = true;
@@ -1790,13 +1856,11 @@ export class PendingChanges extends BasePlugin {
       // Still past the pending layer: the formula text the engine rewrites for the removal must reach the data
       // source. The store holds the flushed cells until the session closes, so with the layer in force such a
       // cell would take the rewritten text as a pending value and lose it at the close.
-      try {
-        if (removes) {
-          this.#removeFlagged(REMOVED, COMMIT_SOURCE);
-        }
-      } finally {
-        this.#isFlushed = false;
+      if (removes) {
+        collectError(errors, () => this.#removeFlagged(REMOVED, COMMIT_SOURCE));
       }
+
+      this.#isFlushed = false;
     });
 
     // Before the re-apply, so a write a listener of the re-filter or the re-sort makes lands in the next
@@ -1804,13 +1868,13 @@ export class PendingChanges extends BasePlugin {
     // removal reached stays.
     this.#closeSession(REMOVED);
     // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
-    this.#runReapply(plan);
+    collectError(errors, () => this.#runReapply(plan));
 
     if (selection !== null) {
-      this.#restoreSelection(selection);
+      collectError(errors, () => this.#restoreSelection(selection));
     }
 
-    return toWrite;
+    return written;
   }
 
   /**
@@ -3768,7 +3832,15 @@ export class PendingChanges extends BasePlugin {
    * @param {number|null} [carried] The flag the rows and columns still in the data keep, or `null` for none.
    */
   #resetSession(carried: number | null = null) {
+    // A commit hands its marked rows and columns no removal reached to the next session, and their edits with
+    // them: `restoreRows()` makes those edits pending again. Read before the flags are reset.
+    const keptCells = carried === REMOVED ?
+      this.#store.entries().filter(({ physicalRow, prop }) => this.#isMarkedCell(physicalRow, prop)) : [];
+
     this.#store.clear();
+    keptCells.forEach(({ physicalRow, prop, oldValue, newValue }) => {
+      this.#store.set(physicalRow, prop, oldValue, newValue);
+    });
     this.#structure?.reset(
       this.#removedMode === 'hide', flags => (carried !== null && hasFlag(flags, carried) ? carried : 0),
     );
@@ -4842,15 +4914,49 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
+   * Notes the number of physical rows before a data update rebuilds the index maps.
+   */
+  #onBeforeUpdateData = () => {
+    this.#rowCountBeforeUpdate = this.hot.rowIndexMapper.getNumberOfIndexes();
+  };
+
+  /**
+   * Tells whether the same array came back from a data update with its records moved: it has another number of
+   * rows, and a cell the session holds no longer finds its committed value under its physical index (rows were
+   * spliced off ahead of it in place). Rows spliced off the end move no record, and the index map drops their
+   * flags and the store their cells, so the session goes on.
+   *
+   * @param {number|null} rowCountBefore The number of physical rows before the update.
+   * @returns {boolean}
+   */
+  #hasShiftedRecords(rowCountBefore: number | null): boolean {
+    if (rowCountBefore === null || rowCountBefore === this.hot.rowIndexMapper.getNumberOfIndexes()) {
+      return false;
+    }
+
+    const dataSource = this.hot._getDataSource();
+
+    return this.hot._runWithoutValueOverlay(() => this.#store.entries().some(({ physicalRow, prop, oldValue }) => (
+      !Object.is(dataSource.getRawAtCellByProp(physicalRow, prop), oldValue)
+    )));
+  }
+
+  /**
    * A data update with another array replaces the records the pending values and the flags described, so the
    * session ends as on a load: nothing is removed and no hook fires. Kept, a flag would sit on another record,
    * and a commit or a discard would remove that record. The same array sent again keeps the session: a
    * framework wrapper sends its `data` prop on every render, and the array holds the session's inserted rows.
+   * Not when it comes back with its records moved (`#hasShiftedRecords()`): an application spliced rows off
+   * ahead of a held cell in place, and the session's physical indexes name other records.
    *
    * @param {Array} data The data array the update brought.
    */
   #onAfterUpdateData = (data: unknown) => {
-    if (data === this.#sessionData) {
+    const rowCountBefore = this.#rowCountBeforeUpdate;
+
+    this.#rowCountBeforeUpdate = null;
+
+    if (data === this.#sessionData && !this.#hasShiftedRecords(rowCountBefore)) {
       return;
     }
 
@@ -5378,6 +5484,12 @@ export class PendingChanges extends BasePlugin {
     this.#syncStepGroup();
     this.#markDeclaredDependents(physicalRow, prop);
     this.#unvalidatedWrites.push({ physicalRow, prop });
+
+    // A write no change set holds back (`setSourceDataAtCell()`) can open the session too: no `holdChanges`
+    // call follows it.
+    if (this.#store.has(physicalRow, prop)) {
+      this.#notifyStarted();
+    }
 
     return true;
   }

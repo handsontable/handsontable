@@ -131,6 +131,35 @@ describe('PendingChanges when the data is replaced', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('ends the session when the same array comes back with another number of rows', () => {
+    const data = [['r0', 'a'], ['r1', 'b'], ['r2', 'c'], ['r3', 'd']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(1, 1, 'EDIT-r1');
+    hot.setDataAtCell(3, 1, 'EDIT-r3');
+    data.splice(0, 1);
+    hot.updateData(data);
+
+    // Kept, the edit of record r1 would sit on record r2 now, and the one of r3 would be gone.
+    expect(plugin.hasChanges()).toBe(false);
+    expect(hot.getDataAtCol(1)).toEqual(['b', 'c', 'd']);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('replaced the data while changes were pending'));
+  });
+
+  it('ends the session when the same array comes back with another number of columns', () => {
+    const data = [['a', 'b'], ['c', 'd']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 1, 'B');
+    data.forEach(row => row.shift());
+    hot.updateData(data);
+
+    expect(plugin.hasChanges()).toBe(false);
+    expect(hot.getDataAtCell(0, 0)).toBe('b');
+  });
+
   it('a commitAsync() waiting when another array arrives resolves to false', async() => {
     const hot = createGrid({ data: [['a']] });
     const plugin = hot.getPlugin('pendingChanges');

@@ -77,6 +77,33 @@ describe('PendingChanges getChanges() and row ids', () => {
     expect(hot.getRowIdAtPhysicalRow(3)).toBe('r4');
   });
 
+  it('reads a row id function that throws on a blank inserted row as no id, and commits and discards as usual', () => {
+    createGrid({
+      data: [{ meta: { id: 'r1' }, name: 'a' }],
+      columns: [{ data: 'name' }],
+      dataSchema: { name: null },
+      rowId: row => row.meta.id,
+    });
+
+    hot.alter('insert_row_above', 0, 1);
+
+    const changes = pending().getChanges();
+
+    expect(changes.insertedRows).toEqual([0]);
+    expect(changes.insertedRowIds).toEqual([null]);
+    expect(pending().hasChanges()).toBe(true);
+    expect(pending().discard()).toBe(true);
+    expect(pending().hasChanges()).toBe(false);
+    expect(hot.countRows()).toBe(1);
+
+    hot.alter('insert_row_above', 0, 1);
+    hot.setDataAtCell(0, 0, 'new');
+
+    expect(pending().getChanges().insertedCells.map(({ rowId }) => rowId)).toEqual([null]);
+    expect(pending().commit()).toBe(true);
+    expect(hot.getSourceData().length).toBe(2);
+  });
+
   it('adds no id key with no rowId option', () => {
     createGrid({});
 
