@@ -16,6 +16,11 @@ import {
  *
  * One row is an expected difference, and the table says so: when the cell's row is hidden, the error popup
  * closes and the comment moves to the nearest visible cell before it, alone.
+ *
+ * A second expected difference has no row here, because no row opens a popup in a cramped window: alone beside
+ * its cell, the error popup keeps its title and two lines, while the comment shrinks to the room left, as on
+ * develop (`keepsMinHeight` of the member). In a stack both minimums apply. The controller's unit test and the
+ * `cramped` spot of `popup-placement.spec.ts` pin it.
  */
 type Shown = 'open' | 'closed' | 'beforeCell';
 

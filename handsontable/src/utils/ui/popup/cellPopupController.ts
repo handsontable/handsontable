@@ -105,7 +105,8 @@ export interface CellPopupMember {
   onHiddenCell: PopupHiddenCellRule;
   /**
    * Whether the popup keeps its `minHeight` when it stands beside its cell. The error popup keeps its title and two
-   * lines; the comment shrinks to the room left, and uses its `minHeight` only under another popup of its cell.
+   * lines; the comment shrinks to the room left, as on develop, and uses its `minHeight` only under another popup
+   * of its cell. The two popups differ here on purpose; in a stack both minimums apply.
    */
   keepsMinHeight: boolean;
   /**
