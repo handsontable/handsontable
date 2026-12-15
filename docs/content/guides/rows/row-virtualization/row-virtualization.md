@@ -93,6 +93,11 @@ Using row virtualization has the following side effects:
 - The browser's native search will work only for the visible part of the grid.
 - Screen readers may announce the wrong total number of rows. Read more in the
   [Accessibility](@/guides/accessibility/accessibility/accessibility.md#disabling-dom-virtualization-for-improved-accessibility) guide.
+- Browsers limit the height of an element. When all rows together are taller than that limit, the mouse wheel, touch, and
+  the scrollbar move the grid by more than the distance you scroll. The limit is about 33.5 million pixels in Chrome and
+  Safari. In Chrome, it gets lower on high-density screens and at a higher browser zoom. For example, 1,000,000 rows of
+  29 pixels scroll about 1.75 times faster in Chrome on a screen with a device pixel ratio of 2. The keyboard and the
+  API still scroll to the exact row.
 
 ## Related articles
 
