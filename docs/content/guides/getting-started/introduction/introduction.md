@@ -37,14 +37,16 @@ Use Handsontable with plain JavaScript, TypeScript, or your favorite framework. 
 
 ## Build with a coding agent
 
-If you build with Claude Code, Codex, or another coding agent, install Skills for Claude Code. The agent then works from the current Handsontable DataGrid API and migration guides, not from what it remembers of older versions.
+If you build with a coding agent, install Skills for Claude Code. The agent then works from the API and migration guides of the version the skills cover, not from what it remembers of older versions.
 
-From your project's root, run these commands in a terminal:
+From your project's root, run these commands in a terminal to install the skills in Claude Code:
 
 ```bash
 claude plugin marketplace add handsontable/handsontable-skills --scope project
 claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
+
+For Codex and other agents, see the [install steps](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#codex-and-other-agents).
 
 Then ask the agent to set up the grid for you. The installation guide has a ready prompt for your framework.
 

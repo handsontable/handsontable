@@ -104,12 +104,12 @@ To install them for your user instead, or for Codex and other agents, see [Skill
 With the skills installed, you can ask your coding agent to do the setup. Paste this prompt into Claude Code, Codex, or another agent, from your project's root:
 
 ```text wrap
-Set up Handsontable DataGrid in this Angular project with the handsontable skill (Skills for Claude Code).
+Set up Handsontable DataGrid in this Angular project with the handsontable skill.
 Install handsontable and @handsontable/angular-wrapper if they're missing, and add a <hot-table> with column headers and five rows of sample data.
 Then tell me how to run the project.
 ```
 
-Check what the agent changed before you commit it, as with any generated code. If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version. See [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
+Check what the agent changed before you commit it, as with any generated code. The grid opens locked until you add a license key. See [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key). If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version.
 
 ## Configure `app.config.ts`
 
@@ -287,12 +287,12 @@ To install them for your user instead, or for Codex and other agents, see [Skill
 With the skills installed, you can ask your coding agent to do the setup. Paste this prompt into Claude Code, Codex, or another agent, from your project's root:
 
 ```text wrap
-Set up Handsontable DataGrid in this project with the handsontable skill (Skills for Claude Code).
+Set up Handsontable DataGrid in this project with the handsontable skill.
 Install handsontable if it's missing, and create a grid with column headers and five rows of sample data.
 Then tell me how to run the project.
 ```
 
-Check what the agent changed before you commit it, as with any generated code. If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version. See [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
+Check what the agent changed before you commit it, as with any generated code. The grid opens locked until you add a license key. See [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key). If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version.
 
 ### Using a CDN
 
@@ -435,12 +435,12 @@ To install them for your user instead, or for Codex and other agents, see [Skill
 With the skills installed, you can ask your coding agent to do the setup. Paste this prompt into Claude Code, Codex, or another agent, from your project's root:
 
 ```text wrap
-Set up Handsontable DataGrid in this React project with the handsontable skill (Skills for Claude Code).
+Set up Handsontable DataGrid in this React project with the handsontable skill.
 Install handsontable and @handsontable/react-wrapper if they're missing, and render a HotTable with column headers and five rows of sample data.
 Then tell me how to run the project.
 ```
 
-Check what the agent changed before you commit it, as with any generated code. If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version. See [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
+Check what the agent changed before you commit it, as with any generated code. The grid opens locked until you add a license key. See [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key). If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version.
 
 ## Register Handsontable's modules
 
@@ -564,12 +564,12 @@ To install them for your user instead, or for Codex and other agents, see [Skill
 With the skills installed, you can ask your coding agent to do the setup. Paste this prompt into Claude Code, Codex, or another agent, from your project's root:
 
 ```text wrap
-Set up Handsontable DataGrid in this Vue 3 project with the handsontable skill (Skills for Claude Code).
+Set up Handsontable DataGrid in this Vue 3 project with the handsontable skill.
 Install handsontable and @handsontable/vue3 if they're missing, and render a HotTable with column headers and five rows of sample data.
 Then tell me how to run the project.
 ```
 
-Check what the agent changed before you commit it, as with any generated code. If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version. See [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
+Check what the agent changed before you commit it, as with any generated code. The grid opens locked until you add a license key. See [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key). If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version.
 
 ## Register Handsontable's modules
 
