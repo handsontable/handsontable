@@ -684,6 +684,18 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
 
     test('a listener added with a later order index removes the items from the default context menu, also ' +
       'after the plugins restart or are turned off and on', async() => {
+      const contextMenu = grid.contextMenu();
+
+      // the items are there until the listener removes them
+      await grid.cell(1, 1).click({ button: 'right' });
+      await contextMenu.expectOpen();
+      expect(await contextMenu.itemLabels()).toContain('Move column left');
+      await press('Escape');
+      await grid.rowHeader(2).click({ button: 'right' });
+      await contextMenu.expectOpen();
+      expect(await contextMenu.itemLabels()).toContain('Move row down');
+      await press('Escape');
+
       await grid.removeMoveItemsWithHooks();
       // a wrapper sends the plugin options again on every render, which adds the plugins' listeners again
       await grid.updateSettings({ manualColumnMove: true, manualRowMove: true });
@@ -691,8 +703,6 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await grid.updateSettings({ manualColumnMove: true, manualRowMove: true });
 
       await grid.cell(1, 1).click({ button: 'right' });
-      const contextMenu = grid.contextMenu();
-
       await contextMenu.expectOpen();
       expect(await contextMenu.itemLabels()).not.toContain('Move column left');
       expect(await contextMenu.itemLabels()).toContain('Cut');
