@@ -62,7 +62,8 @@ export function resolveCellPopupLimit(
 /**
  * Caps the popup's size to the room inside the limit, and moves a box that leaves the limit back into it. An edge
  * the cell crosses (`crossing`) does not move the box: it keeps its block position on that side. A `reserve` keeps
- * that much room, and the padding, free under the box for the popups stacked under it.
+ * that much room, and the padding, free under the box for the popups stacked under it. A box the bottom edge
+ * moved up keeps the padding at the top too; a box that only starts near the top stays at its cell.
  *
  * @param {{ left: number, top: number }} start Where the popup would go.
  * @param {{ width: number, height: number }} size The capped size.
@@ -70,6 +71,8 @@ export function resolveCellPopupLimit(
  * @param {CellPopupBounds} limit The limit.
  * @param {CellPopupBandCrossing} [crossing] The band edges the cell crosses.
  * @param {number} [reserve] The room kept under the box.
+ * @param {boolean} [padsTop] Whether a box that starts less than the padding below the limit's top moves down to
+ * the padding, as the comment always did.
  * @returns {CellPopupPosition}
  */
 function clampIntoLimit(
@@ -79,6 +82,7 @@ function clampIntoLimit(
   limit: CellPopupBounds,
   crossing?: CellPopupBandCrossing,
   reserve = 0,
+  padsTop = false,
 ): CellPopupPosition {
   let { left, top } = start;
 
@@ -93,11 +97,13 @@ function clampIntoLimit(
   const stackBottom = top + size.height + reserve;
   const bottomEdge = reserve > 0 ? limit.bottom - CELL_POPUP_PADDING : limit.bottom;
 
-  if (!crossing?.bottom && stackBottom > bottomEdge) {
+  const movedUp = !crossing?.bottom && stackBottom > bottomEdge;
+
+  if (movedUp) {
     top = limit.bottom - size.height - reserve - CELL_POPUP_PADDING;
   }
 
-  if (!crossing?.top && top < limit.top + CELL_POPUP_PADDING) {
+  if (!crossing?.top && (top < limit.top || ((movedUp || padsTop) && top < limit.top + CELL_POPUP_PADDING))) {
     top = limit.top + CELL_POPUP_PADDING;
   }
 
@@ -174,6 +180,8 @@ function fitsInLimit(popup: { width: number; height: number }, limit: CellPopupB
  * the room.
  * @param {boolean} [input.followsCell] `true` when the popup is already shown and goes with its cell
  * (`resolveCellPopupFollow()`).
+ * @param {boolean} [input.padsTop] Moves a popup that starts less than the padding below the limit's top down to
+ * the padding (the comment's placement). Otherwise it moves only past the limit's top.
  * @returns {CellPopupPosition}
  */
 export function computeCellPopupPosition(input: {
@@ -186,6 +194,7 @@ export function computeCellPopupPosition(input: {
   reserve?: number;
   minHeight?: number;
   followsCell?: boolean;
+  padsTop?: boolean;
 }): CellPopupPosition {
   const { cell, popup, direction } = input;
   const reserve = Math.max(0, input.reserve ?? 0);
@@ -210,7 +219,9 @@ export function computeCellPopupPosition(input: {
     }
   }
 
-  const position = clampIntoLimit({ left, top: cell.top }, size, popup, limit, input.slidesUnderBand, reserve);
+  const position = clampIntoLimit(
+    { left, top: cell.top }, size, popup, limit, input.slidesUnderBand, reserve, input.padsTop,
+  );
 
   if (!input.followsCell) {
     return position;

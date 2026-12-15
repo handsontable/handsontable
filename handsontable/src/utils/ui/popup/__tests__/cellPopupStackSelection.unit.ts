@@ -7,8 +7,13 @@ import {
   type SelectionCellPopupHost,
 } from '../cellPopupStack';
 import type { PopupCell } from '../cellSources';
+import type { ShortcutManager } from '../../../../shortcuts/manager';
+import { registerOwnKeyDownState } from '../../../../shortcuts/keyDownState';
 
 const keyboard = { keyDown: false };
+const shortcutManager = {} as ShortcutManager;
+
+registerOwnKeyDownState(shortcutManager, () => keyboard.keyDown);
 
 /**
  * The grid state a test sets on the stub grid: the selected cell and the first and last rows the view shows.
@@ -56,7 +61,7 @@ function createHost(state: GridState): SelectionCellPopupHost & { editor: StubEd
   return {
     editor,
     getActiveEditor: () => editor,
-    getShortcutManager: () => ({ isKeyDownInProgress: () => keyboard.keyDown }),
+    getShortcutManager: () => shortcutManager,
     rootDocument: document,
     rowIndexMapper: {
       getRenderableFromVisualIndex: (index: number) => (isHidden(index) ? null : index),

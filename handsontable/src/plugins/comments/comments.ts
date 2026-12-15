@@ -1160,6 +1160,7 @@ export class Comments extends BasePlugin {
       direction,
       slidesUnderBand,
       followsCell: follow.followsCell,
+      padsTop: true,
     });
 
     // The cap to the grid or the window MUST happen before observeSize() below, which records the placed size: the

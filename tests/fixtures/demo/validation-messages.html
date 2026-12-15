@@ -36,6 +36,14 @@
     if (window.htSecondGrid === undefined) {
       throw new Error('Unknown ?second= value: ' + JSON.stringify(htParams.get('second')));
     }
+    window.htMenus = ({
+      off: {},
+      all: { contextMenu: true, dropdownMenu: true, filters: true },
+      dropdown: { dropdownMenu: true },
+    })[htParams.get('menus') ?? 'off'];
+    if (window.htMenus === undefined) {
+      throw new Error('Unknown ?menus= value: ' + JSON.stringify(htParams.get('menus')));
+    }
   </script>
   <style> body { font-family: sans-serif; margin: 1rem; } </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
@@ -45,7 +53,8 @@
     A grid of 40 rows and 5 columns, 520 by 220 pixels, with `validationMessages` on (`?messages=off` passes
     `false`, `?messages=default` leaves the option out). `?shadow=on` renders the grid inside an open shadow root,
     `?fixedStart=1` freezes the first column, and `?second=on` adds a second grid with the same columns
-    (`data-testid="grid-2"`, `window.hot2`) below the first. Validated on load:
+    (`data-testid="grid-2"`, `window.hot2`) below the first. `?menus=all` turns on the context menu, the column
+    menu, and Filters; `?menus=dropdown` turns on the column menu alone. Validated on load:
     - Qty (column 0): a number from 1 to 100. The validator passes 'Qty must be 1 to 100'. Rows 0 and 3 hold 500.
     - Code (column 1): three letters. The validator passes no message; the column's `validationMessage` option is
       `{ title: 'Code', description: 'Use three letters' }`. Row 0 holds 'x'.
@@ -109,6 +118,7 @@
       height: 220,
       colWidths: 90,
       fixedColumnsStart: window.htFixedStart,
+      ...window.htMenus,
       layoutDirection: window.htDirection,
       ...(window.htMessages === 'default' ? {} : { validationMessages: window.htMessages }),
       columns: [

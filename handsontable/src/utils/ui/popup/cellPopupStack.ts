@@ -5,6 +5,8 @@ import {
   type CellInViewHost,
   type PopupHiddenCellRule,
 } from './cellInView';
+import { isKeyDownInProgress } from '../../../shortcuts/keyDownState';
+import type { ShortcutManager } from '../../../shortcuts/manager';
 
 /**
  * The order popups of one cell stack in, from the one that keeps the cell position down. A popup stacks under
@@ -267,7 +269,7 @@ interface CellPopupEditor {
  * What the stack controller reads from the grid.
  */
 export interface SelectionCellPopupHost extends CellInViewHost {
-  getShortcutManager(): { isKeyDownInProgress(): boolean };
+  getShortcutManager(): ShortcutManager;
   getSelectedRangeActive(): { highlight: { row: number | null, col: number | null } } | undefined;
   getActiveEditor?(): CellPopupEditor | undefined | null;
 }
@@ -341,8 +343,8 @@ function readSelectedCell(hot: SelectionCellPopupHost): PopupCell | null {
 /**
  * Shows or hides the popups of the selected cell's stack, all in one task, the one place that decides it. While a
  * cell editor is open, every popup hides (`hideForEditor()`, which keeps a rejected edit's error popup). The
- * stack shows while a key moved the selection to the cell (this grid's
- * `getShortcutManager().isKeyDownInProgress()` when the selection moved) and
+ * stack shows while a key moved the selection to the cell (`isKeyDownInProgress()`
+ * of `shortcuts/keyDownState.ts` for this grid's manager, which counts its own menus, when the selection moved) and
  * the cell is in the grid's view; each popup shows when it has something for the cell and Escape did not hide it
  * there. Otherwise each hides, when the selection opened it. A popup that the pointer moved to another cell keeps
  * it until the selection moves.
@@ -366,7 +368,7 @@ export function syncSelectionCellPopups(hot: SelectionCellPopupHost): void {
 
   if (moved) {
     state.cell = selected;
-    state.byKey = selected !== null && hot.getShortcutManager().isKeyDownInProgress();
+    state.byKey = selected !== null && isKeyDownInProgress(hot.getShortcutManager());
   }
 
   const cell = state.cell;

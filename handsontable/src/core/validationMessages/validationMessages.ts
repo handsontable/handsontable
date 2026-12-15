@@ -42,6 +42,7 @@ import {
 } from '../../utils/ui/popup/cellPopupHover';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
 import { formatReaderText, readInvalidReason, type InvalidReason } from './message';
+import { isKeyDownInProgress } from '../../shortcuts/keyDownState';
 
 /**
  * The grid option that turns the popup on.

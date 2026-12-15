@@ -1,5 +1,6 @@
 import { staticRegister } from '../utils/staticRegister';
 import { throwWithCause } from '../helpers/errors';
+import type { ValidatorCallback } from '../core/settings';
 import type { VALIDATOR_TYPE as AUTOCOMPLETE_VALIDATOR } from './autocompleteValidator';
 import type { VALIDATOR_TYPE as CHECKBOX_VALIDATOR } from './checkboxValidator';
 import type { VALIDATOR_TYPE as DATE_VALIDATOR } from './dateValidator';
@@ -18,7 +19,7 @@ const {
   getValues,
 } = staticRegister('validators');
 
-type CellValidator = (value: unknown, callback: (valid: boolean) => void) => void;
+type CellValidator = (value: unknown, callback: ValidatorCallback) => void;
 
 /**
  * Retrieve validator function.
