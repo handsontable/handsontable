@@ -5,11 +5,6 @@ import config from './scenario.config.mjs';
 
 const fixturePath = path.resolve(import.meta.dirname, 'fixture.html');
 
-// The scenario runs with PendingChanges on. `PERF_STRUCTURE_PLUGIN=0` runs the same `alter()` calls on the
-// same grid with no plugin, for a local comparison (a removal then removes its row); CI never sets it, and
-// its numbers must not be saved as a golden.
-const withPlugin = process.env.PERF_STRUCTURE_PLUGIN !== '0';
-
 const PENDING_EDITS = 1000;
 const STRUCTURE_CHANGES = 100;
 // Inside the rows that hold pending edits, so half of the store's entries move on every insert.
@@ -38,17 +33,15 @@ function alterRows([changes, insertAt, removeFrom]: readonly [number, number, nu
 }
 
 test(config.name, async({ page }) => {
-  await page.goto(`file://${fixturePath}${withPlugin ? '' : '?plugin=0'}`);
+  await page.goto(`file://${fixturePath}`);
   await page.waitForFunction(() => (window as any).__hot, undefined, { polling: 100 });
 
-  if (withPlugin) {
-    // The scenario measures the store remap only while the store holds the edits.
-    const pending = await page.evaluate(
-      () => (window as any).__hot.getPlugin('pendingChanges').getChanges().cells.length);
+  // The scenario measures the store remap only while the store holds the edits.
+  const pending = await page.evaluate(
+    () => (window as any).__hot.getPlugin('pendingChanges').getChanges().cells.length);
 
-    if (pending !== PENDING_EDITS) {
-      throw new Error(`Expected ${PENDING_EDITS} pending edits, got ${pending}`);
-    }
+  if (pending !== PENDING_EDITS) {
+    throw new Error(`Expected ${PENDING_EDITS} pending edits, got ${pending}`);
   }
 
   await runTracedScenario({
@@ -61,10 +54,6 @@ test(config.name, async({ page }) => {
     },
     // Read back after the window closes: a CDP round trip inside it would be billed to the action.
     afterActionFn: async() => {
-      if (!withPlugin) {
-        return;
-      }
-
       const structure = await page.evaluate(() => {
         const { cells, insertedRows, removedRows } = (window as any).__hot.getPlugin('pendingChanges').getChanges();
 
@@ -78,19 +67,13 @@ test(config.name, async({ page }) => {
       }
     },
     resetFn: async() => {
-      await page.evaluate((plugin) => {
+      await page.evaluate(() => {
         const w = window as any;
-        const hot = w.__hot;
 
-        if (plugin) {
-          // Removes the inserted rows, unmarks the marked ones and drops the edits.
-          hot.getPlugin('pendingChanges').discard();
-        } else {
-          hot.loadData(w.Handsontable.helper.createSpreadsheetData(100000, 100));
-        }
-
+        // Removes the inserted rows, unmarks the marked ones and drops the edits.
+        w.__hot.getPlugin('pendingChanges').discard();
         w.__applyPendingEdits();
-      }, withPlugin);
+      });
     },
   });
 });

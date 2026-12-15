@@ -653,7 +653,7 @@ describe('UndoRedo step groups', () => {
       expect(data).toEqual([['x', 'b'], ['c', 'z']]);
     });
 
-    // Assumption 3 of the stage 6 plan: journals joined in stack order replay as one journal.
+    // Journals joined in stack order replay as one journal.
     it('merges an inserted row, an edit of it and a removal into a step that undoes them all', () => {
       createGrid();
       undoRedo._beginStepGroup();
@@ -988,7 +988,7 @@ describe('UndoRedo step groups', () => {
       expect(undoRedo.isUndoAvailable()).toBe(false);
     });
 
-    // Assumption 4 of the stage 6 plan: a change made outside any step after the merge survives its undo.
+    // A change made outside any step after the merge survives its undo.
     it('keeps a row hidden through settings after the merge when the merged step is undone', () => {
       createGrid({ hiddenRows: true });
       undoRedo._beginStepGroup();

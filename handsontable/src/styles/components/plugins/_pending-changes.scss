@@ -132,7 +132,7 @@
     // percentages below resolve against the cell and not against a box sized by its own content (which
     // left a one-digit new value 0px wide). The cell's alignment class therefore places the items, not
     // `text-align`: `start` mirrors with `direction`, and `htLeft`/`htRight` are physical in either. The new value stays on the cell's alignment edge, in line with the unchanged values of its column, and
-    // the old value or the difference sits on its inner side (Marek, 2026-12-09): after it in a cell aligned to
+    // the old value or the difference sits on its inner side: after it in a cell aligned to
     // its start (the default, `htLeft` in LTR, `htCenter`), before it in a cell aligned to its end (`htRight`
     // in LTR, `htLeft` in RTL). The DOM keeps the new value first, so `order` moves the extra item; both extra
     // items are `aria-hidden`, so the order a screen reader meets does not change. `:dir()` is read on the box

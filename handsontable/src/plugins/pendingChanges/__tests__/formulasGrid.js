@@ -97,7 +97,7 @@ function trimEmptyTail(rows) {
 }
 
 /**
- * The invariant of stage 7: the engine holds what the grid shows, cell for cell (raw values, a formula as its
+ * The invariant of the formulas support: the engine holds what the grid shows, cell for cell (raw values, a formula as its
  * text). The data is read through the pending layer.
  *
  * @param {object} grid A grid from `createFormulasGrid()`.

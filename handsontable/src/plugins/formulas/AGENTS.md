@@ -2190,7 +2190,7 @@ Two rules for changes made here:
   (`modifyData`). The overlay therefore answers the committed value of a cell whose pending value is a
   formula from its own store, and an unchanged formula cell has no committed result while values are
   pending: sorting, filtering and ColumnSummary over a formula column read values calculated from the
-  pending inputs. That is accepted and documented in `../pendingChanges/AGENTS.md`, "Formulas (stage 7)".
+  pending inputs. That is accepted and documented in `../pendingChanges/AGENTS.md`, "Formulas".
 
 ## Where to look next
 

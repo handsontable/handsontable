@@ -6,11 +6,6 @@ import config from './scenario.config.mjs';
 
 const fixturePath = path.resolve(import.meta.dirname, 'fixture.html');
 
-// The scenario runs with PendingChanges on. `PERF_COMMIT_UNDO_PLUGIN=0` runs the nearest thing a grid
-// without the plugin has, for a local comparison: the same 1000 values written by one `setDataAtCell()`
-// call (one step), undone and redone. CI never sets it, and its numbers must not be saved as a golden.
-const withPlugin = process.env.PERF_COMMIT_UNDO_PLUGIN !== '0';
-
 const PENDING_STEPS = 1000;
 
 /**
@@ -27,27 +22,8 @@ function commitUndoRedo(): void {
   undoRedo.redo();
 }
 
-/**
- * The comparison without the plugin: writes the same values as one step, undoes it and redoes it.
- *
- * @param {number} steps The number of cells.
- */
-function writeUndoRedo(steps: number): void {
-  const hot = (window as any).__hot;
-  const undoRedo = hot.getPlugin('undoRedo');
-  const changes = [];
-
-  for (let row = 0; row < steps; row++) {
-    changes.push([row, 1, `pending ${row}`]);
-  }
-
-  hot.setDataAtCell(changes);
-  undoRedo.undo();
-  undoRedo.redo();
-}
-
 test(config.name, async({ page }) => {
-  await page.goto(`file://${fixturePath}${withPlugin ? '' : '?plugin=0'}`);
+  await page.goto(`file://${fixturePath}`);
   await page.waitForFunction(() => (window as any).__hot, undefined, { polling: 100 });
 
   const hookDeltas: number[] = [];
@@ -57,10 +33,10 @@ test(config.name, async({ page }) => {
    * Opens the state every window starts from: 1000 pending cells in 1000 undo steps. It fails the run when
    * the session holds anything else, so the scenario never measures the merge of an empty group.
    *
-   * @param {boolean} undoFirst Whether a committed (or written) step from the window before is undone first.
+   * @param {boolean} undoFirst Whether the committed step from the window before is undone first.
    */
   const prepare = async(undoFirst: boolean) => {
-    const state = await page.evaluate(([plugin, undo]) => {
+    const state = await page.evaluate((undo) => {
       const w = window as any;
       const hot = w.__hot;
       const undoRedo = hot.getPlugin('undoRedo');
@@ -70,10 +46,6 @@ test(config.name, async({ page }) => {
         undoRedo.undo();
       }
 
-      if (!plugin) {
-        return [undoRedo.doneActions.length, 0, w.__data[0][1]];
-      }
-
       w.__applyPendingSteps();
 
       return [
@@ -81,8 +53,8 @@ test(config.name, async({ page }) => {
         hot.getPlugin('pendingChanges').getChanges().cells.length,
         w.__data[0][1],
       ];
-    }, [withPlugin, undoFirst] as const);
-    const expected = withPlugin ? [PENDING_STEPS, PENDING_STEPS, 'B1'] : [0, 0, 'B1'];
+    }, undoFirst);
+    const expected = [PENDING_STEPS, PENDING_STEPS, 'B1'];
 
     if (JSON.stringify(state) !== JSON.stringify(expected)) {
       throw new Error(`${config.name}: expected [undo steps, pending cells, data of B1] to be ` +
@@ -100,17 +72,13 @@ test(config.name, async({ page }) => {
     outputDir,
     setupFn: () => prepare(false),
     actionFn: async() => {
-      if (withPlugin) {
-        await page.evaluate(commitUndoRedo);
-      } else {
-        await page.evaluate(writeUndoRedo, PENDING_STEPS);
-      }
+      await page.evaluate(commitUndoRedo);
     },
     // Read back after the window closes: a CDP round trip inside it would be billed to the action. It also
     // fails the run when the commit was not one step, or left something pending or unwritten, which would
     // otherwise read as a fast commit.
     afterActionFn: async() => {
-      const state = await page.evaluate((plugin) => {
+      const state = await page.evaluate(() => {
         const w = window as any;
         const hot = w.__hot;
         const undoRedo = hot.getPlugin('undoRedo');
@@ -118,11 +86,11 @@ test(config.name, async({ page }) => {
         return [
           undoRedo.doneActions.length,
           undoRedo.undoneActions.length,
-          plugin ? hot.getPlugin('pendingChanges').getChanges().cells.length : 0,
+          hot.getPlugin('pendingChanges').getChanges().cells.length,
           w.__data[0][1],
           w.__data[999][1],
         ];
-      }, withPlugin);
+      });
       const expected = [1, 0, 0, 'pending 0', 'pending 999'];
 
       if (JSON.stringify(state) !== JSON.stringify(expected)) {

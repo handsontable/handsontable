@@ -35,7 +35,7 @@ export interface PendingCellColors {
  * Page Object for the drawn state of the PendingChanges plugin, over the same fixture as
  * {@link PendingChangesPage}: the decoration of a pending cell (class, marker, old value), its accessible
  * name and description, the polite live region `commit()` and `discard()` announce through, and the
- * colors the theme gives it. A page object of its own, so the stage-1 spec, which reads no style, keeps
+ * colors the theme gives it. A page object of its own, so `pending-changes.spec.ts`, which reads no style, keeps
  * running on one leg.
  */
 export class PendingChangesDecorationPage extends PendingChangesPage {

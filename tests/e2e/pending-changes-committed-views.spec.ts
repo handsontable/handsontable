@@ -4,7 +4,7 @@ import { PendingChangesCommittedViewsPage } from '../fixtures/pages/PendingChang
 const PENDING = /\bhtPendingCell\b/;
 
 /**
- * PendingChanges, stage 3: while an edit is pending, the sort, the filter and the summary row use the
+ * PendingChanges: while an edit is pending, the sort, the filter and the summary row use the
  * committed values, so a row does not jump or vanish under the user's hands. `commit()` applies the
  * filter and the sort once on the new values, and only when a committed cell is in a column they use;
  * `discard()` applies nothing. Edits are typed with real key presses and sorts are real header clicks.

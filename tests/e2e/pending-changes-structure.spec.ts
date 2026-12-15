@@ -3,7 +3,7 @@ import { MenuPage } from '../fixtures/pages/MenuPage';
 import { PendingChangesStructurePage } from '../fixtures/pages/PendingChangesStructurePage';
 
 /**
- * PendingChanges, stage 5: a row or column the user removes from the context menu stays in the data, struck
+ * PendingChanges: a row or column the user removes from the context menu stays in the data, struck
  * through or hidden, until `commit()`; one the user inserts is new until `commit()`, stays where it was put
  * under a sort or a filter, and goes on `discard()`. The unit suite covers the API; this spec proves it
  * through the real menu, real keys, the accessibility tree and the drawn geometry on a built bundle. The
@@ -339,6 +339,51 @@ test.describe('pending changes: rows and columns', { tag: THEMES_TAG }, () => {
       }
 
       expect(await grid.changes()).toMatchObject({ removedRows: [] });
+      expect(await grid.commit()).toBe(false);
+      expect(await grid.appRows()).toEqual([['Alpha', 3], ['Bravo', 1], ['Charlie', 2]]);
+    });
+
+    test('"Restore column", reached with the keyboard, takes the mark off and keeps the column on commit', async({ page }) => {
+      await grid.gotoStructure({ removed: 'strike' });
+      await grid.contextMenuOnCell(0, 1, 'Remove column');
+      await expect(grid.cell(0, 1)).toHaveClass(/\bhtPendingRemoved\b/);
+
+      const menu = new MenuPage(page, 'context');
+
+      // A column that is not marked offers no "Restore column".
+      await grid.cell(0, 0).click();
+      await page.keyboard.press('Shift+F10');
+      await menu.expectOpen();
+      expect(await menu.itemLabels()).not.toContain('Restore column');
+      await page.keyboard.press('Escape');
+      await menu.expectClosed();
+
+      // On the marked column it is a menu item the menu's own keys reach.
+      await grid.cell(1, 1).click();
+      await page.keyboard.press('Shift+F10');
+      await menu.expectOpen();
+      await expect(page.getByRole('menuitem', { name: 'Restore column', exact: true })).toHaveCount(1);
+      await expect(page.getByRole('menuitem', { name: 'Restore row', exact: true })).toHaveCount(0);
+
+      // Arrow down to the item, the way a keyboard user gets there, then run it.
+      for (let step = 0; step < 30 && await menu.highlightedItem() !== 'Restore column'; step += 1) {
+        await page.keyboard.press('ArrowDown');
+      }
+
+      expect(await menu.highlightedItem()).toBe('Restore column');
+      await page.keyboard.press('Enter');
+      await menu.expectClosed();
+
+      for (const row of [0, 1, 2]) {
+        await expect(grid.cell(row, 1)).not.toHaveClass(/\bhtPendingRemoved\b/);
+        await expect(grid.strike(row, 1)).toHaveCount(0);
+        await expect(grid.cell(row, 1)).not.toHaveAttribute('aria-readonly', 'true');
+        await expect(grid.cell(row, 1)).not.toHaveAccessibleDescription(/marked for removal/);
+        expect(await grid.isReadOnly(row, 1)).toBe(false);
+      }
+
+      await expect(grid.colHeader(1)).not.toHaveClass(/\bhtPendingRemoved\b/);
+      expect(await grid.changes()).toMatchObject({ removedColumns: [] });
       expect(await grid.commit()).toBe(false);
       expect(await grid.appRows()).toEqual([['Alpha', 3], ['Bravo', 1], ['Charlie', 2]]);
     });

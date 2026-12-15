@@ -1816,8 +1816,8 @@ export const REGISTERED_HOOKS = [
    * It fires synchronously, after the operation was recorded for undo, so an edit or a `commit()` made in the
    * listener is an undo step of its own, after the operation's.
    *
-   * It carries counts, not the changes: building the change set costs about as much as an edit on a large
-   * session. Call {@link PendingChanges#getChanges} for the changes themselves. A change of the validity of a
+   * It carries counts, not the changes: building the change set copies every pending cell and reads its
+   * validity, so it grows with the session. Call {@link PendingChanges#getChanges} for the changes themselves. A change of the validity of a
    * pending value alone does not fire it.
    *
    * @event Hooks#afterUpdateChanges

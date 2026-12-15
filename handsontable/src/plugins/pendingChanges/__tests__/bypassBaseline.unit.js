@@ -8,7 +8,7 @@ registerAllCellTypes();
 
 const BYPASS = 'pendingChanges.bypass';
 
-// Marek's decision (2026-12-08): a bypass write to a cell that holds a pending value writes the data source,
+// A product decision: a bypass write to a cell that holds a pending value writes the data source,
 // and the written value becomes the cell's committed value. The grid keeps showing the user's value.
 describe('PendingChanges bypass write to a pending cell', () => {
   let container;

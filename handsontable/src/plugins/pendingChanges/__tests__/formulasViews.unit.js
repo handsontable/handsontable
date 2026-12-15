@@ -52,7 +52,7 @@ describe('PendingChanges with Formulas: the views on commit', () => {
   });
 
   // A filter, not a sort: a sort hands the engine the rows in another order, and a running total across rows then
-  // reads other rows (the Formulas sort limitation, DEV-917). The re-apply is the same for both.
+  // reads other rows (the Formulas sort limitation). The re-apply is the same for both.
   it('filters again on a commit that only removes a row a filtered running total reads', () => {
     grid = createFormulasGrid({
       data: [[5, '=SUM($A$1:A1)'], [-10, '=SUM($A$1:A2)'], [1, '=SUM($A$1:A3)'], [2, '=SUM($A$1:A4)']],

@@ -2253,8 +2253,9 @@ export class PendingChanges extends BasePlugin {
    * Writes a stored value to the data source as it is, and records the write in the open undo step.
    * `setDataAtCell()` already ran the column's `valueSetter` before the value reached the store, so the
    * write skips `setSourceDataAtCell()`, which would run the setter (and the `sourceDataValidator`, which
-   * an edit never runs) once more. The data source still runs `modifySourceData`. Runs with the overlay
-   * suspended, so both reads see the data source.
+   * an edit never runs) once more. It skips `modifySourceData` too: `setSourceDataAtCell()` ran it before the
+   * value reached the store, and `setDataAtCell()` never runs it, so a grid with the plugin runs it as often as
+   * one without. Runs with the overlay suspended, so both reads see the data source.
    *
    * @param {number} physicalRow The physical row index.
    * @param {string|number|Function} prop The column property.
@@ -2266,7 +2267,7 @@ export class PendingChanges extends BasePlugin {
     const oldValue = detachValue(rawOldValue);
 
     // `byProp`: a numeric prop names the property, the form the undo journal records and replays.
-    dataSource.setAtCell(physicalRow, prop, value, true);
+    dataSource.setAtCell(physicalRow, prop, value, true, undefined, false);
 
     const rawNewValue = dataSource.getRawAtCellByProp(physicalRow, prop);
 
@@ -2503,7 +2504,7 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * Counts the pending changes without building the change set: `getChanges()` copies every cell and reads its
-   * validity, which costs about as much as an edit on a large session. With no inserted or marked row or column
+   * validity, so its cost grows with the session, on every operation. With no inserted or marked row or column
    * the counts cost nothing; otherwise one pass over the stored cells' addresses.
    *
    * @param {object} structure The structure of the session.
@@ -3556,8 +3557,8 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Makes a bypass write's value the committed value of a cell that holds a pending value (Marek's decision,
-   * 2026-12-08): the grid keeps showing the user's value, `discard()` returns to the written one, and
+   * Makes a bypass write's value the committed value of a cell that holds a pending value (a product decision):
+   * the grid keeps showing the user's value, `discard()` returns to the written one, and
    * `commit()` writes the user's. An equal value drops the entry. `value` is what the data source stores: the
    * write is offered after `valueSetter`, `modifyData` and `modifySourceData` ran.
    *

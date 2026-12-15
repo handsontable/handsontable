@@ -5,7 +5,7 @@ import { PendingChangesDecorationPage } from '../fixtures/pages/PendingChangesDe
 // leg-declarations: ignore css-token -- the page object's colors() and backgroundToken() read theme tokens, and this spec calls neither
 
 /**
- * PendingChanges, stage 4: a server push (`'pendingChanges.bypass'`) to a cell the user changed becomes the
+ * PendingChanges: a server push (`'pendingChanges.bypass'`) to a cell the user changed becomes the
  * value the cell is changed FROM, and the `autoStart: false` session flow. Real key presses on the built
  * bundle; the unit suite covers the API in depth.
  */

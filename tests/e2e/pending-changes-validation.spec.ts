@@ -5,7 +5,7 @@ import { PendingChangesDecorationPage } from '../fixtures/pages/PendingChangesDe
 // leg-declarations: ignore css-token -- the page object's colors() and backgroundToken() read theme tokens, and this spec calls neither
 
 /**
- * PendingChanges, stage 4: a commit refuses an invalid pending cell and says so to a screen reader, a
+ * PendingChanges: a commit refuses an invalid pending cell and says so to a screen reader, a
  * commit saves the editor the user is typing in, a discard closes it, and `commitAsync()` waits for a
  * numeric cell's validator. Real key presses on the built bundle; the unit suite covers the API in depth.
  * A `numeric` cell reaches the pending layer when its validator answers, a task after the key, so every

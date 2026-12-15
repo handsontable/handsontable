@@ -228,7 +228,7 @@ describe('PendingChanges discard of inserted and removed rows and columns', () =
     expect(afterRender).toHaveBeenCalledTimes(1);
   });
 
-  // Stage 5 recorded the discard as a step. From stage 6 a discard removes the session's steps instead.
+  // A discard removes the session's steps instead of recording a step of its own.
   it('removes the insert step with the inserted row, and records no step', () => {
     const hot = createGrid({ undo: true });
     const plugin = hot.getPlugin('pendingChanges');

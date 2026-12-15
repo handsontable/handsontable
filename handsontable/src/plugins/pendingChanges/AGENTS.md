@@ -11,7 +11,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 - It owns the pending values and the session. It never writes the data source itself except in
   `commit()`, through `Core#_runWithoutValueOverlay()`. During a session only the pass-through sources
   (`PASS_THROUGH_SOURCES`, see "Sorting, filters and summaries") reach the data source. A bypass write to a
-  cell that holds a pending value also changes that cell's committed value in the store (stage 4).
+  cell that holds a pending value also changes that cell's committed value in the store (see "Validation, validations in flight and the bypass source").
 - **It decides which features read committed values** (`readsCommitted()`: sorting, filters, ColumnSummary,
   always `true`). The features ask through `Core#_runOnCommittedValues(purpose, fn)` and never name this
   plugin. A new feature that must not move rows under a pending edit takes a new purpose there, not a
@@ -52,7 +52,9 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   ran the column's `valueSetter` before the value reached the store, and `setSourceDataAtCell()` would run
   it again (a setter that appends stores the suffix twice) and would also run the `sourceDataValidator`,
   which an edit never runs (a value the grid accepted could be refused at commit). `#writeSourceCell()`
-  calls `DataSource#setAtCell(…, byProp = true)`, which still runs `modifySourceData`, and journals the
+  calls `DataSource#setAtCell(…, byProp = true, …, runsModifyHook = false)`, so `modifySourceData` runs as
+  often as without the plugin (once for a `setSourceDataAtCell()` edit, at the edit; never for a
+  `setDataAtCell()` one; `commitRawWrite`), and journals the
   write with `recordCellChange()` the way core's `writeSourceChange()` does, so the flush is in the
   commit's undo step (see "Undo and redo"). The overlay is suspended then, so the entry has no
   `CellDelta#overlay`. A commit fires `afterChange` once and `afterCommitChanges`; it does not
@@ -119,11 +121,11 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   `SETTINGS_VALIDATORS` entry: a wrapper re-sends a prop the app left unset as `undefined` on every render,
   and a validator that refused it would warn on each one.
 
-## Sorting, filters and summaries (stage 3)
+## Sorting, filters and summaries
 
 - **During a session the sort, the filter conditions and the "filter by value" list use committed
-  values** (AG Grid parity). That includes a sort or a filter applied during the session (Marek's
-  decision 4): a filter applied then hides a row whose pending value passes and committed value fails, and
+  values** (AG Grid parity). That includes a sort or a filter applied during the session (a
+  product decision): a filter applied then hides a row whose pending value passes and committed value fails, and
   keeps one whose pending value fails. AG Grid does the same. Do not "fix" it per row. The public
   `Filters#getDataMapAtColumn()` reads through the same funnel, so it returns committed values while
   values are pending; that is accepted and documented, not a bug.
@@ -132,7 +134,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   re-filter or the re-sort (`afterFilter`, `afterColumnSort`) that writes a cell then lands in the next
   session, as a write from an `afterChange` listener does. Closed after, the write went into the store the
   close then cleared, and was lost. `discard()` re-applies nothing: the committed data never changed.
-- **The re-apply is filter, then sort, and only when relevant** (Marek's decision 3). It re-filters when a
+- **The re-apply is filter, then sort, and only when relevant** (a product decision). It re-filters when a
   committed cell is in a column with an APPLIED condition (`Filters#_getAppliedConditionColumns()`, so a
   condition added and not applied yet neither triggers nor joins it), through
   `Filters#_reapplyAppliedConditions()`, never `filter()`. It re-sorts when a committed cell is in a sorted
@@ -140,7 +142,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   filter shows, and a row the re-filter shows again keeps its unsorted slot otherwise. The columns are
   compared as physical indexes (`#getPhysicalColumns()`, `#isSortedByAny()`). A vetoed re-sort or
   re-filter (`beforeColumnSort` / `beforeFilter` returning `false`) does not fail the commit.
-- **`reapplyViewOnCommit: false` turns the re-apply off** (Marek's decision 2, default `true`): rows stay
+- **`reapplyViewOnCommit: false` turns the re-apply off** (a product decision, default `true`): rows stay
   where they are, as after a plain edit. A grid whose `hasExternalDataSource` listener answers `true`
   re-applies nothing either: the application filters and sorts on its server. The DataProvider plugin answers
   that hook too, but `dataProvider` keeps this plugin off, so the skip serves an application's own listener.
@@ -195,7 +197,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   - `selectCells()` takes no highlight, so the active cell inside a restored multi-cell layer restarts at
     the layer's first corner.
 
-## Formulas (stage 7)
+## Formulas
 
 ### The invariant: the engine holds what the grid shows
 
@@ -288,7 +290,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   text `=B1*C1` for an edited formula cell. A pending PLAIN value needs nothing, also over a committed
   formula: the engine holds a plain value there, so Formulas hands the read to the data source, which holds
   the formula text. Either way the old value shown is the raw one; the old computed result is gone from the
-  engine (keeping it is stage 9's capture). An unchanged formula cell has no committed result:
+  engine (keeping it is the impact capture, see "Impact on dependent cells"). An unchanged formula cell has no committed result:
   `getCommittedDataAtCell()` returns the value calculated from the pending inputs, as its JSDoc says.
 - **Structure write-back** (`#structureWriteBack`, `#isStructureWriteBack()`, the
   `FORMULA_WRITE_BACK_SOURCE` branch of `#onOverlayWrite()`). Formulas writes back the formula TEXT the
@@ -337,7 +339,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   flushed `=SUM(D1:D2)+1` with the old formula rewritten for the removal (`=SUM(D1:D2)`).
   **A grid out of the physical order is skipped with one warning** (`formulas.heldFormulaTextNotRewritten`):
   its source data and engine do not share a reference frame, the same reason Formulas skips its own
-  write-back there (DEV-917).
+  write-back there (the Formulas sort limitation, `../formulas/AGENTS.md`, "Sorting does not remap formula addresses").
 - **A discard or a disable removal still brings the other grids' data in line** (`#runSyncingPeers()`,
   Formulas `_runSyncingPeers()`). Formulas lists the other sheets' candidate formulas
   (`#collectPeerFormulas()`) only while an undo step records, because the list fed the step and costs a scan.
@@ -377,10 +379,10 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 ### The accepted exception: views over a formula column
 
 - **Sorting, filtering and ColumnSummary over a formula column use values calculated from pending
-  inputs**, while over a plain column they read committed values (stage 3). The engine is the only place a
+  inputs**, while over a plain column they read committed values (see "Sorting, filters and summaries"). The engine is the only place a
   computed value exists and it holds one state. Committed computed copies would need a second evaluation
   of the sheet on committed inputs, or a snapshot of every dependent taken before the first pending write
-  reached it and kept current across sorts, moves and structure changes, which is the capture stage 9
+  reached it and kept current across sorts, moves and structure changes, which is the capture "Impact on dependent cells"
   builds for `affected`.
 - **Nothing jumps while the user types**: a sort or a filter applied before the edit is not run again
   during the session, so rows keep their places. Only a sort or a filter the user applies DURING the
@@ -392,7 +394,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 
 ### A sheet switch: one session per sheet
 
-- **Each sheet of the SheetsBar plugin keeps its own session** (Marek's decision, 2026-12-09). A switch never
+- **Each sheet of the SheetsBar plugin keeps its own session** (a product decision). A switch never
   drops pending changes and is never refused for them. The departing sheet's session is kept in
   `#sheetSessions` (by sheet id) and the arriving sheet's comes back, exactly. `commit()`, `discard()`,
   `getChanges()`, `hasChanges()`, `isCellChanged()` and the hooks act on the sheet shown, as every other grid
@@ -473,7 +475,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   Core drops the overlay, the data and the index mappers before it destroys the plugins, so the detach
   listener cannot write the committed values then.
 - A formula cell edited and discarded while the rows are sorted or moved gets its source text back, which
-  can read other cells than before (the Formulas sort limitation, DEV-917; its undo does the same).
+  can read other cells than before (the Formulas sort limitation; its undo does the same).
 - The committed formula text of a held cell is not rewritten while the rows or columns are sorted or moved
   (one warning). Nor by an undo or a redo of another grid's change: that writes the peer's formulas back
   through `#restorePeerRewrites()`, with no throwaway replay, so a held cell of the peer keeps the text of the
@@ -492,7 +494,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 - A discard re-feeds every stored cell in one batch, but costs more than the edits did: on 10,000 cells in
   jsdom the edit took about 0.5 s, the discard about 1 s, and the commit about 0.05 s (see Testing).
 
-## Validation, validations in flight and the bypass source (stage 4)
+## Validation, validations in flight and the bypass source
 
 `commit()` never writes a set the user did not finish. The rules, by part:
 
@@ -590,7 +592,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     `renderMode: 'onChange'` and on a cell that was not rendered when the validator answered. A `render()`
     in each callback was one full render per discarded invalid cell (`discardValidity.unit.js`, "the
     repaint").
-- **The bypass source on a cell that holds a pending value** (Marek's decision, 2026-12-08).
+- **The bypass source on a cell that holds a pending value** (a product decision).
   - **`PendingStore#rebase()` makes the server value the committed baseline** (`#rebaseCell()`, from
     `#onOverlayWrite()`). The write still goes to the data source; the grid keeps showing the user's value,
     `discard()` returns to the server value, `commit()` writes the user's, and `getChanges()` reports the
@@ -649,7 +651,7 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
     fires for the new baseline, with counts only) (`afterPendingBaselineChange` is a
     later product question); `getChanges()` shows the new `oldValue`.
 
-## Rows and columns (stage 5)
+## Rows and columns
 
 Inserting and removing rows and columns joins the session. An inserted row or column is inserted physically
 and flagged; a removed one stays in the data, marked, until `commit()`.
@@ -887,7 +889,7 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   shift by visual index and amount would be wrong for scattered rows), and regrouping the rows in the
   sequence first (the same). It needs a bulk removal in core.
 - An insert costs about 1.5 ms more than without the plugin at 100,000 rows (the two extra maps per axis),
-  and the stage 1 overlay turns off the bulk read paths the size samplers use.
+  and the value overlay turns off the bulk read paths the size samplers use.
 - A sort with 1,000 inserted rows costs about 25 ms more than with none (one pass that puts them back).
 - An application that builds a new data array on every render loses its pending changes on each render.
 - With `navigableHeaders`, a focused header of a marked or new row or column announces nothing.
@@ -895,7 +897,7 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
 - `setCellMeta(…, 'readOnly', …)` on a cell while it is marked is overwritten when the mark goes.
 - An inserted row that TrimRows trims when the plugin is disabled stays in the data.
 - The carried-over warnings and the data-replaced warning are logged once per grid.
-- Formulas (stage 7): `setRemovedHfIndexes()` is left behind after a mark, and
+- Formulas: `setRemovedHfIndexes()` is left behind after a mark, and
   `#validateHeldWritesBeforeAlter` flushes for a removal that does not happen. Both are harmless.
 - The three structure phrases and the three menu phrases in the 21 non-English language files are machine
   translations.
@@ -903,7 +905,7 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   pending value until it is validated again. The revalidation is not counted in `hasPendingValidations()`, as the
   discard's is not.
 
-## Undo and redo (stage 6)
+## Undo and redo
 
 The plugin keeps undo and redo coherent with the pending layer through three mechanisms in shared code,
 none of which names this plugin: the layer in the journal (`CellDelta#overlay`), change sources UndoRedo
@@ -1090,8 +1092,8 @@ session alive across another data array: the store is keyed by physical row.
 ## The change hook: `afterUpdateChanges`
 
 `afterUpdateChanges(summary)` fires once per outermost operation in which what is pending changed, so an app
-can keep a Save button and an "N unsaved changes" count in step without polling in `afterRender` (Marek's
-decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges`, `afterDiscardChanges`.
+can keep a Save button and an "N unsaved changes" count in step without polling in `afterRender` (a
+product decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges`, `afterDiscardChanges`.
 
 - **It carries counts, not the change set** (`PendingChangesSummary`: `hasChanges`, `total`, and the length of
   each list of `getChanges()`). Measured on 10,000 pending cells in jsdom: `getChanges()` about 7.7 ms (10.4 ms
@@ -1192,7 +1194,7 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
 - **Announcements.** `commit()` ("1 change saved" / "[count] changes saved") and `discard()` ("Changes
   discarded") announce politely, before `afterChange` / `afterDiscardChanges`, only with `ariaTags` on and
   only when the call returns `true`. A commit the validation gate refuses announces "Changes not saved:
-  [count] cells are invalid" the same way (stage 4). A later polite announcement within 100 ms replaces it (an app's toast
+  [count] cells are invalid" the same way (see "Validation, validations in flight and the bypass source"). A later polite announcement within 100 ms replaces it (an app's toast
   in `afterChange` wins, which is why the plugin goes first). One and many are two phrases: the phrase
   formatters cannot pluralize and substitute in one call. Cell phrases are lowercase, announcements
   sentence case.
@@ -1205,13 +1207,13 @@ decision). Name: verb + `Changes`, like `afterStartChanges`, `afterCommitChanges
   - `justify-content: left` / `right` (the `htLeft` / `htRight` placement) has been verified in Chromium
     only.
 
-## Impact on dependent cells: `showImpact`, `dependsOn`, `affected` (stage 9)
+## Impact on dependent cells: `showImpact`, `dependsOn`, `affected` 
 
 With `showImpact: true` a cell whose value follows from a pending change shows what the change does to it, and
 `getChanges().affected` lists it. Two kinds of dependent, with their committed value from two places:
 
 - **A formula cell** that depends, directly or not, on a pending cell. Its committed result is CAPTURED
-  (`ImpactBaselines`), because the engine holds the pending values (stage 7) and cannot answer later. The capture
+  (`ImpactBaselines`), because the engine holds the pending values (see "Formulas") and cannot answer later. The capture
   runs in a `beforeChange` listener (every edit, paste and autofill passes it before anything is written), in
   `#onOverlayWrite()` (the net for `setSourceDataAtCell()`, which runs no `beforeChange`) and in
   `#onOverlayRestore()` (a redo brings a pending value back with no hook). All three run before the Formulas
@@ -1220,7 +1222,7 @@ With `showImpact: true` a cell whose value follows from a pending change shows w
 - **A cell of a `dependsOn` column**, in a row with a pending cell in a column it follows. Its committed value is
   READ ON DEMAND (`getCommittedDataAtCell()`, the overlay suspended, so the `valueGetter` runs on committed
   values), never captured: the committed layer does not move during a session except through a bypass write,
-  and after one the server's value IS the committed value. Marek's decision; the spec said "captured".
+  and after one the server's value IS the committed value. A product decision.
 
 The rules:
 
@@ -1268,7 +1270,7 @@ The rules:
   values kept for an engine sheet the engine no longer has (`#dropRemovedEngineSheets()`, after
   `afterSheetTabRemove`; the engine gives the freed id to the next sheet added). The engine is remembered from
   the capture (`#hiddenBaselinesEngine`), for a removal made while the shown sheet has no Formulas plugin.
-- **Per sheet (stage 7's stash).** The departing sheet's values go by engine address
+- **Per sheet (the formula stash of a sheet switch).** The departing sheet's values go by engine address
   (`#exportShownImpact()`, read in `#onAfterSheetTabStateCapture` while Formulas is still bound) into
   `#hiddenBaselines` (by engine sheet id); a dependent another sheet's change reaches is kept there too, `raw`.
   The arriving sheet's are taken over lazily on the first read (`#getShownBaselines()`, `#isImpactArriving`),
@@ -1303,7 +1305,7 @@ The rules:
   border), no background. A text-like renderer gets the difference on the value's
   inner side (`span.htPendingImpactDelta`, after the value in the DOM, so a reader meets the value first; the
   stylesheet's `order: -1` draws it before the value in a cell aligned to its end, so the value keeps the cell's
-  alignment edge and lines up with the unchanged cells of its column; Marek, 2026-12-09;
+  alignment edge and lines up with the unchanged cells of its column (a product decision);
   `htPendingImpactUp` / `htPendingImpactDown`, `aria-hidden`, formatted by the
   cell's own formatter through `formatCellValue()`) or, for anything that is not two finite numbers, the
   committed value crossed out (the `showPrevious` box), which a difference that the cell's format rounds to
@@ -1311,7 +1313,7 @@ The rules:
   (`span.htPendingImpactMessage`: "increased by", "decreased by", "changed from"); the description is the fixed
   "affected by unsaved changes" at rank `PENDING_CHANGE` (a cell is changed or affected, never both). The
   difference gives way before the value, as the old value of a changed cell does. One color for a rise and a fall
-  (`pendingImpactForegroundColor`, an alias of `accentColor`, in code only like the stage 2 tokens).
+  (`pendingImpactForegroundColor`, an alias of `accentColor`, in code only like the other pending tokens).
 - **Views.** A sort, a filter or a row move never moves an impact (physical keys). A ColumnSummary cell shows
   none (its result is calculated from committed values; a live total is a `=SUM()` formula). A commit does not
   re-sort or re-filter for a dependent. `impactViews.unit.js` pins all three.
@@ -1344,8 +1346,7 @@ The rules:
 ## Before release
 
 - **Figma.** The five tokens (`pendingCellBackgroundColor`, `pendingCellForegroundColor`,
-  `pendingCellMarkerColor`, `pendingRemovedForegroundColor`, `pendingImpactForegroundColor`) were added in code only (Marek's decision,
-  2026-12-08). There is no `tokens.json` in the repo: the generated files came from a script that reuses
+  `pendingCellMarkerColor`, `pendingRemovedForegroundColor`, `pendingImpactForegroundColor`) were added in code only (a product decision). There is no `tokens.json` in the repo: the generated files came from a script that reuses
   the generator's own write functions. Before release, add `component/pending-changes/*` to the
   Handsontable Design System in Figma (file `LGHQ25fTQMJouoO4qSdZJV`, `themes` collection), export a real
   `tokens.json` and run `npm run generate:themes`: the run must leave `src/themes/static` unchanged. The
@@ -1367,12 +1368,14 @@ The rules:
 
   The difference of an affected cell (`pendingImpactForegroundColor`, `accentColor`) on the plain cell background
   (no pending tint), needs 4.5:1: main light 7.03, main dark **4.47**, horizon light **2.45**, horizon dark
-  11.33, classic light **3.08**, classic dark 8.44 (stage 9, computed from the token values).
+  11.33, classic light **3.08**, classic dark 8.44 (computed from the token values).
 
-- **The axe page** (plan Task 10): a `pending-changes` page in `tests/a11y/pages.mjs`, and the
-  `pendingChanges` entry in `tests/a11y/coverage.mjs` turned from `none` to `pages: ['pending-changes']`.
-  Blocked on the color decision above.
-- **The visual test** (plan Task 11): done, owned by DEV-4370. Route `/pending-changes-demo`
+- **The axe page**: done. `pending-changes` in `tests/a11y/pages.mjs` (state `pending-changes` in
+  `tests/a11y/harness.ts`: a changed cell, an inserted row and a marked row), `pages: ['pending-changes']` in
+  `tests/a11y/coverage.mjs`; it found nothing on the three themes. axe does not measure the bar's 3:1 (WCAG
+  1.4.11), so the open contrast table above still stands. The screen reader map has the page and the plugin
+  as `gap` (`SR_GAP_LIMIT` 5) until a scenario is recorded.
+- **The visual test**: done. Route `/pending-changes-demo`
   (`examples/next/visual-tests/js/demo/src/demos/pendingChanges/`), spec
   `visual-tests/tests/js-only/pending-changes/pending-changes-show-previous.spec.ts`, on every js variant.
   A second spec, `pending-changes-structure.spec.ts`, photographs an inserted row and column and a marked
@@ -1380,7 +1383,7 @@ The rules:
   raises `visual-tests/visual-budget.json`, so its description needs
   `[visual budget: 264 – pending rows and columns, and the impact of pending changes]`.
   The colors it photographs are the provisional ones above: a color decision updates the goldens.
-- **The new value has priority and never breaks inside a word or a number** (Marek, 2026-12-08). The old
+- **The new value has priority and never breaks inside a word or a number** (a product decision). The old
   value gives way first: the `<del>` shrinks down to its ellipsis and disappears when there is no room
   (`min-width: 0`, nothing reserved for it). `.htPendingNew` does not shrink (`flex: 0 0 auto`), takes at
   most the cell's width (`max-width: 100%`) and has no `overflow-wrap: anywhere`: with `wordWrap` it wraps
@@ -1398,17 +1401,17 @@ The rules:
 - **Translations.** The revert added three phrases, `PENDING_CHANGES_CONTEXTMENU_REVERT_CELL`
   (`['Revert change', 'Revert changes']`, as many forms as each pack's `CONTEXTMENU_ITEMS_SHOW_ROW`),
   `PENDING_CHANGES_ANNOUNCE_REVERTED_ONE` ("1 change reverted") and `_MANY` ("[count] changes reverted"),
-  machine-translated in the 21 non-English packs: they need a native review too. Stage 9 added three cell phrases, `PENDING_CHANGES_CELL_AFFECTED` ("affected by unsaved
+  machine-translated in the 21 non-English packs: they need a native review too. The impact adds three cell phrases, `PENDING_CHANGES_CELL_AFFECTED` ("affected by unsaved
   changes"), `PENDING_CHANGES_CELL_INCREASED_BY` and `PENDING_CHANGES_CELL_DECREASED_BY` ("increased by [value]",
   "decreased by [value]"), lowercase, machine-translated in the 21 non-English packs. The nine phrases in the 21 non-English language files are machine translations and
-  need a native review. Stage 8 added the two context menu items,
+  need a native review. The restore adds the two context menu items,
   `PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW` (`['Restore row', 'Restore rows']`) and
   `PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN` (`['Restore column', 'Restore columns']`), with as many forms as
-  each pack's `CONTEXTMENU_ITEMS_SHOW_ROW`. Stage 4 added two, `PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE` ("Changes not
+  each pack's `CONTEXTMENU_ITEMS_SHOW_ROW`. The commit gate adds two, `PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE` ("Changes not
   saved: 1 cell is invalid") and `_MANY` ("Changes not saved: [count] cells are invalid"). The packs that
   cannot pluralize with one form use "label: [count]" for the many phrase, as their saved phrase does.
 
-## Docs and wrappers (stage 8)
+## Docs and wrappers
 
 - **The guide** is `docs/content/guides/data-management/pending-changes/pending-changes.md` (permalink
   `/pending-changes`, sidebar after "Saving data"), with four executed examples in
@@ -1429,18 +1432,17 @@ The rules:
 
 - `../base/AGENTS.md` for the plugin contract.
 - `../undoRedo/AGENTS.md` for step groups, unrecorded sources and the layer of a cell delta.
-- The design: `.ai/specs/2026-12-08-pending-changes-design.md`.
 - The `handsontable-plugin-dev` skill for the workflow.
 
 ## Testing
 
 - Unit: `npm run test:unit --prefix handsontable -- --testPathPattern='pendingChanges'` (store, editing,
-  commit and discard, settings, `decoration`, `rendering`, `announcements`). Stage 3 adds
+  commit and discard, settings, `decoration`, `rendering`, `announcements`). The views add
   `committedReads` (the `readsCommitted()` answer), `committedViews` (the re-apply, its relevance rules,
   the option), `committedViewsWithoutSorting` (the re-apply with no sorting plugin registered),
   `commitSideEffects` (the selection by record, a listener write landing in the next session, the single
   render, the re-sort after a re-filter, a vetoed re-filter, undo keeping an unapplied condition) and
-  `passThroughSources` (the bypass source). Stage 4 adds `commitGate` (the gate, the option read at
+  `passThroughSources` (the bypass source). The validation adds `commitGate` (the gate, the option read at
   commit time, a `setSourceDataAtCell()` value validated, a filtered-out invalid row), the blocked message
   in `announcements`, `validationsInFlight` (`hasPendingValidations()`, `commit()` and `discard()`
   refusing, the pass-through rule, a revalidation a load dropped), `openEditor` (saved on commit,
@@ -1448,14 +1450,14 @@ The rules:
   `false`, a listener that throws), `commitAsyncPagination` (an editor reopened on another page),
   `discardValidity` (the revalidation and its repaint) and `bypassBaseline` (the rebase, the equal value,
   the hooks, the repaint, the validity), plus the `rebase()` cases in `pendingStore`.
-- Stage 5 unit suites: `pendingStore` (the remap), `storeFollowsStructure`, `structureState` (inserts),
+- Rows and columns unit suites: `pendingStore` (the remap), `storeFollowsStructure`, `structureState` (inserts),
   `removalMarks`, `markedReadOnly` (the meta, the replay, the tracking list), `commitStructure`,
   `discardStructure`, `keptInPlace`, `structureUndo`, `structureDecoration`, `structureInteractions`
   (MergeCells, the hiding plugins, TrimRows, ManualRowMove, `minSpareRows`, `dataSchema`, ColumnSummary),
   `nestedRowsConflict`, `dataReplaced`, `mapperReinit`, and the disable cases in `lifecycle`. Outside the
   plugin: `translations/__tests__/indexShift.unit.ts`, `columnSorting/__tests__/keepRowsInPlace.unit.js`,
   `columnSummary/__tests__/vetoedRemoval.unit.js`, and the seams in `src/__tests__/core/valueOverlay.unit.js`.
-- Stage 6 unit suites: `undoInSession` (a pending edit, a bypass write, a pass-through write, the rebase),
+- Undo and redo unit suites: `undoInSession` (a pending edit, a bypass write, a pass-through write, the rebase),
   `commitUndo` (one step, un-commit, listener writes, `batch()`, the re-sort and re-filter), `discardUndo`
   (no step, both stacks, the refusals, silent ends), `structureCommitUndo` (rows and columns, the clear flag
   maps, carried marks, the step descriptions), `undoAcrossSessions`, `stepGroupLifetime` (the group closes
@@ -1463,7 +1465,7 @@ The rules:
   update and `updateData()` under a mark). The shared code is pinned without the plugin, with a fake
   overlay: `src/__tests__/core/valueOverlayJournal.unit.js`, `dataMap/__tests__/stripOverlayChanges.unit.ts`
   and `undoRedo/__tests__/overlayReplay`, `unrecordedSources`, `stepGroups`.
-- Stage 7 unit suites, each on a real HyperFormula engine built by `__tests__/formulasGrid.js`
+- Formulas unit suites, each on a real HyperFormula engine built by `__tests__/formulasGrid.js`
   (`createFormulasGrid()`, `createEngine()`, and `expectEngineToMatchGrid()`, the invariant):
   `formulas` (an edit recalculates at once and lists the edited cell only, a typed and an edited formula,
   the discard re-feed and its order against the listeners, the session ends: disable, a load, other data,
@@ -1495,7 +1497,7 @@ The rules:
 - A ColumnSummary result in a `numeric` column is validated asynchronously: wait for it.
 - The core seam: `npm run test:unit --prefix handsontable -- --testPathPattern='core/valueOverlay'`
 - The runner does not take a `|` alternation in the pattern, so run one pattern at a time.
-- Stage 8 unit suites: `dataProviderConflict` (at init, turned on later on a `dataProvider` grid,
+- Docs and wrappers unit suites: `dataProviderConflict` (at init, turned on later on a `dataProvider` grid,
   `dataProvider` set later with pending changes, enabled again once it is gone), `restoreStructure` (the API,
   physical indexes, `'hide'`, a row inserted and marked, a carried mark, the undo step and the step group, the
   menu items: hidden, plural, a whole-column selection, `'hide'`, the language), `changesUpdate`
@@ -1513,7 +1515,7 @@ The rules:
   not in the dropdown menu, next to the restore items, the language). E2E: `tests/e2e/pending-changes-revert.spec.ts`
   (`PendingChangesStructurePage`, `THEMES_TAG`): "Revert change" through Shift+F10, the arrows and Enter, the
   value, the decoration, the description, the announcement, Ctrl+Z and Ctrl+Y, and "Revert changes" on a range.
-- Stage 9 unit suites: `impact` (`ImpactBaselines`, the shared budget, the owner, the remap, `WalkedSources`,
+- Impact unit suites: `impact` (`ImpactBaselines`, the shared budget, the owner, the remap, `WalkedSources`,
   `DependsOnIndex`, `toImpactDelta()`), `dependsOnOption` (declared dependents, the warning, a `columns`
   update, the hooks), `impactDeclared` (the `onChange` marks), `impactFormulas` (the capture order, the paths:
   edit, undo and redo, `setSourceDataAtCell()`, bypass; a formula the user overwrote, a trimmed row),
@@ -1530,7 +1532,7 @@ The rules:
   `src/__tests__/core/settings.types.ts`): `npm run test:types --prefix handsontable`, which builds the
   declarations first.
 - E2E (Playwright, real key presses on the built bundle), one fixture for the first two specs and the two
-  stage 4 ones, `tests/fixtures/demo/pending-changes.html` (params `showPrevious`, `renderMode`,
+  validation ones, `tests/fixtures/demo/pending-changes.html` (params `showPrevious`, `renderMode`,
   `rows=exact`, `engine`, `scheme`, `autoStart`):
   - `tests/e2e/pending-changes.spec.ts` (page object `PendingChangesPage`): the pending layer and
     `afterChange`. It declares no leg tags, so it runs on `e2e-main` only.

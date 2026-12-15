@@ -12,7 +12,7 @@ const COMMITTED_ROWS = [
 ];
 
 /**
- * PendingChanges, stage 7: formulas are calculated from the pending values, so a total follows an edit at
+ * PendingChanges: formulas are calculated from the pending values, so a total follows an edit at
  * once. Discard puts the results back, Save keeps them, and only the cell the user edited is a pending
  * change: the application's data gets the typed input, never a calculated value. The fixture holds Bolts
  * 2 x 10, Nuts 3 x 20, Washers 4 x 30 and a SUM of the values (200) in the last row. Edits are typed with

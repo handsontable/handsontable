@@ -10,15 +10,6 @@
 <body>
   <div id="hot"></div>
   <script>
-    // `?plugin=0` builds the same grid without PendingChanges, for a local comparison of the same `alter()`
-    // calls with no session (see the spec). An unknown value throws.
-    const pluginParam = new URLSearchParams(location.search).get('plugin') ?? '1';
-
-    if (pluginParam !== '0' && pluginParam !== '1') {
-      throw new Error('Unknown ?plugin= value: ' + JSON.stringify(pluginParam));
-    }
-
-    const withPlugin = pluginParam === '1';
     const PENDING_EDITS = 1000;
 
     const hot = new Handsontable(document.getElementById('hot'), {
@@ -29,13 +20,13 @@
       height: 600,
       autoRowSize: false,
       autoColumnSize: false,
-      pendingChanges: withPlugin,
+      pendingChanges: true,
       licenseKey: window.htTestLicenseKey,
     });
 
     // A session is open from init (`autoStart`), so these edits are pending: rows 0 to 999 of column 1 hold
     // a value in the store, half of them above the rows the scenario inserts at and half below, so every
-    // insert moves entries. Without the plugin they are plain writes.
+    // insert moves entries.
     window.__applyPendingEdits = function applyPendingEdits() {
       const changes = [];
 
@@ -47,7 +38,6 @@
     };
 
     window.__applyPendingEdits();
-    window.__withPlugin = withPlugin;
     window.__hot = hot;
   </script>
 </body>

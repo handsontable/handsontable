@@ -12,7 +12,7 @@ const REMOVED = /\bhtPendingRemoved\b/;
 const INSERTED = /\bhtPendingRow\b/;
 
 /**
- * PendingChanges, stage 6: Ctrl+Z and Ctrl+Y with a pending layer. Inside a session Ctrl+Z takes back one
+ * PendingChanges: Ctrl+Z and Ctrl+Y with a pending layer. Inside a session Ctrl+Z takes back one
  * edit; after Save one Ctrl+Z takes the whole save back, with its rows, its re-sort, its re-filter and the
  * summary total, and nothing is pending; after Discard the session's steps are gone. The unit suite covers
  * the API; this spec proves it with the real shortcuts and typed edits on a built bundle, and the

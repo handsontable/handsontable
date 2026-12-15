@@ -523,7 +523,7 @@ describe('PendingChanges with Formulas', () => {
       grid = createFormulasGrid();
       grid.hot.setDataAtCell(0, 0, 5);
 
-      // Documented: the engine holds one state, so a dependent has no committed result until stage 9.
+      // Documented: the engine holds one state, so a dependent has no committed result unless `showImpact` captures it.
       expect(grid.pending.getCommittedDataAtCell(0, 2)).toBe(7);
     });
 
@@ -566,7 +566,7 @@ describe('PendingChanges with Formulas: a pass-through write under a pending val
     expect(grid.hot.getDataAtCell(2, 2)).toBe(6);
 
     // A pending value in the summary's cell. Written past the editor: an edit of the cell makes the summary write
-    // its result there in the same call, before the edit is applied (see the Formulas (stage 7) known limits).
+    // its result there in the same call, before the edit is applied (the known limits of "Formulas" in AGENTS.md).
     grid.hot.setSourceDataAtCell(2, 0, 99);
 
     expect(grid.hot.getDataAtCell(2, 2)).toBe(198);

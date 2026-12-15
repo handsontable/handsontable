@@ -2,7 +2,7 @@ import { test, expect, THEMES_TAG } from '../fixtures/test';
 import { PendingChangesDecorationPage } from '../fixtures/pages/PendingChangesDecorationPage';
 
 /**
- * PendingChanges, stage 2: a cell edited from the keyboard is drawn as pending (`htPendingCell`, an
+ * PendingChanges: a cell edited from the keyboard is drawn as pending (`htPendingCell`, an
  * inline-start bar that forced colors keep), is described as an unsaved change, shows its committed value
  * crossed out with `showPrevious`, and `commit()` and `discard()` take the decoration off and say so in the
  * polite live region. The colors come from the theme, so the spec runs on every theme leg.

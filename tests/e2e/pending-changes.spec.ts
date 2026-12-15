@@ -2,7 +2,7 @@ import { test, expect } from '../fixtures/test';
 import { PendingChangesPage } from '../fixtures/pages/PendingChangesPage';
 
 /**
- * PendingChanges, stage 1: an edit typed into a cell stays out of the application's data and holds back
+ * PendingChanges: an edit typed into a cell stays out of the application's data and holds back
  * `afterChange` until `commit()`, and `discard()` drops it. The unit suite covers the API in depth; this
  * spec proves the same through real key presses on a built bundle.
  */
