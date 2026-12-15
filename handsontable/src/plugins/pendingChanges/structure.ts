@@ -34,6 +34,12 @@ const STATE_MAP_NAME = 'pendingChanges.structure';
 const HIDING_MAP_NAME = 'pendingChanges.removed';
 
 /**
+ * The name of the row map that holds the record (the row object of the data source) each row the session
+ * describes had when it joined the session. The mapper shifts it with the rows, as it shifts the flags.
+ */
+const RECORD_MAP_NAME = 'pendingChanges.records';
+
+/**
  * An axis of the grid.
  */
 export type StructureAxis = 'row' | 'column';
@@ -107,6 +113,11 @@ export class StructureState {
    */
   #hiding: Record<StructureAxis, HidingMap>;
   /**
+   * The record of each row that holds a pending cell or carries a flag, by physical row, `null` for the others.
+   * A data update that brings the same array back compares them (`hasMovedRecords()`).
+   */
+  #records: PhysicalIndexToValueMap;
+  /**
    * The flagged indexes of each axis, counted.
    */
   #counts: Record<StructureAxis, FlagCounts> = {
@@ -167,6 +178,7 @@ export class StructureState {
       row: hot.rowIndexMapper.createAndRegisterIndexMap(HIDING_MAP_NAME, 'hiding', false),
       column: hot.columnIndexMapper.createAndRegisterIndexMap(HIDING_MAP_NAME, 'hiding', false),
     };
+    this.#records = hot.rowIndexMapper.createAndRegisterIndexMap(RECORD_MAP_NAME, 'physicalIndexToValue', null);
     AXES.forEach(axis => this.#recount(axis));
   }
 
@@ -204,9 +216,51 @@ export class StructureState {
   }
 
   /**
+   * Notes the record a row has now, for a row that holds a pending cell or carries a flag. A row past the
+   * data source's end has none.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {*} record The row object the data source holds at that index.
+   */
+  noteRecord(physicalRow: number, record: unknown) {
+    if (typeof record === 'object' && record !== null && this.#records.getValueAtIndex(physicalRow) !== record) {
+      this.#records.setValueAtIndex(physicalRow, record);
+    }
+  }
+
+  /**
+   * Forgets every noted record: the session ended.
+   */
+  clearRecords() {
+    this.#records.clear();
+  }
+
+  /**
+   * Tells whether a noted row holds another record than it did: the data source was changed in place (rows
+   * spliced off ahead of it) behind the grid's back.
+   *
+   * @param {Function} readRecord Returns the row object the data source holds at a physical index now.
+   * @returns {boolean}
+   */
+  hasMovedRecords(readRecord: (physicalRow: number) => unknown): boolean {
+    const records = this.#records.getValues();
+
+    for (let physicalRow = 0; physicalRow < records.length; physicalRow += 1) {
+      const record = records[physicalRow];
+
+      if (record !== null && record !== undefined && readRecord(physicalRow) !== record) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
    * Unregisters the maps.
    */
   destroy() {
+    this.#hot.rowIndexMapper.unregisterMap(RECORD_MAP_NAME);
     this.#hot.rowIndexMapper.unregisterMap(STATE_MAP_NAME);
     this.#hot.rowIndexMapper.unregisterMap(HIDING_MAP_NAME);
     this.#hot.columnIndexMapper.unregisterMap(STATE_MAP_NAME);

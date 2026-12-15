@@ -4581,10 +4581,12 @@ export default function Core(
     const overlay = instance._getValueOverlay();
 
     // A change set applied while held changes are reported (a listener of the commit's `afterChange` wrote
-    // a cell) is a new one, which nobody has heard yet.
+    // a cell), or while discarded values are told, is a new one, which nobody has heard yet.
     const wasReportingHeldChanges = isReportingHeldChanges;
+    const wasNotifyingDiscardedChanges = isNotifyingDiscardedChanges;
 
     isReportingHeldChanges = false;
+    isNotifyingDiscardedChanges = false;
 
     try {
       if (overlay === null || !overlay.holdChanges(changes, source)) {
@@ -4598,6 +4600,7 @@ export default function Core(
       notifyHeldChanges(changes.filter(change => change[1] !== null && change[1] !== undefined), source);
     } finally {
       isReportingHeldChanges = wasReportingHeldChanges;
+      isNotifyingDiscardedChanges = wasNotifyingDiscardedChanges;
     }
   }
 

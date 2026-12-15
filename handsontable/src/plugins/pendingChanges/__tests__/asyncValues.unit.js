@@ -157,6 +157,28 @@ describe('PendingChanges with AsyncValues', () => {
       expect(pending().getChanges().cells.map(({ prop, newValue }) => [prop, newValue])).toEqual([['name', 'AI']]);
     });
 
+  it('cancels the request of a cell a listener writes while a discard is told', async() => {
+    createGrid();
+
+    hot.setDataAtCell(0, 1, 'typed');
+
+    const request = deferred();
+    const result = asyncValues().setAsyncValue(1, 1, () => request.promise);
+    let written = false;
+
+    hot._addHeldChangesListener((changes, source) => {
+      if (source === 'pendingChanges.discard' && !written) {
+        written = true;
+        hot.setDataAtCell(1, 1, 'listener');
+      }
+    });
+    pending().discard();
+    request.resolve('AI');
+
+    expect(await result).toEqual({ status: 'canceled', reason: 'edit' });
+    expect(hot.getDataAtCell(1, 1)).toBe('listener');
+  });
+
   it('does not cancel the request of a cell discardCells() reverts', async() => {
     createGrid();
 

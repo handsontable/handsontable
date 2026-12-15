@@ -111,4 +111,26 @@ describe('PendingChanges with merged cells at init', () => {
 
     hot.destroy();
   });
+
+  it('drops the pending value of a cell a merge made during the session covers', () => {
+    const data = [['a', 'b', 'c']];
+    const hot = new Handsontable(container, {
+      data,
+      mergeCells: true,
+      pendingChanges: true,
+      licenseKey: TEST_LICENSE_KEY,
+    });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 1, 'x');
+    hot.setDataAtCell(0, 2, 'y');
+    hot.getPlugin('mergeCells').merge(0, 0, 0, 1);
+
+    expect(plugin.getChanges().cells.map(({ prop, newValue }) => [prop, newValue])).toEqual([[2, 'y']]);
+
+    expect(plugin.commit()).toBe(true);
+    expect(data).toEqual([['a', null, 'y']]);
+
+    hot.destroy();
+  });
 });

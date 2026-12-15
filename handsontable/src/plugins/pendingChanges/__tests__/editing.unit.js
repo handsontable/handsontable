@@ -73,6 +73,36 @@ describe('PendingChanges editing', () => {
     hot.destroy();
   });
 
+  it('fires afterStartChanges once the whole change set of the first edit is pending', () => {
+    const seen = [];
+    const hot = createGrid({
+      afterStartChanges() {
+        seen.push(this.getPlugin('pendingChanges').getChanges().cells.length);
+      },
+    });
+
+    hot.setDataAtCell([[0, 0, 'x'], [0, 1, 'y'], [1, 0, 'z']]);
+
+    expect(seen).toEqual([3]);
+
+    hot.destroy();
+  });
+
+  it('fires afterStartChanges for a setSourceDataAtCell() call once its every write is pending', () => {
+    const seen = [];
+    const hot = createGrid({
+      afterStartChanges() {
+        seen.push(this.getPlugin('pendingChanges').getChanges().cells.length);
+      },
+    });
+
+    hot.setSourceDataAtCell([[0, 0, 'x'], [1, 1, 'y']]);
+
+    expect(seen).toEqual([2]);
+
+    hot.destroy();
+  });
+
   it('does not fire afterStartChanges for setSourceDataAtCell() that writes the value the cell holds', () => {
     const afterStartChanges = jest.fn();
     const hot = createGrid({ afterStartChanges });

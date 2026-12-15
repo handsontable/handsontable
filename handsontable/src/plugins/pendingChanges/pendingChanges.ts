@@ -116,6 +116,12 @@ const BYPASS_SOURCE = 'pendingChanges.bypass';
 const CHANGES_UPDATE_HOOK = 'afterUpdateChanges';
 
 /**
+ * The change source MergeCells clears the cells a merge covers with: its registered plugin name
+ * (`this.pluginName`), whose first letter the plugin registry upper-cases.
+ */
+const MERGE_CELLS_SOURCE = 'MergeCells';
+
+/**
  * The change sources whose writes reach the data source during a session, with their `afterChange` fired at
  * once: ColumnSummary's results (derived from the committed values, so committed data themselves), MergeCells
  * clearing the cells a merge covers (layout, not an edit: held as pending, a merge in the settings opened a
@@ -125,8 +131,7 @@ const CHANGES_UPDATE_HOOK = 'afterUpdateChanges';
 const PASS_THROUGH_SOURCES: ReadonlySet<string> = new Set([
   'ColumnSummary.set',
   'ColumnSummary.reset',
-  // The registered plugin name: `this.pluginName`, with the first letter upper-cased by the plugin registry.
-  'MergeCells',
+  MERGE_CELLS_SOURCE,
   BYPASS_SOURCE,
 ]);
 
@@ -191,6 +196,16 @@ function isSheetRenameSource(source: string | undefined): boolean {
  */
 function hasNoProp(change: readonly unknown[]): boolean {
   return change[1] === null || change[1] === undefined;
+}
+
+/**
+ * Tells whether a column property is a `columns[].data` accessor function.
+ *
+ * @param {*} prop The value `colToProp()` answered.
+ * @returns {boolean}
+ */
+function isAccessorProp(prop: unknown): prop is Exclude<CellProp, string | number> {
+  return typeof prop === 'function';
 }
 
 /**
@@ -825,11 +840,16 @@ export class PendingChanges extends BasePlugin {
    */
   #rowCountBeforeUpdate: number | null = null;
   /**
+   * Whether a write no change set holds back (`setSourceDataAtCell()`) put the first value of a session in the
+   * store: `afterStartChanges` is owed, and the operation's settle fires it (`#reportChanges()`).
+   */
+  #isStartOwed = false;
+  /**
    * The physical column of each `columns[].data` accessor function a held cell is keyed by, noted when the
    * cell is first held. A settings update that brings new function instances for the same columns (a
    * framework wrapper builds them on every render) moves the cells to the new ones by it.
    */
-  #accessorColumns = new WeakMap<Exclude<CellProp, string | number>, number>();
+  #accessorColumns = new WeakMap<Exclude<CellProp, string | number>, { physicalColumn: number, columnCount: number }>();
   /**
    * Whether the `afterGetCellMeta` listener is registered. It is only while a row or column is marked or a cell
    * meta is still forced read-only: a listener on that hook makes every transient meta read run the hook, and
@@ -1719,7 +1739,9 @@ export class PendingChanges extends BasePlugin {
       const changedData = this.#fireCommitEvents(changeSet, this.#writeCommit(changeSet, errors));
 
       // Once the flush starts, a listener that throws does not stop the commit: the data source and the session
-      // stay in step, the events fire, and the first error reaches the caller after them.
+      // stay in step, the events fire, and the first error reaches the caller after them. Later errors are
+      // dropped on purpose: `commit()` documents one error, and `AggregateError` would change what a caller
+      // catches.
       if (errors.length > 0) {
         throw errors[0];
       }
@@ -2489,6 +2511,14 @@ export class PendingChanges extends BasePlugin {
       return;
     }
 
+    if (this.#isStartOwed) {
+      this.#isStartOwed = false;
+
+      if (this.#store.size > 0) {
+        this.#notifyStarted();
+      }
+    }
+
     const cellsChanged = this.#store.takeChanged();
     const structure = this.#readStructure();
     const flagged = this.#structure?.flaggedCount ?? 0;
@@ -2611,6 +2641,7 @@ export class PendingChanges extends BasePlugin {
       this.#beginStepGroup();
       // No repaint of the plugin's own: the insert paints its rows or columns itself.
       this.#structure.addFlag(axis, physicalIndexes, INSERTED, false);
+      this.#noteRecords(axis, physicalIndexes);
       this.#describePendingStep();
       this.#notifyStarted();
     }
@@ -2627,6 +2658,7 @@ export class PendingChanges extends BasePlugin {
   #mark(axis: StructureAxis, physicalIndexes: number[]) {
     this.#beginStepGroup();
     this.#structure?.addFlag(axis, physicalIndexes, REMOVED, this.#removedMode === 'hide');
+    this.#noteRecords(axis, physicalIndexes);
     this.#syncCellMetaListener();
     this.#closeEditorOnMarked();
     this.#notifyStarted();
@@ -3848,6 +3880,7 @@ export class PendingChanges extends BasePlugin {
       this.#store.entries().filter(({ physicalRow, prop }) => this.#isMarkedCell(physicalRow, prop)) : [];
 
     this.#store.clear();
+    this.#structure?.clearRecords();
     keptCells.forEach(({ physicalRow, prop, oldValue, newValue }) => {
       this.#store.set(physicalRow, prop, oldValue, newValue);
     });
@@ -3856,6 +3889,11 @@ export class PendingChanges extends BasePlugin {
     );
     // What is left is what the session hands over. No step records it.
     this.#carried?.replace(this.#structure);
+
+    if (carried !== null && this.#structure !== null) {
+      this.#noteRecords('row', keptCells.map(({ physicalRow }) => physicalRow));
+      this.#noteRecords('row', this.#structure.indexesWith('row', carried));
+    }
 
     // Nothing is marked any more. Not left to the next meta extension: a load or a disable may never run one
     // for these objects, and the listener returns early only while this is empty.
@@ -3873,6 +3911,7 @@ export class PendingChanges extends BasePlugin {
     this.#revalidations = 0;
     this.#revalidationGeneration += 1;
     this.#hasStarted = false;
+    this.#isStartOwed = false;
     this.#isActive = false;
   }
 
@@ -4433,9 +4472,30 @@ export class PendingChanges extends BasePlugin {
       const physicalColumn = this.hot.toPhysicalColumn(column);
 
       if (physicalColumn !== null) {
-        this.#accessorColumns.set(prop, physicalColumn);
+        this.#accessorColumns.set(prop, { physicalColumn, columnCount: this.hot.countCols() });
       }
     }
+  }
+
+  /**
+   * Finds the accessor function that replaced one no column has any more: the one in the same physical column,
+   * when the columns kept their number and that column is an accessor column too. Any other layout (a column
+   * added or removed ahead of it, a property in its place) cannot say which column the cell belongs to now.
+   *
+   * @param {Function} accessor The accessor function no column has.
+   * @returns {Function|null} Its replacement, or `null`.
+   */
+  #findReplacingAccessor(accessor: Exclude<CellProp, string | number>): CellProp | null {
+    const noted = this.#accessorColumns.get(accessor);
+
+    if (noted === undefined || noted.columnCount !== this.hot.countCols()) {
+      return null;
+    }
+
+    const column = this.hot.toVisualColumn(noted.physicalColumn);
+    const target: unknown = column === null ? null : this.hot.colToProp(column);
+
+    return isAccessorProp(target) ? target : null;
   }
 
   /**
@@ -4473,11 +4533,7 @@ export class PendingChanges extends BasePlugin {
         return;
       }
 
-      const physicalColumn = this.#accessorColumns.get(prop);
-      const column = physicalColumn === undefined ? null : this.hot.toVisualColumn(physicalColumn);
-      const target = column === null || column >= this.hot.countCols() ? null : this.hot.colToProp(column);
-
-      props.set(prop, target === null || target === undefined ? null : target);
+      props.set(prop, this.#findReplacingAccessor(prop));
     });
 
     if ([...props.values()].includes(null)) {
@@ -4825,12 +4881,14 @@ export class PendingChanges extends BasePlugin {
     session.entries.forEach(({ physicalRow, prop, oldValue, newValue }) => {
       this.#store.set(physicalRow, prop, oldValue, newValue);
     });
+    this.#noteRecords('row', session.entries.map(({ physicalRow }) => physicalRow));
     (['row', 'column'] as const).forEach((axis) => {
       [INSERTED, REMOVED].forEach((flag) => {
         const indexes = session.flags[axis].filter(([, flags]) => hasFlag(flags, flag)).map(([index]) => index);
 
         if (indexes.length > 0) {
           this.#structure?.addFlag(axis, indexes, flag, hide);
+          this.#noteRecords(axis, indexes);
         }
       });
     });
@@ -4967,6 +5025,7 @@ export class PendingChanges extends BasePlugin {
     axes.forEach((axis) => {
       [INSERTED, REMOVED].forEach((flag) => {
         structure.addFlag(axis, carried.indexesWith(axis, flag), flag, hide);
+        this.#noteRecords(axis, carried.indexesWith(axis, flag));
       });
     });
     // The session is open already: a carried row or column kept it open when the session before it ended.
@@ -5004,6 +5063,25 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
+   * Notes the row object each of the rows has now, so a data update that brings the same array back can tell a
+   * record that moved (`#hasShiftedRecords()`). Rows only: a column has no record.
+   *
+   * @param {string} axis `'row'` or `'column'`.
+   * @param {number[]} physicalIndexes The physical indexes.
+   */
+  #noteRecords(axis: StructureAxis, physicalIndexes: readonly number[]) {
+    const structure = this.#structure;
+
+    if (axis !== 'row' || structure === null || physicalIndexes.length === 0) {
+      return;
+    }
+
+    const dataSource = this.hot._getDataSource();
+
+    physicalIndexes.forEach(physicalRow => structure.noteRecord(physicalRow, dataSource.modifyRowData(physicalRow)));
+  }
+
+  /**
    * Notes the number of physical rows before a data update rebuilds the index maps.
    */
   #onBeforeUpdateData = () => {
@@ -5012,9 +5090,11 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * Tells whether the same array came back from a data update with its records moved: it has another number of
-   * rows, and a cell the session holds no longer finds its committed value under its physical index (rows were
-   * spliced off ahead of it in place). Rows spliced off the end move no record, and the index map drops their
-   * flags and the store their cells, so the session goes on.
+   * rows, and a row that holds a pending cell or carries a flag holds another row object than when it joined the
+   * session (rows were spliced off ahead of it in place). Rows spliced off the end move no record, and the index
+   * maps drop their flags and records and the store their cells, so the session goes on. Compared by identity,
+   * so a session with marks only is checked too, and an equal value on another record is not taken for the
+   * same record.
    *
    * @param {number|null} rowCountBefore The number of physical rows before the update.
    * @returns {boolean}
@@ -5026,9 +5106,7 @@ export class PendingChanges extends BasePlugin {
 
     const dataSource = this.hot._getDataSource();
 
-    return this.hot._runWithoutValueOverlay(() => this.#store.entries().some(({ physicalRow, prop, oldValue }) => (
-      !Object.is(dataSource.getRawAtCellByProp(physicalRow, prop), oldValue)
-    )));
+    return this.#structure?.hasMovedRecords(physicalRow => dataSource.modifyRowData(physicalRow)) === true;
   }
 
   /**
@@ -5553,6 +5631,14 @@ export class PendingChanges extends BasePlugin {
         this.#dropDependentBaselines(physicalRow, prop);
       }
 
+      // A merge covers the cell: its pending value would show nowhere and the commit would write it under the
+      // merge, so it goes with the cleared value.
+      if (source === MERGE_CELLS_SOURCE && this.#store.has(physicalRow, prop)) {
+        this.#dropCoveredCell(physicalRow, prop);
+
+        return false;
+      }
+
       // The data source gets a new value under a cell the session holds: the user's value stays pending
       // over it. A replay does that when it undoes a write made before the session.
       if ((isReplay || source === BYPASS_SOURCE) && this.#store.has(physicalRow, prop)) {
@@ -5577,12 +5663,32 @@ export class PendingChanges extends BasePlugin {
     this.#unvalidatedWrites.push({ physicalRow, prop });
 
     // A write no change set holds back (`setSourceDataAtCell()`) can open the session too: no `holdChanges`
-    // call follows it.
+    // call follows it. Owed, not fired: the operation's settle fires it once every write of the call is in
+    // the store, as `holdChanges` does for a change set.
     if (this.#store.has(physicalRow, prop)) {
-      this.#notifyStarted();
+      this.#noteRecords('row', [physicalRow]);
+      this.#isStartOwed = true;
     }
 
     return true;
+  }
+
+  /**
+   * Drops the pending value of a cell a merge covers. The merge's own write clears the cell in the data source
+   * and fires `afterChange`, so the plugins that follow the shown values hear of it there.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   */
+  #dropCoveredCell(physicalRow: number, prop: CellProp) {
+    this.#store.delete(physicalRow, prop);
+    this.#syncStepGroup();
+
+    const cell = this.#toVisualCell(physicalRow, prop);
+
+    if (cell !== null) {
+      this.hot.markCellChanged(cell.row, cell.column);
+    }
   }
 
   /**
@@ -5616,6 +5722,7 @@ export class PendingChanges extends BasePlugin {
 
     if (held) {
       this.#store.set(physicalRow, prop, committed, value);
+      this.#noteRecords('row', [physicalRow]);
     }
 
     const shownBefore = wasHeld ? pendingBefore : committed;

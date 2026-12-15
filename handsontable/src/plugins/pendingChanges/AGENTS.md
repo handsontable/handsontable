@@ -89,6 +89,10 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   committed value of each cell whose pending value was invalid (`#revalidateReverted()`, the same call
   `#revalidateDiscarded()` makes). `afterChange` does not fire (nothing committed), `afterUpdateChanges` fires
   from the operation's settle. A new follow-up of a disappearing pending value goes into `#revertCells()` too.
+- **`afterStartChanges` fires once the first change set is pending.** For an edit `holdChanges()` fires it;
+  for a write no change set holds back (`setSourceDataAtCell()`) `#onOverlayWrite` only owes it
+  (`#isStartOwed`) and the operation's settle (`#reportChanges()`) fires it, so a listener that reads
+  `getChanges()` sees every cell of the call.
 - **A listener that throws once the flush starts does not stop the commit.** `#commitSession()` runs the
   flush (per cell), the removal, the re-apply and the selection restore through `collectError()`: the session
   closes, `afterChange` and `afterCommitChanges` fire, and `#commitStoredChanges()` rethrows the first error
@@ -100,19 +104,29 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 - **Change sources are compared by name, and a plugin's own source is its registered name.** MergeCells
   clears the cells a merge covers under `this.pluginName`, which the plugin registry upper-cases
   (`'MergeCells'`, not the `'mergeCells'` key). It is a pass-through source: held, a merge in the settings
-  opened a session at init.
+  opened a session at init. A merge made during a session clears its covered cells under the same source, so
+  `#onOverlayWrite` drops the pending value of such a cell (`#dropCoveredCell()`): it would show nowhere, and
+  the commit would write it under the merge.
 - **`columns[].data` accessor functions key their cells by identity.** A wrapper sends new instances on every
   render, so `#onAfterUpdateSettings` moves the cells of a function no column has any more to the prop its
-  physical column has now (`#accessorColumns`, noted on the first write; `PendingStore#replaceProps()`). The
-  public `propToCol()` type takes no function, so `#accessorToColumn()` scans `colToProp()` instead of casting.
-- **The same array sent again keeps the session, unless its records moved.** `#onAfterUpdateData` ends the
-  session when the row count changed and a held cell's committed value is not under its physical index any
-  more (`#hasShiftedRecords()`): rows were spliced off ahead of it in place. Rows spliced off the end keep it
-  (`suppressedShifts`). A session with marks only and no cells cannot tell, and keeps going.
+  physical column has now (`#accessorColumns`, noted on the first write with the column count;
+  `PendingStore#replaceProps()`). Only when the columns kept their number and the new prop is a function too:
+  a column added or removed ahead of it shifts the physical indexes, and the cell is dropped with a warning
+  instead of landing on a neighbour. The public `propToCol()` type takes no function, so `#accessorToColumn()`
+  scans `colToProp()` instead of casting.
+- **The same array sent again keeps the session, unless its records moved.** The structure keeps a row map
+  of records (`pendingChanges.records`, the row object each held or flagged row had when it joined, shifted
+  by the mapper like the flags; `#noteRecords()`). `#onAfterUpdateData` ends the session when the row count
+  changed and a noted row holds another object (`#hasShiftedRecords()`): rows were spliced off ahead of it in
+  place. Identity, not values: a session with marks only is checked too, and an equal value on another
+  record is not taken for the same one. Rows spliced off the end keep it (`suppressedShifts`).
 - **Marked rows do not count against `maxRows`.** `CellValueOverlay#countRowsPendingRemoval()` (read from
   `Structure#markedRowCount`, no list built: `DataMap#getLength()` asks it on every `countRows()`) lowers the
   count both insert guards compare (`core.ts` `alter()`, `DataMap#createRow()`) and raises the `getLength()`
-  cap, so the row inserted in place of a marked one is created and shown.
+  cap, so the row inserted in place of a marked one is created and shown. Every marked row counts, also one a
+  filter or TrimRows hides: then more than `maxRows` unmarked rows can show until the commit, and with data
+  longer than `maxRows` a mark shows one more record past the cap. Accepted: the count is read on every
+  `countRows()`, and a per-row trim check there would cost more than the edge is worth.
 - **Only `pendingChanges: false` drops the pending values** (`disablePlugin()`, base branch 1), with one
   warning per grid.
 - **The object settings merge on update.** A key the update leaves out keeps its value, `undefined` means

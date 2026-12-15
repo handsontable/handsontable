@@ -147,6 +147,49 @@ describe('PendingChanges when the data is replaced', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('replaced the data while changes were pending'));
   });
 
+  it('ends the session with marks only when rows were spliced off ahead of the marked row', () => {
+    const data = [['r0'], ['r1'], ['r2'], ['r3']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('remove_row', 3, 1);
+    data.splice(0, 1);
+    hot.updateData(data);
+
+    // Kept, the mark would sit on no record and a commit would remove the wrong row.
+    expect(plugin.hasChanges()).toBe(false);
+    expect(plugin.commit()).toBe(false);
+    expect(data).toEqual([['r1'], ['r2'], ['r3']]);
+  });
+
+  it('ends the session when the record that slid under a pending cell has the same committed value', () => {
+    const data = [['r0', 'same'], ['r1', 'same'], ['r2', 'other']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(1, 1, 'EDIT-r1');
+    data.splice(0, 1);
+    hot.updateData(data);
+
+    expect(plugin.hasChanges()).toBe(false);
+    expect(hot.getDataAtCell(0, 1)).toBe('same');
+  });
+
+  it('keeps the session when the application edits a committed value in place and appends a row', () => {
+    const data = [['r0', 'a'], ['r1', 'b']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 1, 'A');
+    data[0][1] = 'server';
+    data.push(['r2', 'c']);
+    hot.updateData(data);
+
+    expect(plugin.hasChanges()).toBe(true);
+    expect(hot.getDataAtCell(0, 1)).toBe('A');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('ends the session when the same array comes back with another number of columns', () => {
     const data = [['a', 'b'], ['c', 'd']];
     const hot = createGrid({ data });

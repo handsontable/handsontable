@@ -161,6 +161,31 @@ describe('PendingChanges and updateSettings', () => {
     expect(plugin.hasChanges()).toBe(false);
   });
 
+  it('drops a pending value of an accessor column with a warning when a column is added ahead of it', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const data = [{ x: 'x', a: 'a', b: 'b' }];
+    const accessor = key => function(row, value) {
+      if (value === undefined) {
+        return row[key];
+      }
+
+      row[key] = value;
+    };
+    const hot = createGrid({ data, columns: [{ data: accessor('a') }, { data: accessor('b') }] });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 1, 'B');
+    hot.updateSettings({ columns: [{ data: 'x' }, { data: accessor('a') }, { data: accessor('b') }] });
+
+    expect(plugin.getChanges().cells).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('removed columns that held pending changes'));
+
+    plugin.commit();
+
+    expect(data[0]).toEqual({ x: 'x', a: 'a', b: 'b' });
+    warn.mockRestore();
+  });
+
   it('still drops the pending edits when the plugin is turned off', () => {
     const data = [['a']];
     const hot = createGrid({ data });
