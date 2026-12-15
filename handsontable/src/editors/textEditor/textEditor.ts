@@ -13,7 +13,6 @@ import {
   removeClass,
   setAttribute,
 } from '../../helpers/dom/element';
-import { rangeEach } from '../../helpers/number';
 import { createInputElementResizer } from '../../utils/autoResize';
 import { isDefined, stringify } from '../../helpers/mixed';
 import { getCharacterLength, removeCharactersBefore } from '../../helpers/string';
@@ -381,7 +380,8 @@ export class TextEditor extends BaseEditor {
       A11Y_TABINDEX(-1),
     ]);
 
-    addClass(this.TEXTAREA, 'handsontableInput');
+    // `handsontableInput` is a legacy alias of `ht-editor__input`, kept for existing application styles.
+    addClass(this.TEXTAREA, 'ht-editor__input handsontableInput');
 
     this.textareaStyle = this.TEXTAREA.style;
     this.textareaStyle.width = '0';
@@ -389,7 +389,8 @@ export class TextEditor extends BaseEditor {
     this.textareaStyle.overflowY = 'visible';
 
     this.TEXTAREA_PARENT = rootDocument.createElement('DIV');
-    addClass(this.TEXTAREA_PARENT, 'handsontableInputHolder');
+    // `handsontableInputHolder` is a legacy alias of `ht-editor`, kept for existing application styles.
+    addClass(this.TEXTAREA_PARENT, 'ht-editor handsontableInputHolder');
 
     if (hasClass(this.TEXTAREA_PARENT, this.layerClass)) {
       removeClass(this.TEXTAREA_PARENT, this.layerClass);
@@ -435,24 +436,11 @@ export class TextEditor extends BaseEditor {
 
     this.textareaStyle.textIndent = '';
 
-    const childNodes = this.TEXTAREA_PARENT.childNodes;
-    let hasClassHandsontableEditor = false;
-
-    rangeEach(childNodes.length - 1, ((index: number) => {
-      const childNode = childNodes[index];
-
-      if (hasClass(childNode as HTMLElement, 'handsontableEditor')) {
-        hasClassHandsontableEditor = true;
-
-        return false;
-      }
-    }));
-
     if (hasClass(this.TEXTAREA_PARENT, EDITOR_HIDDEN_CLASS_NAME)) {
       removeClass(this.TEXTAREA_PARENT, EDITOR_HIDDEN_CLASS_NAME);
     }
 
-    if (hasClassHandsontableEditor) {
+    if (this.usesListLayer()) {
       this.layerClass = EDITOR_VISIBLE_CLASS_NAME;
 
       addClass(this.TEXTAREA_PARENT, this.layerClass);
@@ -462,6 +450,19 @@ export class TextEditor extends BaseEditor {
 
       addClass(this.TEXTAREA_PARENT, this.layerClass);
     }
+  }
+
+  /**
+   * Tells whether the editor shows a list under its field. Such an editor is drawn on the layer above
+   * the grid's overlays, so its list is not covered by them. The built-in list editors answer `true`.
+   * Here the answer is read from the holder, for a custom editor that marks its own list with the
+   * `handsontableEditor` class (legacy).
+   *
+   * @private
+   * @returns {boolean}
+   */
+  protected usesListLayer(): boolean {
+    return Array.from(this.TEXTAREA_PARENT.children).some(child => child.classList.contains('handsontableEditor'));
   }
 
   /**

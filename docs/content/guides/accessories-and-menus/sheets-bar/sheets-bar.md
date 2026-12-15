@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: reference
 title: Sheets bar
 metaTitle: Sheets bar | Handsontable DataGrid for JavaScript

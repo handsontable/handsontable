@@ -186,6 +186,12 @@ export const SHORTCUT_PROBES = [
   { section: 'Column menu keyboard shortcuts', keys: 'Escape', probe: { setup: 'dropdown-menu', at: [5, 5], press: 'Escape', expect: 'menu-closes' } },
   { section: 'Column menu keyboard shortcuts', keys: 'Enter or Space',
     probe: { setup: 'dropdown-menu', at: [5, 5], prepare: ['ArrowDown'], press: ['Enter', 'Space'], expect: ['menu-closes', 'menu-opens', 'value-changes'] } },
+  // The walker's column menu has the Filters controls, so its Tab press is the one of the column filter section below;
+  // a second probe of the same key on the same page would share that step.
+  { section: 'Column menu keyboard shortcuts', keys: 'Tab',
+    notProbed: 'The column filter section presses Tab in this menu; the walk through a section and back is pressed by e2e/dropdown-menu-sections.spec.ts' },
+  { section: 'Column menu keyboard shortcuts', keys: 'Shift+Tab',
+    notProbed: 'The column filter section presses Shift+Tab in this menu; the walk through a section and back is pressed by e2e/dropdown-menu-sections.spec.ts' },
   { section: 'Column filter keyboard shortcuts', keys: 'Alt+A', probe: { setup: 'cell', at: [5, 5], prepare: [{ api: 'filter' }], press: 'Alt+a', expect: 'filters' } },
   { section: 'Column filter keyboard shortcuts', keys: 'Tab', probe: { setup: 'dropdown-menu', at: [5, 5], press: 'Tab', expect: 'focus-moves' } },
   { section: 'Column filter keyboard shortcuts', keys: 'Shift+Tab', probe: { setup: 'dropdown-menu', at: [5, 5], press: 'Shift+Tab', expect: 'focus-moves' } },

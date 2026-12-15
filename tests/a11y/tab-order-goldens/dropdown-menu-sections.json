@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "page": "dropdown-menu-sections",
+  "theme": "main",
+  "walks": {
+    "popup": [
+      {
+        "region": "portal",
+        "role": "menuitem",
+        "name": "Insert column left"
+      },
+      {
+        "region": "portal",
+        "role": "textbox",
+        "name": "Note"
+      },
+      {
+        "region": "portal",
+        "role": "button",
+        "name": "Save"
+      },
+      {
+        "region": "grid",
+        "role": "gridcell",
+        "name": "C1",
+        "cell": [
+          0,
+          2
+        ]
+      },
+      {
+        "region": "grid",
+        "role": "gridcell",
+        "name": "D1",
+        "cell": [
+          0,
+          3
+        ]
+      },
+      {
+        "region": "grid",
+        "role": "gridcell",
+        "name": "E1",
+        "cell": [
+          0,
+          4
+        ]
+      },
+      {
+        "region": "end"
+      }
+    ]
+  }
+}

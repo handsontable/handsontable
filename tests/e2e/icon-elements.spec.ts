@@ -1779,7 +1779,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
       await page.evaluate(() => (window as unknown as { hot: any }).hot.selectCell(0, 3));
       await page.keyboard.press('Enter');
 
-      const dropdown = page.locator('.handsontableEditor.ht_editor_visible .ht-multi-select-editor');
+      const dropdown = page.locator('.ht-multi-select-editor__holder.ht_editor_visible .ht-multi-select-editor');
 
       await expect(dropdown).toBeVisible();
 
@@ -1863,7 +1863,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
       await arrow.click();
 
-      await expect(page.locator('.handsontableEditor.ht_editor_visible .ht-multi-select-editor')).toBeVisible();
+      await expect(page.locator('.ht-multi-select-editor__holder.ht_editor_visible .ht-multi-select-editor')).toBeVisible();
 
       const editedCell = await page.evaluate(() => {
         const editor = (window as unknown as { hot: any }).hot.getActiveEditor();
@@ -2290,7 +2290,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
       const openEditorOnFirstCell = async() => {
         await page.locator('.ht_master td.ht-multi-select-renderer').first().dblclick();
-        await expect(page.locator('.handsontableEditor.ht_editor_visible .ht-multi-select-editor')).toBeVisible();
+        await expect(page.locator('.ht-multi-select-editor__holder.ht_editor_visible .ht-multi-select-editor')).toBeVisible();
       };
 
       await openEditorOnFirstCell();
@@ -2773,7 +2773,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
         await page.evaluate(() => (window as unknown as Hot).hot.selectCell(0, 3));
         await page.keyboard.press('Enter');
 
-        const dropdown = page.locator('.handsontableEditor.ht_editor_visible .ht-multi-select-editor');
+        const dropdown = page.locator('.ht-multi-select-editor__holder.ht_editor_visible .ht-multi-select-editor');
 
         await expect(dropdown).toBeVisible();
 

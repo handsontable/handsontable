@@ -1,0 +1,20 @@
+.ht-page-navigation-section__button {
+  font-family: Georgia, serif;
+}
+
+.ht-sheets-bar__button:hover,
+.my-toolbar button {
+  transition: none;
+}
+
+button.ht-page-first {
+  line-height: 1;
+}
+
+.ht-pagination .ht-page-next:focus {
+  outline: 2px solid #1a42e8 !important;
+}
+
+.handsontable .ht-sheets-bar__add:focus-visible {
+  outline: 2px solid #1a42e8 !important;
+}

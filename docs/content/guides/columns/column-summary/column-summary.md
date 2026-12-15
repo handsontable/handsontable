@@ -22,7 +22,6 @@ vue:
   metaTitle: Column summary | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Columns
-menuTag: updated
 ---
 Calculate sum, min, max, count, average or custom aggregates of individual columns' data, using Handsontable DataGrid's aggregate functions.
 

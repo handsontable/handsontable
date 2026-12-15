@@ -18,11 +18,12 @@ test('the docs image is tagged and pushed to ghcr.io', () => {
   assert.match(workflow, /^ {2}GHA_DOCKER_TAG: ghcr\.io\/\$\{\{ github\.repository \}\}\/handsontable-documentation$/m);
 });
 
-test('the workflow logs in to the registry it pushes to', () => {
+test('every login in the workflow targets the registry it pushes to', () => {
   const logins = [...workflow.matchAll(/docker login\b.*$/gm)].map(([line]) => line);
 
-  assert.equal(logins.length, 1);
-  assert.match(logins[0], /\bghcr\.io\s*$/);
+  // The image job logs in to push, the deploy job logs in to pull the images it assembles.
+  assert.ok(logins.length >= 2, 'the image and deploy jobs each log in');
+  logins.forEach(login => assert.match(login, /\bghcr\.io\s*$/));
 });
 
 test('the deploy scripts pull the image the workflow pushes', () => {

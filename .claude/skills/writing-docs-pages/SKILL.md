@@ -26,7 +26,8 @@ addedIn: "17.0.0"          # Optional; version that introduced the feature
 ---
 ```
 
-- `menuTag: new` on a new page, `menuTag: updated` on a substantive content change. Omit it for typos, snippet/link corrections, and changelog and migration-guide pages; leave an existing tag in place.
+- `menuTag: new` only on a new page for a new feature (not a recipe, a split page, or a new page about an old feature). `menuTag: updated` only for a change the reader acts on: a new option, method, or hook, a changed behavior, or a breaking change or deprecation. Never for typos, rewording, link or snippet fixes, new examples, or metadata. When unsure, leave it out.
+- Never add or change `menuTagVersion`, and never remove a badge only to expire it: the stable release stamps pending tags and the build hides them one release later. Delete the `menuTagVersion` line only to re-flag a stamped page (keep the `menuTag`) or to remove the tag (remove both lines). Full rule: `docs/AGENTS.md` 2.6.
 - `addedIn`: set when the page documents a feature introduced in 14.0.0 or later. Use the full version as a quoted string (`"18.1.0"`, not `18.1`), from the changelog's "Added" entry or the option's `@since` tag. Leave it out for recipes, a new page about an old feature, and a feature that is one section of an older page. `npm run build` fails on a malformed or never-released version.
 
 ## 2. Page structure
@@ -36,6 +37,23 @@ addedIn: "17.0.0"          # Optional; version that introduced the feature
 3. `[[toc]]`.
 4. `##` and below only, basic to advanced: Enable the feature, Basic usage, Configuration options, Advanced usage, Keyboard shortcuts, Known limitations, API reference links.
 5. Accessible by construction: a title unique per framework, no skipped heading level, link text that names its target (`docs/AGENTS.md`, "Accessible pages").
+
+### Link sections are card grids
+
+A section that only lists links (**Related articles**, **Related guides**, **Related API reference**, **Related blog articles**, **More in this guide**, or a bold sub-label such as **Configuration options** inside one) is always a card grid, never a plain bullet list. Wrap the list in `<div class="boxes-list">`, with a blank line after the opening tag and before the closing one:
+
+```markdown
+## Related articles
+
+<div class="boxes-list">
+
+- [Supported browsers](@/guides/technical-specification/supported-browsers/supported-browsers.md)
+- [Long-term support (LTS)](@/guides/upgrade-and-migration/long-term-support/long-term-support.md)
+
+</div>
+```
+
+`convertBoxesListToCardGrid()` in `src/plugins/vuepress-preprocessor.mjs` (and its twin in `src/plugins/framework-loader.mjs`) turns it into `.ht-card-grid` with one `.ht-link-card` per item (styles in `src/styles/components/cards.css`). Each item is one `- [text](link)` line; the link text becomes the card title. When you edit a page whose link section is still a plain list, convert it too.
 
 ## 3. Framework-specific content
 

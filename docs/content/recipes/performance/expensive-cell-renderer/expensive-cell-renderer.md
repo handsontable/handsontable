@@ -20,7 +20,6 @@ vue:
 searchCategory: Recipes
 category: Performance
 type: tutorial
-menuTag: new
 ---
 
 In this tutorial, you will make an expensive custom renderer cheap by computing its output once per data record and reusing it on every later render. You will learn why a cache keyed by the `td` element does not work, how to key it by the record instead, and how to invalidate it when the data changes.

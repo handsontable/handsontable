@@ -19,7 +19,6 @@ vue:
   metaTitle: Column hiding | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Columns
-menuTag: updated
 ---
 Hide individual columns to reduce screen clutter and improve the grid's performance.
 

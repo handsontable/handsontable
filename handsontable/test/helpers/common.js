@@ -1337,15 +1337,6 @@ export function setCaretPosition(pos) {
 }
 
 /**
- * Returns autocomplete instance.
- *
- * @returns {jQuery}
- */
-export function autocomplete() {
-  return spec().$container.find('.autocompleteEditor');
-}
-
-/**
  * Triggers paste string on current selection.
  *
  * @param {string} str The string to paste.

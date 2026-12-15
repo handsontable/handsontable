@@ -21,7 +21,6 @@ vue:
   metaTitle: Accessibility conformance report (VPAT) | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Accessibility
-menuTag: updated
 ---
 
 This page is version {{$a11y.report.version}} ({{$a11y.report.date}}) of the Accessibility Conformance Report (ACR) of Handsontable DataGrid, in the Voluntary Product Accessibility Template (VPAT) format. It states the conformance level of the grid for each success criterion of the Web Content Accessibility Guidelines ({{$a11y.target.name}}) at {{$a11y.target.level}}, the level Handsontable targets, or that the criterion was not evaluated.

@@ -13,7 +13,6 @@ vue:
   metaTitle: Numeric cell type | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell types
-menuTag: updated
 ---
 Display, format, sort, and filter numbers correctly by using the numeric cell type.
 

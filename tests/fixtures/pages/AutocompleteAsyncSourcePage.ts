@@ -35,7 +35,7 @@ interface FixtureWindow {
   htResolveQueryAt(index: number): boolean;
   htQueryStates(col: number): (string | null)[];
   htSettleValidation(): number;
-  htArmRefocusThenClose(): void;
+  htScrollListThenClose(): void;
   htFocusProbeDone: boolean;
   htRefocusAfterClose: number;
 }
@@ -313,11 +313,11 @@ export class AutocompleteAsyncSourcePage {
   }
 
   /**
-   * Arms the debounced refocus and closes the editor inside its window, returning once the debounce
-   * has provably fired or been cancelled.
+   * Scrolls the open list and closes the editor in the same turn, returning once whatever the scroll queued
+   * has provably run or been cancelled.
    */
-  async armRefocusThenClose(): Promise<void> {
-    await this.page.evaluate(() => (window as unknown as FixtureWindow).htArmRefocusThenClose());
+  async scrollListThenClose(): Promise<void> {
+    await this.page.evaluate(() => (window as unknown as FixtureWindow).htScrollListThenClose());
 
     await expect
       .poll(() => this.page.evaluate(() => (window as unknown as FixtureWindow).htFocusProbeDone))

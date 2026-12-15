@@ -24,7 +24,6 @@ vue:
   metaTitle: Theme customization | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Styling
-menuTag: updated
 ---
 Customize Handsontable DataGrid's appearance using the Theme API, Figma Theme Generator, CSS variables, or the visual Theme Builder.
 

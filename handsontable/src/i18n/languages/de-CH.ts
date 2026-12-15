@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Keine Optionen verfügbar',
   [C.CONTEXTMENU_LABEL]: 'Kontextmenü',
   [C.DROPDOWNMENU_LABEL]: 'Spaltenmenü',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Spaltenaktionen',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Zeile einfügen oberhalb',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Zeile einfügen unterhalb',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Spalte einfügen links',

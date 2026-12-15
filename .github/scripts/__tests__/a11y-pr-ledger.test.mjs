@@ -266,7 +266,8 @@ test('ledgerIndex reads the latest night of the source\'s own audit: its time, i
   const index = ledgerIndex(ledger, 'reader');
 
   assert.deepEqual([index.auditAt, index.auditRun, index.coverage], ['2026-11-17T13:35:31Z', '2', coverage]);
-  assert.deepEqual(index.rows.get('k'), { status: 'resolved', firstRun: '0', lastRun: '0', gaps: 1, seenSinceGap: 0, resolvedAt: null });
+  assert.deepEqual(index.rows.get('k'), { status: 'resolved', firstRun: '0', lastRun: '0', gaps: 1, seenSinceGap: 0, resolvedAt: null,
+    lastResolvedAt: null, backAt: null, resolvedWhileFlapping: null });
   assert.deepEqual([ledgerIndex(ledger, 'axe').auditRun, ledgerIndex(ledger, 'axe').coverage], ['1', { axe: false }]);
   assert.deepEqual([ledgerIndex(ledger, 'docs').auditRun, ledgerIndex(ledger, 'docs').coverage], [null, null], 'a source with no night has no audit');
 });

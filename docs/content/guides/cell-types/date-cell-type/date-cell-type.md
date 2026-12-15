@@ -13,7 +13,6 @@ vue:
   metaTitle: Date cell type | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell types
-menuTag: updated
 ---
 Display, format, sort, and filter dates correctly by using the date cell type.
 

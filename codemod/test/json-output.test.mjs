@@ -310,6 +310,62 @@ describe('--json on a run', () => {
     });
   });
 
+  describe('the partial entries of the undo and browser sections', () => {
+    const ANCHORS = ['undo-and-redo-restore-a-recorded-state', 'the-minimum-browser-versions-are-higher'];
+    const partialItems = document => ANCHORS.map((anchor) => {
+      const item = document.notAutomated.find(entry => entry.guide === anchor);
+
+      assert.ok(item, anchor);
+      assert.equal(item.version, '19.0.0');
+      assert.equal(item.partial, true);
+      assert.equal(item.kind, 'behavior');
+
+      return item;
+    });
+    const ruleEntries = (document, anchor) => document.entries.filter(entry => entry.guideUrl?.endsWith(`#${anchor}`));
+
+    it('lists both sections even when their rules stay silent (undo on, no Browserslist configuration)', async() => {
+      const files = {
+        'package.json': '{ "dependencies": { "handsontable": "^18.1.0" } }\n',
+        'src/grid.js': 'import Handsontable from \'handsontable\';\n\n'
+          + 'const hot = new Handsontable(document.body, { undo: true });\n',
+      };
+
+      await inPlainProject(files, async(dir) => {
+        const { stdout } = await migrate(dir, ['--from', '18.1', '--dry-run', '--json']);
+        const document = documentOf(stdout);
+        const [undo, browsers] = partialItems(document);
+
+        assert.match(undo.reason, /19\.0\.0\/undo-false reports undo: false only/);
+        assert.match(undo.reason, /batch\(\)/);
+        assert.match(browsers.reason, /19\.0\.0\/browserslist-targets/);
+
+        for (const anchor of ANCHORS) {
+          assert.deepEqual(ruleEntries(document, anchor), [], anchor);
+        }
+      });
+    });
+
+    it('keeps both entries next to the reports of their rules (undo: false, a target below the minimum)', async() => {
+      const files = {
+        'package.json': '{ "dependencies": { "handsontable": "^18.1.0" }, "browserslist": ["chrome >= 110"] }\n',
+        'src/grid.js': 'import Handsontable from \'handsontable\';\n\n'
+          + 'const hot = new Handsontable(document.body, { undo: false });\n',
+      };
+
+      await inPlainProject(files, async(dir) => {
+        const { stdout } = await migrate(dir, ['--from', '18.1', '--dry-run', '--json']);
+        const document = documentOf(stdout);
+
+        partialItems(document);
+
+        for (const anchor of ANCHORS) {
+          assert.ok(ruleEntries(document, anchor).length > 0, anchor);
+        }
+      });
+    });
+  });
+
   it('exits 1 with the parse error in the entries and the other files migrated', async() => {
     await inPlainProject({ ...PROJECT, 'src/bad.js': 'import Handsontable from \'handsontable\';\nconst = ;\n' },
       async(dir) => {

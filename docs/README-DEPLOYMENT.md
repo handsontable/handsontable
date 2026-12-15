@@ -6,7 +6,7 @@ This page covers guidelines for deploying the [Handsontable documentation](https
 
 The documentation is deployed to **Cloudflare Pages**. A [`prod-docs/<MAJOR.MINOR>` branch](./README.md#handsontable-documentation-branches-structure) with the largest version number gets automatically tagged as the documentation's latest version.
 
-The `prod-docs/latest` branch triggers a GitHub workflow that initiates a rebuild and deploys to Cloudflare Pages on each push or when a new `prod-docs/<MAJOR.MINOR>` branch is created.
+Each push to a `prod-docs/<MAJOR.MINOR>` branch, and each new branch, runs the **Docs Production Deployment** workflow. The workflow builds that branch's Docker image, then deploys the whole site from the **latest** `prod-docs/<MAJOR.MINOR>` branch (see [Deploying the documentation to the production environment](#deploying-the-documentation-to-the-production-environment)). The `prod-docs/latest` branch does not trigger the workflow.
 
 Two Cloudflare Pages projects back the documentation:
 
@@ -83,28 +83,42 @@ To deploy the documentation to the [production environment](https://handsontable
 2. Select the **Docs Production Deployment** workflow.
 3. Select the **Run workflow** drop-down.
 4. Select the Docs production branch that you want to deploy (e.g. `prod-docs/12.1`).
-5. Select **Run workflow**.
+5. Optionally set the inputs described below.
+6. Select **Run workflow**.
 
-The workflow assembles the multi-version site (current plus previous versions, pulled from the published GHCR Docker images) using the scripts in `docs/deploy/`, then deploys it to the `handsontable-docs` Cloudflare Pages project on the `production` branch label, which serves it at the apex.
+A push to a `prod-docs/<MAJOR.MINOR>` branch builds and pushes that branch's Docker image. The deploy itself always runs from the checkout of the **latest** branch, the one with the highest stable release minor, so the deploy scripts and `cloudflare/_worker.js` of an older branch never reach production:
 
-During assembly, three scripts post-process the frozen previous-version builds (which are never rebuilt):
+- On the latest branch, the same run assembles and deploys the site.
+- On an older branch, the run dispatches the workflow on the latest branch with `deploy-only`, and links to that run in its summary. The older branch's run ends green as soon as GitHub accepts the dispatch, so it says nothing about the deploy. After a hotfix push to an older branch, open the dispatched run on the latest branch: a failed deploy shows up only there.
+
+The workflow has two manual inputs:
+
+- `deploy-only` skips the image build and deploys from the images already in GHCR.
+- `dry-run` skips the image build and assembles the site and the worker, then uploads a review sample as the `docs-production-dry-run` artifact (kept for three days). The whole multi-version site is too large to upload, so the artifact holds `file-listing.tsv` (the path and size of every assembled file), the HTML of versions 9.0, 12.4, 14.6, 17.0, 17.1, and 18.1 with the shared `_old-docs-notice` assets, the root `index.html` and `404.html` of the latest version, and `_worker.js`. A version that is the latest has no folder of its own and is skipped. It runs on any branch, including a pull request branch, and does not touch Cloudflare or Algolia.
+
+Only one production deploy runs at a time, and a running deploy is never cancelled. GitHub keeps one pending run per concurrency group, so when a second and a third run queue behind a running deploy, the newer pending run replaces the older one. That is harmless, because every deploy assembles from the GHCR images and not from its own build.
+
+The deploy assembles the multi-version site (current plus previous versions, pulled from the published GHCR Docker images) using the scripts in `docs/deploy/`, then deploys it to the `handsontable-docs` Cloudflare Pages project on the `production` branch label, which serves it at the apex.
+
+During assembly, four scripts post-process the frozen previous-version builds (which are never rebuilt):
 
 - `rewriteVersionedPaths.mjs` prefixes root-relative links in Astro builds (>= 17.1) with their version segment, including the `/docs/` base inside Vite's `_astro/preload-helper.*.js`.
 - `injectBannerTopCss.mjs` injects a CSS override into legacy VuePress builds, so the "newer version available" banner renders at the top of the page instead of the bottom (PRO-1303).
 - `stripCanonicalLinks.mjs` removes the canonical link from every previous version (see [Older versions stay out of search results](#older-versions-stay-out-of-search-results)).
+- `injectOldDocsNotice.mjs` gives every previous version the old-docs banner and popup of the current docs, and installs their script and stylesheet once under `/docs/_old-docs-notice/` with a content hash in the file names. The hash guards against edge and browser caching: a new Pages deployment does not keep the old hashed files, so a stale cached page requests files that now answer 404, and shows no notice or an unstyled one until the page is reloaded. It runs after `rewriteVersionedPaths.mjs` and `stripCanonicalLinks.mjs`.
 
-These changes take effect in production only after they land on the `prod-docs/<MAJOR.MINOR>` branch that triggers the next deploy. A deploy triggered from an older `prod-docs` branch (e.g. a hotfix) assembles from that branch's checkout and reverts any assembly-script change it does not carry. The same holds for `cloudflare/_worker.js`, which the deploy copies from the same checkout.
+The notice is cosmetic, so `build_current_version.sh` runs the asset install, and the injection per version, so that a failure prints a `::warning::` and the deploy goes on. The content of every version still ships. The assets are installed before the version loop, and when the install fails no page is injected, so every version keeps its old banner. A VuePress page's new banner is staged visually hidden by that stylesheet alone, so a page injected without it would show the bare banner above the app.
+
+These changes take effect in production only after they land on the latest `prod-docs/<MAJOR.MINOR>` branch, because every deploy runs from its checkout. A hotfix push to an older branch builds its image and hands the deploy to the latest branch, so it cannot revert an assembly-script change. The same holds for `cloudflare/_worker.js`, which the deploy copies from the latest branch's checkout.
 
 ### Reverting a production deployment
 
 To revert a production deployment to a previous version:
 
-1. Go to [github.com/handsontable/handsontable/actions](https://github.com/handsontable/handsontable/actions).
-2. Select the **Docs Production Deployment** workflow.
-3. Select **Run workflow** on the `prod-docs/<MAJOR.MINOR>` branch with the desired version.
-4. Alternatively, revert the commit on the `prod-docs/latest` branch and push - this triggers an automatic rebuild and Cloudflare Pages deployment.
+1. Revert the commit on the latest `prod-docs/<MAJOR.MINOR>` branch and push. The push runs the workflow, which rebuilds the image and deploys.
+2. To redeploy without a new commit, go to [github.com/handsontable/handsontable/actions](https://github.com/handsontable/handsontable/actions), select **Docs Production Deployment**, and select **Run workflow** with `deploy-only` on the latest branch.
 
-You can also roll back instantly from the Cloudflare dashboard: open the `handsontable-docs` project, find a previous production deployment, and promote it via **Rollback to this deployment**.
+To roll back instantly, use the Cloudflare dashboard: open the `handsontable-docs` project, find a previous production deployment, and promote it via **Rollback to this deployment**. A rollback does not change the branches, so the next deploy publishes the branch state again.
 
 ## Redirects
 

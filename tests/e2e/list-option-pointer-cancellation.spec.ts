@@ -1,5 +1,6 @@
 import { test, expect, THEMES_TAG, BUNDLES_TAG } from '../fixtures/test';
 import { DropdownObjectValuesPage } from '../fixtures/pages/DropdownObjectValuesPage';
+import { ListOptionStalePressPage } from '../fixtures/pages/ListOptionStalePressPage';
 
 /**
  * WCAG 2.5.2 Pointer Cancellation for the option list of the dropdown and autocomplete editors.
@@ -72,6 +73,39 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
         expect(await grid.storedEntryAt(EMPTY_ROW, col)).not.toBe('entry:PL');
       });
 
+      test('a key pressed while the button is held cancels the press, so Enter does not commit the pressed option', async({ page }) => {
+        await grid.pressOption(pressed);
+        await expect.poll(() => grid.list.highlightedOptions()).toEqual([pressed]);
+
+        await page.keyboard.press('Enter');
+
+        // Enter settles the edit and closes the editor, with the option that was current before the press.
+        await expect.poll(() => grid.list.displayedListCount()).toBe(0);
+        expect(await grid.storedEntryAt(EMPTY_ROW, col)).not.toBe('entry:PL');
+
+        await grid.releaseOutsideGrid();
+
+        expect(await grid.storedEntryAt(EMPTY_ROW, col)).not.toBe('entry:PL');
+      });
+
+      test('a release that never arrived leaves nothing behind for the next unrelated mouseup to rewind', async({ page }) => {
+        await grid.pressOption(pressed);
+        await expect.poll(() => grid.list.highlightedOptions()).toEqual([pressed]);
+
+        // The window loses the focus with the button held (an alt-tab), so the release is lost.
+        await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+        await page.keyboard.press('ArrowDown');
+
+        const moved = await grid.list.highlightedOptions();
+
+        // The precondition: the arrow key made another option current, one a rewind would undo.
+        expect(moved).toHaveLength(1);
+        expect(moved).not.toEqual(restored);
+        await grid.releaseOutsideGrid();
+
+        expect(await grid.list.highlightedOptions()).toEqual(moved);
+      });
+
       test('a press by the right button picks nothing and leaves no highlight on the option', async() => {
         await grid.pressOption(pressed, 'right');
 
@@ -115,4 +149,58 @@ test.describe('option list pointer cancellation', { tag: [THEMES_TAG, BUNDLES_TA
       });
     });
   }
+});
+
+/**
+ * A press held on an option while an asynchronous `source` answers with another list rests on a list that
+ * is not the one the user pressed on. The release must pick nothing, and the Enter after it must not commit a
+ * choice of the new list: the cell keeps the text the user typed.
+ */
+test.describe('option list press while the source answers', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
+  const FIRST_LIST = ['beta', 'delta', 'gamma'];
+  const NEW_LIST = ['apple', 'avocado', 'apricot'];
+
+  test('a release after the list changed picks nothing, and Enter keeps the typed text', async({
+    page, theme, bundle,
+  }) => {
+    const grid = new ListOptionStalePressPage(page, theme, bundle);
+
+    await grid.goto();
+    await grid.buildGridWithHeldSource();
+    await grid.openEditor(0, 0);
+
+    const list = grid.combobox();
+
+    await expect.poll(() => grid.heldQueries()).toEqual([{ query: '', answered: false }]);
+    await grid.answerQuery(0, FIRST_LIST);
+    await list.expectOpen();
+    await expect.poll(() => list.optionLabels()).toEqual(FIRST_LIST);
+
+    // Typing asks for a new list; the answer is held back while the press goes down.
+    await expect(list.input).toBeFocused();
+    await page.keyboard.type('a');
+    await expect.poll(() => grid.heldQueries()).toEqual([
+      { query: '', answered: true },
+      { query: 'a', answered: false },
+    ]);
+
+    await grid.pressOption('delta');
+    await expect.poll(() => list.highlightedOptions()).toEqual(['delta']);
+
+    await grid.answerQuery(1, NEW_LIST);
+    // The precondition: the press is held on a list that is gone, and the pointer now rests on a row of the new one.
+    await expect.poll(() => list.optionLabels()).toEqual(NEW_LIST);
+
+    await grid.releasePointer();
+
+    await list.expectOpen();
+    expect(await grid.valueOf(0, 0)).toBe('');
+    // The pressed row is no pick: no option of the new list is the current one.
+    await expect.poll(() => list.highlightedOptions()).toEqual([]);
+
+    await page.keyboard.press('Enter');
+
+    await list.expectClosed();
+    await expect.poll(() => grid.valueOf(0, 0)).toBe('a');
+  });
 });

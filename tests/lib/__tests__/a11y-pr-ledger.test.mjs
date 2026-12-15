@@ -93,13 +93,15 @@ test('pagesTouched fails toward counting: shared code, the checks\' own code and
 test('sharedSourceFolders reads from the source tree which plugin and editor folders others of their kind import', () => {
   const shared = sharedSourceFolders(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../handsontable/src'));
 
-  for (const editor of ['baseEditor', 'textEditor', 'handsontableEditor', 'autocompleteEditor', 'utils']) {
+  for (const editor of ['baseEditor', 'textEditor', 'autocompleteEditor', 'utils']) {
     assert.ok(shared.editors.has(editor), `${editor} is extended by another editor`);
   }
   for (const plugin of ['base', 'dropdownMenu', 'filters']) {
     assert.ok(shared.plugins.has(plugin), `${plugin} is imported by another plugin`);
   }
   assert.ok(!shared.editors.has('passwordEditor') && !shared.plugins.has('dialog'), 'a leaf folder is not shared');
+  // The autocomplete and dropdown editors extend `TextEditor` now, so no editor imports the nested-grid editor.
+  assert.ok(!shared.editors.has('handsontableEditor'), 'the nested-grid editor is a leaf folder');
 });
 
 /**
@@ -247,6 +249,93 @@ test('a re-run reads the rows its own earlier attempt left as they were before t
   assert.equal(auditClassOf('pagination', ledger, null), 'known', 'without the run id the rows read as they stand');
 });
 
+// Reading 7: a row the ledger resolved while it was flapping (back after an earlier resolution, and gone again before it
+// was seen `flapNights` nights in a row) varies between runs, so a return within `flapNights` nights of its source after
+// that resolution is a warning at most. A row resolved any other way, one that stayed gone that long, and one the ledger
+// cannot place (no field, no `flapNights`, the resolution older than the nights it keeps) still come back a regression.
+const NIGHT = day => `2026-11-${String(day).padStart(2, '0')}T01:00:00Z`;
+const nightsOf = (...days) => days.map(day => ({ source: 'a11y', runId: String(day), seenAt: NIGHT(day),
+  coverage: { checks: { 'keyboard-walker': ['grid|main|', 'dialog|main|', 'pagination|main|', 'complex-demo|main|'] }, axe: true, reader: [], golden: [] } }));
+const flapped = (page, resolvedDay, extra = {}) => auditRowOf(finding({ page }), 'resolved',
+  { lastRun: '90', seenSinceGap: 0, gaps: 2, resolvedAt: NIGHT(resolvedDay), resolvedWhileFlapping: true, ...extra });
+const FLAPPING_LEDGER = {
+  ...AUDIT_LEDGER,
+  flapNights: 5,
+  latest: { a11y: { runId: '17', seenAt: NIGHT(17) } },
+  // Two reader nights inside the windows: a row of the checks source counts the a11y nights alone.
+  nights: [...nightsOf(5, 7, 9, 11, 13, 15, 17), { source: 'reader', runId: '12', seenAt: NIGHT(12) }, { source: 'reader', runId: '14', seenAt: NIGHT(14) }],
+  rows: [
+    flapped('dialog', 11),
+    flapped('pagination', 11, { resolvedWhileFlapping: false }),
+    flapped('grid', 11, { resolvedWhileFlapping: undefined }),
+    flapped('nested-headers', 9),
+    flapped('editable-headers', 1),
+    flapped('read-only', 13, { resolvedWhileFlapping: undefined, backAt: NIGHT(9) }),
+    flapped('column-sorting', 15, { resolvedWhileFlapping: undefined, backAt: NIGHT(5) }),
+    flapped('filters', 13, { resolvedWhileFlapping: undefined, backAt: NIGHT(3) }),
+    flapped('merge-cells', 11, { resolvedWhileFlapping: undefined, backAt: NIGHT(13) }),
+    auditRowOf(finding({ page: 'complex-demo' }), 'flapping', { gaps: 2, seenSinceGap: 1, resolvedWhileFlapping: true }),
+  ],
+};
+
+test('reading 7: on an audit a row resolved while it was flapping comes back flapping within the window; otherwise a regression', () => {
+  assert.equal(auditClassOf('dialog', FLAPPING_LEDGER), 'flapping', 'resolved while flapping, gone 4 nights (11 to 17): the reading varies');
+  assert.equal(auditClassOf('nested-headers', FLAPPING_LEDGER), 'regression', 'gone 5 nights (9 to 17): it settled, so a fix came undone');
+  assert.equal(auditClassOf('pagination', FLAPPING_LEDGER), 'regression', 'resolved after it settled: a fix came undone');
+  assert.equal(auditClassOf('grid', FLAPPING_LEDGER), 'regression', 'a row that does not say counts: every doubt goes toward counting');
+  assert.equal(auditClassOf('editable-headers', FLAPPING_LEDGER), 'regression', 'a resolution older than the nights the ledger keeps counts');
+  assert.equal(auditClassOf('read-only', FLAPPING_LEDGER), 'flapping',
+    'a row from before the field: back on 9 and gone on 13, so seen 2 nights at most when resolved, which proves it was flapping');
+  assert.equal(auditClassOf('column-sorting', FLAPPING_LEDGER), 'regression',
+    'back on 5 and gone on 15: 5 nights between, so it may have settled, and the finding counts');
+  assert.equal(auditClassOf('filters', FLAPPING_LEDGER), 'regression', 'a return older than the nights the ledger keeps cannot be placed, so it counts');
+  assert.equal(auditClassOf('merge-cells', FLAPPING_LEDGER), 'regression', 'a return the row says came after its resolution cannot be placed, so it counts');
+  assert.equal(auditClassOf('dialog', { ...FLAPPING_LEDGER, flapNights: undefined }), 'regression', 'a ledger that does not say its window counts');
+  assert.equal(auditClassOf('complex-demo', FLAPPING_LEDGER), 'known', 'an open row is known, whatever its last resolution was');
+  assert.equal(ledgerIndex(FLAPPING_LEDGER).rows.get(ledgerKey('checks', 'keyboard-walker', finding({ page: 'grid' }))).resolvedWhileFlapping, null,
+    'the index keeps a missing field apart from false');
+  assert.equal(ledgerClass(ledgerIndex(FLAPPING_LEDGER), 'checks', 'keyboard-walker', finding({ page: 'dialog' })), 'regression',
+    'a pull request reads the ledger as it did');
+});
+
+test('a re-run reads a row its earlier attempt brought back after a resolution while flapping as flapping, within the window', () => {
+  const back = (page, resolvedDay, extra = {}) => auditRowOf(finding({ page }), 'flapping', { lastRun: '17', gaps: 2, seenSinceGap: 1,
+    resolvedAt: null, lastResolvedAt: NIGHT(resolvedDay), backAt: NIGHT(17), resolvedWhileFlapping: true, ...extra });
+  const ledger = {
+    ...FLAPPING_LEDGER,
+    rows: [
+      back('dialog', 11),
+      back('pagination', 11, { resolvedWhileFlapping: false }),
+      back('nested-headers', 7),
+      back('read-only', 13, { resolvedWhileFlapping: undefined }),
+      flapped('complex-demo', 17),
+    ],
+  };
+  const rerun = page => auditClassOf(page, ledger, '17');
+
+  assert.equal(rerun('dialog'), 'flapping', 'gone 3 nights (11 to 15) before this run brought it back');
+  assert.equal(rerun('pagination'), 'regression');
+  assert.equal(rerun('nested-headers'), 'regression', 'gone 5 nights (7 to 15) before this run brought it back');
+  assert.equal(rerun('read-only'), 'regression',
+    'on a re-run the return before the resolution is gone from the row, so a row the ledger could not give the field counts');
+  assert.equal(rerun('complex-demo'), 'known', 'a row this run\'s earlier attempt resolved is known, whatever the flag says');
+});
+
+test('a re-run of an audit leaves its own night out of the window, as the nightly read before it did', () => {
+  const ledger = {
+    ...FLAPPING_LEDGER,
+    latest: { a11y: { runId: '19', seenAt: NIGHT(19) } },
+    nights: [...FLAPPING_LEDGER.nights, ...nightsOf(19)],
+    rows: [flapped('dialog', 11), flapped('read-only', 13, { resolvedWhileFlapping: undefined, backAt: NIGHT(9) })],
+  };
+
+  assert.equal(auditClassOf('dialog', FLAPPING_LEDGER), 'flapping', 'the nightly read: gone 4 nights (11 to 17)');
+  assert.equal(auditClassOf('dialog', ledger, '19'), 'flapping',
+    'the re-run of night 19, whose first attempt did not see it: night 19 is the run\'s own, so still 4 nights');
+  assert.equal(auditClassOf('read-only', ledger, '19'), 'flapping', 'the same for a row from before the field');
+  assert.equal(auditClassOf('dialog', ledger, '21'), 'regression', 'the next audit counts night 19: gone 5 nights');
+});
+
 const auditRunOf = (findings, extra = {}) => buildEvidenceCheckRun({
   doc: walkerDoc(findings), pages: new Map([['grid', 3], ['dialog', 9], ['pagination', 12]]), scope: 'audit',
   auditLedger: auditLedgerOf({ index: ledgerIndex(AUDIT_LEDGER), source: 'checks', runId: '200' }), ...extra,
@@ -259,7 +348,7 @@ test('reading 1: on an audit known debt never turns the check run red; it is lis
   assert.match(payload.title, /^⚠ Warning: 0 critical, 0 serious, 0 moderate, 0 minor .* · 2 warning only · ledger: 0 new, 0 regressions, 2 known · 2 findings/);
   assert.deepEqual(payload.annotations.map(item => [item.annotation_level, item.title]), [['warning', 'Known: 2.4.3 focus-lost'], ['warning', 'Known: 2.4.3 focus-lost']]);
   assert.match(payload.summary, /\*\*Audit run\*\* \(a schedule or a dispatch\): every finding is listed, and one the findings ledger does not hold as open counts/);
-  assert.match(payload.summary, /known debt, or a finding on a target the audit before did not measure, on an audit/);
+  assert.match(payload.summary, /known debt, a return of a finding the ledger resolved while it was flapping, or a finding on a target the audit before did not measure, on an audit/);
   assert.match(payload.summary, /as the audit of 2026-11-17 \(run 100\) left it/);
 });
 
@@ -268,7 +357,7 @@ test('readings 2 and 3: on an audit a new finding and a regression count at thei
 
   assert.equal(payload.conclusion, 'failure');
   assert.match(payload.title, /^✖ Red: 0 critical, 2 serious, .* · 1 warning only · ledger: 1 new, 1 regression, 1 known · /);
-  assert.match(payload.summary, /\| 1 \| 1 \| 0 \| 1 \|/);
+  assert.match(payload.summary, /\| 1 \| 1 \| 0 \| 0 \| 1 \|/);
   assert.match(payload.summary, /\| Regression \| serious \| dialog \| main \|[^\n]*\n\| New \| serious \| pagination \| main \|/);
   assert.equal(auditRunOf([finding({ page: 'pagination', severity: 'moderate' })]).conclusion, 'neutral', 'a new moderate finding is a warning, as ever');
 });
@@ -297,6 +386,21 @@ test('reading 6: on an audit a new finding on a target the audit before did not 
   assert.match(payload.title, /ledger: 0 new, 0 regressions, 1 not measured before, 0 known · /);
   assert.equal(payload.annotations[0].title, 'Not measured before: 2.4.3 focus-lost');
   assert.match(payload.summary, /\| Not measured before \| serious \| editable-headers \| main \|/);
+});
+
+test('reading 7: on an audit a flapping finding is a warning at most, listed after the regressions, and named in the title', () => {
+  const payload = auditRunOf([finding({ page: 'dialog' }), finding({ page: 'pagination' })],
+    { auditLedger: auditLedgerOf({ index: ledgerIndex(FLAPPING_LEDGER), source: 'checks', runId: '200' }) });
+
+  assert.equal(payload.conclusion, 'failure', 'the regression beside it still counts');
+  assert.match(payload.title, /ledger: 0 new, 1 regression, 1 flapping, 0 known · /);
+  assert.deepEqual(payload.annotations.map(item => [item.annotation_level, item.title]),
+    [['failure', 'Regression: 2.4.3 focus-lost'], ['warning', 'Flapping: 2.4.3 focus-lost']]);
+  assert.match(payload.summary, /\| Regression \| serious \| pagination \| main \|[^\n]*\n\| Flapping \| serious \| dialog \| main \|/);
+
+  const alone = auditRunOf([finding({ page: 'dialog' })], { auditLedger: auditLedgerOf({ index: ledgerIndex(FLAPPING_LEDGER), source: 'checks', runId: '200' }) });
+
+  assert.equal(alone.conclusion, 'neutral', 'a serious flapping finding alone is a warning');
 });
 
 test('on an audit a ledger that did not load leaves every open finding counted, with a note, never a green run', () => {

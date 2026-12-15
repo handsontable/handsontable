@@ -35,7 +35,10 @@
  *   run, a target that errored or reported a tooling problem, a finding the reader dropped, an incomplete axe
  *   scan, a transcript that stopped, and a golden that was not compared leave their rows as they were. A row
  *   that comes back after being resolved is `flapping` until it has been seen `A11Y_FLAP_NIGHTS` nights in a
- *   row.
+ *   row. A resolution records whether the row was flapping when it went (`resolvedWhileFlapping`), so an audit reads
+ *   a return of a row that still varied between nights, within `A11Y_FLAP_NIGHTS` nights of the resolution, as
+ *   flapping, a warning at most, and not as a regression. A row resolved before the field existed has it inferred
+ *   from its last return (`backAt`), by the audit and by the merge of its next return (`flappingWhenResolved()`).
  * - The artifacts are a nightly's, on develop, but they are read as untrusted input all the same: every
  *   document and transcript is checked field by field, every string is bounded, a file over the cap is
  *   skipped, a map keyed by a name from an artifact is read through `Object.hasOwn`, and the page builds
@@ -1523,6 +1526,30 @@ function nightSummaries(earlier, night) {
  * The ledger, whether its text changed, the notes, what the night recorded (`null` when nothing was), and the
  * sets of clusters some rows match more than one of.
  */
+/**
+ * Whether a row resolved before the ledger kept `resolvedWhileFlapping` was flapping when it went, read from its return
+ * before that resolution (`backAt`): from that return to the resolution the row was seen on every night that measured
+ * it (a measured night without it would have resolved it), so fewer than `A11Y_FLAP_NIGHTS` recorded nights of its
+ * source in between prove it was still flapping, and as many prove it had settled. `null` when the row has no return
+ * to read, or the ledger no longer keeps every night since it: the audit then counts the row's next return.
+ *
+ * @param {object} row The resolved row, as stored.
+ * @param {Array<{source: string, seenAt: string}>} nights The nights the ledger keeps.
+ * @returns {boolean|null} The verdict.
+ */
+function flappingWhenResolved(row, nights) {
+  const from = Date.parse(row.backAt);
+  const until = Date.parse(row.resolvedAt);
+  const source = nightSourceOf(row);
+  const times = nights.filter(entry => entry.source === source).map(entry => Date.parse(entry.seenAt)).filter(Number.isFinite);
+
+  if (!Number.isFinite(from) || !Number.isFinite(until) || until <= from || times.length === 0 || Math.min(...times) > from) {
+    return null;
+  }
+
+  return times.filter(at => at >= from && at < until).length < A11Y_FLAP_NIGHTS;
+}
+
 export function mergeA11yLedger(previous, night, run, catalog, {
   now, retentionDays = A11Y_RETENTION_DAYS, capBytes = A11Y_CAP_BYTES, historyDays = A11Y_HISTORY_DAYS, workflows = SOURCES_OF_WORKFLOW,
 }) {
@@ -1662,6 +1689,13 @@ export function mergeA11yLedger(previous, night, run, catalog, {
     // A row that comes back keeps the resolution this sighting undoes, and when it came back: the history of the
     // nights in between is counted from them, and a row the catalog later moves takes both along.
     if (row.status === 'resolved') {
+      if (typeof row.resolvedWhileFlapping !== 'boolean') {
+        const inferred = flappingWhenResolved(row, prior.nights);
+
+        if (inferred !== null) {
+          row.resolvedWhileFlapping = inferred;
+        }
+      }
       row.lastResolvedAt = row.resolvedAt;
       row.backAt = at;
     }
@@ -1682,6 +1716,10 @@ export function mergeA11yLedger(previous, night, run, catalog, {
     if (nightSourceOf(row) !== source || row.lastRun === run.runId || row.status === 'resolved' || !covered(row, tonight)) {
       continue;
     }
+    // Whether the row still varied between nights when it went: the audit reads a return within `flapNights` nights as
+    // flapping, not as a fix that came undone (`auditClass()` of `tests/lib/a11y-pr-ledger.mjs`). A return leaves it as it is, so it still
+    // describes the resolution the return undid.
+    row.resolvedWhileFlapping = row.status === 'flapping';
     row.status = 'resolved';
     row.resolvedAt = at;
     row.gaps += 1;

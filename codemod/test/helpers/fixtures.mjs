@@ -22,7 +22,7 @@ import { transformFile } from '../../src/runner.mjs';
  * @param {string} path File path.
  * @returns {Promise<string|null>} The text, or `null`.
  */
-async function readOptional(path) {
+export async function readOptional(path) {
   try {
     return await readFile(path, 'utf8');
   } catch (error) {

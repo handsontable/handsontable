@@ -139,8 +139,8 @@ test.describe('committing an autocomplete whose choice list is out of date', () 
 });
 
 /**
- * Non-strict autocomplete derives no highlight of its own, so the only way its inner grid gets a
- * selection is the user's own arrow keys or click. That pick still has to yield to text typed after
+ * Non-strict autocomplete derives no highlight of its own, so the only way its list gets a
+ * current option is the user's own arrow keys or click. That pick still has to yield to text typed after
  * it - the same rule as strict mode, reached without any matching involved.
  */
 test.describe('committing a non-strict autocomplete after a pick', () => {

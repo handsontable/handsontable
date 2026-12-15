@@ -29,9 +29,22 @@ export function createMenuFocusController(mainMenu: Menu, menuItems: unknown[]) 
    * into the focus mode triggered by the TAB or SHIFT+TAB keys).
    */
   let lastSelectedMenuItem = -1;
+  /**
+   * @type {boolean} Whether the last move went backward (Shift+Tab), so a stand-in item can enter its target
+   * from the right end.
+   */
+  let movingBackward = false;
   let menuInstance: Menu;
 
   const focusNavigator = createFocusNavigator(menuItems);
+  const toNextItem = () => {
+    movingBackward = false;
+    focusNavigator.toNextItem();
+  };
+  const toPreviousItem = () => {
+    movingBackward = true;
+    focusNavigator.toPreviousItem();
+  };
   const updateNavigatorPosition = (element: unknown) => () => {
     if (menuInstance.isOpened()) {
       menuInstance.getKeyboardShortcutsCtrl()!.listen(SHORTCUTS_MENU_CONTEXT);
@@ -61,6 +74,8 @@ export function createMenuFocusController(mainMenu: Menu, menuItems: unknown[]) 
     const currentMenuShortcutsCtrl = menu.getKeyboardShortcutsCtrl()!;
 
     focusNavigator.clear();
+    // A direction left by an earlier Shift+Tab must not decide which end of the sections a later entry takes.
+    movingBackward = false;
 
     currentMenuShortcutsCtrl.addCustomShortcuts([{
       keys: [['Tab'], ['Shift', 'Tab']],
@@ -90,9 +105,9 @@ export function createMenuFocusController(mainMenu: Menu, menuItems: unknown[]) 
         menuNavigator.clear();
 
         if (event.shiftKey) {
-          focusNavigator.toPreviousItem();
+          toPreviousItem();
         } else {
-          focusNavigator.toNextItem();
+          toNextItem();
         }
       },
     }, {
@@ -137,6 +152,7 @@ export function createMenuFocusController(mainMenu: Menu, menuItems: unknown[]) 
       // A keyless item (a separator) of an array `items` list has its array index as the key.
       if (typeof selectedItem?.key !== 'string' || !selectedItem.key.startsWith('filter_')) {
         focusNavigator.clear();
+        movingBackward = false;
       }
     });
 
@@ -156,6 +172,23 @@ export function createMenuFocusController(mainMenu: Menu, menuItems: unknown[]) 
   }
 
   /**
+   * Switches the menu's shortcut context to the one that controls the focus navigation, and leaves the focus
+   * where it is.
+   */
+  function listenWithoutFocus() {
+    menuInstance.getKeyboardShortcutsCtrl()!.listen(SHORTCUTS_MENU_CONTEXT);
+  }
+
+  /**
+   * Tells whether the last move went backward (Shift+Tab).
+   *
+   * @returns {boolean}
+   */
+  function isMovingBackward() {
+    return movingBackward;
+  }
+
+  /**
    * Retrieves the last selected menu item (before clearing the state after going into the focus mode).
    *
    * @returns {number} The last selected menu item.
@@ -166,7 +199,11 @@ export function createMenuFocusController(mainMenu: Menu, menuItems: unknown[]) 
 
   return {
     ...focusNavigator,
+    toNextItem,
+    toPreviousItem,
+    isMovingBackward,
     listen,
+    listenWithoutFocus,
     setMenu,
     getMenu,
     getLastMenuPage,

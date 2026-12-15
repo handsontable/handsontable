@@ -13,7 +13,6 @@ vue:
   metaTitle: Formatting cells | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell features
-menuTag: updated
 ---
 Change the appearance of cells, using custom CSS classes, inline styles, or custom cell borders.
 

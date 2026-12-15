@@ -18,7 +18,6 @@ vue:
   metaTitle: Context menu | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Accessories and menus
-menuTag: updated
 ---
 The context menu provides cell-level actions accessible by right-clicking. This page lists all available menu items and their configuration keys.
 
@@ -179,6 +178,19 @@ To see the context menu, right-click on a cell. On touch devices, long-press a c
 :::
 
 :::
+
+### Change a predefined item in the list
+
+To change one property of a predefined item, list an object with the item's `key` and the properties to change. The properties you leave out -- the item's action, its `disabled` rule, its submenu -- stay as they are.
+
+```js
+contextMenu: [
+  { key: 'row_above', name: 'Add a row before' },
+  'row_below',
+],
+```
+
+An item of your own needs a key that no predefined item uses.
 
 ### Command names are not menu item keys
 

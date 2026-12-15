@@ -631,4 +631,137 @@ describe('createListbox', () => {
       expect(onChoose).not.toHaveBeenCalled();
     });
   });
+
+  describe('the role of an emphasized match', () => {
+    const roles = (element: Element) => Array.from(element.querySelectorAll('strong.ht-listbox__match'))
+      .map(match => match.getAttribute('role'));
+
+    it('gives every drawn match `role="presentation"`, so the option reads as one run of text', () => {
+      const { listbox } = listboxOf([option('Handsontable', { matches: [[0, 4], [8, 12]] }), option('Alfa')]);
+
+      expect(roles(listbox.element)).toEqual(['presentation', 'presentation']);
+      expect(listbox.element.children[0].textContent).toBe('Handsontable');
+      expect(listbox.element.children[0].hasAttribute('aria-label')).toBe(false);
+    });
+
+    it('writes no role with ariaTags: false', () => {
+      const { listbox } = listboxOf([option('Alfa', { matches: [[0, 2]] })], { ariaTags: false });
+
+      expect(roles(listbox.element)).toEqual([null]);
+    });
+
+    it('gives `role="presentation"` to the matches of a re-rendered option', () => {
+      const { listbox, state } = listboxOf([option('Alfa', { matches: [[0, 2]] })]);
+
+      state.options = [option('Alfa', { matches: [[2, 4]] })];
+      listbox.render();
+
+      expect(roles(listbox.element)).toEqual(['presentation']);
+      expect(listbox.element.querySelector('strong.ht-listbox__match')?.textContent).toBe('fa');
+    });
+
+    it('gives `role="presentation"` to a match an owner draws itself', () => {
+      const renderLabel = (li: HTMLLIElement, drawn: ListboxOption) => {
+        const match = document.createElement('strong');
+
+        match.className = 'ht-listbox__match';
+        match.textContent = drawn.label.slice(0, 2);
+        li.replaceChildren(match, drawn.label.slice(2));
+      };
+      const { listbox } = listboxOf([option('Alfa', { matches: [[0, 2]] })], { renderLabel });
+
+      expect(roles(listbox.element)).toEqual(['presentation']);
+    });
+
+    it('gives `role="presentation"` to the match of a reused option that had none, and leaves a plain option plain', () => {
+      const { listbox, state } = listboxOf([option('Alfa', { matches: [[0, 2]] })]);
+      const li = listbox.element.children[0];
+
+      state.options = [option('Alfa')];
+      listbox.render();
+
+      expect(listbox.element.children[0]).toBe(li);
+      expect(roles(listbox.element)).toEqual([]);
+      expect(li.querySelector('[role]')).toBeNull();
+
+      state.options = [option('Alfa', { matches: [[1, 3]] })];
+      listbox.render();
+
+      expect(listbox.element.children[0]).toBe(li);
+      expect(roles(listbox.element)).toEqual(['presentation']);
+    });
+  });
+
+  describe('an owner that draws the labels itself', () => {
+    it('hands every option element to `renderLabel` and draws no label of its own', () => {
+      const renderLabel = jest.fn((li: HTMLLIElement, drawn: ListboxOption) => {
+        const mark = document.createElement('em');
+
+        mark.textContent = drawn.label.toUpperCase();
+        li.replaceChildren(mark);
+      });
+      const { listbox } = listboxOf([option('Red', { matches: [[0, 1]] }), option('Green')], { renderLabel });
+
+      expect(Array.from(listbox.element.children).map(li => li.innerHTML)).toEqual(['<em>RED</em>', '<em>GREEN</em>']);
+      expect(listbox.element.querySelector('.ht-listbox__match')).toBe(null);
+      expect(listbox.element.children[0].getAttribute('role')).toBe('option');
+      expect(listbox.element.children[0].classList.contains('ht-listbox__option')).toBe(true);
+    });
+
+    it('draws a replaced option again', () => {
+      const renderLabel = (li: HTMLLIElement, drawn: ListboxOption) => {
+        li.textContent = `[${drawn.label}]`;
+      };
+      const { listbox, state } = listboxOf([option('Red')], { renderLabel });
+
+      state.options = [{ key: 'Red', label: 'Crimson' }];
+      listbox.render();
+
+      expect(drawnLabels(listbox.element)).toEqual(['[Crimson]']);
+    });
+  });
+
+  describe('a number of visible rows the owner changes', () => {
+    it('reads the function on every render and sizes the list to its answer', () => {
+      layOut(100);
+
+      let rows = 5;
+      const { listbox } = listboxOf(manyOptions(50), { visibleRows: () => rows });
+
+      listbox.render();
+
+      expect(listbox.element.style.maxHeight).toBe(`${5 * ROW_HEIGHT}px`);
+
+      rows = 3;
+      listbox.render();
+
+      expect(listbox.element.style.maxHeight).toBe(`${3 * ROW_HEIGHT}px`);
+    });
+
+    it('stops windowing when the answer covers every option', () => {
+      layOut(100);
+
+      let rows = 5;
+      const { listbox } = listboxOf(manyOptions(8), { visibleRows: () => rows });
+
+      listbox.render();
+
+      expect(listbox.element.children[0].hasAttribute('aria-setsize')).toBe(true);
+
+      rows = 8;
+      listbox.render();
+
+      expect(listbox.element.style.maxHeight).toBe('');
+      expect(listbox.element.children.length).toBe(8);
+      expect(listbox.element.children[0].hasAttribute('aria-setsize')).toBe(false);
+    });
+
+    it('draws every option for an answer of `undefined`', () => {
+      layOut(100);
+
+      const { listbox } = listboxOf(manyOptions(30), { visibleRows: () => undefined });
+
+      expect(listbox.element.children.length).toBe(30);
+    });
+  });
 });
