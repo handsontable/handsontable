@@ -364,14 +364,6 @@
           position: absolute;
           inset-inline-end: 0;
         }
-
-        .htUIButton {
-          width: calc(50% - var(--ht-gap-size));
-
-          input {
-            width: 100%;
-          }
-        }
       }
     }
 

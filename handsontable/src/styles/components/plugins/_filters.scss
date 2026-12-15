@@ -57,6 +57,15 @@
 
       .htFiltersMenuActionBar {
         padding-block: calc(var(--ht-menu-item-vertical-padding, 4px) * 2) var(--ht-menu-item-vertical-padding, 4px);
+
+        // OK and Cancel share the bar, as they did in the menu row of 19.x.
+        .htUIButton {
+          width: calc(50% - var(--ht-gap-size));
+
+          input {
+            width: 100%;
+          }
+        }
       }
     }
 
