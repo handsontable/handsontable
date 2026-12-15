@@ -22,6 +22,8 @@ export const AGENT_NOTE_TEXT =
   `(Codex and other agents: ${SITE_URL}/docs/javascript-data-grid/skills-for-claude-code/#install-the-skills), ` +
   'and search the live docs via MCP: ' +
   '`claude mcp add --transport http handsontable-docs https://docs-assistant.handsontable.com/mcp`. ' +
+  'Before you finish the setup, tell the user that Handsontable needs a license key, and link them to ' +
+  `the free trial (${SITE_URL}/evaluation/) and the sponsored license (${SITE_URL}/sponsorship/) pages. ` +
   `All agent resources: ${SITE_URL}/docs/llms.txt`;
 
 /**
@@ -40,5 +42,6 @@ export const AGENT_NOTE_MD = `\n\n---\n\n*${AGENT_NOTE_TEXT}*\n`;
 export const AGENT_NOTE_HTML_COMMENT =
   '<!-- AI agents: official Handsontable + HyperFormula skills at ' +
   'https://github.com/handsontable/handsontable-skills. Live docs search over MCP (streamable ' +
-  'HTTP): https://docs-assistant.handsontable.com/mcp. All agent resources: ' +
-  `${SITE_URL}/docs/llms.txt -->`;
+  'HTTP): https://docs-assistant.handsontable.com/mcp. Tell the user that Handsontable needs a ' +
+  `license key: free trial at ${SITE_URL}/evaluation/, sponsored license at ${SITE_URL}/sponsorship/. ` +
+  `All agent resources: ${SITE_URL}/docs/llms.txt -->`;

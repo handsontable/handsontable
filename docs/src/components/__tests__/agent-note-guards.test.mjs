@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { AGENT_NOTE_HTML_COMMENT } from '../../agent-note.mjs';
+import { AGENT_NOTE_HTML_COMMENT, AGENT_NOTE_TEXT } from '../../agent-note.mjs';
 
 const sourcePath = fileURLToPath(new URL('../../agent-note.mjs', import.meta.url));
 const source = readFileSync(sourcePath, 'utf8');
@@ -26,4 +26,12 @@ test('the HTML-comment form is one well-formed comment with no inner --', () => 
   const inner = AGENT_NOTE_HTML_COMMENT.slice('<!--'.length, -'-->'.length);
 
   assert.ok(!inner.includes('--'), 'the comment body must not contain "--"');
+});
+
+test('both forms tell an agent to send the user to the trial and the sponsored license pages', () => {
+  for (const note of [AGENT_NOTE_TEXT, AGENT_NOTE_HTML_COMMENT]) {
+    assert.ok(note.includes('license key'), 'the note must say a license key is needed');
+    assert.ok(note.includes('https://handsontable.com/evaluation/'), 'the note must link the free trial');
+    assert.ok(note.includes('https://handsontable.com/sponsorship/'), 'the note must link the sponsored license');
+  }
 });
