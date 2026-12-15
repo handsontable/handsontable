@@ -1,0 +1,19 @@
+.ht-page-prev {
+  font-weight: 700;
+}
+
+.ht-page-last:active {
+  transition: none;
+}
+
+.ht-sheets-bar__all {
+  box-sizing: content-box;
+}
+
+.ht-sheets-bar .ht-sheets-bar__page-prev:focus-visible {
+  outline: 1px dashed red !important;
+}
+
+button.ht-sheets-bar__page-next {
+  font-size: 12px;
+}

@@ -29,6 +29,14 @@ export class PartiallyVisibleRowsCalculationType {
    */
   startPosition: number | null = null;
   /**
+   * How many pixels of the viewport lie at or below the top of the last partially visible row, or `null`
+   * when no row is visible. Less than the row's height for a row the viewport's bottom edge cuts. Not clamped
+   * to the row's height, so it reads more than that when the rows end above the viewport's bottom edge.
+   *
+   * @type {number|null}
+   */
+  endRowVisibleHeight: number | null = null;
+  /**
    * Determines if the viewport is visible in the trimming container.
    *
    * @type {boolean}
@@ -128,5 +136,8 @@ export class PartiallyVisibleRowsCalculationType {
     if (this.startRow !== null && this.endRow !== null) {
       this.count = this.endRow - this.startRow + 1;
     }
+
+    this.endRowVisibleHeight = this.endRow !== null ?
+      mostBottomScrollOffset - positionCache.getOffset(this.endRow) : null;
   }
 }

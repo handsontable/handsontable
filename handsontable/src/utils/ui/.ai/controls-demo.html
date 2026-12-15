@@ -258,6 +258,36 @@
       listbox.model.setActive(1);
       listbox.render();
 
+      // A listbox whose owner draws the labels itself (`renderLabel`) and changes the row count
+      // (`visibleRows` as a function), as the autocomplete and dropdown editors do. The combobox wiring
+      // (`createCombobox()`) needs an owner field and a popup, so those two editors are its demo.
+      const ownerSection = section(panel, 'Listbox with renderLabel and a visibleRows function');
+      let ownerRows = 4;
+      const ownerListbox = keep(createListbox({
+        ...context,
+        id: id('demo-owner-listbox'),
+        label: 'Numbered choices',
+        visibleRows: () => ownerRows,
+        getOptions: () => Array.from({ length: 30 }, (_, index) => ({ key: `${index}`, label: `Choice ${index + 1}` })),
+        renderLabel: (element, option) => {
+          const code = document.createElement('code');
+
+          code.textContent = option.key;
+          element.replaceChildren(code, ` ${option.label}`);
+        },
+        onChoose: option => report(`owner listbox: chose ${option.label}`),
+      }));
+      const ownerControls = row(ownerSection);
+
+      [['4 rows', 4], ['8 rows', 8]].forEach(([label, rows]) => {
+        const handle = keep(createButton({ ...context, label, variant: 'secondary' }));
+
+        handle.onActivate(() => { ownerRows = rows; ownerListbox.render(); });
+        ownerControls.append(handle.element);
+      });
+      ownerSection.append(ownerListbox.element);
+      ownerListbox.render();
+
       // A windowed list of 200 checkboxes, the shape of the Filters value list.
       const windowSection = section(panel, 'Windowed list (createWindowedView), 200 values');
       const values = Array.from({ length: 200 }, (_, index) => ({ key: `v${index}`, label: `Value ${index + 1}`, checked: index % 3 === 0 }));

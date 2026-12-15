@@ -2,9 +2,12 @@
 
 // MultiSelect Editor
 @mixin output {
-  .handsontableEditor {
+  .ht-multi-select-editor__holder,
+  .ht-multi-select-editor {
     position: absolute;
+  }
 
+  .ht-multi-select-editor__holder {
     .ht-multi-select-editor {
       @include mixins.menu-box-shadow;
       @include mixins.scrollbar-styles;

@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Geen opties beschikbaar',
   [C.CONTEXTMENU_LABEL]: 'Contextmenu',
   [C.DROPDOWNMENU_LABEL]: 'Kolommenu',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Kolomacties',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Rij boven invoegen',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Rij onder invoegen',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Kolom links invoegen',

@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Ingen tilgjengelige alternativer',
   [C.CONTEXTMENU_LABEL]: 'Kontekstmeny',
   [C.DROPDOWNMENU_LABEL]: 'Kolonnemeny',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Kolonnehandlinger',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Sett inn over',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Sett inn under',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Sett inn til venstre',

@@ -18,6 +18,7 @@ import { docsSchema } from '@astrojs/starlight/schema';
 import { fileURLToPath } from 'url';
 import { frameworkLoader } from './plugins/framework-loader.mjs';
 import { ADDED_IN_PATTERN } from './lib/added-in.mjs';
+import { STAMP_PATTERN } from './lib/menu-tag.mjs';
 
 export const collections = {
   docs: defineCollection({
@@ -54,6 +55,11 @@ export const collections = {
 
         /** Sidebar badge label (e.g. "Updated", "New"). */
         menuTag: z.string().optional(),
+
+        /**
+         * Release line that shipped the `menuTag`, written by the stable release (src/lib/menu-tag.mjs).
+         */
+        menuTagVersion: z.string().regex(STAMP_PATTERN).optional(),
 
         /** Handsontable version that introduced the documented feature, e.g. "17.0.0" (DEV-2877). */
         addedIn: z.string().regex(ADDED_IN_PATTERN).optional(),

@@ -26,7 +26,8 @@ addedIn: "17.0.0"          # Optional; version that introduced the feature
 ---
 ```
 
-- `menuTag: new` on a new page, `menuTag: updated` on a substantive content change. Omit it for typos, snippet/link corrections, and changelog and migration-guide pages; leave an existing tag in place.
+- `menuTag: new` only on a new page for a new feature (not a recipe, a split page, or a new page about an old feature). `menuTag: updated` only for a change the reader acts on: a new option, method, or hook, a changed behavior, or a breaking change or deprecation. Never for typos, rewording, link or snippet fixes, new examples, or metadata. When unsure, leave it out.
+- Never add or change `menuTagVersion`, and never remove a badge only to expire it: the stable release stamps pending tags and the build hides them one release later. Delete the `menuTagVersion` line only to re-flag a stamped page (keep the `menuTag`) or to remove the tag (remove both lines). Full rule: `docs/AGENTS.md` 2.6.
 - `addedIn`: set when the page documents a feature introduced in 14.0.0 or later. Use the full version as a quoted string (`"18.1.0"`, not `18.1`), from the changelog's "Added" entry or the option's `@since` tag. Leave it out for recipes, a new page about an old feature, and a feature that is one section of an older page. `npm run build` fails on a malformed or never-released version.
 
 ## 2. Page structure

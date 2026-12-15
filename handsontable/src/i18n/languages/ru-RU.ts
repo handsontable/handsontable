@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Нет доступных опций',
   [C.CONTEXTMENU_LABEL]: 'Контекстное меню',
   [C.DROPDOWNMENU_LABEL]: 'Меню столбца',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Действия со столбцом',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Вставить строку выше',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Вставить строку ниже',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Вставить столбец слева',

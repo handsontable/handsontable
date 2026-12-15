@@ -13,7 +13,6 @@ vue:
   metaTitle: Row moving | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Rows
-menuTag: updated
 ---
 Change the order of rows, either manually (dragging them to another location), or programmatically (using Handsontable DataGrid's API methods).
 

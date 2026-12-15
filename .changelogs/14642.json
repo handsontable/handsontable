@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed a custom border's bottom or inline-end edge being partly or fully hidden at the `fixedRowsBottom` and `fixedColumnsEnd` freeze lines, and the bottom edge missing over `fixedColumnsStart` columns.",
+  "type": "fixed",
+  "issueOrPR": 14642,
+  "breaking": false,
+  "framework": "none"
+}

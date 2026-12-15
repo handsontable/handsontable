@@ -17,7 +17,6 @@ vue:
   metaTitle: Row freezing | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Rows
-menuTag: updated
 ---
 Lock the position of specified rows, keeping them visible when scrolling.
 

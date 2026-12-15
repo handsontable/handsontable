@@ -196,6 +196,24 @@ test('on an audit known debt is a warning at most, and a regression or a new fin
   assert.match(unmeasured.title, /ledger: 0 new, 0 regressions, 1 not measured before, 0 known · /);
 });
 
+test('on an audit a finding of the scan whose row was resolved while it was flapping is a warning at most, and says so', () => {
+  const seenAt = AXE_LEDGER.latest.a11y.seenAt;
+  const ledger = {
+    ...AXE_LEDGER,
+    flapNights: 5,
+    nights: [{ ...AXE_LEDGER.nights[0], seenAt }],
+    rows: [AXE_LEDGER.rows[0], { ...AXE_LEDGER.rows[1], gaps: 2, resolvedAt: seenAt, resolvedWhileFlapping: true }],
+  };
+  const flapping = build(comparison(matchedAll), { scope: 'audit', auditLedger: axeAudit(ledger) });
+
+  assert.equal(flapping.conclusion, 'neutral', 'the critical finding that came back is a warning: its reading varies between runs');
+  assert.match(flapping.title, /^⚠ Warning: 0 critical, .* · 2 warning only · ledger: 0 new, 0 regressions, 1 flapping, 1 known · /);
+  assert.ok(flapping.annotations.some(item => item.annotation_level === 'warning'
+    && item.title === 'Known accessibility finding (critical): aria-required-parent · ledger: flapping'));
+  assert.match(flapping.summary, /\| New \| Regressions \| Flapping \| Not measured before \| Known \|\n\| --: \| --: \| --: \| --: \| --: \|\n\| 0 \| 0 \| 1 \| 0 \| 1 \|/);
+  assert.ok(flapping.summary.includes('| Flapping | critical | context-menu | main | aria-required-parent |'));
+});
+
 test('on an audit a scan that could not measure stays red, and a ledger that did not load counts every open finding', () => {
   const broken = build(comparison([finding()], { problems: ['grid on main: the scan did not run'] }), { scope: 'audit', auditLedger: axeAudit() });
 

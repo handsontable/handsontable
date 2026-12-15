@@ -1,49 +1,66 @@
-import type { HotInstance } from '../../core/types';
 import type { CellProperties } from '../../settings';
 import { EDITOR_STATE } from '../baseEditor';
-import { HandsontableEditor } from '../handsontableEditor';
-import { pivot } from '../../helpers/array';
+import { TextEditor } from '../textEditor';
+import { OpeningText } from '../utils/openingText';
 import { findChoiceByDisplayedValue, getChoiceLabel, isKeyValueEntry, isListableChoice } from '../../utils/cellSource';
 import {
-  addClass,
   fastInnerHTML,
   getCaretPosition,
+  getComposedEventTargetEl,
+  getFixedContainingBlockRect,
   getFractionalScalingCompensation,
   getScrollbarWidth,
   getSelectionEndPosition,
   outerWidth,
-  setAttribute,
+  removeAttribute,
   setCaretPosition,
-  empty,
 } from '../../helpers/dom/element';
+import { isLeftClick, stopImmediatePropagation } from '../../helpers/dom/event';
+import { warnOnce } from '../../helpers/console';
 import { isDefined, stringify } from '../../helpers/mixed';
 import { stripTags, localeLowerCase } from '../../helpers/string';
 import { KEY_CODES, isPrintableChar } from '../../helpers/unicode';
-import { textRenderer } from '../../renderers/textRenderer';
-import {
-  A11Y_AUTOCOMPLETE,
-  A11Y_COMBOBOX,
-  A11Y_EXPANDED,
-  A11Y_HASPOPUP,
-  A11Y_LISTBOX,
-  A11Y_OPTION,
-  A11Y_POSINSET,
-  A11Y_SETSIZE,
-} from '../../helpers/a11y';
-import {
-  hideOwnSelectionBorders,
-  markOwnTablesAsPresentational,
-  markOwnWrappersAsPresentational,
-  markRowAsPresentational,
-} from '../../utils/a11yNestedGrid';
 import { CELL_EDITOR_PHRASES, setCellInputName } from '../../utils/cellInputName';
-import { debounce } from '../../helpers/function';
 import { isPlainObject } from '../../helpers/object';
 import { announce } from '../../utils/a11yAnnouncer';
 import { EDITOR_CHOICE_AVAILABLE, EDITOR_CHOICES_AVAILABLE } from '../../i18n/constants';
-import { capEditorListHeightToRows } from '../../utils/ui/popup/placement/editorList';
+import { EDITOR_EDIT_GROUP } from '../../shortcuts/contexts';
+import { createUiContext } from '../../utils/ui/context';
+import { createControlId } from '../../utils/ui/controls/ids';
+import { createListbox } from '../../utils/ui/listbox/listbox';
+import { createCombobox } from '../../utils/ui/listbox/combobox';
+import type { ComboboxConnection, Listbox, ListboxOption } from '../../utils/ui/listbox/types';
+import { createPopup } from '../../utils/ui/popup/popup';
+import type { Popup } from '../../utils/ui/popup/types';
+import { createPopupFollower } from '../../utils/ui/popup/follower';
+import type { PopupFollower } from '../../utils/ui/popup/follower';
+import { getWindowScrollInlineMetrics } from '../../utils/ui/popup/placement/geometry';
+import {
+  capEditorListHeightToRows,
+  computeEditorListInline,
+  computeEditorListTop,
+  decideEditorListBlockSide,
+  decideEditorListInlineSide,
+  type EditorListBlockRead,
+  type EditorListInlineRead,
+} from '../../utils/ui/popup/placement/editorList';
 
 export const EDITOR_TYPE = 'autocomplete';
+// How long the field waits to name the current option of a list that just opened, as the list select does.
+const ACTIVE_OPTION_DELAY = 50;
+/**
+ * The keys that alone are no input of an edit, so a held press survives them.
+ */
+const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta'];
+// The classes of an option drawn only to be measured, and how many of the longest choices are.
+const WIDTH_PROBE_CLASS_NAME = 'ht-list__item ht-listbox__option';
+const WIDTH_PROBE_COUNT = 10;
+
+const SHORTCUTS_GROUP = 'autocompleteEditor';
+/**
+ * The class of the popup that holds the list of choices, in the editor's holder.
+ */
+const LIST_POPUP_CLASS_NAME = 'ht-editor__list';
 
 type ChoiceArray = unknown[];
 
@@ -70,10 +87,15 @@ function getVisibleText(choice: unknown): string {
 }
 
 /**
+ * The editor of the autocomplete and dropdown cell types: a single-line text field with a list of
+ * choices under it. The field is a combobox and the list a listbox of the shared UI layer
+ * (`utils/ui/listbox/`), shown in a popup inside the editor's holder. The browser focus stays in the
+ * field; the list's current option is named through `aria-activedescendant`.
+ *
  * @private
  * @class AutocompleteEditor
  */
-export class AutocompleteEditor extends HandsontableEditor {
+export class AutocompleteEditor extends TextEditor {
   /**
    * Returns the unique editor type identifier for the autocomplete editor.
    */
@@ -81,6 +103,50 @@ export class AutocompleteEditor extends HandsontableEditor {
     return EDITOR_TYPE;
   }
 
+  /**
+   * The single-line text input the editor edits in (the property keeps the name `TextEditor` gave it).
+   *
+   * @type {HTMLInputElement}
+   */
+  declare TEXTAREA: HTMLInputElement;
+
+  // Mixin methods from hooksRefRegisterer (applied to BaseEditor at runtime).
+  /**
+   * Registers a hook callback for the given hook name on this editor instance.
+   */
+  declare addHook: (...args: unknown[]) => unknown;
+  /**
+   * Removes all hook callbacks registered under the given key on this editor instance.
+   */
+  declare removeHooksByKey: (...args: unknown[]) => unknown;
+
+  /**
+   * The flag determining if the list is flipped vertically (rendered on the top of the edited cell)
+   * or not.
+   *
+   * @type {boolean}
+   */
+  isFlippedVertically: boolean = false;
+  /**
+   * The flag determining if the list is flipped horizontally (rendered on the inline start of the
+   * edited cell) or not.
+   *
+   * @type {boolean}
+   */
+  isFlippedHorizontally: boolean = false;
+  /**
+   * How the list's current option came about: `'user'` for an explicit pick (the arrow keys or a
+   * click on a choice), `'auto'` for one the editor derived from the value being typed, `null` for
+   * no current option.
+   *
+   * `finishEditing()` commits the list's value over the typed one, and only the origin tells the
+   * two apart: the current option itself looks the same either way.
+   */
+  protected innerSelectionOrigin: 'user' | 'auto' | null = null;
+  /**
+   * The height last written to the list, so a scroll that changes nothing writes nothing.
+   */
+  protected appliedDropdownHeight = 0;
   /**
    * Query string to turn available values over.
    *
@@ -99,12 +165,6 @@ export class AutocompleteEditor extends HandsontableEditor {
    * @type {Array}
    */
   rawChoices: ChoiceArray = [];
-  /**
-   * Holds the prefix of the editor's id.
-   *
-   * @type {string}
-   */
-  #idPrefix = this.hot.guid.slice(0, 9);
   /**
    * Generation token for the in-flight choices query. Bumped on every `queryChoices()` call, so a
    * response belonging to a superseded query can be told apart from the one the editor is waiting
@@ -146,13 +206,63 @@ export class AutocompleteEditor extends HandsontableEditor {
    * @type {boolean}
    */
   #loadingTypedList = false;
-
   /**
-   * Hides the list's selection borders from assistive technology after each of its draws.
+   * The list of choices.
    */
-  #hideListSelectionBorders = (): void => {
-    hideOwnSelectionBorders(this.htEditor);
-  };
+  #listbox!: Listbox;
+  /**
+   * Whether the list, its popup, and the wiring are built (on the first `prepare()`).
+   */
+  #listReady = false;
+  /**
+   * The popup that holds the list, in the editor's holder.
+   */
+  #popup!: Popup;
+  /**
+   * The wiring between the field and the list.
+   */
+  #combobox!: ComboboxConnection;
+  /**
+   * The options the list shows, one per entry of `strippedChoices`.
+   */
+  #options: ListboxOption[] = [];
+  /**
+   * The follower that keeps the list on its cell while the page or an ancestor of the grid scrolls,
+   * on a resize, and when the grid moves on the page. Created on the first open.
+   */
+  #follower: PopupFollower | null = null;
+  /**
+   * The number of whole rows the room on the list's side has, for a list trimmed to it, or `null`
+   * for a list that shows as many rows as it wants.
+   */
+  #roomRows: number | null = null;
+  /**
+   * The width of the list's content when nothing trims it, measured once per loaded list for
+   * `trimDropdown: false`.
+   */
+  #contentWidth = 0;
+  /**
+   * The state of a press on the list: `'held'` while a button is down on it, `'stale'` once the
+   * list was loaded again under that press, `null` otherwise.
+   */
+  #pressState: 'held' | 'stale' | null = null;
+  /**
+   * The option a held primary-button press started on, with the current option from before the press.
+   */
+  #pressedOption: { index: number; active: number; origin: 'user' | 'auto' | null } | null = null;
+  /**
+   * Removes the `click` listener armed by a cancelled press, `null` while none is armed.
+   */
+  #keysReturnRemover: (() => void) | null = null;
+  /**
+   * Removes the listeners that cancel a held press (a key, a drag, the window losing the focus),
+   * empty while none is armed.
+   */
+  #pressCancelRemovers: Array<() => void> = [];
+  /**
+   * The text the editor opened with.
+   */
+  #openingText = new OpeningText();
 
   /**
    * Gets current value from editable element.
@@ -163,7 +273,7 @@ export class AutocompleteEditor extends HandsontableEditor {
     // Shared with the autocomplete/dropdown `valueSetter`, which resolves a label the same way for
     // text that never passed through this editor - a `text/plain` paste, or `setDataAtCell()`. Two
     // copies of this rule drifted once and let a pasted label store a bare string among key/value
-    // objects (DEV-57), so keep the single call.
+    // objects, so keep the single call.
     // An emptied editor has to stay empty, the same rule the `valueSetter` keeps. A `source` entry
     // whose label is blank - `{ key: '0', value: null }` - displays as `''`, so without this guard
     // confirming an empty editor would resolve to that entry. It is an object, so the setter returns
@@ -188,21 +298,28 @@ export class AutocompleteEditor extends HandsontableEditor {
   }
 
   /**
-   * The field exposes the list as a `listbox` of options, not as a grid popup: the list keeps its own
-   * `ariaTags` off by default, and ArrowLeft and ArrowRight keep moving the caret.
+   * Tells whether the editor shows a list under its field. This editor always does, so it is drawn on
+   * the layer above the grid's overlays.
    *
    * @private
    * @returns {boolean}
    */
-  protected exposesGridPopup(): boolean {
-    return false;
+  protected usesListLayer(): boolean {
+    return true;
   }
 
   /**
-   * Creates an editor's elements and adds necessary CSS classnames.
+   * Creates an editor's elements and adds necessary CSS classnames. The editor edits in a single-line
+   * `<input type="text">`, not the `<textarea>` of `TextEditor`: the field is a combobox, a role ARIA
+   * in HTML does not allow on a textarea.
    */
   createElements(): void {
-    super.createElements();
+    super.createElements('input');
+
+    this.TEXTAREA.setAttribute('type', 'text');
+    // A text input, unlike a textarea, is a target for the browser's autofill and a password manager's
+    // overlay, and its name carries the column title ("Email, row 1").
+    this.TEXTAREA.setAttribute('autocomplete', 'off');
 
     // Typing supersedes a pick made with the arrow keys or a click - that pick never wrote to the
     // TEXTAREA, so nothing about the text says it happened. `input` rather than the `beforeKeyDown`
@@ -213,20 +330,300 @@ export class AutocompleteEditor extends HandsontableEditor {
       this.innerSelectionOrigin = null;
     });
 
-    addClass(this.htContainer, 'autocompleteEditor');
-    addClass(this.htContainer, this.hot.rootWindow.navigator.platform.indexOf('Mac') === -1 ? '' : 'htMacScroll');
+    this.assignHooks();
+  }
 
-    if (this.hot.getSettings().ariaTags) {
-      setAttribute(this.TEXTAREA, [
-        A11Y_COMBOBOX(),
-        A11Y_HASPOPUP('listbox'),
-        A11Y_AUTOCOMPLETE(),
-      ]);
+  /**
+   * Builds the list of choices, its popup in the editor's holder, and the wiring to the field, once.
+   * Not in `createElements()`: the base constructor calls that before this class's private members
+   * exist.
+   */
+  #ensureList(): void {
+    if (this.#listReady) {
+      return;
+    }
+
+    this.#listReady = true;
+
+    const uiContext = createUiContext(this.hot, this.eventManager);
+    // The editor type keeps the ids of the autocomplete and dropdown lists apart, and the counter
+    // those of an editor class that extends one of them, which reports the same type.
+    const editorType = (this.constructor as typeof AutocompleteEditor).EDITOR_TYPE;
+    const listId = createControlId(this.hot, `${editorType}-listbox`);
+
+    this.#listbox = createListbox({
+      ...uiContext,
+      id: listId,
+      label: '',
+      getOptions: () => this.#options,
+      visibleRows: () => this.#getShownRows(),
+      renderLabel: (element, option) => this.#renderChoice(element, option),
+      onChoose: (_option, index) => this.#chooseOption(index),
+    });
+    // The list is named after the edited cell on every open (`setCellInputName()`), which leaves a
+    // name it did not write alone.
+    removeAttribute(this.#listbox.element, 'aria-label');
+
+    this.#popup = createPopup({
+      ...uiContext,
+      hot: this.hot,
+      id: `${editorType}-list-${listId.slice(listId.lastIndexOf('-') + 1)}`,
+      className: LIST_POPUP_CLASS_NAME,
+      content: this.#listbox.element,
+      container: this.TEXTAREA_PARENT,
+      getAnchor: () => this.TEXTAREA_PARENT,
+      // The editor places the list itself, after the list is drawn: its size decides the side.
+      profile: { position: 'fixed', place: () => {} },
+    });
+    this.#combobox = createCombobox({
+      ...uiContext,
+      owner: this.TEXTAREA,
+      listbox: this.#listbox,
+      popup: this.#popup,
+      autocomplete: 'list',
+      // VoiceOver reads nothing for a reference that arrives with `aria-expanded`.
+      deferActiveOption: (write) => {
+        this.hot._registerTimeout(write, ACTIVE_OPTION_DELAY);
+      },
+    });
+    this.#combobox.sync();
+
+    this.eventManager.addEventListener(this.#listbox.element, 'mousedown',
+      (event: Event) => this.#startOptionPress(event));
+    // The list stops the default of a press on its own box only. A press on the popup's border would
+    // move the focus to the body, and the keys would stop reaching the field.
+    this.eventManager.addEventListener(this.#popup.element, 'mousedown',
+      (event: Event) => event.preventDefault());
+    this.eventManager.addEventListener(this.hot.rootDocument, 'mouseup',
+      (event: Event) => this.#endOptionPress(event));
+    this.eventManager.addEventListener(this.#listbox.element, 'wheel',
+      (event: Event) => this.#keepWheelInList(event as WheelEvent), { passive: false });
+  }
+
+  /**
+   * Keeps a wheel over the list from scrolling the page or the grid: a list that cannot scroll any
+   * further in the wheel's direction swallows it. A list that can scrolls itself.
+   *
+   * @param {WheelEvent} event The `wheel` on the list.
+   */
+  #keepWheelInList(event: WheelEvent): void {
+    // With the Ctrl key the wheel zooms the page.
+    if (event.ctrlKey) {
+      return;
+    }
+
+    const { scrollTop, scrollHeight, clientHeight } = this.#listbox.element;
+    const canScroll = event.deltaY < 0 ? scrollTop > 0 : scrollTop + clientHeight < scrollHeight - 1;
+
+    if (!canScroll || event.deltaY === 0) {
+      event.preventDefault();
     }
   }
 
   /**
-   * Prepares editor's metadata and configuration of the internal Handsontable's instance.
+   * Starts a press on an option: the option becomes the current one while the primary button is held.
+   * The pick waits for the release (the listbox chooses on a click), so a release anywhere else can
+   * cancel it.
+   *
+   * @param {Event} event The `mousedown` on the list.
+   */
+  #startOptionPress(event: Event): void {
+    const index = this.#getOptionIndex(event);
+
+    this.#pressState = 'held';
+    this.#pressedOption = null;
+
+    if (index === -1 || !isLeftClick(event)) {
+      return;
+    }
+
+    this.#pressedOption = {
+      index,
+      active: this.#listbox.model.getActive(),
+      origin: this.innerSelectionOrigin,
+    };
+    this.#listbox.model.setActive(index);
+    this.innerSelectionOrigin = 'user';
+    this.#combobox.sync();
+    this.#armPressCancel();
+  }
+
+  /**
+   * Arms the ways to abandon a held press other than a release: a key, a drag the browser starts, and
+   * the window losing the focus. They stay for the length of the press.
+   */
+  #armPressCancel(): void {
+    const { rootDocument, rootWindow } = this.hot;
+
+    this.#disarmPressCancel();
+    this.#pressCancelRemovers = [
+      this.eventManager.addEventListener<KeyboardEvent>(rootDocument, 'keydown', (event) => {
+        // A bare modifier is no key of an edit: a press can be held with Shift for a range.
+        if (!MODIFIER_KEYS.includes(event.key)) {
+          this.#cancelOptionPress();
+        }
+      }, true),
+      this.eventManager.addEventListener(rootDocument, 'dragstart', () => this.#cancelOptionPress(), true),
+      this.eventManager.addEventListener(rootWindow, 'blur', () => this.#cancelOptionPress()),
+    ];
+  }
+
+  /**
+   * Removes the listeners that abandon a held press.
+   */
+  #disarmPressCancel(): void {
+    this.#pressCancelRemovers.splice(0).forEach(remove => remove());
+  }
+
+  /**
+   * Abandons a held press: the current option returns to what it was before the press, so a key that
+   * follows acts on it, and the release that may still come picks nothing.
+   */
+  #cancelOptionPress(): void {
+    this.#disarmPressCancel();
+
+    const press = this.#pressedOption;
+
+    if (this.#pressState !== 'held' || press === null) {
+      return;
+    }
+
+    this.#pressState = 'stale';
+    this.#restoreCurrentOption(press.active, press.origin);
+  }
+
+  /**
+   * Ends a press. A release off the pressed option picks nothing: the current option returns to what it
+   * was before the press (left on the pressed one, the next `Enter` would commit it), and the keys return
+   * to the editor's field.
+   *
+   * @param {Event} event The `mouseup` in the document.
+   */
+  #endOptionPress(event: Event): void {
+    this.#disarmPressCancel();
+
+    if (this.#pressState === null) {
+      return;
+    }
+
+    const press = this.#pressedOption;
+
+    this.#pressedOption = null;
+
+    const isCancelled = press !== null
+      && (this.#pressState === 'stale' || this.#getOptionIndex(event) !== press.index);
+
+    if (isCancelled) {
+      if (this.#pressState === 'held') {
+        this.#restoreCurrentOption(press.active, press.origin);
+      }
+      this.#returnKeysToEditor();
+
+      // The click that ends a release outside the grid makes the focus scopes stop the grid listening,
+      // and the next key would be lost. Waiting for a timer would leave a gap, so the keys return on
+      // the click itself.
+      this.#keysReturnRemover?.();
+      this.#keysReturnRemover = this.eventManager.addEventListener(this.hot.rootDocument, 'click', () => {
+        this.#dropKeysReturn();
+        this.#returnKeysToEditor();
+      });
+    }
+
+    // The click of a press follows its release, so the press is forgotten after it. A gesture that ends
+    // with no click must not leave the listener armed for a later one.
+    this.hot._registerTimeout(() => {
+      this.#pressState = null;
+
+      if (isCancelled) {
+        this.#dropKeysReturn();
+        this.#returnKeysToEditor();
+      }
+    }, 0);
+  }
+
+  /**
+   * Removes the listener that returns the keys after the click of a cancelled press.
+   */
+  #dropKeysReturn(): void {
+    this.#keysReturnRemover?.();
+    this.#keysReturnRemover = null;
+  }
+
+  /**
+   * Puts the current option back to what it was before a press that picked nothing.
+   *
+   * @param {number} index The index of the option that was current, `-1` for none.
+   * @param {'user' | 'auto' | null} origin Who made it current.
+   */
+  #restoreCurrentOption(index: number, origin: 'user' | 'auto' | null): void {
+    if (index >= 0 && index < this.strippedChoices.length) {
+      this.#listbox.model.setActive(index);
+    } else {
+      this.#listbox.model.clear();
+    }
+
+    this.innerSelectionOrigin = origin;
+    this.#combobox.sync();
+  }
+
+  /**
+   * Hands the keyboard back to the editor's field, for an editor that stays open after a press that
+   * picked nothing.
+   */
+  #returnKeysToEditor(): void {
+    if (this._opened && !this.hot.isDestroyed) {
+      this.hot.listen();
+      this.TEXTAREA.focus();
+    }
+  }
+
+  /**
+   * Gets the index of the option an event target sits in.
+   *
+   * @param {EventTarget | null} target The event target.
+   * @returns {number} The index in the whole list, `-1` for a target outside every option.
+   */
+  #getOptionIndex(event: Event): number {
+    const list = this.#listbox.element;
+    // Inside a shadow root the target of a listener on the document is the host.
+    let option: Element | null = getComposedEventTargetEl(event);
+
+    if (!option || !list.contains(option)) {
+      return -1;
+    }
+
+    // The option is the list's own child: a choice drawn as HTML may hold any markup.
+    while (option && option.parentElement !== list) {
+      option = option.parentElement;
+    }
+
+    return option ? Number(option.id.slice(option.id.lastIndexOf('-') + 1)) : -1;
+  }
+
+  /**
+   * Assigns the hooks that release the list with the grid, and close it on a theme change.
+   *
+   * @private
+   */
+  assignHooks(): void {
+    this.hot.addHook('afterDestroy', () => {
+      if (this.#listReady) {
+        this.#follower?.stop();
+        this.#combobox.destroy();
+        this.#popup.destroy();
+        this.#listbox.destroy();
+      }
+    });
+
+    this.hot.addHook('afterSetTheme', (themeName: string, firstRun: boolean) => {
+      if (!firstRun && this.#listReady) {
+        this.close();
+      }
+    });
+  }
+
+  /**
+   * Prepares editor's metadata.
    *
    * @param {number} row The visual row index.
    * @param {number} col The visual column index.
@@ -238,23 +635,90 @@ export class AutocompleteEditor extends HandsontableEditor {
   prepare(
     row: number, col: number, prop: string | number,
     td: HTMLTableCellElement, value: unknown, cellProperties: CellProperties): void {
+    this.#ensureList();
+
     super.prepare(row, col, prop, td, value, cellProperties);
 
-    // `aria-controls` is written in `open()`, once the list it names exists, and removed when the list
-    // goes away: a closed editor would otherwise point at an element that is not there.
-    if (this.hot.getSettings().ariaTags) {
-      setAttribute(this.TEXTAREA, ...A11Y_EXPANDED('false'));
+    if ((cellProperties as Record<string, unknown>).handsontable !== undefined) {
+      warnOnce(
+        this.hot.rootElement,
+        'autocompleteEditorHandsontableOption',
+        'The "handsontable" option no longer applies to the "autocomplete" and "dropdown" cell types since ' +
+        'Handsontable 20.0, because their list is not a nested grid anymore. See the migration guide: ' +
+        'https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0/'
+      );
     }
 
-    this.htOptions = {
-      ...this.htOptions,
-      valueGetter: (cellValue: unknown) => (isKeyValueEntry(cellValue)
-        ? cellValue.value : cellValue),
-    };
+    this.#combobox.sync();
   }
 
   /**
-   * Opens the editor and adjust its size and internal Handsontable's instance.
+   * Begins editing on a highlighted cell and hides fillHandle corner if was present.
+   *
+   * @param {*} newInitialValue The editor initial value.
+   * @param {*} event The keyboard event object.
+   */
+  beginEditing(newInitialValue?: unknown, event?: Event): void {
+    const onBeginEditing = this.hot.getSettings().onBeginEditing as (() => boolean | undefined) | undefined;
+
+    if (onBeginEditing && onBeginEditing() === false) {
+      return;
+    }
+
+    // An editor already open is left as it is, as the base class leaves it: a double-click on the
+    // edited cell calls this again, and taking the typed text as the opening text would stop strict
+    // mode from completing it.
+    if (this.state !== EDITOR_STATE.VIRGIN) {
+      super.beginEditing(newInitialValue, event);
+
+      return;
+    }
+
+    const opensOnCellValue = typeof newInitialValue !== 'string' && this.isInFullEditMode();
+
+    this.#openingText.reset();
+    super.beginEditing(newInitialValue, event);
+
+    // Read after the seed, before the deferred first query: the query compares against it.
+    if (opensOnCellValue && this.isOpened()) {
+      this.#openingText.capture(this.TEXTAREA.value);
+    }
+  }
+
+  /**
+   * Sets the editor value, and notes whether the single-line input dropped part of it (a line break).
+   *
+   * @param {*} [newValue] The value to set.
+   */
+  setValue(newValue?: unknown): void {
+    super.setValue(newValue);
+
+    this.#openingText.noteValue(newValue, this.TEXTAREA.value);
+  }
+
+  /**
+   * Tells whether the editor still holds the non-empty text it was seeded with from the cell.
+   *
+   * @private
+   * @returns {boolean}
+   */
+  protected holdsOpeningText(): boolean {
+    return this.#openingText.isHeld(this.TEXTAREA.value);
+  }
+
+  /**
+   * Re-seeds the unchanged-edit baseline after the open editor took the cell's value again
+   * (`TextEditor#refreshValue()`, after `setSourceDataAtCell()` on the edited cell), and the opening
+   * text with it.
+   */
+  protected resetValueBeforeEdit(): void {
+    super.resetValueBeforeEdit();
+
+    this.#openingText.reseed(this.TEXTAREA.value);
+  }
+
+  /**
+   * Opens the editor. The list is shown once the first query answers with a choice.
    */
   open(): void {
     // The editor instance is reused across cells and `updateChoicesList()` is the only writer, so
@@ -263,125 +727,166 @@ export class AutocompleteEditor extends HandsontableEditor {
     // a choice belonging to another column's `source`.
     this.strippedChoices = [];
     this.rawChoices = [];
+    this.#options = [];
+    this.#roomRows = null;
+    this.#pressState = null;
+    this.#disarmPressCancel();
+    this.#listbox.model.clear();
+    this.innerSelectionOrigin = null;
 
     super.open();
 
-    const trimDropdownSetting = this.cellProperties.trimDropdown as boolean | undefined;
-    const trimDropdown = trimDropdownSetting === undefined ? true : trimDropdownSetting;
-    const rootInstanceAriaTagsEnabled = this.hot.getSettings().ariaTags;
-    const hasSourceArray = Array.isArray(this.cellProperties.source);
-    const { row: rowIndex, col: colIndex } = this;
+    setCaretPosition(this.TEXTAREA, 0, this.TEXTAREA.value.length);
 
+    // The list carries the field's name ("A, row 1"). Not through `aria-labelledby` pointing at the
+    // field: a combobox referenced that way is an embedded control, so it lends the list its VALUE
+    // (the typed text), not its name. `open()` runs after `prepare()`, so both coordinates are set.
+    setCellInputName(this.hot, this.#listbox.element, CELL_EDITOR_PHRASES, this.row ?? -1, this.col ?? -1);
+
+    this.#bindScrollFollow();
     this.showEditableElement();
     this.focus();
     this.addHook('beforeKeyDown', (event: KeyboardEvent) => this.onBeforeKeyDown(event));
-    this.htEditor.addHook('afterScroll', this.#focusDebounced);
-
-    this.htEditor.updateSettings({
-      colWidths: trimDropdown ? [outerWidth(this.TEXTAREA) - 2] : undefined,
-      autoColumnSize: true,
-      // With `trimDropdown: false` the list column is sized from its content by
-      // AutoColumnSize, so short options produced a list narrower than the edited
-      // cell (#13180). Floor the column at the cell width: the option rows stay
-      // full-width click targets, and `getTargetEditorWidth()` (which reads
-      // `getColWidth(0)`) widens the outer container to match automatically.
-      modifyColWidth: trimDropdown ? undefined : (width?: number): number => {
-        return Math.max(width ?? 0, outerWidth(this.TEXTAREA) - 2);
-      },
-      renderer: (
-        hotInstance: HotInstance, TD: HTMLTableCellElement, row: number, col: number,
-        prop: string | number, value: unknown, cellProperties: CellProperties) => {
-        textRenderer(hotInstance, TD, row, col, prop, value, cellProperties);
-
-        const { filteringCaseSensitive, allowHtml } = this.cellProperties;
-        const locale = this.cellProperties.locale as string | undefined;
-        const query = this.query;
-        const cellValue = stringify(value);
-
-        if (allowHtml) {
-          // `allowHtml` is an explicit opt-in to raw HTML, disabled by default and warned about in
-          // its own documentation. PR #7368 turned sanitizing off for it and for the `html` cell
-          // type deliberately, and `autocompleteRenderer` still writes the cell that way, so the
-          // dropdown keeps matching it: `false` means raw, and silent about it.
-          //
-          // Going through `fastInnerHTML` rather than assigning `innerHTML` directly is what makes
-          // that a stated policy instead of an unguarded sink, and leaves one place to revisit if
-          // a configured `sanitizer` is ever made to cover this content.
-          //
-          // The scope argument is inert while the sanitizer is `false` - nothing reads an option
-          // and nothing warns. It is `this.hot.rootElement`, not the `hotInstance` argument,
-          // because this renderer runs inside `htEditor`, a separate Handsontable instance with
-          // its own settings. That matters the moment the `false` above is revisited: reading the
-          // option off the argument would silently consult the wrong grid.
-          fastInnerHTML(TD, cellValue, false, 'html', this.hot.rootElement);
-        } else if (cellValue && query && query.length > 0) {
-          const indexOfMatch = filteringCaseSensitive === true ?
-            cellValue.indexOf(query) : localeLowerCase(cellValue, locale).indexOf(localeLowerCase(query, locale));
-
-          if (indexOfMatch !== -1) {
-            const match = cellValue.slice(indexOfMatch, indexOfMatch + query.length);
-            const { rootDocument } = hotInstance;
-
-            empty(TD);
-            TD.appendChild(rootDocument.createTextNode(cellValue.slice(0, indexOfMatch)));
-
-            const strong = rootDocument.createElement('strong');
-
-            strong.textContent = match;
-            TD.appendChild(strong);
-            TD.appendChild(rootDocument.createTextNode(cellValue.slice(indexOfMatch + query.length)));
-          }
-        }
-
-        if (rootInstanceAriaTagsEnabled) {
-          // The row sits between the option and the listbox, so it must not be exposed as a table row.
-          markRowAsPresentational(TD);
-          setAttribute(TD, [
-            A11Y_OPTION(),
-            // Add `setsize` and `posinset` only if the source is an array. Both count the choices the list
-            // shows, not the source: typing narrows the list, and a reader then says "Alfa, 1 of 1", not the
-            // place Alfa has in the source. The list draws only the rows in view, so the size is written on
-            // every option.
-            ...(hasSourceArray ? [A11Y_SETSIZE(hotInstance.countRows())] : []),
-            ...(hasSourceArray ? [A11Y_POSINSET(row + 1)] : []),
-            ['id', `${this.htEditor.rootElement.id}_${row}-${col}`],
-          ]);
-        }
-      },
-    });
-
-    if (rootInstanceAriaTagsEnabled) {
-      // The list is a nested grid: hide the table markup of its master table and of every overlay clone
-      // from assistive technology, so the listbox owns options only. The nested grid is built anew on
-      // every open, and its clones with it, so this runs on every open.
-      markOwnTablesAsPresentational(this.htEditor);
-      // The engine marks its wrappers only for a grid with its own `ariaTags` on, and the list is built with
-      // it off: an exposed wrapper reads to VoiceOver with Chromium as a group, so the list read as one item.
-      markOwnWrappersAsPresentational(this.htEditor);
-      // The selection borders sit beside the table inside the listbox, and the engine creates their holder on
-      // the first draw that lays one, after this point.
-      hideOwnSelectionBorders(this.htEditor);
-      this.htEditor.addHook('afterRender', this.#hideListSelectionBorders);
-
-      // The editor type keeps the ids of the autocomplete and dropdown lists apart: each editor keeps its
-      // container, and the id it last wrote, while another edits a cell at the same coordinates.
-      const editorType = (this.constructor as typeof AutocompleteEditor).EDITOR_TYPE;
-
-      setAttribute(this.htEditor.rootElement, [
-        A11Y_LISTBOX(),
-        ['id', `${this.#idPrefix}-${editorType}-listbox-${rowIndex}-${colIndex}`],
-      ]);
-
-      // The list carries the field's name ("A, row 1"). Not through `aria-labelledby` pointing at the
-      // field: a combobox referenced that way is an embedded control, so it lends the list its VALUE
-      // (the typed text), not its name. `open()` runs after `prepare()`, so both coordinates are set.
-      setCellInputName(this.hot, this.htEditor.rootElement, CELL_EDITOR_PHRASES, rowIndex ?? -1, colIndex ?? -1);
-      // `aria-expanded` and `aria-controls` follow the choices: the list is empty until the first query
-      // answers, and `updateChoicesList()` expands the field once it holds one (`HandsontableEditor` wires the
-      // references to the list and its options).
-    }
+    // `aria-expanded` and `aria-controls` follow the choices: the list is empty until the first query
+    // answers, and `updateChoicesList()` shows it once it holds one.
+    this.#combobox.sync();
 
     this.#deferQuery();
+  }
+
+  /**
+   * Finishes editing and start saving or restoring process for the editing cell, or for every selected range.
+   *
+   * @param {boolean} restoreOriginalValue If true, then closes editor without saving value from the editor into a cell.
+   * @param {boolean} ctrlDown If true, then saveValue will save editor's value to each cell in every selected range.
+   * @param {Function} callback The callback function, fired after editor closing.
+   */
+  finishEditing(restoreOriginalValue?: boolean, ctrlDown?: boolean, callback?: () => void): void {
+    const innerValue = this.resolveInnerSelectionValue();
+
+    if (innerValue !== undefined) { // if the value is undefined then it means we don't want to set the value
+      this.setValue(innerValue);
+    }
+
+    super.finishEditing(restoreOriginalValue, ctrlDown, callback);
+  }
+
+  /**
+   * Draws a choice. With `allowHtml` the choice is markup; otherwise it is text, with the part that
+   * matches the query emphasized through the option's `matches`.
+   *
+   * @param {HTMLLIElement} element The option's element.
+   * @param {ListboxOption} option The option.
+   */
+  #renderChoice(element: HTMLLIElement, option: ListboxOption): void {
+    if (this.cellProperties?.allowHtml) {
+      // `allowHtml` is an explicit opt-in to raw HTML, disabled by default and warned about in
+      // its own documentation, and `autocompleteRenderer` writes the cell that way, so the list
+      // keeps matching it: `false` means raw, and silent about it.
+      //
+      // Going through `fastInnerHTML` rather than assigning `innerHTML` directly is what makes
+      // that a stated policy instead of an unguarded sink, and leaves one place to revisit if
+      // a configured `sanitizer` is ever made to cover this content.
+      fastInnerHTML(element, option.label, false, 'html', this.hot.rootElement);
+
+      return;
+    }
+
+    const nodes: Node[] = [];
+    const { rootDocument } = this.hot;
+    let end = 0;
+
+    (option.matches ?? []).forEach(([from, to]) => {
+      const match = rootDocument.createElement('strong');
+
+      match.className = 'ht-listbox__match';
+      match.textContent = option.label.slice(from, to);
+      nodes.push(rootDocument.createTextNode(option.label.slice(end, from)), match);
+      end = to;
+    });
+    nodes.push(rootDocument.createTextNode(option.label.slice(end)));
+
+    element.replaceChildren(...nodes.filter(node => node.textContent !== ''));
+  }
+
+  /**
+   * Builds the options the list shows from the choices it holds, with the first part of each label
+   * that matches the query marked.
+   *
+   * @returns {ListboxOption[]}
+   */
+  #buildOptions(): ListboxOption[] {
+    const { filteringCaseSensitive, allowHtml } = this.cellProperties;
+    const locale = this.cellProperties.locale as string | undefined;
+    const query = this.query ?? '';
+    const marksMatch = !allowHtml && query.length > 0;
+    const queryToMatch = filteringCaseSensitive === true ? query : localeLowerCase(query, locale);
+
+    return this.strippedChoices.map((choice, index) => {
+      const label = getListedText(choice);
+      // The index is the key: two choices may carry one label, and the list holds no focus to keep.
+      const option: ListboxOption = { key: String(index), label };
+
+      if (marksMatch && label) {
+        const indexOfMatch = filteringCaseSensitive === true ?
+          label.indexOf(queryToMatch) : localeLowerCase(label, locale).indexOf(queryToMatch);
+
+        if (indexOfMatch !== -1) {
+          option.matches = [[indexOfMatch, indexOfMatch + query.length]];
+        }
+      }
+
+      return option;
+    });
+  }
+
+  /**
+   * Picks the option the user clicked: its text becomes the editor's value and the edit is confirmed.
+   * A click is a press and a release on one option, so moving off the option before the release
+   * picks nothing (WCAG 2.5.2).
+   *
+   * @param {number} index The index of the option.
+   */
+  #chooseOption(index: number): void {
+    const isStale = this.#pressState === 'stale';
+
+    this.#pressState = null;
+
+    // The list can be loaded again while the button is held (an asynchronous `source` answering late),
+    // and the pointer then rests on a different choice than the one that was pressed.
+    if (isStale || index < 0 || index >= this.strippedChoices.length) {
+      return;
+    }
+
+    this.#listbox.model.setActive(index);
+    this.innerSelectionOrigin = 'user';
+    this.setValue(getListedText(this.strippedChoices[index]));
+    this.hot.destroyEditor();
+
+    // A click commits without moving the selection, so nothing else moves the browser focus off the
+    // closed editor's field: the focus goes to the edited cell, as after a commit with the keyboard. With
+    // `imeFastEdit` the field keeps the focus by design.
+    if (!this.hot.isDestroyed && this.hot.getFocusManager().getFocusMode() === 'cell') {
+      this.hot.getFocusManager().focusOnHighlightedCell();
+    }
+  }
+
+  /**
+   * Shows the list, for an open editor whose list holds a choice.
+   */
+  #showList(): void {
+    if (!this.#popup.isOpened()) {
+      this.#popup.open();
+    }
+  }
+
+  /**
+   * Hides the list. Its choices and its current option stay.
+   */
+  #hideList(): void {
+    if (this.#popup.isOpened()) {
+      this.#popup.close();
+    }
   }
 
   /**
@@ -518,12 +1023,15 @@ export class AutocompleteEditor extends HandsontableEditor {
   }
 
   /**
-   * Tells whether the edit being confirmed leaves the cell as it was. Besides the rules of
-   * `HandsontableEditor`, an edit whose text the user never changed and whose list they never picked
-   * from is unchanged: `getValue()` resolves a label into the FIRST entry that carries it, so the base
-   * comparison with the seeded label fails for a key/value cell, and writing would replace an entry
-   * with another one of the same label. Nothing is written then, the cell's value is validated as it
-   * is, and no `afterChange` fires.
+   * Tells whether the edit being confirmed leaves the cell as it was. Besides the base rule, two more
+   * edits are unchanged, both only while the user never picked from the list. An edit that opened on a
+   * value the single-line input could not hold whole (a value with a line break) and whose text the
+   * user never changed: the input opened without the line break, so the base comparison with the seeded
+   * value fails although the user typed nothing. And an edit whose non-empty opening text the user
+   * never changed: `getValue()` resolves a label into the FIRST entry that carries it, so the base
+   * comparison fails for a key/value cell, and writing would replace an entry with another one of the
+   * same label. Nothing is written then, the cell's value is validated as it is, and no `afterChange`
+   * fires.
    *
    * @private
    * @param {*} held The editor value after `trimWhitespace`.
@@ -531,7 +1039,10 @@ export class AutocompleteEditor extends HandsontableEditor {
    * @returns {boolean}
    */
   protected isEditUnchanged(held: unknown, value: unknown): boolean {
-    return super.isEditUnchanged(held, value) || (this.innerSelectionOrigin !== 'user' && this.holdsOpeningText());
+    const text = this.TEXTAREA.value;
+
+    return super.isEditUnchanged(held, value) || (this.innerSelectionOrigin !== 'user' &&
+      (this.#openingText.isHeldLossy(text) || this.#openingText.isHeld(text)));
   }
 
   /**
@@ -591,7 +1102,7 @@ export class AutocompleteEditor extends HandsontableEditor {
    * "no" would commit `'Alf'`, which the strict validator then rejects outright. `'Alfa'` is the
    * value strict mode owes the user, and it is already in hand here.
    *
-   * Derived from `strippedChoices` - the list actually loaded into the inner grid - NOT from
+   * Derived from `strippedChoices` - the choices the list actually shows - NOT from
    * `rawChoices`. `updateChoicesList()` is public API and can be handed an array that never came
    * from `source` (`queryChoices()`'s own empty-source branch does exactly that), and matching
    * against a set the user cannot see would drop the choice they can.
@@ -601,7 +1112,10 @@ export class AutocompleteEditor extends HandsontableEditor {
    */
   resolveInnerSelectionValue(): unknown {
     if (this.innerSelectionOrigin === 'user') {
-      return super.resolveInnerSelectionValue();
+      const active = this.#listbox.model.getActive();
+
+      return active === -1 || active >= this.strippedChoices.length ?
+        undefined : getListedText(this.strippedChoices[active]);
     }
 
     // Non-strict derives no highlight of its own, so with no pick outstanding there is nothing the
@@ -621,8 +1135,8 @@ export class AutocompleteEditor extends HandsontableEditor {
 
     const matched = choices[highlightIndex];
 
-    // Unwrapped the way the inner grid presents it - its `valueGetter` reduces a key/value entry to
-    // the `value` half, so returning the raw entry would write an object into the cell.
+    // Unwrapped the way the list presents it: a key/value entry is reduced to the `value` half, so
+    // returning the raw entry would write an object into the cell.
     return isKeyValueEntry(matched) ? matched.value : matched;
   }
 
@@ -632,7 +1146,7 @@ export class AutocompleteEditor extends HandsontableEditor {
   close(): void {
     // Ends the edit session. Closing means "no response is wanted any more", and so does a scroll-out
     // of the rendered range (see `hideForScroll()` below, which shares this in-flight cleanup); a late
-    // response must not re-show the list or steal focus in either case (DEV-2653/DEV-2676). `afterSetTheme`
+    // response must not re-show the list or steal focus in either case. `afterSetTheme`
     // also closes the editor (`assignHooks`). `_opened` stays false while the cell is scroll-hidden, and
     // `TextEditor` restores it when the cell scrolls back.
     //
@@ -642,54 +1156,73 @@ export class AutocompleteEditor extends HandsontableEditor {
     // The two meanings of hiding are separated in `TextEditor`: a scroll-out goes through
     // `hideForScroll()` (transient - it runs this same cleanup so late responses are dropped, but keeps
     // `beforeKeyDown` and the already-loaded choices, so the dropdown re-shows populated and re-queries
-    // on scroll-back), while `close()` here is the genuine edit-end teardown that also unhooks and tears
-    // down the inner grid.
+    // on scroll-back), while `close()` here is the genuine edit-end teardown that also unhooks.
+    //
+    // Deliberately NOT clearing `innerSelectionOrigin`, the current option, or the opening text here.
+    // `afterSetTheme` calls `close()` without ending the edit: `state` stays `EDITING`, so clearing
+    // would throw away a pick the user had not finished with, and a confirm after a theme change
+    // must still see an untouched value (`isEditUnchanged()`). `open()` resets them.
     this.#dropInFlightQueries();
 
     this.removeHooksByKey('beforeKeyDown');
-    // `HandsontableEditor#close()` lowers `aria-expanded` and removes the references to the list.
+    this.#pressState = null;
+    this.#disarmPressCancel();
+
+    // An editor that was never prepared has no list.
+    if (!this.#listReady) {
+      super.close();
+
+      return;
+    }
+
+    this.#hideList();
     super.close();
+    // The anchor is gone with the open state: release the observer that watches the grid for a reflow.
+    this.#follower?.watchAnchor();
+    this.#combobox.sync();
   }
 
   /**
-   * Cancels the debounced refocus, clears the deferred query timeouts, and bumps the edit-session token
-   * so any `source` response still in flight is dropped. Shared by `close()` and `hideForScroll()`:
-   * both mean "no more responses wanted", and a late one must not re-show the list or steal focus back
-   * through `hot.listen()` (DEV-2653/DEV-2676). The debounced refocus is armed by the inner grid's
-   * `afterScroll` and runs 100 ms later, so it outlives the hide unless canceled here.
+   * Clears the deferred query timeouts, and bumps the edit-session token so any `source` response
+   * still in flight is dropped. Shared by `close()` and `hideForScroll()`: both mean "no more
+   * responses wanted", and a late one must not re-show the list.
    *
    * @private
    */
   #dropInFlightQueries(): void {
-    this.#focusDebounced.cancel();
     this.#queryTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
     this.#queryTimeouts.clear();
     this.#editSession += 1;
   }
 
   /**
-   * Hides the dropdown because the edited cell scrolled out of the rendered range, without ending the
-   * edit. Drops in-flight responses exactly as `close()` does (a late one must not re-show the list or
-   * steal focus). The inherited `HandsontableEditor#hideForScroll` lowers the combobox `aria-expanded`, so a
-   * screen reader does not keep announcing an open listbox while the list is hidden, and `HandsontableEditor#hideForScroll` keeps
-   * `beforeKeyDown` and the already-loaded choices, so the list re-shows populated and typing
-   * re-queries once the cell scrolls back.
+   * Hides the list because the edited cell scrolled out of the rendered range, without ending the
+   * edit. Drops in-flight responses exactly as `close()` does (a late one must not re-show the list).
+   * Only the display and the `_opened` flag change: the `beforeKeyDown` hook, the shortcut group, the
+   * loaded choices, and the current option are all kept, so the list re-shows populated, and typing
+   * re-queries, once the cell scrolls back. The field's `aria-expanded` is lowered, so a screen reader
+   * does not keep announcing an open listbox while the list is hidden.
    *
    * @private
-   * @returns {boolean}
+   * @returns {boolean} Always `true`: the hide is transient and the list is shown again on scroll-back.
    */
   hideForScroll(): boolean {
     this.#dropInFlightQueries();
 
-    return super.hideForScroll();
+    this._opened = false;
+    this.hideEditableElement();
+    this.#hideList();
+    // The list is not shown, so there is no anchor to watch: release the observer until it comes back.
+    this.#follower?.watchAnchor();
+    this.#combobox.sync();
+
+    return true;
   }
 
   /**
-   * Re-shows the dropdown list after the edited cell scrolled back into the rendered range, keeping the
-   * choices already loaded into the nested grid. Guarded on there being choices to show, so an empty
-   * list stays hidden, matching the empty branch of {@link AutocompleteEditor#updateChoicesList}. The
-   * re-measure is added to the base flip pass through {@link AutocompleteEditor#reflowDropdown}, and the
-   * base re-show raises the combobox `aria-expanded` again and names the highlighted option.
+   * Re-shows the list after the edited cell scrolled back into the rendered range, keeping the
+   * choices already loaded. Guarded on there being choices to show, so an empty list stays hidden,
+   * matching the empty branch of {@link AutocompleteEditor#updateChoicesList}.
    *
    * Known limitation: a `function` `source` whose response was still in flight when the cell scrolled
    * out was dropped by `hideForScroll()` and is not requested again, so for that one case the list stays
@@ -699,28 +1232,43 @@ export class AutocompleteEditor extends HandsontableEditor {
    * @private
    */
   showAfterScroll(): void {
-    if (this.htEditor && this.strippedChoices.length > 0) {
-      super.showAfterScroll();
-    } else {
-      // The list stays hidden, but the edit is open again: `hideForScroll()` released the reflow watch, so
-      // arm it here, or the list the next keystroke shows would not follow a reflow.
-      this.watchListAnchor();
+    if (this.strippedChoices.length > 0) {
+      this.#showList();
     }
+
+    // `_opened` is back (`TextEditor#refreshDimensions()` restores it first): watch the grid for a
+    // reflow again, also for a list that stays hidden, or the list the next keystroke shows would
+    // not follow a reflow.
+    this.watchListAnchor();
+
+    if (this.#popup.isOpened()) {
+      this.reflowDropdown();
+    }
+
+    this.#combobox.sync();
+  }
+
+  /**
+   * Arms the reflow watch again for the open editor (the grid root while the editor is open, nothing
+   * otherwise).
+   */
+  protected watchListAnchor(): void {
+    this.#follower?.watchAnchor();
   }
 
   /**
    * Tells whether the list is on screen: the editor is open and the list holds a choice. A list with none (the
-   * typed text matches nothing, or a function `source` has not answered yet) is hidden or empty.
+   * typed text matches nothing, or a function `source` has not answered yet) is hidden.
    *
    * @private
    * @returns {boolean}
    */
   protected isListShown(): boolean {
-    return super.isListShown() && this.strippedChoices.length > 0;
+    return this.#popup.isOpened();
   }
 
   /**
-   * Re-measures the dropdown to the choices it holds before the base flip pass reads its size, so the
+   * Re-measures the list to the choices it holds, then places it again on the edited cell, so the
    * list comes back at the right width and height after a scroll round-trip even if the column was
    * resized while the cell was out of range.
    *
@@ -728,8 +1276,19 @@ export class AutocompleteEditor extends HandsontableEditor {
    */
   reflowDropdown(): void {
     this.updateDropdownDimensions();
+    this.flipDropdownVerticallyIfNeeded();
+    this.flipDropdownHorizontallyIfNeeded();
+  }
 
-    super.reflowDropdown();
+  /**
+   * Refreshes the editor's size and position, then moves the list along with it.
+   *
+   * @private
+   * @param {boolean} force Indicates if the refreshing editor dimensions should be triggered.
+   */
+  refreshDimensions(force: boolean = false): void {
+    super.refreshDimensions(force);
+    this.#repositionDropdown();
   }
 
   /**
@@ -770,8 +1329,7 @@ export class AutocompleteEditor extends HandsontableEditor {
     // `_opened` is false while the edited cell is scroll-hidden (`hideForScroll()`) and is restored on
     // scroll-back. Bailing on it keeps a keystroke made while the cell is out of view - which
     // `beforeKeyDown` still schedules, since the hide deliberately keeps that hook - from reaching the
-    // source and, once it answered, re-showing the list and calling `hot.listen()` against a cell with
-    // no rendered rect.
+    // source and, once it answered, re-showing the list against a cell with no rendered rect.
     if ((this.state !== EDITOR_STATE.EDITING && this.state !== EDITOR_STATE.WAITING) || !this._opened) {
       return;
     }
@@ -788,15 +1346,14 @@ export class AutocompleteEditor extends HandsontableEditor {
       type SourceFn = (query: string, callback: (choices: unknown[]) => void) => void;
 
       (source as SourceFn).call(this.cellProperties, query, (choices: unknown[]) => {
-        // A user-supplied source answers whenever it likes, and `HandsontableEditor.close()` only
-        // hides the nested grid, so a late response can still re-show the dropdown and pull focus
-        // back through `hot.listen()`. Two ways a response stops being the one the editor waits
+        // A user-supplied source answers whenever it likes, and `close()` only hides the list, so a
+        // late response could still re-show it. Two ways a response stops being the one the editor waits
         // for, one token each: the edit ended, or a newer query superseded it. Deliberately no
         // state check - a response landing while an async validator holds the editor in `WAITING`
         // belongs to the still-open editor, and rejecting it would leave the list empty for the
         // rest of the edit when `allowInvalid: false` sends the state back to `EDITING`.
         // `Core#destroy()` reaches neither token - it never closes the active editor - and
-        // `updateChoicesList()` would then touch an `htEditor` whose root element is gone. The
+        // `updateChoicesList()` would then touch a list that is destroyed. The
         // guide tells people to answer late, and in a single-page app a torn-down grid is the
         // usual way that happens.
         if (this.hot.isDestroyed || editSession !== this.#editSession ||
@@ -850,24 +1407,37 @@ export class AutocompleteEditor extends HandsontableEditor {
     const previousChoices = this.strippedChoices;
 
     this.strippedChoices = choices;
+    this.#options = this.#buildOptions();
 
-    if (choices.length === 0) {
-      this.htEditor.rootElement.style.display = 'none';
-    } else {
-      this.htEditor.rootElement.style.display = '';
+    // A press that is still held now rests on another list.
+    if (this.#pressState === 'held') {
+      this.#pressState = 'stale';
+
+      // The pressed option is gone with its list, so it is no pick: the next Enter must not commit the
+      // choice that took its row.
+      if (this.#pressedOption) {
+        this.#restoreCurrentOption(this.#pressedOption.active, this.#pressedOption.origin);
+      }
     }
 
-    this.htEditor.loadData(pivot([choices]));
-
     if (choices.length > 0) {
-      if (this.isListShown()) {
-        this.expandListPopup();
+      if (this.isOpened()) {
+        this.#showList();
       }
 
+      if (this.#listbox.model.getActive() >= choices.length) {
+        // The list kept the current option's row, which the shorter list no longer has.
+        this.#listbox.model.setActive(choices.length - 1);
+      }
+
+      this.#contentWidth = 0;
       this.updateDropdownDimensions();
+
       this.flipDropdownVerticallyIfNeeded();
       this.flipDropdownHorizontallyIfNeeded();
 
+      // After the flips: the list is trimmed to the room by then, and the current option is scrolled
+      // into the box the list ends with, not the taller one it had.
       if (this.cellProperties.strict === true) {
         const matchedIndex = highlightIndex ?? undefined;
 
@@ -887,14 +1457,15 @@ export class AutocompleteEditor extends HandsontableEditor {
       // The list is empty and hidden, so there is nothing left on screen that a pick could refer
       // to. Without this an arrow pick made against an earlier list stays authoritative.
       this.innerSelectionOrigin = null;
-      this.collapseListPopup();
+      this.#listbox.model.clear();
+      this.#hideList();
     }
+
+    this.#combobox.sync();
 
     if (this.#loadingTypedList) {
       this.#announceNarrowedList(previousChoices, choices);
     }
-
-    this.hot.listen();
 
     setCaretPosition(this.TEXTAREA, pos, (pos === endPos ? undefined : endPos));
   }
@@ -912,7 +1483,7 @@ export class AutocompleteEditor extends HandsontableEditor {
    * @param {Array} choices The choices the list holds now.
    */
   #announceNarrowedList(previousChoices: ChoiceArray, choices: ChoiceArray): void {
-    if (!this.hot.getSettings().ariaTags || choices.length === 0 || this.htEditor.getSelectedLast() ||
+    if (!this.hot.getSettings().ariaTags || choices.length === 0 || this.#listbox.model.getActive() !== -1 ||
         (previousChoices.length === choices.length &&
           choices.every((choice, index) => getListedText(choice) === getListedText(previousChoices[index])))) {
       return;
@@ -927,7 +1498,8 @@ export class AutocompleteEditor extends HandsontableEditor {
   }
 
   /**
-   * Checks if the internal table should generate scrollbar or could be rendered without it.
+   * Trims the list to the whole rows the room on its side has, or gives a list that fits again the
+   * rows it wants back.
    *
    * @private
    * @param {number} spaceAvailable The free space as height defined in px available for dropdown list.
@@ -938,119 +1510,247 @@ export class AutocompleteEditor extends HandsontableEditor {
     // gains room again could never grow its list back, and one that loses more room could not trim
     // it further. The scroll follow calls this on every scroll, so both directions matter.
     const dropdownHeight = this.getTargetEditorHeight();
+    const rowHeight = this.#getRowHeight();
+    // Whole rows only, one row short of the boundary, and never less than one row: a height of 0
+    // rendered the list as an invisible sliver that hid every choice, in grids squeezed by a flexbox
+    // (#8872). The room is measured against the box a `fixed` list is laid out in: the viewport, or an
+    // ancestor that establishes a containing block for it (#8688). The arithmetic is the placement
+    // engine's (`capEditorListHeightToRows()`).
+    const height = capEditorListHeightToRows(dropdownHeight, spaceAvailable, rowHeight);
 
-    if (dropdownHeight > spaceAvailable) {
-      const rowHeight = this.htEditor.stylesHandler.getDefaultRowHeight() ?? 0;
-
-      if (rowHeight === 0) {
-        return;
-      }
-
-      // Show whole rows only, and stop one row short of the boundary: `Math.ceil(...) - 1` is the
-      // exact arithmetic of the do/while this replaced ("add rows until one crosses the free
-      // space, then step back a row"), so an exactly-fitting space still leaves its last row out.
-      // That margin is deliberately preserved - the list is trimmed because it overflows the
-      // workspace, and the rendered rows carry a border the raw row height does not.
-      //
-      // `Math.max(..., 1)` is the fix: without it the height collapsed to 0 whenever the free
-      // space was not taller than a single row, rendering the list as an invisible sliver that hid
-      // every choice - the flexbox-squeezed grids reported in #8872. The MultiSelect editor's
-      // dropdown clamps to one entry the same way (`dropdownController.updateDimensions()`).
-      //
-      // The grid's own edge no longer bounds the free space: the list is positioned `fixed`, so
-      // `spaceAvailable` is measured against the box a fixed box is laid out in - the viewport,
-      // or an ancestor that establishes a containing block for it (#8688). A grid inside a small
-      // transformed modal is the case where trimming still bites, because CSS gives the list no
-      // way out of that ancestor.
-      //
-      // No border compensation here, unlike `getTargetDropdownHeight()`'s `getTableHeight() + 1`.
-      // Adding it was measured and changes nothing a user sees: the clipping root, not the list's
-      // own budget, is what bounds the visible row, so the extra pixel only pushes the holder
-      // further past the clip (main 31->32px holder, 28px of option visible either way; classic
-      // 28->29 and 25; horizon 37->38 and 37).
-      // The arithmetic is the placement engine's (`capEditorListHeightToRows()`).
-      const height = capEditorListHeightToRows(dropdownHeight, spaceAvailable, rowHeight) as number;
-
+    if (height !== null) {
       this.setDropdownHeight(height);
-
-      // Re-place the list now that it is shorter. This used to add the freed height to
-      // `style.top` by hand, for the flipped case only. Re-applying the flip rather than
-      // re-deciding it: re-deciding here would use the height just written, which could disagree
-      // with the space figure the caller passed in.
-      //
-      // The caller decides the flip from `getWantedDropdownHeight()`, the same height this method trims,
-      // so a trimmed list flips at the scroll an untrimmed one would.
+      // Re-place the list now that it is shorter. Re-applying the flip rather than re-deciding it:
+      // re-deciding here would use the height just written, which could disagree with the space
+      // figure the caller passed in.
       this.replaceDropdownVertically();
-    } else if (this.getDropdownHeight() < dropdownHeight) {
-      // The list fits now and is still carrying a trim from when it did not. Restore it through the
-      // same measurement `open()` uses, then re-place it at its full height. Gated on the current
-      // height, so a list that was never trimmed pays no `updateSettings()` per scroll event.
+    } else if (this.#roomRows !== null) {
+      // The list fits now and is still carrying a trim from when it did not. Gated on the trim, so a
+      // list that was never trimmed pays no render per scroll event.
       this.updateDropdownDimensions();
       this.replaceDropdownVertically();
     }
   }
 
   /**
-   * Updates width and height of the internal Handsontable's instance.
+   * Gives the list the rows it wants (the `visibleRows` setting, or every choice of a shorter list),
+   * and writes its width.
    *
    * @private
    */
   updateDropdownDimensions(): void {
-    const fractionalScalingCompensation = getFractionalScalingCompensation();
-    const targetWidth = this.getTargetEditorWidth() + fractionalScalingCompensation;
-    const targetHeight = this.getTargetEditorHeight() + fractionalScalingCompensation;
-
-    // This is the other writer of the sub-grid's height, so it owns the gate's value too. Leaving
-    // it stale would make the next trim to that same number a no-op and skip a needed write.
-    this.appliedDropdownHeight = targetHeight;
-
-    this.htEditor.updateSettings({
-      width: targetWidth,
-      height: targetHeight,
-    });
-
-    this.#fixDropdownWidth();
-    this.htEditor.view._wt.wtTable.alignOverlaysWithTrimmingContainer();
-  }
-
-  /**
-   * Sets new height of the internal Handsontable's instance.
-   *
-   * @private
-   * @param {number} height The new dropdown height.
-   */
-  setDropdownHeight(height: number): void {
-    // The scroll follow calls this on every scroll event while the list does not fit, and a trim
-    // that lands on the height already written is the common case - the free space usually changes
-    // by less than a row between two events. Without this gate a trimmed list paid two sub-grid
-    // `updateSettings()` renders per scroll event, both writing the same number.
-    if (height === this.appliedDropdownHeight) {
+    if (!this.#popup.isOpened()) {
       return;
     }
 
-    this.appliedDropdownHeight = height;
+    this.#roomRows = null;
+    this.appliedDropdownHeight = this.getTargetEditorHeight();
+    this.#popup.element.removeAttribute('data-ht-trimmed');
 
-    this.htEditor.updateSettings({
-      height,
-    });
+    // A list the room cannot hold is trimmed before its first draw. Drawing every choice of a list
+    // that asks for more rows than it has, only to cut it to a few rows right after, cost a keystroke
+    // the whole list.
+    const roomHeight = this.#measureRoomHeight();
 
-    this.#fixDropdownWidth();
-    this.htEditor.view._wt.wtTable.alignOverlaysWithTrimmingContainer();
+    if (roomHeight !== null) {
+      this.setDropdownHeight(roomHeight);
+
+      return;
+    }
+
+    this.#listbox.render();
+    this.#writeListWidth();
   }
 
   /**
-   * Creates new selection on specified row index, or deselects selected cells.
+   * Measures the height the room on the list's side of its cell leaves it, in whole rows, the way
+   * `flipDropdownVerticallyIfNeeded()` decides it, without placing anything.
+   *
+   * @returns {number|null} The height of the trimmed list, `null` for a list that fits.
+   */
+  #measureRoomHeight(): number | null {
+    const cellRect = this.getEditedCell()?.getBoundingClientRect();
+    const rowHeight = this.#getRowHeight();
+
+    if (!cellRect || rowHeight <= 0) {
+      return null;
+    }
+
+    const { flips, spaceAbove, spaceBelow } = decideEditorListBlockSide(
+      this.#readBlockPlacement(cellRect, this.getWantedDropdownHeight())
+    );
+
+    return capEditorListHeightToRows(this.getTargetEditorHeight(), flips ? spaceAbove : spaceBelow, rowHeight);
+  }
+
+  /**
+   * Trims the list to a height, in whole rows.
    *
    * @private
-   * @param {number|undefined} index The visual row index.
+   * @param {number} height The new height of the list, without its frame.
+   */
+  setDropdownHeight(height: number): void {
+    // The scroll follow calls this on every scroll event while the list does not fit, and a trim
+    // that lands on the height already written is the common case: the free space usually changes
+    // by less than a row between two events.
+    if (height === this.appliedDropdownHeight || !this.#popup.isOpened()) {
+      return;
+    }
+
+    const rowHeight = this.#getRowHeight();
+
+    this.appliedDropdownHeight = height;
+    this.#roomRows = rowHeight > 0 ? Math.max(Math.floor(height / rowHeight), 1) : 1;
+    // A trimmed list shows whole rows and nothing else: the stylesheet drops the pixel above the
+    // first row, which the untrimmed height counts.
+    this.#popup.element.setAttribute('data-ht-trimmed', '');
+    this.#listbox.render();
+    this.#writeListWidth();
+  }
+
+  /**
+   * Sets the list's current option, or clears it.
+   *
+   * @private
+   * @param {number|undefined} index The index of the choice.
    */
   highlightBestMatchingChoice(index: number | undefined): void {
-    if (typeof index === 'number') {
-      this.htEditor.selectCell(index, 0, undefined, undefined, undefined, false);
+    if (typeof index === 'number' && index >= 0 && index < this.#options.length) {
+      this.#listbox.model.setActive(index);
+
+      // Also when the same choice stays current: the user may have scrolled it out of view.
+      if (this.#popup.isOpened()) {
+        this.#listbox.reveal(index);
+      }
     } else {
-      // The list's `afterDeselect` removes the field's reference to the option it highlighted.
-      this.htEditor.deselectCell();
+      this.#listbox.model.clear();
     }
+
+    this.#combobox.sync();
+  }
+
+  /**
+   * Returns the number of rows the list shows before it scrolls: the `visibleRows` setting, or the
+   * rows the room on its side has when that is less.
+   *
+   * @returns {number|undefined}
+   */
+  #getShownRows(): number | undefined {
+    const visibleRows = Number(this.cellProperties?.visibleRows);
+
+    if (this.#roomRows !== null) {
+      return visibleRows > 0 ? Math.min(visibleRows, this.#roomRows) : this.#roomRows;
+    }
+
+    return visibleRows > 0 ? visibleRows : undefined;
+  }
+
+  /**
+   * Returns the height of one row of the list: the grid's default row height. A grid with no theme
+   * has none, and its list still draws rows as tall as their text, so the height of a drawn option
+   * stands in there. Without it the list counted as a few pixels tall and never flipped or trimmed.
+   *
+   * @returns {number}
+   */
+  #getRowHeight(): number {
+    const themed = this.hot.stylesHandler.getDefaultRowHeight();
+
+    if (typeof themed === 'number' && themed > 0) {
+      return themed;
+    }
+
+    const option = this.#listReady
+      ? this.#listbox.element.querySelector<HTMLElement>('.ht-listbox__option') : null;
+
+    return option?.offsetHeight ?? 0;
+  }
+
+  /**
+   * Tells whether the list holds more choices than it shows, so it scrolls.
+   *
+   * @returns {boolean}
+   */
+  #isListScrolled(): boolean {
+    const shownRows = this.#getShownRows();
+
+    return shownRows !== undefined && this.#options.length > shownRows;
+  }
+
+  /**
+   * Writes the width of the list: the width it wants, plus its scrollbar when it scrolls.
+   */
+  #writeListWidth(): void {
+    const scrollbarWidth = this.#isListScrolled() ? getScrollbarWidth(this.hot.rootDocument) : 0;
+    const width = this.getTargetEditorWidth() + getFractionalScalingCompensation(this.hot.rootDocument) +
+      scrollbarWidth;
+
+    this.#listbox.element.style.width = `${width}px`;
+  }
+
+  /**
+   * Measures the width the list's content takes when nothing trims it, once per loaded list: a
+   * windowed list draws other rows as it scrolls, and must not change its width then.
+   *
+   * @returns {number}
+   */
+  #getContentWidth(): number {
+    if (this.#contentWidth === 0 && this.#popup.isOpened()) {
+      const { element } = this.#listbox;
+
+      // A long list draws only the rows around its viewport, so the choices most likely to be the
+      // widest ones are drawn for the measurement, and removed after it.
+      const probes = this.#getLongestOptions().map((option) => {
+        const probe = this.hot.rootDocument.createElement('li');
+
+        probe.className = WIDTH_PROBE_CLASS_NAME;
+        this.#renderChoice(probe, option);
+
+        return probe;
+      });
+
+      element.append(...probes);
+      element.style.width = 'max-content';
+      // Without the scrollbar, which `#writeListWidth()` adds.
+      this.#contentWidth = Math.ceil(element.getBoundingClientRect().width) -
+        (element.offsetWidth - element.clientWidth);
+      probes.forEach(probe => probe.remove());
+    }
+
+    return this.#contentWidth;
+  }
+
+  /**
+   * Picks the choices with the longest labels, the candidates for the widest one. For a list that draws
+   * all its choices there is nothing to pick: the list itself is measured.
+   *
+   * @returns {ListboxOption[]}
+   */
+  #getLongestOptions(): ListboxOption[] {
+    const shownRows = this.#getShownRows();
+
+    if (shownRows === undefined || this.#options.length <= shownRows) {
+      return [];
+    }
+
+    const longest: ListboxOption[] = [];
+
+    this.#options.forEach((option) => {
+      const { length } = option.label;
+
+      if (longest.length < WIDTH_PROBE_COUNT) {
+        longest.push(option);
+
+      } else if (length > longest[0].label.length) {
+        longest[0] = option;
+      } else {
+        return;
+      }
+
+      // The shortest of the kept ones stays first, as the one to replace.
+      longest.sort((a, b) => a.label.length - b.label.length);
+    });
+
+    return longest;
   }
 
   /**
@@ -1066,58 +1766,339 @@ export class AutocompleteEditor extends HandsontableEditor {
   }
 
   /**
+   * The height the list's box adds to the size the list is written at: its top and bottom borders.
+   *
+   * @returns {number}
+   */
+  protected getDropdownFrameHeight(): number {
+    const { borderTopWidth, borderBottomWidth } = this.hot.rootWindow.getComputedStyle(this.#popup.element);
+
+    return (parseFloat(borderTopWidth) || 0) + (parseFloat(borderBottomWidth) || 0);
+  }
+
+  /**
+   * Returns the height of the list's box as it is rendered.
+   *
+   * @returns {number}
+   */
+  getDropdownHeight(): number {
+    return this.#popup.element.offsetHeight;
+  }
+
+  /**
+   * Returns the width of the list's box as it is rendered.
+   *
+   * @returns {number}
+   */
+  getDropdownWidth(): number {
+    return this.#popup.element.offsetWidth;
+  }
+
+  /**
+   * Calculates the proposed/target list width. The same as {@link AutocompleteEditor#getTargetEditorWidth}.
+   *
+   * @returns {number}
+   */
+  getTargetDropdownWidth(): number {
+    return this.getTargetEditorWidth();
+  }
+
+  /**
+   * Calculates the proposed/target list height. The same as {@link AutocompleteEditor#getTargetEditorHeight}.
+   *
+   * @returns {number}
+   */
+  getTargetDropdownHeight(): number {
+    return this.getTargetEditorHeight();
+  }
+
+  /**
    * Calculates the proposed/target editor height that should be set once the editor is opened.
    * The method may be overwritten in the child class to provide a custom size logic.
    *
    * @returns {number}
    */
   getTargetEditorHeight(): number {
-    let borderCompensation = 0;
+    const visibleRows = Number(this.cellProperties.visibleRows);
+    const maxItems = Math.min(visibleRows > 0 ? visibleRows : this.strippedChoices.length, this.strippedChoices.length);
 
-    if (!this.hot.getCurrentThemeName()) {
-      const htCoreElement = this.htContainer.querySelector('.htCore');
-
-      if (htCoreElement) {
-        const containerStyle = this.hot.rootWindow.getComputedStyle(htCoreElement);
-
-        borderCompensation = parseInt(containerStyle.borderTopWidth, 10) +
-          parseInt(containerStyle.borderBottomWidth, 10);
-      }
-    }
-
-    const maxItems = Math.min(this.cellProperties.visibleRows as number, this.strippedChoices.length);
-    const height = Array.from({ length: maxItems }, (_, i) => i)
-      .reduce((totalHeight, index) => {
-        // for the first row, we need to add 1px (border-top compensation)
-        const rowHeight = (this.hot.stylesHandler.getDefaultRowHeight() ?? 0) + (index === 0 ? 1 : 0);
-
-        return totalHeight + rowHeight;
-      }, 0);
-
-    return height + borderCompensation;
+    // The first row is 1px taller: the line above it.
+    return maxItems === 0 ? 0 : (maxItems * this.#getRowHeight()) + 1;
   }
 
   /**
    * Calculates the proposed/target editor width that should be set once the editor is opened.
    * The method may be overwritten in the child class to provide a custom size logic.
    *
+   * With `trimDropdown` the list is as wide as the field. Without it the list is as wide as its
+   * content, and never narrower than the field: short choices would otherwise produce a list
+   * narrower than the edited cell (#13180).
+   *
    * @returns {number}
    */
   getTargetEditorWidth(): number {
-    let borderCompensation = 0;
+    const fieldWidth = outerWidth(this.TEXTAREA) - 2;
 
-    if (!this.hot.getCurrentThemeName()) {
-      const htCoreElement = this.htContainer.querySelector('.htCore');
-
-      if (htCoreElement) {
-        const containerStyle = this.hot.rootWindow.getComputedStyle(htCoreElement);
-
-        borderCompensation = parseInt(containerStyle.borderInlineStartWidth, 10) +
-          parseInt(containerStyle.borderInlineEndWidth, 10);
-      }
+    if (this.cellProperties.trimDropdown !== false) {
+      return fieldWidth;
     }
 
-    return this.htEditor.getColWidth(0) + borderCompensation;
+    return Math.max(this.#getContentWidth(), fieldWidth);
+  }
+
+  /**
+   * Re-places the list on the edited cell after something moved one of them.
+   *
+   * This re-DECIDES both flips rather than re-applying the current ones: the cell moves relative to
+   * the containing block as the page scrolls, so the answer goes stale, and re-applying a stale
+   * "flipped" answer walks the list off the top edge, where a `fixed` box adds no scrollable overflow.
+   */
+  #repositionDropdown(): void {
+    // `isDestroyed` first, because `getEditedCell()` throws on a destroyed instance. A scroll
+    // listener can outlive the grid: `scroll` is delivered asynchronously, so one dispatched
+    // just before `destroy()` can run after it returns.
+    if (this.hot.isDestroyed || !this.#listReady || !this.#popup.isOpened() || !this.getEditedCell()) {
+      return;
+    }
+
+    this.flipDropdownVerticallyIfNeeded();
+    this.flipDropdownHorizontallyIfNeeded();
+  }
+
+  /**
+   * Calculates the space above and below the editor and flips the list vertically if needed.
+   *
+   * The list is positioned `fixed`, so the only edge that can cut it is the viewport's, or the box
+   * of an ancestor that establishes a containing block for it: not the grid root's clip and not a
+   * scrolling ancestor.
+   *
+   * @private
+   * @returns {{ isFlipped: boolean, spaceAbove: number, spaceBelow: number}}
+   */
+  flipDropdownVerticallyIfNeeded(): { isFlipped: boolean, spaceAbove: number, spaceBelow: number } {
+    const cellRect = this.getEditedCell()?.getBoundingClientRect();
+
+    if (!cellRect || !this.#popup.isOpened()) {
+      return { isFlipped: false, spaceAbove: 0, spaceBelow: 0 };
+    }
+
+    // The side is decided by the height the list WANTS, not the height it has now: a list trimmed to
+    // fit the room below its cell is shorter than it needs to be, so the room it has left would put
+    // off the flip by one row of scrolling. The write of `top` keeps the height the list has.
+    const { flips: flipNeeded, spaceAbove, spaceBelow } = decideEditorListBlockSide(
+      this.#readBlockPlacement(cellRect, this.getWantedDropdownHeight())
+    );
+
+    if (flipNeeded) {
+      this.flipDropdownVertically();
+    } else {
+      this.unflipDropdownVertically();
+    }
+
+    this.limitDropdownIfNeeded(flipNeeded ? spaceAbove : spaceBelow);
+
+    return {
+      isFlipped: flipNeeded,
+      spaceAbove,
+      spaceBelow,
+    };
+  }
+
+  /**
+   * Re-applies the vertical flip the list already has, after its height changed.
+   *
+   * @private
+   */
+  replaceDropdownVertically(): void {
+    if (this.isFlippedVertically) {
+      this.flipDropdownVertically();
+    } else {
+      this.unflipDropdownVertically();
+    }
+  }
+
+  /**
+   * Places the list above the edited cell.
+   *
+   * @private
+   */
+  flipDropdownVertically(): void {
+    this.#writeDropdownTop(true);
+
+    this.isFlippedVertically = true;
+  }
+
+  /**
+   * Places the list below the edited cell.
+   *
+   * @private
+   */
+  unflipDropdownVertically(): void {
+    this.#writeDropdownTop(false);
+
+    this.isFlippedVertically = false;
+  }
+
+  /**
+   * Calculates the space on the inline-start and inline-end sides of the editor and flips the list
+   * horizontally if needed.
+   *
+   * @private
+   * @returns {{ isFlipped: boolean, spaceInlineStart: number, spaceInlineEnd: number}}
+   */
+  flipDropdownHorizontallyIfNeeded(): { isFlipped: boolean, spaceInlineStart: number, spaceInlineEnd: number } {
+    const { view } = this.hot;
+    const cellRect = this.getEditedCellRect();
+
+    if (!cellRect || !this.#popup.isOpened()) {
+      return { isFlipped: false, spaceInlineStart: 0, spaceInlineEnd: 0 };
+    }
+
+    // Deliberately measured against the GRID's workspace, unlike the vertical axis, or against the
+    // viewport when the window scrolls the grid's columns.
+    const { flips: flipNeeded, spaceInlineStart, spaceInlineEnd } = decideEditorListInlineSide({
+      listWidth: this.getDropdownWidth(),
+      inline: {
+        cellStart: cellRect.start,
+        cellWidth: cellRect.width,
+        workspaceWidth: view.getWorkspaceWidth(),
+        windowScroll: view.isHorizontallyScrollableByWindow() ? getWindowScrollInlineMetrics(this.hot) : null,
+      },
+    });
+
+    if (flipNeeded) {
+      this.flipDropdownHorizontally();
+    } else {
+      this.unflipDropdownHorizontally();
+    }
+
+    return {
+      isFlipped: flipNeeded,
+      spaceInlineStart,
+      spaceInlineEnd,
+    };
+  }
+
+  /**
+   * Places the list so it opens toward the inline start of the edited cell.
+   *
+   * @private
+   */
+  flipDropdownHorizontally(): void {
+    this.#writeDropdownInlineStart(true);
+
+    this.isFlippedHorizontally = true;
+  }
+
+  /**
+   * Places the list so it opens toward the inline end of the edited cell.
+   *
+   * @private
+   */
+  unflipDropdownHorizontally(): void {
+    this.#writeDropdownInlineStart(false);
+
+    this.isFlippedHorizontally = false;
+  }
+
+  /**
+   * Places the list's inline-start edge on the holder's inline-start edge, or moved back by what
+   * the list overhangs the cell by when it opens toward the inline start. Writes `left` under LTR
+   * and `right` under RTL, and clears the other, or a stale value from the previous direction
+   * fights the new one. The arithmetic is the placement engine's (`computeEditorListInline()`).
+   *
+   * @param {boolean} flips Whether the list opens toward the inline start.
+   */
+  #writeDropdownInlineStart(flips: boolean): void {
+    const listStyle = this.#popup.element.style;
+    const { property, value } = computeEditorListInline(this.#readInlinePlacement(flips), flips);
+
+    listStyle[property === 'right' ? 'left' : 'right'] = '';
+    listStyle[property] = `${value}px`;
+  }
+
+  /**
+   * Places the list's top edge below the holder, or above it when the list opens above its cell,
+   * clamped so it cannot leave the box it is laid out in. The arithmetic is the placement
+   * engine's (`computeEditorListTop()`).
+   *
+   * @param {boolean} flips Whether the list opens above its cell.
+   */
+  #writeDropdownTop(flips: boolean): void {
+    this.#popup.element.style.top = `${computeEditorListTop(this.#readBlockPlacement(), flips)}px`;
+  }
+
+  /**
+   * Reads what the vertical axis of the list's placement measures, for the placement engine.
+   *
+   * @param {{ top: number, height: number }} [cellRect] The edited cell's box in viewport
+   * coordinates. Only the decision of the side reads it; a write does not.
+   * @param {number} [listHeight] The height the list is laid out at (the default), or the height the decision
+   * of the side compares with the room around the cell.
+   * @returns {EditorListBlockRead}
+   */
+  #readBlockPlacement(
+    cellRect: { top: number, height: number } = { top: 0, height: 0 },
+    listHeight: number = this.getDropdownHeight()
+  ): EditorListBlockRead {
+    return {
+      cell: cellRect,
+      // The holder, not the cell: `TextEditor#refreshDimensions()` has placed it with the border
+      // compensation of the edited cell, which depends on the columns that are rendered.
+      holder: this.TEXTAREA_PARENT.getBoundingClientRect(),
+      block: getFixedContainingBlockRect(this.#popup.element),
+      viewportHeight: this.hot.rootDocument.documentElement.clientHeight,
+      listHeight,
+    };
+  }
+
+  /**
+   * Reads what a write of the list's inline position measures, for the placement engine. The
+   * widths of the list and of the cell matter only to a list that opens toward the inline start.
+   *
+   * @param {boolean} flips Whether the list opens toward the inline start.
+   * @returns {EditorListInlineRead}
+   */
+  #readInlinePlacement(flips: boolean): EditorListInlineRead {
+    const cellWidth = flips ? this.getEditedCellRect()?.width ?? 0 : 0;
+
+    return {
+      holder: this.TEXTAREA_PARENT.getBoundingClientRect(),
+      block: getFixedContainingBlockRect(this.#popup.element),
+      direction: this.hot.isRtl() ? 'rtl' : 'ltr',
+      listWidth: flips ? this.getDropdownWidth() : 0,
+      inline: { cellStart: 0, cellWidth, workspaceWidth: 0 },
+    };
+  }
+
+  /**
+   * Keeps the `fixed` list attached to its cell while something outside the grid scrolls (the
+   * page, or an ancestor of the grid), on a resize, and when the grid moves on the page with
+   * neither, through the popup follower. The grid's own scroll already reaches
+   * `refreshDimensions()` through `TextEditor`'s `afterScroll*` hooks, so the follower skips it.
+   * Started on the first open, for the editor's life.
+   */
+  #bindScrollFollow(): void {
+    if (this.#follower) {
+      // Armed again for this open, at the root's box now.
+      this.#follower.watchAnchor();
+
+      return;
+    }
+
+    this.#follower = createPopupFollower({
+      hot: this.hot,
+      eventManager: this.eventManager,
+      onScroll: () => this.#repositionDropdown(),
+      onResize: () => this.#repositionDropdown(),
+      onAnchorMove: {
+        anchor: () => (this.isOpened() ? this.hot.rootElement : null),
+        onMove: () => this.#repositionDropdown(),
+      },
+      scrollInsideGrid: 'skip',
+      frames: 'own',
+    });
+    this.#follower.start();
   }
 
   /**
@@ -1212,21 +2193,90 @@ export class AutocompleteEditor extends HandsontableEditor {
   }
 
   /**
-   * Runs focus method after debounce.
+   * Register shortcuts responsible for handling editor.
+   *
+   * @private
    */
-  #focusDebounced = debounce(() => {
-    this.focus();
-  }, 100);
+  registerShortcuts(): void {
+    const editorContext = this.hot.getShortcutManager().getContext('editor');
+
+    super.registerShortcuts();
+
+    const move = (index: number | undefined, event: KeyboardEvent) => {
+      if (index === undefined) {
+        return;
+      }
+
+      const count = this.#options.length;
+
+      if (index < 0 || index > count - 1) {
+        this.#listbox.model.clear();
+        this.innerSelectionOrigin = null;
+      } else {
+        this.#listbox.model.setActive(index);
+        this.innerSelectionOrigin = 'user';
+      }
+
+      this.#combobox.sync();
+
+      if (count > 0) {
+        event.preventDefault();
+        stopImmediatePropagation(event);
+
+        return false;
+      }
+    };
+
+    editorContext!.addShortcuts([{
+      keys: [['ArrowUp']],
+      callback: (event: KeyboardEvent) => {
+        const active = this.#listbox.model.getActive();
+        let index;
+
+        // A list above its cell is entered from its last choice, and stops at its first one. A list
+        // below its cell leaves the list above its first choice.
+        if (active === -1) {
+          index = this.isFlippedVertically ? this.#options.length - 1 : undefined;
+        } else {
+          index = this.isFlippedVertically ? Math.max(0, active - 1) : active - 1;
+        }
+
+        return move(index, event);
+      },
+      preventDefault: false, // Doesn't block default behavior (navigation) for the field.
+    }, {
+      keys: [['ArrowDown']],
+      callback: (event: KeyboardEvent) => {
+        const active = this.#listbox.model.getActive();
+        let index;
+
+        // A list below its cell is entered from its first choice, and stops at its last one. A list
+        // above its cell leaves the list below its last choice.
+        if (active === -1) {
+          index = this.isFlippedVertically ? undefined : 0;
+        } else {
+          index = this.isFlippedVertically ? active + 1 : Math.min(this.#options.length - 1, active + 1);
+        }
+
+        return move(index, event);
+      },
+      preventDefault: false, // Doesn't block default behavior (navigation) for the field.
+    }], {
+      group: SHORTCUTS_GROUP,
+      relativeToGroup: EDITOR_EDIT_GROUP,
+      position: 'before' as const,
+    });
+  }
 
   /**
-   * Fix width of the internal Handsontable's instance when editor has vertical scroll.
+   * Unregister shortcuts responsible for handling editor.
+   *
+   * @private
    */
-  #fixDropdownWidth() {
-    if (this.htEditor.view.hasVerticalScroll()) {
-      this.htEditor.updateSettings({
-        width: this.getTargetEditorWidth() + getScrollbarWidth(this.hot.rootDocument),
-      });
-    }
+  unregisterShortcuts(): void {
+    super.unregisterShortcuts();
+
+    this.hot.getShortcutManager().getContext('editor')!.removeShortcutsByGroup(SHORTCUTS_GROUP);
   }
 
   /**

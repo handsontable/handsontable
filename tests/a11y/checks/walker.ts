@@ -1,6 +1,8 @@
 import { expect, type CDPSession, type Page } from '@playwright/test';
 import { PORTAL_MARK } from '../harness';
-import { COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS } from '../../fixtures/pages/ComboboxPage';
+import {
+  COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_ROW, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS,
+} from '../../fixtures/pages/ComboboxPage';
 import { isProductStop, stopKey } from '../../lib/keyboard-walker.mjs';
 
 /**
@@ -345,7 +347,7 @@ export async function tabWalk(page: Page, cdp: CDPSession, root: string, directi
  * @returns The snapshot.
  */
 export async function snapshot(page: Page, root: string): Promise<GridSnapshot> {
-  return page.evaluate(async([selector, portalMark, optionRows, highlightedCell, optionCells]) => {
+  return page.evaluate(async([selector, portalMark, optionRows, highlightedRowSelector, highlightedCell, optionCells]) => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     const container = document.querySelector(selector);
@@ -376,12 +378,16 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
     // the list does not change. A list editor's holder holds the list; any other editor's does not.
     const listHolder = editorOpen ? editor.TEXTAREA?.closest('.handsontableInputHolder') : null;
     const listRows = listHolder?.querySelector(optionRows) ? [...listHolder.querySelectorAll(optionRows)] : null;
-    const highlightedRow = listRows?.find(row => row.querySelector(highlightedCell)) ?? null;
-    // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells, joined with a tab.
+    const highlightedRow = listRows ? listHolder!.querySelector(highlightedRowSelector) : null;
+    const highlightedRowCells = highlightedRow ? [...highlightedRow.querySelectorAll(optionCells)] : [];
+    // The label rule is `ComboboxPage.#readOptions()`: the trimmed texts of the cells joined with a tab, or the
+    // row's own trimmed text when it has no cell (an option of a semantic list, whose one column is column 0).
     const listHighlight = highlightedRow
       ? [
-        [...highlightedRow.querySelectorAll(optionCells)].map(cell => (cell.textContent ?? '').trim()).join('\t'),
-        [...highlightedRow.querySelectorAll(optionCells)].indexOf(highlightedRow.querySelector(highlightedCell)!),
+        highlightedRowCells.length > 0
+          ? highlightedRowCells.map(cell => (cell.textContent ?? '').trim()).join('\t')
+          : (highlightedRow.textContent ?? '').trim(),
+        highlightedRowCells.length > 0 ? highlightedRowCells.indexOf(highlightedRow.querySelector(highlightedCell)!) : 0,
       ]
       : null;
     let editorText: string | null = null;
@@ -516,7 +522,9 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
       filterChecked: valueList ? JSON.stringify(valueList.getValue?.() ?? null) : null,
       active: { region, key },
     };
-  }, [root, PORTAL_MARK, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS] as const);
+  }, [
+    root, PORTAL_MARK, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_ROW, COMBOBOX_HIGHLIGHTED_CELL, COMBOBOX_OPTION_CELLS,
+  ] as const);
 }
 
 /**

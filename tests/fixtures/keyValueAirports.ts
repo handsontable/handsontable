@@ -64,14 +64,15 @@ export function airportValuesContaining(phrase: string): string[] {
 }
 
 /**
- * Waits until the open list shows exactly an expected list, every option announcing the list's length
- * as its set size. The airport columns draw every entry (`AIRPORT_VISIBLE_ROWS`), so the whole list is
- * read.
+ * Waits until the open list shows exactly an expected list, drawn whole. The airport columns draw
+ * every entry (`AIRPORT_VISIBLE_ROWS`), so the whole list is read.
  *
  * @param {ComboboxPage} list The open list.
  * @param {string[]} values The labels the list holds, in order.
  */
 export async function expectListedValues(list: ComboboxPage, values: string[]): Promise<void> {
+  // A list drawn whole carries no `aria-setsize`: only a windowed list, which draws part of its options,
+  // writes one. So `null` on every option proves the labels read here are the whole list.
   await expect.poll(async() => (await list.optionAria()).map(({ label, setSize }) => ({ label, setSize })))
-    .toEqual(values.map(label => ({ label, setSize: String(values.length) })));
+    .toEqual(values.map(label => ({ label, setSize: null })));
 }

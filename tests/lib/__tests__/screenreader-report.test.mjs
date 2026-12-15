@@ -166,6 +166,20 @@ test('on an audit a known step is a warning at most, and a regression or a new s
   assert.match(counted.summary, /\| Regression \| serious \| grid-core \| open-editor \| token-missing \|\n\| New \| serious \| grid-core \| reselect-cell \| token-missing \|/);
 });
 
+test('on an audit a step whose row was resolved while it was flapping is a warning at most: the reading varies between runs', () => {
+  const ledger = { ...READER_LEDGER, flapNights: 5,
+    nights: [{ ...READER_LEDGER.nights[0], seenAt: READER_LEDGER.latest.reader.seenAt }],
+    rows: [readerRow('grid-core', 'open-editor', 'resolved',
+      { lastRun: '90', gaps: 2, seenSinceGap: 0, resolvedAt: READER_LEDGER.latest.reader.seenAt, resolvedWhileFlapping: true })] };
+  const report = build([transcript({ steps: [missing('open-editor')] })],
+    { scope: 'audit', auditLedger: auditLedgerOf({ index: ledgerIndex(ledger, 'reader'), source: 'reader', runId: '200' }) });
+
+  assert.equal(report.conclusion, 'neutral');
+  assert.match(report.title, /^⚠ Warning: 0 critical, 0 serious, .* · 1 warning only · ledger: 0 new, 0 regressions, 1 flapping, 0 known · /);
+  assert.match(report.annotations[0].title, /^Flapping: Announcement missing a token group \(serious\): grid-core \/ open-editor$/);
+  assert.match(report.summary, /\| Flapping \| serious \| grid-core \| open-editor \| token-missing \|/);
+});
+
 test('on an audit a step of a scenario the audit before did not read whole is a warning, a traversal is classified, and goldens stay advisory', () => {
   const report = build([transcript({ scenario: 'editable-headers', steps: [missing('arrow-up-to-header')],
     traversal: { passed: false, steps: ['a'], items: [{ item: 'A1', count: 2, firstStep: 'a' }], outOfOrder: [] },

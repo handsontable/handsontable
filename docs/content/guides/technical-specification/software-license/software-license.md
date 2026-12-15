@@ -13,7 +13,6 @@ vue:
   metaTitle: Software license | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Technical specification
-menuTag: updated
 ---
 Learn about the licensing terms of Handsontable DataGrid.
 
@@ -43,7 +42,7 @@ An enterprise license is available on demand.
 
 ## Free license for non-commercial projects
 
-Non-commercial projects, such as teaching or academic research, may qualify for a free license. To apply, [contact our sales team](https://handsontable.com/contact/) and tell us about your project.
+Non-commercial projects, such as education, research, or a personal project, may qualify for a free license through the [sponsorship program](https://handsontable.com/sponsorship/). The program issues the key for one year. The key carries the term for the [Powered by Handsontable DataGrid bar](@/guides/getting-started/license-key/license-key.md#powered-by-handsontable-datagrid-bar), so a grid with it shows the bar.
 
 If your project is in any way connected with your commercial activity, you need a commercial license.
 

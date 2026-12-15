@@ -607,6 +607,21 @@ function markHtmlComments(text, hidden) {
  * @returns {string|null} The reason, or null when no waiver is declared.
  */
 export function bodyWaiver(body) {
+  return bodyMarkerReason(body, BODY_WAIVER);
+}
+
+/**
+ * The reason a PR description gives in a `[<marker>: <reason>]` declaration,
+ * read by the rules of bodyWaiver(): the marker must be prose (not code and
+ * not inside an HTML comment, read in both orders), and the reason a real one
+ * (see isRealReason). Other gates use it for their own markers, so every
+ * description marker that carries a reason is read the same way.
+ *
+ * @param {string|undefined|null} body The live PR description.
+ * @param {RegExp} pattern A global pattern whose first group is the reason.
+ * @returns {string|null} The first real reason, or null when none is declared.
+ */
+export function bodyMarkerReason(body, pattern) {
   const text = String(body ?? '');
   const codeFirst = new Uint8Array(text.length);
   const commentsFirst = new Uint8Array(text.length);
@@ -616,7 +631,7 @@ export function bodyWaiver(body) {
   markHtmlComments(text, commentsFirst);
   markMarkdownCode(text, commentsFirst);
 
-  for (const hit of text.matchAll(BODY_WAIVER)) {
+  for (const hit of text.matchAll(pattern)) {
     const last = hit.index + hit[0].length - 1;
     const prose = [hit.index, last].every(at => codeFirst[at] === 0 && commentsFirst[at] === 0);
 

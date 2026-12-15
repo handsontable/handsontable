@@ -53,6 +53,7 @@ import type { PlacementRect } from '../../utils/ui/popup/placement/types';
 export const EDITOR_TYPE = 'multiselect';
 
 const DROPDOWN_ELEMENT_CSS_CLASSNAME = 'ht-multi-select-editor';
+const HOLDER_ELEMENT_CSS_CLASSNAME = 'ht-multi-select-editor__holder';
 const SHORTCUTS_GROUP = 'multiselectEditor';
 const EDITOR_VISIBLE_CLASS_NAME = 'ht_editor_visible';
 
@@ -161,11 +162,11 @@ export class MultiSelectEditor extends BaseEditor {
 
     this.#editorContainer = rootDocument.createElement('div');
     this.#editorContainer.style.display = 'none';
-    addClass(this.#editorContainer, 'handsontableEditor');
+    addClass(this.#editorContainer, HOLDER_ELEMENT_CSS_CLASSNAME);
 
     this.dropdownContainerElement = this.hot.rootDocument.createElement('div');
 
-    addClass(this.dropdownContainerElement, `${DROPDOWN_ELEMENT_CSS_CLASSNAME} handsontableEditor`);
+    addClass(this.dropdownContainerElement, DROPDOWN_ELEMENT_CSS_CLASSNAME);
 
     this.#editorContainer.appendChild(this.dropdownContainerElement);
     this.hot.rootElement.appendChild(this.#editorContainer);

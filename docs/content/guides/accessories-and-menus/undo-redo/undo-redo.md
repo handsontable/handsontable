@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: reference
 title: Undo and redo
 metaTitle: Undo and redo | Handsontable DataGrid for JavaScript

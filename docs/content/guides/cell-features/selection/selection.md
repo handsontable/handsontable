@@ -16,7 +16,6 @@ vue:
   metaTitle: Selection | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell features
-menuTag: updated
 ---
 Select a single cell, a range of adjacent cells, or multiple non-adjacent ranges of cells.
 

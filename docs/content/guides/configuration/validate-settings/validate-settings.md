@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Validate settings
 metaTitle: Validate settings | Handsontable DataGrid for JavaScript

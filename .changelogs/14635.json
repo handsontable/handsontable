@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Added sections to the column menu and a flat list form of the `dropdownMenu` option. A menu item object with a predefined `key` now inherits that item's action, `hidden` and `disabled` rules, and submenu, and a `dropdownMenu` entry with a `render` function is now a section.",
+  "type": "added",
+  "issueOrPR": 14635,
+  "breaking": true,
+  "framework": "none"
+}

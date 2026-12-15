@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Save and restore the view state
 metaTitle: Save and restore the view state | Handsontable DataGrid for JavaScript

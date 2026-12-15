@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Row identity
 metaTitle: Row identity | Handsontable DataGrid for JavaScript

@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Server-side row selection
 metaTitle: Server-side row selection | Handsontable DataGrid for JavaScript

@@ -2042,6 +2042,345 @@ test.describe('CustomBorders edges on the first track after the frozen ones', { 
   });
 });
 
+test.describe('CustomBorders bottom edge on the fixedRowsBottom line', { tag: THEMES_TAG }, () => {
+  const EDGE_COLOR = 'rgb(224, 0, 0)';
+  const EDGE_ROW = 12;
+  // `rows` 15 puts row 12 last before the two frozen bottom rows; 40 leaves rows below it, so the
+  // bottom snap lines it up with the freeze line by scrolling.
+  const SHAPES = [
+    { name: 'the last scrollable row', rows: 15 },
+    { name: 'a row lined up by scrolling, column headers', rows: 40, colHeaders: true },
+    { name: 'a row lined up by scrolling, no headers', rows: 40 },
+    { name: 'a row lined up by scrolling, no headers, AutoRowSize', rows: 40, autoRowSize: true },
+    { name: 'the last scrollable row, RTL', rows: 15, layoutDirection: 'rtl' },
+  ];
+
+  /**
+   * Builds the ticket's grid: one frozen start column, two frozen bottom rows, and a `width`px bottom
+   * edge on the first three columns of row 12, then snaps row 12 to the bottom of the viewport, onto
+   * the freeze line.
+   */
+  async function createGrid(
+    page: Page, lab: CustomBordersLabPage, shape: Record<string, unknown>, width: number,
+  ): Promise<void> {
+    const { name, rows, ...settings } = shape;
+
+    await lab.goto();
+    await page.evaluate(s => (window as any).createHot(s), {
+      dataRows: rows,
+      dataCols: 8,
+      height: 300,
+      fixedColumnsStart: 1,
+      fixedRowsBottom: 2,
+      ...settings,
+      customBorders: [{
+        range: { from: { row: EDGE_ROW, col: 0 }, to: { row: EDGE_ROW, col: 2 } },
+        bottom: { width, color: EDGE_COLOR },
+      }],
+    });
+    await page.evaluate(row => (window as any).hot.scrollViewportTo({ row, verticalSnap: 'bottom' }), EDGE_ROW);
+    await expect.poll(() => page.evaluate(() => (window as any).hot.getLastFullyVisibleRow())).toBe(EDGE_ROW);
+  }
+
+  for (const shape of SHAPES) {
+    test(`shows the whole edge above the line, frozen column included, on ${shape.name}`, async({ page, theme, bundle }) => {
+      const lab = new CustomBordersLabPage(page, theme, bundle);
+
+      for (const width of [1, 2, 3, 4]) {
+        await createGrid(page, lab, shape, width);
+
+        // Column 0 is drawn by the inline-start clone, columns 1 and 2 by the master.
+        for (let col = 0; col < 3; col++) {
+          await expect.poll(() => lab.freezeLineEdgePixelCount(EDGE_ROW, col, 'bottom', EDGE_COLOR),
+            { message: `${width}px edge, column ${col}` }).toBe(width);
+          // Moved no further than it needs to: the edge still ends on the pixel right above the line.
+          await expect.poll(() => lab.freezeLineEdgeTouchesLine(EDGE_ROW, col, 'bottom', EDGE_COLOR),
+            { message: `${width}px edge, column ${col}` }).toBe(true);
+        }
+      }
+    });
+  }
+
+  test('shows the whole bottom edge of a merged block whose last row ends on the line', async({ page, theme, bundle }) => {
+    const lab = new CustomBordersLabPage(page, theme, bundle);
+
+    await lab.goto();
+    await page.evaluate(s => (window as any).createHot(s), {
+      dataRows: 15,
+      dataCols: 8,
+      height: 300,
+      fixedColumnsStart: 1,
+      fixedRowsBottom: 2,
+      // The block starts a row above the line and ends on it.
+      mergeCells: [{ row: EDGE_ROW - 1, col: 1, rowspan: 2, colspan: 1 }],
+      customBorders: [{
+        range: { from: { row: EDGE_ROW - 1, col: 1 }, to: { row: EDGE_ROW - 1, col: 1 } },
+        bottom: { width: 3, color: EDGE_COLOR },
+      }],
+    });
+    await page.evaluate(row => (window as any).hot.scrollViewportTo({ row, verticalSnap: 'bottom' }), EDGE_ROW);
+    await expect.poll(() => page.evaluate(() => (window as any).hot.getLastFullyVisibleRow())).toBe(EDGE_ROW);
+
+    await expect.poll(() => lab.freezeLineEdgePixelCount(EDGE_ROW - 1, 1, 'bottom', EDGE_COLOR)).toBe(3);
+  });
+
+  test('keeps the start edge of a range that runs into the bottom rows unbroken across the line', async({ page, theme, bundle }) => {
+    const lab = new CustomBordersLabPage(page, theme, bundle);
+
+    await lab.goto();
+    await page.evaluate(s => (window as any).createHot(s), {
+      dataRows: 15,
+      dataCols: 8,
+      height: 300,
+      fixedColumnsStart: 1,
+      fixedRowsBottom: 2,
+      // Row 12 has no bottom edge of its own here: the range goes on into frozen row 13.
+      customBorders: [{
+        range: { from: { row: EDGE_ROW, col: 1 }, to: { row: EDGE_ROW + 1, col: 2 } },
+        start: { width: 3, color: EDGE_COLOR },
+        end: { width: 3, color: EDGE_COLOR },
+        bottom: { width: 3, color: EDGE_COLOR },
+      }],
+    });
+    await page.evaluate(row => (window as any).hot.scrollViewportTo({ row, verticalSnap: 'bottom' }), EDGE_ROW);
+    await expect.poll(() => page.evaluate(() => (window as any).hot.getLastFullyVisibleRow())).toBe(EDGE_ROW);
+
+    await expect.poll(() => lab.freezeLineCrossingEdgePixelCount(EDGE_ROW, 1, 'bottom', EDGE_COLOR)).toBe(12);
+  });
+
+  test('leaves an edge that is not on the line where it was', async({ page, theme, bundle }) => {
+    const lab = new CustomBordersLabPage(page, theme, bundle);
+
+    await lab.goto();
+    await page.evaluate(s => (window as any).createHot(s), {
+      dataRows: 15,
+      dataCols: 8,
+      height: 300,
+      fixedColumnsStart: 1,
+      fixedRowsBottom: 2,
+      customBorders: [{
+        range: { from: { row: EDGE_ROW - 1, col: 0 }, to: { row: EDGE_ROW - 1, col: 2 } },
+        bottom: { width: 3, color: EDGE_COLOR },
+      }],
+    });
+    await page.evaluate(row => (window as any).hot.scrollViewportTo({ row, verticalSnap: 'bottom' }), EDGE_ROW);
+    await expect.poll(() => page.evaluate(() => (window as any).hot.getLastFullyVisibleRow())).toBe(EDGE_ROW);
+
+    // Row 11's bottom edge is row 12's top gridline, one row above the freeze line. It stays centered on that
+    // gridline (the pixel before row 12 and one on each side), as at any gridline: an edge moved off it would
+    // still fill the strip, so the offsets are read, not the count.
+    for (let col = 0; col < 3; col++) {
+      await expect.poll(() => lab.edgePixelOffsets(EDGE_ROW, col, 'top', EDGE_COLOR), { message: `column ${col}` })
+        .toEqual([-2, -1, 0]);
+    }
+  });
+
+  test('leaves the bottom edge of the last top row where it was when the top and bottom bands meet', async({ page, theme, bundle }) => {
+    const lab = new CustomBordersLabPage(page, theme, bundle);
+
+    await lab.goto();
+    await page.evaluate(s => (window as any).createHot(s), {
+      dataRows: 10,
+      dataCols: 8,
+      height: 500,
+      fixedColumnsStart: 1,
+      // Every row is frozen: row 7, the last top row, is also the last row before the bottom band.
+      fixedRowsTop: 8,
+      fixedRowsBottom: 2,
+      customBorders: [{
+        range: { from: { row: 7, col: 0 }, to: { row: 7, col: 2 } },
+        bottom: { width: 3, color: EDGE_COLOR },
+      }],
+    });
+
+    // The top overlays draw row 7 above the bottom clone, so its edge stays centered on its gridline, which is
+    // the bottom clone's first pixel (0). The pixel past it is outside the top clone's holder, and only the
+    // corner clone (column 0), whose holder does not clip there, shows it.
+    await expect.poll(() => lab.edgePixelOffsets(8, 0, 'top', EDGE_COLOR)).toEqual([-1, 0, 1]);
+
+    for (const col of [1, 2]) {
+      await expect.poll(() => lab.edgePixelOffsets(8, col, 'top', EDGE_COLOR), { message: `column ${col}` })
+        .toEqual([-1, 0]);
+    }
+  });
+
+  for (const virtualized of [false, true]) {
+    test(`keeps the start edge of a merged block crossing the fixedRowsTop line whole there, when the block ends on the bottom line (virtualized: ${virtualized})`, async({ page, theme, bundle }) => {
+      const lab = new CustomBordersLabPage(page, theme, bundle);
+
+      await lab.goto();
+      await page.evaluate(s => (window as any).createHot(s), {
+        dataRows: 10,
+        dataCols: 6,
+        height: 500,
+        fixedRowsTop: 2,
+        fixedRowsBottom: 2,
+        // Rows 1 to 7: the block crosses the top freeze line and its last row ends on the bottom one.
+        mergeCells: { cells: [{ row: 1, col: 2, rowspan: 7, colspan: 2 }], virtualized },
+        customBorders: [{
+          row: 1,
+          col: 2,
+          top: { width: 3, color: EDGE_COLOR },
+          bottom: { width: 3, color: EDGE_COLOR },
+          start: { width: 3, color: EDGE_COLOR },
+          end: { width: 3, color: EDGE_COLOR },
+        }],
+      });
+
+      // The top clone shows the block's first row only, so the block's bottom edge is not its to draw, and its
+      // box keeps the height that reaches the line. Every pixel of the strip but the line's own is the edge's.
+      await expect.poll(() => lab.freezeLineCrossingEdgePixelCount(1, 2, 'top', EDGE_COLOR)).toBe(11);
+    });
+  }
+});
+
+test.describe('CustomBorders inline-end edge on the fixedColumnsEnd line', { tag: THEMES_TAG }, () => {
+  const EDGE_COLOR = 'rgb(224, 0, 0)';
+  // Four 100px columns, the last one frozen at the end: column 2 meets the band without scrolling. Twelve
+  // columns scroll, and the end snap lines column 5 up with the band.
+  const SHAPES = [
+    { name: 'the last scrollable column, nothing scrolled', cols: 4, edgeCol: 2 },
+    { name: 'a column lined up by scrolling', cols: 12, edgeCol: 5, scroll: true },
+    { name: 'the last scrollable column, nothing scrolled, RTL', cols: 4, edgeCol: 2, layoutDirection: 'rtl' },
+    // The inline-end clones paint over the inline-start ones (same z-index, later in the DOM), so the last start
+    // column's edge runs under them too where the two bands meet.
+    { name: 'the last start column, where the start and end bands meet', cols: 4, edgeCol: 2, fixedColumnsStart: 3 },
+  ];
+
+  for (const { name, cols, edgeCol, scroll, ...settings } of SHAPES) {
+    test(`shows the whole edge before the line, frozen rows included, on ${name}`, async({ page, theme, bundle }) => {
+      const lab = new CustomBordersLabPage(page, theme, bundle);
+      const isRtl = settings.layoutDirection === 'rtl';
+
+      for (const width of [1, 2, 3, 4]) {
+        await lab.goto();
+        await page.evaluate(s => (window as any).createHot(s), {
+          dataRows: 10,
+          dataCols: cols,
+          colWidths: 100,
+          height: 300,
+          fixedRowsTop: 1,
+          fixedRowsBottom: 1,
+          fixedColumnsEnd: 1,
+          ...settings,
+          customBorders: [{
+            range: { from: { row: 0, col: edgeCol }, to: { row: 9, col: edgeCol } },
+            end: { width, color: EDGE_COLOR },
+          }],
+        });
+
+        if (scroll) {
+          await page.evaluate(col => (window as any).hot.scrollViewportTo({ col, horizontalSnap: 'end' }), edgeCol);
+          await expect.poll(() => page.evaluate(() => (window as any).hot.getLastFullyVisibleColumn())).toBe(edgeCol);
+        }
+
+        // Row 0 is drawn by the top clone, row 9 by the bottom one, the rows between by the master.
+        for (const row of [0, 4, 9]) {
+          await expect.poll(() => lab.freezeLineEdgePixelCount(row, edgeCol, 'end', EDGE_COLOR, isRtl),
+            { message: `${width}px edge, row ${row}` }).toBe(width);
+          await expect.poll(() => lab.freezeLineEdgeTouchesLine(row, edgeCol, 'end', EDGE_COLOR, isRtl),
+            { message: `${width}px edge, row ${row}` }).toBe(true);
+        }
+      }
+    });
+  }
+
+  test('leaves an end edge that is not on the line where it was', async({ page, theme, bundle }) => {
+    const lab = new CustomBordersLabPage(page, theme, bundle);
+
+    await lab.goto();
+    await page.evaluate(s => (window as any).createHot(s), {
+      dataRows: 10,
+      dataCols: 4,
+      colWidths: 100,
+      height: 300,
+      fixedColumnsEnd: 1,
+      customBorders: [{
+        range: { from: { row: 0, col: 1 }, to: { row: 9, col: 1 } },
+        end: { width: 3, color: EDGE_COLOR },
+      }],
+    });
+
+    // Column 1's end edge is column 2's start gridline, one column before the freeze line, and stays centered on
+    // it, as at any gridline.
+    for (const row of [0, 4]) {
+      await expect.poll(() => lab.edgePixelOffsets(row, 2, 'start', EDGE_COLOR), { message: `row ${row}` })
+        .toEqual([-2, -1, 0]);
+    }
+  });
+
+  test('shows the whole end edge of a merged block whose last column ends on the line', async({ page, theme, bundle }) => {
+    const lab = new CustomBordersLabPage(page, theme, bundle);
+
+    await lab.goto();
+    await page.evaluate(s => (window as any).createHot(s), {
+      dataRows: 10,
+      dataCols: 4,
+      colWidths: 100,
+      height: 300,
+      fixedColumnsEnd: 1,
+      // The block starts a column before the line and ends on it.
+      mergeCells: [{ row: 4, col: 1, rowspan: 1, colspan: 2 }],
+      customBorders: [{ row: 4, col: 1, end: { width: 3, color: EDGE_COLOR } }],
+    });
+
+    await expect.poll(() => lab.freezeLineEdgePixelCount(4, 1, 'end', EDGE_COLOR)).toBe(3);
+    await expect.poll(() => lab.freezeLineEdgeTouchesLine(4, 1, 'end', EDGE_COLOR)).toBe(true);
+  });
+
+  for (const virtualized of [false, true]) {
+    test(`keeps the top edge of a merged block crossing the fixedColumnsStart line whole there, when the block ends on the end line (virtualized: ${virtualized})`, async({ page, theme, bundle }) => {
+      const lab = new CustomBordersLabPage(page, theme, bundle);
+
+      await lab.goto();
+      await page.evaluate(s => (window as any).createHot(s), {
+        dataRows: 10,
+        dataCols: 4,
+        colWidths: 100,
+        height: 300,
+        fixedColumnsStart: 1,
+        fixedColumnsEnd: 1,
+        // Columns 0 to 2: the block crosses the start freeze line and its last column ends on the end one.
+        mergeCells: { cells: [{ row: 4, col: 0, rowspan: 2, colspan: 3 }], virtualized },
+        customBorders: [{
+          row: 4,
+          col: 0,
+          top: { width: 3, color: EDGE_COLOR },
+          bottom: { width: 3, color: EDGE_COLOR },
+          start: { width: 3, color: EDGE_COLOR },
+          end: { width: 3, color: EDGE_COLOR },
+        }],
+      });
+
+      // The inline-start clone shows the block's first column only, so the block's end edge is not its to draw,
+      // and its box keeps the width that reaches the line. Every pixel of the strip but the line's own is the edge's.
+      await expect.poll(() => lab.freezeLineCrossingEdgePixelCount(4, 0, 'start', EDGE_COLOR)).toBe(11);
+    });
+  }
+
+  test('keeps the top edge of a range that runs into the end band unbroken across the line', async({ page, theme, bundle }) => {
+    const lab = new CustomBordersLabPage(page, theme, bundle);
+
+    await lab.goto();
+    await page.evaluate(s => (window as any).createHot(s), {
+      dataRows: 10,
+      dataCols: 4,
+      colWidths: 100,
+      height: 300,
+      fixedColumnsEnd: 1,
+      // Column 2 has no end edge of its own here: the range goes on into frozen column 3.
+      customBorders: [{
+        range: { from: { row: 4, col: 2 }, to: { row: 5, col: 3 } },
+        top: { width: 3, color: EDGE_COLOR },
+        bottom: { width: 3, color: EDGE_COLOR },
+        end: { width: 3, color: EDGE_COLOR },
+      }],
+    });
+
+    await expect.poll(() => lab.freezeLineCrossingEdgePixelCount(4, 2, 'end', EDGE_COLOR)).toBe(12);
+  });
+});
+
 test.describe('CustomBorders on a merged block ending on the fixedRowsBottom line', { tag: THEMES_TAG }, () => {
   const EDGE_COLOR = 'rgb(224, 0, 0)';
   const LAST_SCROLLABLE_ROW = 13;
@@ -2086,12 +2425,10 @@ test.describe('CustomBorders on a merged block ending on the fixedRowsBottom lin
 
     await createGrid(page, lab, false);
 
-    // Control: the plain cells show their edge, so the comparison below is not two empty reads.
-    const plain = await bottomEdgePixels(lab);
-
-    expect(plain.some(count => count > 0)).toBe(true);
+    // The plain cells show the whole 3px edge above the freeze line, frozen column 0 included.
+    await expect.poll(() => bottomEdgePixels(lab)).toEqual([3, 3, 3]);
 
     await createGrid(page, lab, true);
-    await expect.poll(() => bottomEdgePixels(lab)).toEqual(plain);
+    await expect.poll(() => bottomEdgePixels(lab)).toEqual([3, 3, 3]);
   });
 });

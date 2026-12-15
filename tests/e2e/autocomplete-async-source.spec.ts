@@ -14,9 +14,8 @@ function sorted(values: string[]): string[] {
 /**
  * DEV-2653. `AutocompleteEditor` asks a user-supplied `source` for its choices and, until this was
  * guarded, did nothing with the answer's timing. Two things made a late answer harmful rather than
- * inert: `HandsontableEditor.close()` only hides the nested grid, so the object stays alive and
- * willing to re-render, and `hot._registerTimeout()` has no cancel path, so the deferred
- * `queryChoices()` calls survive a close too. A response arriving after the editor closed re-showed
+ * inert: `close()` only hides the list, so the object stays alive and willing to re-render, and
+ * `hot._registerTimeout()` has no cancel path, so the deferred `queryChoices()` calls survive a close too. A response arriving after the editor closed re-showed
  * the suggestion list over a cell that was no longer being edited and called `hot.listen()`,
  * handing keyboard control back to the grid.
  *
@@ -217,11 +216,11 @@ EDITORS.forEach((editor) => {
   });
 
   /**
-   * The choices response is not the only thing that outlives a close. `#focusDebounced` is armed by
-   * the inner grid's `afterScroll` and runs 100 ms later, outside `hot.timeouts` entirely, and
-   * `hideEditableElement()` only sets `opacity: 0` - so its `focus()` puts the caret back into a
-   * closed editor. Same symptom as the reported defect, different route, so the changelog's claim
-   * depends on this one too.
+   * The choices response is not the only thing that could outlive a close. The nested grid the list used to be
+   * armed a debounced refocus from its `afterScroll` hook, which ran 100 ms later, outside `hot.timeouts`
+   * entirely, and put the caret back into a closed editor (`hideEditableElement()` only sets `opacity: 0`). The
+   * list is a plain `ul` now, and a scroll of it queues nothing of the editor's: this keeps it that way. Same
+   * symptom as the reported defect, a different route, so the changelog's claim depends on this one too.
    */
   test.describe(`${editor} editor closed just after its list scrolled`, () => {
     test('does not refocus itself after the close', async({ page, theme, bundle }) => {
@@ -233,7 +232,7 @@ EDITORS.forEach((editor) => {
       expect(await grid.resolveQueries(0)).toBeGreaterThan(0);
       await expect.poll(() => grid.isDropdownShown()).toBe(true);
 
-      await grid.armRefocusThenClose();
+      await grid.scrollListThenClose();
 
       expect(await grid.isEditorOpen()).toBe(false);
       expect(await grid.refocusCountAfterClose()).toBe(0);
