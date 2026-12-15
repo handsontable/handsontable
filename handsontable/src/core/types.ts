@@ -9,7 +9,7 @@ import type { BasePlugin } from '../plugins/base';
 import type { IndexMapper } from '../translations';
 import type CellCoords from '../3rdparty/walkontable/src/cell/coords';
 import type CellRange from '../3rdparty/walkontable/src/cell/range';
-import type { Events, GridSettings } from './settings';
+import type { Events, GridSettings, ValidatorCallback } from './settings';
 import type { RenderChangeTracker } from './incrementalRender/renderChangeTracker';
 import type { InvalidCellMetaEntry } from '../dataMap/metaManager/metaLayers/cellMeta';
 import type { CellChange, CellProperties, ColumnDataGetterSetterFunction, SettingsUpdate } from '../settings';
@@ -232,7 +232,7 @@ export interface HotInstance {
   getCellEditor(rowOrMeta: number | Record<string, unknown>, column?: number):
     (new (hotInstance: HotInstance) => unknown) & { EDITOR_TYPE?: string };
   getCellValidator(rowOrMeta: number | Record<string, unknown>, column?: number):
-    ((value: unknown, callback: (valid: boolean) => void) => void) | RegExp | undefined;
+    ((value: unknown, callback: ValidatorCallback) => void) | RegExp | undefined;
   validateCell(
     value: unknown, cellProperties: Record<string, unknown>, callback: (valid: boolean) => void, source?: string
   ): void;

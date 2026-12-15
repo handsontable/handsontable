@@ -239,7 +239,10 @@ Handsontable.themes.reinitTheme = reinitTheme;
 export { IndexMapper } from './translations';
 
 // Named type exports for user-facing API — direct from canonical sources
-export type { GridSettings, Events, SanitizerContext, TextExtractorContext, PasteClipboardData } from './core/settings';
+export type {
+  GridSettings, Events, SanitizerContext, TextExtractorContext, PasteClipboardData, ValidationMessage,
+  ValidationMessageObject, ValidatorCallback,
+} from './core/settings';
 export type {
   CellValue, CellChange, AppliedCellChange, ColumnDataGetterSetterFunction, RowObject, ChangeSource,
   CellMeta, CellProperties, ColumnSettings, SourceRowData, RemoveIndexSignature, OmitHooks, SettingsUpdate

@@ -31,3 +31,14 @@ timeValidator.apply(cellProperties, ['foo', (valid: boolean) => {}]);
 // Verify top-level validators API
 getValidator('foo').apply(cellProperties, ['value', (valid: boolean) => {}]);
 registerValidator('foo', (value: unknown, callback: (valid: boolean) => void) => {});
+
+// A validator may pass a message as the second argument of its callback.
+registerValidator('qty', (value, callback) => callback(false, 'Qty must be 1 to 100'));
+registerValidator('qtyTitled', (value: unknown, callback) => {
+  callback(false, { title: 'Qty', description: 'Qty must be 1 to 100' });
+});
+getValidator('qty')('value', (valid: boolean, message?: Handsontable.ValidationMessage) => {});
+Handsontable.validators.registerValidator('qtyUmd', (value, callback) => callback(false, 'Qty must be 1 to 100'));
+
+// @ts-expect-error A message is a string or an object with a `description`.
+registerValidator('qtyBadMessage', (value, callback) => callback(false, 42));

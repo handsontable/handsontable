@@ -161,6 +161,12 @@ export interface ValidationMessageObject {
 export type ValidationMessage = string | ValidationMessageObject;
 
 /**
+ * The callback a cell validator calls with its answer: `valid`, and an optional message that tells why the
+ * value is invalid.
+ */
+export type ValidatorCallback = (valid: boolean, message?: ValidationMessage) => void;
+
+/**
  * Grid settings interface representing all possible Handsontable configuration options.
  * Derived from the metaSchema factory in dataMap/metaManager/metaSchema.ts.
  */
@@ -283,7 +289,7 @@ export interface GridSettings {
   undo?: boolean | UndoRedoSettings;
   // Handsontable calls a function validator with the cell properties object as `this`.
   validator?: string | RegExp |
-    ((this: CellProperties, value: unknown, callback: (valid: boolean, message?: ValidationMessage) => void) => void);
+    ((this: CellProperties, value: unknown, callback: ValidatorCallback) => void);
   validationMessage?: ValidationMessage | ((value: unknown, cellProperties: CellProperties) => ValidationMessage);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   valueParser?(value: any, cellProperties: CellProperties): CellValue;

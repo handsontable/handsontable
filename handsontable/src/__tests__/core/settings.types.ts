@@ -1161,6 +1161,7 @@ const _validatorFromGetCellValidator = _hotForValidatorThis.getCellValidator(0, 
 
 if (typeof _validatorFromGetCellValidator === 'function') {
   _validatorFromGetCellValidator('value', () => {});
+  _validatorFromGetCellValidator('value', (valid: boolean, message?: Handsontable.ValidationMessage) => {});
 }
 
 // === `handsontable` cell-type setting typing ===
