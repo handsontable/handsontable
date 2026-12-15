@@ -88,69 +88,85 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
     await expect(grid.conditionSelect(1)).toBeFocused();
   });
 
-  test('"Select all" is a link button with 4.5:1 text, a 24px target, and a visible focus', async({
-    page, theme, bundle,
-  }) => {
-    const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`"Select all" is a link button with 4.5:1 text, a 3:1 focus outline, and a 24px target (${scheme})`, async({
+      page, theme, bundle,
+    }) => {
+      const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
 
-    await grid.goto();
-    await grid.openMenuWithKeyboard(0, 0);
-    // The condition select, the search field, then "Select all".
-    await grid.pressTab(3);
+      await grid.goto(scheme === 'dark' ? 'scheme=dark' : '');
+      await grid.openMenuWithKeyboard(0, 0);
+      // The condition select, the search field, then "Select all".
+      await grid.pressTab(3);
 
-    const link = grid.menu.getByRole('button', { name: 'Select all', exact: true });
+      const link = grid.menu.getByRole('button', { name: 'Select all', exact: true });
 
-    await expect(link).toBeFocused();
+      await expect(link).toBeFocused();
 
-    const metrics = await link.evaluate((element) => {
-      const parse = (value: string) => (value.match(/[\d.]+/g) ?? []).map(Number);
-      const luminance = ([r, g, b]: number[]) => {
-        const [lr, lg, lb] = [r, g, b].map((channel) => {
-          const c = channel / 255;
+      // Reads the text and outline colors against the first opaque background behind the button, in one
+      // evaluation. The colors come back as `rgb()` or, for a `color-mix()`, as `color(srgb …)` with channels
+      // from 0 to 1.
+      const measure = () => link.evaluate((element) => {
+        const parse = (value: string) => {
+          const numbers = (value.match(/-?[\d.]+/g) ?? []).map(Number);
 
-          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-        });
+          return value.startsWith('color(srgb') ? numbers.map((n, i) => (i < 3 ? n * 255 : n)) : numbers;
+        };
+        const luminance = ([r, g, b]: number[]) => {
+          const [lr, lg, lb] = [r, g, b].map((channel) => {
+            const c = channel / 255;
 
-        return (0.2126 * lr) + (0.7152 * lg) + (0.0722 * lb);
-      };
-      let backgroundElement: Element | null = element;
-      let background = [255, 255, 255];
+            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
 
-      while (backgroundElement) {
-        const color = parse(getComputedStyle(backgroundElement).backgroundColor);
+          return (0.2126 * lr) + (0.7152 * lg) + (0.0722 * lb);
+        };
+        const ratio = (a: number[], b: number[]) => {
+          const [la, lb] = [luminance(a), luminance(b)];
 
-        if (color.length >= 3 && (color.length === 3 || color[3] > 0)) {
-          background = color.slice(0, 3);
-          break;
+          return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+        };
+        let backgroundElement: Element | null = element;
+        let background = [255, 255, 255];
+
+        while (backgroundElement) {
+          const color = parse(getComputedStyle(backgroundElement).backgroundColor);
+
+          if (color.length >= 3 && (color.length === 3 || color[3] > 0)) {
+            background = color.slice(0, 3);
+            break;
+          }
+
+          backgroundElement = backgroundElement.parentElement;
         }
 
-        backgroundElement = backgroundElement.parentElement;
-      }
+        const style = getComputedStyle(element);
 
-      const style = getComputedStyle(element);
-      const foreground = luminance(parse(style.color).slice(0, 3));
-      const back = luminance(background);
-      const contrast = (Math.max(foreground, back) + 0.05) / (Math.min(foreground, back) + 0.05);
+        return {
+          textContrast: ratio(parse(style.color).slice(0, 3), background),
+          outlineContrast: ratio(parse(style.outlineColor).slice(0, 3), background),
+          height: element.getBoundingClientRect().height,
+          width: element.getBoundingClientRect().width,
+          outlineStyle: style.outlineStyle,
+          outlineWidth: parseFloat(style.outlineWidth),
+        };
+      });
 
-      return {
-        contrast,
-        height: element.getBoundingClientRect().height,
-        width: element.getBoundingClientRect().width,
-        outlineStyle: style.outlineStyle,
-        outlineWidth: parseFloat(style.outlineWidth),
-      };
+      // Focused, then focused and under the pointer: the hover color is a different token.
+      const focused = await measure();
+
+      await link.hover();
+
+      const hovered = await measure();
+
+      expect(focused.textContrast).toBeGreaterThanOrEqual(4.5);
+      expect(hovered.textContrast).toBeGreaterThanOrEqual(4.5);
+      expect(focused.outlineStyle).toBe('solid');
+      expect(focused.outlineWidth).toBeGreaterThanOrEqual(2);
+      expect(focused.outlineContrast).toBeGreaterThanOrEqual(3);
+      expect(hovered.outlineContrast).toBeGreaterThanOrEqual(3);
+      expect(focused.height).toBeGreaterThanOrEqual(24);
+      expect(focused.width).toBeGreaterThanOrEqual(24);
     });
-
-    // The link variant draws its text in the theme's `--ht-link-color`. That token clears 4.5:1 on the
-    // main theme; on horizon (2.45:1) and classic (3.96:1) it does not, as the 19.x links that used the same
-    // token did not. That is a token of the theme, filed with the theme contrast issues, not a rule of the
-    // variant, so the other two themes pin the measured ratio and fail if it gets worse.
-    const MINIMUM_CONTRAST: Record<string, number> = { main: 4.5, horizon: 2.44, classic: 3.96 };
-
-    expect(metrics.contrast).toBeGreaterThanOrEqual(MINIMUM_CONTRAST[theme]);
-    expect(metrics.height).toBeGreaterThanOrEqual(24);
-    expect(metrics.width).toBeGreaterThanOrEqual(24);
-    expect(metrics.outlineStyle).toBe('solid');
-    expect(metrics.outlineWidth).toBeGreaterThanOrEqual(2);
-  });
+  }
 });
