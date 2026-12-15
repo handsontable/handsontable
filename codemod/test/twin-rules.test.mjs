@@ -110,6 +110,17 @@ describe('twin rules of two migrations report one spot once', () => {
     });
   }
 
+  it('reports each Pikaday rule of a stylesheet once when the earlier migration lists them as one entry', async() => {
+    const source = '.pika-single { top: 0; }\n'.repeat(4) + '.pika-title { top: 0; }\n'.repeat(2);
+    const { ids, versions } = SHAPES['a Pikaday selector in a stylesheet'];
+    const early = await run(source, ['18.0.0'], ids, 'a.css');
+    const both = await run(source, versions, ids, 'a.css');
+
+    assert.deepEqual(both.entries.map(entry => [entry.ruleId, entry.lines]),
+      [['18.0.0/pikaday-leftovers', [1, 2, 3, 4, 5, 6]]]);
+    assert.equal(both.entries[0].message, early.entries[0].message);
+  });
+
   it('keeps a marker for each of two different spots', async() => {
     const source = `${HEAD}${SHAPES['a resize-state call whose result is used'].code}`
       + 'const heights = hot.getPlugin(\'manualRowResize\').loadManualRowHeights();\n';
@@ -217,6 +228,19 @@ describe('twin rules of two migrations report one spot once', () => {
       }
 
       assert.equal(text, chained.output, file);
+    }
+  });
+
+  it('lists every twin of a twin, oldest first, so a step-by-step upgrade finds the marker of any of them', () => {
+    const byId = new Map(manifests.flatMap(manifest => manifest.rules.map(rule => [rule.id, rule])));
+    const versionOf = id => parseVersion(id.split('/')[0]);
+
+    for (const rule of byId.values()) {
+      const twins = rule.twins ?? [];
+
+      assert.deepEqual(twins.flatMap(id => byId.get(id).twins ?? []).filter(id => !twins.includes(id)), [], rule.id);
+      assert.deepEqual(twins, [...twins].sort((x, y) => compareVersions(versionOf(x), versionOf(y))), rule.id);
+      assert.equal(new Set(twins).size, twins.length, rule.id);
     }
   });
 
@@ -346,5 +370,260 @@ describe('a chained run keeps the earlier twin and says what the later one says'
     const entries = result.entries.filter(item => item.severity === 'manual');
 
     assert.equal(entries.length, 1, 'both rules look at the first statement only');
+  });
+});
+
+const WRAPPERS = { '15.0.0': '@handsontable/react', '16.0.0': '@handsontable/angular', '16.1.0': '@handsontable/vue' };
+
+/**
+ * Run three migrations that each report the import of one package, and a 17.0.0 one that reports all three.
+ *
+ * @param {string} source File text.
+ * @param {object} [args] Arguments.
+ * @param {string[]} [args.versions] The migrations in the plan.
+ * @param {string} [args.filePath] File name.
+ * @returns {Promise<{output: string, changed: boolean, entries: object[]}>} The outcome.
+ */
+function runWrappers(source, { versions = [...Object.keys(WRAPPERS), '17.0.0'], filePath = 'a.js' } = {}) {
+  const all = Object.values(WRAPPERS);
+  const twins = Object.keys(WRAPPERS).map(version => `${version}/wrapper`);
+
+  return transformFile({
+    filePath,
+    source,
+    plan: buildPlan(versions.map(version => ({
+      version,
+      rules: [{
+        id: `${version}/wrapper`,
+        kind: 'detect',
+        safe: false,
+        version,
+        files: ['js'],
+        requires: 'none',
+        match: { import: version === '17.0.0' ? all : [WRAPPERS[version]] },
+        message: `Replace this import, says ${version}.`,
+        guideUrl: `https://example.com/${version}`,
+        ...(version === '17.0.0' ? { twins } : {}),
+      }],
+    }))),
+    options: {},
+  });
+}
+
+const spots = result => result.entries.map(entry => `${entry.ruleId}:${(entry.lines ?? [entry.line]).join(',')}`);
+const importsOf = (name, count) => Array.from({ length: count }, (_, index) => `import ${name}${index} from '`
+  + `@handsontable/${name}';\n`).join('');
+
+describe('a later rule that repeats several earlier ones', () => {
+  const three = 'import { A } from \'@handsontable/react\';\nimport { B } from \'@handsontable/angular\';\n'
+    + 'import { C } from \'@handsontable/vue\';\n';
+
+  it('leaves one entry and one marker per spot, each owned by the rule that found it first', async() => {
+    const first = await runWrappers(three);
+    const second = await runWrappers(first.output);
+
+    assert.deepEqual(spots(first), ['15.0.0/wrapper:1', '16.0.0/wrapper:2', '16.1.0/wrapper:3']);
+    assert.ok(first.entries.every(entry => entry.message === 'Replace this import, says 17.0.0.'));
+    assert.equal(todos(first.output), 3, first.output);
+    assert.equal(second.changed, false, second.output);
+    assert.equal(second.entries.length, 3);
+  });
+
+  it('keeps the spot of a migration that the range leaves out, owned by the later rule', async() => {
+    const result = await runWrappers(three, { versions: ['16.1.0', '17.0.0'] });
+
+    assert.deepEqual(spots(result), ['16.1.0/wrapper:3', '17.0.0/wrapper:1', '17.0.0/wrapper:2']);
+    assert.equal(todos(result.output), 3, result.output);
+  });
+
+  it('leaves no second marker when the migrations run one at a time', async() => {
+    let text = three;
+
+    for (const version of [...Object.keys(WRAPPERS), '17.0.0']) {
+      text = (await runWrappers(text, { versions: [version] })).output;
+    }
+
+    assert.equal(todos(text), 3, text);
+    assert.doesNotMatch(text, /TODO\(handsontable-codemod 17\.0\.0/);
+  });
+
+  for (const [label, line] of Object.entries({
+    'in the order of the migrations': 'import { A } from \'@handsontable/react\'; '
+      + 'import { B } from \'@handsontable/vue\';\n',
+    'in the other order': 'import { B } from \'@handsontable/vue\'; import { A } from \'@handsontable/react\';\n',
+  })) {
+    it(`reports two spots of one line once each, ${label}`, async() => {
+      const result = await runWrappers(line);
+
+      assert.deepEqual(spots(result), ['15.0.0/wrapper:1', '16.1.0/wrapper:1']);
+    });
+  }
+
+  it('merges a group the later rule collapses into the entries of the earlier rules, without a wrong count', async() => {
+    const source = importsOf('react', 3) + importsOf('angular', 3);
+    const result = await runWrappers(source);
+
+    assert.deepEqual(spots(result), ['15.0.0/wrapper:1', '15.0.0/wrapper:2', '15.0.0/wrapper:3', '16.0.0/wrapper:4',
+      '16.0.0/wrapper:5', '16.0.0/wrapper:6']);
+    assert.ok(result.entries.every(entry => entry.message === 'Replace this import, says 17.0.0.'));
+    assert.equal(todos(result.output), 6, result.output);
+  });
+
+  it('keeps the count of the earlier group when both rules collapse', async() => {
+    const result = await runWrappers(importsOf('react', 6) + importsOf('angular', 1));
+
+    assert.deepEqual(spots(result), ['15.0.0/wrapper:1,2,3,4,5,6', '16.0.0/wrapper:7']);
+    assert.equal(result.entries[0].message, 'Replace this import, says 17.0.0. This part has 6 matches.');
+    assert.equal(result.entries[1].message, 'Replace this import, says 17.0.0.');
+  });
+
+  it('loses no spot that only the later rule finds', async() => {
+    const seven = await runWrappers(importsOf('vue', 6) + importsOf('react', 1), { versions: ['16.1.0', '17.0.0'] });
+    const eight = await runWrappers(importsOf('react', 2) + importsOf('vue', 6), { versions: ['16.1.0', '17.0.0'] });
+
+    assert.deepEqual(spots(seven), ['16.1.0/wrapper:1,2,3,4,5,6', '17.0.0/wrapper:7']);
+    assert.equal(seven.entries[1].message, 'Replace this import, says 17.0.0.');
+    assert.equal(todos(seven.output), 7, seven.output);
+    assert.deepEqual(spots(eight), ['16.1.0/wrapper:3,4,5,6,7,8', '17.0.0/wrapper:1,2']);
+    assert.equal(eight.entries[1].message, 'Replace this import, says 17.0.0. This part has 2 matches.');
+  });
+
+  it('gives line numbers of the file in a Vue script block', async() => {
+    const result = await runWrappers(`<template><div /></template>\n<script>\n${three}</script>\n`,
+      { filePath: 'a.vue' });
+
+    assert.deepEqual(spots(result), ['15.0.0/wrapper:3', '16.0.0/wrapper:4', '16.1.0/wrapper:5']);
+  });
+
+  /**
+   * Run fake rules that hand their own entries to the context, under the ids of their migrations.
+   *
+   * @param {string} source File text.
+   * @param {Record<string, (ctx: object, id: string) => void>} rules What each rule does, by id, oldest first.
+   * @param {object} [fields] Fields for every rule.
+   * @returns {Promise<{output: string, entries: object[]}>} The outcome.
+   */
+  function runFake(source, rules, fields = {}) {
+    const ids = Object.keys(rules);
+    const last = ids.at(-1);
+    const transform = {
+      kinds: ['detect', 'callUnwrap'],
+      fileKinds: ['js'],
+      apply: (ctx, selected) => selected.forEach(rule => rules[rule.id](ctx, rule.id)),
+      rescue: selected => selected,
+    };
+
+    return transformFile({
+      filePath: 'a.js',
+      source,
+      plan: buildPlan(ids.map((id) => {
+        const version = id.split('/')[0];
+
+        return {
+          version,
+          rules: [{ id,
+            kind: 'detect',
+            safe: true,
+            version,
+            guideUrl: `https://example.com/${version}`,
+            ...(id === last ? { twins: ids.slice(0, -1) } : {}),
+            ...fields }],
+        };
+      })),
+      registry: createRegistry([transform], ['detect', 'callUnwrap'], new Set()),
+      options: {},
+    });
+  }
+
+  const told = result => result.entries.map(entry => `${entry.ruleId}: ${entry.message}`);
+  const replaceCalls = (...names) => (ctx, id) => ctx.root.find(ctx.j.CallExpression)
+    .filter(path => names.includes(path.node.callee.name))
+    .forEach(path => ctx.todo(path, id, `Replace ${path.node.callee.name}(), says ${id.split('/')[0]}.`));
+
+  it('gives each of two spots of one line the text of the later rule for that spot, in either order', async() => {
+    for (const source of ['const a = first(), b = second();\n', 'const a = second(), b = first();\n']) {
+      const result = await runFake(source, {
+        '15.0.0/call': replaceCalls('first'),
+        '16.0.0/call': replaceCalls('second'),
+        '17.0.0/call': replaceCalls('first', 'second'),
+      });
+
+      assert.deepEqual(told(result), [
+        '15.0.0/call: Replace first(), says 17.0.0.',
+        '16.0.0/call: Replace second(), says 17.0.0.',
+      ], source);
+    }
+  });
+
+  it('keeps a spot that only the later rule finds next to one of an earlier rule on the same line', async() => {
+    for (const source of ['const a = first(), b = second();\n', 'const a = second(), b = first();\n']) {
+      const result = await runFake(source, {
+        '16.0.0/call': replaceCalls('second'),
+        '17.0.0/call': replaceCalls('first', 'second'),
+      });
+
+      assert.deepEqual(told(result).sort(), [
+        '16.0.0/call: Replace second(), says 17.0.0.',
+        '17.0.0/call: Replace first(), says 17.0.0.',
+      ], source);
+      assert.equal(todos(result.output), 2, result.output);
+    }
+  });
+
+  it('pairs no spot with an edit of the earlier rule, also when no rule knows the column', async() => {
+    const result = await runFake('call();\n', {
+      '16.0.0/a': (ctx, ruleId) => ctx.report({ ruleId, severity: 'changed', line: 1, message: 'Rewrote it.' }),
+      '17.0.0/a': (ctx, ruleId) => ctx.report({ ruleId, severity: 'manual', line: 1, message: 'Check the rest.' }),
+    }, { kind: 'callUnwrap' });
+
+    assert.deepEqual(told(result), ['16.0.0/a: Rewrote it.', '17.0.0/a: Check the rest.']);
+  });
+
+  it('keeps the count of the earlier group when the later rule leaves its note with `ctx.todo()`', async() => {
+    const result = await runFake('a();\nb();\n', {
+      '16.0.0/a': (ctx, ruleId) => ctx.report({
+        ruleId, severity: 'manual', line: 1, lines: [1, 2], message: 'Early. This part has 2 matches.',
+      }),
+      '17.0.0/a': (ctx, ruleId) => ctx.root.find(ctx.j.CallExpression)
+        .forEach(path => ctx.todo(path, ruleId, 'Late.')),
+    });
+
+    assert.deepEqual(told(result), ['16.0.0/a: Late. This part has 2 matches.']);
+  });
+
+  it('pairs the spots of rules that ask for a look (`review`)', async() => {
+    const look = (ctx, ruleId) => ctx.report({
+      ruleId, severity: 'manual', line: 1, message: `Look, says ${ruleId}.`,
+    });
+    const result = await runFake('call();\n', { '16.0.0/a': look, '17.0.0/a': look },
+      { safe: false, severity: 'review' });
+
+    assert.deepEqual(told(result), ['16.0.0/a: Look, says 17.0.0/a.']);
+    assert.equal(result.entries[0].severity, 'review');
+  });
+
+  it('keeps the suggestions and the marker places of the spots that stay with the later rule', async() => {
+    const result = await runFake('a();\nb(); c();\nd();\n', {
+      '16.0.0/a': (ctx, ruleId) => ctx.report({
+        ruleId, severity: 'manual', line: 1, markColumn: 0, message: 'Early.',
+      }),
+      '17.0.0/a': (ctx, ruleId) => ctx.report({
+        ruleId,
+        severity: 'manual',
+        line: 1,
+        lines: [1, 2, 3],
+        markColumns: [0, 5, 0],
+        suggestions: [1, 2, 3].map(line => ({ line, code: `fix${line}` })),
+        spotMessage: 'Late.',
+        message: 'Late. This part has 3 matches.',
+      }),
+    });
+
+    assert.deepEqual(told(result), ['16.0.0/a: Late.', '17.0.0/a: Late. This part has 2 matches.']);
+    assert.deepEqual(result.entries[1].lines, [2, 3]);
+    assert.deepEqual(result.entries[1].suggestions, [{ line: 2, code: 'fix2' }, { line: 3, code: 'fix3' }]);
+    assert.match(result.output, /\/\/ TODO\(handsontable-codemod 16\.0\.0\/a\)[^\n]*\na\(\);\n/);
+    assert.match(result.output, /\bb\(\);\s*\/\/ TODO\(handsontable-codemod 17\.0\.0\/a\)[^\n]*\n\s*c\(\);/,
+      result.output);
   });
 });

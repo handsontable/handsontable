@@ -588,3 +588,16 @@ export function lineOf(target) {
 
   return node?.loc?.start?.line ?? node?.source?.start?.line ?? null;
 }
+
+/**
+ * Column of a js node or a postcss node, to tell two spots of one line apart. The two parsers count from a different
+ * number, so compare columns of one part only.
+ *
+ * @param {object} target An AST node, a NodePath, or a postcss node.
+ * @returns {number|undefined} The column, or `undefined` when the node has none.
+ */
+export function columnOf(target) {
+  const node = target?.node ?? target;
+
+  return node?.loc?.start?.column ?? node?.source?.start?.column;
+}

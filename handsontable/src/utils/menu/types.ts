@@ -13,7 +13,8 @@ export type PredefinedMenuItemKey =
   | '---------' | 'remove_row' | 'remove_col' | 'clear_column' | 'undo' | 'redo'
   | 'make_read_only' | 'alignment' | 'cut' | 'copy' | 'copy_column_headers_only'
   | 'copy_with_column_group_headers' | 'copy_with_column_headers' | 'freeze_column'
-  | 'unfreeze_column' | 'borders' | 'commentsAddEdit' | 'commentsRemove' | 'commentsReadOnly'
+  | 'unfreeze_column' | 'move_column_left' | 'move_column_right' | 'move_row_up' | 'move_row_down'
+  | 'borders' | 'commentsAddEdit' | 'commentsRemove' | 'commentsReadOnly'
   | 'mergeCells' | 'add_child' | 'detach_from_parent' | 'hidden_columns_hide' | 'hidden_columns_show'
   | 'hidden_rows_hide' | 'hidden_rows_show' | 'filters' | 'export_file'
   | 'row_selection_remove' | 'row_selection_clear' | DeprecatedFiltersMenuItemKey;

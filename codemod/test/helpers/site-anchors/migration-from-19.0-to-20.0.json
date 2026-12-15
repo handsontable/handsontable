@@ -114,12 +114,17 @@
     },
     {
       "level": 3,
-      "markdown": "22. The filter panel is a section of the column menu",
+      "markdown": "22. Moving columns and rows adds menu items and a keyboard shortcut",
+      "id": "moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut"
+    },
+    {
+      "level": 3,
+      "markdown": "23. The filter panel is a section of the column menu",
       "id": "the-filter-panel-is-a-section-of-the-column-menu"
     },
     {
       "level": 3,
-      "markdown": "23. Menus are lists, and `hotMenu` is removed",
+      "markdown": "24. Menus are lists, and `hotMenu` is removed",
       "id": "menus-are-lists-and-hotmenu-is-removed"
     },
     {

@@ -43,7 +43,8 @@ carries what the plugin owns, what it does not, and the traps specific to it. Tw
 and are worth knowing by name: `src/plugins/base/AGENTS.md` holds the plugin contract itself (the five
 statics, the `onUpdateSettings` state machine, hard conflicts, and the full `PLUGIN_PRIORITY` table with
 its load-bearing orderings), `src/utils/manualResize/AGENTS.md` holds the drag gesture and helpers the
-two resize plugins share, and `src/utils/menu/AGENTS.md` holds the menu library (`Menu`, `ItemsFactory`,
+two resize plugins share, `src/utils/manualMove/AGENTS.md` holds the keyboard move and the menu items the two move
+plugins share (`keyboardMove.ts`, `stepMove.ts`, `menuItems.ts`), and `src/utils/menu/AGENTS.md` holds the menu library (`Menu`, `ItemsFactory`,
 `registerMenuEntries()`) that ContextMenu, DropdownMenu, and the plugins adding menu items share. When a plugin-specific rule is discovered, it belongs in that plugin's file, not here.
 
 ## Three Coordinate Systems

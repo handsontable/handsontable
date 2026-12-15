@@ -1,0 +1,52 @@
+{
+  "page": "migration-from-14.6-to-15.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-14.6-to-15.0/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 8). The levels are the same there. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not. The switch of the React wrapper is a change with no number in its heading, so `changes` lists it with the numbered ones.",
+  "changes": [
+    "introducing-the-new-react-wrapper",
+    "removal-of-settings-property",
+    "custom-renderer-changes",
+    "custom-editor-changes"
+  ],
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Introducing the new React wrapper",
+      "id": "introducing-the-new-react-wrapper"
+    },
+    {
+      "level": 3,
+      "markdown": "Key changes",
+      "id": "key-changes"
+    },
+    {
+      "level": 2,
+      "markdown": "Warning messages",
+      "id": "warning-messages"
+    },
+    {
+      "level": 2,
+      "markdown": "Migration steps",
+      "id": "migration-steps"
+    },
+    {
+      "level": 3,
+      "markdown": "1. Removal of `settings` property",
+      "id": "removal-of-settings-property"
+    },
+    {
+      "level": 3,
+      "markdown": "2. Custom renderer changes",
+      "id": "custom-renderer-changes"
+    },
+    {
+      "level": 3,
+      "markdown": "3. Custom editor changes",
+      "id": "custom-editor-changes"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}

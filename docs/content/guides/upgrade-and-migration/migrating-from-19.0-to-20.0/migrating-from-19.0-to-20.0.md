@@ -50,6 +50,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The `autocomplete` and `dropdown` lists are a listbox](#the-autocomplete-and-dropdown-lists-are-a-listbox) | CSS, code, or tests that reach into the list of an `autocomplete` or `dropdown` editor: `.autocompleteEditor`, or `.handsontable.listbox` and table cells of these two lists (the `handsontable` cell type keeps them); custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `htEditor`, `htContainer`, or `htOptions`; cells that set the `handsontable` option; CSS on `.handsontableEditor` for the `multiselect` editor | Target `.ht-editor__list` and `.ht-listbox__option`; read choices from the editor, not from a nested grid |
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
 | [A `dropdownMenu` entry with a `render` function is a section](#a-dropdownmenu-entry-with-a-render-function-is-a-section) | `dropdownMenu` arrays that hold an object with a `render` function | Rename a `render` property that is your own. To draw an item, use `renderer` |
+| [Moving columns and rows adds menu items and a keyboard shortcut](#moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut) | Grids with `contextMenu: true` and `manualColumnMove` or `manualRowMove`; apps that use <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> themselves | Nothing, unless you want the 19.x context menu: remove the move keys in an `afterContextMenuDefaultOptions` listener added with `addHook()` and order index `2`, or list the items you want |
 | [The filter panel is a section of the column menu](#the-filter-panel-is-a-section-of-the-column-menu) | `dropdownMenu` settings that list `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, or `filter_action_bar`; menu hooks that look for those keys; CSS, code, or tests that reach the filter controls as `td` cells of the menu; keyboard tests of the menu | Nothing for the five keys until 21.0, where they are removed: list `'filters'` and pick the parts with `filters.panel` and `filters.conditions`; select the parts by their class names without `td` |
 | [Menus are lists, and `hotMenu` is removed](#menus-are-lists-and-hotmenu-is-removed) | CSS, code, or tests that reach into a context menu, column menu, submenu, or sheets bar menu through `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, or `.wtHolder`; CSS that uses the 19.x class names of the menus or the filter panel (legacy, kept); code that reads `menu.hotMenu`; custom item renderers that use their first argument; keyboard tests that expect the arrow keys to skip disabled items; code that listens to the grid's keyboard hooks while a menu is open | Select items as `.ht-menu__item`; move to the `ht-menu` and `ht-filters-panel` class names when you can; read the menu through `getSelectedItem()`, `getSelectedIndex()`, and `getItemElement()`; read the grid instance from the renderer's first argument |
 
@@ -1000,7 +1001,56 @@ dropdownMenu: [{ key: 'note', name: 'Note', render(element) { /* ... */ } }],
 
 **Do this:** if `render` is a property of your own on a menu item, rename it. To draw the content of an item, use `renderer`. To add a section, give the entry a `key` and a `title`.
 
-### 22. The filter panel is a section of the column menu
+### 22. Moving columns and rows adds menu items and a keyboard shortcut
+
+Moving a column or a row no longer needs a drag. While the [`ManualColumnMove`](@/api/manualColumnMove.md) plugin is enabled, the default [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md) gains two items: **Move column left** (`move_column_left`) and **Move column right** (`move_column_right`). While the [`ManualRowMove`](@/api/manualRowMove.md) plugin is enabled, the default context menu gains **Move row up** (`move_row_up`) and **Move row down** (`move_row_down`). A separator comes before them. The [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md) does not gain them by default. It offers `move_column_left` and `move_column_right` as keys you can list.
+
+Both plugins also add a [keyboard shortcut](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md): <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> starts a move of the selected columns or rows, the arrow keys move them, <kbd>**Enter**</kbd> ends the move, and <kbd>**Escape**</kbd> puts them back.
+
+In 19.x, `contextMenu: true` showed none of these items, and the shortcut did nothing.
+
+```js
+// 19.x: the context menu has no move items
+// 20.0: for a cell or a column selection, the context menu gains "Move column left" and
+// "Move column right"; for a whole-row selection, it gains "Move row up" and "Move row down"
+const hot = new Handsontable(container, {
+  contextMenu: true,
+  manualColumnMove: true,
+  manualRowMove: true,
+});
+```
+
+A menu you configure as a list of items shows only the items you list. If one of your entries uses one of the four move keys, that entry becomes the move item and keeps every property you don't set, as [step 20](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) describes. A `callback` you set replaces the move, but the item still follows the move item's hidden and disabled rules: a `move_row_up` entry shows only for a selection of whole rows, and is disabled at the first row. Give an item of your own a key of its own.
+
+**Do this:** nothing, unless you want the context menu as it was in 19.x. Remove the move keys in an
+[`afterContextMenuDefaultOptions`](@/api/hooks.md#aftercontextmenudefaultoptions) listener that you add with
+[`addHook()`](@/api/core.md#addhook) and an order index of `2`. A listener with a higher order index runs after the
+plugins' own listeners, also after a plugin restarts on [`updateSettings()`](@/api/core.md#updatesettings). A listener
+in the settings object removes the items only until a plugin restarts, because the plugin adds its hooks again after
+the settings listener. The context menu drops a separator that has no item after it.
+
+```js
+const moveKeys = ['move_column_left', 'move_column_right', 'move_row_up', 'move_row_down'];
+
+const hot = new Handsontable(container, {
+  contextMenu: true,
+  manualColumnMove: true,
+  manualRowMove: true,
+});
+
+hot.addHook('afterContextMenuDefaultOptions', (options) => {
+  options.items = options.items.filter(item => !moveKeys.includes(item.key));
+}, 2);
+```
+
+You can also list the items of a menu yourself, as an array.
+
+If your app uses <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> for an action of its own,
+the grid now takes the key while it has the focus, a move plugin is enabled, and a move can start: for columns, with a cell or a column selected;
+for rows, with whole rows or a row header selected. The key then no longer reaches your listener. Move your action to
+another key.
+
+### 23. The filter panel is a section of the column menu
 
 In 19.x, the [column filter](@/guides/columns/column-filter/column-filter.md) controls were five items of the column menu, each drawn in a menu row: `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, and `filter_action_bar`. In 20.0, they are one panel, drawn below the menu items as a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a `fieldset.ht-menu__section.ht-filters-panel` outside the element with the `menu` role. A form control inside a menu is invalid markup, and assistive technology did not announce these controls.
 
@@ -1041,7 +1091,7 @@ What else changed:
 **Do this:** before 21.0, replace the deprecated keys with `'filters'`, and move the choice of parts to `filters.panel` and `filters.conditions`. Update selectors that start with `td.htFiltersMenu` to the `ht-filters-panel__*` class names.
 
 
-### 23. Menus are lists, and `hotMenu` is removed
+### 24. Menus are lists, and `hotMenu` is removed
 
 In 19.x, each menu was a Handsontable instance of its own: the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md), the [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md), their submenus, and the sheets bar menus drew one table row per item. In 20.0, a menu draws its items as a `ul.ht-menu__list` with one `li.ht-menu__item` per item, inside a `div.ht-menu` container. The menus open in the same place, with the same size and the same look. The theme draws the menu box on `ul.ht-menu__list`, and a menu taller than the viewport scrolls inside that element.
 

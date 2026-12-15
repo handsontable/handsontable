@@ -407,6 +407,26 @@
       "message": "Check this render function on a menu item, in a file that builds a column menu. Handsontable 20.0 reads an entry of the dropdownMenu list with a render function as a section: a group of controls drawn below the menu items, which needs a key and a title, and is left out of the menu without either. In 19.x the menu never read render, so the function did nothing. If the function is your own bookkeeping, rename it. If you meant to draw the item, use renderer."
     },
     {
+      "id": "20.0.0/move-menu-items-in-defaults",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut",
+      "example": {
+        "before": "const hot = new Handsontable(container, {\n  contextMenu: true,\n  manualColumnMove: true,\n});",
+        "after": "const hot = new Handsontable(container, {\n  contextMenu: true,\n  manualColumnMove: true,\n});\nconst moveKeys = ['move_column_left', 'move_column_right', 'move_row_up', 'move_row_down'];\n\n// A later order index runs after the plugins' own listeners, also after they restart.\nhot.addHook('afterContextMenuDefaultOptions', (options) => {\n  options.items = options.items.filter(item => !moveKeys.includes(item.key));\n}, 2);"
+      },
+      "match": {
+        "anyOf": [
+          { "property": "contextMenu", "valueIs": true, "siblingKey": "manualColumnMove", "siblingValueIsNot": [false, null] },
+          { "property": "contextMenu", "valueIs": true, "siblingKey": "manualRowMove", "siblingValueIsNot": [false, null] }
+        ]
+      },
+      "message": "Check the default context menu of this grid. Handsontable 20.0 adds Move column left and Move column right to the default context menu while manualColumnMove is on, and Move row up and Move row down while manualRowMove is on. In 19.x the default context menu had no move items. If you want the 19.x menu, remove the move keys in an afterContextMenuDefaultOptions listener added with hot.addHook() and order index 2, or list the menu items yourself. The default column menu (dropdownMenu: true) gets no move items. The grid also takes Ctrl/Cmd+Alt+G for the keyboard move. This rule cannot see a grid whose contextMenu is an empty object ({}), which also shows the default items, a Vue or Angular template, or a JSX attribute written without a value (<HotTable contextMenu manualRowMove />). It does not look for your own Ctrl/Cmd+Alt+G binding, so search for it yourself."
+    },
+    {
       "id": "20.0.0/filters-panel-menu-keys",
       "kind": "detect",
       "safe": false,

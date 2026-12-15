@@ -21,8 +21,10 @@ import type { default as Viewport } from './viewport/viewport';
 import type { default as Overlays } from './overlay/overlays';
 import type { SelectionManager } from './selection/manager';
 import type { Overlay } from './overlay/regions/_base';
+import type { TopOverlay } from './overlay/regions/topOverlay';
 import type { InlineEndOverlay } from './overlay/regions/inlineEndOverlay';
 import type { GeometryReader } from './domMeasure/geometryReader';
+import { RowScrollScale } from './overlay/scroll/rowScrollScale';
 import type { RowSizeSource, ColumnSizeSource } from './axisSizing/axisSizeSource';
 import { DefaultRowSizeSource, DefaultColumnSizeSource } from './axisSizing/defaultSizeSource';
 import type { default as EventManager } from '../../../eventManager';
@@ -46,6 +48,9 @@ export interface EngineContext {
   // shared instance is required (unlike `geometryReader`, which is shared for its future per-draw cache).
   rowSizeSource: RowSizeSource;
   columnSizeSource: ColumnSizeSource;
+  // Maps the vertical scroll offset onto the rows once they are taller than one element can be. The
+  // master's is the one in use: the hider writer sets it and the overlays read it, so they share it.
+  rowScrollScale: RowScrollScale;
   /**
    * Creates a fresh `EventManager` bound to the instance. Each module gets its own manager (matching
    * the previous `this.eventManager` getter), so the factory calls this once and stores the result —
@@ -68,7 +73,7 @@ export interface EngineContext {
   getParentTableOffset: () => { top: number; left: number } | number;
   getColumnHeaders: () => Function[];
   getRowHeaders: () => Function[];
-  getTopOverlay: () => Overlay;
+  getTopOverlay: () => TopOverlay;
   getInlineStartOverlay: () => Overlay;
   getInlineEndOverlay: () => InlineEndOverlay;
   getBottomOverlay: () => Overlay;
@@ -95,6 +100,7 @@ export function buildContext(wot: WalkontableInstance): EngineContext {
     geometryReader: wot.domBindings.geometryReader,
     rowSizeSource: new DefaultRowSizeSource(wot.wtSettings),
     columnSizeSource: new DefaultColumnSizeSource(wot.wtSettings),
+    rowScrollScale: new RowScrollScale(),
     makeEventManager: () => wot.eventManager,
     getFacade: () => wot.wtSettings.getSetting<Function>('facade', wot),
     isDrawn: () => wot.drawn,

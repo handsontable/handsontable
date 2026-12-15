@@ -177,7 +177,7 @@ test('rc-build refuses a branch that moved after the dispatch, before it writes 
 test('the RC npm publish skips a package version that is already on npm', () => {
   const body = step('rc-publish', 'Publish');
   const check = body.indexOf('https://registry.npmjs.org/');
-  const publish = body.indexOf('npm publish "./$TARBALL" --tag rc');
+  const publish = body.indexOf('npm publish "./$TARBALL" --tag "$NPM_TAG"');
 
   assert.ok(publish > -1, 'rc-publish lost its npm publish command');
   assert.ok(check > -1 && check < publish, 'the loop must ask the registry for each version before it publishes it');

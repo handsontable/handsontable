@@ -1,0 +1,61 @@
+{
+  "page": "migration-from-16.0-to-16.1",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-16.0-to-16.1/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 11). The levels are the same there. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "1. Migrate from legacy styles to Classic theme",
+      "id": "migrate-from-legacy-styles-to-classic-theme"
+    },
+    {
+      "level": 3,
+      "markdown": "What changed",
+      "id": "what-changed"
+    },
+    {
+      "level": 3,
+      "markdown": "Why this change",
+      "id": "why-this-change"
+    },
+    {
+      "level": 3,
+      "markdown": "How to migrate",
+      "id": "how-to-migrate"
+    },
+    {
+      "level": 4,
+      "markdown": "Step 1: Update CSS imports",
+      "id": "update-css-imports"
+    },
+    {
+      "level": 4,
+      "markdown": "Step 2: Update theme configuration",
+      "id": "update-theme-configuration"
+    },
+    {
+      "level": 4,
+      "markdown": "Step 3: Choose your variant",
+      "id": "choose-your-variant"
+    },
+    {
+      "level": 4,
+      "markdown": "Step 4: Customize with CSS variables (optional)",
+      "id": "customize-with-css-variables-optional"
+    },
+    {
+      "level": 3,
+      "markdown": "What to expect",
+      "id": "what-to-expect"
+    },
+    {
+      "level": 3,
+      "markdown": "Timeline",
+      "id": "timeline"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}

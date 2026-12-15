@@ -24,13 +24,14 @@ delete GIT_ENV.GIT_DIR;
 delete GIT_ENV.GIT_WORK_TREE;
 
 /**
- * Creates a repository with `master` (also as `origin/master`) and `release/19.1.0` checked out.
+ * Creates a repository with `master` (also as `origin/<target>`) and `release/19.1.0` checked out.
  * Each file in `conflicting` gets a different change on both branches.
  *
  * @param {string[]} [conflicting] The files both branches change.
+ * @param {string} [target] The branch the release merges into.
  * @returns {string} The repository directory.
  */
-function createRepo(conflicting = []) {
+function createRepo(conflicting = [], target = 'master') {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-check-'));
   const git = (...args) => execFileSync('git', args, { cwd, env: GIT_ENV, stdio: 'ignore' });
   const commit = (files, content) => {
@@ -42,7 +43,7 @@ function createRepo(conflicting = []) {
   git('init', '--initial-branch=master');
   commit(['CHANGELOG.md', 'README.md', 'pnpm-lock.yaml'], 'base\n');
   commit(['README.md', ...conflicting], 'hotfix\n');
-  git('update-ref', 'refs/remotes/origin/master', 'master');
+  git('update-ref', `refs/remotes/origin/${target}`, 'master');
   git('checkout', '-b', 'release/19.1.0', 'HEAD~1');
   commit(['CHANGELOG.md', ...conflicting], 'release\n');
 
@@ -53,10 +54,11 @@ function createRepo(conflicting = []) {
  * Runs the script in a directory. Throws when it exits with a non-zero code.
  *
  * @param {string} cwd The directory.
+ * @param {string[]} [target] The merge target, when it is not the default.
  * @returns {string} What it prints.
  */
-function run(cwd) {
-  return execFileSync('bash', [SCRIPT, 'release/19.1.0'], {
+function run(cwd, ...target) {
+  return execFileSync('bash', [SCRIPT, 'release/19.1.0', ...target], {
     cwd,
     env: GIT_ENV,
     encoding: 'utf8',
@@ -70,6 +72,11 @@ test('prints nothing when the release branch merges cleanly', () => {
 
 test('prints a conflict notice when it does not', () => {
   assert.equal(run(createRepo(['README.md'])), CONFLICTS);
+});
+
+test('checks an LTS patch against its LTS branch, and names that branch', () => {
+  assert.equal(run(createRepo(['README.md'], 'lts/18.x'), 'lts/18.x'), CONFLICTS.replaceAll('`master`', '`lts/18.x`'));
+  assert.equal(run(createRepo([], 'lts/18.x'), 'lts/18.x'), '');
 });
 
 test('prints nothing when pnpm-lock.yaml is the only conflict, as the stable merge resolves it', () => {

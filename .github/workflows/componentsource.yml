@@ -21,7 +21,7 @@ on:
     # are explicit and testable. Excluding develop was already redundant:
     # `release` is tag-based, so a develop `head_branch` can only arrive as
     # `workflow_run` (the chained `experimental` publish) or as a
-    # `workflow_dispatch` (the on-demand `experimental` publish) — and neither
+    # `workflow_dispatch` (the on-demand `experimental` publish, or `cut-release`) — and neither
     # passes either arm of that `if`, because the dispatch arm also needs a
     # release/ branch. Cost is a handful of instantly-skipped
     # runs; the benefit is that a release can no longer be missed by a filter

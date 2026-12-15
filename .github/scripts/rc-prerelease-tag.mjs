@@ -9,6 +9,9 @@
  * `rcN+1`, looked for a release on `rcN`, found none, and failed. Every re-run failed the same
  * way and used one more RC number. Reading the tag from the release list has no such gap.
  *
+ * Prints nothing when the version has no pre-release. The caller decides what that means: the first
+ * RC of a patch creates one, and for an X.Y.0 it is an error.
+ *
  * Usage: gh release list --json tagName,isPrerelease --limit 100 | node rc-prerelease-tag.mjs <version>
  */
 
@@ -44,9 +47,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tag = prereleaseTag(JSON.parse(readFileSync(0, 'utf8')), version);
 
   if (tag === null) {
-    console.error(`::error::No GitHub pre-release found for ${version}. The first RC creates it; check the Releases page.`);
-    process.exit(1);
+    console.error(`No GitHub pre-release found for ${version}.`);
+  } else {
+    console.log(tag);
   }
-
-  console.log(tag);
 }
