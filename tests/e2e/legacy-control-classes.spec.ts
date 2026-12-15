@@ -3,9 +3,9 @@ import { FiltersMenuKeyboardPage } from '../fixtures/pages/FiltersMenuKeyboardPa
 
 /**
  * The form controls of the filter panel take 20.0 class names (`ht-filters-panel__*`) beside their 19.x ones
- * (`htUIInput`, `htUIButton`, `htUIRadio`, `htUISelect`). The 19.x names are deprecated, not removed: the theme
- * styles them until 21.0, also on markup an application builds itself (the radio cell recipe of the docs does).
- * A stylesheet that read the 20.0 names only left such markup unstyled.
+ * (`htUIInput`, `htUIButton`, `htUIRadio`, `htUISelect`). The 19.x names are legacy names, kept for good: the theme
+ * styles them, also on markup an application builds itself. A stylesheet that read the 20.0 names only left such
+ * markup unstyled.
  */
 test.describe('19.x form control class names keep their styles', { tag: THEMES_TAG }, () => {
   const VARIANTS = [
@@ -65,4 +65,63 @@ test.describe('19.x form control class names keep their styles', { tag: THEMES_T
       expect(styles.current).not.toEqual(styles.bare);
     });
   }
+});
+
+/**
+ * The parts of the filter panel keep their 19.x names beside the 20.0 ones too, and the theme lays out a part built
+ * with either name the same way.
+ */
+test.describe('19.x filter panel part class names keep their layout', { tag: THEMES_TAG }, () => {
+  const PARTS = [
+    { legacy: 'htFiltersMenuLabel', current: 'ht-filters-panel__label' },
+    { legacy: 'htFiltersMenuOperators', current: 'ht-filters-panel__operators' },
+    { legacy: 'htFiltersMenuActionBar', current: 'ht-filters-panel__actions' },
+    { legacy: 'htUISelectionControls', current: 'ht-filters-panel__selection' },
+    { legacy: 'htUISelectAll', current: 'ht-filters-panel__select-all' },
+    { legacy: 'htUIClearAll', current: 'ht-filters-panel__select-none' },
+  ];
+
+  test('lays out each part built with the 19.x name as one built with the 20.0 name', async({
+    page, theme, bundle,
+  }) => {
+    const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
+
+    await grid.goto();
+    await grid.openMenuWithKeyboard(0, 0);
+
+    const styles = await page.evaluate((parts) => {
+      const panel = document.querySelector('.ht-filters-panel')!;
+      const read = (className: string) => {
+        const part = document.createElement('div');
+
+        part.className = className;
+        part.textContent = 'Part';
+        panel.appendChild(part);
+
+        const computed = getComputedStyle(part);
+        const result = [
+          'display', 'whiteSpace', 'fontSize', 'lineHeight', 'paddingTop', 'paddingBottom', 'marginTop',
+          'marginBottom', 'marginLeft', 'marginRight',
+        ].map(name => `${name}: ${computed[name as 'display']}`);
+
+        part.remove();
+
+        return result;
+      };
+      const bare = read('');
+
+      return parts.map(({ legacy, current }) => ({
+        name: legacy,
+        legacy: read(legacy),
+        current: read(current),
+        styled: read(current).join() !== bare.join(),
+      }));
+    }, PARTS);
+
+    for (const part of styles) {
+      expect(part.legacy, part.name).toEqual(part.current);
+      // The comparison means something only while the 20.0 name styles the part at all.
+      expect(part.styled, part.name).toBe(true);
+    }
+  });
 });

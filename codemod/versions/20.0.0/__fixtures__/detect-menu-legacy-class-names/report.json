@@ -2,17 +2,17 @@
   "exact": true,
   "entries": [
     {
-      "ruleId": "20.0.0/menu-deprecated-class-names",
+      "ruleId": "20.0.0/menu-legacy-class-names",
       "severity": "review",
       "line": 1
     },
     {
-      "ruleId": "20.0.0/menu-deprecated-class-names",
+      "ruleId": "20.0.0/menu-legacy-class-names",
       "severity": "review",
       "line": 5
     },
     {
-      "ruleId": "20.0.0/menu-deprecated-class-names",
+      "ruleId": "20.0.0/menu-legacy-class-names",
       "severity": "review",
       "line": 9
     }

@@ -2,9 +2,9 @@
  * The class names of a menu's DOM: one BEM block, `ht-menu`, as the shared UI layer names its own blocks
  * (`ht-list`, `ht-select`, `ht-popup`).
  *
- * Every element also keeps the class name it had in 19.x (`LEGACY_*`). Those are deprecated since 20.0 and are
- * removed in 21.0: a stylesheet or a selector that reads them keeps working until then. The theme stylesheets read
- * the new names only.
+ * Every element also keeps the class name it had in 19.x (`LEGACY_*`). Those are legacy names: kept for good, with no
+ * warning, so a stylesheet or a selector that reads them keeps working. The theme stylesheets read the new names
+ * only.
  */
 export const MENU_CLASS = 'ht-menu';
 export const MENU_SUBMENU_MODIFIER = 'ht-menu--submenu';
@@ -36,47 +36,47 @@ export const MENU_SECTION_TITLE_HIDDEN_MODIFIER = 'ht-menu__section-title--hidde
 export const MENU_ITEM_ACTIVE_ATTRIBUTE = 'data-ht-active';
 
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `MENU_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `MENU_CLASS`.
  */
 export const LEGACY_MENU_CLASS = 'htMenu';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use the modifiers of `MENU_ITEM_CLASS`.
+ * The 19.x name, kept as a legacy name. Use the modifiers of `MENU_ITEM_CLASS`.
  */
 export const LEGACY_SEPARATOR_CLASS = 'htSeparator';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0.
+ * The 19.x name, kept as a legacy name.
  */
 export const LEGACY_DISABLED_CLASS = 'htDisabled';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0.
+ * The 19.x name, kept as a legacy name.
  */
 export const LEGACY_SUBMENU_CLASS = 'htSubmenu';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0.
+ * The 19.x name, kept as a legacy name.
  */
 export const LEGACY_CUSTOM_CLASS = 'htCustomMenuRenderer';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0.
+ * The 19.x name, kept as a legacy name.
  */
 export const LEGACY_UNSELECTABLE_CLASS = 'htSelectionDisabled';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `MENU_ITEM_ACTIVE_ATTRIBUTE`.
+ * The 19.x name, kept as a legacy name. Use `MENU_ITEM_ACTIVE_ATTRIBUTE`.
  */
 export const LEGACY_CURRENT_CLASS = 'current';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `MENU_LABEL_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `MENU_LABEL_CLASS`.
  */
 export const LEGACY_LABEL_CLASS = 'htItemWrapper';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `MENU_MARK_CHECKED_MODIFIER`.
+ * The 19.x name, kept as a legacy name. Use `MENU_MARK_CHECKED_MODIFIER`.
  */
 export const LEGACY_CHECKED_MARK_CLASS = 'selected';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `MENU_MARK_MIXED_MODIFIER`.
+ * The 19.x name, kept as a legacy name. Use `MENU_MARK_MIXED_MODIFIER`.
  */
 export const LEGACY_MIXED_MARK_CLASS = 'htMixed';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `MENU_SUBMENU_ICON_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `MENU_SUBMENU_ICON_CLASS`.
  */
 export const LEGACY_SUBMENU_ICON_CLASS = 'htSubmenuIcon';
 

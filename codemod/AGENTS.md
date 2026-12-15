@@ -1174,19 +1174,19 @@ The guide section 23 ("Menus are lists, and `hotMenu` is removed") has three rul
 - `20.0.0/menu-hot-menu` is a `regex` matcher (`code: true`) over js (`requires: "hot-file"`) for a read of `.hotMenu`,
   `['hotMenu']`, or a destructuring of `hotMenu` from a variable. A longer name (`hotMenuItems`) stays silent.
 
-- `20.0.0/menu-deprecated-class-names` (`review`, because the deprecated names still work until 21.0) is a `selector`
+- `20.0.0/menu-legacy-class-names` (`review`, because the legacy names keep working) is a `selector`
   matcher over stylesheets, js strings, and templates (`requires: "none"` with a `precheck` of the class roots). It reports
-  a 19.x class name of the menus and of the Filters panel that 20.0 deprecates: `.htMenu`, `.htContextMenu`,
+  a 19.x class name of the menus and of the Filters panel that 20.0 keeps as a legacy name: `.htMenu`, `.htContextMenu`,
   `.htDropdownMenu` (each also with a `Sub_<name>` suffix), `.htSheetsBarMenu`, `.htItemWrapper`, `.htSubmenuIcon`,
   `.htCustomMenuRenderer`, `.htSelectionDisabled`, the five `.htFiltersMenu*` part classes, `.htFiltersConditionsMenu`,
   `.htSelectUI`, and the `.htUI*` control classes of the panel. Generic names (`.htSeparator`, `.htDisabled`,
   `.htSubmenu`, `.current`, `.selected`, `.htMixed`) are left out on purpose: they name other elements too, and a selector
   for a menu item almost always also names the menu container, which the rule reports. A longer name
-  (`.htUISelectCaption`, `.htMenuBar`) stays silent. The `.htUI*` names may also be a project's own markup (the radio
-  recipe of the docs reuses them), so the message says to leave such a selector.
+  (`.htUISelectCaption`, `.htMenuBar`) stays silent. The `.htUI*` names may also be a project's own markup, which the
+  theme keeps styling, so the message says such a selector keeps working.
 
 Their fixtures are `detect-menu-list-markup` (css), `-js`, `-negative`, `detect-menu-hot-menu`, `-negative`, and
-`detect-menu-deprecated-class-names`, `-negative`.
+`detect-menu-legacy-class-names`, `-negative`.
 
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,

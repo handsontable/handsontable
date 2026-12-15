@@ -5,8 +5,8 @@
 
 @mixin output {
   .handsontable {
-    // The 20.0 class name and the 19.x one (deprecated, removed in 21.0), which also styles a radio an application
-    // builds with it (the radio cell recipe of the docs does).
+    // The 20.0 class name and the 19.x one (a legacy name, kept), which also styles a radio an application builds
+    // with it.
     :is(.htUIRadio, .ht-filters-panel__operator-option) {
       position: relative;
       display: inline-flex;

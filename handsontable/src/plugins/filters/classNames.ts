@@ -2,9 +2,9 @@
  * The class names of the Filters panel: one BEM block, `ht-filters-panel`, and the block of the list of conditions,
  * `ht-filters-condition-list`.
  *
- * Every element also keeps the class name it had in 19.x (`LEGACY_*`). Those are deprecated since 20.0 and are
- * removed in 21.0: a stylesheet or a selector that reads them keeps working until then, and the theme stylesheets
- * style both names.
+ * Every element also keeps the class name it had in 19.x (`LEGACY_*`). Those are legacy names: kept for good, with no
+ * warning, so a stylesheet or a selector that reads them keeps working, and the theme stylesheets style both
+ * names.
  */
 export const PANEL_CLASS = 'ht-filters-panel';
 export const PANEL_CONDITION_CLASS = 'ht-filters-panel__condition';
@@ -29,82 +29,82 @@ export const PANEL_BUTTON_CANCEL_MODIFIER = 'ht-filters-panel__button--cancel';
 export const CONDITION_LIST_CLASS = 'ht-filters-condition-list';
 
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_CONDITION_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_CONDITION_CLASS`.
  */
 export const LEGACY_CONDITION_CLASS = 'htFiltersMenuCondition';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_CONDITION_BORDERED_MODIFIER`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_CONDITION_BORDERED_MODIFIER`.
  */
 export const LEGACY_CONDITION_BORDERED_CLASS = 'border';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_OPERATORS_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_OPERATORS_CLASS`.
  */
 export const LEGACY_OPERATORS_CLASS = 'htFiltersMenuOperators';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_VALUES_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_VALUES_CLASS`.
  */
 export const LEGACY_VALUES_CLASS = 'htFiltersMenuValue';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_ACTIONS_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_ACTIONS_CLASS`.
  */
 export const LEGACY_ACTIONS_CLASS = 'htFiltersMenuActionBar';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_LABEL_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_LABEL_CLASS`.
  */
 export const LEGACY_LABEL_CLASS = 'htFiltersMenuLabel';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_SELECT_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_SELECT_CLASS`.
  */
 export const LEGACY_SELECT_CLASS = 'htUISelect';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_INPUT_CLASS`, or `PANEL_BUTTON_CLASS` for a button.
+ * The 19.x name, kept as a legacy name. Use `PANEL_INPUT_CLASS`, or `PANEL_BUTTON_CLASS` for a button.
  */
 export const LEGACY_INPUT_CLASS = 'htUIInput';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_INPUT_ICON_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_INPUT_ICON_CLASS`.
  */
 export const LEGACY_INPUT_ICON_CLASS = 'htUIInputIcon';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_OPERATOR_OPTION_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_OPERATOR_OPTION_CLASS`.
  */
 export const LEGACY_RADIO_CLASS = 'htUIRadio';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_OPERATOR_ICON_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_OPERATOR_ICON_CLASS`.
  */
 export const LEGACY_RADIO_ICON_CLASS = 'htUIRadioIcon';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_VALUE_FILTER_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_VALUE_FILTER_CLASS`.
  */
 export const LEGACY_VALUE_FILTER_CLASS = 'htUIMultipleSelect';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_SEARCH_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_SEARCH_CLASS`.
  */
 export const LEGACY_SEARCH_CLASS = 'htUIMultipleSelectSearch';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_SELECTION_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_SELECTION_CLASS`.
  */
 export const LEGACY_SELECTION_CLASS = 'htUISelectionControls';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_SELECT_ALL_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_SELECT_ALL_CLASS`.
  */
 export const LEGACY_SELECT_ALL_CLASS = 'htUISelectAll';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_SELECT_NONE_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_SELECT_NONE_CLASS`.
  */
 export const LEGACY_SELECT_NONE_CLASS = 'htUIClearAll';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_BUTTON_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_BUTTON_CLASS`.
  */
 export const LEGACY_BUTTON_CLASS = 'htUIButton';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_BUTTON_OK_MODIFIER`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_BUTTON_OK_MODIFIER`.
  */
 export const LEGACY_BUTTON_OK_CLASS = 'htUIButtonOK';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `PANEL_BUTTON_CANCEL_MODIFIER`.
+ * The 19.x name, kept as a legacy name. Use `PANEL_BUTTON_CANCEL_MODIFIER`.
  */
 export const LEGACY_BUTTON_CANCEL_CLASS = 'htUIButtonCancel';
 /**
- * @deprecated Since 20.0.0. Removed in 21.0.0. Use `CONDITION_LIST_CLASS`.
+ * The 19.x name, kept as a legacy name. Use `CONDITION_LIST_CLASS`.
  */
 export const LEGACY_CONDITION_LIST_CLASSES = 'htSelectUI htFiltersConditionsMenu';

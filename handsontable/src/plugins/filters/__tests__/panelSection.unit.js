@@ -129,8 +129,7 @@ describe('Filters: the panel as a section of the column menu', () => {
   });
 
   it('should give every part its BEM name and keep the 19.x name beside it', () => {
-    // The 19.x names are deprecated since 20.0 and removed in 21.0: a stylesheet that reads them keeps working
-    // until then.
+    // The 19.x names are legacy names, kept for good: a stylesheet that reads them keeps working.
     buildGrid({ filters: { conditions: 2 } });
 
     const menu = openMenu();

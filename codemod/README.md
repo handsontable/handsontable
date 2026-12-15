@@ -456,7 +456,7 @@ the `handsontableEditor` class), reads of `htEditor`, `htContainer`, and `htOpti
 popover close button with a selector the shared button outweighs, a menu item object whose `key` is a predefined key,
 a `render` function on a `dropdownMenu` entry, the removed Filters keys of the column menu and `td.htFiltersMenu`
 selectors, selectors that reach into a menu through its old table markup, reads of `hotMenu`, and the 19.x class names
-of the menus and the filter panel, which 20.0 deprecates (to review). The pagination and sheets bar buttons carry `ht-button` in 20.0, and
+of the menus and the filter panel, which 20.0 keeps as legacy names (to review). The pagination and sheets bar buttons carry `ht-button` in 20.0, and
 two rules ask for a look at them. One reports a selector or query of `.ht-button` for the whole grid, which now reaches
 these buttons. The other reports a stylesheet rule on one of their 19.0 class names alone, or on their focus, which the
 shared button's rules now outweigh. With `--include-draft` and no `--to`, a run from 19.0 ends at the 20.0 draft.

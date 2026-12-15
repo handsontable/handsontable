@@ -7,7 +7,7 @@
   .handsontable {
     // The list of a condition select (`plugins/filters/ui/select.ts`): the popup of a list select of
     // the shared UI layer, with the box of the menu it was until 20.0. It also keeps that menu's class,
-    // `htFiltersConditionsMenu`, deprecated since 20.0.
+    // `htFiltersConditionsMenu`, a legacy name since 20.0.
     &.ht-popup.ht-filters-condition-list {
       @include mixins.menu-box;
 
@@ -50,13 +50,16 @@
         padding-inline: calc(var(--ht-menu-item-horizontal-padding, 8px) + 2 * var(--ht-gap-size, 4px));
       }
 
-      .ht-filters-panel__actions {
+      :is(.ht-filters-panel__actions, .htFiltersMenuActionBar) {
         padding-block: calc(var(--ht-menu-item-vertical-padding, 4px) * 2) var(--ht-menu-item-vertical-padding, 4px);
       }
     }
 
+    // The layout rules of the panel's parts read the 19.x name of each part too (legacy names, kept), so markup an
+    // application builds with them keeps its 19.x look.
+
     // Menu label
-    .ht-filters-panel__label {
+    :is(.ht-filters-panel__label, .htFiltersMenuLabel) {
       font-size: var(--ht-font-size-small);
       line-height: var(--ht-line-height-small);
       font-weight: var(--ht-font-weight);
@@ -68,7 +71,7 @@
     }
 
     // Component filter by conditional
-    .ht-filters-panel__condition {
+    :is(.ht-filters-panel__condition, .htFiltersMenuCondition) {
       padding-block: calc(var(--ht-gap-size, 2px) * 3) 0;
 
       .ht-filters-panel__input {
@@ -76,16 +79,16 @@
       }
     }
 
-    .ht-filters-panel__values {
+    :is(.ht-filters-panel__values, .htFiltersMenuValue) {
       padding-block: calc(var(--ht-gap-size, 2px) * 3) 0;
       border-block-end: 1px solid var(--ht-border-color);
     }
 
-    .ht-filters-panel__operators {
+    :is(.ht-filters-panel__operators, .htFiltersMenuOperators) {
       padding-block: calc(var(--ht-gap-size, 2px) * 2) 0;
     }
 
-    .ht-filters-panel__selection {
+    :is(.ht-filters-panel__selection, .htUISelectionControls) {
       // The menu is `white-space: nowrap`, which the row inherits. Without this, a link whose label is
       // too long for the room beside the other one is clipped at the menu's edge and cannot wrap.
       white-space: normal;
@@ -148,8 +151,8 @@
     }
 
     // Filter Links
-    .ht-filters-panel__select-none,
-    .ht-filters-panel__select-all {
+    :is(.ht-filters-panel__select-none, .htUIClearAll),
+    :is(.ht-filters-panel__select-all, .htUISelectAll) {
       display: inline-block;
       margin-inline-end: var(--ht-gap-size, 4px);
       margin-block-end: var(--ht-gap-size, 4px);
@@ -183,7 +186,7 @@
     }
 
     // Button
-    // The 20.0 class names and the 19.x ones (deprecated, removed in 21.0), as in `form-elements/_button.scss`.
+    // The 20.0 class names and the 19.x ones (legacy names, kept), as in `form-elements/_button.scss`.
     :is(.htUIInput.htUIButton, .ht-filters-panel__button) {
       cursor: pointer;
       display: inline-block;

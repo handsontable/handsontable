@@ -5,8 +5,8 @@
 
 @mixin output {
   .handsontable {
-    // Each rule reads the 20.0 class name and the 19.x one (deprecated, removed in 21.0): the 19.x names also style
-    // markup an application builds with them.
+    // Each rule reads the 20.0 class name and the 19.x one (a legacy name, kept): the 19.x names also style markup an
+    // application builds with them.
     :is(.htFiltersMenuCondition, .ht-filters-panel__condition) :is(.htUIInput, .ht-filters-panel__input) input,
     :is(.htFiltersMenuValue, .ht-filters-panel__values) :is(.htUIMultipleSelectSearch, .ht-filters-panel__search) input {
       width: 100%;

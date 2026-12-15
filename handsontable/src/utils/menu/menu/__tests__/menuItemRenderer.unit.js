@@ -535,8 +535,8 @@ describe('menuItemRenderer', () => {
 });
 
 describe('menuItemRenderer: class names', () => {
-  // The BEM names are the ones the stylesheets read; the 19.x names stay on the same elements, deprecated since
-  // 20.0 and removed in 21.0, so a stylesheet that reads them keeps working until then.
+  // The BEM names are the ones the stylesheets read; the 19.x names stay on the same elements as legacy names, kept
+  // for good, so a stylesheet that reads them keeps working.
   it('should give every state its BEM name and keep the 19.x name beside it', () => {
     const container = document.body.appendChild(document.createElement('div'));
     const hot = new Handsontable(container, {

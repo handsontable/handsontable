@@ -130,15 +130,6 @@ A constant does not print a console warning. Your editor shows it as deprecated.
 | ---------- | ------------- | ------- | ----------- | --------------- |
 | `NON_COMMERCIAL_LICENSE` (`@handsontable/angular-wrapper`) | 19.0 | 20.0 | Your own license key, passed as `license` in `HOT_GLOBAL_CONFIG`. The key the constant holds reads as invalid since 19.0. | [Migrate from 18.1 to 19.0 -> The `non-commercial-and-evaluation` license key](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md#the-non-commercial-and-evaluation-license-key-no-longer-works) |
 
-### CSS class names
-
-A CSS class name does not print a console warning. The element keeps the deprecated name beside the new one until the removal. The theme styles the menus through the new names, and the form controls of the filter panel through both names. The codemod reports a deprecated name in your stylesheets and selectors.
-
-| Deprecated | Deprecated in | Removal | Replacement | Migration guide |
-| ---------- | ------------- | ------- | ----------- | --------------- |
-| The class names of the context menu, the column menu, their submenus, and the sheets bar menus (`htMenu`, `htContextMenu`, `htDropdownMenu`, `htSheetsBarMenu`, `htSeparator`, `htDisabled`, `htSubmenu`, `htCustomMenuRenderer`, `htSelectionDisabled`, `current`, `htItemWrapper`, `selected`, `htMixed`, `htSubmenuIcon`) | 20.0 | 21.0 | The `ht-menu` class names (`ht-menu`, `ht-menu--context`, `ht-menu__item`, `ht-menu__item--disabled`, and the others in the migration guide), and the `data-ht-active` attribute for the current item | [Migrate from 19.0 to 20.0 -> Menus are lists](@/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/migrating-from-19.0-to-20.0.md#menus-are-lists-and-hotmenu-is-removed) |
-| The class names of the filter panel in the column menu (`htFiltersMenuCondition`, `htFiltersMenuOperators`, `htFiltersMenuValue`, `htFiltersMenuActionBar`, `htFiltersMenuLabel`, `htUISelect`, `htUIInput`, `htUIRadio`, `htUIMultipleSelect`, `htUIButton`, `htFiltersConditionsMenu`, and the others in the migration guide) | 20.0 | 21.0 | The `ht-filters-panel` class names (`ht-filters-panel__condition`, `ht-filters-panel__values`, `ht-filters-panel__button`, and the others in the migration guide), and `ht-filters-condition-list` for the list of conditions | [Migrate from 19.0 to 20.0 -> Menus are lists](@/guides/upgrade-and-migration/migrating-from-19.0-to-20.0/migrating-from-19.0-to-20.0.md#menus-are-lists-and-hotmenu-is-removed) |
-
 ## Related
 
 - [Versioning policy](@/guides/upgrade-and-migration/versioning-policy/versioning-policy.md)
