@@ -1187,7 +1187,8 @@ class DataMap {
     // A single read resolves the column `getRange()` resolves once per call. The option is read
     // without a default object, because this runs for every cell a render touches.
     return this.#readCell(
-      row, this.hot!.toPhysicalRow(row), this.#resolveReadColumn(prop), options?.skipValueGetter === true
+      row, this.hot!.toPhysicalRow(row), this.#resolveReadColumn(prop), options?.skipValueGetter === true,
+      !holdsNoCell(this.hot!._getValueOverlay()),
     );
   }
 
@@ -1253,11 +1254,14 @@ class DataMap {
    * @param {number} physicalRow The physical index of `row`.
    * @param {object} column The resolved column.
    * @param {boolean} skipValueGetter When `true`, the column's `valueGetter` is not applied.
+   * @param {boolean} readsOverlay Whether a registered value overlay holds a cell, so the read asks it first.
+   * Read once per call by the caller: asked per cell, the lookup cost a bulk read of a grid with no overlay
+   * about 5% (`getData()` on 100000 x 100).
    * @returns {*}
    */
-  #readCell(row: number, physicalRow: number, column: ReadColumn, skipValueGetter: boolean) {
+  #readCell(row: number, physicalRow: number, column: ReadColumn, skipValueGetter: boolean, readsOverlay: boolean) {
     const { prop, visualColumn, physicalColumn } = column;
-    let value = this.#readRawValue(physicalRow, prop);
+    let value = readsOverlay ? this.#readRawValue(physicalRow, prop) : this.#readSourceValue(physicalRow, prop);
 
     if (value === NO_SOURCE_VALUE) {
       return null;
@@ -1897,6 +1901,9 @@ class DataMap {
       columns.push(this.#resolveReadColumn(colToPropOrIndex(this.hot!, c)));
     }
 
+    // Once per call, see `#readCell()`.
+    const readsOverlay = !holdsNoCell(this.hot!._getValueOverlay());
+
     for (r = Math.min(start.row, end.row); r <= rlen; r++) {
       // We just store indexes for rows without headers.
       const physicalRow = r >= 0 ? this.hot!.toPhysicalRow(r) : r;
@@ -1913,7 +1920,7 @@ class DataMap {
       for (let i = 0; i < columns.length; i++) {
         row.push(isCopy
           ? this.getCopyable(r, columns[i].prop)
-          : this.#readCell(r, readPhysicalRow, columns[i], false));
+          : this.#readCell(r, readPhysicalRow, columns[i], false, readsOverlay));
       }
 
       output.push(row);

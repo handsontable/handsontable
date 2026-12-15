@@ -293,11 +293,15 @@ class DataSource {
    * @param {boolean} [byProp=false] `true` to write a numeric `column` as the property it names even past
    *   the keys of the first row – the way `DataMap` wrote it and the undo journal recorded it.
    * @param {string} [source] The change source, handed to the value overlay.
+   * @param {boolean} [runsModifyHook=true] `false` to write the value without running `modifySourceData`: a
+   *   value layer that writes back what it held (a PendingChanges commit) has the value the hook already gave,
+   *   or a value no hook ever saw (an edit through `setDataAtCell()` does not run it).
    * @returns {boolean} `true` when the registered value overlay took the write, so the data source did not
    *   change.
    */
   setAtCell(
     row: number | string, column: string | number | DataAccessorFn, value: unknown, byProp = false, source?: string,
+    runsModifyHook = true,
   ): boolean {
     // Normalize row: accept string numeric indices (e.g. '0', '1') passed by setSourceDataAtCell,
     // but reject prototype-pollution keys like '__proto__', 'constructor', 'prototype'.
@@ -324,7 +328,7 @@ class DataSource {
       return false;
     }
 
-    if (this.hot!.hasHook('modifySourceData')) {
+    if (runsModifyHook && this.hot!.hasHook('modifySourceData')) {
       const valueHolder = createObjectPropListener(value);
 
       this.hot!.runHooks('modifySourceData', normalizedRow, column, valueHolder, 'set');

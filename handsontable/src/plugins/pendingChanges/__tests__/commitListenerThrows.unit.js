@@ -91,18 +91,26 @@ describe('PendingChanges commit when a listener throws after the flush starts', 
     expectCommitClosed(hot, data, calls);
   });
 
-  it('finishes the commit and rethrows when a modifySourceData listener throws during the flush', () => {
-    const data = [['a'], ['b'], ['c']];
+  it('finishes the commit and rethrows when a column accessor throws during the flush', () => {
+    const data = [{ v: 'a' }, { v: 'b' }, { v: 'c' }];
     const calls = [];
     let armed = false;
     const hot = createGrid({
       data,
-      modifySourceData: (row, column, valueHolder, ioMode) => {
-        if (armed && ioMode === 'set' && row === 1) {
-          armed = false;
-          throw new Error('listener failed');
-        }
-      },
+      columns: [{
+        data(row, value) {
+          if (value === undefined) {
+            return row.v;
+          }
+
+          if (armed && row === data[1]) {
+            armed = false;
+            throw new Error('listener failed');
+          }
+
+          row.v = value;
+        },
+      }],
       afterChange: (changes, changeSource) => {
         if (changeSource === 'pendingChanges.commit') {
           calls.push('afterChange');
@@ -118,8 +126,10 @@ describe('PendingChanges commit when a listener throws after the flush starts', 
 
     expect(() => plugin.commit()).toThrow('listener failed');
     // The other cell is flushed, the one whose write failed keeps its committed value.
-    expectCommitClosed(hot, data, calls);
-    expect(data[1][0]).toBe('b');
+    expect(data[0].v).toBe('A');
+    expect(data[1].v).toBe('b');
+    expect(plugin.getChanges().cells).toEqual([]);
+    expect(calls).toEqual(['afterChange', 'afterCommitChanges']);
     expect(plugin.hasChanges()).toBe(false);
   });
 

@@ -64,21 +64,56 @@ describe('PendingChanges commit writes the stored values as they are', () => {
     hot.destroy();
   });
 
-  it('still runs modifySourceData for each written cell', () => {
-    const data = [['a', 'b']];
-    const modifySourceData = jest.fn();
+  it.each([
+    ['setDataAtCell()', hot => hot.setDataAtCell(0, 1, 'y')],
+    ['setSourceDataAtCell()', hot => hot.setSourceDataAtCell(0, 1, 'y')],
+  ])('runs modifySourceData("set") for a %s edit as often as a grid without the plugin', (name, edit) => {
+    const countSetCalls = (pendingChanges) => {
+      const data = [['a', 'b']];
+      let calls = 0;
+      const hot = new Handsontable(container, {
+        data,
+        pendingChanges,
+        modifySourceData: (row, column, valueHolder, ioMode) => {
+          if (ioMode === 'set') {
+            calls += 1;
+          }
+        },
+        licenseKey: TEST_LICENSE_KEY,
+      });
+
+      edit(hot);
+
+      if (pendingChanges) {
+        hot.getPlugin('pendingChanges').commit();
+      }
+
+      expect(data).toEqual([['a', 'y']]);
+      hot.destroy();
+
+      return calls;
+    };
+
+    expect(countSetCalls(true)).toBe(countSetCalls(false));
+  });
+
+  it('applies a value modifySourceData changes once', () => {
+    const data = [['a']];
     const hot = new Handsontable(container, {
       data,
       pendingChanges: true,
+      modifySourceData: (row, column, valueHolder, ioMode) => {
+        if (ioMode === 'set') {
+          valueHolder.value = `${valueHolder.value}!`;
+        }
+      },
       licenseKey: TEST_LICENSE_KEY,
     });
 
-    hot.setDataAtCell(0, 1, 'y');
-    hot.addHook('modifySourceData', modifySourceData);
+    hot.setSourceDataAtCell(0, 0, 'x');
     hot.getPlugin('pendingChanges').commit();
 
-    expect(modifySourceData).toHaveBeenCalledWith(0, 1, expect.anything(), 'set');
-    expect(data).toEqual([['a', 'y']]);
+    expect(data[0][0]).toBe('x!');
 
     hot.destroy();
   });
