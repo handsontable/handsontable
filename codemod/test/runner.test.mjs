@@ -5,10 +5,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { discover, isSkipped, resolvesInside } from '../src/discover.mjs';
-import { buildPlan } from '../src/manifest.mjs';
+import { buildPlan, loadManifests } from '../src/manifest.mjs';
 import { describeRules, formatSize, resolvePlan, run, transformFile } from '../src/runner.mjs';
 import { KIND_ORDER, createRegistry, registry as defaultRegistry } from '../src/transforms/index.mjs';
+import { EARLIER_GUIDES, oldestCovered } from '../src/versions.mjs';
 import { isolatedGitEnv } from './helpers/git-env.mjs';
+import { loadReleasedManifests } from './helpers/manifests.mjs';
 
 const RADIUS_CSS = 'a {\n  border-radius: var(--ht-wrapper-border-radius, 4px);\n}\n';
 const RADIUS_CSS_DONE = 'a {\n  border-radius: var(--ht-border-radius, 4px);\n}\n';
@@ -546,49 +548,78 @@ describe('which versions a run covers', () => {
   const GUIDES = 'https://handsontable.com/docs/javascript-data-grid/';
   const noRepo = { repo: false };
 
+  // The oldest covered version moves down when a migration below it ships, so these cases read it from the manifests.
+  const oldestText = async() => oldestCovered(await loadManifests()).text;
+  const stepsIn = text => text.match(/migration-from-[\d.]+-to-[\d.]+\d/g);
+
   it('refuses a project below the oldest covered version and names the guides of the steps left out', async() => {
-    await assert.rejects(resolvePlan({ cwd: tmpdir(), from: '16.0' }), (error) => {
-      assert.match(error.message,
-        /Handsontable 16\.0 is older than the oldest version this tool migrates from \(16\.1\)/);
-      assert.ok(error.message.includes(`${GUIDES}migration-from-16.0-to-16.1`));
-      assert.equal(error.message.includes('migration-from-16.2-to-17.0'), false);
-      assert.match(error.message, /--allow-uncovered/);
+    const oldest = await oldestText();
 
-      return true;
-    });
-    await assert.rejects(resolvePlan({ cwd: tmpdir(), from: '15.0' }), (error) => {
-      for (const step of ['15.3-to-16.0', '16.0-to-16.1']) {
-        assert.ok(error.message.includes(`${GUIDES}migration-from-${step}`), step);
+    for (const [index, [start, to]] of EARLIER_GUIDES.entries()) {
+      const left = EARLIER_GUIDES.slice(index).map(([from, target]) => `migration-from-${from}-to-${target}`);
+      // The start of the line the step below ends at: no guide lies between it and the start of this step.
+      const lineStart = index === 0 ? start : EARLIER_GUIDES[index - 1][1];
+
+      for (const from of [start, lineStart]) {
+        await assert.rejects(resolvePlan({ cwd: tmpdir(), from }), (error) => {
+          assert.ok(error.message.startsWith(`Handsontable ${from} is older than the oldest version this tool `
+            + `migrates from (${oldest}).`), error.message);
+          assert.deepEqual(stepsIn(error.message), left, `${from}, a step to ${to}`);
+          assert.ok(error.message.includes(`${GUIDES}${left[0]}`));
+          assert.match(error.message, /Follow those guides first and upgrade to [\d.]+, .*--allow-uncovered/s);
+
+          return true;
+        });
       }
-
-      assert.equal(error.message.includes('migration-from-14.6-to-15.0'), false);
-      assert.equal(error.message.includes('migration-from-16.2-to-17.0'), false);
-
-      return true;
-    });
+    }
   });
 
-  it('covers every 16.1 and later project and runs an uncovered one with --allow-uncovered, noting what it skips',
-    async() => {
-      for (const from of ['16.1', '16.2', '16', '17.0.0']) {
-        assert.deepEqual((await resolvePlan({ cwd: tmpdir(), from })).reportNotes, [], from);
-      }
+  it('says that no guide covers the gap when none does, and prints no empty list', async() => {
+    const versionsDir = await makeVersionsDir({ '8.0.0': {
+      from: '7.4',
+      rules: [{ id: '8.0.0/css', kind: 'cssVariable', from: 'a', to: 'b', safe: true }],
+    } });
 
-      const covered = await resolvePlan({ cwd: tmpdir(), from: '16.2' });
-      const allowed = await resolvePlan({ cwd: tmpdir(), from: '16.0', allowUncovered: true });
+    try {
+      await assert.rejects(resolvePlan({ cwd: tmpdir(), from: '7.0', versionsDir }), { message:
+        'Handsontable 7.0 is older than the oldest version this tool migrates from (7.4). No migration guide covers '
+        + 'the versions before it.\nUpgrade to 7.4 first, then run the tool again. To run the migrations it has '
+        + 'anyway, pass --allow-uncovered.' });
 
-      assert.deepEqual(covered.selected.map(manifest => manifest.version), ['17.0.0', '18.0.0', '18.1.0', '19.0.0']);
-      assert.equal(allowed.reportNotes.length, 1);
-      assert.ok(allowed.reportNotes[0].includes(`${GUIDES}migration-from-16.0-to-16.1`));
-      assert.deepEqual(allowed.selected.map(manifest => manifest.version), ['17.0.0', '18.0.0', '18.1.0', '19.0.0']);
-    });
+      const { reportNotes } = await resolvePlan({ cwd: tmpdir(), from: '7.0', versionsDir, allowUncovered: true });
+
+      assert.deepEqual(reportNotes, ['Handsontable 7.0 is older than the oldest version this tool migrates from (7.4). '
+        + 'No migration guide covers the versions before it.']);
+    } finally {
+      await rm(versionsDir, { recursive: true, force: true });
+    }
+  });
+
+  it('covers every project from the oldest version on and runs an uncovered one with --allow-uncovered, noting what it '
+    + 'skips', async() => {
+    for (const from of [await oldestText(), '16.1', '16.2', '16', '17.0.0']) {
+      assert.deepEqual((await resolvePlan({ cwd: tmpdir(), from })).reportNotes, [], from);
+    }
+
+    const [below, oldest] = EARLIER_GUIDES.at(-1);
+    const covered = await resolvePlan({ cwd: tmpdir(), from: '16.2' });
+    const allowed = await resolvePlan({ cwd: tmpdir(), from: below, allowUncovered: true });
+
+    assert.deepEqual(covered.selected.map(manifest => manifest.version), ['17.0.0', '18.0.0', '18.1.0', '19.0.0']);
+    assert.equal(allowed.reportNotes.length, 1);
+    assert.deepEqual(stepsIn(allowed.reportNotes[0]), [`migration-from-${below}-to-${oldest}`]);
+    assert.deepEqual(allowed.selected.map(manifest => manifest.version),
+      (await loadReleasedManifests()).map(manifest => manifest.version));
+  });
 
   it('puts the note about an uncovered start at the top of the report of a run', async() => {
+    const [below, oldest] = EARLIER_GUIDES.at(-1);
+
     await withProject({ 'a.css': RADIUS_CSS }, async(dir) => {
-      const result = await run({ cwd: dir, from: '16.0', to: '18', allowUncovered: true });
+      const result = await run({ cwd: dir, from: below, to: '18', allowUncovered: true });
 
       assert.equal(result.exitCode, 0);
-      assert.match(result.report.notes[0], /It does not cover:\n {2}16\.0 to 16\.1: /);
+      assert.ok(result.report.notes[0].includes(`It does not cover:\n  ${below} to ${oldest}: `));
     });
   });
 
@@ -626,6 +657,7 @@ describe('which versions a run covers', () => {
   });
 
   it('says that package.json already names the target when a rerun finds nothing to migrate', async() => {
+    const [first] = await loadManifests();
     const manifest = `${JSON.stringify({ dependencies: { handsontable: '^19.0.0' } })}\n`;
 
     await withProject({ 'package.json': manifest }, async(dir) => {
@@ -633,7 +665,8 @@ describe('which versions a run covers', () => {
         assert.match(error.message,
           /^package\.json already names 19\.0\.0, so there is nothing to migrate to 19\.0\.0\./);
         assert.match(error.message,
-          /To run the migration again, pass --from <your previous version>, for example --from 16\.2\./);
+          /To run the migration again, pass --from <your previous version>, for example --from \d+\.\d+\./);
+        assert.ok(error.message.includes(`--from ${first.guide.url.match(/from-([\d.]+)-to/)[1]}.`));
 
         return true;
       });
