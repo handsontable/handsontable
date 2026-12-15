@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-15T14:59:07.565Z",
+  "generatedAt": "2026-12-15T15:31:23.961Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 539,
+    "tests": 535,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2503
+    "entries": 2487
   },
   "rows": [
     {
@@ -53,9 +53,9 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 8,
-      "count30": 14,
-      "countAll": 14,
+      "count7": 9,
+      "count30": 15,
+      "countAll": 15,
       "runs30": 10,
       "flakyRuns30": 10,
       "branches30": 8,
@@ -71,8 +71,8 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-15T14:58:14Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49558744806",
+        "seenAt": "2026-12-15T15:30:17Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49558744806/attempts/2",
         "branch": "feature/PRO-1444_Comment-keyboard-open-and-stack",
         "leg": "e2e-main",
         "status": "flaky",
@@ -19229,7 +19229,7 @@
       "title": "oversized cell mouse scroll › last-partial row skip stays when only the column is oversized",
       "count7": 0,
       "count30": 0,
-      "countAll": 3,
+      "countAll": 2,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -19237,8 +19237,7 @@
       "openBranches30": 0,
       "legs": [
         "e2e-classic",
-        "e2e-horizon",
-        "e2e-main-min"
+        "e2e-horizon"
       ],
       "statuses": [
         "flaky"
@@ -19352,150 +19351,6 @@
         "leg": "e2e-classic",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/filters-value-list.spec.ts|Filters — \"filter by value\" list › \"Clear\" also clears the selected values the list cannot show",
-      "tier": "playwright",
-      "file": "e2e/filters-value-list.spec.ts",
-      "line": 235,
-      "title": "Filters — \"filter by value\" list › \"Clear\" also clears the selected values the list cannot show",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 4,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-horizon",
-        "e2e-horizon-min",
-        "e2e-main",
-        "e2e-main-min"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-16T15:29:02Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35113048951",
-        "branch": "feature/dev-1159_oversized-cell-mouse-scroll-1b24",
-        "leg": "e2e-horizon",
-        "status": "failed",
-        "error": "Error: expect(locator).not.toBeChecked() failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/filters-value-list.spec.ts|Filters — \"filter by value\" list › \"Select all\" clears the column even when the list cannot show every selected value",
-      "tier": "playwright",
-      "file": "e2e/filters-value-list.spec.ts",
-      "line": 197,
-      "title": "Filters — \"filter by value\" list › \"Select all\" clears the column even when the list cannot show every selected value",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 4,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-horizon",
-        "e2e-horizon-min",
-        "e2e-main",
-        "e2e-main-min"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-16T15:29:02Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35113048951",
-        "branch": "feature/dev-1159_oversized-cell-mouse-scroll-1b24",
-        "leg": "e2e-horizon",
-        "status": "failed",
-        "error": "Error: expect(locator).not.toBeChecked() failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/filters-value-list.spec.ts|Filters — \"filter by value\" list › confirming a list whose every shown value is ticked keeps the rest of the filter",
-      "tier": "playwright",
-      "file": "e2e/filters-value-list.spec.ts",
-      "line": 156,
-      "title": "Filters — \"filter by value\" list › confirming a list whose every shown value is ticked keeps the rest of the filter",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 4,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-horizon",
-        "e2e-horizon-min",
-        "e2e-main",
-        "e2e-main-min"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-16T15:29:02Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35113048951",
-        "branch": "feature/dev-1159_oversized-cell-mouse-scroll-1b24",
-        "leg": "e2e-horizon",
-        "status": "failed",
-        "error": "Error: expect(locator).not.toBeChecked() failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/filters-value-list.spec.ts|Filters — \"filter by value\" list › confirming a narrowed list keeps the values it cannot show",
-      "tier": "playwright",
-      "file": "e2e/filters-value-list.spec.ts",
-      "line": 112,
-      "title": "Filters — \"filter by value\" list › confirming a narrowed list keeps the values it cannot show",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 4,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-horizon",
-        "e2e-horizon-min",
-        "e2e-main",
-        "e2e-main-min"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-16T15:29:02Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35113048951",
-        "branch": "feature/dev-1159_oversized-cell-mouse-scroll-1b24",
-        "leg": "e2e-horizon",
-        "status": "failed",
-        "error": "Error: expect(locator).not.toBeChecked() failed",
         "source": "ci"
       },
       "needsTicket": false
