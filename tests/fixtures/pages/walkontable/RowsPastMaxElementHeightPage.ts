@@ -202,6 +202,18 @@ export class RowsPastMaxElementHeightPage {
       document.querySelector('[data-testid="grid"] .ht_master .wtHolder')!).scrollTop, this.#scroll);
   }
 
+  /**
+   * How many pixels of rows one pixel of scroll stands for: about 1.2 in Chromium and WebKit, about 4.5 in
+   * Firefox, which takes the lowest grid.
+   */
+  async rowPixelsPerScrolledPixel(rows: number): Promise<number> {
+    const scrollHeight = await this.page.evaluate(scroll => (scroll === 'window' ?
+      document.scrollingElement! :
+      document.querySelector('[data-testid="grid"] .ht_master .wtHolder')!).scrollHeight, this.#scroll);
+
+    return (rows * RowsPastMaxElementHeightPage.ROW_HEIGHT) / scrollHeight;
+  }
+
   /** Turn the wheel over the middle of the rows. */
   async wheel(deltaY: number): Promise<void> {
     await this.page.mouse.move(250, 250);

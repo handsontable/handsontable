@@ -1,5 +1,5 @@
 import { RowScrollScale } from '../../../src/overlay/scroll/rowScrollScale';
-import { changeRowRange, scrollRowsTo } from '../../../src/overlay/scroll/rowScroller';
+import { changeRowRange, followViewportHeight, scrollRowsTo } from '../../../src/overlay/scroll/rowScroller';
 
 const VIEWPORT = 400;
 
@@ -51,6 +51,13 @@ function createScroller({ contentHeight, maxHeight = 10000, hiderOffset = 0, bel
     position: () => rowScrollScale.toRowOffset(offset - hiderOffset) + hiderOffset,
     writes: () => writes,
     moves: () => moves,
+    /** Gives the viewport another height, and lets the grid learn about it before it draws. */
+    resizeViewport(viewport: number) {
+      viewportHeight = viewport;
+      offset = Math.min(offset, getLimit());
+
+      followViewportHeight(scroller, () => viewportHeight);
+    },
     /** Gives the grid other rows, and the viewport another height when one is given. */
     change(height: number, viewport = viewportHeight) {
       // The browser pulls the offset back as soon as the viewport is taller, before the grid learns about it.
@@ -125,6 +132,39 @@ describe('scrollRowsTo()', () => {
     expect(position()).toBe(0);
     // The offset the browser is heading for stands for the target, within what one pixel of it is worth.
     expect(Math.abs(rowScrollScale.toRowOffset(rowScrollScale.toScrollOffset(150000)) - 150000)).toBeLessThan(32);
+  });
+});
+
+describe('followViewportHeight()', () => {
+  it('should read the offset of a viewport that grew at the end as the end', () => {
+    const { scroller, position, resizeViewport, writes } = createScroller({ contentHeight: 100000 });
+
+    scrollRowsTo(scroller, 100000 - VIEWPORT);
+
+    const writesBefore = writes();
+
+    resizeViewport(900);
+
+    expect(position()).toBe(100000 - 900);
+    expect(writes()).toBe(writesBefore);
+  });
+
+  it('should keep the first row of a viewport that grew elsewhere', () => {
+    const { scroller, position, resizeViewport } = createScroller({ contentHeight: 100000 });
+
+    scrollRowsTo(scroller, 50000);
+    resizeViewport(900);
+
+    expect(position()).toBe(50000);
+  });
+
+  it('should not measure the viewport while the rows fit', () => {
+    const { scroller } = createScroller({ contentHeight: 5000 });
+    const readViewportHeight = jest.fn(() => 900);
+
+    followViewportHeight(scroller, readViewportHeight);
+
+    expect(readViewportHeight).not.toHaveBeenCalled();
   });
 });
 

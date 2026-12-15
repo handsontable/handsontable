@@ -23,7 +23,7 @@ import {
 } from '../constants';
 import { throwWithCause } from '../../../../../helpers/errors';
 import { setSpreaderOffset } from '../spreaderOffset';
-import { changeRowRange, scrollRowsTo } from '../scroll/rowScroller';
+import { changeRowRange, followViewportHeight, scrollRowsTo } from '../scroll/rowScroller';
 import { getHiderHeightCompensation } from '../../axisSizing/hiderCompensation';
 
 /**
@@ -479,16 +479,22 @@ export class TopOverlay extends Overlay {
    * @param {Function} resizeHider Gives the hider the height it takes in the new range.
    */
   changeRowRange(contentHeight: number, maxElementHeight: number, resizeHider: () => void) {
-    const { geometryReader, rootDocument, rootWindow } = this.deps;
-    const element = this.mainTableScrollableElement === rootWindow ?
-      rootDocument.documentElement : this.mainTableScrollableElement as HTMLElement;
-
     changeRowRange(this.#getRowScroller(), {
       contentHeight,
       maxElementHeight,
       resizeHider,
-      readViewportHeight: () => geometryReader.clientHeight(element),
+      readViewportHeight: () => this.#readViewportHeight(),
     });
+  }
+
+  /**
+   * Lets a viewport that changed its height since the last draw change the range the rows scroll in. Reads
+   * nothing while the rows fit in the hider.
+   */
+  followViewportHeight() {
+    if (this.deps.rowScrollScale.isScaled()) {
+      followViewportHeight(this.#getRowScroller(), () => this.#readViewportHeight());
+    }
   }
 
   /**
@@ -569,6 +575,18 @@ export class TopOverlay extends Overlay {
 
       this.cachedFixedRowsTop = fixedRowsTop;
     }
+  }
+
+  /**
+   * Reads the height of the visible part of the rows' scroller, without the horizontal scrollbar.
+   *
+   * @returns {number}
+   */
+  #readViewportHeight() {
+    const { geometryReader, rootDocument, rootWindow } = this.deps;
+
+    return geometryReader.clientHeight(this.mainTableScrollableElement === rootWindow ?
+      rootDocument.documentElement : this.mainTableScrollableElement as HTMLElement);
   }
 
   /**

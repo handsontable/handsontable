@@ -74,7 +74,8 @@ for (const scroll of ['holder', 'window'] as ScrollOwner[]) {
           await grid.scrollRowToTop(DEEP_ROW);
           await expect.poll(async() => (await grid.view()).firstWholeRow).toBe(DEEP_ROW);
 
-          let { rowOffset } = await grid.view();
+          const start = (await grid.view()).rowOffset;
+          let rowOffset = start;
 
           for (let step = 0; step < 8; step++) {
             const before = rowOffset;
@@ -91,10 +92,11 @@ for (const scroll of ['holder', 'window'] as ScrollOwner[]) {
                 headersLevel: view.headerDrift >= 0 && view.headerDrift <= 1,
               };
             }).toEqual({ moved: true, blank: false, headersLevel: true });
-
-            // A small step stays a small step: the rows go by a little faster than the wheel, never a screen.
-            expect(rowOffset - before).toBeLessThan(2 * ROW_HEIGHT);
           }
+
+          // The rows go by as much faster than the wheel as they are taller than the scroll range, no more. Only
+          // the whole way is compared: the wheel can scroll smoothly, so a step can end during the next one.
+          expect(rowOffset - start).toBeLessThanOrEqual(((8 * 60) + 2) * await grid.rowPixelsPerScrolledPixel(ROWS));
         });
 
         test('a dragged scrollbar shows the rows on the way and leaves them in place when released', async() => {
@@ -173,7 +175,9 @@ test.describe('rows past the maximum element height', { tag: ['@walkontable', TH
 
     await grid.wheel(60);
     await expect.poll(async() => (await grid.view()).rowOffset).toBeGreaterThan(rowOffset);
-    expect((await grid.view()).rowOffset - rowOffset).toBeLessThan(2 * ROW_HEIGHT);
+    // Rows added below a position squeeze the rest of the range, to no more than twice the even pace.
+    expect((await grid.view()).rowOffset - rowOffset)
+      .toBeLessThan(2 * 60 * await grid.rowPixelsPerScrolledPixel(ROWS + 20000));
   });
 
   test('a row change leaves the page where it is while it shows what is below the grid', async() => {
@@ -212,11 +216,28 @@ test.describe('rows past the maximum element height', { tag: ['@walkontable', TH
   });
 
   test('a zoomed grid, which the browser lets grow less, still reaches the last row', async() => {
-    // 250,000 rows fit at a zoom of 1. At 2 the browser takes half of that, with the same pixel ratio.
+    // At a zoom of 2 the browser takes half the height it takes at 1, with the same pixel ratio. In Chromium and
+    // WebKit these rows fit at 1.
     await grid.goto({ rows: 250000, zoom: 2 });
     await grid.selectCell(249999, 1);
 
     await expect.poll(() => grid.isRowWholeInHolder(249999)).toBe(true);
+  });
+
+  (['holder', 'window'] as const).forEach((scroll) => {
+    test(`the headers and the rows stay in view under a dragged scrollbar, scrolled by the ${scroll}`, async() => {
+      // 12,000,000px: Firefox can lay it out, but what is `position: sticky` in it stops following the scroll
+      // two thirds of the way down.
+      await grid.goto({ rows: 120000, scroll });
+      await grid.pressScrollbar();
+      await grid.scrollNativelyBy(0.9);
+
+      await expect.poll(async() => (await grid.view()).firstWholeRow).toBeGreaterThan(100000);
+      await grid.expectRowInView((await grid.view()).firstWholeRow);
+
+      await grid.releaseScrollbar();
+      await grid.expectRowInView((await grid.view()).firstWholeRow);
+    });
   });
 
   test('a grid that shrinks back under the limit scrolls by its rows again', async() => {

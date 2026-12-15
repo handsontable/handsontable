@@ -179,3 +179,32 @@ export function changeRowRange(scroller: RowScroller, range: RowRange): void {
     writeNativeOffset(scroller, target);
   }
 }
+
+/**
+ * Brings the range up to date with a viewport that changed its height, and nothing else. It runs before a draw
+ * picks its rows: the browser moves the scroll offset of a viewport that grew at the end, and on the old range
+ * that offset stands for rows further up, so the draw would leave the viewport short of rows.
+ *
+ * @param {RowScroller} scroller The scroller of the rows.
+ * @param {Function} readViewportHeight Reads the height of the visible part of the hider.
+ */
+export function followViewportHeight(scroller: RowScroller, readViewportHeight: () => number): void {
+  const { rowScrollScale } = scroller;
+
+  if (!rowScrollScale.isScaled()) {
+    return;
+  }
+
+  const viewportHeight = readViewportHeight();
+
+  if (viewportHeight === rowScrollScale.getViewportHeight()) {
+    return;
+  }
+
+  changeRowRange(scroller, {
+    contentHeight: rowScrollScale.getContentHeight(),
+    maxElementHeight: rowScrollScale.getElementHeight() ?? Infinity,
+    resizeHider: () => {},
+    readViewportHeight: () => viewportHeight,
+  });
+}

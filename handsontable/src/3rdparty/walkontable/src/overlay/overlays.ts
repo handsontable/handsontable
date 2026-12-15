@@ -568,6 +568,9 @@ class Overlays {
       this.#scrollSync.resetSizesMeasuredBeforeLayoutSettled();
     }
 
+    // On a scroll draw too: the browser scrolls a viewport that grew at the end, and that draw can come first.
+    this.topOverlay.followViewportHeight();
+
     this.#scrollSync.setRenderingStateChanged(this.#overlays.reduce((acc, overlay) => {
       return overlay.hasRenderingStateChanged() || acc;
     }, false));

@@ -164,7 +164,7 @@ export interface GeometryReader {
   getScrollbarWidth(rootDocument?: Document): number;
 
   /**
-   * Returns the tallest height, in CSS pixels, the browser lets an element take beside the given one, or
+   * Returns the tallest height, in CSS pixels, an element beside the given one can take and scroll right, or
    * `Infinity` when it cannot be measured (the document has no layout). The value depends on the engine, on
    * the device pixel ratio and on the zoom. The first call for each of their values forces a layout.
    *

@@ -1066,6 +1066,11 @@ the cap was out of reach. `SpreaderSize#writeHiderHeight` caps it now, and `RowS
 rows. While the rows fit, every mapping returns its input and the two offsets below are one number, so **a mix-up shows
 only past the cap**. `tests/e2e/walkontable/rows-past-max-element-height.spec.ts` is what sees it.
 
+**Firefox has two caps, at any pixel ratio, and the lower one counts.** Past 17,895,697px an element gets no height at all,
+where Chromium and WebKit cut it. Past 8,947,848px `position: sticky` stops following the scroll: the headers of a
+page-scrolled grid went away, and a dragged scrollbar left no rows in view (`StickyScrollStrategy`). The probe measures
+how far a sticky child gets, so the hider stays under both.
+
 | You need | Read |
 |---|---|
 | Which rows are in view, anything compared with a sum of row heights | `topOverlay.getScrollPosition()` / `setScrollPosition()` |
@@ -1093,6 +1098,8 @@ only past the cap**. `tests/e2e/walkontable/rows-past-max-element-height.spec.ts
   other whole scroll offset, so a read-back can differ from the write by 1px. `SCROLL_OFFSET_STEP` accounts for it.
 - The probe (`domMeasure/maxElementHeight.ts`) forces a layout, so it runs only for content above 1,000,000px, once for
   each pixel ratio and zoom.
+- **A change here is not checked until it ran in Firefox and in WebKit on Linux** (the engines job). A too tall
+  probe measures 0 in Firefox, so its cap is searched for, and WebKit on Linux has no `currentCSSZoom`.
 - The inline axis is not scaled. It would take several hundred thousand columns.
 
 ## `getDimensionsFromHeader` header levels (DEV-1176)

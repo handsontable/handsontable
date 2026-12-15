@@ -14,8 +14,9 @@ export const SCROLL_OFFSET_STEP = 2;
  * Maps the vertical scroll offset the browser holds onto the offset of the rows, and back.
  *
  * A browser caps the height of one element (about 33.5 million pixels in Chromium at a device pixel ratio
- * of 1, half of that at 2), so the hider cannot always be as tall as the rows it stands for. Past the cap
- * it takes the tallest height it can, and one pixel of scroll stands for more than one pixel of rows.
+ * of 1, half of that at 2, and about 8.9 million in Firefox), so the hider cannot always be as tall as the rows
+ * it stands for. Past the cap it takes the tallest height it can, and one pixel of scroll stands for more than
+ * one pixel of rows.
  *
  * Two offsets exist from there on, and every reader needs to know which one it wants:
  * - the **scroll offset** is what the browser holds (`scrollTop`, `scrollY`, a box inside the hider),
@@ -96,6 +97,24 @@ export class RowScrollScale {
    */
   getElementHeight(): number | null {
     return this.#elementHeight;
+  }
+
+  /**
+   * The height of all the rows with the column headers.
+   *
+   * @returns {number}
+   */
+  getContentHeight(): number {
+    return this.#contentHeight;
+  }
+
+  /**
+   * The height of the visible part of the hider that the range was set for.
+   *
+   * @returns {number}
+   */
+  getViewportHeight(): number {
+    return this.#viewportHeight;
   }
 
   /**
