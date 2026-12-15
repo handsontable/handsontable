@@ -49,11 +49,12 @@ Each Handsontable release line supports these framework versions. Even-numbered 
 | Handsontable | Release type | React | Angular | Vue |
 | ------------ | ------------ | ----- | ------- | --- |
 | `19.x` | Current-only | 18 or newer | 16 to 22 | 3.2.22 or newer |
-| `18.x` | LTS | 18 | 16 to 22 | 3.2.22 or newer |
-| `17.x` | Current-only | 18 | 16 or newer | 3.2.22 or newer |
-| `16.x` | LTS | 18 | 16 or newer | 3.2.22 or newer |
+| `18.x` | LTS | 18 and 19 | 16 to 22 | 3.2.22 or newer |
+| `16.x` | LTS | 18 and 19 | 16 to 21 | 3.2.22 or newer |
 
-The React wrapper declares a React range starting with `19.0.0`. The `16.x` to `18.x` lines don't declare one. They're built and tested with React 18.
+The table lists the release lines that still get updates. For a line that isn't the latest one, each cell names the newest framework version that line was tested with.
+
+The React wrapper declares a React range starting with `19.0.0`. The `16.x` and `18.x` wrappers don't declare one, and they're tested with React 18 and 19. React 17 isn't supported, because the wrapper uses the `useId` hook from React 18.
 
 ### Angular 21 and newer
 
@@ -86,10 +87,12 @@ Whether a release line adds support for a new framework major version depends on
 | Phase | New framework major versions |
 | ----- | ---------------------------- |
 | Current | Added in a minor or patch release |
-| Active LTS | Added in a patch release |
+| Active LTS | Added in a patch release, on a best-effort basis |
 | Maintenance LTS | Not added. The line receives security fixes only |
 
 For example, a new Angular major version that ships while `18.x` is in Active LTS gets support in an `18.x` patch release. Once `18.x` moves to Maintenance LTS, its Angular range doesn't change anymore.
+
+The Angular wrapper declares an upper limit for Angular. Handsontable raises it once the new Angular major version passes the integration tests, so a new Angular release can't break an existing Handsontable version unnoticed.
 
 ### Dropping a framework version
 
