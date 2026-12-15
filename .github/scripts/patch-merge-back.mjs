@@ -34,6 +34,8 @@ const DOCS_DIR = 'docs/content/guides/upgrade-and-migration';
 const VERSION_HEADING = /^## \[?(\d+\.\d+\.\d+)(?:-rc\d+)?\]?(?=\s|$)/;
 const VERSION_LINE = /^(\s*"version":\s*")([^"]*)(",)/m;
 const HOT_CONFIG = 'hot.config.js';
+// The prefixes of the ClickUp spaces. A wider pattern would also cut `UTF-8` or `CVE-2026-1234`.
+const TASK_ID = /\b(?:DEV|PRO|SU|RELEASE|IT|MRK|HOT)-\d+\b:?\s*/g;
 const HOT_CONFIG_LINES = /^\s*(HOT_VERSION|HOT_RELEASE_DATE): '([^']*)',$/gm;
 const BUMP_AUTHOR = 'github-actions[bot]';
 
@@ -138,7 +140,7 @@ export function unmatchedCommits(commits, developSubjects) {
  */
 function describe({ version, isLts, unmatched, notes }) {
   // A task ID in a pull request attaches that task to it permanently, so subjects lose theirs.
-  const clean = subject => subject.replace(/\b[A-Z]{2,}-\d+\b:?\s*/g, '');
+  const clean = subject => subject.replace(TASK_ID, '');
   const contents = isLts
     ? 'It adds the changelog sections of the release and removes the changelog entries it published. '
       + 'The versions stay as they are, because `develop` is on a newer line.'

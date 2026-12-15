@@ -39,12 +39,40 @@ test('every npm publish takes its tag from the release line', () => {
   assert.match(step('stable-publish', 'Publish'), /NPM_TAG: \$\{\{ needs\.stable-prepare\.outputs\.npm-tag \}\}/);
 });
 
+// GitHub reads a value that does not exist as an empty string and reports nothing. With `is-patch`
+// empty, a patch takes the route of a minor and is merged into develop.
+test('every value a job reads from another job or step exists', () => {
+  for (const id of jobIds(publishYml)) {
+    const body = job(publishYml, id).replace(/^\s*#.*$/gm, '');
+    const [, inline, list = ''] = /^ {4}needs:(?: (.+))?\n((?: {6}- .+\n)*)/m.exec(body) ?? [];
+    const needs = `${inline ?? ''} ${list}`.match(/[\w-]*\w[\w-]*/g) ?? [];
+
+    for (const [, source, output] of body.matchAll(/\bneeds\.([\w-]+)\.(?:outputs\.([\w-]+)|result)/g)) {
+      assert.ok(needs.includes(source), `${id} reads needs.${source}, which is not in its \`needs\``);
+
+      if (output) {
+        const [, declared = ''] = /^ {4}outputs:\n((?: {6}.*\n)*)/m.exec(job(publishYml, source)) ?? [];
+
+        assert.match(declared, new RegExp(`^ {6}${output}: `, 'm'), `${id} reads needs.${source}.outputs.${output}, which ${source} does not declare`);
+      }
+    }
+
+    for (const [, source] of body.matchAll(/\bsteps\.([\w-]+)\.(?:outputs|outcome|conclusion)\b/g)) {
+      assert.match(body, new RegExp(`^ {6}(?:- |  )id: ${source}$`, 'm'), `${id} reads steps.${source}, and no step of it has that id`);
+    }
+  }
+});
+
 test('the release line is resolved before anything is pushed', () => {
   for (const [id, push] of [['first-rc-build', 'Commit and push'], ['stable-prepare', 'Commit and push']]) {
     const body = job(publishYml, id);
     const resolved = body.indexOf('name: Resolve the release line\n');
 
     assert.ok(resolved > -1 && resolved < body.indexOf(`name: ${push}\n`), `${id} must fail on a wrong version before it pushes`);
+  }
+
+  for (const id of ['rc-check', 'stable-prepare']) {
+    assert.match(step(id, 'Resolve the release line'), /release-line\.mjs resolve '\$\{\{ steps\.version\.outputs\.version \}\}'$/m);
   }
 
   assert.match(step('first-rc-build', 'Resolve the release line'), /release-line\.mjs first-rc /,
@@ -68,15 +96,23 @@ test('an LTS release gives the GitHub "Latest" mark back, after the last edit of
   const names = steps(job(publishYml, 'stable-prepare')).map(body => /^(?:- | {8})name: (.+)$/m.exec(body)?.[1]);
 
   assert.equal(names.at(-1), 'Keep the newest release marked as Latest');
-  assert.match(step('stable-prepare', 'Keep the newest release marked as Latest'), /is-lts == 'true'/);
+  assert.match(step('stable-prepare', 'Keep the newest release marked as Latest'),
+    /^ {8}if: \$\{\{ !cancelled\(\) && steps\.line\.outputs\.is-lts == 'true' \}\}$/m, 'a failed step above must not leave the mark on the LTS release');
 });
 
-test('a failed docs preview does not fail an RC that is already on npm', () => {
+test('the docs preview follows the npm publish, and its failure does not fail the RC', () => {
   const body = job(publishYml, 'rc-docs-preview');
 
+  assert.match(body, /^ {4}needs: \[rc-build, rc-publish\]$/m, 'the preview of an RC that was not published names a version nobody can install');
   assert.match(body, /^ {4}continue-on-error: true$/m, 'componentsource.yml builds its package only after a green Publish run');
   assert.match(body, /^ {4}permissions:\n {6}actions: write$/m);
   assert.match(readFileSync(path.join(root, '.github/workflows/docs-staging.yml'), 'utf8'), /^ {2}workflow_dispatch:$/m);
+
+  withOrigin(({ runStep, readLog }) => {
+    runStep('rc-docs-preview', 'Start the docs staging deployment', { 'github.ref_name': 'release/18.1.4', 'secrets.GITHUB_TOKEN': 'workflow' });
+
+    assert.match(readLog(), /^\[workflow\] workflow run docs-staging\.yml --repo \S+ --ref release\/18\.1\.4$/m);
+  });
 });
 
 test('the merge job may push the branches and open the merge-back pull request', () => {
@@ -87,6 +123,8 @@ test('the branch cut publishes nothing', () => {
   const body = job(publishYml, 'cut-release-branch');
 
   assert.match(body, /^ {4}if: github\.event_name == 'workflow_dispatch' && inputs\.cut-release != ''$/m);
+  assert.match(body, /^ {4}permissions:\n {6}contents: read\b/m);
+  assert.match(steps(body)[0], /if: \$\{\{ github\.ref != 'refs\/heads\/develop' \}\}\n[\s\S]*exit 1$/m, 'the rules of an older line must not cut a branch');
   assert.doesNotMatch(body, /npm publish|nuget push|gh release/);
   assert.doesNotMatch(body, /run: [^\n]*inputs\.cut-release/, 'the typed version must reach the shell as an env var, never as code');
 
@@ -159,6 +197,7 @@ function withOrigin(body) {
     GH_LOG: path.join(temp, 'gh.log'),
     GH_RELEASES: '[]',
     GH_DENY: '',
+    GH_PR: '',
   };
   const author = { GIT_AUTHOR_NAME: 'A', GIT_AUTHOR_EMAIL: 'a@test.invalid', GIT_COMMITTER_NAME: 'A', GIT_COMMITTER_EMAIL: 'a@test.invalid' };
   const git = (...args) => execFileSync('git', args, {
@@ -196,6 +235,7 @@ function withOrigin(body) {
       'echo "[${GH_TOKEN:-$GITHUB_TOKEN}] $*" >> "$GH_LOG"',
       'case "$1 $2" in',
       '  "release list") echo "$GH_RELEASES" ;;',
+      '  "pr list") echo "$GH_PR" ;;',
       '  "pr create") if [ "$GH_TOKEN" = "$GH_DENY" ] || [ "$GH_DENY" = "all" ]; then exit 1; fi; echo "https://github.com/pr/1" ;;',
       'esac',
       '',
@@ -205,7 +245,7 @@ function withOrigin(body) {
     execFileSync('git', ['init', '--quiet', '--bare', '--initial-branch=develop', origin], { env });
     git('init', '--quiet', '--initial-branch=develop');
     git('remote', 'add', 'origin', `https://github.com/${REPO}.git`);
-    ['release-line.mjs', 'patch-merge-back.mjs', 'rc-prerelease-tag.mjs'].forEach(file =>
+    ['release-line.mjs', 'patch-merge-back.mjs', 'rc-prerelease-tag.mjs', 'release-merge-check.sh', 'slack-rc-commits.mjs', 'purge-jsdelivr-cache.mjs'].forEach(file =>
       cpSync(path.join(root, '.github/scripts', file), path.join(clone, '.github/scripts', file)));
     cpSync(path.join(root, 'bin/lib/published-entries.js'), path.join(clone, 'bin/lib/published-entries.js'));
     commit('18.1.3', { 'CHANGELOG.md': changelog('18.1.3'), 'handsontable/package.json': pkg('18.1.3') });
@@ -327,7 +367,10 @@ test('the pull request falls back to the workflow token, then to a link, and a r
 test('a re-run says so when the merge-back branch misses a later release commit', () => {
   withOrigin((origin) => {
     mergePatch(origin, '19.0.1', 'master');
-    assert.doesNotMatch(readFileSync(origin.env.GITHUB_OUTPUT, 'utf8'), /Delete the branch/);
+    writeFileSync(origin.env.GH_LOG, '');
+    mergePatch(origin, '19.0.1', 'master', { GH_PR: 'https://github.com/pr/1' });
+    assert.doesNotMatch(origin.readLog(), /pr create/, 'a re-run finds the open pull request');
+    assert.equal(readFileSync(origin.env.GITHUB_OUTPUT, 'utf8').match(/^note=Review it and merge it/gm).length, 2, 'nothing changed, so nothing to warn about');
 
     origin.git('checkout', '--quiet', 'release/19.0.1');
     origin.commit('19.0.1', { 'hot.config.js': 'new release date' });
@@ -381,7 +424,51 @@ test('the Slack message names the branch, the docs and the next step of each kin
 
       assert.match(failed, /:x: :github:/, 'a patch with no pull request is not done');
       assert.match(failed, /Non-critical failures/);
+      assert.equal(failed.includes('https://github.com/compare|open it here>. Open it.'), 'compare' in mergeBack);
     }
+  });
+});
+
+test('the Slack message of an RC checks the branch the release merges into, and lists the fixes of rc1', () => {
+  withOrigin(({ git, commit, runStep }) => {
+    const notify = (rcVersion, target, previous) => {
+      const { status, stdout, stderr } = runStep('rc-notify', 'Prepare and send Slack message', {
+        'needs.rc-build.outputs.rc-version': rcVersion,
+        'needs.rc-build.outputs.changelog-synced': 'false',
+        'needs.rc-build.outputs.merge-target': target,
+        'needs.rc-build.outputs.previous-version': previous,
+        'needs.rc-publish.result': 'success',
+        'needs.rc-publish-nuget.result': 'success',
+        'github.ref_name': `release/${rcVersion.replace(/-rc\d+$/, '')}`,
+        'github.run_id': '1',
+      });
+
+      assert.equal(status, 0, stderr);
+
+      return JSON.stringify(JSON.parse(stdout.slice(stdout.indexOf('{'))));
+    };
+
+    // The message names the target only when the merge conflicts, so make it conflict.
+    git('checkout', '--quiet', '-B', 'lts/18.x', 'origin/lts/18.x');
+    commit('Conflict', { 'fix.js': 'other' });
+    git('push', '--quiet', 'origin', 'lts/18.x');
+    git('checkout', '--quiet', 'release/18.1.4');
+    commit('Fix the crash (#50)', { 'crash.js': 'x' });
+    git('push', '--quiet', 'origin', 'release/18.1.4');
+
+    const lts = notify('18.1.4-rc1', 'lts/18.x', '18.1.3');
+
+    assert.match(lts, /Merge into `lts\/18\.x`/);
+    assert.doesNotMatch(lts, /`master`/);
+    assert.match(lts, /Fix the crash/, 'rc1 has no earlier RC, so its list starts at the previous release');
+
+    git('tag', '18.1.4-rc1');
+    commit('Fix the leak (#51)', { 'leak.js': 'x' });
+
+    const second = notify('18.1.4-rc2', 'lts/18.x', '18.1.3');
+
+    assert.match(second, /Fix the leak/);
+    assert.doesNotMatch(second, /Fix the crash/);
   });
 });
 
@@ -405,6 +492,8 @@ test('cut-release refuses a line whose publish.yml cannot release a patch, and c
 
     commit('Port the release workflow', { '.github/workflows/publish.yml': publishYml });
     assert.equal(runStep('cut-release-branch', 'Verify the base can release a patch', valuesFor('HEAD')).status, 0);
+    assert.equal(runStep('cut-release-branch', 'Verify the base can release a patch', valuesFor('HEAD~1')).status, 1,
+      'the base counts, not the branch the run has checked out');
 
     const values = valuesFor('HEAD');
     const { status, stderr } = runStep('cut-release-branch', 'Create release branch', values);
@@ -448,10 +537,16 @@ test('an LTS release leaves the "Latest" mark on the newest release', () => {
 });
 
 test('the CDN purge covers the npm tag the release moved, and no other', () => {
-  withOrigin(({ clone, env }) => {
+  withOrigin(({ clone, runStep }) => {
     const stub = `data:text/javascript,${encodeURIComponent('globalThis.fetch = async() => ({ ok: true, status: 200 });')}`;
-    const purge = (...args) => new Set([...execFileSync(process.execPath, ['--import', stub, path.join(root, '.github/scripts/purge-jsdelivr-cache.mjs'), ...args],
-      { cwd: clone, env, encoding: 'utf8' }).matchAll(/^Purging @(\S+) cache/gm)].map(([, tag]) => tag));
+    const purge = (version, npmTag) => {
+      const { status, stdout, stderr } = runStep('stable-publish', 'Purge jsDelivr CDN cache',
+        { 'needs.stable-build.outputs.version': version, 'needs.stable-prepare.outputs.npm-tag': npmTag }, { NODE_OPTIONS: `--import=${stub}` });
+
+      assert.equal(status, 0, stderr);
+
+      return new Set([...stdout.matchAll(/^Purging @(\S+) cache/gm)].map(([, tag]) => tag));
+    };
 
     ['dist/a.js', 'styles/a.css'].forEach((file) => {
       mkdirSync(path.dirname(path.join(clone, 'handsontable/tmp', file)), { recursive: true });

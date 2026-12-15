@@ -205,6 +205,16 @@ test('the description names the fix that develop does not have, without its task
   });
 });
 
+test('only task IDs leave a commit subject, not every word of that shape', () => {
+  withRelease(({ cwd, git, commit }) => {
+    git('checkout', '--quiet', 'release/2.0.1');
+    commit('DEV-9: Fix UTF-8 paste for CVE-2026-1234, see PRO-12 (#91)', { 'paste.js': 'x' });
+    git('update-ref', 'refs/remotes/origin/release/2.0.1', 'release/2.0.1');
+
+    assert.match(buildMergeBack({ ...INPUT, isLts: false, cwd }).body, /^- \[ \] \w{10} Fix UTF-8 paste for CVE-2026-1234, see \(#91\)$/m);
+  });
+});
+
 test('a missing changelog-N section is reported, not fatal', () => {
   withRelease(({ cwd, git, commit }) => {
     git('checkout', '--quiet', 'release/2.0.1');
