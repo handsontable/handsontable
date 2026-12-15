@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-15T09:42:47.483Z",
+  "generatedAt": "2026-12-15T10:32:25.732Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 502,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2467
+    "entries": 2468
   },
   "rows": [
     {
@@ -53,14 +53,14 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 6,
-      "count30": 12,
-      "countAll": 12,
-      "runs30": 8,
-      "flakyRuns30": 8,
-      "branches30": 6,
+      "count7": 7,
+      "count30": 13,
+      "countAll": 13,
+      "runs30": 9,
+      "flakyRuns30": 9,
+      "branches30": 7,
       "nightlyRuns30": 0,
-      "openBranches30": 6,
+      "openBranches30": 7,
       "legs": [
         "e2e-classic",
         "e2e-main"
@@ -71,9 +71,9 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-10T09:15:38Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48502904301/attempts/2",
-        "branch": "feature/DEV-4375_Theme-API-keep-color-values",
+        "seenAt": "2026-12-15T10:31:37Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49507657690",
+        "branch": "feature/DEV-4370_Pending-Changes",
         "leg": "e2e-main",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
