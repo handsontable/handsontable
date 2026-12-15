@@ -41,7 +41,7 @@ test.describe('Filters — "Filter by value" accessible names', () => {
 
     await expect(grid.searchInput).toBeFocused();
     await expect(grid.searchInput).toHaveAccessibleName(HEADING);
-    await expect(section.getByRole('textbox', { name: HEADING, exact: true })).toBeFocused();
+    await expect(section.getByRole('searchbox', { name: HEADING, exact: true })).toBeFocused();
   });
 
   test('keeps the search box name after the placeholder is gone', async({ page }) => {

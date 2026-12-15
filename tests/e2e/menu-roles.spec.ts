@@ -253,7 +253,7 @@ test.describe('menu roles on a capped menu', { tag: THEMES_TAG }, () => {
     await grid.page.keyboard.press('Tab');
 
     // "Is empty" takes no value, so the next control after the condition select is the OK button.
-    await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonOK input`))
+    await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonOK button`))
       .toBeFocused();
     await expect(grid.page.locator(':focus')).not.toHaveClass(/\bwtHolder\b/);
     // The list is closed. Its options stay in the DOM, hidden, until the select is destroyed.
@@ -268,7 +268,7 @@ test.describe('menu roles on a capped menu', { tag: THEMES_TAG }, () => {
     await grid.page.keyboard.press('Shift+Tab');
 
     // The menu lists no item, so Shift+Tab on the panel's first control goes around to its last one.
-    await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonCancel input`))
+    await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonCancel button`))
       .toBeFocused();
     await expect(grid.page.locator(':focus')).not.toHaveClass(/\bwtHolder\b/);
     // The list is closed. Its options stay in the DOM, hidden, until the select is destroyed.

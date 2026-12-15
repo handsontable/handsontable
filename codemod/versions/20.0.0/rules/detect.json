@@ -433,7 +433,7 @@
       "severity": "manual",
       "files": ["css", "js", "template"],
       "requires": "none",
-      "precheck": "filter_by_condition|filter_operators|filter_by_value|filter_action_bar|td\\.htFiltersMenu",
+      "precheck": "filter_by_condition|filter_operators|filter_by_value|filter_action_bar|td\\.htFiltersMenu|htUI(?:Button|Input|Radio|MultipleSelectSearch)",
       "guide": "the-filter-panel-is-a-section-of-the-column-menu",
       "example": {
         "before": "dropdownMenu: ['col_left', 'filter_by_condition', 'filter_action_bar'],\nfilters: true,",
@@ -447,10 +447,13 @@
           },
           {
             "selector": "(?<![\\w.#-])td\\.htFiltersMenu(?:Condition|Operators|Value|ActionBar)(?![\\w-])"
+          },
+          {
+            "selector": "\\.htUI(?:ButtonOK|ButtonCancel|Button|Input|Radio|MultipleSelectSearch)(?![\\w-])[^,{]*?\\binput(?![\\w-])"
           }
         ]
       },
-      "message": "Replace the Filters keys of the column menu with the 'filters' key. Handsontable 20.0 draws the filter controls as one panel, a section below the menu items. The filter_by_condition, filter_operators, filter_by_condition2, filter_by_value, and filter_action_bar keys are deprecated: until 21.0, a list that names them still places the panel and logs a warning, and 21.0 removes them. List 'filters' in dropdownMenu to place the panel, and pick its parts with filters.panel ('byCondition', 'byValue', 'buttons') and filters.conditions (1 or 2), also per column. A hidden() function or a menu hook that looked for one of these items has nothing to act on, and a part of the panel is a div, no longer a td cell, so a selector that starts with td.htFiltersMenu matches nothing. The migration guide has the mapping."
+      "message": "Replace the Filters keys of the column menu with the 'filters' key. Handsontable 20.0 draws the filter controls as one panel, a section below the menu items. The filter_by_condition, filter_operators, filter_by_condition2, filter_by_value, and filter_action_bar keys are deprecated: until 21.0, a list that names them still places the panel and logs a warning, and 21.0 removes them. List 'filters' in dropdownMenu to place the panel, and pick its parts with filters.panel ('byCondition', 'byValue', 'buttons') and filters.conditions (1 or 2), also per column. A hidden() function or a menu hook that looked for one of these items has nothing to act on, and a part of the panel is a div, no longer a td cell, so a selector that starts with td.htFiltersMenu matches nothing. The panel's buttons, fields, and And/Or radios are the shared controls (button.ht-button, input.ht-input, label.ht-radio), so a selector that reaches one through its 19.x inner input (.htUIButtonOK input, .htUIRadio > input) matches nothing either. The migration guide has the mapping."
     }
   ]
 }

@@ -194,7 +194,7 @@ test.describe('menus and the sheets bar on a touch screen', { tag: THEMES_TAG },
     await checkbox.tap();
     await expect(checkbox).not.toBeChecked();
 
-    await page.locator('.htUIButtonOK input').first().tap();
+    await page.locator('.htUIButtonOK button').first().tap();
 
     await expect.poll(countRows).toBeLessThan(before);
   });

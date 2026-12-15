@@ -22,18 +22,18 @@ describe('Filters UI ActionBar component', () => {
 
     await dropdownMenu(1);
 
-    expect(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonOK input').value)
+    expect(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonOK button').textContent)
       .toBe('OK');
-    expect(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonCancel input').value)
+    expect(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonCancel button').textContent)
       .toBe('Cancel');
 
     await waitForNextAnimationFrames(2);
 
     // The filter components should be intact after some time. These expectations check whether the GhostTable
     // does not steal the components' element while recalculating column width (PR #5555).
-    expect(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonOK input').value)
+    expect(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonOK button').textContent)
       .toBe('OK');
-    expect(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonCancel input').value)
+    expect(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonCancel button').textContent)
       .toBe('Cancel');
   });
 
@@ -55,7 +55,7 @@ describe('Filters UI ActionBar component', () => {
 
     expect($(dropdownMenuRootElement()).is(':visible')).toBe(true);
 
-    await mouseClick(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonOK input'));
+    await mouseClick(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonOK button'));
 
     expect($(dropdownMenuRootElement()).is(':visible')).toBe(false);
   });
@@ -84,7 +84,7 @@ describe('Filters UI ActionBar component', () => {
 
     expect($(dropdownMenuRootElement()).is(':visible')).toBe(true);
 
-    await mouseClick(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonOK input'));
+    await mouseClick(dropdownMenuRootElement().querySelector('.htFiltersMenuActionBar .htUIButtonOK button'));
 
     expect($(dropdownMenuRootElement()).is(':visible')).toBe(false);
   });

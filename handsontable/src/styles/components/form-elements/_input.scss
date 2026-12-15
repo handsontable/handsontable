@@ -5,8 +5,10 @@
 
 @mixin output {
   .handsontable {
-    .htFiltersMenuCondition .htUIInput input,
-    .htFiltersMenuValue .htUIMultipleSelectSearch input {
+    // The 19.x markup only: the panel builds its fields with the shared text and search inputs
+    // (`ht-input`), which draw themselves.
+    .htFiltersMenuCondition .htUIInput input:not(.ht-input),
+    .htFiltersMenuValue .htUIMultipleSelectSearch input:not(.ht-input) {
       width: 100%;
       padding: var(--ht-input-vertical-padding)
         var(--ht-input-horizontal-padding);

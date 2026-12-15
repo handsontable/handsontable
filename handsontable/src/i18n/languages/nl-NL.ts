@@ -116,6 +116,7 @@ const dictionary = {
   [C.FILTERS_LABELS_DISJUNCTION]: 'Of',
   [C.FILTERS_LABELS_SECOND_CONDITION]: 'Tweede conditie',
   [C.FILTERS_LABELS_PANEL]: 'Filters',
+  [C.FILTERS_LABELS_OPERATOR]: 'Condities combineren',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Alles selecteren',
   [C.FILTERS_BUTTONS_CLEAR]: 'Niets selecteren',

@@ -1,0 +1,13 @@
+/* TODO(handsontable-codemod 20.0.0/filters-panel-menu-keys): Replace the Filters keys of the column menu with the 'filters' key. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-filter-panel-is-a-section-of-the-column-menu */
+.htUIButtonOK input {
+  font-weight: bold;
+}
+
+/* TODO(handsontable-codemod 20.0.0/filters-panel-menu-keys): Replace the Filters keys of the column menu with the 'filters' key. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-filter-panel-is-a-section-of-the-column-menu */
+.handsontable .htUIRadio > input[type="radio"] {
+  accent-color: red;
+}
+
+.htUISelectAll button {
+  color: blue;
+}

@@ -43,8 +43,8 @@ export class FilterPanelPage {
     this.#panel = scope.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"])').filter({ visible: true });
     this.#valueSearch = this.#panel.locator('.htUIMultipleSelectSearch input');
     this.#valueRows = this.#panel.locator('.htUIMultipleSelect .ht-filters-value-list > li');
-    this.#okButton = this.#panel.locator('.htUIButtonOK input');
-    this.#cancelButton = this.#panel.locator('.htUIButtonCancel input');
+    this.#okButton = this.#panel.locator('.htUIButtonOK button');
+    this.#cancelButton = this.#panel.locator('.htUIButtonCancel button');
   }
 
   /**
@@ -230,7 +230,8 @@ export class FilterPanelPage {
     const operators = this.#panel.locator('.htFiltersMenuOperators');
     const radio = operators.locator(`input[type="radio"][value="${operator}"]`);
 
-    await operators.locator(`label[for="${operator}"]`).click();
+    // The label of the shared radio (`label.ht-radio`) holds its input.
+    await operators.locator(`label:has(> input[type="radio"][value="${operator}"])`).click();
     await expect(radio).toBeChecked();
   }
 

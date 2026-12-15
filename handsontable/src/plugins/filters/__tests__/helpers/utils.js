@@ -102,7 +102,10 @@ export function conditionRadioInput(index) {
   let root;
 
   if (plugin && plugin.components.has('filter_operators')) {
-    root = plugin.components.get('filter_operators').elements[index];
+    // The operators are one radio group of the shared UI layer; each choice is a `label.ht-radio` holding its input.
+    const group = plugin.components.get('filter_operators').elements[0].element;
+
+    root = { element: group.querySelectorAll('.ht-radio')[index] };
   }
 
   return root;
@@ -169,7 +172,7 @@ export function conditionFactory(funcForCall) {
  * @returns {HTMLElement}
  */
 export function getFilterDropdownMenuOKButton() {
-  return dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input');
+  return dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button');
 }
 
 /**
@@ -178,7 +181,7 @@ export function getFilterDropdownMenuOKButton() {
  * @returns {HTMLElement}
  */
 export function getFilterDropdownMenuCancelButton() {
-  return dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonCancel input');
+  return dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonCancel button');
 }
 
 /**

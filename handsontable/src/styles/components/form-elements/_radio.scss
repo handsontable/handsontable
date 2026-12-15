@@ -5,7 +5,9 @@
 
 @mixin output {
   .handsontable {
-    .htUIRadio {
+    // The 19.x markup only: the panel builds the And/Or operators with the shared radio group, whose
+    // radios (`ht-radio`) keep `htUIRadio` as a legacy name and draw themselves.
+    .htUIRadio:not(.ht-radio) {
       position: relative;
       display: inline-flex;
       margin: 0;

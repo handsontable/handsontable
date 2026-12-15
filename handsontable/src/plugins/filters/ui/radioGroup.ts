@@ -1,0 +1,148 @@
+import type { HotInstance } from '../../../core/types';
+import { addClass } from '../../../helpers/dom/element';
+import { createControlId } from '../../../utils/ui/controls/ids';
+import { createRadioGroup } from '../../../utils/ui/controls/radioGroup';
+import type { RadioGroupHandle } from '../../../utils/ui/controls/types';
+import { createUiContext } from '../../../utils/ui/context';
+import { syncIcon } from '../../../themes/engine/icons';
+import { BaseUI } from './_base';
+
+/**
+ * The 19.x class names of one radio and of its dot. They stay on the shared radio as legacy names.
+ */
+const LEGACY_RADIO_CLASS = 'htUIRadio';
+const LEGACY_RADIO_ICON_CLASS = 'htUIRadioIcon';
+
+export interface RadioGroupUIOptions {
+  /**
+   * The group's name, a phrase key of the `Filters:` namespace. It is the legend, kept for assistive
+   * technology and hidden from view.
+   */
+  legend: string;
+  /**
+   * The choices: each value and its label, a phrase key or the text itself.
+   */
+  choices: { value: string; label: string }[];
+  /**
+   * The value checked at the start.
+   */
+  value: string;
+}
+
+/**
+ * A radio group of the Filters panel: a thin adapter that keeps the `BaseUI` API the components use (the
+ * `change` local hook, `focus()`, `element`) over the radio group of the shared UI layer
+ * (`utils/ui/controls/radioGroup.ts`): a `fieldset` named by its hidden legend, one Tab stop, and the arrow
+ * keys between its choices.
+ *
+ * @private
+ * @class RadioGroupUI
+ */
+export class RadioGroupUI extends BaseUI {
+  /**
+   * The radio group of the shared UI layer.
+   *
+   * @type {RadioGroupHandle|null}
+   */
+  #group: RadioGroupHandle | null = null;
+
+  /**
+   * Initializes the radio group UI component.
+   */
+  constructor(hotInstance: HotInstance, options: RadioGroupUIOptions) {
+    super(hotInstance, { ...options, wrapIt: false } as unknown as Record<string, unknown>);
+  }
+
+  /**
+   * Build DOM structure.
+   */
+  build() {
+    if (!this.hot || !this._element || !this.eventManager) {
+      return;
+    }
+
+    const options = this.options as unknown as RadioGroupUIOptions;
+    const group = createRadioGroup({
+      ...createUiContext(this.hot, this.eventManager),
+      name: createControlId(this.hot, 'filters-operator'),
+      legend: String(this.translateIfPossible(options.legend)),
+      hideLegend: true,
+      options: options.choices.map(({ value, label }) => ({
+        value,
+        label: String(this.translateIfPossible(label)),
+      })),
+      value: String(this.options.value ?? options.value),
+    });
+
+    // Prevents `hot.unlisten()` when a radio is pressed (see `BaseUI#build()`).
+    this._element.dataset.hotInput = 'true';
+    group.element.querySelectorAll<HTMLElement>('label, input').forEach((element) => {
+      element.dataset.hotInput = 'true';
+    });
+    group.element.querySelectorAll('.ht-radio').forEach(radio => addClass(radio as HTMLElement, LEGACY_RADIO_CLASS));
+    group.element.querySelectorAll('.ht-radio .ht-icon')
+      .forEach(icon => addClass(icon as HTMLElement, LEGACY_RADIO_ICON_CLASS));
+
+    this.eventManager.addEventListener(group.element, 'change', (event: Event) => {
+      this.options.value = group.getValue();
+      this.runLocalHooks('change', event, this);
+    });
+
+    this.#group = group;
+    this._element.appendChild(group.element);
+  }
+
+  /**
+   * Gets the checked value.
+   *
+   * @returns {string|null}
+   */
+  getValue() {
+    return this.#group?.getValue() ?? (this.options.value as string | null);
+  }
+
+  /**
+   * Checks the choice with the value.
+   *
+   * @param {string} value The value of the choice.
+   */
+  setValue(value: unknown) {
+    this.options.value = value;
+    this.#group?.setValue(String(value));
+  }
+
+  /**
+   * Re-applies the theme's current icon mapping to the dots. The group is built once and reused for the
+   * life of the plugin, so this is what lets a runtime `icons` remap reach it (called on every menu show).
+   * A no-op unless the theme's icons revision moved.
+   */
+  refreshIcons() {
+    const { hot } = this;
+
+    if (!hot || !this.#group) {
+      return;
+    }
+
+    this.#group.element.querySelectorAll<HTMLElement>('.ht-radio').forEach((radio) => {
+      syncIcon(hot, radio, LEGACY_RADIO_ICON_CLASS, 'radio');
+    });
+  }
+
+  /**
+   * Focus element: the checked choice.
+   */
+  focus() {
+    if (this.isBuilt()) {
+      this.#group?.focus();
+    }
+  }
+
+  /**
+   * Destroys the component and the shared group.
+   */
+  destroy() {
+    this.#group?.destroy();
+    this.#group = null;
+    super.destroy();
+  }
+}

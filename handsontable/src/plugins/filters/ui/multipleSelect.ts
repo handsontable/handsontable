@@ -10,7 +10,7 @@ import { createUiContext } from '../../../utils/ui/context';
 import type { BaseUIOptions } from './_base';
 import { BaseUI } from './_base';
 import { InputUI } from './input';
-import { LinkUI } from './link';
+import { ButtonUI } from './button';
 import { createValueList } from './valueList';
 import type { ValueList, ValueListItem } from './valueList';
 import { createArrayAssertion } from '../utils';
@@ -68,11 +68,11 @@ export class MultipleSelectUI extends BaseUI {
   /**
    * Link component for selecting all available filter values at once.
    */
-  #selectAllUI: LinkUI | null = null;
+  #selectAllUI: ButtonUI | null = null;
   /**
    * Link component for clearing all selected filter values at once.
    */
-  #clearAllUI: LinkUI | null = null;
+  #clearAllUI: ButtonUI | null = null;
   /**
    * Selected values missing from the item list, cached against `#items`. Rebuilt on the first read
    * after the list or the selection changes — `getState()` asks for it four times per confirmation,
@@ -93,16 +93,21 @@ export class MultipleSelectUI extends BaseUI {
     ) as Record<string, unknown>);
 
     this.#searchInput = new InputUI(hotInstance, {
+      label: C.FILTERS_DIVS_FILTER_BY_VALUE,
       placeholder: C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH,
+      search: true,
       className: 'htUIMultipleSelectSearch',
       labelledBy: this.options.searchLabelledBy,
     });
-    this.#selectAllUI = new LinkUI(hotInstance, {
-      textContent: C.FILTERS_BUTTONS_SELECT_ALL,
+    // Link buttons of the shared UI layer: text actions under the search field.
+    this.#selectAllUI = new ButtonUI(hotInstance, {
+      label: C.FILTERS_BUTTONS_SELECT_ALL,
+      variant: 'link',
       className: 'htUISelectAll',
     });
-    this.#clearAllUI = new LinkUI(hotInstance, {
-      textContent: C.FILTERS_BUTTONS_CLEAR,
+    this.#clearAllUI = new ButtonUI(hotInstance, {
+      label: C.FILTERS_BUTTONS_CLEAR,
+      variant: 'link',
       className: 'htUIClearAll',
     });
 
@@ -272,7 +277,7 @@ export class MultipleSelectUI extends BaseUI {
   /**
    * Gets the instance of the "select all" link element.
    *
-   * @returns {LinkUI}
+   * @returns {ButtonUI}
    */
   getSelectAllElement() {
     return this.#selectAllUI;
@@ -281,7 +286,7 @@ export class MultipleSelectUI extends BaseUI {
   /**
    * Gets the instance of the "clear" link element.
    *
-   * @returns {LinkUI}
+   * @returns {ButtonUI}
    */
   getClearAllElement() {
     return this.#clearAllUI;
@@ -327,7 +332,7 @@ export class MultipleSelectUI extends BaseUI {
     const rootElement = this._element;
     const selectionControl = new BaseUI(hot, {
       className: 'htUISelectionControls',
-      children: [this.#selectAllUI, this.#clearAllUI].filter((x): x is LinkUI => x !== null),
+      children: [this.#selectAllUI, this.#clearAllUI].filter((x): x is ButtonUI => x !== null),
     });
 
     const searchEl = this.#searchInput?.element;

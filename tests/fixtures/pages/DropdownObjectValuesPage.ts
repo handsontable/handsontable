@@ -254,7 +254,7 @@ export class DropdownObjectValuesPage {
 
     await checkbox.click();
     await expect(checkbox).toBeChecked();
-    await this.menu.locator('.htUIButtonOK input').click();
+    await this.menu.locator('.htUIButtonOK button').click();
     await expect(this.menu).toBeHidden();
   }
 

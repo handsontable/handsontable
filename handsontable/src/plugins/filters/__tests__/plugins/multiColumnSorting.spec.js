@@ -30,7 +30,7 @@ describe('Filters UI cooperation with MultiColumnSorting', () => {
     // Greater than 12
     document.activeElement.value = '12';
     await keyUp('2');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
     // sort
     getHtCore().find('th span.columnSorting:eq(2)').simulate('mousedown');
@@ -46,7 +46,7 @@ describe('Filters UI cooperation with MultiColumnSorting', () => {
     // Begins with 'b'
     document.activeElement.value = 'b';
     await keyUp('b');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
     await waitForNextAnimationFrames(1);
 
@@ -78,7 +78,7 @@ describe('Filters UI cooperation with MultiColumnSorting', () => {
 
     document.activeElement.value = '12';
     await keyUp('2');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
     // sort
     getHtCore().find('th span.columnSorting:eq(2)').simulate('mousedown').simulate('mouseup');
@@ -97,7 +97,7 @@ describe('Filters UI cooperation with MultiColumnSorting', () => {
 
     document.activeElement.value = 'e';
     await keyUp('e');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
     expect(getData().length).toEqual(7);
     expect(getDataAtCol(0).join()).toBe('24,16,23,32,26,28,21');
@@ -113,7 +113,7 @@ describe('Filters UI cooperation with MultiColumnSorting', () => {
 
     await waitForNextAnimationFrames(19);
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
     expect(getData().length).toEqual(5);
     expect(getDataAtCol(0).join()).toBe('1,6,10,24,21'); // Elements 1, 6, 10 haven't been sorted.
@@ -141,7 +141,7 @@ describe('Filters UI cooperation with MultiColumnSorting', () => {
 
     document.activeElement.value = '12';
     await keyUp('2');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
     // sort
     getHtCore().find('th span.columnSorting:eq(2)').simulate('mousedown');
@@ -160,7 +160,7 @@ describe('Filters UI cooperation with MultiColumnSorting', () => {
 
     document.activeElement.value = 'e';
     await keyUp('e');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
     expect(getData().length).toBe(9);
     expect(getDataAtCol(0).join()).toBe('24,17,14,16,23,32,26,28,21');
@@ -176,7 +176,7 @@ describe('Filters UI cooperation with MultiColumnSorting', () => {
 
     await waitForNextAnimationFrames(19);
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK button')).simulate('click');
 
     expect(getData().length).toBe(0);
   });

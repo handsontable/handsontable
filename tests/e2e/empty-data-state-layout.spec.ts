@@ -177,7 +177,7 @@ test.describe('empty data state layout', { tag: THEMES_TAG }, () => {
     await expect(menu.locator('.htUIClearAll button')).toBeFocused();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
-    await expect(menu.locator('.htUIButtonOK input')).toBeFocused();
+    await expect(menu.locator('.htUIButtonOK button')).toBeFocused();
     await page.keyboard.press('Enter');
 
     await expect(menu).toBeHidden();

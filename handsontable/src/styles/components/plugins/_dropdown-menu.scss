@@ -368,8 +368,8 @@
     }
 
     // Filter
-    .htUIClearAll button,
-    .htUISelectAll button {
+    .htUIClearAll button:not(.ht-button),
+    .htUISelectAll button:not(.ht-button) {
       padding: var(--ht-gap-size);
       display: inline-block;
     }
