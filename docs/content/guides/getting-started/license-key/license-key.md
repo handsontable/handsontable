@@ -584,7 +584,7 @@ The documentation page shows both in a live preview, for a key without the `Filt
 
 ## Get a license key
 
-- **Evaluation:** start a free trial. Get a trial key at [handsontable.com/pricing](https://handsontable.com/pricing/). The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable.
+- **Evaluation:** start a free trial. Fill in the [trial form](https://handsontable.com/evaluation/), and the key arrives by email, usually within a few minutes. The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable.
 - **Commercial use:** buy a commercial license. Contact our [Sales Team](https://handsontable.com/get-a-quote).
 - **Non-commercial projects:** education, research, study, and personal projects with no commercial purpose may qualify for a free license. Apply through the [sponsorship program](https://handsontable.com/sponsorship/). The program issues the key for one year, and you can renew it while the project stays non-commercial. The key carries the term for the [Powered by Handsontable DataGrid bar](#powered-by-handsontable-datagrid-bar), so a grid with it shows the bar.
 
