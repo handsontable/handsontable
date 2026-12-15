@@ -755,10 +755,8 @@ describe('ContextMenu', () => {
       expect(contextSubMenuItems.length).toEqual(0);
       expect(getPlugin('contextMenu').menu.subMenus.alignment?.isOpened() ?? false).toBe(false);
 
-      await sleep(300);
-
       // The control: the same selector finds the items once the delay has passed.
-      expect($(`.htContextMenuSub_${item.text()} .ht-menu__list > .ht-menu__item`).length).toBeGreaterThan(0);
+      await waitUntil(() => $(`.htContextMenuSub_${item.text()} .ht-menu__list > .ht-menu__item`).length > 0);
     });
 
     it('should open subMenu with delay', async() => {
