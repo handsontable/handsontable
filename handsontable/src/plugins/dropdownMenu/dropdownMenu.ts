@@ -815,7 +815,7 @@ export class DropdownMenu extends BasePlugin {
         const ownItems = Object.fromEntries(Object.entries(keyedItems)
           .filter(([key, value]) => !isTakenKey(key) && !isTakenKey(value)));
 
-        this.#warnAboutItemsUnderSectionKeys(keyedItems, pluginSections);
+        this.#warnAboutItemsUnderSectionKeys(keyedItems, pluginSections, retiredKeys);
 
         retiredKeys.forEach((section, key) => {
           if (listedKeys.has(key)) {
@@ -971,17 +971,33 @@ export class DropdownMenu extends BasePlugin {
    * section. That key places the section, so the item is not drawn. A value that only places the section (`true`,
    * an empty object, or the key as a string) does not warn.
    *
+   * A key a section retired places that section too, so the properties of an item stored under it (a 19.x
+   * `hidden` or `name`) are ignored, and that warns as well.
+   *
    * @param {object} keyedItems The object form of `items`.
    * @param {Map<string, DropdownMenuSection>} pluginSections The sections the plugins added, by key.
+   * @param {Map<string, DropdownMenuSection>} retiredKeys The keys the sections retired, mapped to their section.
    */
   #warnAboutItemsUnderSectionKeys(
     keyedItems: Record<string, unknown>, pluginSections: Map<string, DropdownMenuSection>,
+    retiredKeys: Map<string, DropdownMenuSection>,
   ) {
     Object.entries(keyedItems).forEach(([key, value]) => {
-      if (pluginSections.has(key) && typeof value === 'object' && value !== null && Object.keys(value).length > 0) {
+      if (typeof value !== 'object' || value === null || Object.keys(value).length === 0) {
+        return;
+      }
+
+      const retiredBy = retiredKeys.get(key);
+
+      if (pluginSections.has(key)) {
         warnOnce(this.hot, `dropdownMenu.section-key-taken:${key}`,
           `The "${key}" key of the \`dropdownMenu\` items places a section, so the item stored under it is not ` +
           'drawn. Store the item under another key.');
+
+      } else if (retiredBy) {
+        warnOnce(this.hot, `dropdownMenu.retired-key-item:${key}`,
+          `The "${key}" key of the \`dropdownMenu\` items is deprecated and places the "${retiredBy.key}" section, ` +
+          'so the properties of the item stored under it, such as `hidden` and `name`, are ignored.');
       }
     });
   }

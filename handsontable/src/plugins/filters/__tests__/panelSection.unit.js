@@ -419,6 +419,28 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(warnings().filter(message => message.includes('places a section')).length).toBe(1);
   });
 
+  it('should warn once per key when an item with its own properties is stored under a deprecated key', () => {
+    buildGrid({
+      dropdownMenu: {
+        items: {
+          col_left: {},
+          filter_by_condition: {},
+          filter_by_value: { hidden() { return this.getSelectedRangeLast().to.col > 0; } },
+          filter_action_bar: { name: 'Apply' },
+        },
+      },
+    });
+    openMenu();
+    openMenu(1);
+
+    const ignored = warnings().filter(message => message.includes('are ignored'));
+
+    expect(ignored.length).toBe(2);
+    expect(ignored[0]).toContain('"filter_by_value"');
+    expect(ignored[0]).toContain('"filters" section');
+    expect(ignored[1]).toContain('"filter_action_bar"');
+  });
+
   it('should keep an item pushed in the default-options hook with a `render` property and a `name` an item', () => {
     buildGrid({
       afterDropdownMenuDefaultOptions(options) {
