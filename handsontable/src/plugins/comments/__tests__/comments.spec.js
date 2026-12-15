@@ -1,15 +1,14 @@
 /**
  * Checks that the comment editor is top aligned with its cell, or moved up to stay 12px above the bottom of the
- * grid's box cut to the viewport. The placement measures the textarea, not its box.
+ * window. The grid's box is no limit. The placement measures the textarea, not its box.
  *
  * @param {object} plugin The Comments plugin.
  * @param {number} row The visual row of the comment's cell.
  * @param {number} col The visual column of the comment's cell.
  */
-function expectCommentKeptInGrid(plugin, row, col) {
+function expectCommentKeptInWindow(plugin, row, col) {
   const textarea = plugin.getEditorInputElement();
-  const grid = hot().rootElement.getBoundingClientRect();
-  const limitBottom = Math.min(grid.bottom, document.documentElement.clientHeight);
+  const limitBottom = document.documentElement.clientHeight;
   const cellTop = getCell(row, col).getBoundingClientRect().top;
 
   expect(textarea.closest('.htComments').getBoundingClientRect().top)
@@ -242,7 +241,7 @@ describe('Comments', () => {
         const cellOffset = $(getCell(countRows() - 2, countCols() - (colFromEnd - 1))).offset();
         const editorOffset = $editor.offset();
 
-        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - colFromEnd);
+        expectCommentKeptInWindow(plugin, countRows() - 2, countCols() - colFromEnd);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - 1, 0);
       });
 
@@ -312,7 +311,7 @@ describe('Comments', () => {
         let editorOffset = $editor.offset();
         let editorWidth = $editor.outerWidth();
 
-        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - 2);
+        expectCommentKeptInWindow(plugin, countRows() - 2, countCols() - 2);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 1, 0);
 
         // Set the comment editor height/width to 2 rows/columns + 5px, which should overlap the scrollbar by `5px`.
@@ -330,7 +329,7 @@ describe('Comments', () => {
         editorOffset = $editor.offset();
         editorWidth = $editor.outerWidth();
 
-        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - 2);
+        expectCommentKeptInWindow(plugin, countRows() - 2, countCols() - 2);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 1, 0);
       });
 
@@ -385,7 +384,7 @@ describe('Comments', () => {
 
         const editorOffset = $editor.offset();
 
-        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - 2);
+        expectCommentKeptInWindow(plugin, countRows() - 2, countCols() - 2);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left + cellWidth - 1, 0);
       });
 
@@ -418,7 +417,7 @@ describe('Comments', () => {
         const cellOffset = cell.offset();
         const editorOffset = $editor.offset();
 
-        expectCommentKeptInGrid(plugin, countRows() - 1, 0);
+        expectCommentKeptInWindow(plugin, countRows() - 1, 0);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - 1, 0);
       });
     });
@@ -1291,10 +1290,10 @@ describe('Comments', () => {
       const rect = element => element.getBoundingClientRect();
       const expectEditorAt = (top, left) => {
         const box = rect(editor.closest('.htComments'));
-        const grid = rect(hot.rootElement);
-        const topKeptInGrid = Math.min(Math.max(top, grid.top + 12), grid.bottom - 12 - editor.offsetHeight);
+        const windowBottom = document.documentElement.clientHeight;
+        const topKeptInWindow = Math.min(Math.max(top, 12), windowBottom - 12 - editor.offsetHeight);
 
-        expect(box.top).toBeCloseTo(topKeptInGrid, 0);
+        expect(box.top).toBeCloseTo(topKeptInWindow, 0);
         expect(box.left).toBeCloseTo(left, 0);
       };
 

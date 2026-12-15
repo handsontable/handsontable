@@ -19,6 +19,16 @@ export interface ParityState {
 }
 
 /**
+ * The popups of a cell, the cell, and the column header row on top of the grid.
+ */
+export interface ShortGridState {
+  error: Box | null;
+  comment: Box | null;
+  cell: Box | null;
+  header: Box | null;
+}
+
+/**
  * The cell each popup shows for, as `row,col`, or `null` while the popup is closed.
  */
 export interface PopupOwners {
@@ -30,6 +40,7 @@ interface ParityWindow {
   hot: {
     guid: string;
     rootDocument: Document;
+    rootElement: HTMLElement;
     getCoords(element: Element): { row: number, col: number } | null;
     getCurrentThemeName(): string | undefined;
     useTheme(themeName: string): void;
@@ -65,23 +76,26 @@ export class CellPopupParityPage extends CommentPopupPage {
   static readonly CELL = [2, 0] as const;
 
   /**
-   * Fills a cell of the quantity column for a variant: an invalid quantity, a comment, or both. A valid quantity
-   * and no comment replace what the variant does not hold. The parity cell is the default.
+   * Fills a cell for a variant: an invalid value, a comment, or both. A valid value and no comment replace what the
+   * variant does not hold. The parity cell and the quantity column's values (1 and 500) are the default.
    */
-  async setUpVariant(variant: ParityVariant, [row, col]: readonly [number, number] = CellPopupParityPage.CELL):
-    Promise<void> {
-    await this.page.evaluate(([r, c, v]) => {
+  async setUpVariant(
+    variant: ParityVariant,
+    [row, col]: readonly [number, number] = CellPopupParityPage.CELL,
+    values: { valid: unknown, invalid: unknown } = { valid: 1, invalid: 500 },
+  ): Promise<void> {
+    await this.page.evaluate(([r, c, v, valid, invalid]) => {
       const { hot } = window as unknown as ParityWindow;
       const comments = hot.getPlugin('comments');
 
-      hot.setDataAtCell(r as number, c as number, v === 'comment' ? 1 : 500);
+      hot.setDataAtCell(r as number, c as number, v === 'comment' ? valid : invalid);
 
       if (v === 'error') {
         comments.removeCommentAtCell(r as number, c as number);
       } else {
         comments.setCommentAtCell(r as number, c as number, 'Count the boxes again.');
       }
-    }, [row, col, variant] as const);
+    }, [row, col, variant, values.valid, values.invalid] as const);
 
     if (variant === 'comment') {
       await expect(this.cell(row, col)).not.toHaveClass(/htInvalid/);
@@ -265,6 +279,31 @@ export class CellPopupParityPage extends CommentPopupPage {
         comment: boxOf(hot.rootDocument.querySelector('.htCommentsContainer .htComments')),
         cell: boxOf(hot.getCell(r, c, true)),
         cellBefore: boxOf(hot.getCell(r - 1, c, true)),
+      };
+    }, [row, col] as const);
+  }
+
+  /**
+   * Reads the popups, a cell, and the column header row drawn on top of the grid, in one evaluation.
+   */
+  async shortGridState(row: number, col: number): Promise<ShortGridState> {
+    return this.page.evaluate(([r, c]) => {
+      const { hot } = window as unknown as ParityWindow;
+      const boxOf = (element: Element | null | undefined) => {
+        if (!element || getComputedStyle(element).display === 'none' || (element as HTMLElement).hidden) {
+          return null;
+        }
+
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+
+        return { left, top, right, bottom };
+      };
+
+      return {
+        error: boxOf(hot.rootDocument.querySelector('.htValidationMessage')),
+        comment: boxOf(hot.rootDocument.querySelector('.htCommentsContainer .htComments')),
+        cell: boxOf(hot.getCell(r, c, true)),
+        header: boxOf(hot.rootElement.querySelector('.ht_clone_top thead')),
       };
     }, [row, col] as const);
   }

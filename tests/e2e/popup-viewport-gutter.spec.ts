@@ -275,10 +275,10 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
 
   test.describe('a transformed root element, an RTL comment editor near the visible left edge', () => {
     // The editor opens on the left of its cell and flips to the right of it when it would start before the
-    // visible part of the grid: the grid's box cut to the viewport. A transformed root element moves where
-    // page x = 0 sits by the transform and the scroll, so the viewport's edge is not the window's scroll
-    // offset in page coordinates. Column 2 has 300px of the grid on its left, more than the editor needs,
-    // so the viewport's edge decides there; column 4 is the leftmost one, with no room inside the grid.
+    // viewport's edge. The grid's box is no limit. A transformed root element moves where page x = 0 sits by
+    // the transform and the scroll, so the viewport's edge is not the window's scroll offset in page
+    // coordinates. Column 4 is the leftmost one: it has no room inside the grid, but the window has room on its
+    // left, so the editor stays there, past the grid's edge.
     for (const transform of ['translateX(20px)', 'translateX(-20px)']) {
       for (const scrollX of [0, -50, -120]) {
         test.describe(`${transform}, scrolled to ${scrollX}`, () => {
@@ -339,13 +339,14 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
             expect(editor.right).toBeLessThanOrEqual(root.right - 12 + TOLERANCE);
           });
 
-          test('opens on the right of the leftmost column, which has no room on its left inside the grid', async() => {
+          test('opens on the left of the leftmost column, past the grid\'s edge, while the window has room there', async() => {
             const editor = await grid.showComment(2, 4);
             const cell = await grid.cellBox(2, 4);
             const root = await grid.gridBox();
 
             expect(cell.left - root.left).toBeLessThan(editorWidth);
-            expect(Math.abs(editor.left - cell.right)).toBeLessThanOrEqual(TOLERANCE + gap);
+            expect(cell.left - gap - editorWidth).toBeGreaterThanOrEqual(12 - TOLERANCE);
+            expect(Math.abs(editor.right - (cell.left - gap))).toBeLessThanOrEqual(TOLERANCE);
           });
         });
       }

@@ -1,15 +1,14 @@
 /**
  * Checks that the comment editor is top aligned with its cell, or moved up to stay 12px above the bottom of the
- * grid's box cut to the viewport. The placement measures the textarea, not its box.
+ * window. The grid's box is no limit. The placement measures the textarea, not its box.
  *
  * @param {object} plugin The Comments plugin.
  * @param {number} row The visual row of the comment's cell.
  * @param {number} col The visual column of the comment's cell.
  */
-function expectCommentKeptInGrid(plugin, row, col) {
+function expectCommentKeptInWindow(plugin, row, col) {
   const textarea = plugin.getEditorInputElement();
-  const grid = hot().rootElement.getBoundingClientRect();
-  const limitBottom = Math.min(grid.bottom, document.documentElement.clientHeight);
+  const limitBottom = document.documentElement.clientHeight;
   const cellTop = getCell(row, col).getBoundingClientRect().top;
 
   expect(textarea.closest('.htComments').getBoundingClientRect().top)
@@ -233,7 +232,7 @@ describe('Comments (RTL mode)', () => {
         const editorOffset = $editor.offset();
         const cellWidth = $cell.outerWidth();
 
-        expectCommentKeptInGrid(plugin, countRows() - 2, countCols() - 2);
+        expectCommentKeptInWindow(plugin, countRows() - 2, countCols() - 2);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left + cellWidth - 1, 0);
       });
 
@@ -267,7 +266,7 @@ describe('Comments (RTL mode)', () => {
         const editorOffset = $editor.offset();
         const editorWidth = $editor.outerWidth();
 
-        expectCommentKeptInGrid(plugin, countRows() - 1, 0);
+        expectCommentKeptInWindow(plugin, countRows() - 1, 0);
         expect(editorOffset.left).toBeCloseTo(cellOffset.left - editorWidth - 1, 0);
       });
     });

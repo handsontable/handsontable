@@ -397,9 +397,11 @@ export class ValidationMessages {
   }
 
   /**
-   * Measures the popup for its cell, as the controller asks before it places the stack: the caps of the last
-   * placement are reset first. The popup does not shrink under its title and two lines of the message
-   * (`#measureMinHeight()`).
+   * Measures the popup for its cell, as the controller asks before it places the stack: the caps and the inline
+   * position of the last placement are reset first. The popup sizes to its content, so read at the last `left` it
+   * would take only the room between that `left` and the window's edge, and a popup that should flip to the inline
+   * start at the window's edge would shrink beside its cell instead. The popup does not shrink under its title and
+   * two lines of the message (`#measureMinHeight()`).
    *
    * @param {PopupCell} cell The cell.
    * @returns {CellPopupMeasure|null} `null` when the cell is not rendered.
@@ -415,6 +417,7 @@ export class ValidationMessages {
     this.#messageScrollTop = this.#popupMessage!.scrollTop;
     popup.style.maxHeight = '';
     popup.style.maxWidth = '';
+    popup.style.left = '0px';
 
     const { width, height } = popup.getBoundingClientRect();
     const { left, top, right, bottom, width: cellWidth, height: cellHeight } = TD.getBoundingClientRect();

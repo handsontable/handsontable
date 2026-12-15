@@ -645,7 +645,6 @@ class CellPopupController {
         base,
         popup,
         viewport,
-        bounds,
         gap,
         direction,
         slidesUnderBand,

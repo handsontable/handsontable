@@ -12,15 +12,8 @@ const popup = { width: 120, height: 30 };
 
 describe('cellPopup placement', () => {
   describe('resolveCellPopupLimit', () => {
-    it('cuts the grid box to the viewport', () => {
-      expect(resolveCellPopupLimit(viewport, { left: -20, top: -5, right: 1200, bottom: 900 }))
-        .toEqual({ left: 0, top: 0, right: 1000, bottom: 800 });
-    });
-
-    it('takes the viewport when the grid has no box', () => {
+    it('takes the window as the limit', () => {
       expect(resolveCellPopupLimit(viewport)).toEqual({ left: 0, top: 0, right: 1000, bottom: 800 });
-      expect(resolveCellPopupLimit(viewport, { left: 10, top: 10, right: 10, bottom: 200 }))
-        .toEqual({ left: 0, top: 0, right: 1000, bottom: 800 });
     });
   });
 
@@ -57,19 +50,25 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 250, top: 100 });
     });
 
-    it('flips to the inline start in LTR when the inline end leaves the grid box', () => {
+    it('stays at the inline end in LTR when it leaves the grid box, and flips to the inline start at the window edge', () => {
       expect(computeCellPopupPosition({
         cell: { left: 600, top: 100, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
-      })).toEqual({ left: 480, top: 100 });
+      })).toEqual({ left: 650, top: 100 });
+      expect(computeCellPopupPosition({
+        cell: { left: 900, top: 100, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
+      })).toEqual({ left: 780, top: 100 });
     });
 
-    it('opens on the left of the cell in RTL, and flips to the right at the grid edge', () => {
+    it('opens on the left of the cell in RTL past the grid edge, and flips to the right at the window edge', () => {
       expect(computeCellPopupPosition({
         cell: { left: 400, top: 100, width: 50, height: 23 }, popup, viewport, bounds, direction: 'rtl',
       })).toEqual({ left: 280, top: 100 });
       expect(computeCellPopupPosition({
         cell: { left: 150, top: 100, width: 50, height: 23 }, popup, viewport, bounds, direction: 'rtl',
-      })).toEqual({ left: 200, top: 100 });
+      })).toEqual({ left: 30, top: 100 });
+      expect(computeCellPopupPosition({
+        cell: { left: 80, top: 100, width: 50, height: 23 }, popup, viewport, bounds, direction: 'rtl',
+      })).toEqual({ left: 130, top: 100 });
     });
 
     it('keeps a shown popup at its cell, with no block-axis clamp, when the cell is above the window', () => {
@@ -137,42 +136,51 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 1000 - 120 - CELL_POPUP_PADDING, top: 100 });
     });
 
-    it('is moved back inside the limit when the grid\'s own scroll took the cell out of the grid box and the window', () => {
+    it('is moved back inside the window when the grid\'s own scroll took the cell out of the grid box and the window', () => {
       expect(computeCellPopupPosition({
         cell: { left: 200, top: -40, width: 50, height: 23 },
         popup,
         viewport,
         bounds: { left: 100, top: 16, right: 700, bottom: 216 },
         direction: 'ltr',
-      })).toEqual({ left: 250, top: 16 + CELL_POPUP_PADDING });
+      })).toEqual({ left: 250, top: CELL_POPUP_PADDING });
     });
 
-    it('keeps the padding from the bottom and the top of the limit', () => {
+    it('stays at its cell past the bottom and the top of the grid box', () => {
       expect(computeCellPopupPosition({
         cell: { left: 200, top: 490, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
-      })).toEqual({ left: 250, top: 500 - 30 - CELL_POPUP_PADDING });
+      })).toEqual({ left: 250, top: 490 });
       expect(computeCellPopupPosition({
         cell: { left: 200, top: 40, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
-      })).toEqual({ left: 250, top: 50 + CELL_POPUP_PADDING });
+      })).toEqual({ left: 250, top: 40 });
     });
 
-    it('moves to the padding when the cell starts 1 to 11 px below the top of the limit', () => {
-      [51, 55, 61].forEach((top) => {
+    it('keeps the padding from the bottom and the top of the window', () => {
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 790, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
+      })).toEqual({ left: 250, top: 800 - 30 - CELL_POPUP_PADDING });
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 5, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
+      })).toEqual({ left: 250, top: CELL_POPUP_PADDING });
+    });
+
+    it('moves to the padding when the cell starts 1 to 11 px below the top of the window', () => {
+      [1, 5, 11].forEach((top) => {
         expect(computeCellPopupPosition({
           cell: { left: 200, top, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
-        })).toEqual({ left: 250, top: 50 + CELL_POPUP_PADDING });
+        })).toEqual({ left: 250, top: CELL_POPUP_PADDING });
       });
     });
 
-    it('stays at its cell when the cell starts the padding or more below the top of the limit', () => {
-      [62, 80].forEach((top) => {
+    it('stays at its cell when the cell starts the padding or more below the top of the window', () => {
+      [12, 30].forEach((top) => {
         expect(computeCellPopupPosition({
           cell: { left: 200, top, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr',
         })).toEqual({ left: 250, top });
       });
     });
 
-    it('takes the viewport as the limit for a popup larger than the grid box', () => {
+    it('ignores the grid box for a popup larger than it', () => {
       expect(computeCellPopupPosition({
         cell: { left: 110, top: 60, width: 20, height: 23 },
         popup: { width: 280, height: 200 },
@@ -205,24 +213,24 @@ describe('cellPopup placement', () => {
 
   describe('a cell sliding under a band', () => {
     it('keeps the popup at a cell partly under the top band, where the limit would move it down', () => {
-      const cell = { left: 200, top: 40, width: 50, height: 23 };
+      const cell = { left: 200, top: 5, width: 50, height: 23 };
 
       expect(computeCellPopupPosition({ cell, popup, viewport, bounds, direction: 'ltr' }))
-        .toEqual({ left: 250, top: 50 + CELL_POPUP_PADDING });
+        .toEqual({ left: 250, top: CELL_POPUP_PADDING });
       expect(computeCellPopupPosition({
         cell, popup, viewport, bounds, direction: 'ltr', slidesUnderBand: { top: true, bottom: false },
-      })).toEqual({ left: 250, top: 40 });
+      })).toEqual({ left: 250, top: 5 });
     });
 
     it('keeps the bottom clamp when only the top band is crossed', () => {
       expect(computeCellPopupPosition({
-        cell: { left: 200, top: 480, width: 50, height: 23 },
+        cell: { left: 200, top: 780, width: 50, height: 23 },
         popup,
         viewport,
         bounds,
         direction: 'ltr',
         slidesUnderBand: { top: true, bottom: false },
-      })).toEqual({ left: 250, top: 500 - 30 - CELL_POPUP_PADDING });
+      })).toEqual({ left: 250, top: 800 - 30 - CELL_POPUP_PADDING });
     });
 
     it('keeps the popup at a cell partly under the bottom band', () => {
@@ -237,13 +245,13 @@ describe('cellPopup placement', () => {
     });
 
     it('keeps a stacked popup under its base while the cell slides under the top band', () => {
-      const base = { left: 250, top: 20, right: 400, bottom: 45 };
+      const base = { left: 250, top: -20, right: 400, bottom: 5 };
 
-      expect(computeStackedCellPopupPosition({ base, popup, viewport, bounds, gap: 4, direction: 'ltr' }))
-        .toEqual({ left: 250, top: 50 + CELL_POPUP_PADDING });
+      expect(computeStackedCellPopupPosition({ base, popup, viewport, gap: 4, direction: 'ltr' }))
+        .toEqual({ left: 250, top: CELL_POPUP_PADDING });
       expect(computeStackedCellPopupPosition({
-        base, popup, viewport, bounds, gap: 4, direction: 'ltr', slidesUnderBand: { top: true, bottom: false },
-      })).toEqual({ left: 250, top: 49 });
+        base, popup, viewport, gap: 4, direction: 'ltr', slidesUnderBand: { top: true, bottom: false },
+      })).toEqual({ left: 250, top: 9 });
     });
   });
 
@@ -254,10 +262,13 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 250, top: 100 });
     });
 
-    it('moves the popup up so the reserve and the padding fit under it', () => {
+    it('moves the popup up so the reserve and the padding fit under it inside the window', () => {
       expect(computeCellPopupPosition({
         cell: { left: 200, top: 430, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr', reserve: 50,
-      })).toEqual({ left: 250, top: 500 - CELL_POPUP_PADDING - 50 - 30 });
+      })).toEqual({ left: 250, top: 430 });
+      expect(computeCellPopupPosition({
+        cell: { left: 200, top: 730, width: 50, height: 23 }, popup, viewport, bounds, direction: 'ltr', reserve: 50,
+      })).toEqual({ left: 250, top: 800 - CELL_POPUP_PADDING - 50 - 30 });
     });
 
     it('caps the popup to the room the reserve leaves', () => {
@@ -270,7 +281,7 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 250, top: CELL_POPUP_PADDING, maxHeight: 300 - (CELL_POPUP_PADDING * 2) - 60 });
     });
 
-    it('takes the viewport as the limit when the popup and the reserve do not fit the grid box', () => {
+    it('ignores the grid box when the popup and the reserve do not fit it', () => {
       expect(computeCellPopupPosition({
         cell: { left: 200, top: 100, width: 50, height: 23 },
         popup: { width: 120, height: 400 },
@@ -287,7 +298,7 @@ describe('cellPopup placement', () => {
 
     it('goes under the base, a gap apart, with the base\'s left edge in LTR', () => {
       expect(computeStackedCellPopupPosition({
-        base: { left: 250, top: 100, right: 400, bottom: 140 }, popup, viewport, bounds, gap, direction: 'ltr',
+        base: { left: 250, top: 100, right: 400, bottom: 140 }, popup, viewport, gap, direction: 'ltr',
       })).toEqual({ left: 250, top: 144 });
     });
 
@@ -296,7 +307,6 @@ describe('cellPopup placement', () => {
         base: { left: 250, top: -700, right: 400, bottom: -660 },
         popup,
         viewport,
-        bounds: { left: 100, top: -750, right: 700, bottom: -300 },
         gap,
         direction: 'ltr',
         minHeight: 10,
@@ -305,7 +315,6 @@ describe('cellPopup placement', () => {
         base: { left: 250, top: 900, right: 400, bottom: 940 },
         popup,
         viewport,
-        bounds: { left: 100, top: 850, right: 700, bottom: 1300 },
         gap,
         direction: 'rtl',
       })).toEqual({ left: 280, top: 944 });
@@ -313,19 +322,22 @@ describe('cellPopup placement', () => {
 
     it('lines its right edge up with the base\'s right edge in RTL', () => {
       expect(computeStackedCellPopupPosition({
-        base: { left: 250, top: 100, right: 400, bottom: 140 }, popup, viewport, bounds, gap, direction: 'rtl',
+        base: { left: 250, top: 100, right: 400, bottom: 140 }, popup, viewport, gap, direction: 'rtl',
       })).toEqual({ left: 280, top: 144 });
     });
 
-    it('goes above the base when there is no room under it and there is room above', () => {
+    it('goes above the base when there is no room under it in the window and there is room above', () => {
       expect(computeStackedCellPopupPosition({
-        base: { left: 200, top: 420, right: 320, bottom: 470 }, popup, viewport, bounds, gap, direction: 'ltr',
-      })).toEqual({ left: 200, top: 386 });
+        base: { left: 200, top: 420, right: 320, bottom: 470 }, popup, viewport, gap, direction: 'ltr',
+      })).toEqual({ left: 200, top: 474 });
+      expect(computeStackedCellPopupPosition({
+        base: { left: 200, top: 720, right: 320, bottom: 770 }, popup, viewport, gap, direction: 'ltr',
+      })).toEqual({ left: 200, top: 686 });
     });
 
-    it('leaves the grid box for the viewport, under the base, before it covers the base', () => {
+    it('stays under the base past the grid box', () => {
       expect(computeStackedCellPopupPosition({
-        base: { left: 200, top: 60, right: 320, bottom: 470 }, popup, viewport, bounds, gap, direction: 'ltr',
+        base: { left: 200, top: 60, right: 320, bottom: 470 }, popup, viewport, gap, direction: 'ltr',
       })).toEqual({ left: 200, top: 474 });
     });
 
@@ -336,7 +348,6 @@ describe('cellPopup placement', () => {
         base: { left: 200, top: 100, right: 320, bottom: 300 },
         popup: { width: 240, height: 200 },
         viewport: shortViewport,
-        bounds,
         gap,
         direction: 'ltr',
         minHeight: 40,
@@ -350,7 +361,6 @@ describe('cellPopup placement', () => {
         base: { left: 200, top: 350, right: 320, bottom: 400 },
         popup: { width: 240, height: 400 },
         viewport: shortViewport,
-        bounds: { left: 0, top: 0, right: 1000, bottom: 500 },
         gap,
         direction: 'ltr',
         minHeight: 40,
@@ -362,7 +372,6 @@ describe('cellPopup placement', () => {
         base: { left: 200, top: 100, right: 320, bottom: 300 },
         popup: { width: 240, height: 200 },
         viewport,
-        bounds,
         gap,
         direction: 'ltr',
       });
@@ -381,18 +390,20 @@ describe('cellPopup placement', () => {
       })).toEqual({ left: 110, top: 74, maxHeight: 40 });
     });
 
-    it('moves a popup that leaves the inline end of the limit back into it', () => {
+    it('moves a popup that leaves the inline end of the window back into it, and not one that leaves the grid box', () => {
       expect(computeStackedCellPopupPosition({
-        base: { left: 650, top: 100, right: 690, bottom: 140 }, popup, viewport, bounds, gap, direction: 'ltr',
-      })).toEqual({ left: 700 - 120 - CELL_POPUP_PADDING, top: 144 });
+        base: { left: 650, top: 100, right: 690, bottom: 140 }, popup, viewport, gap, direction: 'ltr',
+      })).toEqual({ left: 650, top: 144 });
+      expect(computeStackedCellPopupPosition({
+        base: { left: 950, top: 100, right: 990, bottom: 140 }, popup, viewport, gap, direction: 'ltr',
+      })).toEqual({ left: 1000 - 120 - CELL_POPUP_PADDING, top: 144 });
     });
 
-    it('takes the viewport as the limit for a popup larger than the grid box', () => {
+    it('ignores the grid box for a popup larger than it', () => {
       expect(computeStackedCellPopupPosition({
         base: { left: 110, top: 60, right: 300, bottom: 90 },
         popup: { width: 280, height: 200 },
         viewport,
-        bounds: { left: 100, top: 50, right: 300, bottom: 150 },
         gap,
         direction: 'ltr',
       })).toEqual({ left: 110, top: 94 });
@@ -403,7 +414,6 @@ describe('cellPopup placement', () => {
         base: { left: 110, top: 60, right: 190, bottom: 80 },
         popup: { width: 280, height: 200 },
         viewport: { width: 200, height: 100 },
-        bounds: { left: 100, top: 50, right: 300, bottom: 150 },
         gap,
         direction: 'ltr',
       })).toEqual({ left: 12, top: 84, maxWidth: 176 });

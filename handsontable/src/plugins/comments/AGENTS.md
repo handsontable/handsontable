@@ -169,7 +169,7 @@ for editing. When a hover ends, the controller shows the selection's stack again
 - **The stack never overlaps.** `#measureEditor()` returns the height the comment can shrink to (`minHeight`: two
   lines of text with the textarea's padding and borders, `#measureMinEditorHeight()`, or its own height when that is
   smaller), and the controller keeps that much room, plus the gap, free under the error popup (`reserve`). The
-  comment opens at full height beside its base when the grid's box, or else the viewport, has the room; otherwise it
+  comment opens at full height beside its base when the window has the room; otherwise it
   shrinks to the room on the roomier side, never under `minHeight`, and the textarea scrolls. Only then is the error
   popup capped (it scrolls too). The shrunk size is a placement cap, so it is never saved to `META_STYLE`
   (`#writeEditor()` applies the cap before `observeSize()`, above). A window too small for the error popup and
@@ -378,8 +378,9 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
 - **The editor is placed as the error popup is: the plugin measures and writes, the controller calls the engine.**
   `#measureEditor()` reads the cell's box and the editor's size; the controller reads the viewport's client size and
   the grid root's box, and calls `computeCellPopupPosition()` (`../../utils/ui/popup/placement/cellPopup.ts`): the
-  inline end of the cell, top aligned, flipped to the inline start when it does not fit, kept inside the grid's box
-  cut to the viewport (or the viewport when the editor does not fit the grid), 12px from its edge, and capped to it.
+  inline end of the cell, top aligned, flipped to the inline start when it does not fit, kept inside the window
+  (never the grid's box, so in a short grid it stays at its cell's row), 12px from its edge, and capped to it. The
+  grid root's box only keeps a following editor with a cell the page scrolled out of the window.
   Under an error popup of the same cell it calls `computeStackedCellPopupPosition()` instead (see "The controller
   shows and hides the comment"). The result is in viewport coordinates; the editor is page-absolute, so the
   controller hands `#writeEditor()` `left - originX` and `top + scrollY`. The order is the member's and is part of

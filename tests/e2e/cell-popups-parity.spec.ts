@@ -586,3 +586,53 @@ for (const direction of ['ltr', 'rtl'] as const) {
   });
 }
 
+/**
+ * A short grid (`?stack=long`: 120 pixels, three rows under the header) in a window much taller than the popups. The
+ * window, not the grid's box, is the limit of both popups, so a popup that does not fit under its cell inside the
+ * grid stays at its cell's row and runs past the grid's bottom edge. It never moves up over the rows above its cell
+ * or over the column header. The cell is in the Answer column, whose one-line message ('Answer yes or no') makes an
+ * error popup small enough to fit in the grid's box: the size the grid's box used to move up. ArrowDown brings the
+ * cell to the grid's bottom edge, where a popup at the cell's row runs past the grid's box.
+ */
+const SHORT_GRID_CELL = [3, 3] as const;
+const ANSWER_VALUES = { valid: 'yes', invalid: 'maybe' };
+
+for (const direction of ['ltr', 'rtl'] as const) {
+  test.describe(`cell popup parity, a short grid in a tall window (${direction})`, { tag: THEMES_TAG }, () => {
+    for (const variant of VARIANTS) {
+      test(`the ${variant} stays at its cell's row, off the column header`, async({ page, theme, bundle }) => {
+        await page.setViewportSize({ width: 1024, height: 900 });
+        await page.clock.install();
+
+        const grid = new CellPopupParityPage(page, theme, bundle);
+
+        await grid.goto({ direction, stack: 'long' });
+        await grid.setUpVariant(variant, SHORT_GRID_CELL, ANSWER_VALUES);
+        await grid.deselect();
+        await grid.parkPointer();
+        await grid.selectCell(SHORT_GRID_CELL[0] - 1, SHORT_GRID_CELL[1]);
+        await page.keyboard.press('ArrowDown');
+        await expect(grid.cell(...SHORT_GRID_CELL)).toBeFocused();
+        await expectOwners(grid, page, ownersOf(SHORT_GRID_CELL, variant), 'a key opens the stack');
+        await grid.settleFrames();
+
+        const state = await grid.shortGridState(...SHORT_GRID_CELL);
+        const first = variant === 'comment' ? state.comment! : state.error!;
+        const shown = [state.error, state.comment].filter(box => box !== null);
+
+        expect(state.cell).not.toBeNull();
+        expect(state.header).not.toBeNull();
+        expect(Math.abs(first.top - state.cell!.top), 'the first popup is top aligned with its cell').toBeLessThanOrEqual(1);
+
+        for (const box of shown) {
+          expect(box!.top, 'no popup reaches up into the column header').toBeGreaterThanOrEqual(state.header!.bottom);
+        }
+
+        if (variant === 'stack') {
+          expect(state.comment!.top, 'the comment stacks under the error popup').toBeGreaterThan(state.error!.bottom);
+        }
+      });
+    }
+  });
+}
+
