@@ -1041,6 +1041,14 @@ export class Menu {
 
     this.#currentIndex = index;
 
+    // A submenu a hover opened stays open while the keys walk this menu. Once they make another item current, it
+    // belongs to an item that is no longer the one in use, so it closes, as a keyboard-opened one does when the
+    // keys leave it.
+    if (index >= 0 && Object.values(this.subMenus).some(subMenu => subMenu.isOpened()) &&
+        !this.#isSubMenuOpenAtRow(index)) {
+      this.closeAllSubMenus();
+    }
+
     const element = this.getItemElement(index);
 
     if (element) {

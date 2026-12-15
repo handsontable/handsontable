@@ -39,6 +39,15 @@ test.describe('context menu submenu hover delay', { tag: THEMES_TAG }, () => {
     await menu.goto();
   });
 
+  test('enters the submenu a hover opened on ArrowRight when the pointer opened the menu', async () => {
+    await menu.openMenu();
+    await menu.openAlignmentSubmenu();
+
+    await menu.page.keyboard.press('ArrowRight');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+  });
+
   test('keeps the submenu open while the pointer travels diagonally to any of its items', async () => {
     await menu.openMenu();
     await menu.openAlignmentSubmenu();
@@ -254,6 +263,15 @@ test.describe('a submenu a hover opens leaves the keyboard on its parent', { tag
     await menu.page.keyboard.press('ArrowDown');
 
     await expect.poll(() => menu.focusedItemName()).toBe('Center');
+  });
+
+  test('closes the submenu a hover opened when the keys move to another item', async () => {
+    await menu.openAlignmentSubmenu();
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).not.toBe('Alignment');
+    await expect(menu.alignmentSubmenu).toBeHidden();
+    await expect.poll(() => menu.alignmentExpanded()).toBe('false');
   });
 
   // A hover leaves the keys with the parent menu; a click is an activation, as Enter is, and gives them to the

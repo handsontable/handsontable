@@ -63,7 +63,11 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
   }, {
     keys: [[hot.isRtl() ? 'ArrowLeft' : 'ArrowRight']],
     callback: () => {
-      const index = menu.getSelectedIndex();
+      // With no item current (the menu was opened with the pointer), the key enters the submenu a hover opened.
+      const openSubMenuKey = Object.keys(menu.subMenus).find(key => menu.subMenus[key].isOpened());
+      const index = menu.getSelectedIndex() >= 0 || openSubMenuKey === undefined
+        ? menu.getSelectedIndex()
+        : menu.getItemPositionByKey(openSubMenuKey);
 
       if (index >= 0) {
         const subMenu = menu.openSubMenu(index, { deferFocus: true });
