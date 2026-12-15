@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-15T08:54:02.526Z",
+  "generatedAt": "2026-12-15T09:42:47.483Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 502,
     "needsTicket": 7,
     "quarantined": 1,
-    "entries": 2468
+    "entries": 2467
   },
   "rows": [
     {
@@ -7892,7 +7892,7 @@
       "title": "Filters UI cooperation with ColumnSorting should filter values when sorting is applied",
       "count7": 0,
       "count30": 0,
-      "countAll": 2,
+      "countAll": 1,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
