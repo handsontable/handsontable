@@ -108,21 +108,31 @@ let _notified = false;
 // license still speaks exactly once, and two grids sharing one key still print once between them.
 const _entitlementNotified = new Set<string>();
 
+/**
+ * The lines that follow the first sentence of the missing and invalid key console messages.
+ * Each topic starts on its own line, so a developer or an AI agent reading the console sees
+ * every way to get a key at a glance.
+ */
+const LICENSE_KEY_HELP_LINES = [
+  'To set up your license key, see https://handsontable.com/docs/javascript-data-grid/license-key/.',
+  'To get a free trial key, go to https://handsontable.com/evaluation/.',
+  'For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/.',
+  'If you need any help, contact us at support@handsontable.com.',
+];
+
 const consoleMessages: Record<string, (params: { keyValidityDate?: string; hotVersion?: string }) => string> = {
-  invalid: () => toSingleLine`
-    The license key for Handsontable is invalid.\x20
-    To get a free trial key, go to https://handsontable.com/evaluation/.\x20
-    For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/.\x20
-    If you need any help, contact us at support@handsontable.com.`,
+  invalid: () => [
+    'The license key for Handsontable DataGrid is invalid.',
+    ...LICENSE_KEY_HELP_LINES,
+  ].join('\n'),
   expired: ({ keyValidityDate, hotVersion }: { keyValidityDate?: string; hotVersion?: string }) => toSingleLine`
-    The license key for Handsontable expired on ${keyValidityDate}, and is not valid for the installed\x20
+    The license key for Handsontable DataGrid expired on ${keyValidityDate}, and is not valid for the installed\x20
     version ${hotVersion}. Renew your license key at handsontable.com or downgrade to a version released prior\x20
     to ${keyValidityDate}. If you need any help, contact us at sales@handsontable.com.`,
-  missing: () => toSingleLine`
-    The license key for Handsontable is missing. Use your purchased key to activate the product.\x20
-    To get a free trial key, go to https://handsontable.com/evaluation/.\x20
-    For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/.\x20
-    If you need any help, contact us at support@handsontable.com.`,
+  missing: () => [
+    'The license key for Handsontable DataGrid is missing. Use your purchased key to activate the product.',
+    ...LICENSE_KEY_HELP_LINES,
+  ].join('\n'),
 };
 
 /**
@@ -165,14 +175,14 @@ export function _renderMessageParts(target: HTMLElement, parts: MessagePart[], o
 
 const domMessages: Record<string, (params: { keyValidityDate?: string; hotVersion?: string }) => MessagePart[]> = {
   invalid: () => [
-    'The license key for Handsontable is invalid. ',
+    'The license key for Handsontable DataGrid is invalid. ',
     { text: 'Read more', href: 'https://handsontable.com/docs/tutorial-license-key.html', target: '_blank' },
     ' on how to install it properly or contact us at ',
     { text: 'support@handsontable.com', href: 'mailto:support@handsontable.com' },
     '.',
   ],
   expired: ({ keyValidityDate, hotVersion }: { keyValidityDate?: string; hotVersion?: string }) => [
-    `The license key for Handsontable expired on ${keyValidityDate}, and is not valid for the installed ` +
+    `The license key for Handsontable DataGrid expired on ${keyValidityDate}, and is not valid for the installed ` +
       `version ${hotVersion}. `,
     { text: 'Renew', href: 'https://handsontable.com/pricing', target: '_blank' },
     ` your license key or downgrade to a version released prior to ${keyValidityDate}. If you need any ` +
@@ -181,7 +191,7 @@ const domMessages: Record<string, (params: { keyValidityDate?: string; hotVersio
     '.',
   ],
   missing: () => [
-    'The license key for Handsontable is missing. Use your purchased key to activate the product. ',
+    'The license key for Handsontable DataGrid is missing. Use your purchased key to activate the product. ',
     { text: 'Read more', href: 'https://handsontable.com/docs/tutorial-license-key.html', target: '_blank' },
     ' about it in the documentation or contact us at ',
     { text: 'support@handsontable.com', href: 'mailto:support@handsontable.com' },
@@ -259,7 +269,7 @@ type EntitlementConsoleNotification = {
 export function _buildMissingFeaturesMessage(
   features: ReadonlyArray<{ name: string; capability: string }>,
 ): { text: string; parts: MessagePart[] } {
-  const lead = (list: string) => `The license key for Handsontable does not include these features: ${list}. ` +
+  const lead = (list: string) => `The license key for Handsontable DataGrid does not include these features: ${list}. ` +
     'They are turned off. To add them, contact ';
   const withTokens = features.map(({ name, capability }) => `${name} (${capability})`).join(', ');
   const namesOnly = features.map(({ name }) => name).join(', ');
@@ -276,7 +286,7 @@ export function _buildMissingFeaturesMessage(
  * constant per sentence means a legal or marketing wording change lands on every surface at once,
  * instead of drifting when only one copy is updated.
  */
-export const _LICENSE_EXPIRED_TITLE = 'Your Handsontable license key has expired.';
+export const _LICENSE_EXPIRED_TITLE = 'Your Handsontable DataGrid license key has expired.';
 export const _PURCHASE_LICENSE_TEXT = 'To continue using Handsontable, you need to purchase a license.';
 
 /**
@@ -287,7 +297,7 @@ export const _PURCHASE_LICENSE_TEXT = 'To continue using Handsontable, you need 
  */
 function _subscriptionExpiredMessage({ licensedUntil }: EntitlementMessageParams): string {
   return toSingleLine`
-    Your Handsontable subscription license expired on ${_utcDay(licensedUntil)}. To continue using the\x20
+    Your Handsontable DataGrid subscription license expired on ${_utcDay(licensedUntil)}. To continue using the\x20
     software, contact sales@handsontable.com to purchase a valid license key.`;
 }
 
@@ -302,26 +312,26 @@ const entitlementConsoleNotifications: Partial<Record<LicenseStateKey, Entitleme
   trial_notice: {
     severity: 'warn',
     message: ({ daysRemaining }) => toSingleLine`
-      Your Handsontable license key ${_formatExpiryClause(daysRemaining)}.\x20
+      Your Handsontable DataGrid license key ${_formatExpiryClause(daysRemaining)}.\x20
       ${_PURCHASE_LICENSE_TEXT}`,
   },
   trial_soft_stop: {
     severity: 'error',
     message: ({ licensedUntil }) => toSingleLine`
-      Your Handsontable trial license key expired on ${_utcDay(licensedUntil)}.\x20
+      Your Handsontable DataGrid trial license key expired on ${_utcDay(licensedUntil)}.\x20
       ${_PURCHASE_LICENSE_TEXT}`,
   },
   trial_hard_stop: {
     severity: 'error',
     message: ({ licensedUntil }) => toSingleLine`
-      Your Handsontable trial license key expired on ${_utcDay(licensedUntil)}. You may no longer use\x20
+      Your Handsontable DataGrid trial license key expired on ${_utcDay(licensedUntil)}. You may no longer use\x20
       Handsontable under the trial license. To continue using the software, contact\x20
       sales@handsontable.com to purchase a valid license.`,
   },
   usage_notice: {
     severity: 'warn',
     message: ({ licensedUntil }) => toSingleLine`
-      Your Handsontable subscription license expires on ${_utcDay(licensedUntil)}.\x20
+      Your Handsontable DataGrid subscription license expires on ${_utcDay(licensedUntil)}.\x20
       To renew your license, contact sales@handsontable.com.`,
   },
   usage_soft_stop: {
@@ -337,7 +347,7 @@ const entitlementConsoleNotifications: Partial<Record<LicenseStateKey, Entitleme
   release_expired: {
     severity: 'error',
     message: ({ licensedUntil, hotVersion }) => toSingleLine`
-      The license key for Handsontable expired on ${licensedUntil}, and is not valid for the installed\x20
+      The license key for Handsontable DataGrid expired on ${licensedUntil}, and is not valid for the installed\x20
       version ${hotVersion}. Renew your license key or downgrade to a version released on or before\x20
       ${licensedUntil}. If you need any help, contact us at sales@handsontable.com.`,
   },
@@ -373,7 +383,7 @@ Partial<Record<LicenseStateKey, (params: EntitlementMessageParams) => MessagePar
     '.',
   ],
   release_expired: ({ licensedUntil, hotVersion }) => [
-    `The license key for Handsontable expired on ${licensedUntil}, and is not valid for the installed ` +
+    `The license key for Handsontable DataGrid expired on ${licensedUntil}, and is not valid for the installed ` +
       `version ${hotVersion}. `,
     { text: 'Renew', href: 'https://handsontable.com/pricing', target: '_blank' },
     ` your license key or downgrade to a version released on or before ${licensedUntil}. ` +

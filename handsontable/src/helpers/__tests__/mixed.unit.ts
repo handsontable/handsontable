@@ -9,14 +9,20 @@ import {
 
 // The console copy of a missing and of an invalid key. Both point a developer, or the AI agent
 // writing the code, to the two ways of getting a key without buying one.
-const TRIAL_AND_SPONSORED_CLAUSE =
-  'To get a free trial key, go to https://handsontable.com/evaluation/. ' +
-  'For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/. ' +
-  'If you need any help, contact us at support@handsontable.com.';
-const MISSING_KEY_CONSOLE_MESSAGE = 'The license key for Handsontable is missing. ' +
-  `Use your purchased key to activate the product. ${TRIAL_AND_SPONSORED_CLAUSE}`;
-const INVALID_KEY_CONSOLE_MESSAGE = 'The license key for Handsontable is invalid. ' +
-  `${TRIAL_AND_SPONSORED_CLAUSE}`;
+const LICENSE_KEY_HELP_LINES = [
+  'To set up your license key, see https://handsontable.com/docs/javascript-data-grid/license-key/.',
+  'To get a free trial key, go to https://handsontable.com/evaluation/.',
+  'For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/.',
+  'If you need any help, contact us at support@handsontable.com.',
+];
+const MISSING_KEY_CONSOLE_MESSAGE = [
+  'The license key for Handsontable DataGrid is missing. Use your purchased key to activate the product.',
+  ...LICENSE_KEY_HELP_LINES,
+].join('\n');
+const INVALID_KEY_CONSOLE_MESSAGE = [
+  'The license key for Handsontable DataGrid is invalid.',
+  ...LICENSE_KEY_HELP_LINES,
+].join('\n');
 
 describe('Mixed helper', () => {
   describe('stringify', () => {
@@ -249,7 +255,7 @@ describe('Mixed helper', () => {
       _injectProductInfo({ className: LICENSE_INFO_CLASS, key: LICENSE_TEST_KEY, element, releaseDate: '24/05/2011' });
 
       expect(element.parentNode.querySelector('.hot-display-license-info_inner').innerHTML).toBe([
-        'The license key for Handsontable expired on May 24, 2011, and is not valid for the installed ',
+        'The license key for Handsontable DataGrid expired on May 24, 2011, and is not valid for the installed ',
         `version ${process.env.HOT_VERSION}. <a href="https://handsontable.com/pricing" target="_blank">Renew</a> `,
         'your license key or downgrade to a version released prior to May 24, 2011. If you need any ',
         'help, contact us at <a href="mailto:sales@handsontable.com">sales@handsontable.com</a>.',
@@ -258,7 +264,7 @@ describe('Mixed helper', () => {
       expect(console.info).not.toHaveBeenCalled();
       expect(console.log).not.toHaveBeenCalled();
       expect(console.warn).toHaveBeenCalledWith([
-        'The license key for Handsontable expired on May 24, 2011, and is not valid for the installed ',
+        'The license key for Handsontable DataGrid expired on May 24, 2011, and is not valid for the installed ',
         `version ${process.env.HOT_VERSION}. Renew your license key at handsontable.com or downgrade `,
         'to a version released prior to May 24, 2011. If you need any help, contact us at sales@handsontable.com.',
       ].join(''));
@@ -275,7 +281,7 @@ describe('Mixed helper', () => {
       _injectProductInfo({ className: LICENSE_INFO_CLASS, key: LICENSE_TEST_KEY, element, releaseDate: '25/05/2011' });
 
       expect(element.parentNode.querySelector('.hot-display-license-info_inner').innerHTML).toBe([
-        'The license key for Handsontable expired on May 24, 2011, and is not valid for the installed ',
+        'The license key for Handsontable DataGrid expired on May 24, 2011, and is not valid for the installed ',
         `version ${process.env.HOT_VERSION}. <a href="https://handsontable.com/pricing" target="_blank">Renew</a> `,
         'your license key or downgrade to a version released prior to May 24, 2011. If you need any ',
         'help, contact us at <a href="mailto:sales@handsontable.com">sales@handsontable.com</a>.',
@@ -284,7 +290,7 @@ describe('Mixed helper', () => {
       expect(console.info).not.toHaveBeenCalled();
       expect(console.log).not.toHaveBeenCalled();
       expect(console.warn).toHaveBeenCalledWith([
-        'The license key for Handsontable expired on May 24, 2011, and is not valid for the installed ',
+        'The license key for Handsontable DataGrid expired on May 24, 2011, and is not valid for the installed ',
         `version ${process.env.HOT_VERSION}. Renew your license key at handsontable.com or downgrade `,
         'to a version released prior to May 24, 2011. If you need any help, contact us at sales@handsontable.com.',
       ].join(''));
@@ -301,7 +307,7 @@ describe('Mixed helper', () => {
       _injectProductInfo({ className: LICENSE_INFO_CLASS, key: LICENSE_TEST_KEY, element, releaseDate: '23/05/2012' });
 
       expect(element.parentNode.querySelector('.hot-display-license-info_inner').innerHTML).toBe([
-        'The license key for Handsontable expired on May 24, 2011, and is not valid for the installed ',
+        'The license key for Handsontable DataGrid expired on May 24, 2011, and is not valid for the installed ',
         `version ${process.env.HOT_VERSION}. <a href="https://handsontable.com/pricing" target="_blank">Renew</a> `,
         'your license key or downgrade to a version released prior to May 24, 2011. If you need any ',
         'help, contact us at <a href="mailto:sales@handsontable.com">sales@handsontable.com</a>.',
@@ -310,7 +316,7 @@ describe('Mixed helper', () => {
       expect(console.info).not.toHaveBeenCalled();
       // expect(console.log).not.toHaveBeenCalled();
       expect(console.warn).toHaveBeenCalledWith([
-        'The license key for Handsontable expired on May 24, 2011, and is not valid for the installed ',
+        'The license key for Handsontable DataGrid expired on May 24, 2011, and is not valid for the installed ',
         `version ${process.env.HOT_VERSION}. Renew your license key at handsontable.com or downgrade `,
         'to a version released prior to May 24, 2011. If you need any help, contact us at sales@handsontable.com.',
       ].join(''));

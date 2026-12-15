@@ -24,7 +24,7 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
       await license.goto(INSTANT.duringTrial);
 
       await expect(license.badge).toBeAttached();
-      await expect(license.popoverTitle).toHaveText('Handsontable Trial');
+      await expect(license.popoverTitle).toHaveText('Handsontable DataGrid Trial');
       // A hover tooltip does not open by itself, and a running trial has no bar and no lock.
       await expect(license.popover).not.toHaveClass(/is-open/);
       await expect(license.bar).toHaveCount(0);
@@ -37,7 +37,7 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
       await license.goto(INSTANT.duringTrial, { key: 'trial-v1' });
 
       await expect(license.badge).toBeAttached();
-      await expect(license.popoverTitle).toHaveText('Handsontable Trial');
+      await expect(license.popoverTitle).toHaveText('Handsontable DataGrid Trial');
       await expect(license.bar).toHaveCount(0);
       await expect(license.lock).toHaveCount(0);
     });
@@ -153,7 +153,7 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
     test('opens the popover by itself and shows the bar under the grid', async () => {
       await license.goto(INSTANT.trialSoftStop);
 
-      await expect(license.bar).toContainText('Your Handsontable license key has expired');
+      await expect(license.bar).toContainText('Your Handsontable DataGrid license key has expired');
       await expect(license.popover).toHaveClass(/is-open/);
       await expect(license.popoverClose).toBeVisible();
       await expect(license.lock).toHaveCount(0);
@@ -268,7 +268,7 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
 
       await expect(license.lock).toBeVisible();
       await expect(license.lock).toHaveAttribute('role', 'alertdialog');
-      await expect(license.lock).toContainText('Your Handsontable trial license key expired on 2026-09-26.');
+      await expect(license.lock).toContainText('Your Handsontable DataGrid trial license key expired on 2026-09-26.');
       // There is no Close button and no Escape shortcut — the hard stop is final.
       await expect(license.lock).not.toContainText('Close');
     });
@@ -316,7 +316,7 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
       await license.goto(INSTANT.trialHardStop, { key: 'trial-external' });
 
       await expect(license.lock).toBeVisible();
-      await expect(license.lock).toContainText('Your Handsontable trial license key expired on 2026-09-26.');
+      await expect(license.lock).toContainText('Your Handsontable DataGrid trial license key expired on 2026-09-26.');
     });
 
     test('is unaffected by the app using the Dialog plugin for its own dialogs', async () => {
@@ -353,7 +353,7 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
       await license.goto(INSTANT.trialSoftStop, { key: 'trial' });
 
       await expect(license.badgeWrapper).toHaveCount(1);
-      await expect(license.bar).toContainText('Your Handsontable license key has expired');
+      await expect(license.bar).toContainText('Your Handsontable DataGrid license key has expired');
 
       await license.goto(INSTANT.trialSoftStop, { key: 'trial-external' });
 
@@ -366,7 +366,7 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
     // DEV-2562: the two install faults BLOCK from 18.1 on (the specification's S4.5 shape). Their
     // sentences moved out of the bottom bar and into the modal, so the bar must be gone.
     const INVALID = {
-      title: 'The license key for Handsontable is invalid.',
+      title: 'The license key for Handsontable DataGrid is invalid.',
       description: 'Read more in the documentation on how to install it properly, or contact us at support@handsontable.com.',
     };
     const FAULTS = [
@@ -375,7 +375,7 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
       { key: 'edited-prose', ...INVALID },
       {
         key: 'missing',
-        title: 'The license key for Handsontable is missing.',
+        title: 'The license key for Handsontable DataGrid is missing.',
         description: 'Use your purchased key to activate the product. Read more about it in the documentation, ' +
           'or contact us at support@handsontable.com.',
       },
@@ -462,7 +462,7 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
       await license.goto(INSTANT.duringTrial, { key: 'missing' });
 
       await expect(page.locator('[role="status"][aria-live="polite"]'))
-        .toHaveText('The license key for Handsontable is missing.');
+        .toHaveText('The license key for Handsontable DataGrid is missing.');
       await expect(page.locator('[role="status"][aria-live="assertive"]')).toHaveText('');
     });
 

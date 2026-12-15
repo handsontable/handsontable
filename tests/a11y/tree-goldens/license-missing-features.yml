@@ -25,7 +25,7 @@
   - rowgroup:
     - row:
       - gridcell
-- text: "The license key for Handsontable does not include these features: Filters. They are turned off. To add them, contact"
+- text: "The license key for Handsontable DataGrid does not include these features: Filters. They are turned off. To add them, contact"
 - link "sales@handsontable.com":
   - /url: mailto:sales@handsontable.com
 - text: .

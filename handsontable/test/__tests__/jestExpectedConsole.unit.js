@@ -51,24 +51,24 @@ describe('Jest expected console allowlist', () => {
 
   describe('license key messages', () => {
     it('should recognize the missing, invalid and expired key messages, and nothing else', () => {
-      expect(LICENSE_KEY_MESSAGE.test('The license key for Handsontable is missing. Use your purchased key'))
+      expect(LICENSE_KEY_MESSAGE.test('The license key for Handsontable DataGrid is missing. Use your purchased key'))
         .toBe(true);
-      expect(LICENSE_KEY_MESSAGE.test('The license key for Handsontable is invalid. If you need any help'))
+      expect(LICENSE_KEY_MESSAGE.test('The license key for Handsontable DataGrid is invalid. If you need any help'))
         .toBe(true);
-      expect(LICENSE_KEY_MESSAGE.test('The license key for Handsontable expired on May 23, 2011, and is not'))
+      expect(LICENSE_KEY_MESSAGE.test('The license key for Handsontable DataGrid expired on May 23, 2011, and is not'))
         .toBe(true);
-      // The console copy that sends a developer to a free trial or a sponsored license.
+      // The console copy that puts the guide, the free trial, and the sponsored license on their own lines.
       expect(LICENSE_KEY_MESSAGE.test(
-        'The license key for Handsontable is missing. Use your purchased key to activate the product. ' +
-        'To get a free trial key, go to https://handsontable.com/evaluation/. '
+        'The license key for Handsontable DataGrid is missing. Use your purchased key to activate the product.\n' +
+        'To set up your license key, see https://handsontable.com/docs/javascript-data-grid/license-key/.'
       )).toBe(true);
       expect(LICENSE_KEY_MESSAGE.test(
-        'The license key for Handsontable is invalid. ' +
-        'To get a free trial key, go to https://handsontable.com/evaluation/. '
+        'The license key for Handsontable DataGrid is invalid.\n' +
+        'To set up your license key, see https://handsontable.com/docs/javascript-data-grid/license-key/.'
       )).toBe(true);
 
-      expect(LICENSE_KEY_MESSAGE.test('Your Handsontable subscription license expired on')).toBe(false);
-      expect(LICENSE_KEY_MESSAGE.test(' The license key for Handsontable is missing.')).toBe(false);
+      expect(LICENSE_KEY_MESSAGE.test('Your Handsontable DataGrid subscription license expired on')).toBe(false);
+      expect(LICENSE_KEY_MESSAGE.test(' The license key for Handsontable DataGrid is missing.')).toBe(false);
     });
 
     it('should let only the license tests log them', () => {
@@ -85,7 +85,7 @@ describe('Jest expected console allowlist', () => {
 
       // The core prints the legacy message once per test file, so this is the file's first one.
       expect(() => assertNoUnexpectedLicenseMessage())
-        .toThrow(/built without the test license key and logged "The license key for Handsontable is missing/);
+        .toThrow(/built without the test license key and logged "The license key for Handsontable DataGrid is missing/);
       expect(() => assertNoUnexpectedLicenseMessage()).not.toThrow();
 
       grid.destroy();

@@ -58,23 +58,23 @@ export interface LockContent {
  */
 export const POPOVER_CONTENT: Partial<Record<LicenseStateKey, PopoverContent>> = {
   trial_valid: {
-    title: 'Handsontable Trial',
+    title: 'Handsontable DataGrid Trial',
     body: ({ daysRemaining }) =>
-      `Your Handsontable license key ${_formatExpiryClause(daysRemaining)}. ${_PURCHASE_LICENSE_TEXT}`,
+      `Your Handsontable DataGrid license key ${_formatExpiryClause(daysRemaining)}. ${_PURCHASE_LICENSE_TEXT}`,
     linkText: 'Contact Sales',
     linkHref: SALES_MAILTO,
     dismissible: false,
   },
   trial_notice: {
-    title: 'Handsontable Trial',
+    title: 'Handsontable DataGrid Trial',
     body: ({ daysRemaining }) =>
-      `Your Handsontable license key ${_formatExpiryClause(daysRemaining)}. ${_PURCHASE_LICENSE_TEXT}`,
+      `Your Handsontable DataGrid license key ${_formatExpiryClause(daysRemaining)}. ${_PURCHASE_LICENSE_TEXT}`,
     linkText: 'Contact Sales',
     linkHref: SALES_MAILTO,
     dismissible: false,
   },
   trial_soft_stop: {
-    title: 'Handsontable Trial Expired',
+    title: 'Handsontable DataGrid Trial Expired',
     body: () => `${_LICENSE_EXPIRED_TITLE} ${_PURCHASE_LICENSE_TEXT}`,
     linkText: 'Contact Sales',
     linkHref: SALES_MAILTO,
@@ -89,7 +89,7 @@ export const POPOVER_CONTENT: Partial<Record<LicenseStateKey, PopoverContent>> =
  */
 export const LOCK_CONTENT: Partial<Record<LicenseStateKey, (lifecycle: LicenseLifecycleFacet) => LockContent>> = {
   trial_hard_stop: ({ licensedUntil }) => ({
-    title: `Your Handsontable trial license key expired on ${licensedUntil}.`,
+    title: `Your Handsontable DataGrid trial license key expired on ${licensedUntil}.`,
     description: 'You may no longer use Handsontable under the trial license. To continue using ' +
       'the software, contact sales@handsontable.com to purchase a valid license.',
     action: { text: 'Contact Sales', href: SALES_MAILTO },
@@ -98,7 +98,7 @@ export const LOCK_CONTENT: Partial<Record<LicenseStateKey, (lifecycle: LicenseLi
   // bottom bar used to carry. Both are installation faults, so both point at support rather than
   // sales, and both keep the documentation link the bar had.
   invalid: () => ({
-    title: 'The license key for Handsontable is invalid.',
+    title: 'The license key for Handsontable DataGrid is invalid.',
     description: 'Read more in the ',
     action: { text: 'Contact Support', href: SUPPORT_MAILTO },
     docsLink: {
@@ -108,7 +108,7 @@ export const LOCK_CONTENT: Partial<Record<LicenseStateKey, (lifecycle: LicenseLi
     },
   }),
   missing: () => ({
-    title: 'The license key for Handsontable is missing.',
+    title: 'The license key for Handsontable DataGrid is missing.',
     description: 'Use your purchased key to activate the product. Read more about it in the ',
     action: { text: 'Contact Support', href: SUPPORT_MAILTO },
     docsLink: {

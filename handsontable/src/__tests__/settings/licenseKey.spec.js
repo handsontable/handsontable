@@ -29,7 +29,7 @@ describe('settings', () => {
       expect(info.classList.contains('handsontable')).toBe(true);
       expect(info.classList.contains('hot-display-license-info')).toBe(true);
       expect(info.classList.contains('ht-slot-element')).toBe(true);
-      expect(info.innerText).toContain('The license key for Handsontable expired on');
+      expect(info.innerText).toContain('The license key for Handsontable DataGrid expired on');
     });
 
     it('should destroy all DOM elements related to the invalidation information for specific HoT instance only', async() => {
@@ -64,7 +64,7 @@ describe('settings', () => {
         // The modal replaced the bar: its sentences live there now.
         expect(overlays.querySelector('.ht-license-lock')).not.toBe(null);
         expect(overlays.querySelector('.ht-license-lock').innerText)
-          .toContain('The license key for Handsontable is missing.');
+          .toContain('The license key for Handsontable DataGrid is missing.');
         expect(spec().$container[0].querySelector('.hot-display-license-info')).toBe(null);
       });
 
@@ -77,7 +77,7 @@ describe('settings', () => {
         expect(overlays.querySelector('.ht-license-badge')).toBe(null);
         expect(hot().rootElement.classList.contains('ht-license-badge-on')).toBe(false);
         expect(lock).not.toBe(null);
-        expect(lock.innerText).toContain('The license key for Handsontable is invalid');
+        expect(lock.innerText).toContain('The license key for Handsontable DataGrid is invalid');
         expect(spec().$container[0].querySelector('.hot-display-license-info')).toBe(null);
       });
 
@@ -92,7 +92,7 @@ describe('settings', () => {
         const lock = overlays.querySelector('.ht-license-lock');
 
         expect(lock).not.toBe(null);
-        expect(lock.innerText).toContain('The license key for Handsontable is invalid');
+        expect(lock.innerText).toContain('The license key for Handsontable DataGrid is invalid');
         expect(spec().$container[0].querySelector('.hot-display-license-info')).toBe(null);
       });
 
@@ -108,7 +108,7 @@ describe('settings', () => {
         const bar = spec().$container[0].querySelector('.hot-display-license-info');
 
         expect(bar).not.toBe(null);
-        expect(bar.innerText).toContain('The license key for Handsontable expired');
+        expect(bar.innerText).toContain('The license key for Handsontable DataGrid expired');
       });
     });
   });
