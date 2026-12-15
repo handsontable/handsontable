@@ -11,9 +11,11 @@ on:
         description: 'The deployed Cloudflare Pages preview URL (…/docs)'
         value: ${{ jobs.preview.outputs.preview-url }}
   # Push builds cover the non-PR contexts only: develop (apex staging) and
-  # release/* (RC staging, triggered by the handsontable/package.json version
-  # bump). Other branches get their preview from the pull_request event above,
-  # so they are intentionally not built on push (avoids a duplicate build).
+  # release/* (a merge that changes the docs). The RC version bump is pushed
+  # with GITHUB_TOKEN and starts nothing, so publish.yml dispatches this
+  # workflow after each RC it cuts with `publish-rc`. Other branches get their
+  # preview from the pull_request event above, so they are intentionally not
+  # built on push (avoids a duplicate build).
   push:
     branches:
       - develop
