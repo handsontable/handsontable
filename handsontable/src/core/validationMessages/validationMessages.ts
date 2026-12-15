@@ -16,20 +16,13 @@ import {
   type CellPopupShownBy,
   type CellPopupWrite,
 } from '../../utils/ui/popup/cellPopupController';
-import { CELL_POPUP_HOVER_DELAY } from '../../utils/ui/popup/cellPopupHover';
 import { VALIDATION_MESSAGES_TITLE } from '../../i18n/constants';
 import { formatReaderText, readInvalidReason, type InvalidReason } from './message';
 
 /**
  * The grid option that turns the popup on.
  */
-export const SETTING_KEY = 'validationMessages';
-
-/**
- * How long the pointer rests on an invalid cell before the popup opens, and how long the popup stays after the
- * pointer left the cell and the popup, in milliseconds.
- */
-export const HOVER_DELAY = CELL_POPUP_HOVER_DELAY;
+const SETTING_KEY = 'validationMessages';
 
 const POPUP_CLASS_NAME = 'htValidationMessage';
 const POPUP_TITLE_CLASS_NAME = 'htValidationMessage__title';

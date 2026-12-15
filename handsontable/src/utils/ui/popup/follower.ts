@@ -1,5 +1,5 @@
 import { getFrameElement, getParentWindow, isHTMLElement, isShadowRoot } from '../../../helpers/dom/element';
-import { containsInFlatTree, getFlatTreeParent } from './flatTree';
+import { getFlatTreeParent } from './flatTree';
 import type EventManager from '../../../eventManager';
 import { getObserverRootBox } from './placement/geometry';
 
@@ -10,10 +10,9 @@ import { getObserverRootBox } from './placement/geometry';
 export type CellPopupOpener = 'hover' | 'selection' | 'edit';
 
 /**
- * What a popup anchored at a cell does on a scroll or a resize: nothing (it is closed), follow its cell, or
- * close.
+ * What an open popup anchored at a cell does on a scroll or a resize: follow its cell, or close.
  */
-export type CellPopupScrollDecision = 'none' | 'follow' | 'close';
+export type CellPopupScrollDecision = 'follow' | 'close';
 
 /**
  * The shared scroll rule of a popup anchored at a cell. A popup the pointer opened closes when the grid
@@ -24,21 +23,17 @@ export type CellPopupScrollDecision = 'none' | 'follow' | 'close';
  * popups of one cell therefore stay open together. A popup the pointer opened closes when the pointer leaves
  * the cell.
  *
- * @param {CellPopupOpener|null} openedBy What opened the popup, or `null` while it is closed.
+ * @param {CellPopupOpener} openedBy What opened the popup.
  * @param {'grid'|'outside'} source `grid` for the grid's own scroll, `outside` for a scroll around the grid
  * or a resize of the window.
  * @param {boolean} isCellInView Whether the popup's cell is still in the view.
  * @returns {CellPopupScrollDecision}
  */
 export function decideCellPopupScroll(
-  openedBy: CellPopupOpener | null,
+  openedBy: CellPopupOpener,
   source: 'grid' | 'outside',
   isCellInView: boolean,
 ): CellPopupScrollDecision {
-  if (openedBy === null) {
-    return 'none';
-  }
-
   if (source === 'outside') {
     return 'follow';
   }
@@ -151,46 +146,6 @@ export interface PopupFollowerOptions {
   onAnchorMove?: {
     anchor: () => Element | null;
     onMove: () => void;
-  };
-  /**
-   * Applies the shared scroll rule of a popup anchored at a cell (`decideCellPopupScroll()`). `addHook` is the
-   * owner's registrar, through which the follower registers one `afterScroll` hook at creation, as for
-   * `gridScroll`. The grid's own scroll applies the rule with the `grid` source for the popup's whole life; a
-   * scroll outside the grid and a resize of the window apply it with the `outside` source between `start()`
-   * and `stop()`. `openedBy` returns `null` while the popup is closed, and nothing is asked or called then.
-   * `isCellInView` is asked only for an open popup. `follow` places the popup at its cell again; `close`
-   * closes it. A scroll inside the grid is left to the hook (`scrollInsideGrid`). With `gridScrollOnly` the rule
-   * runs for the grid's own scroll only, and the owner's `onScroll` and `onResize` answer the other sources: a
-   * page-absolute popup (the comment editor) moves with a window scroll, which a `fixed` one does not.
-   */
-  cellPopup?: {
-    addHook: (name: 'afterScroll', callback: () => void) => void;
-    openedBy: () => CellPopupOpener | null;
-    isCellInView: () => boolean;
-    follow: () => void;
-    close: () => void;
-    gridScrollOnly?: boolean;
-  };
-}
-
-/**
- * Joins two optional callbacks into one that runs both, in order, or returns `undefined` when there is none.
- *
- * @param {Function} [first] The first callback.
- * @param {Function} [second] The second callback.
- * @returns {Function|undefined}
- */
-function combine<A extends unknown[]>(
-  first?: (...args: A) => void,
-  second?: (...args: A) => void,
-): ((...args: A) => void) | undefined {
-  if (!first || !second) {
-    return first ?? second;
-  }
-
-  return (...args: A) => {
-    first(...args);
-    second(...args);
   };
 }
 
@@ -307,38 +262,9 @@ export interface PopupFollower {
  */
 export function createPopupFollower(options: PopupFollowerOptions): PopupFollower {
   const {
-    hot, eventManager, gridScroll, onAnchorMove, cellPopup, scrollInsideGrid = 'skip', frames = 'own',
+    hot, eventManager, gridScroll, onAnchorMove, scrollInsideGrid = 'skip', frames = 'own',
   } = options;
-  const applyCellPopupRule = (source: 'grid' | 'outside'): void => {
-    const openedBy = cellPopup!.openedBy();
-
-    if (openedBy === null) {
-      return;
-    }
-
-    const decision = decideCellPopupScroll(openedBy, source, cellPopup!.isCellInView());
-
-    if (decision === 'follow') {
-      cellPopup!.follow();
-    } else if (decision === 'close') {
-      cellPopup!.close();
-    }
-  };
-  const outsideRule = cellPopup && !cellPopup.gridScrollOnly ? () => applyCellPopupRule('outside') : undefined;
-  // A scroll moves the cell only when its target holds the grid (or is the document): the popup's own content,
-  // another popup's list, or an unrelated element moves nothing, and placing the popup again for it would reset
-  // the scroll the user just made inside the popup.
-  const outsideScrollRule = outsideRule ? (event?: Event) => {
-    const target = event?.target;
-
-    if (isHTMLElement(target) && !containsInFlatTree(target, hot.rootElement!)) {
-      return;
-    }
-
-    outsideRule();
-  } : undefined;
-  const onScroll = combine(options.onScroll, outsideScrollRule);
-  const onResize = combine(options.onResize, outsideRule);
+  const { onScroll, onResize } = options;
   const detachers: Array<() => void> = [];
   let started = false;
   let lastScrollEvent: Event | null = null;
@@ -357,14 +283,6 @@ export function createPopupFollower(options: PopupFollowerOptions): PopupFollowe
     gridScroll.addHook('afterScroll', () => {
       if (isAlive()) {
         gridScroll.onScroll();
-      }
-    });
-  }
-
-  if (cellPopup) {
-    cellPopup.addHook('afterScroll', () => {
-      if (isAlive()) {
-        applyCellPopupRule('grid');
       }
     });
   }

@@ -29,7 +29,6 @@ interface ValidationMessagesWindow {
     addHookOnce(name: string, callback: () => void): void;
     setCellMeta(row: number, col: number, key: string, value: unknown): void;
     render(): void;
-    deselectCell(): void;
     getActiveEditor(): { isOpened(): boolean } | undefined;
     getCellMeta(row: number, col: number): Record<string, unknown>;
     getDataAtCell(row: number, col: number): unknown;
@@ -182,13 +181,6 @@ export class ValidationMessagesPage {
   }
 
   /**
-   * A field outside the grid.
-   */
-  outsideField(): Locator {
-    return this.page.getByTestId('outside-field');
-  }
-
-  /**
    * Selects a cell through the API, which hands the grid the keyboard.
    */
   async selectCell(row: number, col: number): Promise<void> {
@@ -225,15 +217,6 @@ export class ValidationMessagesPage {
       const selected = (window as unknown as ValidationMessagesWindow).hot2.getSelectedLast();
 
       return selected ? selected.slice(0, 2) : [];
-    });
-  }
-
-  /**
-   * Clears the selection through the API.
-   */
-  async deselect(): Promise<void> {
-    await this.page.evaluate(() => {
-      (window as unknown as ValidationMessagesWindow).hot.deselectCell();
     });
   }
 
