@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-15T18:53:11.569Z",
+  "generatedAt": "2026-12-16T07:32:47.345Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -20,7 +20,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 493,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 3,
+      "count7": 2,
       "count30": 21,
       "countAll": 21,
       "runs30": 16,
@@ -53,7 +53,7 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 11,
+      "count7": 10,
       "count30": 17,
       "countAll": 17,
       "runs30": 11,
@@ -3119,7 +3119,7 @@
       "file": "e2e/popup-placement.spec.ts",
       "line": 341,
       "title": "popup placement matches the recorded fixtures › context-menu-keyboard opens where the fixture recorded it",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
