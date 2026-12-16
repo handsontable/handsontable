@@ -722,3 +722,9 @@ All features still work, but you're not entitled to use that version under an ex
   - [`licenseKey`](@/api/options.md#licensekey)
 
 </div>
+
+---
+
+::: tip Trademark notice
+Microsoft® and Excel® are registered trademarks of Microsoft Corporation.
+:::
