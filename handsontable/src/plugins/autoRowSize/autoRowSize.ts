@@ -17,6 +17,12 @@ import { toStoredRowHeight } from './helpers/measuredRowHeight';
 export const PLUGIN_KEY = 'autoRowSize';
 export const PLUGIN_PRIORITY = 40;
 const ROW_WIDTHS_MAP_NAME = 'autoRowSize';
+const PENDING_ROW_HEIGHTS_MAP_NAME = 'autoRowSize.pending';
+/**
+ * The order of the listener that measures the rows around a scroll target. It runs after the listeners that can
+ * change the target row, so it measures around the row the grid scrolls to.
+ */
+const SCROLL_TARGET_ORDER_INDEX = 1000;
 const FIRST_COLUMN_NOT_RENDERED_CLASS_NAME = 'htFirstDatasetColumnNotRendered';
 const AUTO_ROW_SIZE_CLASS_NAME = 'htAutoRowSize';
 
@@ -46,6 +52,10 @@ const AUTO_ROW_SIZE_CLASS_NAME = 'htAutoRowSize';
  * // as a string (percent)
  * autoRowSize: {syncLimit: '40%'},
  * ```
+ *
+ * The heights calculated in the async part are applied together, when the last row is measured. Until then, a row
+ * that has not been on the screen keeps its previous height, which is the default height in a new grid. The first row
+ * on the screen stays in place when the heights are applied.
  *
  * To speed up the calculations, the plugin samples a subset of rows rather than measuring every row. By default, it
  * skips rows whose value it has already sampled, on the assumption that identical values render at the same height.
@@ -412,6 +422,40 @@ export class AutoRowSize extends BasePlugin {
    * @type {number}
    */
   #idleSweepTimer = 0;
+  /**
+   * The heights that the sweep in flight measured, by physical row, until they are applied to
+   * `rowHeightsMap` together (`#applyPendingRowHeights()`). A height applied on its own would move every row
+   * below it under an unchanged scroll position, so the next draw would show other rows. An index map, so
+   * a row inserted, removed or moved meanwhile keeps its height. Empty without a sweep.
+   *
+   * @type {PhysicalIndexToValueMap}
+   */
+  #pendingRowHeights: IndexToValueMap;
+  /**
+   * `true` while `calculateRowsHeight()` stores what it measures in `#pendingRowHeights`.
+   *
+   * @type {boolean}
+   */
+  #isMeasuringToPending = false;
+  /**
+   * Whether the sweep in flight measures the rows that have a height already.
+   *
+   * @type {boolean}
+   */
+  #sweepOverwritesHeights = false;
+  /**
+   * `true` when rows were inserted, removed, moved or trimmed since the sweep in flight started. It walks the rows
+   * by their visual index, so it can have stepped over some of them.
+   *
+   * @type {boolean}
+   */
+  #rowsMovedInSweep = false;
+  /**
+   * `true` when a sweep ended and its heights wait for a render to apply them.
+   *
+   * @type {boolean}
+   */
+  #pendingRowHeightsOwed = false;
 
   /**
    * `true` when something that moves the cell a merged block is drawn on may have changed since the last
@@ -455,6 +499,9 @@ export class AutoRowSize extends BasePlugin {
     // invalidate the row-height position cache.
     this.rowHeightsMap = this.hot.rowIndexMapper.createAndRegisterIndexMap(
       ROW_WIDTHS_MAP_NAME, 'physicalIndexToValue', null, { skipUnchangedWrites: true },
+    );
+    this.#pendingRowHeights = this.hot.rowIndexMapper.createAndRegisterIndexMap(
+      PENDING_ROW_HEIGHTS_MAP_NAME, 'physicalIndexToValue', null, { skipUnchangedWrites: true },
     );
 
     // Leave the listener active to allow auto-sizing the rows when the plugin is disabled.
@@ -503,6 +550,9 @@ export class AutoRowSize extends BasePlugin {
     this.addHook('afterFormulasValuesUpdate', this.#onAfterFormulasValuesUpdate);
     this.addHook('beforeViewRender', this.#onBeforeViewRender);
     this.addHook('beforeRender', this.#onBeforeRender);
+    this.addHook(
+      'beforeViewportScrollVertically', this.#onBeforeViewportScrollVertically, SCROLL_TARGET_ORDER_INDEX
+    );
     this.addHook('modifyRowHeight', (height: number, row: number) => this.getRowHeight(row, height));
     this.addHook('init', this.#onInit);
     this.addHook('modifyColumnHeaderHeight', () => this.getColumnHeaderHeight());
@@ -573,6 +623,11 @@ export class AutoRowSize extends BasePlugin {
     }
 
     this.#unbindIndexMapperListeners();
+
+    if (this.#pendingRowHeightsOwed) {
+      this.#storePendingRowHeights();
+    }
+
     this.headerHeight = null;
     this.#rowsOwedToColumnSweep = false;
     this.#mergedBlocksChanged = false;
@@ -647,7 +702,7 @@ export class AutoRowSize extends BasePlugin {
 
       // For rows we must calculate row height even when user had set height value manually.
       // We can shrink column but cannot shrink rows!
-      if (overwriteCache || this.rowHeightsMap.getValueAtIndex(physicalRow) === null) {
+      if (this.#isRowToMeasure(physicalRow, overwriteCache)) {
         const samples = this.samplesGenerator.generateRowSamples(visualRow, columnsRange);
 
         samples.forEach((sample, row) => this.ghostTable.addRow(row, sample));
@@ -660,7 +715,7 @@ export class AutoRowSize extends BasePlugin {
           if (row < 0) {
             this.headerHeight = Math.round(height);
           } else {
-            this.rowHeightsMap.setValueAtIndex(this.hot.toPhysicalRow(row), this.#toStoredHeight(height));
+            this.#storeMeasuredHeight(this.hot.toPhysicalRow(row), this.#toStoredHeight(height));
           }
         });
       }, true);
@@ -668,6 +723,155 @@ export class AutoRowSize extends BasePlugin {
       this.measuredRows = rowsRange.to + 1;
       this.ghostTable.clean();
     }
+  }
+
+  /**
+   * Whether `calculateRowsHeight()` measures a row. While it stores in `#pendingRowHeights`, a row the sweep
+   * measured already is skipped.
+   *
+   * @param {number} physicalRow Physical row index.
+   * @param {boolean} overwriteCache Whether a row that has a height is measured.
+   * @returns {boolean}
+   */
+  #isRowToMeasure(physicalRow: number, overwriteCache: boolean): boolean {
+    if (this.#isMeasuringToPending) {
+      return this.#isMissedBySweep(physicalRow);
+    }
+
+    return overwriteCache || this.rowHeightsMap.getValueAtIndex(physicalRow) === null;
+  }
+
+  /**
+   * Whether the sweep in flight, or the one whose heights wait for a render, has no height for a row it has to
+   * measure.
+   *
+   * @param {number} physicalRow Physical row index.
+   * @returns {boolean}
+   */
+  #isMissedBySweep(physicalRow: number): boolean {
+    return this.#pendingRowHeights.getValueAtIndex(physicalRow) === null &&
+      (this.#sweepOverwritesHeights || this.rowHeightsMap.getValueAtIndex(physicalRow) === null);
+  }
+
+  /**
+   * Stores the height measured for a row. A height that goes to `rowHeightsMap` while a sweep is unsettled is the
+   * newest one, so it replaces what the sweep measured for the row.
+   *
+   * @param {number} physicalRow Physical row index.
+   * @param {number} height The height to store.
+   */
+  #storeMeasuredHeight(physicalRow: number, height: number): void {
+    if (!this.#isMeasuringToPending) {
+      this.rowHeightsMap.setValueAtIndex(physicalRow, height);
+    }
+
+    if (this.#isSweepUnsettled()) {
+      this.#pendingRowHeights.setValueAtIndex(physicalRow, height);
+    }
+  }
+
+  /**
+   * Drops the height of a row, the one waiting to be applied included.
+   *
+   * @param {number} physicalRow Physical row index.
+   */
+  #clearRowHeight(physicalRow: number): void {
+    this.rowHeightsMap.setValueAtIndex(physicalRow, null);
+    this.#pendingRowHeights.setValueAtIndex(physicalRow, null);
+  }
+
+  /**
+   * Whether a sweep is measuring, or its heights wait for a render. Rows without a height of their own can be
+   * drawn only then.
+   *
+   * @returns {boolean}
+   */
+  #isSweepUnsettled(): boolean {
+    return this.inProgress || this.#pendingRowHeightsOwed;
+  }
+
+  /**
+   * Runs a measurement that stores the heights in `#pendingRowHeights`. A renderer that throws leaves a half-built
+   * row in the ghost table, which would make the next measurement throw too, so the table is emptied then.
+   *
+   * @param {Function} measure The measurement.
+   */
+  #measureToPending(measure: () => void): void {
+    this.#isMeasuringToPending = true;
+
+    try {
+      measure();
+    } catch (error) {
+      this.ghostTable.clean();
+
+      throw error;
+    } finally {
+      this.#isMeasuringToPending = false;
+    }
+  }
+
+  /**
+   * Measures the rows that are about to be drawn and raises the ones that are taller than their stored height.
+   * A row drawn at less than its height grows to its text, and its header does not. A row is never lowered here:
+   * the rows to draw were chosen from the stored heights, and shorter rows would not fill the viewport. The end of
+   * the sweep lowers it.
+   *
+   * A row queued for a refresh is measured again and leaves the queue: what the sweep measured for it is older
+   * than its data.
+   *
+   * @param {number} from First visual row index.
+   * @param {number} to Last visual row index.
+   * @returns {boolean} `true` when a stored height changed.
+   */
+  #raiseRowsToDraw(from: number, to: number): boolean {
+    const firstRow = Math.max(from, 0);
+    const lastRow = Math.min(to, this.hot.countRows() - 1);
+
+    if (firstRow > lastRow || this.hot.countCols() === 0 || !this.hot.view.isVisible()) {
+      return false;
+    }
+
+    const { rowIndexMapper, stylesHandler } = this.hot;
+    const queuedRows = new Set(this.#visualRowsToRefresh);
+    const drawnRows: number[] = [];
+
+    rangeEach(firstRow, lastRow, (visualRow) => {
+      if (!rowIndexMapper.isHidden(this.hot.toPhysicalRow(visualRow))) {
+        drawnRows.push(visualRow);
+      }
+    });
+
+    const rowsToMeasure = drawnRows.filter(visualRow => (
+      queuedRows.has(visualRow) || this.#isMissedBySweep(this.hot.toPhysicalRow(visualRow))
+    ));
+
+    if (rowsToMeasure.length > 0) {
+      this.#measureToPending(() => this.#calculateSpecificRowsHeight(rowsToMeasure));
+      rowsToMeasure.forEach(visualRow => queuedRows.delete(visualRow));
+      this.#visualRowsToRefresh = Array.from(queuedRows);
+    }
+
+    const defaultHeight = stylesHandler.getDefaultRowHeight() ?? 0;
+    const raisedRows: Array<[number, number]> = [];
+
+    drawnRows.forEach((visualRow) => {
+      const physicalRow = this.hot.toPhysicalRow(visualRow);
+      const height = this.#pendingRowHeights.getValueAtIndex<number | null>(physicalRow) ?? 0;
+
+      if (height > Math.max(this.rowHeightsMap.getValueAtIndex<number | null>(physicalRow) ?? 0, defaultHeight)) {
+        raisedRows.push([physicalRow, height]);
+      }
+    });
+
+    if (raisedRows.length === 0) {
+      return false;
+    }
+
+    this.hot._batchExecutionWithoutHooks(() => {
+      raisedRows.forEach(([physicalRow, height]) => this.rowHeightsMap.setValueAtIndex(physicalRow, height));
+    }, true);
+
+    return true;
   }
 
   /**
@@ -682,7 +886,7 @@ export class AutoRowSize extends BasePlugin {
     overwriteCache: boolean = false
   ): void {
     let current = 0;
-    const length = this.hot.countRows() - 1;
+    let length = this.hot.countRows() - 1;
 
     // A sweep already walking the grid is abandoned rather than left to run beside this one. Every
     // sweep starts at row 0 and covers every row, so the new one measures everything the old one
@@ -693,8 +897,21 @@ export class AutoRowSize extends BasePlugin {
     this.#idleSweepTimer = 0;
 
     this.inProgress = true;
+    this.#pendingRowHeightsOwed = false;
+    this.#sweepOverwritesHeights = overwriteCache;
+    this.#rowsMovedInSweep = false;
 
-    const loop = () => {
+    if (overwriteCache) {
+      this.#pendingRowHeights.clear();
+    }
+
+    const measureChunk = () => {
+      this.calculateRowsHeight({
+        from: current,
+        to: Math.min(current + AutoRowSize.CALCULATION_STEP, length)
+      }, colRange, overwriteCache);
+    };
+    const loop = (isIdleTask: boolean) => {
       // When hot was destroyed after calculating finished cancel frame
       if (!this.hot) {
         cancelIdleTask(this.#idleSweepTimer);
@@ -714,10 +931,11 @@ export class AutoRowSize extends BasePlugin {
       }
 
       try {
-        this.calculateRowsHeight({
-          from: current,
-          to: Math.min(current + AutoRowSize.CALCULATION_STEP, length)
-        }, colRange, overwriteCache);
+        if (isIdleTask) {
+          this.#measureToPending(measureChunk);
+        } else {
+          measureChunk();
+        }
       } catch (error) {
         // This runs inside an idle task, so the throw escapes whatever called
         // `calculateAllRowsHeight()` - no caller's try/catch can see it. Leave the plugin
@@ -729,24 +947,22 @@ export class AutoRowSize extends BasePlugin {
 
       current = current + AutoRowSize.CALCULATION_STEP + 1;
 
+      if (current > length && this.#rowsMovedInSweep) {
+        // One more walk, from the first row this one stepped over.
+        this.#rowsMovedInSweep = false;
+        length = this.hot.countRows() - 1;
+        current = this.#getFirstRowMissedBySweep();
+      }
+
       // `length` is the index of the last row, so a chunk that would start on it still runs.
       if (current <= length) {
-        this.#idleSweepTimer = requestIdleTask(loop);
+        this.#idleSweepTimer = requestIdleTask(() => loop(true));
       } else {
         cancelIdleTask(this.#idleSweepTimer);
         this.#idleSweepTimer = 0;
         this.inProgress = false;
 
-        // Rows queued while this sweep was running were held back, because the two share one ghost
-        // table. The sweep ends without a render of its own, so nothing else would pick them up
-        // until the next full render - which never comes on a grid the user only scrolls.
-        this.#drainRowRefreshQueue();
-
-        // The measure owed to AutoColumnSize's sweep overwrote heights the engine had already drawn and
-        // sized the scroll range from, so it draws once when it ends.
-        if (idleTasksOnly) {
-          this.hot.render();
-        }
+        this.#settleSweep();
       }
     };
 
@@ -768,17 +984,101 @@ export class AutoRowSize extends BasePlugin {
     // async: `length` is the index of the last row, which the synchronous part may have stopped just before
     if (current <= length) {
       if (idleTasksOnly) {
-        this.#idleSweepTimer = requestIdleTask(loop);
+        this.#idleSweepTimer = requestIdleTask(() => loop(true));
       } else {
-        loop();
+        loop(false);
       }
     } else {
       this.inProgress = false;
 
       // The whole grid fitted inside the sync limit, so `loop()` never ran and its completion
       // branch - the other place the queue is drained - was never reached.
+      this.#storePendingRowHeights();
       this.#drainRowRefreshQueue();
     }
+  }
+
+  /**
+   * The first visual row that the sweep in flight has no height for.
+   *
+   * @returns {number} The row count when there is none.
+   */
+  #getFirstRowMissedBySweep(): number {
+    const countRows = this.hot.countRows();
+    let visualRow = 0;
+
+    while (visualRow < countRows && !this.#isMissedBySweep(this.hot.toPhysicalRow(visualRow))) {
+      visualRow += 1;
+    }
+
+    return visualRow;
+  }
+
+  /**
+   * Ends a sweep. When it measured a height the grid does not draw yet, or rows were queued meanwhile (they share
+   * the ghost table with the sweep, so they were held back), the grid renders once, and that render applies
+   * them: nothing moves while the renders are held. Otherwise the heights are stored without a render.
+   */
+  #settleSweep(): void {
+    if (this.enabled && (this.#visualRowsToRefresh.length > 0 || this.#hasPendingHeightChange())) {
+      this.#pendingRowHeightsOwed = true;
+      this.hot.render();
+
+      return;
+    }
+
+    this.#storePendingRowHeights();
+  }
+
+  /**
+   * Whether a height waiting to be applied differs from the one the grid draws. A row at the default height or
+   * below it is drawn at the default height.
+   *
+   * @returns {boolean}
+   */
+  #hasPendingHeightChange(): boolean {
+    const defaultHeight = this.hot.stylesHandler.getDefaultRowHeight() ?? 0;
+    const storedHeights = this.rowHeightsMap.getValues() as Array<number | null>;
+
+    return (this.#pendingRowHeights.getValues() as Array<number | null>).some((height, physicalRow) => (
+      height !== null &&
+      Math.max(height, defaultHeight) !== Math.max(storedHeights[physicalRow] ?? 0, defaultHeight)
+    ));
+  }
+
+  /**
+   * Moves the heights the sweep measured to `rowHeightsMap`.
+   */
+  #storePendingRowHeights(): void {
+    this.#pendingRowHeightsOwed = false;
+
+    this.hot._batchExecutionWithoutHooks(() => {
+      (this.#pendingRowHeights.getValues() as Array<number | null>).forEach((height, physicalRow) => {
+        if (height !== null) {
+          this.rowHeightsMap.setValueAtIndex(physicalRow, height);
+        }
+      });
+
+      this.#pendingRowHeights.clear();
+    }, true);
+  }
+
+  /**
+   * Applies the heights of a sweep that ended, and measures the rows queued while it ran, in the render that
+   * follows it. The first row in view stays where it is, however much the rows above it grew. Held while the
+   * grid is hidden or has no columns: the queued rows cannot be measured then.
+   */
+  #applyPendingRowHeights(): void {
+    if (
+      !this.#pendingRowHeightsOwed || this.inProgress || this.hot.countCols() === 0 || !this.hot.view.isVisible()
+    ) {
+      return;
+    }
+
+    this.hot.view.keepFirstVisibleRowInPlace(() => {
+      this.#storePendingRowHeights();
+      this.#drainRowRefreshQueue();
+    });
   }
 
   /**
@@ -794,6 +1094,7 @@ export class AutoRowSize extends BasePlugin {
     cancelIdleTask(this.#idleSweepTimer);
     this.#idleSweepTimer = 0;
     this.inProgress = false;
+    this.#pendingRowHeights.clear();
     this.#fullRecalculationScheduled = true;
 
     // The ghost table has to be emptied too, or the retry above dies on arrival. `GhostTable#addRow`
@@ -821,7 +1122,8 @@ export class AutoRowSize extends BasePlugin {
 
   /**
    * Marks the merged blocks for a new comparison when the index mappers changed what is hidden, trimmed or
-   * where the rows and columns sit: any of that can move the cell a block is drawn on.
+   * where the rows and columns sit: any of that can move the cell a block is drawn on. What is trimmed and where
+   * the rows sit also decides which rows a sweep in flight still has to reach.
    *
    * @param {object} changes The flags of the index mapper's cache update: what is hidden, what is trimmed, and
    * the order of the indexes.
@@ -832,6 +1134,10 @@ export class AutoRowSize extends BasePlugin {
   ) => {
     if (hiddenIndexesChanged || trimmedIndexesChanged || indexesSequenceChanged) {
       this.#mergedBlocksChanged = true;
+    }
+
+    if (trimmedIndexesChanged || indexesSequenceChanged) {
+      this.#rowsMovedInSweep = true;
     }
   };
 
@@ -956,7 +1262,7 @@ export class AutoRowSize extends BasePlugin {
 
     this.hot._batchExecutionWithoutHooks(() => {
       physicalRows.forEach((physicalRow) => {
-        this.rowHeightsMap.setValueAtIndex(physicalRow, null);
+        this.#clearRowHeight(physicalRow);
       });
     }, true);
 
@@ -1014,9 +1320,8 @@ export class AutoRowSize extends BasePlugin {
    *   which, no longer being `null`, is never re-measured when the columns come back. That is the
    *   same trap the scheduled full recalculation is guarded against.
    *
-   * Called from the render, and again when a sweep finishes - a sweep ends without a render of its
-   * own, so without that second call a queue held back by the first condition would wait for the
-   * next full render, which on a grid the user only scrolls never comes.
+   * Called from the render, and again when a sweep finishes: a queue held back by the first condition is a reason for
+   * that sweep to render (`#settleSweep()`). A sweep that fits in the sync limit drains it without one.
    */
   #drainRowRefreshQueue(): void {
     if (this.inProgress || this.hot.countCols() === 0 || this.#visualRowsToRefresh.length === 0) {
@@ -1053,7 +1358,7 @@ export class AutoRowSize extends BasePlugin {
         this.ghostTable.getHeights((visualRow: number, height: number) => {
           const physicalRow = this.hot.toPhysicalRow(visualRow);
 
-          this.rowHeightsMap.setValueAtIndex(physicalRow, this.#toStoredHeight(height));
+          this.#storeMeasuredHeight(physicalRow, this.#toStoredHeight(height));
         });
       }, true);
 
@@ -1196,7 +1501,7 @@ export class AutoRowSize extends BasePlugin {
     if (Array.isArray(physicalRows)) {
       this.hot._batchExecutionWithoutHooks(() => {
         physicalRows.forEach((physicalIndex) => {
-          this.rowHeightsMap.setValueAtIndex(physicalIndex, null);
+          this.#clearRowHeight(physicalIndex);
         });
       }, true);
 
@@ -1204,6 +1509,7 @@ export class AutoRowSize extends BasePlugin {
 
     } else {
       this.rowHeightsMap.clear();
+      this.#pendingRowHeights.clear();
       // Nothing is measured any more, so the next render owes a full recalculation - see
       // `#fullRecalculationScheduled`.
       //
@@ -1226,7 +1532,7 @@ export class AutoRowSize extends BasePlugin {
 
     this.hot._batchExecutionWithoutHooks(() => {
       rangeEach(Math.min(from, to), Math.max(from, to), (row) => {
-        this.rowHeightsMap.setValueAtIndex(row, null);
+        this.#clearRowHeight(row);
         clearedRows.push(row);
       });
     }, true);
@@ -1270,8 +1576,10 @@ export class AutoRowSize extends BasePlugin {
    * @returns {boolean}
    */
   isNeedRecalculate(): boolean {
-    return !!this.rowHeightsMap.getValues()
-      .slice(0, this.measuredRows).filter(item => (item === null)).length;
+    const pendingHeights = this.#pendingRowHeights.getValues();
+
+    return this.rowHeightsMap.getValues()
+      .slice(0, this.measuredRows).some((item, index) => item === null && pendingHeights[index] === null);
   }
 
   /**
@@ -1298,10 +1606,59 @@ export class AutoRowSize extends BasePlugin {
 
   /**
    * Toggles the `htFirstDatasetColumnNotRendered` CSS class based on whether the first
-   * physical column is currently in the renderable viewport.
+   * physical column is currently in the renderable viewport, and measures the rows of this draw that a sweep in
+   * flight has not applied yet. The hook fires on every draw of the cells, a scroll included, once the engine chose
+   * the rows to draw.
    */
   #onBeforeViewRender = () => {
     this.#toggleFirstDatasetColumnRenderedClassName();
+
+    if (this.#isSweepUnsettled()) {
+      const countRows = this.hot.countRows();
+
+      this.#raiseRowsToDraw(this.getFirstVisibleRow(), this.getLastVisibleRow());
+      this.#raiseRowsToDraw(countRows - this.hot.view.countFixedRowsBottom(), countRows - 1);
+    }
+  };
+
+  /**
+   * Measures the rows around a scroll target that is not drawn, a screen of rows on either side, before the
+   * engine computes where to scroll from their heights. The screen is counted in default-height rows that are
+   * shown: the rows drawn now can be taller than the ones around the target, and a hidden row takes no room. The
+   * scroll range follows at once: the browser would otherwise stop a scroll to the last rows at the range of the
+   * shorter rows.
+   *
+   * @param {number} row The visual row index of the target.
+   * @returns {number} The row, unchanged.
+   */
+  #onBeforeViewportScrollVertically = (row: number): number => {
+    const firstRow = this.getFirstVisibleRow();
+    const lastRow = this.getLastVisibleRow();
+
+    if (!this.#isSweepUnsettled() || row < 0 || firstRow === -1 || (row >= firstRow && row <= lastRow)) {
+      return row;
+    }
+
+    const { rowIndexMapper, stylesHandler, view } = this.hot;
+    const shownRow = rowIndexMapper.getNearestNotHiddenIndex(row, 1, true);
+    const defaultHeight = stylesHandler.getDefaultRowHeight();
+
+    if (shownRow === null || !defaultHeight) {
+      return row;
+    }
+
+    const target = rowIndexMapper.getRenderableFromVisualIndex(shownRow)!;
+    const screenOfRows = Math.ceil(view.getViewportHeight() / defaultHeight) + 1;
+    const from = rowIndexMapper.getVisualFromRenderableIndex(Math.max(target - screenOfRows, 0))!;
+    const to = rowIndexMapper.getVisualFromRenderableIndex(
+      Math.min(target + screenOfRows, rowIndexMapper.getRenderableIndexesLength() - 1)
+    )!;
+
+    if (this.#raiseRowsToDraw(from, to)) {
+      view.adjustElementsSize(true);
+    }
+
+    return row;
   };
 
   /**
@@ -1309,6 +1666,7 @@ export class AutoRowSize extends BasePlugin {
    * changes before the next render.
    */
   #onBeforeRender = () => {
+    this.#applyPendingRowHeights();
     this.#remeasureMovedBlocks();
     this.calculateVisibleRowsHeight();
     this.#drainRowRefreshQueue();
@@ -1477,7 +1835,7 @@ export class AutoRowSize extends BasePlugin {
         const physicalRow = this.hot.getPhysicalRowOfChange(change);
 
         if (physicalRow !== null) {
-          this.rowHeightsMap.setValueAtIndex(physicalRow, null);
+          this.#clearRowHeight(physicalRow);
         }
 
         return;

@@ -328,6 +328,191 @@ describe('AutoRowSize selective cache clearing', () => {
   });
 });
 
+describe('AutoRowSize heights measured in idle tasks', () => {
+  const ROWS = 350;
+  const MEASURED_HEIGHT = 80;
+  let container: HTMLElement;
+  let hot: ReturnType<typeof buildGrid>;
+  let idleTasks: Map<number, FrameRequestCallback>;
+
+  /**
+   * Runs the held idle tasks, the ones they queue included.
+   *
+   * @param {number} [count] How many to run; all of them when not set.
+   */
+  function runIdleTasks(count = Infinity) {
+    for (let i = 0; i < count && idleTasks.size > 0; i++) {
+      const [id, callback] = idleTasks.entries().next().value!;
+
+      idleTasks.delete(id);
+      callback(0);
+    }
+  }
+
+  /**
+   * The stored heights of every row.
+   *
+   * @returns {Array<number|null>}
+   */
+  function storedHeights(): Array<number | null> {
+    return hot.getPlugin('autoRowSize').rowHeightsMap.getValues();
+  }
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    idleTasks = new Map();
+
+    let lastTaskId = 0;
+
+    // `requestIdleTask` falls back to `requestAnimationFrame` in jsdom. Holding those callbacks lets a test stop
+    // between two chunks of a sweep.
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      lastTaskId += 1;
+      idleTasks.set(lastTaskId, callback);
+
+      return lastTaskId;
+    });
+    jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      idleTasks.delete(id);
+    });
+
+    hot = new Handsontable(container, {
+      data: Array.from({ length: ROWS }, (_, row) => [`r${row}`]),
+      autoRowSize: { syncLimit: 100 },
+      width: 200,
+      height: 200,
+      licenseKey: TEST_LICENSE_KEY,
+    });
+
+    const { ghostTable } = hot.getPlugin('autoRowSize');
+
+    // jsdom has no layout, so the ghost table would report 0 for every row.
+    jest.spyOn(ghostTable, 'getHeights').mockImplementation((callback) => {
+      ghostTable.rows.forEach(({ row }: { row: number }) => callback(row, MEASURED_HEIGHT));
+    });
+
+    // For the same reason every row is drawn, and a drawn row is measured by the draw, not by the sweep.
+    jest.spyOn(hot.getPlugin('autoRowSize'), 'getFirstVisibleRow').mockReturnValue(0);
+    jest.spyOn(hot.getPlugin('autoRowSize'), 'getLastVisibleRow').mockReturnValue(9);
+
+    hot.getPlugin('autoRowSize').clearCache();
+    hot.render();
+  });
+
+  afterEach(() => {
+    hot.destroy();
+    container.remove();
+    jest.restoreAllMocks();
+  });
+
+  it('should store them together, in one render, when the last chunk is measured', () => {
+    const afterRender = jest.fn();
+
+    // The synchronous part is stored at once, so an idle chunk is what leaves the rest empty.
+    expect(storedHeights()[0]).toBe(MEASURED_HEIGHT);
+    expect(storedHeights()[300]).toBeNull();
+
+    hot.addHook('afterRender', afterRender);
+    runIdleTasks(3);
+
+    expect(hot.getPlugin('autoRowSize').inProgress).toBe(true);
+    expect(storedHeights()[300]).toBeNull();
+    expect(afterRender).not.toHaveBeenCalled();
+
+    runIdleTasks();
+
+    expect(hot.getPlugin('autoRowSize').inProgress).toBe(false);
+    expect(storedHeights().every(height => height === MEASURED_HEIGHT)).toBe(true);
+    expect(afterRender).toHaveBeenCalledTimes(1);
+  });
+
+  it('should count as measured until the row is cleared', () => {
+    const plugin = hot.getPlugin('autoRowSize');
+
+    runIdleTasks(3);
+
+    expect(plugin.measuredRows).toBeGreaterThan(300);
+    expect(plugin.isNeedRecalculate()).toBe(false);
+
+    plugin.clearCacheByRange(300);
+
+    expect(plugin.isNeedRecalculate()).toBe(true);
+  });
+
+  it('should not bring back a height measured before the whole cache was cleared', () => {
+    runIdleTasks(3);
+    hot.getPlugin('autoRowSize').clearCache();
+
+    expect(hot.getPlugin('autoRowSize').isNeedRecalculate()).toBe(true);
+  });
+
+  it('should keep the newer height when a row is measured on its own before they are stored', () => {
+    const plugin = hot.getPlugin('autoRowSize');
+
+    runIdleTasks(3);
+    jest.spyOn(plugin.ghostTable, 'getHeights')
+      .mockImplementationOnce((callback: (row: number, height: number) => void) => callback(300, 150));
+    plugin.calculateRowsHeight(300, undefined, true);
+    runIdleTasks();
+
+    expect(storedHeights()[300]).toBe(150);
+    expect(storedHeights()[301]).toBe(MEASURED_HEIGHT);
+  });
+
+  it('should be measured for every row when the rows are reordered before the last chunk', () => {
+    runIdleTasks(2);
+    hot.rowIndexMapper.setIndexesSequence(hot.rowIndexMapper.getIndexesSequence().reverse());
+    runIdleTasks();
+
+    expect(hot.getPlugin('autoRowSize').inProgress).toBe(false);
+    expect(storedHeights().indexOf(null)).toBe(-1);
+  });
+
+  it('should be measured for the last row when a row is inserted before the last chunk', () => {
+    runIdleTasks(2);
+    hot.alter('insert_row_above', 0, 1);
+    runIdleTasks();
+
+    expect(storedHeights()).toHaveLength(ROWS + 1);
+    expect(storedHeights().indexOf(null)).toBe(-1);
+  });
+
+  it('should be measured after a renderer threw while a draw measured its rows', () => {
+    const plugin = hot.getPlugin('autoRowSize');
+
+    jest.spyOn(plugin, 'getFirstVisibleRow').mockReturnValue(300);
+    jest.spyOn(plugin, 'getLastVisibleRow').mockReturnValue(309);
+
+    const addRow = jest.spyOn(plugin.ghostTable, 'addRow').mockImplementationOnce((row: number) => {
+      plugin.ghostTable.rows.push({ row } as never);
+
+      throw new Error('renderer');
+    });
+
+    expect(() => hot.runHooks('beforeViewRender', false, {})).toThrow('renderer');
+    expect(plugin.ghostTable.rows).toHaveLength(0);
+
+    addRow.mockRestore();
+    runIdleTasks();
+
+    expect(storedHeights().indexOf(null)).toBe(-1);
+  });
+
+  it('should be stored when the plugin is turned off while the renders are held', () => {
+    hot.suspendRender();
+    runIdleTasks();
+
+    expect(storedHeights()[300]).toBeNull();
+
+    hot.getPlugin('autoRowSize').disablePlugin();
+
+    expect(storedHeights()[300]).toBe(MEASURED_HEIGHT);
+
+    hot.resumeRender();
+  });
+});
+
 describe('AutoRowSize default settings', () => {
   it('should not declare a `useHeaders` setting, because it never reads one', () => {
     // AutoColumnSize does read `useHeaders` - it decides whether a column header is rendered beside

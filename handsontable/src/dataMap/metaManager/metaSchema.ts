@@ -965,6 +965,10 @@ export default (): Record<string, unknown> => {
      * | `samplingRatio`         | A number                        | The number of samples of the same length to be used in row height calculations                             |
      * | `allowSampleDuplicates` | `true` \| `false`               | When calculating row heights:<br>`true`: Allow duplicate samples<br>`false`: Don't allow duplicate samples |
      *
+     * The rows past `syncLimit` are measured after the grid is rendered, and their heights are applied
+     * together, when the last row is measured. Until then, a row that has not been on the screen keeps its previous
+     * height, which is the default height in a new grid.
+     *
      * Unlike [`colWidths`](#colWidths), which switches [`AutoColumnSize`](@/api/autoColumnSize.md)
      * off, the [`rowHeights`](#rowHeights) option does **not** disable this plugin. A height set
      * through `rowHeights` acts as a minimum: the plugin still measures the row, and a row whose
