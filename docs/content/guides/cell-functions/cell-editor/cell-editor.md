@@ -273,6 +273,8 @@ Two approaches are available:
 
 Override only the methods you need. The `PasswordEditor` below extends `TextEditor` and replaces the `<textarea>` with `<input type="password">`. Since both elements share the same DOM API, only `createElements()` needs to change.
 
+To style single options of a `dropdown` or `autocomplete` column, set [`allowHtml`](@/api/options.md#allowhtml) and wrap each label in an element with your class. [Style a single option](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md#style-a-single-option) shows the steps.
+
 Not every built-in editor edits in a `<textarea>`. The `autocomplete`, `dropdown`, and `handsontable` editors edit in an `<input type="text">`: their `TEXTAREA` property keeps its name and holds an `HTMLInputElement`. A class that extends one of them gets that input.
 
 The `autocomplete` and `dropdown` editors extend `TextEditor`. Their list of choices is not a nested grid. It is a `div.ht-popup.ht-editor__list` in the editor's holder, which holds a `ul.ht-list.ht-listbox` of `li.ht-listbox__option` items. The `handsontable` editor still shows its list in a nested grid.
