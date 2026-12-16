@@ -289,6 +289,52 @@ test('commits added to the previous release branch after the release are allowed
   });
 });
 
+for (const [how, named, bringDevelopIn] of [
+  ['a merge', '1 in total, the newest is \\w{10} next-feature', git => git('merge', '--quiet', '--no-ff', '--no-gpg-sign', '-m', 'Merge develop', 'develop')],
+  ['a fast-forward, which leaves no merge commit', '2 in total, the newest is \\w{10} Merge 1\\.0\\.0', (git) => {
+    git('checkout', '--quiet', 'develop');
+    git('merge', '--quiet', '--no-ff', '--no-gpg-sign', '-m', 'Merge 1.0.0', 'release/1.0.0');
+    git('checkout', '--quiet', 'release/1.0.0');
+    git('merge', '--quiet', '--ff-only', 'develop');
+  }],
+]) {
+  test(`develop work that reached the previous release branch by ${how} is refused, at the cut and at the RC`, () => {
+    withRepo({}, ({ cwd, git, publish }) => {
+      git('checkout', '--quiet', 'release/1.0.0');
+      bringDevelopIn(git);
+      ['develop', 'release/1.0.0'].forEach(publish);
+      git('branch', 'release/1.0.1', 'release/1.0.0');
+
+      assert.throws(() => patchBase({ ...LINE, cwd }), new RegExp(`origin/release/1\\.0\\.0 took commits from develop.*: ${named}`));
+      assert.throws(() => checkPatchBranch({ version: '1.0.1', ref: 'release/1.0.1', cwd }), new RegExp(`release/1\\.0\\.1 took commits from develop.*: ${named}`));
+    });
+  });
+}
+
+test('an LTS branch that holds the merge of its own release passes, also when the tag never moved', () => {
+  withRepo({ moveTag: false }, ({ cwd, git, publish }) => {
+    git('checkout', '--quiet', '-b', 'lts/1.x', 'release/1.0.0~1');
+    git('merge', '--quiet', '--no-ff', '--no-gpg-sign', '-m', 'Merge release/1.0.0', 'release/1.0.0');
+    publish('lts/1.x');
+
+    const base = patchBase({ version: '1.0.1', isLts: true, mergeTarget: 'lts/1.x', cwd });
+
+    assert.equal(base.sha, git('rev-parse', 'lts/1.x'));
+    assert.equal(checkPatchBranch({ version: '1.0.1', ref: 'lts/1.x', cwd }), '1.0.0');
+  });
+});
+
+test('an LTS branch without the previous release is refused, never replaced by the release tag', () => {
+  withRepo({}, ({ cwd, git }) => {
+    const cut = () => patchBase({ version: '1.0.1', isLts: true, mergeTarget: 'lts/1.x', cwd });
+
+    assert.throws(cut, /origin\/lts\/1\.x does not contain the 1\.0\.0 release/);
+
+    git('update-ref', 'refs/remotes/origin/lts/1.x', 'release/1.0.0~1');
+    assert.throws(cut, /origin\/lts\/1\.x does not contain the 1\.0\.0 release/);
+  });
+});
+
 for (const [first, second] of [['2026-01-01', '2026-02-01'], ['2026-02-01', '2026-01-01']]) {
   test(`develop work is found whatever the commit dates are (develop ${first}, release ${second})`, () => {
     withRepo({}, ({ cwd, git, commit, publish }) => {

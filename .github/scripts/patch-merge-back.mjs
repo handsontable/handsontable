@@ -30,7 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareVersions, previousRelease } from './release-line.mjs';
 
-const { findRepublishedEntries } = createRequire(import.meta.url)('../../bin/lib/published-entries.js');
+const { findRepublishedEntries, formatRepublishedEntry } = createRequire(import.meta.url)('../../bin/lib/published-entries.js');
 
 const DOCS_DIR = 'docs/content/guides/upgrade-and-migration';
 const VERSION_HEADING = /^## \[?(\d+\.\d+\.\d+)(?:-rc\d+)?\]?(?=\s|$)/;
@@ -231,9 +231,15 @@ export function buildMergeBack({
           .map(file => ({ file, entry: JSON.parse(readFileSync(inTree(`.changelogs/${file}`), 'utf8')) }))
         : [];
 
-      findRepublishedEntries(pending, published)
-        .filter(({ severity }) => severity === 'error')
-        .forEach(({ file }) => rmSync(inTree(`.changelogs/${file}`)));
+      findRepublishedEntries(pending, published).forEach((record) => {
+        if (record.severity === 'error') {
+          rmSync(inTree(`.changelogs/${record.file}`));
+        } else {
+          // A public issue number or a title can match another, unreleased change, so a person decides.
+          notes.push(`${formatRepublishedEntry({ ...record, file: `\`.changelogs/${record.file}\`` })}. `
+            + 'Delete the file if it describes the same change, or the next release lists it again.');
+        }
+      });
 
       git('diff', '--name-only', previous, releaseRef, '--', 'package.json', '*/package.json')
         .split('\n')

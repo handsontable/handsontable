@@ -227,6 +227,23 @@ test('a missing changelog-N section is reported, not fatal', () => {
   });
 });
 
+test('an entry that only looks published stays on develop, and the description asks a person to decide', () => {
+  withRelease(({ cwd, git, commit }) => {
+    git('checkout', '--quiet', 'develop');
+    commit('Fix seven, reported in an issue', {
+      '.changelogs/7.json': JSON.stringify({ ...JSON.parse(entry(7)), issuesOrigin: 'public', title: 'Fixed seven, in the words of develop.' }),
+    });
+    git('update-ref', 'refs/remotes/origin/develop', 'develop');
+
+    const { commit: merge, body } = buildMergeBack({ ...INPUT, isLts: false, cwd });
+
+    assert.match(git('ls-tree', '-r', '--name-only', merge), /^\.changelogs\/7\.json$/m);
+    assert.match(body, /### To do by hand\n\n- \[ \] `\.changelogs\/7\.json`: #7 is already cited in \[2\.0\.1\]/);
+    assert.doesNotMatch(body, /8\.json/);
+    assert.doesNotMatch(buildMergeBack({ ...INPUT, isLts: true, cwd }).body, /7\.json/, 'the next minor lists an LTS fix again');
+  });
+});
+
 test('the checkout and the branches stay as they were', () => {
   withRelease(({ cwd, git }) => {
     const before = [git('rev-parse', 'HEAD'), git('rev-parse', 'develop'), git('rev-parse', 'origin/develop')];
