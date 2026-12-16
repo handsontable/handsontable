@@ -732,6 +732,19 @@ class Border {
   }
 
   /**
+   * Tells whether a `customBorders` range starts on the first track after the frozen ones. Unlike a selection,
+   * a custom border has no copy in the frozen overlays, so nothing there re-draws the edge for it.
+   *
+   * @private
+   * @param {'row'|'column'} axis The freeze axis to test.
+   * @param {number} fromIndex The range's top (`row`) or inline-start (`column`) corner index.
+   * @returns {boolean}
+   */
+  isCustomBorderOnFreezeLine(axis: 'row' | 'column', fromIndex: number): boolean {
+    return this.settings.selectionType === CUSTOM_SELECTION_TYPE && this.isFrozenBoundaryEdge(axis, fromIndex);
+  }
+
+  /**
    * Tells whether a selection's bottom or end edge lands immediately before a top or start frozen pane.
    *
    * @private
@@ -1474,11 +1487,14 @@ class Border {
 
     const style = geometryReader.getComputedStyle(fromTDEl);
 
-    if (parseInt(style.borderTopWidth, 10) > 0) {
+    // The frozen overlays cover the pixel of the freeze line and draw no copy of a custom border, so its
+    // edge moves onto the cell's own side of the line.
+    if (parseInt(style.borderTopWidth, 10) > 0 || this.isCustomBorderOnFreezeLine('row', corners[0])) {
       top += 1;
       height = height > 0 ? height - 1 : 0;
     }
-    if (parseInt(style[isRtl ? 'borderRightWidth' : 'borderLeftWidth'], 10) > 0) {
+    if (parseInt(style[isRtl ? 'borderRightWidth' : 'borderLeftWidth'], 10) > 0 ||
+        this.isCustomBorderOnFreezeLine('column', corners[1])) {
       inlineStartPos += 1;
       width = width > 0 ? width - 1 : 0;
     }
@@ -1591,6 +1607,8 @@ class Border {
     // redraw it in its regular flow, so the lines don't stack into a doubled border. The row-freeze
     // edge is hidden on the master and `inline_start`; the column-freeze edge on the master and `top`.
     const overlayName = wtTable.name;
+    // The frozen overlays hold no copy of a custom border, so the edge must not be hidden here.
+    const isCustomBorder = this.settings.selectionType === CUSTOM_SELECTION_TYPE;
 
     // The master keeps drawing the seam top edge (its straddling lower half stays visible below the
     // frozen pane / editor); the frozen overlay adds the upper half on top of the pane. Only hide the
@@ -1599,11 +1617,11 @@ class Border {
     const seamAllFrozenCols =
       originalToColumn < (this.wot.getSetting('fixedColumnsStart') as number);
 
-    if (this.isFrozenBoundaryEdge('row', originalFromRow) &&
+    if (this.isFrozenBoundaryEdge('row', originalFromRow) && !isCustomBorder &&
         (overlayName === 'inline_start' || (wtTable.isMaster && seamAllFrozenCols))) {
       this.topStyle!.display = 'none';
     }
-    if (this.isFrozenBoundaryEdge('column', originalFromColumn) &&
+    if (this.isFrozenBoundaryEdge('column', originalFromColumn) && !isCustomBorder &&
         (wtTable.isMaster || overlayName === 'top' || overlayName === 'bottom')) {
       this.startStyle!.display = 'none';
     }
