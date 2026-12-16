@@ -196,28 +196,6 @@ test.describe('dragging a row over frozen rows', { tag: [CROSS_BROWSER_TAG, THEM
     });
   });
 
-  for (const zoom of [0.5, 0.67, 0.8]) {
-    test.describe(`the page is zoomed out to ${zoom * 100}%, which draws the borders thicker`, () => {
-      test('the line under the last frozen bottom row is drawn in full', async() => {
-        await grid.goto({ bottom: 2 });
-        await grid.zoomPage(zoom);
-        await grid.grabRow(3);
-        await grid.hoverRow(LAST_ROW, 'lower');
-        await expect.poll(() => grid.guidelineAt(LAST_ROW, 'lower')).toEqual(ON_THE_LINE);
-        await grid.drop();
-      });
-
-      test('the line above the first row is drawn in full', async() => {
-        await grid.goto();
-        await grid.zoomPage(zoom);
-        await grid.grabRow(4);
-        await grid.hoverRow(0, 'upper');
-        await expect.poll(() => grid.guidelineAt(0, 'upper')).toEqual(ON_THE_LINE);
-        await grid.drop();
-      });
-    });
-  }
-
   for (const end of ['a drop', 'Escape'] as const) {
     test(`after ${end} over a frozen row, the next drag draws the backlight and the line as before`, async() => {
       await grid.goto({ bottom: 2 });
@@ -242,6 +220,40 @@ test.describe('dragging a row over frozen rows', { tag: [CROSS_BROWSER_TAG, THEM
       await expect(grid.backlight).toBeVisible();
       await expect.poll(() => grid.guidelineAt(3, 'lower')).toEqual(ON_THE_LINE);
       await grid.drop();
+    });
+  }
+});
+
+/**
+ * Not cross-browser: Chromium draws the borders thicker under CSS `zoom`, as it does under its page zoom, and WebKit
+ * does not.
+ */
+test.describe('dragging a row over frozen rows in a zoomed out page', { tag: THEMES_TAG }, () => {
+  let grid: ManualRowMoveFrozenRowsPage;
+
+  test.beforeEach(async({ page, theme, bundle }) => {
+    grid = new ManualRowMoveFrozenRowsPage(page, theme, bundle);
+  });
+
+  for (const zoom of [0.5, 0.67, 0.8]) {
+    test.describe(`zoomed out to ${zoom * 100}%`, () => {
+      test('the line under the last frozen bottom row is drawn in full', async() => {
+        await grid.goto({ bottom: 2 });
+        await grid.zoomPage(zoom);
+        await grid.grabRow(3);
+        await grid.hoverRow(LAST_ROW, 'lower');
+        await expect.poll(() => grid.guidelineAt(LAST_ROW, 'lower')).toEqual(ON_THE_LINE);
+        await grid.drop();
+      });
+
+      test('the line above the first row is drawn in full', async() => {
+        await grid.goto();
+        await grid.zoomPage(zoom);
+        await grid.grabRow(4);
+        await grid.hoverRow(0, 'upper');
+        await expect.poll(() => grid.guidelineAt(0, 'upper')).toEqual(ON_THE_LINE);
+        await grid.drop();
+      });
     });
   }
 });
