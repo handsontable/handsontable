@@ -332,11 +332,13 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
             expect(editor.right).toBeLessThanOrEqual(cell.left + TOLERANCE);
           });
 
-          test('flips past its cell\'s left edge, inside the grid, when it would start before the visible edge', async() => {
+          test('flips to the right of its cell, past the grid\'s edge, when it would start before the visible edge', async() => {
             const { editor, cell, root } = await placeEditorStartingAt(-10);
+            const { clientWidth } = await grid.viewportReads();
 
-            expect(editor.left).toBeGreaterThan(cell.left + TOLERANCE);
-            expect(editor.right).toBeLessThanOrEqual(root.right - 12 + TOLERANCE);
+            expect(Math.abs(editor.left - (cell.right + gap))).toBeLessThanOrEqual(TOLERANCE);
+            expect(editor.right).toBeGreaterThan(root.right);
+            expect(editor.right).toBeLessThanOrEqual(clientWidth - 12 + TOLERANCE);
           });
 
           test('opens on the left of the leftmost column, past the grid\'s edge, while the window has room there', async() => {
