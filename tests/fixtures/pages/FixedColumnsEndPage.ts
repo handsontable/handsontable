@@ -378,6 +378,16 @@ export class FixedColumnsEndPage {
   }
 
   /**
+   * Wait until a column is drawn: the grid draws the columns of a new scroll position after the scroll event.
+   *
+   * @param {number} col Visual column.
+   */
+  async waitForColumn(col: number): Promise<void> {
+    await expect.poll(() => this.page.evaluate(
+      c => (window as unknown as HotWindow).hot.getCell(-1, c, true) !== null, col)).toBe(true);
+  }
+
+  /**
    * Scroll the master holder until the end columns (two of them) cover the far part of a scrolling column.
    *
    * @param {number} col Visual column to cover in part.
@@ -394,7 +404,7 @@ export class FixedColumnsEndPage {
 
     // First near the column, so that it is drawn and can be measured.
     await this.scrollTo({ left: (col - 4) * 72 });
-    await expect.poll(() => this.master.locator('thead th', { hasText: 'M' }).count()).toBeGreaterThan(0);
+    await this.waitForColumn(col);
 
     const left = Math.abs(await this.scrollLeft()) + Math.round(await coveredPart() - covered);
 

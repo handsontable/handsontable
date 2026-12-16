@@ -68,6 +68,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
 
     test('draws the guideline at the line between the scrolling columns and the end columns', async () => {
       await grid.scrollTo({ left: 100000 });
+      await grid.waitForColumn(COLS - 5);
       await grid.pressColumnHeader(COLS - 5);
       await grid.moveOverColumnHeader(COLS - 3, 0.8, rtl);
 

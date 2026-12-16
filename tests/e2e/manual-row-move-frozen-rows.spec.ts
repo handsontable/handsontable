@@ -196,6 +196,40 @@ test.describe('dragging a row over frozen rows', { tag: [CROSS_BROWSER_TAG, THEM
     });
   });
 
+  test('the line under a row next to a hidden one is not covered by the frozen bottom rows', async() => {
+    const hidden = LAST_ROW - 2;
+
+    await grid.goto({ bottom: 2, hidden });
+    await grid.scrollToEndAt(hidden - 1);
+    await grid.grabRow(hidden - 5);
+    await grid.hoverRow(hidden - 1, 'lower');
+    await expect.poll(() => grid.guidelineAt(hidden - 1, 'lower')).toEqual(ON_THE_LINE);
+
+    await grid.drop();
+    // A drop does not step over hidden rows into a frozen band, so the row stays before the hidden one.
+    expect(await grid.neighborsOf(hidden - 5)).toEqual([hidden - 1, hidden]);
+  });
+
+  test('a drag that leaves the frozen rows draws the line among the scrolling rows again', async() => {
+    const source = LAST_ROW - 8;
+    const row = LAST_ROW - 4;
+
+    await grid.goto({ bottom: 2 });
+    // At the end of the rows, a pointer over the frozen rows has nothing left to scroll, so the rows stay put.
+    await grid.scrollToEndAt(LAST_ROW - 2);
+    await grid.grabRow(source);
+    await grid.hoverRow(LAST_ROW, 'lower');
+    await expect.poll(() => grid.guidelineAt(LAST_ROW, 'lower')).toEqual(ON_THE_LINE);
+    await expect(grid.guidelineInMaster).toHaveCount(0);
+
+    await grid.hoverRow(row, 'lower');
+    await expect.poll(() => grid.guidelineAt(row, 'lower')).toEqual(ON_THE_LINE);
+    await expect(grid.guidelineInMaster).toHaveCount(1);
+
+    await grid.drop();
+    expect(await grid.neighborsOf(source)).toEqual([row, row + 1]);
+  });
+
   for (const end of ['a drop', 'Escape'] as const) {
     test(`after ${end} over a frozen row, the next drag draws the backlight and the line as before`, async() => {
       await grid.goto({ bottom: 2 });
