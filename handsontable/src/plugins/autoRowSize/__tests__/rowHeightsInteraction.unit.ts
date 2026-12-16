@@ -484,6 +484,53 @@ describe('AutoRowSize heights measured in idle tasks', () => {
     expect(storedHeights().indexOf(null)).toBe(-1);
   });
 
+  it('should be stored for the rows within `syncLimit` once a sweep of idle tasks alone is past them', () => {
+    const { ghostTable } = hot.getPlugin('autoRowSize');
+    // Only whether AutoColumnSize is measuring matters to the plugin, so a stand-in answers it.
+    const columnSweep = { enabled: true, isReMeasurePending: () => true };
+    const getPlugin = hot.getPlugin.bind(hot) as (name: string) => unknown;
+
+    jest.spyOn(hot, 'getPlugin').mockImplementation(((name: string) => (
+      name === 'autoColumnSize' ? columnSweep : getPlugin(name)
+    )) as typeof hot.getPlugin);
+
+    const newHeight = MEASURED_HEIGHT + 40;
+
+    runIdleTasks();
+    // The rows are measured at the widths the column sweep is about to change, so another sweep is owed to its end.
+    hot.loadData(Array.from({ length: ROWS }, (_, row) => [`r${row}`]));
+    runIdleTasks();
+
+    expect(storedHeights()[50]).toBe(MEASURED_HEIGHT);
+
+    jest.spyOn(ghostTable, 'getHeights').mockImplementation((callback) => {
+      ghostTable.rows.forEach(({ row }: { row: number }) => callback(row, newHeight));
+    });
+    columnSweep.isReMeasurePending = () => false;
+    hot.render();
+
+    const afterRender = jest.fn();
+
+    hot.addHook('afterRender', afterRender);
+
+    // One chunk leaves rows 51 to 100 to the next one.
+    runIdleTasks(1);
+
+    expect(storedHeights()[50]).toBe(MEASURED_HEIGHT);
+
+    runIdleTasks(1);
+
+    expect(hot.getPlugin('autoRowSize').inProgress).toBe(true);
+    expect(storedHeights()[50]).toBe(newHeight);
+    expect(storedHeights()[300]).toBe(MEASURED_HEIGHT);
+    expect(afterRender).toHaveBeenCalledTimes(1);
+
+    runIdleTasks();
+
+    expect(storedHeights().every(height => height === newHeight)).toBe(true);
+    expect(afterRender).toHaveBeenCalledTimes(2);
+  });
+
   it('should be measured for every row when the rows are reordered before the last chunk', () => {
     runIdleTasks(2);
     hot.rowIndexMapper.setIndexesSequence(hot.rowIndexMapper.getIndexesSequence().reverse());

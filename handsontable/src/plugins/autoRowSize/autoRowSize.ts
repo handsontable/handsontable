@@ -451,6 +451,13 @@ export class AutoRowSize extends BasePlugin {
    */
   #rowsMovedInSweep = false;
   /**
+   * `true` when a sweep of idle tasks alone is past the rows within `syncLimit`, and their heights wait for a render
+   * to apply them.
+   *
+   * @type {boolean}
+   */
+  #syncRowHeightsOwed = false;
+  /**
    * `true` while `#onBeforeRender` runs: a draw follows, so nothing it calls has to ask for one.
    *
    * @type {boolean}
@@ -908,9 +915,12 @@ export class AutoRowSize extends BasePlugin {
 
     this.inProgress = true;
     this.#pendingRowHeightsOwed = false;
+    this.#syncRowHeightsOwed = false;
     this.#sweepOverwritesHeights = overwriteCache;
     this.#rowsMovedInSweep = false;
 
+    const idleTasksOnly = this.#measureRowsInIdleTasksOnly;
+    const lastSyncRow = this.getSyncCalculationLimit();
     const measureChunk = () => {
       this.calculateRowsHeight({
         from: current,
@@ -951,6 +961,8 @@ export class AutoRowSize extends BasePlugin {
         throw error;
       }
 
+      const firstRow = current;
+
       current = current + AutoRowSize.CALCULATION_STEP + 1;
 
       if (current > length && this.#rowsMovedInSweep) {
@@ -963,6 +975,11 @@ export class AutoRowSize extends BasePlugin {
       // `length` is the index of the last row, so a chunk that would start on it still runs.
       if (current <= length) {
         this.#idleSweepTimer = requestIdleTask(() => loop(true));
+
+        // After the next chunk is queued: the render runs hooks, and one that starts another sweep cancels it.
+        if (idleTasksOnly && firstRow <= lastSyncRow && current > lastSyncRow) {
+          this.#settleSyncRows();
+        }
       } else {
         cancelIdleTask(this.#idleSweepTimer);
         this.#idleSweepTimer = 0;
@@ -972,8 +989,7 @@ export class AutoRowSize extends BasePlugin {
       }
     };
 
-    const idleTasksOnly = this.#measureRowsInIdleTasksOnly;
-    const syncLimit = idleTasksOnly ? -1 : this.getSyncCalculationLimit();
+    const syncLimit = idleTasksOnly ? -1 : lastSyncRow;
 
     // sync
     if (syncLimit >= 0) {
@@ -1021,6 +1037,17 @@ export class AutoRowSize extends BasePlugin {
   }
 
   /**
+   * Applies the heights of the rows within `syncLimit` while a sweep of idle tasks alone goes on. Any other sweep
+   * measures those rows before it returns, and the rest of a large grid can take many seconds.
+   */
+  #settleSyncRows(): void {
+    if (this.enabled && this.#hasPendingHeightChange()) {
+      this.#syncRowHeightsOwed = true;
+      this.hot.render();
+    }
+  }
+
+  /**
    * Ends a sweep. When it measured a height the grid does not draw yet, or rows were queued meanwhile (they share
    * the ghost table with the sweep, so they were held back), the grid renders once, and that render applies
    * them: nothing moves while the renders are held. Otherwise the heights are stored without a render.
@@ -1057,6 +1084,16 @@ export class AutoRowSize extends BasePlugin {
    */
   #storePendingRowHeights(): void {
     this.#pendingRowHeightsOwed = false;
+    this.#copyPendingRowHeights();
+    this.#pendingRowHeights.clear();
+  }
+
+  /**
+   * Writes the heights measured so far to `rowHeightsMap`. They stay in `#pendingRowHeights` too, which is how a
+   * sweep in flight knows the rows it has measured.
+   */
+  #copyPendingRowHeights(): void {
+    this.#syncRowHeightsOwed = false;
 
     this.hot._batchExecutionWithoutHooks(() => {
       (this.#pendingRowHeights.getValues() as Array<number | null>).forEach((height, physicalRow) => {
@@ -1064,8 +1101,6 @@ export class AutoRowSize extends BasePlugin {
           this.rowHeightsMap.setValueAtIndex(physicalRow, height);
         }
       });
-
-      this.#pendingRowHeights.clear();
     }, true);
   }
 
@@ -1092,20 +1127,25 @@ export class AutoRowSize extends BasePlugin {
 
   /**
    * Applies the heights of a sweep that ended, and measures the rows queued while it ran, in the render that
-   * follows it. The first row in view stays where it is, however much the rows above it grew. Held while the
-   * grid is hidden or has no columns: the queued rows cannot be measured then.
+   * follows it. While a sweep goes on, it applies the ones measured so far when they are owed early. The first row
+   * in view stays where it is, however much the rows above it grew. Held while the grid is hidden or has no
+   * columns: the queued rows cannot be measured then.
    */
   #applyPendingRowHeights(): void {
-    if (
-      !this.#pendingRowHeightsOwed || this.inProgress || this.hot.countCols() === 0 || !this.hot.view.isVisible()
-    ) {
+    if (this.hot.countCols() === 0 || !this.hot.view.isVisible()) {
       return;
     }
 
-    this.hot.view.keepFirstVisibleRowInPlace(() => {
-      this.#storePendingRowHeights();
-      this.#drainRowRefreshQueue();
-    });
+    if (this.inProgress) {
+      if (this.#syncRowHeightsOwed) {
+        this.hot.view.keepFirstVisibleRowInPlace(() => this.#copyPendingRowHeights());
+      }
+    } else if (this.#pendingRowHeightsOwed) {
+      this.hot.view.keepFirstVisibleRowInPlace(() => {
+        this.#storePendingRowHeights();
+        this.#drainRowRefreshQueue();
+      });
+    }
   }
 
   /**

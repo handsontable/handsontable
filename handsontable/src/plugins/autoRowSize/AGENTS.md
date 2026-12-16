@@ -283,6 +283,11 @@ grid scrolled to row 10,000 of 20,000 during the sweep showed row 7,026 after th
   position would move over cells drawn for the old one, which leaves a blank viewport until the renders resume. The
   row to hold is asked for the current scroll position, not read from the last draw: an app that scrolls and resumes the
   renders in one task has not drawn the scroll yet.
+- **The rows within `syncLimit` do not wait for the end.** The sweep owed to a column re-measure runs in idle tasks
+  alone, so `#settleSyncRows()` applies those rows through a render of their own as soon as it is past them. Held with
+  the rest, they kept heights measured at the old column widths for as long as the whole grid took (4 s for 25,000
+  rows, over 10 s on a CI runner). The heights stay in the pending map too, so the sweep still knows it measured them.
+  `tests/e2e/web-font-load.spec.ts` catches this on a slow machine only; the unit test of `syncLimit` always does.
 - **No render when no drawn height changes** (`#hasPendingHeightChange()`): a grid of equal rows renders nothing more.
 - **The rows about to be drawn are measured while a sweep is unsettled** (`#raiseRowsToDraw()`). An unmeasured row is
   drawn as tall as its text, and its header at the default height. `#onBeforeViewRender` covers every draw, a scroll
