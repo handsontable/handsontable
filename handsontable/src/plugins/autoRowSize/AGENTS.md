@@ -298,8 +298,12 @@ grid scrolled to row 10,000 of 20,000 during the sweep showed row 7,026 after th
   that point would leave the viewport short. The end of the sweep lowers it.
 - **The newest measurement wins.** While a sweep is unsettled, every write to `rowHeightsMap` goes to the pending map
   too (`#storeMeasuredHeight()`), and every clear clears both (`#clearRowHeight()`). A new write site has to use them, or
-  the end of the sweep brings the older height back. A sweep that overwrites, `clearCache()` and `#abandonSweep()` empty
-  the pending map.
+  the end of the sweep brings the older height back. `clearCache()` and `#abandonSweep()` empty the pending map.
+- **A sweep that another one replaces hands over what it measured** (`#storeHeightsOfInterruptedSweep()`). Dropping it
+  left every row off the screen at the default height in an app that calls `recalculateAllRowsHeight()` more often than
+  a sweep takes. The heights go through a render: stored with the scroll position alone, the grid stayed blank until
+  the sweep ended, because the engine takes its own scroll write as handled and draws nothing for the event. Inside
+  `#onBeforeRender` (`#isPreparingRender`) a draw follows anyway. While the renders are held the heights are dropped.
 - **A sweep walks the rows by visual index, so rows that move under it can be stepped over.** `#rowsMovedInSweep` makes
   it walk once more from the first row it has no height for. Without that walk, a sort during the sweep left rows at
   the default height after it ended, and a scroll to them drew the headers off their rows.
@@ -309,9 +313,9 @@ grid scrolled to row 10,000 of 20,000 during the sweep showed row 7,026 after th
 - **`getRowHeight()` gives the default for an off-screen row until the sweep ends.** `isNeedRecalculate()` counts a pending
   height as measured.
 
-Not covered: a sweep that is restarted again and again before it ends applies nothing in between; a wheel *up* into
-unmeasured tall rows moves the rows in view by what the rows above them gain; and the synchronous part of a sweep
-started on a scrolled grid writes to `rowHeightsMap` at once. Pinned by
+Not covered: an app that replaces the data (`loadData()`), or hides the grid, again and again before a sweep ends gets
+no height for the rows off the screen; a wheel *up* into unmeasured tall rows moves the rows in view by what the rows
+above them gain; and the synchronous part of a sweep started on a scrolled grid writes to `rowHeightsMap` at once. Pinned by
 `tests/e2e/auto-row-size-scroll-while-measuring.spec.ts`, whose fixture holds the idle tasks.
 
 ## The sweep reaches the last row

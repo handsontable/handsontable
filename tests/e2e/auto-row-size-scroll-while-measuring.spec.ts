@@ -191,6 +191,22 @@ test.describe('AutoRowSize: scrolling while the rows are measured', { tag: THEME
     await expectLastWholeRow(TARGET_ROW);
   });
 
+  test('keeps the row in place and the measured heights when measuring starts again', async() => {
+    await grid.build({ rows: ROWS }, { scrollToRow: TARGET_ROW });
+
+    for (let restart = 0; restart < 3; restart++) {
+      await grid.runIdleTasks(20);
+      await grid.measureAgain();
+      await expectFirstRow(TARGET_ROW, true);
+    }
+
+    // Measured by each run, and never on the screen.
+    expect(await grid.rowHeight(900)).toBeGreaterThan(await grid.rowHeight(901));
+
+    await grid.finishMeasuring();
+    await expectFirstRow(TARGET_ROW, false);
+  });
+
   test('keeps each measured height on its row when a row is inserted while measuring', async() => {
     await grid.build({ rows: ROWS }, { scrollToRow: TARGET_ROW });
     await grid.runIdleTasks(20);

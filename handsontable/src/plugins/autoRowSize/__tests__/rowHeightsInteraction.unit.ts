@@ -460,6 +460,30 @@ describe('AutoRowSize heights measured in idle tasks', () => {
     expect(storedHeights()[301]).toBe(MEASURED_HEIGHT);
   });
 
+  it('should be stored when a new measurement of every row starts before the last chunk', () => {
+    runIdleTasks(3);
+
+    expect(storedHeights()[300]).toBeNull();
+
+    hot.getPlugin('autoRowSize').recalculateAllRowsHeight();
+
+    expect(storedHeights()[300]).toBe(MEASURED_HEIGHT);
+    expect(storedHeights()[ROWS - 1]).toBeNull();
+  });
+
+  it('should not be stored by a new measurement while the renders are held', () => {
+    runIdleTasks(3);
+    hot.suspendRender();
+    hot.getPlugin('autoRowSize').recalculateAllRowsHeight();
+
+    expect(storedHeights()[300]).toBeNull();
+
+    runIdleTasks();
+    hot.resumeRender();
+
+    expect(storedHeights().indexOf(null)).toBe(-1);
+  });
+
   it('should be measured for every row when the rows are reordered before the last chunk', () => {
     runIdleTasks(2);
     hot.rowIndexMapper.setIndexesSequence(hot.rowIndexMapper.getIndexesSequence().reverse());

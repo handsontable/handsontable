@@ -2,7 +2,7 @@ import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle } from '../bundle';
 
 type GridInstance = {
-  getPlugin(name: 'autoRowSize'): { inProgress: boolean },
+  getPlugin(name: 'autoRowSize'): { inProgress: boolean, recalculateAllRowsHeight(): void },
   getSelectedLast(): number[] | undefined,
   getLastFullyVisibleRow(): number | null,
   getRowHeight(row: number): number | undefined,
@@ -185,6 +185,15 @@ export class AutoRowSizeScrollWhileMeasuringPage {
   async finishMeasuring(): Promise<void> {
     await this.page.evaluate(() => (window as unknown as GridWindow).releaseIdleTasks());
     await expect.poll(async() => (await this.drawnState()).measuring).toBe(false);
+  }
+
+  /**
+   * Starts measuring every row again, from the first one.
+   */
+  async measureAgain(): Promise<void> {
+    await this.page.evaluate(() => {
+      (window as unknown as GridWindow).hot.getPlugin('autoRowSize').recalculateAllRowsHeight();
+    });
   }
 
   /**

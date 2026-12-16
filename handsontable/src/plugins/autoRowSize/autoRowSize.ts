@@ -451,6 +451,12 @@ export class AutoRowSize extends BasePlugin {
    */
   #rowsMovedInSweep = false;
   /**
+   * `true` while `#onBeforeRender` runs: a draw follows, so nothing it calls has to ask for one.
+   *
+   * @type {boolean}
+   */
+  #isPreparingRender = false;
+  /**
    * `true` when a sweep ended and its heights wait for a render to apply them.
    *
    * @type {boolean}
@@ -885,6 +891,10 @@ export class AutoRowSize extends BasePlugin {
     colRange: number | { from: number, to: number } = { from: 0, to: this.hot.countCols() - 1 },
     overwriteCache: boolean = false
   ): void {
+    if (overwriteCache) {
+      this.#storeHeightsOfInterruptedSweep();
+    }
+
     let current = 0;
     let length = this.hot.countRows() - 1;
 
@@ -900,10 +910,6 @@ export class AutoRowSize extends BasePlugin {
     this.#pendingRowHeightsOwed = false;
     this.#sweepOverwritesHeights = overwriteCache;
     this.#rowsMovedInSweep = false;
-
-    if (overwriteCache) {
-      this.#pendingRowHeights.clear();
-    }
 
     const measureChunk = () => {
       this.calculateRowsHeight({
@@ -1061,6 +1067,27 @@ export class AutoRowSize extends BasePlugin {
 
       this.#pendingRowHeights.clear();
     }, true);
+  }
+
+  /**
+   * Stores what a sweep measured before another one that measures every row takes its place. Dropped instead, the
+   * rows off the screen would never get a height in an app that starts a new sweep before the last one ends.
+   *
+   * The heights go through a render, like those of a sweep that ended: the render holds the first row in view, and
+   * draws the cells at the new scroll position. Inside `#onBeforeRender` that draw is about to come, so they are
+   * stored at once. While the renders are held or the grid is hidden nothing can be drawn, and they are dropped.
+   */
+  #storeHeightsOfInterruptedSweep(): void {
+    if (this.#isSweepUnsettled() && !this.hot.isRenderSuspended() && this.hot.view.isVisible()) {
+      if (this.#isPreparingRender) {
+        this.hot.view.keepFirstVisibleRowInPlace(() => this.#storePendingRowHeights());
+      } else {
+        this.inProgress = false;
+        this.#settleSweep();
+      }
+    }
+
+    this.#pendingRowHeights.clear();
   }
 
   /**
@@ -1666,6 +1693,19 @@ export class AutoRowSize extends BasePlugin {
    * changes before the next render.
    */
   #onBeforeRender = () => {
+    this.#isPreparingRender = true;
+
+    try {
+      this.#prepareRender();
+    } finally {
+      this.#isPreparingRender = false;
+    }
+  };
+
+  /**
+   * Measures what the render that is about to start needs, and starts the sweeps that were waiting for it.
+   */
+  #prepareRender(): void {
     this.#applyPendingRowHeights();
     this.#remeasureMovedBlocks();
     this.calculateVisibleRowsHeight();
@@ -1715,7 +1755,7 @@ export class AutoRowSize extends BasePlugin {
         throw error;
       }
     }
-  };
+  }
 
   /**
    * Schedules a single full row-height recalculation per column-resize gesture. The hook fires
