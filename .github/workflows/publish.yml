@@ -793,6 +793,8 @@ jobs:
     name: Guard RC build
     runs-on: ubuntu-26.04
     if: github.event_name == 'workflow_dispatch' && inputs.publish-rc && startsWith(github.ref, 'refs/heads/release/')
+    permissions:
+      contents: read # It runs scripts of the release branch, and only reads git, npm and the release list
     outputs:
       allowed: ${{ steps.check.outputs.allowed }}
       is-patch: ${{ steps.line.outputs.is-patch }}
@@ -827,6 +829,7 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Use Node.js
         if: ${{ steps.check.outputs.allowed == 'true' }}
