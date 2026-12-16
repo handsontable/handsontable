@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-16T07:32:47.345Z",
+  "generatedAt": "2026-12-16T10:18:39.664Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 539,
+    "tests": 535,
     "needsTicket": 43,
     "quarantined": 1,
-    "entries": 3023
+    "entries": 3013
   },
   "rows": [
     {
@@ -20,7 +20,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 493,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 2,
+      "count7": 1,
       "count30": 21,
       "countAll": 21,
       "runs30": 16,
@@ -1584,7 +1584,7 @@
       "file": "e2e/side-layout-slots.spec.ts",
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
-      "count7": 6,
+      "count7": 5,
       "count30": 55,
       "countAll": 55,
       "runs30": 46,
@@ -2944,7 +2944,7 @@
       "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
       "line": null,
       "title": "Filters UI cooperation with DropdownMenu should display proper width of value box after change of another elements width to lower (bug: once rendered `MultipleSelectUI` has elbowed the table created by AutoColumnSize plugin)",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -2979,7 +2979,7 @@
       "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
       "line": null,
       "title": "Filters UI cooperation with DropdownMenu should scale a condition select (pixel perfect)",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -3014,7 +3014,7 @@
       "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
       "line": null,
       "title": "Filters UI cooperation with DropdownMenu should scale search input of the value box (pixel perfect)",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -3049,7 +3049,7 @@
       "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
       "line": null,
       "title": "Filters UI cooperation with DropdownMenu should scale text input showed after condition selection (pixel perfect)",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -3084,7 +3084,7 @@
       "file": "handsontable/src/plugins/filters/__tests__/plugins/dropdownMenu.spec.js",
       "line": null,
       "title": "Filters UI cooperation with DropdownMenu should scale the value box element (pixel perfect)",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -8485,7 +8485,7 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the unslotted container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 8,
+      "countAll": 7,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -9464,7 +9464,7 @@
       "title": "AutocompleteEditor choices should not sort the choices list, when the `sortByRelevance` option is set to `true`",
       "count7": 0,
       "count30": 0,
-      "countAll": 7,
+      "countAll": 4,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -19491,140 +19491,6 @@
         "leg": "UMD.min (theme: main)",
         "status": "failed",
         "error": "Expected undefined to be true.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/oversized-cell-mouse-scroll.spec.ts|oversized cell mouse scroll › last-partial row skip stays when only the column is oversized",
-      "tier": "playwright",
-      "file": "e2e/oversized-cell-mouse-scroll.spec.ts",
-      "line": 81,
-      "title": "oversized cell mouse scroll › last-partial row skip stays when only the column is oversized",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 2,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-17T08:48:05Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35198019774/attempts/3",
-        "branch": "feature/dev-1159_oversized-cell-mouse-scroll-1b24",
-        "leg": "e2e-classic",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/oversized-cell-mouse-scroll.spec.ts|oversized cell mouse scroll › mouse-selecting a content-tall row without rowHeights start-snaps the clipped start",
-      "tier": "playwright",
-      "file": "e2e/oversized-cell-mouse-scroll.spec.ts",
-      "line": 153,
-      "title": "oversized cell mouse scroll › mouse-selecting a content-tall row without rowHeights start-snaps the clipped start",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 1,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-horizon"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-17T08:48:05Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35198019774/attempts/3",
-        "branch": "feature/dev-1159_oversized-cell-mouse-scroll-1b24",
-        "leg": "e2e-horizon",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/oversized-cell-mouse-scroll.spec.ts|oversized cell mouse scroll › mouse-selecting an oversized column start-snaps the clipped start into view",
-      "tier": "playwright",
-      "file": "e2e/oversized-cell-mouse-scroll.spec.ts",
-      "line": 27,
-      "title": "oversized cell mouse scroll › mouse-selecting an oversized column start-snaps the clipped start into view",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 1,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-classic"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-17T08:48:05Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35198019774/attempts/3",
-        "branch": "feature/dev-1159_oversized-cell-mouse-scroll-1b24",
-        "leg": "e2e-classic",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/oversized-cell-mouse-scroll.spec.ts|oversized cell mouse scroll › mouse-selecting an oversized row start-snaps the clipped start into view",
-      "tier": "playwright",
-      "file": "e2e/oversized-cell-mouse-scroll.spec.ts",
-      "line": 54,
-      "title": "oversized cell mouse scroll › mouse-selecting an oversized row start-snaps the clipped start into view",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 2,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon-min"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-17T08:48:05Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35198019774/attempts/3",
-        "branch": "feature/dev-1159_oversized-cell-mouse-scroll-1b24",
-        "leg": "e2e-classic",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": false
