@@ -55,6 +55,14 @@ is `overflow: visible` and ends a few pixels earlier — measure the holder, not
 The declarations live in `src/styles/base/_z-index-map.scss`, `css/walkontable.scss` (clone values,
 duplicated — keep in sync) and `src/styles/components/core/_selection.scss` (the affordances).
 
+## A custom border has no copy in the frozen overlays, so the freeze-line hides skip it
+
+The "edge on a freeze line" rules (`isFrozenBoundaryEdge` and the `display: none` it drives in `Border#paint`) assume the frozen overlay re-draws the edge it hides (`drawFrozenBoundaryEdge`). A selection has a border in every overlay. A `customBorders` range does not: the selection manager draws it only in the overlay that renders its cell. A hide on the first column after the frozen ones (column C with `fixedColumnsStart: 2`) therefore leaves nothing on screen.
+
+- `isCustomBorderOnFreezeLine` marks this case on both axes. `Border#measure` moves the edge 1px onto its own cell, because the frozen overlay covers the pixel of the line, and `Border#paint` skips both start-edge hides.
+- Keep the two parts together. Without the shift, a 1px edge stays invisible and a wider one loses a pixel.
+- A new freeze-line rule must say whether a custom border takes part. Pinned by `test/unit/selection/border/frozenStartBoundary.unit.ts` and the "edges on the first track after the frozen ones" block of `tests/e2e/customBorders.spec.ts`, which reads pixels (`CustomBordersLabPage#edgePixelCount`).
+
 ## Naming gotcha: `moveCells` grid option vs. HyperFormula engine method
 
 The Handsontable `moveCells` grid option (added 18.0.0) enables drag-to-move for selections. HyperFormula exposes an identically named `engine.moveCells()` method that the `Formulas` plugin calls internally to relocate formula references. They are unrelated -- do not confuse the user-facing option with the HyperFormula engine API.
