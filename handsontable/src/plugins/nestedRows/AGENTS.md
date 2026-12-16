@@ -1045,7 +1045,9 @@ row semantics. Six things look simpler than they are.
   `__tests__/treeMoves.unit.js` and the `nested rows` block of `tests/e2e/manual-move-keyboard.spec.ts`.
 - **A move takes the flags of TrimRows, Filters and HiddenRows along** (`DataManager#captureRowVisibility()`). Their
   index maps hold physical indexes, and a move rewrites the tree under fixed indexes, so without it a move hid
-  another row and showed the hidden one, and a moved row could disappear. `canDrop()` allows a
+  another row and showed the hidden one, and a moved row could disappear. The maps are written in one
+  `_batchExecutionWithoutHooks()`: it changes trimming and hiding maps, but the same row objects stay visible, so it is
+  bookkeeping of the move and not a batch the application asked for. `canDrop()` allows a
   parent that another plugin trims or hides, as a drag does: a filter can show children without their parent, and
   refusing them blocked every step there. `getPosition()` then names no trimmed parent. A detach does not carry the
   flags yet. After a move and a detach alike, the other row maps stay on their index: the ManualRowResize heights, the
