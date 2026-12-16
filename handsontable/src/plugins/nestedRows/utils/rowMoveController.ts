@@ -3,6 +3,7 @@ import { isUndefined } from '../../../helpers/mixed';
 import { warn } from '../../../helpers/console';
 import { toSingleLine } from '../../../helpers/templateLiteralTag';
 import { recordMetaRowsShift } from '../../../dataMap/dataJournal';
+import type { CellMetaKeyStateEntry } from '../../../dataMap/metaManager/metaLayers/cellMeta';
 import type { TreeMoveOrigin, TreeMovePosition, TreeMoves } from '../../../utils/manualMove/keyboardMove';
 import type { NestedRowsShape } from '../data/dataManager';
 import { getSingleRowMoves } from './singleRowMoves';
@@ -338,17 +339,25 @@ export default class RowMoveController implements TreeMoves {
    */
   #captureCellsMeta(physicalRows: number[]): () => void {
     const metaManager = this.hot._getMetaManager();
-    const movedRows = physicalRows.map(physicalRow => ({
-      physicalRow,
-      row: this.dataManager.getDataObject(physicalRow),
-      cells: metaManager.getCellsMetaAtRowWithPhysicalColumns(physicalRow),
-    }));
+    const movedRows = physicalRows.map((physicalRow) => {
+      const keyStates: CellMetaKeyStateEntry[] = [];
+
+      metaManager.captureRowMetaKeyStates(physicalRow, keyStates);
+
+      return {
+        physicalRow,
+        row: this.dataManager.getDataObject(physicalRow),
+        cells: metaManager.getCellsMetaAtRowWithPhysicalColumns(physicalRow),
+        trimmedCellsKeyStates: keyStates
+          .filter(({ physicalColumn }) => this.hot.columnIndexMapper.isTrimmed(physicalColumn)),
+      };
+    });
 
     return () => {
-      const moves = movedRows.flatMap(({ physicalRow, row, cells }) => {
+      const moves = movedRows.flatMap(({ physicalRow, row, cells, trimmedCellsKeyStates }) => {
         const finalRow = this.dataManager.getRowIndex(row);
 
-        return finalRow === null ? [] : [{ from: physicalRow, to: finalRow, cells }];
+        return finalRow === null ? [] : [{ from: physicalRow, to: finalRow, cells, trimmedCellsKeyStates }];
       });
 
       // Every removal is recorded right before its insertion: UndoRedo reads only such a pair as a move of the data, and
@@ -366,13 +375,35 @@ export default class RowMoveController implements TreeMoves {
       // removes it.
       const movedTo = new Set(singleMoves.map(({ finalRow }) => finalRow));
 
-      moves.filter(({ to }) => movedTo.has(to)).forEach(({ to, cells }) => {
-        cells.forEach(({ physicalColumn, meta }) => {
-          this.hot.setCellMetaObject(
-            this.hot.toVisualRow(to), this.hot.toVisualColumn(physicalColumn) ?? physicalColumn, meta);
-        });
+      moves.filter(({ to }) => movedTo.has(to)).forEach(({ to, cells, trimmedCellsKeyStates }) => {
+        cells
+          .filter(({ physicalColumn }) => !this.hot.columnIndexMapper.isTrimmed(physicalColumn))
+          .forEach(({ physicalColumn, meta }) => {
+            this.hot.setCellMetaObject(
+              this.hot.toVisualRow(to), this.hot.toVisualColumn(physicalColumn) ?? physicalColumn, meta);
+          });
+
+        this.#writeTrimmedCellsMeta(to, trimmedCellsKeyStates);
       });
     };
+  }
+
+  /**
+   * Writes the cell meta of a moved row in the trimmed columns. Such a column has no visual index, so
+   * `setCellMetaObject()` would write to another column, and no listener could be told which cell it is.
+   *
+   * @param {number} physicalRow The physical index of the row after the move.
+   * @param {CellMetaKeyStateEntry[]} keyStates The cell meta of the row before the move.
+   */
+  #writeTrimmedCellsMeta(physicalRow: number, keyStates: CellMetaKeyStateEntry[]) {
+    const metaManager = this.hot._getMetaManager();
+
+    keyStates.forEach(({ physicalColumn, key, state }) => {
+      const before = metaManager.getCellMetaKeyState(physicalRow, physicalColumn, key);
+
+      metaManager.applyCellMetaKeyState(physicalRow, physicalColumn, key, state);
+      this.hot._getOperationScope().record({ type: 'meta', physicalRow, physicalColumn, key, before, after: state });
+    });
   }
 
   /**

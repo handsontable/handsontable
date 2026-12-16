@@ -389,6 +389,38 @@ describe('NestedRows tree moves', () => {
     expect(hot.getSelected()).toEqual([[rowOf('A'), 0, rowOf('A'), 0]]);
   });
 
+  it('keeps the cell meta of a trimmed column on its row, also through an undo and a redo', () => {
+    const rowTags = (name) => {
+      const row = data.flatMap(function flatten(item) {
+        return [item.name, ...(item.__children ?? []).flatMap(flatten)];
+      }).indexOf(name);
+
+      return [0, 1, 2].map(column => hot._getMetaManager().getCellMetaKeyState(row, column, 'tag').value);
+    };
+
+    hot.updateSettings({ columns: [{ data: 'name' }, { data: 'x' }, { data: 'y' }] });
+    [0, 1, 2].forEach(column => hot.setCellMeta(rowOf('A2'), column, 'tag', `A2-${column}`));
+    hot.columnIndexMapper.createAndRegisterIndexMap('trimmedColumns', 'trimming').setValueAtIndex(1, true);
+
+    expect(hot.countCols()).toBe(2);
+
+    drag(['A2'], rowOf('B1'))();
+
+    expect(tree()).toBe('A(A1(a b) A3) B(A2 B1 B2) T C(C1)');
+    expect(rowTags('A2')).toEqual(['A2-0', 'A2-1', 'A2-2']);
+    expect(rowTags('A3')).toEqual([undefined, undefined, undefined]);
+
+    hot.getPlugin('undoRedo').undo();
+
+    expect(tree()).toBe('A(A1(a b) A2 A3) B(B1 B2) T C(C1)');
+    expect(rowTags('A2')).toEqual(['A2-0', 'A2-1', 'A2-2']);
+
+    hot.getPlugin('undoRedo').redo();
+
+    expect(tree()).toBe('A(A1(a b) A3) B(A2 B1 B2) T C(C1)');
+    expect(rowTags('A2')).toEqual(['A2-0', 'A2-1', 'A2-2']);
+  });
+
   it('collapses the parents again and counts the move when a cell meta listener throws', () => {
     hot.setCellMeta(rowOf('A3'), 0, 'tag', 'A3');
     collapse('B');

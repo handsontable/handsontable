@@ -1058,6 +1058,9 @@ row semantics. Six things look simpler than they are.
   filter leaves out. `#getPhysicalStepDropIndex()` puts the rows right behind the visible row above instead. A drag
   keeps its old place. TrimRows can trim a parent and leave its children (Filters keeps every ancestor of a match):
   a row still moves among those children, and `getPosition()` then names no parent.
+- **A moved row's cell meta in a trimmed column is written by physical index, with its own journal entry**
+  (`#writeTrimmedCellsMeta()`). No plugin trims columns, but an app can with an index map. Such a column has no visual
+  index, and `setCellMetaObject()` would write to another column.
 - **The moved rows' cell meta is written back only where it was taken out.** A row can change its parent and keep its
   index. Its meta is in place then, and a write of it is recorded for the undo, which removes it
   (`SingleRowMoveStep#finalRow`).
