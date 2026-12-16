@@ -17,6 +17,21 @@ category: Upgrade and migration
 
 These are the release notes for Handsontable 18.x.
 
+## 18.1.4
+
+Released on December 16th, 2026
+
+For more information about this release, see:
+
+<div class="boxes-list gray">
+
+- [Documentation (18.1)](https://handsontable.com/docs/18.1)
+
+</div>
+
+#### Fixed
+- Fixed `customBorders` edges that were not drawn on the first column and the first row after the frozen ones. [#14294](https://github.com/handsontable/handsontable/pull/14294)
+
 ## 18.1.3
 
 Released on November 20th, 2026
