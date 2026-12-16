@@ -241,6 +241,13 @@
     {"page":"text-editor","theme":"classic","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
     {"page":"time-editor","theme":"main","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
     {"page":"time-editor","theme":"horizon","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
-    {"page":"time-editor","theme":"classic","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"}
+    {"page":"time-editor","theme":"classic","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
+    {"page":"validation-message","theme":"main","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
+    {"page":"validation-message","theme":"main","rule":"color-contrast","target":"div.htValidationMessage__title","impact":"serious","nodes":1,"issue":"formula-builder-design-contrast"},
+    {"page":"validation-message","theme":"horizon","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
+    {"page":"validation-message","theme":"horizon","rule":"color-contrast","target":"div.htValidationMessage__title","impact":"serious","nodes":1,"issue":"formula-builder-design-contrast"},
+    {"page":"validation-message","theme":"classic","rule":"aria-required-children","target":"div.ht-wrapper[role=\"treegrid\"]","impact":"critical","nodes":1,"issue":"grid-roles"},
+    {"page":"validation-message","theme":"classic","rule":"color-contrast","target":"div.htValidationMessage__message","impact":"serious","nodes":1,"issue":"classic-contrast"},
+    {"page":"validation-message","theme":"classic","rule":"color-contrast","target":"div.htValidationMessage__title","impact":"serious","nodes":1,"issue":"formula-builder-design-contrast"}
   ]
 }

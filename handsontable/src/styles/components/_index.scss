@@ -6,6 +6,7 @@
 @use "./core/license-branding";
 @use "./core/links";
 @use "./core/icon";
+@use "./core/validation-messages";
 
 // Plugins
 @use "./plugins/collapsible-columns";
@@ -69,6 +70,7 @@
   @include license-branding.output();
   @include links.output();
   @include icon.output();
+  @include validation-messages.output();
   // Renderers
   @include autocomplete-renderer.output();
   @include checkbox-renderer.output();
