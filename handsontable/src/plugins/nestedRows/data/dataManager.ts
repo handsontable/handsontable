@@ -46,6 +46,12 @@ export interface RowTreePosition extends RowSetPosition {
 type ChildrenState = RowObject[] | { readonly value: unknown };
 
 /**
+ * The last version a cache was given. All the managers share it: `updateSettings()` builds a new manager, and an undo
+ * step in progress compares a shape of the old one with a shape of the new one.
+ */
+let lastShapeVersion = 0;
+
+/**
  * The shape of the nested source at one moment, as `DataManager#captureShape()` returns it.
  */
 export interface NestedRowsShape {
@@ -142,7 +148,7 @@ class DataManager {
     nodeInfo: new WeakMap<object, NodeInfo>()
   };
   /**
-   * Advances every time the cache is rebuilt, which every change of the tree's shape does, so a
+   * Changes every time the cache is rebuilt, which every change of the tree's shape does, so a
    * shape capture can tell whether anything moved since the previous one.
    */
   #shapeVersion = 0;
@@ -321,7 +327,8 @@ class DataManager {
    * @private
    */
   rewriteCache() {
-    this.#shapeVersion += 1;
+    lastShapeVersion += 1;
+    this.#shapeVersion = lastShapeVersion;
     this.invalidateSetPositions();
     this.cache = {
       levels: [],
@@ -1083,7 +1090,8 @@ class DataManager {
     // One update of the row index for all the maps, so no listener sees one of them moved and another one not yet.
     return () => {
       if (maps.length > 0) {
-        this.hot._batchExecutionWithoutHooks(restore);
+        // Flushed at once, also inside a batch of the application: the cell meta is written by visual index next.
+        this.hot._batchExecutionWithoutHooks(restore, true);
       }
     };
   }

@@ -449,10 +449,11 @@ Enable the [`manualRowMove`](@/api/options.md#manualrowmove) option to let users
 With the keyboard or the menu, each step moves the rows one place up or down the tree:
 
 - A step past the first or last child of a parent moves the row to another parent, so its level can change.
-- A step past a top-level row without children, in either direction, makes the moved row its first child.
+- A step that puts the row right below a top-level row without children makes that row its parent.
+- A step never moves a row into a parent that a filter or the [`TrimRows`](@/api/trimRows.md) plugin leaves out. The row goes next to the visible row above it.
 - A step skips a collapsed parent, because the row would disappear inside it. To move a row into a collapsed parent, expand the parent first.
 
-After each step, a screen reader announces the row's new position, its parent, its level, and its place among the parent's children. When a filter or the [`TrimRows`](@/api/trimRows.md) plugin leaves the parent out, it announces the row's position only.
+After each step, a screen reader announces the row's new position, its parent, its level, and its place among the parent's children. When the `TrimRows` plugin leaves the parent out, it announces the row's position only.
 
 Only child rows without children of their own can be moved. For parent rows and top-level rows, **Move row up** and **Move row down** are disabled, and the keyboard shortcut does nothing.
 

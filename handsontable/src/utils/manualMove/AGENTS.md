@@ -127,7 +127,8 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   header selection is re-laid with `selectColumns()` / `selectRows()`, because `selectCell()` refuses a range that
   holds headers and is not a single header. A selection that `updateData()` lays again (source `'updateData'`,
   `selection.getSelectionSource()`) does not end it either: the React and Angular wrappers send `data` on every
-  render, so an app that keeps the order in its state ended the move after the first step.
+  render, so an app that keeps the order in its state ended the move after the first step. A plugin that lays the
+  selection again because of the update marks the same source (NestedRows does, after it collapses the parents again).
 - **A cleared selection and a grid that lost the keyboard end the mode** (`onGridLeft`, on `afterDeselect` and
   `afterUnlisten`). Neither fires `afterSelection` or a key, so the move stayed on with its undo hold open, and the
   next undo step of an unrelated edit joined it.

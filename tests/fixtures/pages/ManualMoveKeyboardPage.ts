@@ -26,7 +26,12 @@ type HotWindow = Window & {
     updateSettings(settings: Record<string, unknown>): void;
     getPlugin(name: 'undoRedo'): { isUndoAvailable(): boolean };
     getPlugin(name: 'manualColumnMove'): { destroy(): void };
+    getPlugin(name: 'filters'): {
+      addCondition(column: number, name: string, args: unknown[]): void;
+      filter(): void;
+    };
     getPlugin(name: 'nestedRows'): {
+      enabled: boolean;
       collapseParent(row: number): boolean;
       dataManager: { getRawSourceData(): TreeRow[] };
     };
@@ -116,8 +121,13 @@ export class ManualMoveKeyboardPage {
   async resendData(settings: Record<string, unknown> = {}): Promise<void> {
     await this.page.evaluate((nextSettings) => {
       const { hot } = window as unknown as HotWindow;
+      const nestedRows = hot.getPlugin('nestedRows');
 
-      hot.updateSettings({ ...nextSettings, data: hot.getSourceData() });
+      // `getSourceData()` lists nested rows one by one, and an application sends them as a tree
+      hot.updateSettings({
+        ...nextSettings,
+        data: nestedRows.enabled ? nestedRows.dataManager.getRawSourceData() : hot.getSourceData(),
+      });
     }, settings);
   }
 
@@ -372,6 +382,20 @@ export class ManualMoveKeyboardPage {
         (window as unknown as HotWindow).hot.getPlugin('nestedRows').dataManager.getRawSourceData(), ''
       );
     });
+  }
+
+  /**
+   * Filters the first column by a list of values through the API.
+   *
+   * @param {string[]} values The values to keep.
+   */
+  async filterByNames(values: string[]): Promise<void> {
+    await this.page.evaluate((names) => {
+      const filters = (window as unknown as HotWindow).hot.getPlugin('filters');
+
+      filters.addCondition(0, 'by_value', [names]);
+      filters.filter();
+    }, values);
   }
 
   /**

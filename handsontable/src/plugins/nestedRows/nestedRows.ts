@@ -393,6 +393,25 @@ export class NestedRows extends BasePlugin {
     // which, in React, is every parent re-render.
     const collapsedParents = this.collapsingUI?.getCollapsedParents() ?? [];
 
+    // The rebuild expands the collapsed parents and collapses them again. In one update of the row index nothing sees
+    // the expanded grid: the selection, a visual index, would be on a child there, and the collapse would drop it.
+    // With no collapsed parent the index has to stay live: `disablePlugin()` can apply a grow of the selection that an
+    // open stash holds.
+    const isRebuilt = collapsedParents.length > 0 ?
+      this.hot._batchExecutionWithoutHooks(() => this.#rebuild(collapsedParents)) : this.#rebuild(collapsedParents);
+
+    if (isRebuilt) {
+      super.updatePlugin();
+    }
+  }
+
+  /**
+   * Turns the plugin off and on again over the same data, with the same parents collapsed.
+   *
+   * @param {number[]} collapsedParents The physical indexes of the collapsed parents.
+   * @returns {boolean} `false` when the plugin stays off, because it cannot handle the data.
+   */
+  #rebuild(collapsedParents: number[]): boolean {
     this.#isRebuilding = true;
     this.disablePlugin();
     this.#isRebuilding = false;
@@ -404,9 +423,8 @@ export class NestedRows extends BasePlugin {
     if (isDataManagerEmpty && this.isDataLoadPending()) {
       this.enablePlugin();
       this.#awaitsDataLoad = true;
-      super.updatePlugin();
 
-      return;
+      return true;
     }
 
     if (isDataManagerEmpty) {
@@ -418,7 +436,7 @@ export class NestedRows extends BasePlugin {
       if (!this.#acceptsData(currentSourceData)) {
         this.headersUI!.removeRenderedRowAttributes();
 
-        return;
+        return false;
       }
     }
 
@@ -433,7 +451,7 @@ export class NestedRows extends BasePlugin {
       this.collapsingUI!.toggleCollapsedRows(collapsedParents, 'collapse', false);
     }
 
-    super.updatePlugin();
+    return true;
   }
 
   /**
@@ -2409,8 +2427,15 @@ export class NestedRows extends BasePlugin {
 
     // The Core clamped the selection before this hook ran, against a grid that was still fully
     // expanded. Trimming does not re-clamp it - `selection.commit()` only follows hidden indexes -
-    // so without this the highlight can sit past the last row.
-    this.hot.selection.refresh();
+    // so without this the highlight can sit past the last row. It is a part of the data update, so it carries the
+    // same source: a keyboard move in progress ends on any other selection.
+    this.hot.selection.markSource('updateData');
+
+    try {
+      this.hot.selection.refresh();
+    } finally {
+      this.hot.selection.markEndSource();
+    }
   };
 
   /**

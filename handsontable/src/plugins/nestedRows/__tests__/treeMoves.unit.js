@@ -240,6 +240,53 @@ describe('NestedRows tree moves', () => {
       expect(moves().getPosition(rowOf('A2'))).toMatchObject({ parent: '1', childPosition: 2, childCount: 3 });
     });
 
+    it('steps past trimmed parents to the place next to the visible row above, never into one of them', () => {
+      const all = physicalNames();
+
+      hot.updateSettings({ trimRows: ['B', 'B1', 'B2', 'C', 'C1'].map(name => all.indexOf(name)) });
+
+      // Past the last child of A: the rows in between belong to B, which nobody sees.
+      expect(moves().canDrop(rowOf('T'))).toBe(true);
+      expect(moves().run(drag(['A2'], rowOf('T')))).toBe(true);
+      expect(tree()).toBe('A(A1(a b) A3 A2) B(B1 B2) T C(C1)');
+      expect(names()).toBe('A A1 a b A3 A2 T');
+      expect(moves().getPosition(rowOf('A2'))).toMatchObject({ parent: '1', childPosition: 3, childCount: 3 });
+
+      // To the end of the grid: the last source row belongs to C.
+      expect(moves().canDrop(hot.countRows())).toBe(true);
+      expect(moves().run(drag(['A2'], hot.countRows()))).toBe(true);
+      expect(tree()).toBe('A(A1(a b) A3) B(B1 B2) T(A2) C(C1)');
+      expect(names()).toBe('A A1 a b A3 T A2');
+
+      expect(moves().run(drag(['A2'], rowOf('T')))).toBe(true);
+      expect(tree()).toBe('A(A1(a b) A3 A2) B(B1 B2) T C(C1)');
+    });
+
+    it('keeps the cell meta through an undo of a move that changes the parent and not the index of a row', () => {
+      tagRows();
+
+      // The last child of A1 becomes the child of A right after it.
+      drag(['b'], rowOf('A2'))();
+      expect(tree()).toBe('A(A1(a) b A2 A3) B(B1 B2) T C(C1)');
+
+      hot.getPlugin('undoRedo').undo();
+      drag(['b'], rowOf('B2'))();
+      hot.getPlugin('undoRedo').undo();
+
+      expect(tree()).toBe('A(A1(a b) A2 A3) B(B1 B2) T C(C1)');
+      expect(tagged()).toEqual(physicalNames());
+    });
+
+    it('moves a row in a batch while a row is trimmed, and keeps the cell meta on its rows', () => {
+      tagRows();
+      hot.updateSettings({ trimRows: [physicalNames().indexOf('A2')] });
+
+      hot.batch(() => drag(['b'], rowOf('A3'))());
+
+      expect(tree()).toBe('A(A1(a) A2 b A3) B(B1 B2) T C(C1)');
+      expect(tagged()).toEqual(physicalNames());
+    });
+
     it('drops a row before the row it was dropped on, whatever the number of the trimmed rows is', () => {
       const all = physicalNames();
 
@@ -308,6 +355,40 @@ describe('NestedRows tree moves', () => {
     expect(tree()).toBe('A(A1(a b) A2 A3) B(B1 B2) T C(C1)');
   });
 
+  it('keeps every row selected when the plugin is set up again while a parent is collapsed', () => {
+    const onDeselect = jest.fn();
+
+    collapse('B');
+    hot.addHook('afterDeselect', onDeselect);
+
+    names().split(' ').forEach((name) => {
+      hot.selectRows(rowOf(name));
+      hot.updateSettings({ nestedRows: true, manualRowMove: true });
+
+      expect(`${name}: ${JSON.stringify(hot.getSelected())}`)
+        .toBe(`${name}: ${JSON.stringify([[rowOf(name), -1, rowOf(name), 0]])}`);
+    });
+
+    expect(onDeselect).not.toHaveBeenCalled();
+    expect(names()).toBe('A A1 a b A2 A3 B T C C1');
+  });
+
+  it('selects the closest parent that is shown after a drag into a parent inside a collapsed one', () => {
+    collapse('A');
+    drag(['B1'], rowOf('B'))();
+    expect(tree()).toBe('A(A1(a b) A2 A3 B1) B(B2) T C(C1)');
+
+    hot.getPlugin('undoRedo').undo();
+    data[0].__children = [data[0].__children[0]];
+    hot.updateSettings({ data });
+    expect(names()).toBe('A B B1 B2 T C C1');
+
+    drag(['B1'], rowOf('B'))();
+
+    expect(tree()).toBe('A(A1(a b B1)) B(B2) T C(C1)');
+    expect(hot.getSelected()).toEqual([[rowOf('A'), 0, rowOf('A'), 0]]);
+  });
+
   it('collapses the parents again and counts the move when a cell meta listener throws', () => {
     hot.setCellMeta(rowOf('A3'), 0, 'tag', 'A3');
     collapse('B');
@@ -336,5 +417,20 @@ describe('NestedRows tree moves', () => {
 
     hot.getPlugin('undoRedo').redo();
     expect(tree()).toBe('A(A1(a b)) B(B1 edited A3 B2) T C(C1)');
+  });
+
+  it('undoes a move when the plugin was set up again before the undo step was closed', () => {
+    const before = tree();
+
+    hot.addHookOnce('afterRowMove', () => {
+      hot.updateSettings({ nestedRows: true, manualRowMove: true });
+    });
+    drag(['a'], rowOf('A2'))();
+
+    expect(tree()).not.toBe(before);
+
+    hot.getPlugin('undoRedo').undo();
+
+    expect(tree()).toBe(before);
   });
 });

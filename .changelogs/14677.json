@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Added keyboard and context menu row moves for grids with the `NestedRows` plugin, and fixed dragging nested rows so that cell meta, trimmed and hidden rows, and collapsed parents follow the rows.",
+  "title": "Added keyboard and context menu row moves for grids with the `NestedRows` plugin. Fixed dragged nested rows losing their cell meta, trimmed or hidden state, and collapsed parents, and fixed `updateSettings()` dropping the selection below a collapsed parent.",
   "type": "added",
   "issueOrPR": 14677,
   "breaking": false,

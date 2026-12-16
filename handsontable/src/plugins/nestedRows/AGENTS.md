@@ -1047,13 +1047,30 @@ row semantics. Six things look simpler than they are.
   index maps hold physical indexes, and a move rewrites the tree under fixed indexes, so without it a move hid
   another row and showed the hidden one, and a moved row could disappear. The maps are written in one
   `_batchExecutionWithoutHooks()`: it changes trimming and hiding maps, but the same row objects stay visible, so it is
-  bookkeeping of the move and not a batch the application asked for. `canDrop()` allows a
-  parent that another plugin trims or hides, as a drag does: a filter can show children without their parent, and
-  refusing them blocked every step there. `getPosition()` then names no trimmed parent. A detach does not carry the
-  flags yet. After a move and a detach alike, the other row maps stay on their index: the ManualRowResize heights, the
+  bookkeeping of the move and not a batch the application asked for. It flushes at once, because the cell meta is
+  written by visual index right after it, and inside `hot.batch()` those indexes were stale. A detach does not carry
+  the flags yet. After a move and a detach alike, the other row maps stay on their index: the ManualRowResize heights, the
   RowSelection checks, the EditableHeaders labels, BindRowsWithHeaders, AsyncValues (which also keeps the index in its
   row state) and the generated row ids (`rowId: true` warns about it). A `trimRows` array that is sent again after a
   move trims by the physical indexes it lists, so it trims the rows that are there now.
+- **A step never lands under a parent that nobody sees, a drag can.** Between two visible rows there can be trimmed
+  ones, and a drop takes the parent of the last of them: with a filter on, one step moved a row into a parent the
+  filter leaves out. `#getPhysicalStepDropIndex()` puts the rows right behind the visible row above instead. A drag
+  keeps its old place. TrimRows can trim a parent and leave its children (Filters keeps every ancestor of a match):
+  a row still moves among those children, and `getPosition()` then names no parent.
+- **The moved rows' cell meta is written back only where it was taken out.** A row can change its parent and keep its
+  index. Its meta is in place then, and a write of it is recorded for the undo, which removes it
+  (`SingleRowMoveStep#finalRow`).
+- **The shape version is unique across the managers** (`lastShapeVersion` in `data/dataManager.ts`). `updatePlugin()`
+  builds a new manager, and a counter that started over could match the version of an older shape, so the undo of a
+  move kept the tree as it was.
+- **`updatePlugin()` rebuilds a grid with collapsed parents in one update of the row index** (`#rebuild()` inside
+  `_batchExecutionWithoutHooks()`). The rebuild expands every parent and collapses it again. Seen from outside, a
+  selection right below a collapsed parent was on one of its children for a moment, and the collapse dropped it: a
+  React render then cleared the selection and ended a keyboard move. With no collapsed parent it runs outside the
+  batch: a stash can be open then, and the selection grow it holds needs the live index.
+- **A drag can drop a row into a parent inside a collapsed parent**, which has no visual index. `selectCells()` goes
+  up to the closest parent that is shown. With a `null` row it threw after the move was made.
 - **`DataManager#moveRow()` counts the source, never the grid.** Its drop index is physical. Compared with
   `hot.countRows()`, a drop in the middle of the grid read as a drop after the last row as soon as another plugin
   trimmed that many rows, and the row landed past its target.
@@ -1063,7 +1080,7 @@ row semantics. Six things look simpler than they are.
 - **UndoRedo keeps the tree shape by reference, and the rows' values in its journal.**
   `captureSourceStructure()` returns `DataManager#captureShape()`: the top-level rows and every row's
   `__children` list, as references to the row objects themselves (copy-on-change, keyed by
-  `#shapeVersion`, which `rewriteCache()` advances). Never deep-clone the tree for it: a clone taken
+  `#shapeVersion`, which `rewriteCache()` changes). Never deep-clone the tree for it: a clone taken
   before an edit brings the edited cell's old value back on an unrelated undo. `restoreShape()`
   refills the host's own arrays in place and deletes a `__children` key a row did not have. The
   collapsed parents travel in `captureState()`; the trimming map in the index-map snapshot.

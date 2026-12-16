@@ -779,6 +779,76 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.markedRows()).toEqual(['Ana: marked']);
     });
 
+    test('a step with a filter on lands next to the visible row above, never in a parent the filter hides', async() => {
+      await grid.updateSettings({ filters: true });
+      await grid.filterByNames(['Ana', 'Li', 'Noah']);
+      expect(await grid.rowOrder()).toEqual(['Engineering', 'Ana', 'Li', 'Sales', 'Noah']);
+
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+
+      await expect(grid.politeRegion()).toHaveText('Moved to row 3 of 5. Parent row 1, level 2, 2 of 2.');
+      expect(await grid.rowOrder()).toEqual(['Engineering', 'Li', 'Ana', 'Sales', 'Noah']);
+      expect(await grid.tree()).toEqual([
+        'Engineering', '- Li', '- Ana', '- Tom', 'Marketing', '- James', '- Eva', 'Legal', 'Sales', '- Noah',
+      ]);
+
+      await press('ArrowDown');
+
+      await expect(grid.politeRegion()).toHaveText('Moved to row 4 of 5. Parent row 3, level 2, 1 of 2.');
+      expect((await grid.tree()).slice(-3)).toEqual(['Sales', '- Ana', '- Noah']);
+
+      await press('ArrowUp');
+
+      expect((await grid.tree()).slice(0, 4)).toEqual(['Engineering', '- Li', '- Ana', '- Tom']);
+
+      await press('Escape');
+
+      expect(await grid.tree()).toEqual(TREE);
+    });
+
+    test('keeps running when a wrapper sends the data again while a parent is collapsed', async() => {
+      await grid.collapseParent(8);
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+      await grid.resendData({ nestedRows: true, manualRowMove: true });
+      expect(await grid.isMarkedAsMoving('rows')).toBe(true);
+      await press('ArrowDown');
+
+      expect((await grid.tree()).slice(0, 4)).toEqual(['Engineering', '- Li', '- Tom', '- Ana']);
+
+      await press('Escape');
+
+      await expect(grid.politeRegion()).toHaveText('Canceled.');
+      expect(await grid.tree()).toEqual(TREE);
+    });
+
+    test('keeps running when the settings are sent again with the row right below a collapsed parent', async() => {
+      await grid.collapseParent(4);
+      await grid.rowHeader(3).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+      expect(await grid.selected()).toEqual([[5, -1, 5, 1]]);
+
+      await grid.updateSettings({ nestedRows: true, manualRowMove: true });
+
+      expect(await grid.selected()).toEqual([[5, -1, 5, 1]]);
+      expect(await grid.isMarkedAsMoving('rows')).toBe(true);
+
+      await press('Escape');
+
+      await expect(grid.politeRegion()).toHaveText('Canceled.');
+      expect(await grid.tree()).toEqual(TREE);
+    });
+
+    test('one undo puts the row back when the settings were sent again during the move', async() => {
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+      await grid.updateSettings({ nestedRows: true, manualRowMove: true });
+      await press('Enter', 'ControlOrMeta+z');
+
+      expect(await grid.tree()).toEqual(TREE);
+    });
+
     test('a step that has only a collapsed parent left is blocked', async() => {
       await grid.rebuild({
         data: [
