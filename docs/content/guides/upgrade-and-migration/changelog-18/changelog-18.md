@@ -19,7 +19,7 @@ These are the release notes for Handsontable 18.x.
 
 ## 18.1.4
 
-Released on December 16th, 2026
+Released on December 17th, 2026
 
 For more information about this release, see:
 
