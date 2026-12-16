@@ -121,7 +121,7 @@ describe('AutoRowSize sampling of a merged block drawn on a covered cell', () =>
     expect(sampleOf(hot, 2, 4)).toMatchObject({ value: 'merged text', block: { row: 1, col: 4, colspan: 2 } });
     // The other covered cell of the block is still skipped, and a plain cell carries no block.
     expect(sampleOf(hot, 2, 5)).toBe(false);
-    expect(sampleOf(hot, 2, 3)).toEqual({ value: 'D3' });
+    expect(sampleOf(hot, 2, 3)).toEqual({ value: 'D3', width: hot.getColWidth(3) });
 
     hot.destroy();
   });
@@ -173,6 +173,91 @@ describe('AutoRowSize sampling of a merged block drawn on a covered cell', () =>
     // A covered cell has no `colspan` of its own, so the sample's block is what widens the column.
     expect(ghostTable.createColElement(4, 2, 2).style.width).toBe(`${hot.getColWidth(4) + hot.getColWidth(5)}px`);
     expect(ghostTable.createColElement(4, 2).style.width).toBe(`${hot.getColWidth(4)}px`);
+
+    hot.destroy();
+  });
+});
+
+describe('AutoRowSize width of the sampled cells', () => {
+  it('should report the width of the column, summed over the columns a merged cell spans', () => {
+    const hot = buildGrid({
+      mergeCells: [{ row: 1, col: 4, rowspan: 1, colspan: 2 }],
+      colWidths: [50, 60, 70, 80, 90, 100, 110, 120, 130, 140],
+    });
+
+    expect(sampleOf(hot, 1, 3)).toMatchObject({ width: 80 });
+    expect(sampleOf(hot, 1, 4)).toMatchObject({ value: 'merged text', width: 190 });
+
+    hot.destroy();
+  });
+
+  it('should report no width for a cell merged over several rows, for a block drawn on a covered cell, and for a header', () => {
+    const hot = buildGrid({ colHeaders: true });
+
+    expect(sampleOf(hot, 1, 4)).not.toHaveProperty('width');
+    expect(sampleOf(hot, -1, 0)).toEqual({ value: 'A' });
+
+    hot.updateSettings({ hiddenRows: { rows: [1] } });
+
+    expect(sampleOf(hot, 2, 4)).toHaveProperty('block');
+    expect(sampleOf(hot, 2, 4)).not.toHaveProperty('width');
+
+    hot.destroy();
+  });
+
+  it('should read the width of a column once for all the rows of a measurement, and again for the next one', () => {
+    const hot = buildGrid({ mergeCells: false });
+    const plugin = hot.getPlugin('autoRowSize');
+    const { samplesGenerator } = plugin;
+    let reads = 0;
+    let width = 50;
+
+    hot.addHook('modifyColWidth', (currentWidth, column) => {
+      if (column !== 9) {
+        return currentWidth;
+      }
+
+      reads += 1;
+
+      return width;
+    });
+
+    // The ghost table reads the widths of the sampled cells as well, so only the sampler is left running.
+    jest.spyOn(plugin.ghostTable, 'addRow').mockImplementation(() => {});
+
+    plugin.calculateRowsHeight({ from: 0, to: 9 }, { from: 0, to: 9 }, true);
+
+    expect(reads).toBe(1);
+    expect(samplesGenerator.dataFactory!(0, 9, samplesGenerator)).toMatchObject({ width: 50 });
+
+    width = 200;
+    plugin.calculateRowsHeight({ from: 0, to: 9 }, { from: 0, to: 9 }, true);
+
+    expect(reads).toBe(2);
+    expect(samplesGenerator.dataFactory!(0, 9, samplesGenerator)).toMatchObject({ width: 200 });
+
+    hot.destroy();
+  });
+
+  it('should sample the row a block is drawn on again after an undo with the current width of a column', () => {
+    const hot = buildGrid({ hiddenRows: { rows: [1] }, undo: true });
+    const plugin = hot.getPlugin('autoRowSize');
+    let width = 50;
+
+    hot.addHook('modifyColWidth', (currentWidth, column) => (column === 9 ? width : currentWidth));
+    hot.getPlugin('mergeCells').unmerge(1, 4, 2, 5);
+    hot.render();
+
+    const sampledWidths: unknown[] = [];
+
+    jest.spyOn(plugin.ghostTable, 'addRow').mockImplementation(() => {
+      sampledWidths.push(sampleOf(hot, 2, 9));
+    });
+
+    width = 200;
+    hot.getPlugin('undoRedo').undo();
+
+    expect(sampledWidths[0]).toMatchObject({ width: 200 });
 
     hot.destroy();
   });

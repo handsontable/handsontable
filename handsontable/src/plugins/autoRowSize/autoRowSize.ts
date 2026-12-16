@@ -1,4 +1,5 @@
 import type { HotInstance } from '../../core/types';
+import type { CellProperties } from '../../settings';
 import { BasePlugin } from '../base';
 import { cancelIdleTask, requestIdleTask } from '../../helpers/feature';
 import GhostTable from '../../utils/ghostTable';
@@ -47,11 +48,14 @@ const AUTO_ROW_SIZE_CLASS_NAME = 'htAutoRowSize';
  * autoRowSize: {syncLimit: '40%'},
  * ```
  *
- * To speed up the calculations, the plugin samples a subset of rows rather than measuring every row. By default, it
- * skips rows whose value it has already sampled, on the assumption that identical values render at the same height.
+ * To speed up the calculations, the plugin samples a subset of the cells in each row rather than measuring every
+ * cell. By default, it skips a cell whose value it has already sampled in that row, on the assumption that identical
+ * values render at the same height. On top of these samples, it measures the narrowest cells of each text length,
+ * because the same text can wrap into more lines in a narrower column.
  *
  * Sampling accepts additional options:
- * - *samplingRatio* - Defines how many samples for the same length will be used to calculate. Default is `3`.
+ * - *samplingRatio* - Defines how many samples for the same length will be used to calculate, and up to how many of
+ * the narrowest cells of that length are measured as well. Default is `3`.
  *
  * ```js
  *   autoRowSize: {
@@ -69,11 +73,11 @@ const AUTO_ROW_SIZE_CLASS_NAME = 'htAutoRowSize';
  * row heights are recalculated so the new sampling is applied to rows that were already measured.
  * `samplingRatio` must be a whole number above zero; any other value falls back to the default.
  *
- * Enable this option when rows with the same value can still render at different heights - for example, with multiline
- * text, or with custom renderers that vary a row's height based on its position or other data. Without it, the plugin
- * may sample only one of those rows and apply its height to the rest, leading to incorrect row heights.
+ * Enable this option when cells with the same value in one row can still render at different heights - for example,
+ * with custom renderers that vary a cell's height based on its position or other data. Without it, the plugin may
+ * measure only some of those cells, leading to incorrect row heights.
  *
- * The tradeoff is performance: allowing duplicates increases the number of rows measured, which lengthens the
+ * The tradeoff is performance: allowing duplicates increases the number of cells measured, which lengthens the
  * calculation and can block the UI for longer on large data sets.
  *
  * ::: tip
@@ -310,7 +314,11 @@ export class AutoRowSize extends BasePlugin {
     }
 
     if (block === null) {
-      return { value: cellValue };
+      // The columns of a row differ in width, so the sampler has to know which cells are the narrow ones.
+      // A header has no meta and gets no width.
+      const width = cellMeta ? this.#getSampledCellWidth(column, cellMeta) : undefined;
+
+      return width === undefined ? { value: cellValue } : { value: cellValue, width };
     }
 
     // Its own bucket, so the block's text is sampled whatever else the row holds: the usual buckets keep
@@ -445,6 +453,14 @@ export class AutoRowSize extends BasePlugin {
    * @type {Set<number>}
    */
   #hiddenRowsToRemeasure = new Set<number>();
+  /**
+   * The column widths read while the rows of one measurement are sampled, by visual column. The sampler asks for
+   * the width of every cell, and `getColWidth()` runs the `cells` function and the `modifyColWidth` hook on each
+   * call. Dropped at the start of every measurement, because the widths can change between two of them.
+   *
+   * @type {Map<number, number>}
+   */
+  #sampledColumnWidths = new Map<number, number>();
 
   /**
    * Initializes the plugin, registers the row heights map, and sets up the row resize hook.
@@ -627,6 +643,8 @@ export class AutoRowSize extends BasePlugin {
   ): void {
     const rowsRange = typeof rowRange === 'number' ? { from: rowRange, to: rowRange } : rowRange;
     const columnsRange = typeof colRange === 'number' ? { from: colRange, to: colRange } : colRange;
+
+    this.#sampledColumnWidths.clear();
 
     // The cached header height is reused unless the caller explicitly overwrites the cache
     // (full renders triggered by data or settings changes do). Without this guard, every
@@ -817,6 +835,37 @@ export class AutoRowSize extends BasePlugin {
     const mergeCells = this.hot.getPlugin('mergeCells');
 
     return mergeCells?.enabled ? mergeCells.getBlockDrawnOn(row, column) : null;
+  }
+
+  /**
+   * Returns the width a body cell is measured at: the width of its column, or of all the columns it spans, the way
+   * `GhostTable#createColElement()` counts it.
+   *
+   * @param {number} column Visual column index.
+   * @param {object} cellMeta The meta object of the cell.
+   * @returns {number|undefined} `undefined` for a cell that spans several rows. Its text can use the height of all
+   * of them, so a narrow one must not be picked to decide the height of the first.
+   */
+  #getSampledCellWidth(column: number, cellMeta: CellProperties): number | undefined {
+    if (Number(cellMeta.rowspan) > 1) {
+      return undefined;
+    }
+
+    const lastColumn = column + Math.max(Number(cellMeta.colspan) || 1, 1) - 1;
+    let width = 0;
+
+    rangeEach(column, lastColumn, (spannedColumn) => {
+      let columnWidth = this.#sampledColumnWidths.get(spannedColumn);
+
+      if (columnWidth === undefined) {
+        columnWidth = this.hot.getColWidth(spannedColumn);
+        this.#sampledColumnWidths.set(spannedColumn, columnWidth);
+      }
+
+      width += columnWidth;
+    });
+
+    return width;
   }
 
   /**
@@ -1039,6 +1088,8 @@ export class AutoRowSize extends BasePlugin {
       from: 0,
       to: this.hot.countCols() - 1,
     };
+
+    this.#sampledColumnWidths.clear();
 
     visualRows.forEach((visualRow: number) => {
       // For rows we must calculate row height even when user had set height value manually.

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AutoRowSize with a narrowed column e2e fixture</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme, bundle and case come from the query params, mapped through fixed allowlists to LITERALS
+    // so a crafted param can never be reflected into the document - no XSS. An ABSENT param keeps the
+    // default, so the fixture stays browsable by hand; an unknown value THROWS instead of falling back.
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htCase = ({
+      distinct: 'distinct', identical: 'identical', merged: 'merged', 'beside-merged': 'beside-merged'
+    })[htParams.get('case') ?? 'distinct'];
+    if (!window.htCase) {
+      throw new Error('Unknown ?case= value: ' + JSON.stringify(htParams.get('case')));
+    }
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    AutoRowSize measures a few cells of each text length in a row. Row 1 holds four texts of one
+    length, so one of them is left out, and the test makes exactly that column narrow: its text is then
+    the only one that wraps. When the plugin does not measure it, the cell still grows (a cell never
+    renders shorter than its own text), while the row header keeps the one-line height, and every row
+    header below sits higher than its row.
+
+    - ?case=distinct (the default): four different texts. The limit of samples per length leaves the
+      last one out.
+    - ?case=identical: one text in four columns. Only the first is measured, because the others repeat it.
+    - ?case=merged: the last text belongs to a cell merged over rows 1 to 3. Those rows share its height,
+      so row 1 must not take all of it.
+    - ?case=beside-merged: one text in four columns, and the first of them belongs to a cell merged over
+      rows 1 and 2. That cell is the only one measured by its position, and its width says nothing about
+      the others.
+
+    Every height here comes from the content, which jsdom reports as zero, so this can only be checked
+    in a real browser.
+  -->
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    // The bundle under test, selected above from the sanitized allowlist. The closing tag is split
+    // so the HTML parser does not end THIS script block.
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+    const distinctTexts = ['B 1 B 1 B 1 B', 'C 1 C 1 C 1 C', 'D 1 D 1 D 1 D', 'E 1 E 1 E 1 E'];
+    const identicalTexts = ['B 1 B 1 B 1 B', 'B 1 B 1 B 1 B', 'B 1 B 1 B 1 B', 'B 1 B 1 B 1 B'];
+
+    const mergeCellsByCase = {
+      merged: [{ row: 1, col: 4, rowspan: 3, colspan: 1 }],
+      'beside-merged': [{ row: 1, col: 1, rowspan: 2, colspan: 1 }],
+    };
+
+    container.className = 'ht-theme-' + window.htTheme;
+
+    try {
+      window.hot = new Handsontable(container, {
+        data: [
+          ['A0', 'B0', 'C0', 'D0', 'E0', 'F0'],
+          ['A1', ...(['identical', 'beside-merged'].includes(window.htCase) ? identicalTexts : distinctTexts), 'F1'],
+          ['A2', 'B2', 'C2', 'D2', 'E2', 'F2'],
+          ['A3', 'B3', 'C3', 'D3', 'E3', 'F3'],
+          ['A4', 'B4', 'C4', 'D4', 'E4', 'F4'],
+        ],
+        // The default sampling drops a repeated text, so the cases with one text leave the options alone.
+        autoRowSize: window.htCase === 'distinct' ? { syncLimit: 500, allowSampleDuplicates: true } : true,
+        mergeCells: mergeCellsByCase[window.htCase] ?? false,
+        manualColumnResize: true,
+        rowHeaders: true,
+        colHeaders: true,
+        height: 'auto',
+        licenseKey: window.htTestLicenseKey,
+      });
+    } catch (error) {
+      // The shared fixture contract: `awaitFixtureBuilt()` rethrows this with the constructor's stack.
+      window.htBuildError = String((error && error.stack) || error);
+      throw error;
+    }
+  </script>
+</body>
+</html>
