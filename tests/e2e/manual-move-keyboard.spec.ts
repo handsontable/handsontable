@@ -579,28 +579,6 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.selected()).toEqual([[3, 5, 3, 5]]);
     });
 
-    test('is off for rows while NestedRows moves them', async() => {
-      // the same keys start a row move without NestedRows
-      await grid.rowHeader(1).click();
-      await press('ControlOrMeta+Alt+g');
-      await expect(grid.politeRegion()).toContainText('Moving the row');
-      await press('Escape');
-
-      await grid.rebuild({
-        data: [
-          { name: 'Engineering', __children: [{ name: 'Ana García' }, { name: 'Li Wei' }] },
-          { name: 'Marketing', __children: [{ name: 'James Okafor' }] },
-        ],
-        columns: [{ data: 'name' }],
-        nestedRows: true,
-      });
-      await grid.rowHeader(1).click();
-      await press('ControlOrMeta+Alt+g', 'ArrowDown');
-
-      await expect(grid.politeRegion()).not.toContainText('Moving the row');
-      expect(await grid.moves()).toEqual([]);
-    });
-
     test('a plugin destroyed in the middle of a move leaves the move as an undo step', async() => {
       await grid.cell(1, 1).click();
       await press('ControlOrMeta+Alt+g', 'ArrowRight');
@@ -630,6 +608,248 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
 
         expect(await grid.columnOrder()).toEqual(['B1', 'A1', 'C1', 'D1', 'E1', 'F1']);
       });
+  });
+
+  test.describe('nested rows', () => {
+    const TREE = [
+      'Engineering', '- Ana', '- Li', '- Tom',
+      'Marketing', '- James', '- Eva',
+      'Legal',
+      'Sales', '- Noah',
+    ];
+
+    test.beforeEach(async() => {
+      await grid.rebuild({
+        data: [
+          { name: 'Engineering', role: '', __children: [
+            { name: 'Ana', role: 'Lead' }, { name: 'Li', role: 'Developer' }, { name: 'Tom', role: 'Tester' },
+          ] },
+          { name: 'Marketing', role: '', __children: [
+            { name: 'James', role: 'Writer' }, { name: 'Eva', role: 'Designer' },
+          ] },
+          { name: 'Legal', role: '' },
+          { name: 'Sales', role: '', __children: [{ name: 'Noah', role: 'Manager' }] },
+        ],
+        columns: [{ data: 'name' }, { data: 'role' }],
+        nestedRows: true,
+        height: 450,
+      });
+    });
+
+    test('a row moves within its parent, into the next parent, and back, and each step says where it is', async() => {
+      await grid.rowHeader(2).click();
+      await press('ControlOrMeta+Alt+g');
+      await expect(grid.politeRegion()).toContainText('Moving the row');
+
+      await press('ArrowDown');
+      await expect(grid.politeRegion())
+        .toHaveText('Moved to row 4 of 10. Parent row 1, level 2, 3 of 3.');
+      expect(await grid.tree()).toEqual([
+        'Engineering', '- Ana', '- Tom', '- Li', 'Marketing', '- James', '- Eva', 'Legal', 'Sales', '- Noah',
+      ]);
+
+      await press('ArrowDown');
+      await expect(grid.politeRegion())
+        .toHaveText('Moved to row 5 of 10. Parent row 4, level 2, 1 of 3.');
+      expect(await grid.tree()).toEqual([
+        'Engineering', '- Ana', '- Tom', 'Marketing', '- Li', '- James', '- Eva', 'Legal', 'Sales', '- Noah',
+      ]);
+      expect(await grid.selected()).toEqual([[4, -1, 4, 1]]);
+
+      await press('ArrowUp', 'ArrowUp');
+      await expect(grid.politeRegion())
+        .toHaveText('Moved to row 3 of 10. Parent row 1, level 2, 2 of 3.');
+      expect(await grid.tree()).toEqual(TREE);
+      expect((await grid.moves()).map(move => move.finalIndex)).toEqual([3, 4, 3, 2]);
+    });
+
+    test('the whole move is one undo step', async() => {
+      await grid.rowHeader(2).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter');
+      await expect(grid.politeRegion()).toHaveText(FINISHED);
+      expect(await grid.tree()).toEqual([
+        'Engineering', '- Ana', '- Tom', 'Marketing', '- James', '- Li', '- Eva', 'Legal', 'Sales', '- Noah',
+      ]);
+
+      await press('ControlOrMeta+z');
+
+      expect(await grid.tree()).toEqual(TREE);
+      expect(await grid.isUndoAvailable()).toBe(false);
+    });
+
+    test('a step past a top-level row without children makes it the parent', async() => {
+      await grid.rowHeader(6).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+
+      await expect(grid.politeRegion()).toHaveText('Moved to row 8 of 10. Parent row 7, level 2, 1 of 1.');
+      expect(await grid.tree()).toEqual([
+        'Engineering', '- Ana', '- Li', '- Tom', 'Marketing', '- James', 'Legal', '- Eva', 'Sales', '- Noah',
+      ]);
+
+      await press('Escape');
+      await expect(grid.politeRegion()).toHaveText('Canceled.');
+      expect(await grid.tree()).toEqual(TREE);
+    });
+
+    test('a step skips a collapsed parent, which stays collapsed', async() => {
+      await grid.collapseParent(4);
+      await grid.rowHeader(3).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+
+      expect(await grid.rowOrder()).toEqual(['Engineering', 'Ana', 'Li', 'Marketing', 'Legal', 'Tom', 'Sales', 'Noah']);
+      expect(await grid.tree()).toEqual([
+        'Engineering', '- Ana', '- Li', 'Marketing', '- James', '- Eva', 'Legal', '- Tom', 'Sales', '- Noah',
+      ]);
+
+      await press('ArrowUp');
+
+      expect(await grid.rowOrder()).toEqual(['Engineering', 'Ana', 'Li', 'Tom', 'Marketing', 'Legal', 'Sales', 'Noah']);
+      expect(await grid.tree()).toEqual(TREE);
+      expect(await grid.selected()).toEqual([[3, -1, 3, 1]]);
+    });
+
+    test('a row that steps past a trimmed row stays visible, and the trimmed row stays trimmed', async() => {
+      await grid.updateSettings({ trimRows: [3] });
+      await grid.markRow(1, 'marked');
+      await grid.rowHeader(1).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+
+      expect(await grid.rowOrder()).toEqual([
+        'Engineering', 'Li', 'Ana', 'Marketing', 'James', 'Eva', 'Legal', 'Sales', 'Noah',
+      ]);
+      expect((await grid.tree()).slice(0, 4)).toEqual(['Engineering', '- Li', '- Tom', '- Ana']);
+      expect(await grid.markedRows()).toEqual(['Ana: marked']);
+      expect(await grid.selected()).toEqual([[2, -1, 2, 1]]);
+
+      await press('Escape');
+
+      expect(await grid.rowOrder()).toEqual([
+        'Engineering', 'Ana', 'Li', 'Marketing', 'James', 'Eva', 'Legal', 'Sales', 'Noah',
+      ]);
+      expect(await grid.tree()).toEqual(TREE);
+      expect(await grid.markedRows()).toEqual(['Ana: marked']);
+    });
+
+    test('a step that has only a collapsed parent left is blocked', async() => {
+      await grid.rebuild({
+        data: [
+          { name: 'Engineering', __children: [{ name: 'Ana' }, { name: 'Li' }] },
+          { name: 'Marketing', __children: [{ name: 'James' }] },
+        ],
+        columns: [{ data: 'name' }],
+        nestedRows: true,
+      });
+      await grid.collapseParent(3);
+      await grid.rowHeader(2).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+
+      await expect(grid.politeRegion()).toHaveText(BLOCKED);
+      expect(await grid.moves()).toEqual([]);
+    });
+
+    test('several rows move together across parents, and stay selected', async() => {
+      await grid.rowHeader(2).click();
+      await grid.rowHeader(3).click({ modifiers: ['Shift'] });
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+
+      expect(await grid.tree()).toEqual([
+        'Engineering', '- Ana', 'Marketing', '- Li', '- Tom', '- James', '- Eva', 'Legal', 'Sales', '- Noah',
+      ]);
+      expect(await grid.selected()).toEqual([[3, -1, 4, 1]]);
+
+      await press('Escape');
+
+      expect(await grid.tree()).toEqual(TREE);
+      expect(await grid.selected()).toEqual([[2, -1, 3, 1]]);
+    });
+
+    test('Escape puts the row back under its parent when only the parent changed, with its cell meta', async() => {
+      await grid.rebuild({
+        data: [
+          { name: 'A', __children: [
+            { name: 'A1', __children: [{ name: 'first' }, { name: 'last' }] },
+            { name: 'A2' },
+          ] },
+        ],
+        columns: [{ data: 'name' }],
+        nestedRows: true,
+      });
+      await grid.markRow(3, 'marked');
+      await grid.rowHeader(3).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown', 'ArrowUp');
+
+      // the row is at the index it started from, one level up
+      await expect(grid.politeRegion()).toHaveText('Moved to row 4 of 5. Parent row 1, level 2, 2 of 3.');
+      expect(await grid.tree()).toEqual(['A', '- A1', '- - first', '- last', '- A2']);
+
+      await press('Escape');
+
+      await expect(grid.politeRegion()).toHaveText('Canceled.');
+      expect(await grid.tree()).toEqual(['A', '- A1', '- - first', '- - last', '- A2']);
+      expect(await grid.markedRows()).toEqual(['last: marked']);
+    });
+
+    test('Escape after steps past a collapsed parent restores the rows, their cell meta and the collapsed parent',
+      async() => {
+        await grid.markRow(3, 'marked');
+        await grid.markRow(7, 'legal');
+        await grid.collapseParent(4);
+        await grid.rowHeader(3).click();
+        await press('ControlOrMeta+Alt+g', 'ArrowDown', 'ArrowDown');
+        expect(await grid.markedRows()).toEqual(['Legal: legal', 'Tom: marked']);
+
+        await press('Escape');
+
+        expect(await grid.rowOrder())
+          .toEqual(['Engineering', 'Ana', 'Li', 'Tom', 'Marketing', 'Legal', 'Sales', 'Noah']);
+        expect(await grid.tree()).toEqual(TREE);
+        expect(await grid.markedRows()).toEqual(['Tom: marked', 'Legal: legal']);
+        expect(await grid.selected()).toEqual([[3, -1, 3, 1]]);
+      });
+
+    for (const { title, row } of [
+      { title: 'a parent row', row: 4 },
+      { title: 'a top-level row without children', row: 7 },
+    ]) {
+      test(`${title} cannot move: its menu items are disabled and the keyboard move does not start`, async() => {
+        await grid.rowHeader(row).click();
+        await press('ControlOrMeta+Alt+g');
+        expect(await grid.isMarkedAsMoving('rows')).toBe(false);
+        await press('ArrowDown');
+        expect(await grid.moves()).toEqual([]);
+
+        await grid.rowHeader(row).click();
+        await grid.rowHeader(row).click({ button: 'right' });
+        const menu = grid.contextMenu();
+
+        await menu.expectOpen();
+        expect((await menu.itemState('Move row up')).disabled).toBe(true);
+        expect((await menu.itemState('Move row down')).disabled).toBe(true);
+      });
+    }
+
+    test('the menu items move a row through the tree, one undo step each', async() => {
+      await grid.rowHeader(3).click();
+      await grid.rowHeader(3).click({ button: 'right' });
+      await grid.contextMenu().clickItem('Move row down');
+
+      await expect(grid.politeRegion()).toHaveText('Moved to row 5 of 10. Parent row 4, level 2, 1 of 3.');
+      expect(await grid.tree()).toEqual([
+        'Engineering', '- Ana', '- Li', 'Marketing', '- Tom', '- James', '- Eva', 'Legal', 'Sales', '- Noah',
+      ]);
+      expect(await grid.selected()).toEqual([[4, -1, 4, 1]]);
+
+      await press('ControlOrMeta+z');
+      expect(await grid.tree()).toEqual(TREE);
+
+      await grid.rowHeader(1).click();
+      await grid.rowHeader(1).click({ button: 'right' });
+      const menu = grid.contextMenu();
+
+      await menu.expectOpen();
+      expect((await menu.itemState('Move row up')).disabled).toBe(true);
+      expect((await menu.itemState('Move row down')).disabled).toBe(false);
+    });
   });
 
   test.describe('menu items', () => {

@@ -5,6 +5,7 @@ import { arrayEach } from '../../../helpers/array';
 import { warnOnce } from '../../../helpers/console';
 import type { NestedRows } from '../nestedRows';
 import { recordMetaRowsShift } from '../../../dataMap/dataJournal';
+import type { IndexMap } from '../../../translations';
 
 type ReadTreeResult = number | { result: unknown; end: boolean };
 
@@ -242,6 +243,30 @@ class DataManager {
     data.forEach(visit);
 
     return { version: this.#shapeVersion, data, roots: data.slice(), children };
+  }
+
+  /**
+   * Tells whether the source still holds exactly the rows a shape recorded, in whatever order. Data replaced or
+   * extended since holds other rows, and restoring the shape would drop them.
+   *
+   * @param {object} shape The shape to check.
+   * @returns {boolean}
+   */
+  canRestoreShape(shape: NestedRowsShape): boolean {
+    if (shape.data !== this.data) {
+      return false;
+    }
+
+    let count = shape.roots.length;
+
+    shape.children.forEach((state) => {
+      count += Array.isArray(state) ? state.length : 0;
+    });
+
+    const isKnown = (node: RowObject) => this.getRowIndex(node) !== null;
+
+    return count === this.countAllRows() && shape.roots.every(isKnown) &&
+      Array.from(shape.children.values()).every(state => !Array.isArray(state) || state.every(isKnown));
   }
 
   /**
@@ -1021,6 +1046,38 @@ class DataManager {
       });
 
       this.hot._writeRowSizeOrigins(moved);
+    };
+  }
+
+  /**
+   * Captures, by row object, which rows the other plugins trim or hide (TrimRows, Filters, HiddenRows). Their index
+   * maps hold physical indexes, so a row move, which rewrites the tree under fixed indexes, would leave the flag of a
+   * row on the row that takes its place. Call it while the collapsed parents are expanded: `CollapsingUI` keeps those.
+   *
+   * @returns {Function} Puts each row's flags back at the row's new physical index.
+   */
+  captureRowVisibility(): () => void {
+    const { trimmingMapsCollection, hidingMapsCollection } = this.hot.rowIndexMapper;
+    const maps = [trimmingMapsCollection, hidingMapsCollection]
+      .flatMap(collection => collection.get() as IndexMap[])
+      .filter(map => map.getValues().includes(true));
+    const rows: (RowObject | null)[] = maps.length > 0 ? this.cache.rows.slice() : [];
+
+    return () => {
+      maps.forEach((map) => {
+        const values = map.getValues();
+        const next = values.slice();
+
+        rows.forEach((row, physicalRow) => {
+          const newPhysicalRow = row === null ? null : this.getRowIndex(row);
+
+          if (newPhysicalRow !== null) {
+            next[newPhysicalRow] = values[physicalRow];
+          }
+        });
+
+        map.setValues(next);
+      });
     };
   }
 

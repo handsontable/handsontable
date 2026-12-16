@@ -73,6 +73,18 @@ export const DRAG_OPERATIONS = [
     ],
   },
   {
+    // the tree changes and the index order does not, so the effect is the values the rows show
+    id: 'nested-row-move', plugin: 'nestedRows', gesture: 'drag', operation: 'Move a child row in the tree by dragging its selected header',
+    fixture: 'nested-rows-treegrid.html', query: 'rowMove=on', expect: 'value-changes', compare: 'data',
+    drag: [{ click: { rowHeader: 7 } }, { drag: { from: { rowHeader: 7 }, to: { rowHeader: 8 }, by: [0, 8] } }],
+    alternatives: [
+      { input: 'keyboard', covers: 'full', how: 'Ctrl/Cmd+Alt+G starts the move of the selected child rows, each arrow key moves them one place in the tree and Enter ends it',
+        steps: [{ click: { rowHeader: 7 } }, { press: ['ControlOrMeta+Alt+g', 'ArrowDown', 'Enter'] }] },
+      { input: 'single-pointer', covers: 'full', how: 'The context menu\'s Move row down moves the selected child rows one place in the tree',
+        steps: [{ click: { rowHeader: 7 } }, { click: { rowHeader: 7 }, button: 'right' }, { click: { text: 'Move row down', within: '.htContextMenu' } }] },
+    ],
+  },
+  {
     id: 'column-resize', plugin: 'manualColumnResize', gesture: 'drag', operation: 'Resize a column by dragging the handle on its header edge',
     fixture: 'manual-resize-contextmenu.html', expect: 'resizes',
     drag: [{ hover: { colHeader: 1 } }, { drag: { from: { selector: '.manualColumnResizer' }, by: [60, 0] } }],

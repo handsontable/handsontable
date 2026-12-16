@@ -214,6 +214,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Přesunuto na sloupec [position] z [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Přesunuto na řádek [position] z [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Přesunuto na řádek [position] z [count]. ' +
+    'Nadřízený řádek [parent], úroveň [level], [childPosition] z [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'V tomto směru již nelze přesunout dál.',
   [C.MANUAL_MOVE_FINISHED]: 'Přesun dokončen.',
   [C.MANUAL_MOVE_REFUSED]: 'Tento přesun není povolen.',

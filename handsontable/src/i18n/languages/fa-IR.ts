@@ -212,6 +212,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'به ستون [position] از [count] منتقل شد',
   [C.MANUAL_MOVE_ROW_POSITION]: 'به ردیف [position] از [count] منتقل شد',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'به ردیف [position] از [count] منتقل شد. سرردیف [parent]، سطح [level]، [childPosition] از [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'در این جهت نمی‌توان بیشتر جابه‌جا کرد.',
   [C.MANUAL_MOVE_FINISHED]: 'جابه‌جایی تمام شد.',
   [C.MANUAL_MOVE_REFUSED]: 'این جابه‌جایی مجاز نیست.',

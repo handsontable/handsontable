@@ -211,6 +211,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Moved to column [position] of [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Moved to row [position] of [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Moved to row [position] of [count]. Parent row [parent], level [level], [childPosition] of [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Cannot move further in this direction.',
   [C.MANUAL_MOVE_FINISHED]: 'Move finished.',
   [C.MANUAL_MOVE_REFUSED]: 'This move is not allowed.',

@@ -11,6 +11,8 @@ type MoveRecord = {
   orderChanged: boolean;
 };
 
+type TreeRow = { name: string; __children?: TreeRow[] };
+
 type HotWindow = Window & {
   hot: {
     getDataAtRow(row: number): unknown[];
@@ -24,6 +26,10 @@ type HotWindow = Window & {
     updateSettings(settings: Record<string, unknown>): void;
     getPlugin(name: 'undoRedo'): { isUndoAvailable(): boolean };
     getPlugin(name: 'manualColumnMove'): { destroy(): void };
+    getPlugin(name: 'nestedRows'): {
+      collapseParent(row: number): boolean;
+      dataManager: { getRawSourceData(): TreeRow[] };
+    };
     getPlugin(name: 'autoColumnSize'): { recalculateAllColumnsWidth(): void };
     destroy(): void;
     rootElement: HTMLElement;
@@ -32,6 +38,9 @@ type HotWindow = Window & {
     deselectCell(): void;
     batch(callback: () => void): void;
     unlisten(): void;
+    setCellMeta(row: number, col: number, key: string, value: unknown): void;
+    getCellMeta(row: number, col: number): Record<string, unknown>;
+    countRows(): number;
   };
   moves: MoveRecord[];
   vetoed: number;
@@ -348,6 +357,59 @@ export class ManualMoveKeyboardPage {
    */
   async selected(): Promise<number[][] | undefined> {
     return this.page.evaluate(() => (window as unknown as HotWindow).hot.getSelected());
+  }
+
+  /**
+   * Reads the nested rows as an outline, one line per row with `- ` for each level, collapsed rows included. The
+   * order of the rows alone does not say which parent a row has.
+   */
+  async tree(): Promise<string[]> {
+    return this.page.evaluate(() => {
+      const outline = (rows: TreeRow[], indent: string): string[] => rows
+        .flatMap(row => [`${indent}${row.name}`, ...outline(row.__children ?? [], `${indent}- `)]);
+
+      return outline(
+        (window as unknown as HotWindow).hot.getPlugin('nestedRows').dataManager.getRawSourceData(), ''
+      );
+    });
+  }
+
+  /**
+   * Collapses a parent row through the API.
+   *
+   * @param {number} row Visual row index of the parent.
+   */
+  async collapseParent(row: number): Promise<void> {
+    await this.page.evaluate(
+      visualRow => (window as unknown as HotWindow).hot.getPlugin('nestedRows').collapseParent(visualRow), row
+    );
+  }
+
+  /**
+   * Gives the first cell of a row a class name, as cell meta.
+   *
+   * @param {number} row Visual row index.
+   * @param {string} className The class name.
+   */
+  async markRow(row: number, className: string): Promise<void> {
+    await this.page.evaluate(([visualRow, name]) => {
+      (window as unknown as HotWindow).hot.setCellMeta(visualRow as number, 0, 'className', name);
+    }, [row, className]);
+  }
+
+  /**
+   * Reads the class name each row's first cell has in its meta, with the value of the cell: `['Li Wei: marked']`.
+   */
+  async markedRows(): Promise<string[]> {
+    return this.page.evaluate(() => {
+      const { hot } = window as unknown as HotWindow;
+
+      return hot.getDataAtCol(0).flatMap((value, row) => {
+        const { className } = hot.getCellMeta(row, 0);
+
+        return className ? [`${value}: ${className}`] : [];
+      });
+    });
   }
 
   /**

@@ -7,7 +7,8 @@ keyboard move or its menu items.
 - `keyboardMove.ts` — `KeyboardMove`: the keyboard move (`Ctrl`/`Cmd`+`Alt`+`G`, the arrow keys, `Enter`,
   `Escape`), the one-place step the menu items call, the selection that follows the block, and the polite
   announcements. `COLUMN_MOVE_AXIS` and `ROW_MOVE_AXIS` say which axis it moves.
-- `stepMove.ts` — the pure step math (`getStepDropIndex()`, `getRestoreDropIndex()`), unit-tested in `__tests__/`.
+- `stepMove.ts` — the pure step math (`getStepDropIndex()`, `getAllowedStepDropIndex()`, `getRestoreDropIndex()`),
+  unit-tested in `__tests__/`.
 - `menuItems.ts` — the `move_column_left`, `move_column_right`, `move_row_up` and `move_row_down` items.
 
 ## What it owns, and what it does not
@@ -93,11 +94,19 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   `[singular, plural]` pairs, and `getPluralForm()` picks by the size of the selected block.
 - **Every step goes through `drag*()`, not `move*()`.** `drag*()` converts the drop index with `countFinalIndex()`
   and calls `move*()`, so it is one pair of hooks, and the hooks get the drop index a pointer drop would give.
-- **NestedRows turns the row move off.** Its `beforeRowMove` listener (`../../plugins/nestedRows/utils/rowMoveController.ts`)
-  moves the rows itself, selects them, and returns `false`, so `dragRows()` reports no move: the mode lost its
-  selection, nothing was announced, and the menu items stayed enabled on rows it refuses. The row plugin's
-  `canMove()` answers `false` while NestedRows is enabled, so the shortcut does not start and the row items are
-  hidden. Supporting it needs a move result from NestedRows, not a guess here.
+- **With NestedRows, the row moves go through the tree** (`MoveOwner#getTree()`, the `TreeMoves` type; the only
+  implementation is `../../plugins/nestedRows/utils/rowMoveController.ts`). Its `beforeRowMove` listener moves the
+  rows itself and returns `false`, so `dragRows()` answers `false` for a move that was made. Five things follow:
+  - `run(drag)` tells a made move from a refused one, and `hasMoved()` tells it when a listener threw.
+  - `canMove()` and `canDrop()` answer before the move, so the menu items of a parent or a top-level row are
+    disabled. `getAllowedStepDropIndex()` walks past a refused drop: a step skips a collapsed parent, where a pointer
+    drop puts the row inside it and out of sight.
+  - The tree keeps the selection on the moved rows, so `#followSelection()` lays it again with no shift. It must not
+    add the distance, or the selection ends up that far below the rows.
+  - Expanding and collapsing the parents during a move can drop the selection for a moment. `isRewriting()` keeps
+    `onSelectionChange` and `onGridLeft` from ending the mode then.
+  - A visual index does not name a place in a tree: the same index can belong to another parent. "Is the block where
+    it started" and the way back of `Escape` go through `captureOrigin()`, never through `getRestoreDropIndex()`.
 - **A step passes the nearest visible index, and lands where a pointer drop would.** Hidden indexes in between are
   stepped over. The index after the passed one comes from the plugin (`dropIndexAfter()`): the column plugin steps
   over the hidden columns after it, the row plugin asks `getLowerHalfDropIndex()`, with its band and merged-cell

@@ -214,6 +214,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Перемещено в столбец [position] из [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Перемещено в строку [position] из [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Перемещено в строку [position] из [count]. ' +
+    'Родительская строка [parent], уровень [level], [childPosition] из [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Дальше в этом направлении переместить нельзя.',
   [C.MANUAL_MOVE_FINISHED]: 'Перемещение завершено.',
   [C.MANUAL_MOVE_REFUSED]: 'Это перемещение запрещено.',

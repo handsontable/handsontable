@@ -218,6 +218,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Flyttet til kolonne [position] av [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Flyttet til rad [position] av [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Flyttet til rad [position] av [count]. Overordnet rad [parent], nivå [level], [childPosition] av [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Kan ikke flytte lenger i denne retningen.',
   [C.MANUAL_MOVE_FINISHED]: 'Flytting fullført.',
   [C.MANUAL_MOVE_REFUSED]: 'Denne flyttingen er ikke tillatt.',

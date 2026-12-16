@@ -8,6 +8,7 @@ import ContextMenuUI from './ui/contextMenu';
 import { isValidDataSource } from './utils/isValidDataSource';
 import { error } from '../../helpers/console';
 import { hasOwnProperty } from '../../helpers/object';
+import { stripTags } from '../../helpers/string';
 import type { TrimmingMap } from '../../translations';
 import { EDITOR_EDIT_GROUP as SHORTCUTS_GROUP_EDITOR, GRID_GROUP } from '../../shortcuts/contexts';
 import RowMoveController from './utils/rowMoveController';
@@ -298,7 +299,8 @@ export class NestedRows extends BasePlugin {
     this.headersUI = new HeadersUI(this, this.hot);
     this.contextMenuUI = new ContextMenuUI(this, this.hot);
     this.rowMoveController = new RowMoveController(
-      this as unknown as ConstructorParameters<typeof RowMoveController>[0]
+      this as unknown as ConstructorParameters<typeof RowMoveController>[0],
+      physicalRow => this.#getRowLabel(physicalRow)
     );
 
     this.addHook('beforeViewRender', this.#onBeforeViewRender);
@@ -1248,6 +1250,17 @@ export class NestedRows extends BasePlugin {
   }
 
   /**
+   * Returns what the keyboard move and the menu items of ManualRowMove ask about the tree, or `null` while the plugin
+   * moves no rows.
+   *
+   * @private
+   * @returns {RowMoveController|null}
+   */
+  getTreeMoves(): RowMoveController | null {
+    return this.#isOperational() ? this.rowMoveController : null;
+  }
+
+  /**
    * Returns the shape of the nested source, for UndoRedo. When it did not change since the previous
    * capture, the previous shape itself is returned.
    *
@@ -1580,8 +1593,9 @@ export class NestedRows extends BasePlugin {
    * 1-based row number when the header shows nothing. No column is guessed to hold a name - the first
    * one may as well be an ID, a price, or a checkbox. The text is read from the rendered header
    * rather than from `rowHeaders`, because a header configured as HTML would otherwise be announced
-   * with its markup. Every announcing gesture starts on the row or on its header, so the header is
-   * rendered whenever the grid shows row headers.
+   * with its markup. A gesture starts on the row or on its header, so that header is rendered whenever
+   * the grid shows row headers. The parent of a moved row can be scrolled out of view: its header is then
+   * read from the settings, without its tags.
    *
    * @param {number} physicalRow Physical row index.
    * @returns {string}
@@ -1593,7 +1607,11 @@ export class NestedRows extends BasePlugin {
       return '';
     }
 
-    const rowHeader = this.hot.getCell(visualRow, -1, true)?.querySelector('.rowHeader')?.textContent ?? '';
+    let rowHeader = this.hot.getCell(visualRow, -1, true)?.querySelector('.rowHeader')?.textContent;
+
+    if (typeof rowHeader !== 'string') {
+      rowHeader = this.hot.hasRowHeaders() ? stripTags(String(this.hot.getRowHeader(visualRow))) : '';
+    }
 
     return rowHeader.trim() === '' ? `${visualRow + 1}` : rowHeader.trim();
   }

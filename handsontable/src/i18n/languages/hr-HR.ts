@@ -220,6 +220,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Premješteno na stupac [position] od [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Premješteno na redak [position] od [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Premješteno na redak [position] od [count]. ' +
+    'Nadređeni redak [parent], razina [level], [childPosition] od [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Nije moguće premjestiti dalje u ovom smjeru.',
   [C.MANUAL_MOVE_FINISHED]: 'Premještanje završeno.',
   [C.MANUAL_MOVE_REFUSED]: 'Ovo premještanje nije dopušteno.',

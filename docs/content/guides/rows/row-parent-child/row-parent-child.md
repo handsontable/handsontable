@@ -442,6 +442,20 @@ Collapsing and expanding rows work while a filter is on. When you collapse all r
 
 For how screen readers count rows in a filtered tree, see [Screen readers](#screen-readers).
 
+## Moving rows
+
+Enable the [`manualRowMove`](@/api/options.md#manualrowmove) option to let users move child rows, within their parent or to another parent. Users can drag a row header, or move rows [with the keyboard or the menu](@/guides/rows/row-moving/row-moving.md#move-rows-with-the-keyboard-or-the-menu).
+
+With the keyboard or the menu, each step moves the rows one place up or down the tree:
+
+- A step past the first or last child of a parent moves the row to another parent, so its level can change.
+- A step down past a top-level row without children makes the moved row its first child.
+- A step skips a collapsed parent, because the row would disappear inside it. To move a row into a collapsed parent, expand the parent first.
+
+After each step, a screen reader announces the row's new position, its parent, its level, and its place among the parent's children.
+
+Only child rows without children of their own can be moved. For parent rows and top-level rows, **Move row up** and **Move row down** are disabled, and the keyboard shortcut does nothing.
+
 ## Notes
 
 ### Known limitations
@@ -451,7 +465,6 @@ When you use the parent-child row structure, the following Handsontable features
 - [Data source as an array of arrays](@/guides/getting-started/binding-to-data/binding-to-data.md#array-of-arrays)
 - [Rows sorting](@/guides/rows/rows-sorting/rows-sorting.md)
 - [Manual row moving via `moveRows()`](@/api/manualRowMove.md#moverows) - use [`dragRows()`](@/api/manualRowMove.md#dragrows) instead
-- [Moving rows with the keyboard or the menu](@/guides/rows/row-moving/row-moving.md#move-rows-with-the-keyboard-or-the-menu) - drag the row headers instead
 
 When the `NestedRows` plugin is enabled, the `ManualRowMove` plugin's [`moveRows()`](@/api/manualRowMove.md#moverows) method has no effect and logs a console warning. To move rows programmatically, use [`dragRows()`](@/api/manualRowMove.md#dragrows) instead.
 
