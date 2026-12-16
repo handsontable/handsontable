@@ -120,6 +120,7 @@ export class ManualRowMove extends BasePlugin {
     coords?: { row: number; col: number };
     TD?: HTMLTableCellElement;
     eventPageY?: number;
+    eventClientY?: number;
     row?: number;
   } = {};
   /**
@@ -564,7 +565,8 @@ export class ManualRowMove extends BasePlugin {
       tdStartPixel = this.hot.view.getDrawnRowPosition(tdStartPixel);
     }
 
-    const isBelowTable = pixelsRelToTableStart >= tdStartPixel + tdMiddle;
+    const isBelowTable = this.#getFrozenRowTable(coords.row) ?
+      this.#isPointerBelowMiddle(TD) : pixelsRelToTableStart >= tdStartPixel + tdMiddle;
 
     if (this.isFixedRowTop(coords.row)) {
       tdStartPixel += this.hot.view._wt.wtOverlays.topOverlay.getOverlayOffset();
@@ -609,8 +611,124 @@ export class ManualRowMove extends BasePlugin {
       guidelineTop = hiderHeight - 1;
     }
 
+    // The guideline first: placing it measures the overlays, and a style written before that forces another layout.
+    this.#placeGuideline(coords.row, TD, isBelowTable, guidelineTop);
     this.#backlight.setPosition(backlightTop);
-    this.#guideline.setPosition(guidelineTop);
+  }
+
+  /**
+   * Gets the overlay table that draws the given row, or `undefined` for a row that scrolls and for a column header.
+   *
+   * @param {number} row Visual row index.
+   * @returns {Table | undefined}
+   */
+  #getFrozenRowTable(row: number) {
+    const { topOverlay, bottomOverlay } = this.hot.view._wt.wtOverlays;
+
+    // a column header has a negative index, which `isFixedRowTop()` takes for a frozen row
+    if (row < 0) {
+      return undefined;
+    }
+
+    if (this.isFixedRowTop(row)) {
+      return topOverlay.clone?.wtTable;
+    }
+
+    return this.isFixedRowBottom(row) ? bottomOverlay.clone?.wtTable : undefined;
+  }
+
+  /**
+   * Tells whether the pointer is in the lower half of a cell, by where the cell is drawn. It reads the pointer's
+   * position in the window: a scroll made since the event moves the page under the pointer, not the pointer.
+   *
+   * @param {HTMLElement} TD The cell to check.
+   * @returns {boolean}
+   */
+  #isPointerBelowMiddle(TD: HTMLElement): boolean {
+    const { top, height } = TD.getBoundingClientRect();
+
+    return (this.#target.eventClientY ?? 0) >= top + (height / 2);
+  }
+
+  /**
+   * Places the guideline. An overlay paints over the master table as a whole (the master is a stacking context), so
+   * a guideline living in the master is covered there however high its `z-index` is. The line goes into the overlay
+   * when the hovered row is drawn in it, and when the overlay covers the line of a scrolling row. It stays in the
+   * master everywhere else, where it scrolls with the rows.
+   *
+   * @param {number} row Visual index of the hovered row.
+   * @param {HTMLElement} TD The hovered cell.
+   * @param {boolean} isBelow `true` when the line goes under the hovered row, `false` when it goes above it.
+   * @param {number} masterTop The guideline position in the master table.
+   */
+  #placeGuideline(row: number, TD: HTMLElement, isBelow: boolean, masterTop: number) {
+    const frozenRowTable = this.#getFrozenRowTable(row);
+    const table = frozenRowTable ?? this.#getOverlayTableOverLine(row, TD, isBelow);
+
+    if (!table) {
+      this.#attachGuideline(this.hot.view._wt.wtTable.hider);
+      this.#guideline.setPosition(masterTop);
+
+      return;
+    }
+
+    const tableHeight = table.TABLE.offsetHeight;
+    // Zoomed out, the browser draws the 1px line thicker. `offsetHeight` would round that fraction away.
+    const lineHeight = parseFloat(
+      this.hot.rootWindow.getComputedStyle(this.#guideline._element!).borderTopWidth) || 1;
+    let boundary;
+
+    if (frozenRowTable) {
+      boundary = TD.offsetTop + (isBelow ? TD.offsetHeight : 0);
+    } else {
+      // a covered line goes to the edge of the overlay that covers it, the closest place where it can be seen
+      boundary = isBelow ? 0 : tableHeight;
+    }
+
+    this.#attachGuideline(table.hider);
+    // The overlay clips anything outside its table.
+    this.#guideline.setPosition(Math.min(Math.max(boundary - 1, 0), tableHeight - lineHeight));
+  }
+
+  /**
+   * Gets the overlay table that covers the line above or under a scrolling row: the column headers and the frozen top
+   * rows can cover a line above it, the frozen bottom rows a line under it. The row can be next to the overlay or
+   * partly under it.
+   *
+   * @param {number} row Visual index of the hovered row.
+   * @param {HTMLElement} TD The hovered cell.
+   * @param {boolean} isBelow `true` when the line goes under the hovered row, `false` when it goes above it.
+   * @returns {Table | undefined}
+   */
+  #getOverlayTableOverLine(row: number, TD: HTMLElement, isBelow: boolean) {
+    const { topOverlay, bottomOverlay } = this.hot.view._wt.wtOverlays;
+    const overlay = isBelow ? bottomOverlay : topOverlay;
+    const table = overlay.shouldBeRendered() ? overlay.clone?.wtTable : undefined;
+
+    // an overlay whose rows are all hidden is empty and covers nothing
+    if (row < 0 || !table || table.TABLE.offsetHeight === 0) {
+      return undefined;
+    }
+
+    const rowRect = TD.getBoundingClientRect();
+    const overlayRect = table.TABLE.getBoundingClientRect();
+    const distance = isBelow ? overlayRect.top - rowRect.bottom : rowRect.top - overlayRect.bottom;
+
+    // one pixel of slack: zoomed, the edges of two touching boxes differ by a fraction
+    return distance <= 1 ? table : undefined;
+  }
+
+  /**
+   * Moves the guideline into the given hider, unless it is already there. A guideline that was never appended is
+   * left alone: the header press appends it together with the backlight, and appending it here first would make that
+   * check skip the backlight.
+   *
+   * @param {HTMLElement} hider The hider of the table to draw the guideline in.
+   */
+  #attachGuideline(hider: HTMLElement) {
+    if (this.#guideline.isAppended() && this.#guideline._element!.parentElement !== hider) {
+      this.#guideline.appendTo(hider);
+    }
   }
 
   /**
@@ -689,6 +807,7 @@ export class ManualRowMove extends BasePlugin {
       });
 
       this.#target.eventPageY = event.pageY;
+      this.#target.eventClientY = event.clientY;
       this.#target.coords = coords;
       this.#target.TD = TD;
       this.#rowsToMove = this.prepareRowsToMoving();
@@ -728,6 +847,7 @@ export class ManualRowMove extends BasePlugin {
    */
   #onDragMove = (event: Event) => {
     this.#target.eventPageY = (event as MouseEvent).pageY;
+    this.#target.eventClientY = (event as MouseEvent).clientY;
     this.refreshPositions();
   };
 
@@ -811,7 +931,7 @@ export class ManualRowMove extends BasePlugin {
     const target = this.#target.row;
     const rowsLen = this.#rowsToMove.length;
 
-    removeClass(this.hot.rootElement, [CSS_ON_MOVING, CSS_SHOW_UI]);
+    this.#endDrag();
     this.#syncSelectionClass();
 
     // A press that never traveled is a click, not a move, so it fires no move hook.
@@ -861,6 +981,15 @@ export class ManualRowMove extends BasePlugin {
   }
 
   /**
+   * Hides the drag's UI and puts the guideline back into the master table.
+   */
+  #endDrag() {
+    this.#attachGuideline(this.hot.view._wt.wtTable.hider);
+
+    removeClass(this.hot.rootElement, [CSS_ON_MOVING, CSS_SHOW_UI]);
+  }
+
+  /**
    * Ends a row drag without a move: forgets the rows it holds and removes the moving classes. The drag
    * controller calls it for every cancel, a data replace (`loadData()`, a sheet switch) included: the rows
    * a drag holds are indexes of the data it started on, and the release would move the rows of the data
@@ -868,7 +997,7 @@ export class ManualRowMove extends BasePlugin {
    */
   #cancelDrag() {
     this.#rowsToMove.length = 0;
-    removeClass(this.hot.rootElement, [CSS_ON_MOVING, CSS_SHOW_UI]);
+    this.#endDrag();
   }
 
   /**

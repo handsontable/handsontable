@@ -59,10 +59,63 @@ for (const direction of ['ltr', 'rtl'] as const) {
       // The drop edge is the inline-start edge of the column the pointer is over.
       expect(Math.abs(rtl ? guideline.right - target.right : guideline.left - target.left), 'guideline edge')
         .toBeLessThanOrEqual(TOLERANCE);
+      expect(await grid.isGuidelineVisible(), 'guideline painted over the end columns').toBe(true);
 
       await grid.releaseMouse();
 
       expect((await grid.firstRow()).slice(-2)).toEqual(['R1C30', 'R1C29']);
+    });
+
+    test('draws the guideline at the line between the scrolling columns and the end columns', async () => {
+      await grid.scrollTo({ left: 100000 });
+      await grid.pressColumnHeader(COLS - 5);
+      await grid.moveOverColumnHeader(COLS - 3, 0.8, rtl);
+
+      const guideline = await grid.guidelineBox();
+      const target = await grid.headerBox(COLS - 3);
+
+      expect(Math.abs(rtl ? guideline.left - target.left : guideline.right - target.right), 'guideline edge')
+        .toBeLessThanOrEqual(TOLERANCE);
+      expect(await grid.isGuidelineVisible(), 'guideline painted at the edge of the end columns').toBe(true);
+
+      await grid.releaseMouse();
+
+      expect((await grid.firstRow()).slice(-4)).toEqual(['R1C28', 'R1C26', 'R1C29', 'R1C30']);
+    });
+
+    test('draws the guideline at the edge of the end columns that partly cover the hovered column', async () => {
+      const hovered = 12;
+
+      await grid.scrollPartlyUnderEndColumns(hovered, COLUMN_WIDTH / 4, rtl);
+      await grid.pressColumnHeader(hovered - 3);
+      await grid.moveOverColumnHeader(hovered, 0.62, rtl);
+
+      const guideline = await grid.guidelineBox();
+      const endColumn = await grid.headerBox(COLS - 2);
+
+      expect(Math.abs(rtl ? guideline.right - endColumn.right : guideline.left - endColumn.left), 'guideline edge')
+        .toBeLessThanOrEqual(TOLERANCE);
+      expect(await grid.isGuidelineVisible(), 'guideline painted at the edge of the end columns').toBe(true);
+
+      await grid.releaseMouse();
+
+      expect((await grid.firstRow()).slice(hovered - 3, hovered + 2))
+        .toEqual(['R1C11', 'R1C12', 'R1C13', 'R1C10', 'R1C14']);
+    });
+
+    test('shows no guideline among the end columns for a scrolling column', async () => {
+      await grid.pressColumnHeader(2);
+      // The control: the same drag shows the line where the column can land.
+      await grid.moveOverColumnHeader(4, 0.2, rtl);
+      expect(await grid.isGuidelineVisible(), 'guideline over a scrolling column').toBe(true);
+
+      await grid.moveOverColumnHeader(COLS - 1, 0.2, rtl);
+      expect(await grid.isGuidelineVisible(), 'guideline between the end columns').toBe(false);
+
+      await grid.moveOverColumnHeader(COLS - 1, 0.8, rtl);
+      expect(await grid.isGuidelineVisible(), 'guideline after the last end column').toBe(false);
+
+      await grid.releaseMouse();
     });
   });
 
@@ -84,6 +137,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
 
       expect(Math.abs(rtl ? guideline.right - target.right : guideline.left - target.left), 'guideline edge')
         .toBeLessThanOrEqual(TOLERANCE);
+      expect(await grid.isGuidelineVisible(), 'guideline painted over the end columns').toBe(true);
 
       await grid.releaseMouse();
 

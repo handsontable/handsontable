@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture - manual row move over frozen rows</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the Playwright
+    // projects, mapped through fixed allowlists to LITERALS so a crafted param can never be
+    // reflected into the document. An ABSENT param keeps the default (main / plain UMD) so the
+    // fixture stays browsable by hand; an unknown value THROWS rather than falling back: a typo
+    // in the project config must be one red leg, never a silently mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    // `Object.hasOwn`, not a bare lookup: a plain object inherits `constructor`, `toString` and
+    // `__proto__`, so `?theme=constructor` would resolve to a truthy inherited value, sail past the
+    // guard below and be written into the document. Only the map's own keys are allowed.
+    const htPick = (map, value, fallback, label) => {
+      const key = value ?? fallback;
+
+      if (!Object.hasOwn(map, key)) {
+        throw new Error('Unknown ?' + label + '= value: ' + JSON.stringify(value));
+      }
+
+      return map[key];
+    };
+
+    window.htTheme = htPick(
+      { main: 'main', horizon: 'horizon', classic: 'classic' }, htParams.get('theme'), 'main', 'theme');
+    // Written into <head> so the themed stylesheet is present before first render.
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+
+    window.htBundle = htPick(
+      { umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' }, htParams.get('bundle'), 'umd', 'bundle');
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    Fixture for a row dragged over frozen rows. The grid has 60 rows, more than it shows. Query params:
+    `top` and `bottom` set fixedRowsTop and fixedRowsBottom (0 to 9, default 0), and `scroll=window` leaves out
+    the height, so the page scrolls the rows instead of the grid. `hidden` hides one row by its index, and
+    `headers=off` leaves out the column headers. Cell (row, col) reads "r<row>c<col>" by PHYSICAL position.
+  -->
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+
+    container.className = `ht-theme-${window.htTheme}`;
+
+    const frozenCount = (name) => {
+      const value = htParams.get(name) ?? '0';
+
+      if (!/^[0-9]$/.test(value)) {
+        throw new Error('Unknown ?' + name + '= value: ' + JSON.stringify(value));
+      }
+
+      return Number(value);
+    };
+    const hiddenRow = htParams.get('hidden');
+
+    if (hiddenRow !== null && !/^[0-9]{1,2}$/.test(hiddenRow)) {
+      throw new Error('Unknown ?hidden= value: ' + JSON.stringify(hiddenRow));
+    }
+
+    const colHeaders = htPick({ on: true, off: false }, htParams.get('headers'), 'on', 'headers');
+    const scroller = htPick({ grid: 'grid', window: 'window' }, htParams.get('scroll'), 'grid', 'scroll');
+
+    window.hot = new Handsontable(container, {
+      data: Array.from({ length: 60 }, (_, row) => Array.from({ length: 4 }, (_, col) => `r${row}c${col}`)),
+      rowHeaders: true,
+      colHeaders,
+      manualRowMove: true,
+      fixedRowsTop: frozenCount('top'),
+      fixedRowsBottom: frozenCount('bottom'),
+      ...(hiddenRow === null ? {} : { hiddenRows: { rows: [Number(hiddenRow)] } }),
+      licenseKey: window.htTestLicenseKey,
+      ...(scroller === 'grid' ? { width: 500, height: 450 } : {}),
+    });
+  </script>
+</body>
+</html>

@@ -378,6 +378,31 @@ export class FixedColumnsEndPage {
   }
 
   /**
+   * Scroll the master holder until the end columns (two of them) cover the far part of a scrolling column.
+   *
+   * @param {number} col Visual column to cover in part.
+   * @param {number} covered How many pixels of the column to cover.
+   * @param {boolean} [rtl] Whether the layout runs right to left.
+   */
+  async scrollPartlyUnderEndColumns(col: number, covered: number, rtl = false): Promise<void> {
+    const firstEndColumn = await this.countCols() - 2;
+    const coveredPart = async() => {
+      const [column, endColumn] = [await this.headerBox(col), await this.headerBox(firstEndColumn)];
+
+      return rtl ? endColumn.right - column.left : column.right - endColumn.left;
+    };
+
+    // First near the column, so that it is drawn and can be measured.
+    await this.scrollTo({ left: (col - 4) * 72 });
+    await expect.poll(() => this.master.locator('thead th', { hasText: 'M' }).count()).toBeGreaterThan(0);
+
+    const left = Math.abs(await this.scrollLeft()) + Math.round(await coveredPart() - covered);
+
+    await this.scrollTo({ left });
+    await expect.poll(async() => Math.abs(await coveredPart() - covered)).toBeLessThanOrEqual(1);
+  }
+
+  /**
    * Scroll the browser window (for a grid the window scrolls) and wait until it got there.
    *
    * @param {{ x: number, y: number }} offset The scroll offsets. `x` is the magnitude: it follows the layout
@@ -540,6 +565,20 @@ export class FixedColumnsEndPage {
       const { left, right, top, bottom } = element.getBoundingClientRect();
 
       return { left, right, top, bottom };
+    });
+  }
+
+  /**
+   * Whether the column move guideline is the topmost element at a body row. Its position alone cannot tell: the
+   * frozen columns paint over a guideline that is at the right place in the table under them.
+   */
+  async isGuidelineVisible(): Promise<boolean> {
+    return this.grid.locator('.ht__manualColumnMove--guideline').evaluate((element) => {
+      const cell = document.querySelector('.ht_master tbody tr:nth-child(2) td')!;
+      const { top, height } = cell.getBoundingClientRect();
+      const { left } = element.getBoundingClientRect();
+
+      return document.elementFromPoint(Math.round(left), top + (height / 2)) === element;
     });
   }
 
