@@ -6,12 +6,12 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T11:05:54.525Z"
+    "at": "2026-12-15T19:14:01.339Z"
   },
   "steps": {
     "tab-to-sales": "link sales handsontable com",
     "read-notice": "the license key for handsontable does not include these features filters they are turned off to add them contact",
     "read-back-to-link": "link sales handsontable com",
-    "shift-tab-to-grid": "value 10 column 3 row 1 alpha 10 tree grid 3 columns 4 rows"
+    "shift-tab-to-grid": "10 column 3 row 1 alpha 10 tree grid 3 columns 4 rows"
   }
 }

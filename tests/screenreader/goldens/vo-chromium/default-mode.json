@@ -6,17 +6,17 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T10:15:13.479Z"
+    "at": "2026-12-15T18:25:48.639Z"
   },
   "steps": {
-    "tab-into-grid": "alpha a1 column 2 row 1 a1 b1 c1 tree grid 4 columns 6 rows",
-    "arrow-right": "bravo b1 column 3 row 1 a1 b1 c1",
-    "arrow-down": "bravo b2 column 3 row 2 a2 b2 c2",
-    "to-row-end": "charlie c2 column 4 row 2 a2 b2 c2",
+    "tab-into-grid": "a1 column 2 row 1 a1 b1 c1 tree grid 4 columns 6 rows",
+    "arrow-right": "b1 column 3 row 1 a1 b1 c1",
+    "arrow-down": "b2 column 3 row 2 a2 b2 c2",
+    "to-row-end": "c2 column 4 row 2 a2 b2 c2",
     "tab-out-forward": "after the grid button",
-    "shift-tab-back-in": "charlie c2 column 4 row 2 a2 b2 c2 tree grid 4 columns 6 rows",
-    "to-row-start": "alpha a2 column 2 row 2 a2 b2 c2",
+    "shift-tab-back-in": "c2 column 4 row 2 a2 b2 c2 tree grid 4 columns 6 rows",
+    "to-row-start": "a2 column 2 row 2 a2 b2 c2",
     "tab-out-backward": "before the grid button",
-    "tab-back-in": "alpha a2 column 2 row 2 a2 b2 c2 tree grid 4 columns 6 rows"
+    "tab-back-in": "a2 column 2 row 2 a2 b2 c2 tree grid 4 columns 6 rows"
   }
 }

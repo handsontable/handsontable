@@ -6,15 +6,15 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T09:55:20.269Z"
+    "at": "2026-12-15T18:06:29.388Z"
   },
   "steps": {
-    "arrow-up-unchecked": "select all rows 1 of 5 selected done unchecked",
-    "space-select-row": "row 1 selected",
+    "arrow-up-unchecked": "unchecked",
+    "space-select-row": "checked row 1 selected",
     "arrow-up-to-header": "select all rows 2 of 5 selected done",
     "space-select-all": "5 of 5 rows selected",
     "space-clear-all": "0 of 5 rows selected",
-    "arrow-down-cleared": "select all rows 0 of 5 selected done unchecked",
-    "arrow-down-cleared-next": "select all rows 0 of 5 selected done unchecked"
+    "arrow-down-cleared": "unchecked",
+    "arrow-down-cleared-next": "unchecked"
   }
 }

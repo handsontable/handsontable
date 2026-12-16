@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T11:08:09.104Z"
+    "at": "2026-12-15T19:15:52.427Z"
   },
   "steps": {
     "loading-shows": "loading alert dialog",
     "arrow-down-while-loading": "",
-    "loading-ends": "company name company 1 column 2 row 2 company 1 country 1 name 1 1 tree grid 5 columns 31 rows",
-    "arrow-down-after-load": "company name company 2 column 2 row 3 company 2 country 2 name 2 2",
+    "loading-ends": "company 1 column 2 row 2 company 1 country 1 name 1 1 tree grid 5 columns 31 rows",
+    "arrow-down-after-load": "company 2 column 2 row 3 company 2 country 2 name 2 2",
     "loading-shows-again": "loading alert dialog",
-    "loading-ends-again": "company name company 2 column 2 row 3 company 2 country 2 name 2 2 tree grid 5 columns 31 rows"
+    "loading-ends-again": "company 2 column 2 row 3 company 2 country 2 name 2 2 tree grid 5 columns 31 rows"
   }
 }

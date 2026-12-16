@@ -6,11 +6,11 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T09:24:04.133Z"
+    "at": "2026-12-15T17:39:28.117Z"
   },
   "steps": {
     "tab-to-badge": "powered by handsontable data grid link",
-    "shift-tab-to-grid": "table c 1 c row 2 c column 4",
+    "shift-tab-to-grid": "table c 1 row 2 c column 4",
     "tab-to-badge-again": "powered by handsontable data grid link"
   }
 }

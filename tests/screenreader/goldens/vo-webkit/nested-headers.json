@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T10:05:44.375Z"
+    "at": "2026-12-15T18:14:48.310Z"
   },
   "steps": {
     "arrow-up-to-header": "this is a very long header title menu pop up",
@@ -16,6 +16,6 @@
     "arrow-left-lowest-level": "h2 menu pop up",
     "arrow-up-middle-level": "h",
     "arrow-down-lowest-again": "h2 menu pop up",
-    "arrow-down-to-cell": "h2 h1"
+    "arrow-down-to-cell": "h1"
   }
 }

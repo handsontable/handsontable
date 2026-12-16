@@ -6,13 +6,13 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T09:24:12.649Z"
+    "at": "2026-12-15T17:39:32.244Z"
   },
   "steps": {
-    "page-down": "a 4 alpha 4 row 5 alpha column 2",
-    "page-down-again": "a 7 alpha 7 row 8 alpha column 2",
-    "to-last-row": "a 200 selected alpha 200 row 201 alpha column 2",
-    "arrow-up": "a 199 selected alpha 199 row 200 alpha column 2",
-    "to-first-row": "a 1 selected alpha 1 row 2 alpha column 2"
+    "page-down": "a 4 4 row 5 alpha column 2",
+    "page-down-again": "a 7 7 row 8 alpha column 2",
+    "to-last-row": "a 200 selected 200 row 201 alpha column 2",
+    "arrow-up": "a 199 selected 199 row 200 alpha column 2",
+    "to-first-row": "a 1 selected 1 row 2 alpha column 2"
   }
 }

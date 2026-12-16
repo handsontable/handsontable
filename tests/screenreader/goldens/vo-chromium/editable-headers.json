@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T10:42:11.430Z"
+    "at": "2026-12-15T18:51:16.951Z"
   },
   "steps": {
     "arrow-up-to-header": "price menu pop up column 3 row name price stock",

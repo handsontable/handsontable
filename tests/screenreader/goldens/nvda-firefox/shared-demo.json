@@ -6,10 +6,10 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T09:24:44.326Z"
+    "at": "2026-12-15T17:39:03.399Z"
   },
   "steps": {
-    "arrow-right-past-hidden": "1 slash 1 slash 20 sell date row 2 sell date column 3",
+    "arrow-right-past-hidden": "1 slash 1 slash 20 row 2 sell date column 3",
     "up-to-header": "sell date column header selected sub menu row 1 column 3",
     "sort-ascending": "sell date column header sub menu sorted ascending row 1 column 3 sorted by sell date ascending",
     "right-to-in-stock": "in stock column header selected sub menu row 1 column 4",

@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T09:22:43.344Z"
+    "at": "2026-12-15T17:37:44.194Z"
   },
   "steps": {
     "to-grid": "table with 5 rows and 6 columns cell row 1 column 2 info column 3 details",

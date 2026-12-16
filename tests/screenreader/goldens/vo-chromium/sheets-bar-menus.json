@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T10:44:52.783Z"
+    "at": "2026-12-15T18:48:55.122Z"
   },
   "steps": {
     "tab-add-sheet": "add sheet button",
@@ -20,6 +20,6 @@
     "down-duplicate": "duplicate menu item group",
     "down-delete": "delete menu item group",
     "down-move-right": "move right menu item group",
-    "close-sheet-menu": "alpha menu pop up collapsed current item button sheets group alpha menu pop up collapsed current item button"
+    "close-sheet-menu": "alpha menu pop up collapsed current item button"
   }
 }

@@ -6,16 +6,16 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T10:11:41.045Z"
+    "at": "2026-12-15T18:20:00.484Z"
   },
   "steps": {
-    "arrow-to-formula-cell": "c 3 formula a1 b1",
+    "arrow-to-formula-cell": "3 formula a1 b1",
     "open-editor": "a1 b1 formula editor list box pop up collapsed combo box",
-    "cancel-edit": "c 3 formula a1 b1",
-    "home-to-first-column": "a 1",
+    "cancel-edit": "3 formula a1 b1",
+    "home-to-first-column": "1",
     "shift-tab-to-bar": "1 formula editor list box pop up collapsed combo box",
     "shift-tab-to-address": "a1 insertion on word a1 between characters and cell address edit text",
     "tab-to-bar": "1 formula editor list box pop up collapsed combo box",
-    "tab-to-grid": "a 1 table 4 columns 6 rows"
+    "tab-to-grid": "1 table 4 columns 6 rows"
   }
 }

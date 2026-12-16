@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T09:41:29.421Z"
+    "at": "2026-12-15T17:53:28.786Z"
   },
   "steps": {
     "open-editor": "6 month stepper",
     "type-date": "1",
-    "commit-datetime": "datetime 01 05 2024 10 15 00",
-    "back-to-committed": "datetime 01 10 2024 09 30 00",
+    "commit-datetime": "01 05 2024 10 15 00",
+    "back-to-committed": "01 10 2024 09 30 00",
     "reopen-editor": "1 month stepper",
-    "cancel-edit": "datetime 01 10 2024 09 30 00"
+    "cancel-edit": "01 10 2024 09 30 00"
   }
 }

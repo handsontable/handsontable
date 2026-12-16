@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T09:44:05.946Z"
+    "at": "2026-12-15T17:56:07.881Z"
   },
   "steps": {
     "open-menu": "insert column left menu item group 1 of 9 menu column menu 9 items",
@@ -17,7 +17,7 @@
     "arrow-down-next": "red checked checkbox",
     "space-uncheck": "unchecked red checkbox",
     "tab-to-ok": "ok button menu column menu 9 items",
-    "apply-filter": "color green table 3 columns 4 rows",
-    "arrow-down-filtered": "color blue"
+    "apply-filter": "green table 3 columns 4 rows",
+    "arrow-down-filtered": "blue"
   }
 }

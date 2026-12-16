@@ -6,12 +6,12 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T10:02:17.361Z"
+    "at": "2026-12-15T18:11:59.423Z"
   },
   "steps": {
-    "down-past-hidden-row": "name level 1 4 of 38 emily wilson",
-    "up-past-hidden-row": "name level 1 2 of 38 jane smith",
-    "up-to-frozen-row": "name level 1 1 of 38 john doe",
+    "down-past-hidden-row": "level 1 4 of 38 emily wilson",
+    "up-past-hidden-row": "level 1 2 of 38 jane smith",
+    "up-to-frozen-row": "level 1 1 of 38 john doe",
     "up-to-header": "name menu pop up",
     "up-to-group-i": "i expanded",
     "up-to-group-e": "e expanded",

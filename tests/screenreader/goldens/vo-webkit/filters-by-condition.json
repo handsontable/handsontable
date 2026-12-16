@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-14T15:55:30.117Z"
+    "at": "2026-12-15T17:54:36.883Z"
   },
   "steps": {
     "open-menu": "clear column menu item group 4 of 9 menu column menu 9 items",
@@ -21,6 +21,6 @@
     "shift-tab-to-menu": "clear column menu item group 4 of 11",
     "shift-tab-to-cancel": "cancel button",
     "shift-tab-to-ok": "ok button",
-    "apply-filter": "price 1890 table 5 columns 2 rows"
+    "apply-filter": "1890 table 5 columns 2 rows"
   }
 }
