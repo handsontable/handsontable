@@ -433,7 +433,7 @@ These keyboard shortcuts move columns or rows without dragging. To activate them
 
 A move steps over hidden columns and rows. While the move runs, the headers of the moving columns or rows show an outline in the color of their text. A screen reader announces the start, the new position at each key press (or that the columns or rows can't move further, or that a move hook refused the move), and the end of the move. With the [`NestedRows`](@/api/nestedRows.md) plugin, the move follows the tree: see [Moving rows](@/guides/rows/row-parent-child/row-parent-child.md#moving-rows). You can also move columns and rows with the **Move column left**, **Move column right**, **Move row up**, and **Move row down** items of the context menu, and move columns with the column menu when you list `move_column_left` and `move_column_right` in it.
 
-With the [`CustomBorders`](@/api/customBorders.md) or [`NestedRows`](@/api/nestedRows.md) plugin enabled, a move you cancel with <kbd>**Escape**</kbd> adds an undo step that changes nothing.
+With the [`CustomBorders`](@/api/customBorders.md) plugin enabled, a move you cancel with <kbd>**Escape**</kbd> adds an undo step that changes nothing. With the [`NestedRows`](@/api/nestedRows.md) plugin enabled, a canceled row move does too.
 
 ### Freeze bar keyboard shortcuts
 

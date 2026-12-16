@@ -1063,7 +1063,7 @@ class DataManager {
       .filter(map => map.getValues().includes(true));
     const rows: (RowObject | null)[] = maps.length > 0 ? this.cache.rows.slice() : [];
 
-    return () => {
+    const restore = () => {
       maps.forEach((map) => {
         const values = map.getValues();
         const next = values.slice();
@@ -1078,6 +1078,13 @@ class DataManager {
 
         map.setValues(next);
       });
+    };
+
+    // One update of the row index for all the maps, so no listener sees one of them moved and another one not yet.
+    return () => {
+      if (maps.length > 0) {
+        this.hot._batchExecutionWithoutHooks(restore);
+      }
     };
   }
 
@@ -1581,7 +1588,8 @@ class DataManager {
    *
    */
   moveRow(fromIndex: number, toIndex: number, moveToCollapsed: boolean, moveToLastChild: boolean) {
-    const moveToLastRow = toIndex === this.hot.countRows();
+    // Counted in the source, as the index is: the grid shows fewer rows when another plugin trims some.
+    const moveToLastRow = toIndex === this.cache.rows.length;
     const fromParent = this.getRowParent(fromIndex)!;
     const indexInFromParent = this.getRowIndexWithinParent(fromIndex);
     const elemToMove = fromParent.__children!.slice(indexInFromParent, indexInFromParent + 1);

@@ -339,8 +339,9 @@ They are written in different places and can drift. Keep this in mind:
   it *preserves* the moved rows' meta where the `DataManager` one blanks it. The `DataManager` one
   journals its removal and insertion with `movesData: true` (`recordMetaRowsShift()`), so UndoRedo maps
   the detach's later cell writes through the move; keep that flag on a caller that moves data rows, and
-  off for a meta-only shift. `#captureCellsMeta()` removes and inserts the meta rows by physical index,
-  one row at a time and by row object, so trimmed rows between the moved ones change nothing. It writes
+  off for a meta-only shift. `#captureCellsMeta()` moves the meta rows by physical index, one row at a time
+  and by row object, so trimmed rows between the moved ones change nothing, with the same flag and every
+  insertion right after its removal (`utils/singleRowMoves.ts`; UndoRedo reads only such a pair as a move). It writes
   the meta back through `setCellMetaObject()`, which takes a **visual** index, so it has to run after
   `captureRowVisibility()` put the trimmed flags on their rows. Three traps ride along, one per fix. Read the destination with
   `getRowIndex(element)` **after** the last `rewriteCache()` — never derive it arithmetically from the
@@ -1039,14 +1040,21 @@ row semantics. Six things look simpler than they are.
 - **The keyboard move and the menu items use the same controller** (`getTreeMoves()`, the `TreeMoves` contract in
   `../../utils/manualMove/keyboardMove.ts`). `run()` makes one step through the normal `dragRows()` path, so the
   hooks, the cell meta, the row heights and the collapsed parents follow as they do for a drag. `captureOrigin()`
-  keeps the tree shape for `Escape`; when rows were added or removed since, or the data was replaced
+  keeps the tree shape for `Escape`, as plain data, because `updatePlugin()` replaces the controller and the data manager; when rows were added or removed since, or the data was replaced
   (`DataManager#canRestoreShape()`), the rows go back by their index instead, so no row is lost. Pinned by
   `__tests__/treeMoves.unit.js` and the `nested rows` block of `tests/e2e/manual-move-keyboard.spec.ts`.
 - **A move takes the flags of TrimRows, Filters and HiddenRows along** (`DataManager#captureRowVisibility()`). Their
   index maps hold physical indexes, and a move rewrites the tree under fixed indexes, so without it a move hid
-  another row and showed the hidden one, and a moved row could disappear. `canDrop()` also refuses a step under a
-  parent another plugin trims. A detach does not do this yet, and the sizes ManualRowResize stores stay on their
-  index too.
+  another row and showed the hidden one, and a moved row could disappear. `canDrop()` allows a
+  parent that another plugin trims or hides, as a drag does: a filter can show children without their parent, and
+  refusing them blocked every step there. `getPosition()` then names no trimmed parent. A detach does not carry the
+  flags yet. After a move and a detach alike, the other row maps stay on their index: the ManualRowResize heights, the
+  RowSelection checks, the EditableHeaders labels, BindRowsWithHeaders, AsyncValues (which also keeps the index in its
+  row state) and the generated row ids (`rowId: true` warns about it). A `trimRows` array that is sent again after a
+  move trims by the physical indexes it lists, so it trims the rows that are there now.
+- **`DataManager#moveRow()` counts the source, never the grid.** Its drop index is physical. Compared with
+  `hot.countRows()`, a drop in the middle of the grid read as a drop after the last row as soon as another plugin
+  trimmed that many rows, and the row landed past its target.
 - **A move keeps the collapsed parents by row object** (`CollapsingUI#keepStashedParentsWhile()`), never by shifting
   their indexes. The index arithmetic this replaced expanded a collapsed parent when a sibling was moved in front of
   it.

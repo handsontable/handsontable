@@ -5,6 +5,7 @@ import { toSingleLine } from '../../../helpers/templateLiteralTag';
 import { recordMetaRowsShift } from '../../../dataMap/dataJournal';
 import type { TreeMoveOrigin, TreeMovePosition, TreeMoves } from '../../../utils/manualMove/keyboardMove';
 import type { NestedRowsShape } from '../data/dataManager';
+import { getSingleRowMoves } from './singleRowMoves';
 
 interface CollapsedRowsStash {
   stash(): void;
@@ -197,7 +198,7 @@ export default class RowMoveController implements TreeMoves {
   /**
    * Tells whether a drop of rows that can move is allowed, and leaves them visible. A drag may drop rows into a
    * collapsed parent, where they disappear. A step never does: the rows could not go any further from there.
-   * A step also never puts rows under a parent that another plugin trims, such as one a filter leaves out.
+   * A parent that another plugin trims or hides is allowed, as for a drag: the rows under it stay visible.
    *
    * @param {number} dropIndex The visual drop index.
    * @returns {boolean}
@@ -209,12 +210,8 @@ export default class RowMoveController implements TreeMoves {
       return false;
     }
 
-    const targetParent = this.getTargetParent(dropIndex === this.hot.countRows(), physicalDropIndex);
-    // With no parent to join, the top-level row above the drop becomes the parent.
-    const parentRow = this.dataManager.getRowIndex(targetParent) ?? physicalDropIndex - 1;
-
-    return !this.hot.rowIndexMapper.isTrimmed(parentRow) &&
-      !this.collapsingUI.areChildrenCollapsed(targetParent);
+    return !this.collapsingUI.areChildrenCollapsed(
+      this.getTargetParent(dropIndex === this.hot.countRows(), physicalDropIndex));
   }
 
   /**
@@ -263,39 +260,52 @@ export default class RowMoveController implements TreeMoves {
    * @returns {TreeMoveOrigin}
    */
   captureOrigin(rows: number[]): TreeMoveOrigin {
-    const shape = this.dataManager.captureShape(undefined);
-    const readPaths = (visualRows: number[]) => visualRows
-      .map(row => this.dataManager.getRowTreePath(this.dataManager.translateTrimmedRow(row))?.join() ?? '')
-      .join('|');
-    const paths = readPaths(rows);
+    return { paths: this.#readPaths(rows), shape: this.dataManager.captureShape(undefined) };
+  }
 
-    return {
-      isReached: currentRows => readPaths(currentRows) === paths,
-      restore: (drag) => {
-        // Data replaced during the move holds other row objects. The move back is then an ordinary one.
-        this.#shapeToRestore = shape && this.dataManager.canRestoreShape(shape) ? shape : null;
+  /**
+   * Tells whether the rows are at the recorded place.
+   *
+   * @param {TreeMoveOrigin} origin The recorded place.
+   * @param {number[]} rows The visual indexes of the rows.
+   * @returns {boolean}
+   */
+  isAtOrigin(origin: TreeMoveOrigin, rows: number[]): boolean {
+    return this.#readPaths(rows) === origin.paths;
+  }
 
-        try {
-          return this.run(drag);
-        } finally {
-          this.#shapeToRestore = null;
-        }
-      },
-    };
+  /**
+   * Puts the tree back as it was when the place was recorded. Data replaced since holds other row objects: the move back
+   * is then an ordinary one.
+   *
+   * @param {TreeMoveOrigin} origin The recorded place.
+   * @param {Function} drag Makes the move.
+   * @returns {boolean} `true` when the rows moved.
+   */
+  restore(origin: TreeMoveOrigin, drag: () => void): boolean {
+    const shape = origin.shape as NestedRowsShape | undefined;
+
+    this.#shapeToRestore = shape && this.dataManager.canRestoreShape(shape) ? shape : null;
+
+    try {
+      return this.run(drag);
+    } finally {
+      this.#shapeToRestore = null;
+    }
   }
 
   /**
    * Gets where a row sits in the tree, for the announcement of a step.
    *
    * @param {number} row The visual index of the row.
-   * @returns {TreeMovePosition|null}
+   * @returns {TreeMovePosition|null} `null` when there is no parent to name, such as one that another plugin trims.
    */
   getPosition(row: number): TreeMovePosition | null {
     const physicalRow = this.dataManager.translateTrimmedRow(row);
     const treePosition = this.dataManager.getRowTreePosition(physicalRow);
     const parentRow = this.dataManager.getRowIndex(this.dataManager.getRowParent(physicalRow));
 
-    if (treePosition === null || parentRow === null) {
+    if (treePosition === null || parentRow === null || this.hot.rowIndexMapper.isTrimmed(parentRow)) {
       return null;
     }
 
@@ -305,6 +315,18 @@ export default class RowMoveController implements TreeMoves {
       childPosition: treePosition.position,
       childCount: treePosition.setSize,
     };
+  }
+
+  /**
+   * Reads the paths of the rows in the tree.
+   *
+   * @param {number[]} rows The visual indexes of the rows.
+   * @returns {string}
+   */
+  #readPaths(rows: number[]): string {
+    return rows
+      .map(row => this.dataManager.getRowTreePath(this.dataManager.translateTrimmedRow(row))?.join() ?? '')
+      .join('|');
   }
 
   /**
@@ -323,25 +345,27 @@ export default class RowMoveController implements TreeMoves {
     }));
 
     return () => {
-      // From the last row up, so a removal does not move the rows that are still to be removed.
-      movedRows.sort((a, b) => b.physicalRow - a.physicalRow).forEach(({ physicalRow }) => {
-        recordMetaRowsShift(this.hot, false, physicalRow, 1);
-        metaManager.removeRow(physicalRow, 1);
+      const moves = movedRows.flatMap(({ physicalRow, row, cells }) => {
+        const finalRow = this.dataManager.getRowIndex(row);
+
+        return finalRow === null ? [] : [{ from: physicalRow, to: finalRow, cells }];
       });
 
-      // From the first row down, so every insertion lands on the final index of the row.
-      movedRows
-        .map(({ row, cells }) => ({ physicalRow: this.dataManager.getRowIndex(row) ?? 0, cells }))
-        .sort((a, b) => a.physicalRow - b.physicalRow)
-        .forEach(({ physicalRow, cells }) => {
-          recordMetaRowsShift(this.hot, true, physicalRow, 1);
-          metaManager.createRow(physicalRow, 1);
+      // Every removal is recorded right before its insertion: UndoRedo reads only such a pair as a move of the data, and
+      // maps a cell that a listener writes in the same step through it.
+      getSingleRowMoves(moves).forEach(({ from, to }) => {
+        recordMetaRowsShift(this.hot, false, from, 1, true);
+        metaManager.removeRow(from, 1);
+        recordMetaRowsShift(this.hot, true, to, 1, true);
+        metaManager.createRow(to, 1);
+      });
 
-          cells.forEach(({ physicalColumn, meta }) => {
-            this.hot.setCellMetaObject(
-              this.hot.toVisualRow(physicalRow), this.hot.toVisualColumn(physicalColumn) ?? physicalColumn, meta);
-          });
+      moves.forEach(({ to, cells }) => {
+        cells.forEach(({ physicalColumn, meta }) => {
+          this.hot.setCellMetaObject(
+            this.hot.toVisualRow(to), this.hot.toVisualColumn(physicalColumn) ?? physicalColumn, meta);
         });
+      });
     };
   }
 
@@ -370,24 +394,28 @@ export default class RowMoveController implements TreeMoves {
       // Stash the current state of collapsed rows
       this.collapsingUI.collapsedRowsStash.stash();
 
-      // The physical indexes stay in place while the rows move under them, so each of these follows the row objects.
-      const restoreRowSizeOrigins = this.dataManager.captureRowSizeOrigins();
-      const restoreRowVisibility = this.dataManager.captureRowVisibility();
-      const restoreCellsMeta = this.#captureCellsMeta(physicalRows);
+      try {
+        // The physical indexes stay in place while the rows move under them, so each of these follows the row objects.
+        const restoreRowSizeOrigins = this.dataManager.captureRowSizeOrigins();
+        const restoreRowVisibility = this.dataManager.captureRowVisibility();
+        const restoreCellsMeta = this.#captureCellsMeta(physicalRows);
 
-      this.collapsingUI.keepStashedParentsWhile(rewriteTree);
-      restoreRowSizeOrigins?.();
-      restoreRowVisibility();
-      restoreCellsMeta();
+        this.collapsingUI.keepStashedParentsWhile(rewriteTree);
+        this.#hasMoved = true;
+        restoreRowSizeOrigins?.();
+        restoreRowVisibility();
+        restoreCellsMeta();
 
-      if (!this.#isRunning) {
-        // A drag selects the moved rows after the move, so the stash does not put the selection back on the rows it was
-        // on before (DEV-509).
-        this.collapsingUI.dropSelectionRecords();
+      } finally {
+        if (!this.#isRunning) {
+          // A drag selects the moved rows after the move, so the stash does not put the selection back on the rows it
+          // was on before (DEV-509).
+          this.collapsingUI.dropSelectionRecords();
+        }
+
+        // A cell meta listener can throw: the parents collapse again all the same.
+        this.collapsingUI.collapsedRowsStash.applyStash(false);
       }
-
-      this.collapsingUI.collapsedRowsStash.applyStash(false);
-      this.#hasMoved = true;
 
     } finally {
       this.#isRewriting = false;

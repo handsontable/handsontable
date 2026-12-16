@@ -38,7 +38,8 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   left three undo steps behind `Escape` that cancelled out. Known limit: with `customBorders` on, `Escape` still leaves
   a step that changes nothing, because CustomBorders records its state as a version that every move raises, the move
   back included. Do not drop the raise on a move: undoing a real move rebuilds the borders only when the version
-  differs. The keyboard shortcuts guide names the limit. A menu step is not inside a keyboard move, so it is one undo
+  differs. NestedRows has the same limit for a row move: it records versions of the tree and the cell meta shifts. The
+  keyboard shortcuts guide names both. A menu step is not inside a keyboard move, so it is one undo
   step of its own.
 - **The undo step is described in `#finish()`, through the hold.** Each arrow step runs one level down in the
   transaction (`resume()` adds a level and `drag*()` opens its own operation inside), where `describe()` is
@@ -107,6 +108,9 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
     `onSelectionChange` and `onGridLeft` from ending the mode then.
   - A visual index does not name a place in a tree: the same index can belong to another parent. "Is the block where
     it started" and the way back of `Escape` go through `captureOrigin()`, never through `getRestoreDropIndex()`.
+  - What `captureOrigin()` returns is plain data, and `isAtOrigin()` and `restore()` are asked of the CURRENT
+    `getTree()`. Every `updateSettings()` that carries `nestedRows` builds a new data manager and a new controller, and
+    a wrapper sends it on each render, so an origin that closed over the old ones left the row under the wrong parent.
 - **A step passes the nearest visible index, and lands where a pointer drop would.** Hidden indexes in between are
   stepped over. The index after the passed one comes from the plugin (`dropIndexAfter()`): the column plugin steps
   over the hidden columns after it, the row plugin asks `getLowerHalfDropIndex()`, with its band and merged-cell

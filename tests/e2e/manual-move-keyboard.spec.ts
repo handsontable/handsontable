@@ -691,6 +691,55 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.tree()).toEqual(TREE);
     });
 
+    test('a step up past a top-level row without children makes it the parent too', async() => {
+      await grid.rowHeader(9).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowUp');
+
+      await expect(grid.politeRegion()).toHaveText('Moved to row 9 of 10. Parent row 8, level 2, 1 of 1.');
+      expect((await grid.tree()).slice(7)).toEqual(['Legal', '- Noah', 'Sales']);
+
+      await press('Escape');
+      expect(await grid.tree()).toEqual(TREE);
+    });
+
+    test('Escape puts the row back when the settings were sent again during the move', async() => {
+      await grid.rowHeader(3).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+      // a wrapper sends the plugin options again on every render
+      await grid.updateSettings({ nestedRows: true, manualRowMove: true });
+      await press('ArrowDown');
+      await grid.updateSettings({ nestedRows: true, manualRowMove: true });
+      expect((await grid.tree()).slice(3, 7)).toEqual(['Marketing', '- James', '- Tom', '- Eva']);
+
+      await press('Escape');
+
+      await expect(grid.politeRegion()).toHaveText('Canceled.');
+      expect(await grid.tree()).toEqual(TREE);
+      expect(await grid.selected()).toEqual([[3, -1, 3, 1]]);
+    });
+
+    test('a step names a parent that is scrolled out of view by the text its header shows', async() => {
+      const names = Array.from({ length: 60 }, (_, index) => `Person ${index + 1}`);
+
+      await grid.rebuild({
+        data: [{ name: 'Team', __children: names.map(name => ({ name })) }],
+        columns: [{ data: 'name' }],
+        rowHeaders: ['<b>R&amp;D</b>', ...names],
+        nestedRows: true,
+        height: 200,
+      });
+      await grid.selectCells([[50, 0, 50, 0]]);
+      await grid.rowHeader(3).click();
+      // the first header the grid still draws is not the parent's
+      await expect(grid.rowHeader(0)).toContainText('Person');
+      const row = (await grid.selected())![0]![0]!;
+
+      await press('ControlOrMeta+Alt+g', 'ArrowDown');
+
+      await expect(grid.politeRegion())
+        .toHaveText(`Moved to row ${row + 2} of 61. Parent row R&D, level 2, ${row + 1} of 60.`);
+    });
+
     test('a step skips a collapsed parent, which stays collapsed', async() => {
       await grid.collapseParent(4);
       await grid.rowHeader(3).click();

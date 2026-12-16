@@ -118,23 +118,33 @@ export interface TreeMoves {
    */
   captureOrigin(indexes: number[]): TreeMoveOrigin;
   /**
+   * Tells whether the indexes are at the recorded place.
+   */
+  isAtOrigin(origin: TreeMoveOrigin, indexes: number[]): boolean;
+  /**
+   * Puts the tree back as it was when the place was recorded. It runs `drag` like `run()` does, so the move hooks fire
+   * and can refuse it.
+   */
+  restore(origin: TreeMoveOrigin, drag: () => void): boolean;
+  /**
    * Gets where an index sits in the tree, or `null` when the tree does not know it.
    */
   getPosition(index: number): TreeMovePosition | null;
 }
 
 /**
- * The place in the tree a keyboard move started from.
+ * The place in the tree a keyboard move started from. It is plain data, because a settings update during the move can
+ * replace the `TreeMoves` that recorded it: always hand it to the current one.
  */
 export interface TreeMoveOrigin {
   /**
-   * Tells whether the indexes are at that place.
+   * The paths of the indexes in the tree.
    */
-  isReached(indexes: number[]): boolean;
+  readonly paths: string;
   /**
-   * Puts the tree back as it was. It runs `drag` like `TreeMoves#run()` does, so the move hooks fire and can refuse it.
+   * The recorded tree, readable only by the plugin that recorded it.
    */
-  restore(drag: () => void): boolean;
+  readonly shape: object | undefined;
 }
 
 /**
@@ -767,9 +777,11 @@ export class KeyboardMove {
    * @returns {boolean}
    */
   #isAtOrigin(start: number): boolean {
-    return this.#origin === null ?
+    const tree = this.#getTree();
+
+    return this.#origin === null || tree === null ?
       start === this.#originStart :
-      this.#origin.isReached(this.#indexesOf({ start, end: start + this.#blockLength - 1 }));
+      tree.isAtOrigin(this.#origin, this.#indexesOf({ start, end: start + this.#blockLength - 1 }));
   }
 
   /**
@@ -811,7 +823,7 @@ export class KeyboardMove {
 
     try {
       if (tree) {
-        moved = origin ? origin.restore(drag) : tree.run(drag);
+        moved = origin ? tree.restore(origin, drag) : tree.run(drag);
       } else {
         moved = drag();
       }

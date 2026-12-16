@@ -140,16 +140,16 @@ describe('NestedRows tree moves', () => {
     moves().run(drag(['A2', 'A3'], rowOf('C')));
     expect(tree()).toBe('A(A1(a b)) B(B1 B2) T(A2 A3) C(C1)');
     expect(marks()).toEqual(['T=T', 'A2=A2', 'A3=A3']);
-    expect(origin.isReached([rowOf('A2'), rowOf('A3')])).toBe(false);
+    expect(moves().isAtOrigin(origin, [rowOf('A2'), rowOf('A3')])).toBe(false);
 
     hot.addHook('afterRowMove', afterRowMove);
-    expect(origin.restore(drag(['A2', 'A3'], 4))).toBe(true);
+    expect(moves().restore(origin, drag(['A2', 'A3'], 4))).toBe(true);
 
     expect(tree()).toBe('A(A1(a b) A2 A3) B(B1 B2) T C(C1)');
     expect(data[2]).toEqual({ name: 'T' });
     expect(marks()).toEqual(['A2=A2', 'A3=A3', 'T=T']);
     expect(heights()).toEqual(initialHeights);
-    expect(origin.isReached([rowOf('A2'), rowOf('A3')])).toBe(true);
+    expect(moves().isAtOrigin(origin, [rowOf('A2'), rowOf('A3')])).toBe(true);
     expect(afterRowMove).toHaveBeenCalledTimes(1);
   });
 
@@ -159,7 +159,7 @@ describe('NestedRows tree moves', () => {
     moves().run(drag(['A2'], rowOf('B1')));
     hot.alter('insert_row_below', hot.countRows() - 1);
     hot.setDataAtCell(hot.countRows() - 1, 0, 'new');
-    origin.restore(drag(['A2'], rowOf('A3')));
+    moves().restore(origin, drag(['A2'], rowOf('A3')));
 
     expect(tree()).toBe('A(A1(a b) A2 A3) B(B1 B2) T C(C1 new)');
   });
@@ -210,8 +210,8 @@ describe('NestedRows tree moves', () => {
     });
 
     it('moves the trimmed rows and the cell meta back with one undo', () => {
-      hot.updateSettings({ trimRows: [physicalNames().indexOf('A2')] });
       tagRows();
+      hot.updateSettings({ trimRows: [physicalNames().indexOf('A2')] });
 
       const before = names();
 
@@ -220,23 +220,48 @@ describe('NestedRows tree moves', () => {
 
       expect(tree()).toBe('A(A1(a b) A2 A3) B(B1 B2) T C(C1)');
       expect(names()).toBe(before);
+      expect(tagged()).toEqual(physicalNames());
 
       hot.getPlugin('undoRedo').redo();
 
       expect(tree()).toBe('A(A3 A1(a b) A2) B(B1 B2) T C(C1)');
       expect(names()).toBe('A A3 A1 a b B B1 B2 T C C1');
+      expect(tagged()).toEqual(physicalNames());
     });
 
-    it('refuses a step into a parent that is trimmed', () => {
-      hot.updateSettings({ trimRows: ['C', 'C1'].map(name => physicalNames().indexOf(name)) });
+    it('moves a row among its siblings while their parent is trimmed, and names no parent', () => {
+      hot.updateSettings({ trimRows: [physicalNames().indexOf('B')] });
 
-      expect(moves().canDrop(hot.countRows())).toBe(false);
       expect(moves().canDrop(rowOf('T'))).toBe(true);
+      expect(moves().run(drag(['B1'], rowOf('T')))).toBe(true);
 
-      hot.updateSettings({ trimRows: [physicalNames().indexOf('T')] });
+      expect(tree()).toBe('A(A1(a b) A2 A3) B(B2 B1) T C(C1)');
+      expect(moves().getPosition(rowOf('B1'))).toBeNull();
+      expect(moves().getPosition(rowOf('A2'))).toMatchObject({ parent: '1', childPosition: 2, childCount: 3 });
+    });
 
-      expect(moves().canDrop(rowOf('C'))).toBe(false);
-      expect(moves().canDrop(rowOf('C1'))).toBe(true);
+    it('drops a row before the row it was dropped on, whatever the number of the trimmed rows is', () => {
+      const all = physicalNames();
+
+      all.filter(name => name !== 'B2').forEach((trimmed) => {
+        hot.updateSettings({ trimRows: [all.indexOf(trimmed)] });
+
+        const shown = names().split(' ');
+        const before = tree();
+
+        shown.slice(1).filter((name, index) => name !== 'B2' && shown[index] !== 'B2').forEach((target) => {
+          const origin = moves().captureOrigin([rowOf('B2')]);
+
+          drag(['B2'], rowOf(target))();
+
+          expect(`${trimmed}: ${names()}`).toBe(`${trimmed}: ${shown
+            .filter(name => name !== 'B2').flatMap(name => (name === target ? ['B2', name] : [name])).join(' ')}`);
+
+          moves().restore(origin, drag(['B2'], rowOf('B2') > 1 ? 1 : 3));
+
+          expect(tree()).toBe(before);
+        });
+      });
     });
 
     it('moves several rows and puts them back when a trimmed row sits between them', () => {
@@ -251,10 +276,65 @@ describe('NestedRows tree moves', () => {
       expect(names()).toBe('A A1 a B B1 b A3 B2 T C C1');
       expect(tagged()).toEqual(physicalNames());
 
-      expect(origin.restore(drag(['b', 'A3'], rowOf('B')))).toBe(true);
+      expect(moves().restore(origin, drag(['b', 'A3'], rowOf('B')))).toBe(true);
       expect(tree()).toBe(before);
       expect(names()).toBe('A A1 a b A3 B B1 B2 T C C1');
       expect(tagged()).toEqual(physicalNames());
     });
+  });
+
+  it('puts the rows back after the plugin was set up again during the move', () => {
+    const before = tree();
+    const origin = moves().captureOrigin([rowOf('b')]);
+
+    moves().run(drag(['b'], rowOf('A3')));
+    hot.updateSettings({ nestedRows: true, manualRowMove: true });
+    expect(moves().isAtOrigin(origin, [rowOf('b')])).toBe(false);
+
+    expect(moves().restore(origin, drag(['b'], rowOf('A2')))).toBe(true);
+    expect(tree()).toBe(before);
+    expect(moves().isAtOrigin(origin, [rowOf('b')])).toBe(true);
+  });
+
+  it('makes an ordinary move back when the data was replaced during the move', () => {
+    const origin = moves().captureOrigin([rowOf('A2')]);
+
+    moves().run(drag(['A2'], rowOf('B')));
+    data = JSON.parse(JSON.stringify(data));
+    hot.updateSettings({ data });
+
+    expect(tree()).toBe('A(A1(a b) A3 A2) B(B1 B2) T C(C1)');
+    expect(moves().restore(origin, drag(['A2'], rowOf('A3')))).toBe(true);
+    expect(tree()).toBe('A(A1(a b) A2 A3) B(B1 B2) T C(C1)');
+  });
+
+  it('collapses the parents again and counts the move when a cell meta listener throws', () => {
+    hot.setCellMeta(rowOf('A3'), 0, 'tag', 'A3');
+    collapse('B');
+    hot.addHookOnce('afterSetCellMeta', () => {
+      throw new Error('from the listener');
+    });
+
+    expect(() => moves().run(drag(['A3'], rowOf('A1')))).toThrow('from the listener');
+
+    expect(moves().hasMoved()).toBe(true);
+    expect(names()).toBe('A A3 A1 a b A2 B T C C1');
+  });
+
+  it('undoes a move together with a cell edit its `afterRowMove` listener made', () => {
+    const before = tree();
+
+    hot.addHookOnce('afterRowMove', () => {
+      hot.setDataAtCell(rowOf('A2'), 0, 'edited');
+    });
+    drag(['A2', 'A3'], rowOf('B2'))();
+
+    expect(tree()).toBe('A(A1(a b)) B(B1 edited A3 B2) T C(C1)');
+
+    hot.getPlugin('undoRedo').undo();
+    expect(tree()).toBe(before);
+
+    hot.getPlugin('undoRedo').redo();
+    expect(tree()).toBe('A(A1(a b)) B(B1 edited A3 B2) T C(C1)');
   });
 });

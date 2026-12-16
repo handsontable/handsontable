@@ -8,7 +8,7 @@ import ContextMenuUI from './ui/contextMenu';
 import { isValidDataSource } from './utils/isValidDataSource';
 import { error } from '../../helpers/console';
 import { hasOwnProperty } from '../../helpers/object';
-import { stripTags } from '../../helpers/string';
+import { htmlToPlainText } from '../../helpers/string';
 import type { TrimmingMap } from '../../translations';
 import { EDITOR_EDIT_GROUP as SHORTCUTS_GROUP_EDITOR, GRID_GROUP } from '../../shortcuts/contexts';
 import RowMoveController from './utils/rowMoveController';
@@ -1595,7 +1595,7 @@ export class NestedRows extends BasePlugin {
    * rather than from `rowHeaders`, because a header configured as HTML would otherwise be announced
    * with its markup. A gesture starts on the row or on its header, so that header is rendered whenever
    * the grid shows row headers. The parent of a moved row can be scrolled out of view: its header is then
-   * read from the settings, without its tags.
+   * read from the settings, as the text its HTML shows.
    *
    * @param {number} physicalRow Physical row index.
    * @returns {string}
@@ -1610,7 +1610,7 @@ export class NestedRows extends BasePlugin {
     let rowHeader = this.hot.getCell(visualRow, -1, true)?.querySelector('.rowHeader')?.textContent;
 
     if (typeof rowHeader !== 'string') {
-      rowHeader = this.hot.hasRowHeaders() ? stripTags(String(this.hot.getRowHeader(visualRow))) : '';
+      rowHeader = this.hot.hasRowHeaders() ? htmlToPlainText(String(this.hot.getRowHeader(visualRow))) : '';
     }
 
     return rowHeader.trim() === '' ? `${visualRow + 1}` : rowHeader.trim();
