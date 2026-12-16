@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-16T10:53:40.563Z",
+  "generatedAt": "2026-12-16T11:21:45.046Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 534,
+    "tests": 536,
     "needsTicket": 43,
     "quarantined": 1,
-    "entries": 3012
+    "entries": 3018
   },
   "rows": [
     {
@@ -1607,6 +1607,76 @@
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/web-font-load.spec.ts|Web font loaded after the first draw › measures the rows again once the column re-measure ends",
+      "tier": "playwright",
+      "file": "e2e/web-font-load.spec.ts",
+      "line": 623,
+      "title": "Web font loaded after the first draw › measures the rows again once the column re-measure ends",
+      "count7": 3,
+      "count30": 3,
+      "countAll": 3,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox",
+        "e2e-horizon",
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-16T11:20:33Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49775882566",
+        "branch": "feature/DEV-4432_AutoRowSize-scroll-while-measuring",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/web-font-load.spec.ts|Web font loaded after the first draw › measures the rows again once the column re-measure ends after AutoColumnSize was turned off and on",
+      "tier": "playwright",
+      "file": "e2e/web-font-load.spec.ts",
+      "line": 650,
+      "title": "Web font loaded after the first draw › measures the rows again once the column re-measure ends after AutoColumnSize was turned off and on",
+      "count7": 3,
+      "count30": 3,
+      "countAll": 3,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox",
+        "e2e-horizon",
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-16T11:20:33Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49775882566",
+        "branch": "feature/DEV-4432_AutoRowSize-scroll-while-measuring",
+        "leg": "e2e-firefox",
+        "status": "failed",
+        "error": "Error: expect(received).toBe(expected) // Object.is equality",
         "source": "ci"
       },
       "needsTicket": false
