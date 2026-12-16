@@ -1,10 +1,10 @@
 import { test, expect, THEMES_TAG, BUNDLES_TAG } from '../fixtures/test';
 import { LicenseCapabilitiesPage } from '../fixtures/pages/LicenseCapabilitiesPage';
 
-const FILTERS_MESSAGE = 'The license key for Handsontable does not include these features: Filters ' +
+const FILTERS_MESSAGE = 'The license key for Handsontable DataGrid does not include these features: Filters ' +
   '(feat:filters). They are turned off. To add them, contact sales@handsontable.com.';
 // The bar can reach the end user, so it names the features without their tokens.
-const FILTERS_BAR_MESSAGE = 'The license key for Handsontable does not include these features: Filters. ' +
+const FILTERS_BAR_MESSAGE = 'The license key for Handsontable DataGrid does not include these features: Filters. ' +
   'They are turned off. To add them, contact sales@handsontable.com.';
 
 /**

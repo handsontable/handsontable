@@ -5366,15 +5366,9 @@ export default (): Record<string, unknown> => {
      * | A string with your [commercial license key](@/guides/getting-started/license-key/license-key.md#commercial-license) | For [commercial use](@/guides/technical-specification/software-license/software-license.md#commercial-use)         |
      * | A string with your [entitlement license key](@/guides/getting-started/license-key/license-key.md#entitlement-license-keys) (plain-English text ending with a `[...]` block) | For trial, subscription, or perpetual use |
      *
-     * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` key, and its second form
-     * `'ht68e-1f2b7-47158-70b05-0842f'`, are not valid keys: they lock the grid, as any invalid key does.
+     * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` key is not a valid key: it locks the
+     * grid, as any invalid key does.
      * See [Get a license key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
-     *
-     * An entitlement license key can name one or more tiers. The grid turns on the features of those
-     * tiers, and a plugin they do not include stays off: the console and the bar under the grid name it.
-     * The plugin's option keeps the value you set, so passing a key whose tier includes the feature
-     * through `updateSettings()` turns the plugin on. A key that names no tier turns on every feature. See
-     * [Keys that name a tier](@/guides/getting-started/license-key/license-key.md#keys-that-name-a-tier).
      *
      * Read more:
      * - [License key](@/guides/getting-started/license-key/license-key.md)

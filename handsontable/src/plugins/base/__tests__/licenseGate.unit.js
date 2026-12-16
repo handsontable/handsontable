@@ -17,10 +17,10 @@ const BASE_FEATURES = [
   'feat:view_state',
 ];
 
-const FILTERS_MESSAGE = 'The license key for Handsontable does not include these features: Filters ' +
+const FILTERS_MESSAGE = 'The license key for Handsontable DataGrid does not include these features: Filters ' +
   '(feat:filters). They are turned off. To add them, contact sales@handsontable.com.';
 // The bar can reach the end user, so it names the features without their tokens.
-const FILTERS_BAR_MESSAGE = 'The license key for Handsontable does not include these features: Filters. ' +
+const FILTERS_BAR_MESSAGE = 'The license key for Handsontable DataGrid does not include these features: Filters. ' +
   'They are turned off. To add them, contact sales@handsontable.com.';
 
 /**
@@ -147,7 +147,7 @@ describe('BasePlugin license gate', () => {
       expect(hot.getPlugin('undoRedo').enabled).toBe(false);
       expect(hot.getPlugin('autoColumnSize').enabled).toBe(true);
       expect(missingFeatureErrors()).toEqual([
-        'The license key for Handsontable does not include these features: Autofill (feat:autofill), ' +
+        'The license key for Handsontable DataGrid does not include these features: Autofill (feat:autofill), ' +
         'Copy and paste (feat:copy_paste), Drag to scroll (feat:drag_to_scroll), Undo and redo ' +
         '(feat:undo_redo). They are turned off. To add them, contact sales@handsontable.com.',
       ]);
