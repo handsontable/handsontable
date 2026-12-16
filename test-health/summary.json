@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-16T12:24:09.644Z",
+  "generatedAt": "2026-12-16T13:34:55.515Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -2494,74 +2494,6 @@
       "needsTicket": false
     },
     {
-      "key": "playwright|e2e/formula-builder-picking.spec.ts|formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
-      "tier": "playwright",
-      "file": "e2e/formula-builder-picking.spec.ts",
-      "line": 701,
-      "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
-      "count7": 0,
-      "count30": 2,
-      "countAll": 12,
-      "runs30": 1,
-      "flakyRuns30": 1,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-firefox"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-16T13:28:05Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43868103479/attempts/2",
-        "branch": "feature/DEV-3995_Migration-Codemod-MVP",
-        "leg": "e2e-firefox",
-        "status": "flaky",
-        "error": "Error: expect(locator).toHaveValue(expected) failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/formula-builder-picking.spec.ts|formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page and extends the range",
-      "tier": "playwright",
-      "file": "e2e/formula-builder-picking.spec.ts",
-      "line": 672,
-      "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page and extends the range",
-      "count7": 0,
-      "count30": 2,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 1,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-firefox",
-        "e2e-horizon-min"
-      ],
-      "statuses": [
-        "failed",
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-16T13:08:01Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43864708557/attempts/2",
-        "branch": "feature/DEV-4034_Pending-write-follows-column",
-        "leg": "e2e-horizon-min",
-        "status": "flaky",
-        "error": "Error: expect(locator).toBeInViewport() failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
       "key": "jasmine|handsontable/src/plugins/mergeCells/__tests__/hiddenRows.spec.js|MergeCells cooperation with hidden rows should display properly high merged cell containing hidden columns (virtualized)",
       "tier": "jasmine",
       "file": "handsontable/src/plugins/mergeCells/__tests__/hiddenRows.spec.js",
@@ -4234,6 +4166,74 @@
         "leg": "cross-browser/webkit",
         "status": "failed",
         "error": "differs from base/develop (full tier); render sha256 e6bc06fa9f3c",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/formula-builder-picking.spec.ts|formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
+      "tier": "playwright",
+      "file": "e2e/formula-builder-picking.spec.ts",
+      "line": 701,
+      "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page when the holder scrolls only the columns",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 12,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-firefox"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-16T13:28:05Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43868103479/attempts/2",
+        "branch": "feature/DEV-3995_Migration-Codemod-MVP",
+        "leg": "e2e-firefox",
+        "status": "flaky",
+        "error": "Error: expect(locator).toHaveValue(expected) failed",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/formula-builder-picking.spec.ts|formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page and extends the range",
+      "tier": "playwright",
+      "file": "e2e/formula-builder-picking.spec.ts",
+      "line": 672,
+      "title": "formulaBuilder picking in a window-scrolled grid › a reference drag held below the viewport scrolls the page and extends the range",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-firefox",
+        "e2e-horizon-min"
+      ],
+      "statuses": [
+        "failed",
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-16T13:08:01Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/43864708557/attempts/2",
+        "branch": "feature/DEV-4034_Pending-write-follows-column",
+        "leg": "e2e-horizon-min",
+        "status": "flaky",
+        "error": "Error: expect(locator).toBeInViewport() failed",
         "source": "ci"
       },
       "needsTicket": false
