@@ -458,11 +458,11 @@ export class AutoRowSize extends BasePlugin {
    */
   #syncRowHeightsOwed = false;
   /**
-   * `true` while `#onBeforeRender` runs: a draw follows, so nothing it calls has to ask for one.
+   * `true` while the heights of an interrupted sweep are handed over through a render.
    *
    * @type {boolean}
    */
-  #isPreparingRender = false;
+  #isHandingOver = false;
   /**
    * `true` when a sweep ended and its heights wait for a render to apply them.
    *
@@ -898,10 +898,6 @@ export class AutoRowSize extends BasePlugin {
     colRange: number | { from: number, to: number } = { from: 0, to: this.hot.countCols() - 1 },
     overwriteCache: boolean = false
   ): void {
-    if (overwriteCache) {
-      this.#storeHeightsOfInterruptedSweep();
-    }
-
     let current = 0;
     let length = this.hot.countRows() - 1;
 
@@ -918,6 +914,10 @@ export class AutoRowSize extends BasePlugin {
     this.#syncRowHeightsOwed = false;
     this.#sweepOverwritesHeights = overwriteCache;
     this.#rowsMovedInSweep = false;
+
+    if (overwriteCache) {
+      this.#pendingRowHeights.clear();
+    }
 
     const idleTasksOnly = this.#measureRowsInIdleTasksOnly;
     const lastSyncRow = this.getSyncCalculationLimit();
@@ -1105,24 +1105,44 @@ export class AutoRowSize extends BasePlugin {
   }
 
   /**
-   * Stores what a sweep measured before another one that measures every row takes its place. Dropped instead, the
-   * rows off the screen would never get a height in an app that starts a new sweep before the last one ends.
+   * Stores what a sweep measured before an application starts another one that measures every row. Dropped instead,
+   * the rows off the screen would never get a height when it does so before each sweep ends.
    *
    * The heights go through a render, like those of a sweep that ended: the render holds the first row in view, and
-   * draws the cells at the new scroll position. Inside `#onBeforeRender` that draw is about to come, so they are
-   * stored at once. While the renders are held or the grid is hidden nothing can be drawn, and they are dropped.
+   * draws the cells at the new scroll position. A listener of that render can ask for another sweep in turn. Its
+   * draw is then on the way, so the heights are stored without a render of their own. While the renders are held or
+   * the grid is hidden nothing can be drawn, and the new sweep drops them.
+   *
+   * @returns {boolean} `false` when a listener destroyed the grid or turned the plugin off.
    */
-  #storeHeightsOfInterruptedSweep(): void {
-    if (this.#isSweepUnsettled() && !this.hot.isRenderSuspended() && this.hot.view.isVisible()) {
-      if (this.#isPreparingRender) {
-        this.hot.view.keepFirstVisibleRowInPlace(() => this.#storePendingRowHeights());
-      } else {
-        this.inProgress = false;
-        this.#settleSweep();
-      }
+  #storeHeightsOfInterruptedSweep(): boolean {
+    if (!this.#isSweepUnsettled() || this.hot.isRenderSuspended() || !this.#hasPendingHeightChange()) {
+      return true;
     }
 
-    this.#pendingRowHeights.clear();
+    if (this.#isHandingOver) {
+      this.hot.view.keepFirstVisibleRowInPlace(() => this.#storePendingRowHeights());
+
+      return true;
+    }
+
+    cancelIdleTask(this.#idleSweepTimer);
+    this.#idleSweepTimer = 0;
+    this.inProgress = false;
+    this.#isHandingOver = true;
+
+    try {
+      this.#settleSweep();
+    } catch (error) {
+      // The new sweep does not start, so it is owed to the next render.
+      this.#abandonSweep();
+
+      throw error;
+    } finally {
+      this.#isHandingOver = false;
+    }
+
+    return this.hot !== null && this.enabled;
   }
 
   /**
@@ -1437,6 +1457,16 @@ export class AutoRowSize extends BasePlugin {
    * Recalculates all rows height (overwrite cache values).
    */
   recalculateAllRowsHeight(): void {
+    if (this.hot.view.isVisible() && this.#storeHeightsOfInterruptedSweep()) {
+      this.#recalculateAllRows();
+    }
+  }
+
+  /**
+   * Measures every row again because the data, the fonts or the columns changed. What a sweep in flight has
+   * measured is out of date then, and is dropped.
+   */
+  #recalculateAllRows(): void {
     if (this.hot.view.isVisible()) {
       this.calculateAllRowsHeight({ from: 0, to: this.hot.countCols() - 1 }, true);
     }
@@ -1733,19 +1763,6 @@ export class AutoRowSize extends BasePlugin {
    * changes before the next render.
    */
   #onBeforeRender = () => {
-    this.#isPreparingRender = true;
-
-    try {
-      this.#prepareRender();
-    } finally {
-      this.#isPreparingRender = false;
-    }
-  };
-
-  /**
-   * Measures what the render that is about to start needs, and starts the sweeps that were waiting for it.
-   */
-  #prepareRender(): void {
     this.#applyPendingRowHeights();
     this.#remeasureMovedBlocks();
     this.calculateVisibleRowsHeight();
@@ -1788,14 +1805,14 @@ export class AutoRowSize extends BasePlugin {
       this.#fullRecalculationScheduled = false;
 
       try {
-        this.recalculateAllRowsHeight();
+        this.#recalculateAllRows();
       } catch (error) {
         this.#fullRecalculationScheduled = true;
 
         throw error;
       }
     }
-  }
+  };
 
   /**
    * Schedules a single full row-height recalculation per column-resize gesture. The hook fires
@@ -1812,7 +1829,7 @@ export class AutoRowSize extends BasePlugin {
 
     this.hot._registerTimeout(() => {
       this.#columnResizeRecalcScheduled = false;
-      this.recalculateAllRowsHeight();
+      this.#recalculateAllRows();
     }, 0);
   };
 
@@ -1870,7 +1887,7 @@ export class AutoRowSize extends BasePlugin {
    * stores a row taller than it is once the sweep widens its column.
    */
   #recalculateAllRowsOwingColumnSweep(): void {
-    this.recalculateAllRowsHeight();
+    this.#recalculateAllRows();
     this.#rowsOwedToColumnSweep = this.#isColumnSweepRunning();
   }
 

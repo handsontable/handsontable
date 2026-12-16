@@ -200,7 +200,7 @@ test.describe('AutoRowSize: scrolling while the rows are measured', { tag: THEME
       await expectFirstRow(TARGET_ROW, true);
     }
 
-    // Measured by each run, and never on the screen.
+    // Reached by the idle tasks alone, and never on the screen.
     expect(await grid.rowHeight(900)).toBeGreaterThan(await grid.rowHeight(901));
 
     await grid.finishMeasuring();

@@ -304,7 +304,7 @@ describe('AutoRowSize selective cache clearing', () => {
     let sweeps = 0;
     let shouldThrow = true;
 
-    plugin.recalculateAllRowsHeight = () => {
+    plugin.calculateAllRowsHeight = () => {
       sweeps += 1;
 
       if (shouldThrow) {
@@ -469,6 +469,69 @@ describe('AutoRowSize heights measured in idle tasks', () => {
 
     expect(storedHeights()[300]).toBe(MEASURED_HEIGHT);
     expect(storedHeights()[ROWS - 1]).toBeNull();
+  });
+
+  it('should be stored once when a listener measures every row again before each render', () => {
+    const beforeRender = jest.fn(() => hot.getPlugin('autoRowSize').recalculateAllRowsHeight());
+
+    runIdleTasks(3);
+    // Before the plugin's own listener, which is the one that applies the heights.
+    hot.addHook('beforeRender', beforeRender, -1);
+    hot.getPlugin('autoRowSize').recalculateAllRowsHeight();
+
+    expect(beforeRender).toHaveBeenCalledTimes(1);
+    expect(storedHeights()[300]).toBe(MEASURED_HEIGHT);
+
+    runIdleTasks();
+
+    expect(hot.getPlugin('autoRowSize').inProgress).toBe(false);
+    expect(storedHeights().indexOf(null)).toBe(-1);
+  });
+
+  it('should be measured by the next render when a listener threw while a new measurement started', () => {
+    let throws = true;
+
+    runIdleTasks(3);
+    hot.addHook('afterRender', () => {
+      if (throws) {
+        throws = false;
+
+        throw new Error('listener blew up');
+      }
+    });
+
+    expect(() => hot.getPlugin('autoRowSize').recalculateAllRowsHeight()).toThrow('listener blew up');
+
+    hot.render();
+    runIdleTasks();
+
+    expect(hot.getPlugin('autoRowSize').inProgress).toBe(false);
+    expect(storedHeights().indexOf(null)).toBe(-1);
+  });
+
+  it('should not start again when a listener turned the plugin off while a new measurement started', () => {
+    const plugin = hot.getPlugin('autoRowSize');
+
+    runIdleTasks(3);
+    hot.addHookOnce('afterRender', () => plugin.disablePlugin());
+    plugin.recalculateAllRowsHeight();
+
+    expect(plugin.inProgress).toBe(false);
+  });
+
+  it('should not render in the middle of a data load while the rows are measured', () => {
+    const afterRender = jest.fn();
+    const rendersInLoad: number[] = [];
+
+    runIdleTasks(3);
+    // Queued until the measuring ends.
+    hot.setDataAtCell(300, 0, 'edited');
+    hot.addHook('afterRender', afterRender);
+    // After the plugin's own listener.
+    hot.addHook('afterLoadData', () => rendersInLoad.push(afterRender.mock.calls.length), 1);
+    hot.loadData(Array.from({ length: ROWS }, (_, row) => [`r${row}`]));
+
+    expect(rendersInLoad).toEqual([0]);
   });
 
   it('should not be stored by a new measurement while the renders are held', () => {
