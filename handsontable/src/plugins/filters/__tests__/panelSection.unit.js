@@ -295,6 +295,69 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(drawnParts(openMenu())).toEqual(['value']);
   });
 
+  it('should keep a grid-level `conditions` over the deprecated keys after an update that leaves it out', () => {
+    buildGrid({
+      dropdownMenu: ['filter_by_condition', 'filter_operators', 'filter_by_condition2', 'filter_action_bar'],
+    });
+    hot.updateSettings({ filters: { conditions: 1 } });
+    hot.updateSettings({ filters: { searchMode: 'apply' } });
+    hot.getPlugin('filters').addCondition(0, 'contains', ['a']);
+    hot.getPlugin('filters').filter();
+
+    expect(drawnParts(openMenu(0))).toEqual(['condition', 'buttons']);
+  });
+
+  it('should let the deprecated keys pick the conditions again after `conditions` is reset to `undefined`', () => {
+    buildGrid({
+      dropdownMenu: ['filter_by_condition', 'filter_operators', 'filter_by_condition2', 'filter_action_bar'],
+      filters: { conditions: 1 },
+    });
+    hot.updateSettings({ filters: { conditions: undefined } });
+    hot.updateSettings({ filters: { searchMode: 'apply' } });
+    hot.getPlugin('filters').addCondition(0, 'contains', ['a']);
+    hot.getPlugin('filters').filter();
+
+    expect(drawnParts(openMenu(0))).toEqual(['condition', 'operators', 'condition', 'buttons']);
+  });
+
+  /**
+   * Filters column 0 with `contains a OR contains b` through the API, opens its menu, changes the first condition's
+   * value to `x`, and presses **OK**.
+   *
+   * @returns {object[]} The conditions of column 0 after the submit, as `{ name, args }`.
+   */
+  function editFirstConditionAndSubmit() {
+    const plugin = hot.getPlugin('filters');
+
+    plugin.addCondition(0, 'contains', ['a'], 'disjunction');
+    plugin.addCondition(0, 'contains', ['b'], 'disjunction');
+    plugin.filter();
+
+    const menu = openMenu(0);
+    const condition = plugin.components.get('filter_by_condition');
+
+    condition.setState({ ...condition.getState(), args: ['x'] });
+    menu.querySelector('.htUIButtonOK').click();
+
+    return (plugin.exportConditions().find(({ column }) => column === 0)?.conditions ?? [])
+      .map(({ name, args }) => ({ name, args }));
+  }
+
+  it('should not submit a second condition the panel does not draw with `conditions: 1`', () => {
+    buildGrid({ filters: { conditions: 1 } });
+
+    expect(editFirstConditionAndSubmit()).toEqual([{ name: 'contains', args: ['x'] }]);
+  });
+
+  it('should submit both drawn conditions with `conditions: 2`', () => {
+    buildGrid();
+
+    expect(editFirstConditionAndSubmit()).toEqual([
+      { name: 'contains', args: ['x'] },
+      { name: 'contains', args: ['b'] },
+    ]);
+  });
+
   it('should keep the deprecated keys of the object form of `items` working', () => {
     buildGrid({ dropdownMenu: { items: { col_left: {}, filter_by_value: {} } } });
 

@@ -128,6 +128,12 @@ export class InputUI extends BaseUI {
 
     input.placeholder = String(this.translateIfPossible(this.options.placeholder) ?? '');
 
+    const label = String(this.translateIfPossible(this.options.label ?? this.options.placeholder) ?? '');
+
+    if (this.#field.label.textContent !== label) {
+      this.#field.label.textContent = label;
+    }
+
     // Written only when it differs: `update()` runs on every read of `element`, and a write moves the caret.
     if (input.value !== value) {
       input.value = value;
