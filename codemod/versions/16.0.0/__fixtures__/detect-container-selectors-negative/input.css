@@ -16,6 +16,8 @@ div > .ht_master,
 .ht-root-wrapper > .handsontable,
 .ht-root-wrapper > .htFocusCatcher,
 .ht-portal > .handsontable,
+.orders-grid.handsontable,
+.grid-host > .ht-theme-main,
 #grid, .handsontable {
   margin: 0;
 }

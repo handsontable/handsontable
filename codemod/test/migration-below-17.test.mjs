@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { resolvePlan, run } from '../src/runner.mjs';
+import { loadReleasedManifests } from './helpers/manifests.mjs';
 
 /**
  * Run a callback with a directory that holds the given files, and remove it afterwards.
@@ -148,7 +149,7 @@ async function migrateTwice(files, from, check) {
     await check(first, read);
 
     const written = await Promise.all(Object.keys(files).map(read));
-    const second = await run({ cwd: dir, from: '14.6', allowDirty: true });
+    const second = await run({ cwd: dir, from, allowDirty: true });
 
     assert.equal(second.exitCode, 0);
     assert.deepEqual(await Promise.all(Object.keys(files).map(read)), written);
@@ -214,6 +215,17 @@ describe('a project below 17.0 runs through to the current release', () => {
       ]);
       assert.deepEqual(below17(first, 'package.json').map(([id]) => id), ['16.1.0/dependencies']);
     });
+  });
+
+  it('looks for the same code in 16.1 and in 17.0, because a run that goes on would hide a difference', async() => {
+    const manifests = await loadReleasedManifests();
+    const matchOf = (version, slug) => manifests
+      .find(manifest => manifest.version === version).rules
+      .find(rule => rule.id === `${version}/${slug}`).match;
+
+    for (const slug of ['legacy-stylesheet', 'persistent-state', 'persistent-state-template']) {
+      assert.deepEqual(matchOf('16.1.0', slug), matchOf('17.0.0', slug), slug);
+    }
   });
 
   it('says what 16.1 deprecates when the run stops there, and what 17.0 removed when it goes on', async() => {

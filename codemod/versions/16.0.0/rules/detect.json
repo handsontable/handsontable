@@ -29,7 +29,7 @@
       "match": {
         "anyOf": [
           {
-            "regex": "<hot-table(?=\\s)(?=(?:\"[^\"]*\"|'[^']*'|[^\"'<>])*?\\s(?:\\[?hotId\\]?\\s*=|\\[(?!(?:data|settings|id|hidden|class|style|ngClass|ngStyle)\\]|(?:class|style|attr)\\.)[\\w-]+\\]\\s*=))",
+            "regex": "<hot-table(?=\\s)(?=(?:\"[^\"]*\"|'[^']*'|[^\"'<>])*?\\s(?:\\[?hotId\\]?\\s*=|\\[(?!(?:data|settings|id|hidden|class|style|title|dir|lang|role|tab[iI]ndex)\\]|(?:ng|mat|cdk)[A-Z]|(?:class|style|attr)\\.)[\\w-]+\\]\\s*=))",
             "code": true
           },
           {
@@ -75,16 +75,34 @@
         "template"
       ],
       "requires": "none",
-      "precheck": "handsontable|ht-wrapper|ht_master|ht_clone_|htFocusCatcher|htContextMenu|htDropdownMenu|htFiltersConditionsMenu|htCommentsContainer",
+      "precheck": "handsontable|ht-wrapper|ht_master|ht_clone_|htFocusCatcher|htContextMenu|htDropdownMenu|htFiltersConditionsMenu|htCommentsContainer|htMenu|htDatepickerHolder",
       "guide": "introducing-the-new-dom-structure",
       "match": {
-        "selector": "#[\\w-]+(?:\\.[\\w-]+)*\\.(?:handsontable|ht-wrapper)(?![\\w-])|\\.(?:handsontable|ht-wrapper)(?:\\.[\\w-]+)*#[\\w-]|(?<![^\\s,>+~\"'`{}()])(?=[^\\s,>+~\"'`{}()]*[.#][\\w-])(?:(?!\\.(?:ht[-_A-Z]|handsontable))[^\\s,>+~\"'`{}()])+\\s*>\\s*(?:div)?\\.(?:(?:handsontable|ht-wrapper)(?![\\w-])|ht_(?:master|clone_\\w+))|(?:(?<![^\\s,>+~\"'`{}()])(?=[^\\s,>+~\"'`{}()]*[.#][\\w-])(?:(?!\\.(?:ht[-_A-Z]|handsontable))[^\\s,>+~\"'`{}()])+|\\.handsontable(?:\\.[\\w-]+)*)\\s*>\\s*(?:input)?\\.htFocusCatcher(?![\\w-])|\\.handsontable(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]|\\.ht-theme-[\\w-]+(?:\\.[\\w-]+)*\\.handsontable(?![\\w-])|(?<![\\w.#-])body\\s*>\\s*(?:div)?\\.(?:handsontable|htContextMenu\\w*|htDropdownMenu\\w*|htFiltersConditionsMenu\\w*|htCommentsContainer)(?![\\w-])"
+        "selector": "#[\\w-]+(?:\\.[\\w-]+)*\\.(?:handsontable|ht-wrapper)(?![\\w-])|\\.(?:handsontable|ht-wrapper)(?:\\.[\\w-]+)*#[\\w-]|(?<![^\\s,>+~\"'`{}()])(?=[^\\s,>+~\"'`{}()]*[.#[][\\w-]|hot-table\\s*>|:host\\s*>)(?:(?!\\.(?:ht[-_A-Z]|handsontable))[^\\s,>+~\"'`{}()])+\\s*>\\s*(?:div)?\\.(?:(?:handsontable|ht-wrapper)(?![\\w-])|ht_(?:master|clone_\\w+))|(?:(?<![^\\s,>+~\"'`{}()])(?=[^\\s,>+~\"'`{}()]*[.#[][\\w-]|hot-table\\s*>|:host\\s*>)(?:(?!\\.(?:ht[-_A-Z]|handsontable))[^\\s,>+~\"'`{}()])+|\\.handsontable(?:\\.[\\w-]+)*)\\s*>\\s*(?:input)?\\.htFocusCatcher(?![\\w-])|\\.handsontable(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]|\\.ht-theme-[\\w-]+(?:\\.[\\w-]+)*\\.handsontable(?![\\w-])|\\.ht-theme-[\\w-]+(?:\\.[\\w-]+)*\\s*>\\s*(?:div)?\\.ht_(?:master|clone_\\w+)|(?<![\\w.#-])body\\s*>\\s*(?:div)?\\.(?:handsontable|htMenu|htDatepickerHolder|htContextMenu\\w*|htDropdownMenu\\w*|htFiltersConditionsMenu\\w*|htCommentsContainer)(?![\\w-])"
       },
       "message": "Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. Your container is now only a mount point: the grid is the .ht-wrapper.handsontable element inside it, the theme class is on elements around that one, and menus and comments are in .ht-portal instead of directly in body. Use a descendant selector, such as #grid .ht-wrapper.handsontable or .ht-theme-main .handsontable.",
       "example": {
         "before": "#grid.handsontable td {\n  color: #333;\n}",
         "after": "#grid .ht-wrapper.handsontable td {\n  color: #333;\n}"
       }
+    },
+    {
+      "id": "16.0.0/container-class-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "handsontable|ht-wrapper",
+      "guide": "introducing-the-new-dom-structure",
+      "match": {
+        "selector": "(?<![^\\s,>+~\"'`{}()])(?=(?:div)?\\.)(?=[^\\s,>+~\"'`{}()]*\\.(?:handsontable|ht-wrapper)(?![\\w-]))(?=[^\\s,>+~\"'`{}()]*\\.(?!(?:ht[-_A-Z]|handsontable|mobile(?![\\w-])|listbox(?![\\w-])|autocompleteEditor|innerBorder|on-moving|after-selection|show-|hide-tween))[\\w-])(?![^\\s,>+~\"'`{}()]*(?:[#/]|\\.ht-theme-))[^\\s,>+~\"'`{}()]+"
+      },
+      "message": "Check where the class next to the grid class comes from. From 16.0 on, the grid is an element of its own inside your container, so this selector matches nothing when the class is on the container. Then use a descendant selector, such as .my-grid .ht-wrapper.handsontable. A class that the className option sets is on the grid itself, and the selector still matches."
     },
     {
       "id": "16.0.0/container-theme-selector",
@@ -100,7 +118,7 @@
       "precheck": "ht-theme-",
       "guide": "introducing-the-new-dom-structure",
       "match": {
-        "selector": "(?<![\\w.#-])(?![\\w.#-]*\\.handsontable(?![\\w-]))(?:[\\w-]*(?:\\.[\\w-]+)*#[\\w-]+(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]|[\\w-]*(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]+(?:\\.[\\w-]+)*#[\\w-])"
+        "selector": "(?<![\\w.#-])(?![\\w.#-]*\\.handsontable(?![\\w-]))(?:[\\w-]*(?:\\.[\\w-]+)*#[\\w-]+(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]|[\\w-]*(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]+(?:\\.[\\w-]+)*#[\\w-])|(?<![\\w.#-])(?=[\\w.-]*\\.(?!ht[-_A-Z]|handsontable)[\\w-])(?![\\w.#-]*\\.handsontable(?![\\w-]))(?:div)?(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]"
       },
       "message": "Check where the theme class of this grid comes from. From 16.0 on, the themeName option sets the class on elements inside your container, so a selector of the container with the class matches only when you write the class on the container yourself. Otherwise use a descendant selector, such as #grid .ht-theme-main."
     },
@@ -115,7 +133,7 @@
       "requires": "hot-file",
       "guide": "introducing-the-new-dom-structure",
       "match": {
-        "regex": "\\.\\s*rootElement\\b|\\{[^{}]*\\brootElement\\b[^{}]*\\}\\s*=(?!=|>)",
+        "regex": "\\.\\s*rootElement\\b|\\{[^{}]{0,500}\\brootElement\\b[^{}]{0,500}\\}\\s*=(?!=|>)",
         "code": true
       },
       "message": "Check that this code does not expect your container. From 16.0 on, rootElement is an element that Handsontable creates inside the container, with an id of its own, and it was the container itself before. Keep a reference to the container where you need its id, its size, or its parent."
@@ -131,7 +149,7 @@
       ],
       "guide": "read-only-cell-styling",
       "match": {
-        "selector": "\\.htDimmed(?![\\w-])"
+        "selector": "(?<!:not\\([^()]{0,200})\\.htDimmed(?![\\w-])"
       },
       "message": "Check the colors this rule gives to read-only cells. In the main and horizon themes, 16.0 sets their text and background color with !important, so a color set through .htDimmed has no effect. Set --ht-read-only-color and --ht-cell-read-only-background-color on the theme class instead.",
       "example": {

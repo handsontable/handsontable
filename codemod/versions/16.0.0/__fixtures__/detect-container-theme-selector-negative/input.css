@@ -2,6 +2,8 @@
 #grid .ht-theme-main,
 #grid > .ht-theme-main,
 #grid.ht-theme,
+.ht-root-wrapper.ht-theme-main,
+.orders-grid .ht-theme-main,
 #grid.handsontable.ht-theme-main,
 .ht-theme-main .handsontable {
   margin: 0;

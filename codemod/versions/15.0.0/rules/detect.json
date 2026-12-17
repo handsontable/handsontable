@@ -123,7 +123,7 @@
       "match": {
         "allOf": [
           {
-            "regex": "\\b(?:renderer|editor)=(?<=<(?:HotTable|HotColumn)\\b(?:\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>{}\"'])*?\\s(?:renderer|editor)=)",
+            "regex": "\\b(?:renderer|editor)\\s*=(?<=<HotTable\\b(?:\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>{}\"']){0,2000}?\\s(?:renderer|editor)\\s*=)|\\b(?:renderer\\s*=|editor\\s*=(?!\\s*\\{\\s*false\\s*\\}))(?<=<HotColumn\\b(?:\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>{}\"']){0,2000}?\\s(?:renderer|editor)\\s*=)",
             "code": true
           },
           {
@@ -133,7 +133,7 @@
           }
         ]
       },
-      "message": "Rename this prop when you move to @handsontable/react-wrapper: renderer becomes hotRenderer, and editor becomes hotEditor. The new wrapper reads renderer and editor as React components, so a renderer function, an editor class, a registered name, or false needs the new name.",
+      "message": "Rename this prop when you move to @handsontable/react-wrapper: renderer becomes hotRenderer, and editor becomes hotEditor. The new wrapper reads renderer and editor as React components, so a renderer function, an editor class, or a registered name needs the new name. Keep editor={false} on <HotColumn> as it is. On <HotTable>, neither editor={false} nor hotEditor={false} turns editing off before 19.0, so set editor={false} on each <HotColumn>.",
       "example": {
         "before": "<HotColumn renderer={scoreRenderer} editor=\"numeric\" />",
         "after": "<HotColumn hotRenderer={scoreRenderer} hotEditor=\"numeric\" />"

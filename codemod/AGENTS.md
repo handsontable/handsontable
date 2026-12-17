@@ -1185,20 +1185,28 @@ The exports diffs end at the last release each manifest covers (14.6.2 to 15.3.0
 the only removed name in the three is `Handsontable.dom.getComputedStyle`.
 
 - **One manifest per major.** A removal of 15.2 (`rendererTemplate`) and the HyperFormula 3 bump of 15.1 sit in 15.0.0, so
-  a project on 15.0 or 15.1 does not get them. The README says so.
+  a project on 15.x does not get them, nor the details of the React rules. The README says so, with the `--only` run that
+  shows them.
 - **The old wrappers are reported, never rewritten.** The new ones have another API, and the old ones have releases up to
   16.2, so the `dependency` rules raise their range with the core and the run leaves it at `^16.1.0`.
 - **A React rule needs an import of `@handsontable/react` in the same file** (`allOf` with `import`): `settings`,
   `renderer`, and `editor` are valid props of the other wrappers. `react-renderer-editor-props` is a `regex`, because
-  `property` with `in: "column"` also reads plain column objects, where `renderer` is right. It reads three levels of
-  braces before the prop and stops at a `<`, so a prop of an element nested in an attribute is not the grid's.
+  `property` with `in: "column"` also reads plain column objects, where `renderer` is right. It reads five levels of
+  braces before the prop and stops at a `<`, so a prop of an element nested in an attribute is not the grid's. The look back
+  is bounded, because an unbounded one costs time with the square of a text full of `editor=`.
+- **Never advise `hotEditor={false}`.** The new wrapper reads `else if (props.hotEditor)` up to 18.x, so `false` is dropped
+  and the column becomes editable. `editor={false}` on `<HotColumn>` reaches the core as it is, so the rule leaves it alone.
+  On `<HotTable>` neither form works before 19.0, so that spot is reported.
 - **The `angular-component-inputs` rule reads Angular bindings only** (`[name]`, `*ngFor`, `hotId`). An unbound
   `<hot-column data="x">` looks the same in Vue, and the `partial` entry says so.
 - **`container-selectors` was measured, not read from the guide.** Each form was counted with `querySelectorAll()` on
   15.3.0 and 16.0.1. The host compound is any one with a class or an id and no class of the grid, because
   `.htContextMenu > .ht_master`, `.htMenu > .handsontable`, and `.handsontableInputHolder > .handsontable` still match.
   Keep them in the negative fixture. An `#id.ht-theme-*` selector still matches when the container has the class itself, so
-  it is a `review` rule of its own. The advice names `.ht-wrapper.handsontable`, which also holds after the 18.0 change
+  it is a `review` rule of its own. `.my-grid.handsontable` is one too (`container-class-selector`): it breaks for a class
+  of the container, and still matches a class that the `className` option sets. That rule skips the classes the grid puts
+  there itself (`mobile`, `listbox`, `autocompleteEditor`, and the `ht` names) and a name that starts with a word
+  (`orders.handsontable.title`, a translation key). The advice names `.ht-wrapper.handsontable`, which also holds after the 18.0 change
   of the wrapper levels, and not a child path.
 - **The `--ht-icon-active-button-*` rename is safe for another reason than it seems.** 16.0 reads
   `var(--new, var(--old))`, but its themes declare the new name, so the old one is never reached. Do not write that the old
@@ -1213,9 +1221,9 @@ the only removed name in the three is `Handsontable.dom.getComputedStyle`.
 
 ### Versions below 14.0
 
-The migrations below 14.0 are added from the top down, one manifest per major. Until a
-step has its manifest, its guide stays in `EARLIER_GUIDES` (`versions.mjs`), and the usage error names it. A pull request
-that adds one of these manifests follows "How to add a version" and also does this:
+The migrations below 14.0 are added from the top down, one manifest per major. Until a step has its manifest, its guide
+stays in `EARLIER_GUIDES` (`versions.mjs`), and the usage error names it. A pull request that adds one of these manifests
+follows "How to add a version" and also does this:
 
 - **`from` is the line the step below ends at, not the start in the name of the guide.** 15.0.0 takes `"14"` (its guide is
   14.6 to 15.0), 16.0.0 takes `"15"`, and 16.1.0 takes `"16.0"`, as 17.0.0 takes `"16.1"`. With `"14.6"` a project on 14.0
@@ -1223,7 +1231,7 @@ that adds one of these manifests follows "How to add a version" and also does th
 - **Remove the step from `EARLIER_GUIDES`.** The same test fails for a step that is in both places, and for a manifest that
   leaves a step out between it and the next one, so add them without a hole. Never ship an empty `released` manifest or a
   `draft` for such a step: `oldestCovered()` counts both, so the tool would accept the project and check nothing.
-- **Link the 17.0 rules to the new ones.** 17.0 reports the legacy wrapper packages (`17.0.0/legacy-wrapper-imports`, and
+- **Link the later rules to the new ones.** For the steps from 14.0 this is done, and it works the same below. 17.0 reports the legacy wrapper packages (`17.0.0/legacy-wrapper-imports`, and
   `replaced` of `17.0.0/dependencies`, which merges by package name and needs no link), the legacy stylesheet
   (`17.0.0/legacy-stylesheet`), and PersistentState (`17.0.0/persistent-state` and its template, plugin, and type rules).
   A rule of an older version on the same spot goes into `twins` of the 17.0 rule and has its `kind`. No signature finds a

@@ -14,6 +14,13 @@
   "rules": [],
   "notAutomated": [
     {
+      "guide": "introducing-the-new-react-wrapper",
+      "heading": "Introducing the new React wrapper",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules read JSX in a file that imports @handsontable/react. They do not read React.createElement(), and the rule for the renderer and editor props does not read a component imported under another name or a prop that follows an expression with more than five levels of braces."
+    },
+    {
       "title": "The alignment submenu shows no check marks",
       "kind": "behavior",
       "reason": "The Alignment submenu of the context menu stopped marking the active alignment in 15.0, and no pattern in your code shows a test or a style that relies on the mark."

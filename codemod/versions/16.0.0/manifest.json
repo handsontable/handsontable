@@ -18,7 +18,7 @@
       "heading": "Introducing the new DOM structure",
       "kind": "behavior",
       "partial": true,
-      "reason": "The rules read selectors and reads of rootElement, and not code that keeps your container in a variable and reads its classes, its id, or its children."
+      "reason": "The rules read the common forms of selectors, and reads of rootElement. They do not read code that keeps your container in a variable and reads its classes, its id, or its children, or a selector such as .page > .ht-theme-main, which matched your container in .page and now matches only an element inside .page."
     },
     {
       "guide": "positioning-handsontable-in-flex-layouts",
@@ -41,9 +41,9 @@
     {
       "guide": "update-component-configuration",
       "heading": "Update component configuration",
-      "kind": "compiler",
+      "kind": "behavior",
       "partial": true,
-      "reason": "An option written as a plain attribute looks the same in an Angular and in a Vue template, so the rule reads only the Angular bindings, and the Angular compiler names the rest."
+      "reason": "An option written as a plain attribute looks the same in an Angular and in a Vue template, so the rule reads only the Angular bindings. The Angular compiler names a leftover <hot-column>, and not a plain attribute on <hot-table>, which the new component ignores."
     },
     {
       "guide": "introducing-pnpm-as-the-repository-package-manager",

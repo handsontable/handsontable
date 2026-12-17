@@ -53,6 +53,7 @@
       "kind": "dependency",
       "inGuide": false,
       "safe": false,
+      "severity": "review",
       "reportPresent": [
         {
           "name": "hyperformula",
@@ -65,7 +66,7 @@
             "@handsontable/angular",
             "@handsontable/vue"
           ],
-          "message": "Raise hyperformula to ^3.0.0, if your range allows only 2.x. Handsontable 15.1 moved from HyperFormula 2 to HyperFormula 3, which has breaking changes of its own: https://hyperformula.handsontable.com/guide/migration-from-2.x-to-3.0.html. A range that starts at 3.0 needs no change."
+          "message": "Check that your hyperformula range admits 3.x, and raise it to ^3.0.0 if it allows only 2.x. Handsontable 15.1 moved from HyperFormula 2 to HyperFormula 3, which has breaking changes of its own: https://hyperformula.handsontable.com/guide/migration-from-2.x-to-3.0.html."
         }
       ]
     }

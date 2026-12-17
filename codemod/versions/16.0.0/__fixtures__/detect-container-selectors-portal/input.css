@@ -1,0 +1,19 @@
+body > .htDropdownMenu {
+  z-index: 10;
+}
+
+body > .htFiltersConditionsMenu {
+  z-index: 10;
+}
+
+body > .htMenu {
+  z-index: 10;
+}
+
+body > .htDatepickerHolder {
+  z-index: 10;
+}
+
+.handsontable#grid {
+  margin: 0;
+}

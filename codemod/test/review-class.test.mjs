@@ -27,6 +27,8 @@ const BAD = `${HEAD}const = ;\n`;
  * of this table is a decision about what a project must do, so it is made on purpose, in the rule and here.
  */
 const REVIEW = [
+  '15.0.0/dependency-hyperformula',
+  '16.0.0/container-class-selector',
   '16.0.0/container-theme-selector',
   '16.0.0/root-element-reads',
   '16.0.0/read-only-cell-selector',
