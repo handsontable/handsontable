@@ -222,6 +222,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Verplaatst naar kolom [position] van [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Verplaatst naar rij [position] van [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Verplaatst naar rij [position] van [count]. ' +
+    'Bovenliggende rij [parent], niveau [level], [childPosition] van [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Kan niet verder verplaatsen in deze richting.',
   [C.MANUAL_MOVE_FINISHED]: 'Verplaatsen voltooid.',
   [C.MANUAL_MOVE_REFUSED]: 'Deze verplaatsing is niet toegestaan.',

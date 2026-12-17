@@ -220,6 +220,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Verschoben zu Spalte [position] von [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Verschoben zu Zeile [position] von [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Verschoben zu Zeile [position] von [count]. ' +
+    'Vorgängerzeile [parent], Ebene [level], [childPosition] von [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'In diese Richtung kann nicht weiter verschoben werden.',
   [C.MANUAL_MOVE_FINISHED]: 'Verschieben abgeschlossen.',
   [C.MANUAL_MOVE_REFUSED]: 'Dieses Verschieben ist nicht zulässig.',

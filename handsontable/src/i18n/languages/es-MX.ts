@@ -218,6 +218,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Movida a la columna [position] de [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Movida a la fila [position] de [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Movida a la fila [position] de [count]. Fila padre [parent], nivel [level], [childPosition] de [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'No se puede mover más en esta dirección.',
   [C.MANUAL_MOVE_FINISHED]: 'Movimiento terminado.',
   [C.MANUAL_MOVE_REFUSED]: 'Este movimiento no está permitido.',

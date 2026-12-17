@@ -228,6 +228,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Déplacée à la colonne [position] sur [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Déplacée à la ligne [position] sur [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Déplacée à la ligne [position] sur [count]. ' +
+    'Ligne parente [parent], niveau [level], [childPosition] sur [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Impossible de déplacer davantage dans cette direction.',
   [C.MANUAL_MOVE_FINISHED]: 'Déplacement terminé.',
   [C.MANUAL_MOVE_REFUSED]: 'Ce déplacement n’est pas autorisé.',

@@ -211,6 +211,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Pomereno na kolonu [position] od [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Pomereno na red [position] od [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Pomereno na red [position] od [count]. Nadređeni red [parent], nivo [level], [childPosition] od [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Nije moguće pomeriti dalje u ovom smeru.',
   [C.MANUAL_MOVE_FINISHED]: 'Pomeranje završeno.',
   [C.MANUAL_MOVE_REFUSED]: 'Ovo pomeranje nije dozvoljeno.',

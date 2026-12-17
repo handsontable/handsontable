@@ -214,6 +214,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Pārvietots uz kolonnu [position] no [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Pārvietots uz rindu [position] no [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Pārvietots uz rindu [position] no [count]. Vecākrinda [parent], līmenis [level], [childPosition] no [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Šajā virzienā tālāk pārvietot nevar.',
   [C.MANUAL_MOVE_FINISHED]: 'Pārvietošana pabeigta.',
   [C.MANUAL_MOVE_REFUSED]: 'Šāda pārvietošana nav atļauta.',

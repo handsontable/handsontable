@@ -202,6 +202,8 @@ const dictionary = {
   [C.MANUAL_MOVE_ROW_STARTED]: ['正在移動列。使用上下方向鍵移動，按 Enter 鍵完成，按 Esc 鍵取消。', '正在移動多列。使用上下方向鍵移動，按 Enter 鍵完成，按 Esc 鍵取消。'],
   [C.MANUAL_MOVE_COLUMN_POSITION]: '已移至第 [position] 欄，共 [count] 欄',
   [C.MANUAL_MOVE_ROW_POSITION]: '已移至第 [position] 列，共 [count] 列',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    '已移至第 [position] 列，共 [count] 列。母列 [parent]，第 [level] 層，第 [childPosition] 項，共 [childCount] 項。',
   [C.MANUAL_MOVE_BLOCKED]: '無法再往此方向移動。',
   [C.MANUAL_MOVE_FINISHED]: '移動已完成。',
   [C.MANUAL_MOVE_REFUSED]: '不允許此移動。',

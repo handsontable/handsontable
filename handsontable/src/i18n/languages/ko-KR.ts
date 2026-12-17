@@ -208,6 +208,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: '[count]개 중 [position]번째 열로 이동했습니다',
   [C.MANUAL_MOVE_ROW_POSITION]: '[count]개 중 [position]번째 행으로 이동했습니다',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    '[count]개 중 [position]번째 행으로 이동했습니다. 부모 행 [parent], 수준 [level], [childCount]개 중 [childPosition]번째.',
   [C.MANUAL_MOVE_BLOCKED]: '이 방향으로는 더 이상 이동할 수 없습니다.',
   [C.MANUAL_MOVE_FINISHED]: '이동을 마쳤습니다.',
   [C.MANUAL_MOVE_REFUSED]: '이 이동은 허용되지 않습니다.',

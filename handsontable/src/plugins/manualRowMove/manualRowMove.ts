@@ -44,7 +44,8 @@ const CSS_AFTER_SELECTION = 'after-selection--rows';
  * Rows also move without a drag. With whole rows selected, or a row header focused, `Ctrl`/`Cmd`+`Alt`+`G` starts
  * a keyboard move: the up and down arrow keys move the rows one place, `Enter` ends the move, and `Escape` puts
  * the rows back. The context menu lists the `move_row_up` and `move_row_down` items while the plugin is enabled.
- * Neither is available while the [`NestedRows`](@/api/nestedRows.md) plugin is enabled.
+ * While the [`NestedRows`](@/api/nestedRows.md) plugin is enabled, a row moves through the tree and can change its
+ * parent. Parent rows and top-level rows cannot move.
  *
  * @class ManualRowMove
  * @plugin ManualRowMove
@@ -95,14 +96,14 @@ export class ManualRowMove extends BasePlugin {
    * Moves the selected rows without a drag: the keyboard move and the menu items.
    */
   readonly #mover = new KeyboardMove(this.hot, ROW_MOVE_AXIS, {
-    // NestedRows moves the rows by its own path and refuses the drag's result, so the keyboard move and the menu
-    // items are off while it is on.
     // a keyboard move started during a held drag would move the tracks the drag's release still points at
-    canMove: () => this.enabled && !this.#isPressed() && this.hot.getPlugin('nestedRows')?.enabled !== true,
+    canMove: () => this.enabled && !this.#isPressed(),
     drag: (rows, dropIndex) => this.dragRows(rows, dropIndex),
     countFinalIndex: (rows, dropIndex) => this.countFinalIndex(rows, dropIndex),
     isMovePossible: (rows, finalIndex) => this.isMovePossible(rows, finalIndex),
     dropIndexAfter: row => this.getLowerHalfDropIndex(row),
+    // NestedRows makes the moves itself, inside `beforeRowMove`
+    getTree: () => this.hot.getPlugin('nestedRows')?.getTreeMoves() ?? null,
   });
   /**
    * @type {number[]}

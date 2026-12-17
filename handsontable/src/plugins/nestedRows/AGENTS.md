@@ -334,17 +334,16 @@ They are written in different places and can drift. Keep this in mind:
   by `__tests__/rowHeightsPhysical.unit.js`). Both
   take **physical** indexes, which is what `getRowIndex()` already returns, so never pass the result
   through `toPhysicalRow()` and never use `hot.spliceCellsMeta()`, which takes a **visual** index and
-  would translate a second time. Qualify the class when you name the mover: `RowMoveController` has
-  its own, unrelated `moveCellsMeta()` for the row-move path, and the two are not interchangeable —
-  it *preserves* the moved rows' meta (snapshot through `getCellMetaAtRow()`, re-insert through
-  `spliceCellsMeta()`) where the `DataManager` one blanks it. The `DataManager` one journals its
-  removal and insertion with `movesData: true` (`recordMetaRowsShift()`), so UndoRedo maps the
-  detach's later cell writes through the move; keep that flag on a caller that moves data rows, and
-  off for a meta-only shift. The `RowMoveController` one is also the standing example
-  of the double translation this rule forbids: it reads physical (`getCellMetaAtRow()`) and writes
-  visual (`spliceCellsMeta()`) with the same indexes, so its meta lands on the wrong rows as soon as
-  a collapsed or trimmed row makes visual and physical diverge. Do not copy it, and do not "fix" the
-  `DataManager` side to match it. Three traps ride along, one per fix. Read the destination with
+  would translate a second time. `RowMoveController` moves
+  the cell meta of a moved row with its own `#captureCellsMeta()`, and the two are not interchangeable —
+  it *preserves* the moved rows' meta where the `DataManager` one blanks it. The `DataManager` one
+  journals its removal and insertion with `movesData: true` (`recordMetaRowsShift()`), so UndoRedo maps
+  the detach's later cell writes through the move; keep that flag on a caller that moves data rows, and
+  off for a meta-only shift. `#captureCellsMeta()` moves the meta rows by physical index, one row at a time
+  and by row object, so trimmed rows between the moved ones change nothing, with the same flag and every
+  insertion right after its removal (`utils/singleRowMoves.ts`; UndoRedo reads only such a pair as a move). It writes
+  the meta back through `setCellMetaObject()`, which takes a **visual** index, so it has to run after
+  `captureRowVisibility()` put the trimmed flags on their rows. Three traps ride along, one per fix. Read the destination with
   `getRowIndex(element)` **after** the last `rewriteCache()` — never derive it arithmetically from the
   parent position, because a sibling that owns descendants breaks any `parentIndex + n` formula.
   Keep the raw `getRowIndex()` result out of the `?? 0` fallback the hook arguments use: as a meta
@@ -796,9 +795,10 @@ They are written in different places and can drift. Keep this in mind:
     drops them, and `#restoreSelectionRecords()` also bails while the plugin is disabled.
     `nested-rows-collapse-selection.spec.ts` ("a collapsed-state stash restore does not move the
     selection") and the `operationSelection.unit.js` cases pin each one.
-  - **A row move is left out.** `RowMoveController` selects the moved rows itself after
+  - **A dragged row move is left out.** `RowMoveController` selects the moved rows itself after
     `applyStash(false)`, so it drops the records first; a restore there only added a selection hook
-    pair and a render before `afterRowMove`.
+    pair and a render before `afterRowMove`. A keyboard or menu move (`run()`) keeps the records: the
+    restore is what puts its selection, header or cells, back on the moved rows.
   - **A stash a throw leaves open keeps its records**, as it keeps the expanded grid (a pre-existing
     state of the stash). That is harmless for the selection: the records are row OBJECTS, so a later
     restore still names the rows the user selected, and any selection change made since dropped them.
@@ -1037,10 +1037,57 @@ row semantics. Six things look simpler than they are.
   its own `__children` restructuring, and then fires `afterRowMove` by hand. So a nested-rows move is
   a source-data change, not an index permutation — `IndexesSequence` is untouched, and visual and
   physical order never diverge because of a move. Only trimming makes them diverge.
+- **The keyboard move and the menu items use the same controller** (`getTreeMoves()`, the `TreeMoves` contract in
+  `../../utils/manualMove/keyboardMove.ts`). `run()` makes one step through the normal `dragRows()` path, so the
+  hooks, the cell meta, the row heights and the collapsed parents follow as they do for a drag. `captureOrigin()`
+  keeps the tree shape for `Escape`, as plain data, because `updatePlugin()` replaces the controller and the data manager; when rows were added or removed since, or the data was replaced
+  (`DataManager#canRestoreShape()`), the rows go back by their index instead, so no row is lost. Pinned by
+  `__tests__/treeMoves.unit.js` and the `nested rows` block of `tests/e2e/manual-move-keyboard.spec.ts`.
+- **A move takes the flags of TrimRows, Filters and HiddenRows along** (`DataManager#captureRowVisibility()`). Their
+  index maps hold physical indexes, and a move rewrites the tree under fixed indexes, so without it a move hid
+  another row and showed the hidden one, and a moved row could disappear. The maps are written in one
+  `_batchExecutionWithoutHooks()`: it changes trimming and hiding maps, but the same row objects stay visible, so it is
+  bookkeeping of the move and not a batch the application asked for. It flushes at once, because the cell meta is
+  written by visual index right after it, and inside `hot.batch()` those indexes were stale. A detach does not carry
+  the flags yet. After a move and a detach alike, the other row maps stay on their index: the ManualRowResize heights, the
+  RowSelection checks, the EditableHeaders labels, BindRowsWithHeaders, AsyncValues (which also keeps the index in its
+  row state) and the generated row ids (`rowId: true` warns about it). A `trimRows` array that is sent again after a
+  move trims by the physical indexes it lists, so it trims the rows that are there now.
+- **A step never lands under a parent that nobody sees, a drag can.** Between two visible rows there can be trimmed
+  ones, and a drop takes the parent of the last of them: with a filter on, one step moved a row into a parent the
+  filter leaves out. `#getPhysicalStepDropIndex()` puts the rows right behind the visible row above instead. A drag
+  keeps its old place. TrimRows can trim a parent and leave its children (Filters keeps every ancestor of a match):
+  a row still moves among those children, and `getPosition()` then names no parent. A row HiddenRows hides counts as
+  unseen too, but it keeps its visual index: `getStepDropIndex()` moves the drop index in front of the hidden rows, or
+  the final index, and with it the selection, would be off by their number.
+- **A moved row's cell meta in a trimmed column is written by physical index, with its own journal entry**
+  (`#writeTrimmedCellsMeta()`). No plugin trims columns, but an app can with an index map. Such a column has no visual
+  index, and `setCellMetaObject()` would write to another column.
+- **The moved rows' cell meta is written back only where it was taken out.** A row can change its parent and keep its
+  index. Its meta is in place then, and a write of it is recorded for the undo, which removes it
+  (`SingleRowMoveStep#finalRow`).
+- **The shape version is unique across the managers** (`lastShapeVersion` in `data/dataManager.ts`). `updatePlugin()`
+  builds a new manager, and a counter that started over could match the version of an older shape, so the undo of a
+  move kept the tree as it was.
+- **`updatePlugin()` rebuilds a grid with collapsed parents in one update of the row index** (`#rebuild()` inside
+  `_batchExecutionWithoutHooks()`). The rebuild expands every parent and collapses it again. Seen from outside, a
+  selection right below a collapsed parent was on one of its children for a moment, and the collapse dropped it: a
+  React render then cleared the selection and ended a keyboard move. With no collapsed parent it runs outside the
+  batch: a stash can be open then, and the selection grow it holds needs the live index. So `updateSettings()` with a
+  collapsed parent fires `afterRowSequenceCacheUpdate` once, where it fired three times. A move fires it once more when
+  rows are trimmed or hidden, for the flags it takes along. Pinned by `__tests__/treeMoves.unit.js`.
+- **A drag can drop a row into a parent inside a collapsed parent**, which has no visual index. `selectCells()` goes
+  up to the closest parent that is shown. With a `null` row it threw after the move was made.
+- **`DataManager#moveRow()` counts the source, never the grid.** Its drop index is physical. Compared with
+  `hot.countRows()`, a drop in the middle of the grid read as a drop after the last row as soon as another plugin
+  trimmed that many rows, and the row landed past its target.
+- **A move keeps the collapsed parents by row object** (`CollapsingUI#keepStashedParentsWhile()`), never by shifting
+  their indexes. The index arithmetic this replaced expanded a collapsed parent when a sibling was moved in front of
+  it.
 - **UndoRedo keeps the tree shape by reference, and the rows' values in its journal.**
   `captureSourceStructure()` returns `DataManager#captureShape()`: the top-level rows and every row's
   `__children` list, as references to the row objects themselves (copy-on-change, keyed by
-  `#shapeVersion`, which `rewriteCache()` advances). Never deep-clone the tree for it: a clone taken
+  `#shapeVersion`, which `rewriteCache()` changes). Never deep-clone the tree for it: a clone taken
   before an edit brings the edited cell's old value back on an unrelated undo. `restoreShape()`
   refills the host's own arrays in place and deletes a `__children` key a row did not have. The
   collapsed parents travel in `captureState()`; the trimming map in the index-map snapshot.
@@ -1110,6 +1157,7 @@ row semantics. Six things look simpler than they are.
 | `tests/e2e/nested-rows-collapse-selection.spec.ts` | Playwright: where the selection lands when a collapse trims the row holding it |
 | `tests/e2e/nested-rows-treegrid-a11y.spec.ts` | Playwright: the treegrid row attributes on a three-level tree (also across `TR` recycling, a data replacement, and the plugin switched off), the <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+arrow chords and <kbd>Enter</kbd> on a row header (LTR and RTL, never the grid's jump there, Enter with every column hidden), plain arrows left to navigation, the cleanup when `rowHeaders` is switched off, the HiddenRows cases (a hidden parent, rendered-row counting), and the polite announcements (gestures only, never the API or an `ariaTags: false` grid; named by the header's rendered text, HTML included) |
 | `tests/e2e/nested-rows-tree-keys-a11y.spec.ts` | Playwright (Chromium, Firefox, WebKit): the <kbd>Shift</kbd>+<kbd>Alt</kbd>+arrow chords from a data cell with `navigableHeaders` off and from a row header with it on, the walk from a child to its parent in the same column, the RTL mirror, a multi-row selection and a covered body left alone, and the level announcement (another row, a collapsed parent, silence between the cells of one row, header into cell, one message per toggle, a grid that does not listen, `ariaTags: false`) |
+| `__tests__/treeMoves.unit.js` | Where a keyboard or menu move may put a row, a made move against a refused one, the way back of `Escape` (tree, cell meta, row heights), collapsed parents staying collapsed, and trimmed or hidden rows and cell meta staying on their rows |
 | `__tests__/data/dataManager.unit.js` (`getRowTreePosition`) | The level, position and set size the row attributes and the level announcement share |
 | `__tests__/filtering.unit.js` | Filtering keeps ancestors and subtrees, widens once per pass, survives collapse/undo, and the hook's normalization on a plain grid (DEV-512) |
 | `tests/e2e/filters-nested-rows.spec.ts` | Playwright: the Filter by value list of a nested grid, and the parent chain and subtree a filter keeps |
