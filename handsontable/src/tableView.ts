@@ -758,6 +758,11 @@ class TableView {
   keepFirstVisibleRowInPlace(changeRowHeights: () => void): void {
     const { wtOverlays: { topOverlay }, wtViewport } = this._wt;
     const firstScrolledRow = this._wt.wtSettings.getSetting<number>('fixedRowsTop');
+
+    // The calculator reads the row offsets as they are, and answers the first row when a change since the last draw
+    // dropped them.
+    wtViewport.rowHeightCache.ensureBuilt();
+
     const firstVisibleRow = wtViewport.createRowsCalculator(['partiallyVisible'], 'visible', { proposeOnly: true })
       .getResultsFor('partiallyVisible')?.startRow ?? -1;
     const getHeightAbove = () => (firstVisibleRow > firstScrolledRow ?

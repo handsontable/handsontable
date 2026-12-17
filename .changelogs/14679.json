@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed row headers that drifted from their rows, and a lost `scrollViewportTo()` target, when the grid scrolled while the AutoRowSize plugin was still measuring rows. The heights of the rows past `syncLimit` now apply together, with one render, when the measuring ends.",
+  "title": "Fixed row headers that drifted from their rows, and a lost `scrollViewportTo()` target, when the grid scrolled while the AutoRowSize plugin was still measuring rows. The heights of the rows past `syncLimit` now apply together, with one render, when the measuring ends. Until then, `getRowHeight()` can return the previous or default height of a row that is off the screen.",
   "type": "fixed",
   "issueOrPR": 14679,
   "breaking": false,

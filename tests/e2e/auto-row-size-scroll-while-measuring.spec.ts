@@ -73,9 +73,13 @@ test.describe('AutoRowSize: scrolling while the rows are measured', { tag: THEME
   test('keeps the rows level with their headers after the scrollbar jumps ahead', async() => {
     await grid.build({ rows: ROWS }, { scrollTop: 50000 });
 
-    const { firstRow, lastWholeRow } = await grid.drawnState();
+    const { scrollTop, row: firstRow } = await grid.rowAtScrollPosition();
 
+    expect(scrollTop).toBe(50000);
     await expectFirstRow(firstRow, true);
+
+    const { lastWholeRow } = await grid.drawnState();
+
     expect(await grid.reportedLastWholeRow()).toBe(lastWholeRow);
 
     await grid.finishMeasuring();
@@ -145,6 +149,19 @@ test.describe('AutoRowSize: scrolling while the rows are measured', { tag: THEME
     await expectFirstRow(TARGET_ROW, false);
     // The heights measured meanwhile are in use: a three-line row far from the viewport has its own.
     expect(await grid.rowHeight(1500)).toBeGreaterThan(await grid.rowHeight(1501));
+  });
+
+  test('keeps the row when a row is inserted after the measuring ended while the renders are held', async() => {
+    await grid.build({ rows: ROWS }, { scrollToRow: TARGET_ROW });
+    await expectFirstRow(TARGET_ROW, true);
+
+    await grid.suspendRender();
+    await grid.finishMeasuring();
+    // Below the rows in view, so none of them moves. The sums of the row heights are out of date from here on.
+    await grid.insertRowAbove(LAST_ROW);
+    await grid.resumeRender();
+
+    await expectFirstRow(TARGET_ROW, false);
   });
 
   test('keeps the target of a scroll made right before the renders resume', async() => {

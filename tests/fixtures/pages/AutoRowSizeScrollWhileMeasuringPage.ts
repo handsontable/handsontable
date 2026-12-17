@@ -6,6 +6,7 @@ type GridInstance = {
   getSelectedLast(): number[] | undefined,
   getLastFullyVisibleRow(): number | null,
   getRowHeight(row: number): number | undefined,
+  countRows(): number,
   scrollViewportTo(options: { row: number, verticalSnap: string }): boolean,
   selectCell(row: number, column: number): boolean,
   setDataAtCell(row: number, column: number, value: string): void,
@@ -267,6 +268,32 @@ export class AutoRowSizeScrollWhileMeasuringPage {
    */
   async rowHeight(row: number): Promise<number> {
     return this.page.evaluate(target => (window as unknown as GridWindow).hot.getRowHeight(target) ?? 0, row);
+  }
+
+  /**
+   * How far the grid is scrolled, and the row that stands there, summed from the heights the grid stores.
+   *
+   * @returns {Promise<{ scrollTop: number, row: number }>}
+   */
+  async rowAtScrollPosition(): Promise<{ scrollTop: number, row: number }> {
+    return this.grid.locator('.ht_master .wtHolder').evaluate((holder) => {
+      const { hot } = window as unknown as GridWindow;
+      const { scrollTop } = holder;
+      let row = 0;
+      let bottom = hot.getRowHeight(0) ?? 0;
+
+      if (bottom === 0) {
+        throw new Error('The grid stores no height for its first row.');
+      }
+
+      // A row with a pixel or less in view does not count, as in `drawnState()`.
+      while (bottom <= scrollTop + 1 && row < hot.countRows() - 1) {
+        row += 1;
+        bottom += hot.getRowHeight(row) ?? 0;
+      }
+
+      return { scrollTop, row };
+    });
   }
 
   /**

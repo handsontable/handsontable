@@ -633,6 +633,104 @@ describe('AutoRowSize heights measured in idle tasks', () => {
     expect(storedHeights().indexOf(null)).toBe(-1);
   });
 
+  it('should not be measured by every draw after a listener threw before they were stored', () => {
+    const plugin = hot.getPlugin('autoRowSize');
+
+    runIdleTasks(3);
+    // Before the plugin's own listener, which is the one that applies the heights.
+    hot.addHookOnce('beforeRender', () => {
+      throw new Error('listener blew up');
+    }, -1);
+
+    expect(() => plugin.recalculateAllRowsHeight()).toThrow('listener blew up');
+
+    (plugin.ghostTable.getHeights as jest.Mock).mockClear();
+    hot.runHooks('beforeViewRender', false, {});
+
+    expect(plugin.ghostTable.getHeights).not.toHaveBeenCalled();
+  });
+
+  it('should be measured once when a listener starts a new measurement in the render that stores them', () => {
+    const plugin = hot.getPlugin('autoRowSize');
+    const calculateAllRowsHeight = jest.spyOn(plugin, 'calculateAllRowsHeight');
+
+    runIdleTasks(3);
+    hot.addHookOnce('afterRender', () => plugin.recalculateAllRowsHeight());
+    plugin.recalculateAllRowsHeight();
+
+    expect(calculateAllRowsHeight).toHaveBeenCalledTimes(1);
+
+    runIdleTasks();
+
+    expect(storedHeights().indexOf(null)).toBe(-1);
+  });
+
+  it('should be measured again when a listener measures a part of the grid in the render that stores them', () => {
+    const plugin = hot.getPlugin('autoRowSize');
+    const calculateAllRowsHeight = jest.spyOn(plugin, 'calculateAllRowsHeight');
+
+    runIdleTasks(3);
+    hot.addHookOnce('afterRender', () => plugin.calculateAllRowsHeight(0));
+    plugin.recalculateAllRowsHeight();
+
+    expect(calculateAllRowsHeight).toHaveBeenCalledTimes(2);
+    expect(calculateAllRowsHeight).toHaveBeenLastCalledWith({ from: 0, to: 0 }, true);
+  });
+
+  describe('when a measurement within `syncLimit` follows an interrupted one', () => {
+    const newHeight = MEASURED_HEIGHT + 40;
+
+    beforeEach(() => {
+      const plugin = hot.getPlugin('autoRowSize');
+
+      runIdleTasks();
+      (plugin.ghostTable.getHeights as jest.Mock).mockImplementation((callback) => {
+        plugin.ghostTable.rows.forEach(({ row }: { row: number }) => callback(row, newHeight));
+      });
+      plugin.recalculateAllRowsHeight();
+      runIdleTasks(3);
+      hot.updateSettings({ autoRowSize: { syncLimit: '100%' } });
+    });
+
+    it('should be stored in a render that holds the first row in view', () => {
+      const afterRender = jest.fn();
+      const keepFirstVisibleRowInPlace = jest.spyOn(hot.view, 'keepFirstVisibleRowInPlace');
+
+      expect(storedHeights()[300]).toBe(MEASURED_HEIGHT);
+
+      hot.addHook('afterRender', afterRender);
+      hot.getPlugin('autoRowSize').calculateAllRowsHeight();
+
+      expect(storedHeights()[300]).toBe(newHeight);
+      expect(keepFirstVisibleRowInPlace).toHaveBeenCalledTimes(1);
+      expect(afterRender).toHaveBeenCalledTimes(1);
+    });
+
+    it('should be stored once when a listener measures the rows before each render', () => {
+      const beforeRender = jest.fn(() => hot.getPlugin('autoRowSize').calculateAllRowsHeight());
+
+      hot.addHook('beforeRender', beforeRender, -1);
+      hot.getPlugin('autoRowSize').calculateAllRowsHeight();
+
+      expect(beforeRender).toHaveBeenCalledTimes(1);
+      expect(storedHeights()[300]).toBe(newHeight);
+    });
+  });
+
+  it('should be stored when a column is resized before the last chunk', () => {
+    const registerTimeout = jest.spyOn(hot, '_registerTimeout').mockImplementation(() => 0);
+
+    runIdleTasks(3);
+    hot.runHooks('beforeColumnResize', 60, 0, false);
+
+    expect(storedHeights()[300]).toBeNull();
+
+    (registerTimeout.mock.calls[0][0] as () => void)();
+
+    expect(storedHeights()[300]).toBe(MEASURED_HEIGHT);
+    expect(hot.getPlugin('autoRowSize').inProgress).toBe(true);
+  });
+
   it('should be stored when the plugin is turned off while the renders are held', () => {
     hot.suspendRender();
     runIdleTasks();
