@@ -31,7 +31,7 @@ For more information about this release, see:
 
 </div>
 
-#### Fixed
+### Fixed
 - Fixed `customBorders` edges that were not drawn on the first column and the first row after the frozen ones. [#14294](https://github.com/handsontable/handsontable/pull/14294)
 
 ## 18.1.3
