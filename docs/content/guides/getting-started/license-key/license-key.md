@@ -30,7 +30,7 @@ We require you to specify which terms apply to your usage, by passing a license 
 
 If you use the paid version of Handsontable, pass the license key delivered to you after the purchase in the [`licenseKey`](@/api/options.md#licensekey) option. Pass the whole key, exactly as you received it.
 
-A key is text that can span several lines and contain quotes, so don't paste it into a quoted string. Store it in an environment variable, on one line, and read it from there. The examples below use a [Vite](https://vite.dev/guide/env-and-mode) variable named `VITE_HANDSONTABLE_LICENSE_KEY`. See [Entitlement license keys](#entitlement-license-keys) for how to store a key in a `.env` file.
+A key is text that can span several lines and contain quotes, so don't paste it into a quoted string. Store it in an environment variable, on one line, and read it from there. The examples below use a [Vite](https://vite.dev/guide/env-and-mode) variable named `VITE_HANDSONTABLE_LICENSE_KEY`. See [License key format](#license-key-format) for how to store a key in a `.env` file.
 
 ::: only-for javascript
 
@@ -169,10 +169,9 @@ To use an example in your own project, uncomment the line and replace `your-lice
 
 The live examples on handsontable.com run without a key, so the commented-out line changes nothing there.
 
-## Entitlement license keys
+## License key format
 
-Handsontable also accepts entitlement license keys. An entitlement key is plain-English text that
-states what you licensed, followed by a bracketed block that the grid reads:
+A license key is plain-English text that states what you licensed, followed by a bracketed block that the grid reads:
 
 ```text
 This is a Handsontable license key for Acme Corp, issued on 2026-08-12 for the "Acme Portal"
@@ -185,113 +184,32 @@ project. It includes 1 license:
 [eyJwcm9kdWN0cyI6eyJoYW5kc29udGFibGUi...3a4f8361]
 ```
 
-Pass the whole key string, exactly as you received it, in the same
-[`licenseKey`](@/api/options.md#licensekey) option. The key text contains double quotes (around the
-project name) and can contain apostrophes (in a company name), so do not paste it into a quoted
-string or a quoted HTML attribute - the first quote inside the key ends the value there. Read the key
-from your configuration, or write it as a template literal (in backticks), as in the examples below.
-A template literal works as long as the key text contains no backtick and no `${`; if it does, read
-the key from your configuration.
+Pass the whole key, exactly as you received it:
 
-::: only-for javascript
+- Spaces and line breaks don't matter, so you can put the key on one line.
+- Don't edit or remove the text, and don't pass the bracketed block alone. The key becomes invalid.
+- Don't paste the key into a quoted string. It contains double quotes and can contain apostrophes. Read it from an environment variable instead, as in [Commercial license](#commercial-license).
+- In a `.env` file, put the key on one line and wrap it in single quotes (`'...'`), or in backticks if the key text contains an apostrophe. Don't escape the quotes inside the key (`\"`).
 
-```js
-const settings = {
-  licenseKey: `This is a Handsontable license key for Acme Corp, issued on 2026-08-12 for the "Acme Portal" project. ... [eyJwcm9kdWN0cyI6...3a4f8361]`,
-  //... other options
-}
-```
+In Handsontable 18.1, also keep the bracketed block on one line, with no spaces in it.
 
-:::
+Keys in the 25-character format keep working without any change.
 
-::: only-for react
+## License types
 
-```jsx
-const licenseKey = `This is a Handsontable license key for Acme Corp, issued on 2026-08-12 for the "Acme Portal" project. ... [eyJwcm9kdWN0cyI6...3a4f8361]`;
+### Trial
 
-<HotTable licenseKey={licenseKey} />
-```
+A trial key turns on every feature of Handsontable, including Excel import and export. During the trial, the grid shows the Handsontable badge in its top-left corner. Hover over the badge to see how many days remain. The console shows the same countdown.
 
-:::
+After the trial ends, a message appears next to the badge and below the grid. Once the grace period also passes, a blocking screen replaces the grid. To keep using Handsontable, contact our [Sales Team](https://handsontable.com/get-a-quote).
 
-::: only-for angular
+### Subscription
 
-```ts
-import { GridSettings } from "@handsontable/angular-wrapper";
+A subscription key works until the end of its expiration date, in UTC. The console warns you before that date and reports an error after it. The grid itself shows no message. To renew, contact our [Sales Team](https://handsontable.com/get-a-quote).
 
-readonly gridSettings: GridSettings = {
-  licenseKey: `This is a Handsontable license key for Acme Corp, issued on 2026-08-12 for the "Acme Portal" project. ... [eyJwcm9kdWN0cyI6...3a4f8361]`,
-};
-```
+### Perpetual
 
-:::
-
-::: only-for vue
-
-```html
-<script setup>
-const licenseKey = `This is a Handsontable license key for Acme Corp, issued on 2026-08-12 for the "Acme Portal" project. ... [eyJwcm9kdWN0cyI6...3a4f8361]`;
-</script>
-
-<template>
-  <HotTable :licenseKey="licenseKey" />
-</template>
-```
-
-:::
-
-Keys issued in the 25-character format keep working without any change.
-
-Pass the key unchanged. A newer key protects its text as well as the bracketed block, so editing
-the text, removing it, pasting the bracketed block alone, or adding text after the block makes it
-invalid. Keys issued earlier keep working the way they did in Handsontable 18.1.
-Spaces and line breaks are ignored, in the text and inside the block, so you can rewrap the key,
-paste it out of an email that broke the block across lines, or put the whole key on one line, and the
-key still works. Line breaks saved as the characters `\n`, as some `.env` files and CI secret fields
-store them, work too. End the key with the block - only whitespace, or line breaks saved as `\n`,
-may follow it. Space and line breaks around the whole key are trimmed for you, so a key pasted with a
-trailing newline still works.
-
-Handsontable 18.1 does not ignore line breaks inside the block. If you use 18.1, make sure the block
-is on one line, with no spaces in it. Later versions check newer keys more strictly than 18.1, so
-before you upgrade from 18.1, make sure you pass the whole key, exactly as you received it - not
-only the bracketed block, and with nothing after it.
-
-When you store the key in an environment variable, a `.env` file, or a CI secret, put it on one
-line. In a `.env` file, also wrap the key in single quotes (`'...'`), or in backticks if the key text
-contains an apostrophe. Without quotes, a line break or a ` #` in the key cuts the value short, and
-double quotes end at the first double quote inside the key. Do not escape the quotes inside the key
-(`\"`) - the backslashes stay in the value, and the key becomes invalid. Never change any other
-character of the key, for example by replacing straight quotes with curly ones.
-
-Each license behaves differently around its date:
-
-### Trial keys
-
-A trial key is time-boxed. During the trial, the grid shows the Handsontable badge in its top-left
-corner, and the [Powered by Handsontable DataGrid bar](#powered-by-handsontable-datagrid-bar) below
-the table when the key's terms ask for it. Hover over the badge to see the trial status. Once the key's notice period begins, the
-console starts warning how many days remain - on a standard 45-day trial that is from day one. On
-the last licensed day the warning says the key expires today, because that day is still licensed in
-full. After the expiration date, a message opens next to the badge and below the grid, and the console
-reports an error. When the grace period stored in the key also passes, a blocking screen replaces
-the grid. To purchase a commercial license, contact our [Sales Team](https://handsontable.com/get-a-quote).
-
-### Subscription keys
-
-The console warns you before the expiration date. How early depends on the notice period stored in
-your key. After the expiration date, the console reports an error. The grid itself displays no
-message. To renew your subscription, contact our [Sales Team](https://handsontable.com/get-a-quote).
-
-The expiration date is a full calendar day in UTC. Your license runs to the end of the named day,
-wherever you are.
-
-### Perpetual keys
-
-A perpetual key works like the 25-character commercial keys: its maintenance date is compared
-against the build date of your Handsontable version, never against the current date. You can use the
-versions released on or before that date indefinitely, including offline. On a newer version, the
-console reports an error and the grid shows a notice below the table.
+A perpetual key works with every Handsontable version released on or before its maintenance end date, with no time limit and offline. A newer version shows an error in the console and a notice below the table.
 
 ### Powered by Handsontable DataGrid bar
 
@@ -299,11 +217,9 @@ A key whose license terms ask for it shows a bar below the table that reads
 "Powered by Handsontable DataGrid" next to the Handsontable logo. The bar links to
 [handsontable.com](https://handsontable.com) and sits below any license message.
 
-The bar is not a warning, so it shows on a key issued for use in an application for external users
-too, and no option turns it off. A trial key follows the same rule: it shows the bar only when its terms ask
-for it. A key issued through the [sponsorship program](https://handsontable.com/sponsorship/) carries
-this term, so it shows the bar. The grid keeps the height you set:
-the bar takes its room from the grid, as the pagination bar does.
+The bar is not a warning, and no option turns it off. A key issued through the
+[sponsorship program](https://handsontable.com/sponsorship/) carries this term, so it shows the bar.
+The grid keeps the height you set: the bar takes its room from the grid, as the pagination bar does.
 
 <div class="hot-license-preview" data-state="powered-by"></div>
 
@@ -461,23 +377,18 @@ Your grid is now licensed. A valid commercial key shows no license lock and no e
 
 ## The validation process
 
-We validate the license key to determine whether you are entitled to use the software. To do that, we compare the time between two dates. These dates come from two sources of information. One is the `build date` that is provided in each version of Handsontable. The other is the `creation date` that comes with the license key. This process does not trigger any connection to any server.
-
-Entitlement keys extend this process. A trial or subscription key carries its expiration date inside the key, and Handsontable compares that date against the current date, in UTC. A perpetual key keeps the build-date comparison described above. No key triggers any connection to any server.
+Handsontable checks the key in the browser and never connects to a server. A trial or subscription key is checked against the current date, in UTC. A perpetual key and a key in the 25-character format are checked against the release date of your Handsontable version.
 
 ## Notifications
 
-If your license key is missing, invalid, or expired, Handsontable displays a notification. Where it appears depends on the problem.
+When your license key is missing, invalid, or expired, Handsontable shows a notice:
 
-A **missing or invalid key** blocks the grid. Handsontable covers it with a modal that cannot be closed, and prints a message in the console. Create the instance with a valid key to remove it. The grid is not usable until you do.
+- **Missing or invalid key:** a modal that can't be closed covers the grid, and the console prints a warning. The rest of your page keeps working. Pass a valid key to remove the modal.
+- **Expired perpetual key or 25-character key:** a notice below the table and a message in the console. Every feature keeps working.
+- **Expired trial key:** a notice next to the badge and below the grid, and an error in the console. After the grace period, a blocking screen replaces the grid.
+- **Lapsed subscription:** an error in the console only.
 
-The modal covers only the grid. The rest of your page keeps working. This site never locks its own grids, so the documentation page shows each notice in a live preview, drawn by the same code Handsontable runs. The text of each notice is also written out below.
-
-An **expired key** does not block the grid, and every feature keeps working, with one exception: a trial key blocks the grid once its grace period passes. See [Trial keys](#trial-keys). A perpetual key and a key in the 25-character format show a message below the table and in the console. A lapsed subscription shows its message in the console only.
-
-A **key that does not include a feature** your grid uses blocks nothing either. The feature stays off, and its message appears below the table and in the console.
-
-The messages are as follows:
+This site never locks its own grids, so the previews below draw each notice with the same code that Handsontable runs.
 
 ### Missing license key
 
@@ -528,7 +439,7 @@ Since Handsontable 19.0, the `non-commercial-and-evaluation` key shows this mess
 
 ### Expired license key
 
-For a perpetual key and a key in the 25-character format, the message is shown below the table and in the console. The console prints an error for a perpetual key and a warning for a 25-character key. The wording differs slightly by key type. A 25-character key says:
+A key in the 25-character format says:
 
 <div class="hot-license-message">
 <p class="hot-license-message__label">Below the grid</p>
@@ -553,9 +464,7 @@ The license key for Handsontable DataGrid expired on `[expiration_date]`, and is
 
 </div>
 
-A trial key shows its own message next to the badge and below the grid, and the console prints an error. When the grace period stored in the key also passes, a blocking screen replaces the grid. See [Trial keys](#trial-keys).
-
-A lapsed subscription prints this error in the console only:
+A lapsed subscription says:
 
 <div class="hot-license-message hot-license-message--console">
 <p class="hot-license-message__label">Console error</p>
@@ -588,7 +497,7 @@ The documentation page shows both in a live preview, for a key without the `Filt
 
 ## Get a license key
 
-- **Evaluation:** start a free trial. Fill in the [trial form](https://handsontable.com/evaluation/). The key is issued automatically and arrives by email, usually within a few minutes. The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable.
+- **Evaluation:** start a free trial. Fill in the [trial form](https://handsontable.com/evaluation/). The key is issued automatically and arrives by email, usually within a few minutes. A trial key turns on every feature. The trial covers internal evaluation outside production, runs once, and can't be renewed. During the trial, you can contact our technical support team. When it ends, you need a commercial license to keep using Handsontable.
 - **Commercial use:** buy a commercial license. Contact our [Sales Team](https://handsontable.com/get-a-quote).
 - **Non-commercial projects:** education, research, study, and personal projects with no commercial purpose may qualify for a free license. Apply through the [sponsorship program](https://handsontable.com/sponsorship/): tell us what the project does and how you use Handsontable. We review each application by hand, which usually takes two business days, and send the key with a License Confirmation by email. The key is valid for one year. 60 days before the year ends, we check that the project is still non-commercial, and you can renew it. The key carries the term for the [Powered by Handsontable DataGrid bar](#powered-by-handsontable-datagrid-bar), so a grid with it shows the bar.
 
@@ -660,7 +569,7 @@ const LICENSE_KEY = 'your-new-key';
 
 :::
 
-**For instances that already exist:** Handsontable checks the license key once, when it creates an instance, so [`updateSettings()`](@/api/core.md#updatesettings) does not change the license status, the notices, or the console messages of a running grid. The tiers a key names are the exception: they are read from the current key, so a key passed through `updateSettings()` turns on the features of its tiers and applies to the next XLSX import or export. To apply the whole key, destroy each instance and create it again with the new key, looping through them manually. Re-creating an instance resets its UI state, such as sorting, filters, selection, and undo history.
+**For instances that already exist:** Handsontable checks the license key once, when it creates an instance, so [`updateSettings()`](@/api/core.md#updatesettings) does not change the license status, the notices, or the console messages of a running grid. To apply a new key, destroy each instance and create it again with the new key, looping through them manually. Re-creating an instance resets its UI state, such as sorting, filters, selection, and undo history.
 
 ::: only-for javascript
 
@@ -678,7 +587,7 @@ hot2 = new Handsontable(container2, { ...settings2, licenseKey: 'your-new-key' }
 
 ::: only-for react angular vue
 
-The wrapper component creates its instance once, when it mounts. A later change to its `licenseKey` goes through `updateSettings()`, so it changes only which features the key's tiers turn on. Remount the component instead, for example by changing its `key` in React, toggling `*ngIf` in Angular, or toggling `v-if` in Vue.
+The wrapper component creates its instance once, when it mounts. A later change to its `licenseKey` goes through `updateSettings()`, so it doesn't change the license status. Remount the component instead, for example by changing its `key` in React, toggling `*ngIf` in Angular, or toggling `v-if` in Vue.
 
 :::
 

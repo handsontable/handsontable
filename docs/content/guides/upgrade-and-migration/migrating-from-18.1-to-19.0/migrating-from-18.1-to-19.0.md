@@ -149,13 +149,13 @@ Handsontable 19.0 checks an entitlement license key more strictly than 18.1. A k
 changed form can read as invalid in 19.0, and an invalid key shows the lock screen over the grid.
 
 **Affects:** You use an
-[entitlement license key](@/guides/getting-started/license-key/license-key.md#entitlement-license-keys) (plain-English
+[entitlement license key](@/guides/getting-started/license-key/license-key.md#license-key-format) (plain-English
 text followed by a bracketed block) and pass it in another form than you received it: only the bracketed block, changed
 text, or anything after the block, such as an email signature or a closing quote.
 
 **Do:** Before you upgrade, check the [`licenseKey`](@/api/options.md#licensekey) value. Pass the whole key exactly as
 you received it: the text and the bracketed block, with nothing after the block. For where to keep the key, see
-[License key](@/guides/getting-started/license-key/license-key.md#entitlement-license-keys).
+[License key](@/guides/getting-started/license-key/license-key.md#license-key-format).
 
 ::: details Details: License keys are checked more strictly
 - Spaces and line breaks in an entitlement key are ignored, so a key that an email client wrapped across lines keeps
