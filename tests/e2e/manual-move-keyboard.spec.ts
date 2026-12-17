@@ -647,10 +647,14 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.tree()).toEqual([
         'Engineering', '- Ana', '- Tom', '- Li', 'Marketing', '- James', '- Eva', 'Legal', 'Sales', '- Noah',
       ]);
+      expect(await grid.focusedTreeRow())
+        .toEqual({ name: 'Li', level: '2', position: '3', setSize: '3' });
 
       await press('ArrowDown');
       await expect(grid.politeRegion())
         .toHaveText('Moved to row 5 of 10. Parent row 4, level 2, 1 of 3.');
+      expect(await grid.focusedTreeRow())
+        .toEqual({ name: 'Li', level: '2', position: '1', setSize: '3' });
       expect(await grid.tree()).toEqual([
         'Engineering', '- Ana', '- Tom', 'Marketing', '- Li', '- James', '- Eva', 'Legal', 'Sales', '- Noah',
       ]);
@@ -807,6 +811,26 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       expect(await grid.tree()).toEqual(TREE);
     });
 
+    test('a step ignores a hidden top-level row, which stays hidden and gets no children', async() => {
+      await grid.updateSettings({ hiddenRows: { rows: [7] } });
+      await grid.rowHeader(8).click();
+      await press('ControlOrMeta+Alt+g', 'ArrowUp');
+
+      // the count leaves the hidden row out
+      await expect(grid.politeRegion()).toHaveText('Moved to row 8 of 9. Parent row 5, level 2, 3 of 3.');
+      expect((await grid.tree()).slice(4)).toEqual(['Marketing', '- James', '- Eva', '- Noah', 'Legal', 'Sales']);
+      expect(await grid.focusedTreeRow())
+        .toEqual({ name: 'Noah', level: '2', position: '3', setSize: '3' });
+      await expect(grid.cell(7, 0)).toHaveText('Noah');
+      await expect(grid.cell(8, 0)).toHaveText('Sales');
+
+      await press('Escape');
+
+      await expect(grid.politeRegion()).toHaveText('Canceled.');
+      expect(await grid.tree()).toEqual(TREE);
+      expect(await grid.selected()).toEqual([[9, -1, 9, 1]]);
+    });
+
     test('keeps running when a wrapper sends the data again while a parent is collapsed', async() => {
       await grid.collapseParent(8);
       await grid.rowHeader(1).click();
@@ -899,6 +923,8 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
 
       // the row is at the index it started from, one level up
       await expect(grid.politeRegion()).toHaveText('Moved to row 4 of 5. Parent row 1, level 2, 2 of 3.');
+      expect(await grid.focusedTreeRow())
+        .toEqual({ name: 'last', level: '2', position: '2', setSize: '3' });
       expect(await grid.tree()).toEqual(['A', '- A1', '- - first', '- last', '- A2']);
 
       await press('Escape');
@@ -906,6 +932,8 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
       await expect(grid.politeRegion()).toHaveText('Canceled.');
       expect(await grid.tree()).toEqual(['A', '- A1', '- - first', '- - last', '- A2']);
       expect(await grid.markedRows()).toEqual(['last: marked']);
+      expect(await grid.focusedTreeRow())
+        .toEqual({ name: 'last', level: '3', position: '2', setSize: '2' });
     });
 
     test('Escape after steps past a collapsed parent restores the rows, their cell meta and the collapsed parent',
@@ -957,6 +985,8 @@ test.describe('manual move without a drag', { tag: CROSS_BROWSER_TAG }, () => {
         'Engineering', '- Ana', '- Li', 'Marketing', '- Tom', '- James', '- Eva', 'Legal', 'Sales', '- Noah',
       ]);
       expect(await grid.selected()).toEqual([[4, -1, 4, 1]]);
+      expect(await grid.focusedTreeRow())
+        .toEqual({ name: 'Tom', level: '2', position: '1', setSize: '3' });
 
       await press('ControlOrMeta+z');
       expect(await grid.tree()).toEqual(TREE);

@@ -1057,7 +1057,9 @@ row semantics. Six things look simpler than they are.
   ones, and a drop takes the parent of the last of them: with a filter on, one step moved a row into a parent the
   filter leaves out. `#getPhysicalStepDropIndex()` puts the rows right behind the visible row above instead. A drag
   keeps its old place. TrimRows can trim a parent and leave its children (Filters keeps every ancestor of a match):
-  a row still moves among those children, and `getPosition()` then names no parent.
+  a row still moves among those children, and `getPosition()` then names no parent. A row HiddenRows hides counts as
+  unseen too, but it keeps its visual index: `getStepDropIndex()` moves the drop index in front of the hidden rows, or
+  the final index, and with it the selection, would be off by their number.
 - **A moved row's cell meta in a trimmed column is written by physical index, with its own journal entry**
   (`#writeTrimmedCellsMeta()`). No plugin trims columns, but an app can with an index map. Such a column has no visual
   index, and `setCellMetaObject()` would write to another column.
@@ -1071,7 +1073,9 @@ row semantics. Six things look simpler than they are.
   `_batchExecutionWithoutHooks()`). The rebuild expands every parent and collapses it again. Seen from outside, a
   selection right below a collapsed parent was on one of its children for a moment, and the collapse dropped it: a
   React render then cleared the selection and ended a keyboard move. With no collapsed parent it runs outside the
-  batch: a stash can be open then, and the selection grow it holds needs the live index.
+  batch: a stash can be open then, and the selection grow it holds needs the live index. So `updateSettings()` with a
+  collapsed parent fires `afterRowSequenceCacheUpdate` once, where it fired three times. A move fires it once more when
+  rows are trimmed or hidden, for the flags it takes along. Pinned by `__tests__/treeMoves.unit.js`.
 - **A drag can drop a row into a parent inside a collapsed parent**, which has no visual index. `selectCells()` goes
   up to the closest parent that is shown. With a `null` row it threw after the move was made.
 - **`DataManager#moveRow()` counts the source, never the grid.** Its drop index is physical. Compared with

@@ -1,5 +1,7 @@
 import Handsontable from 'handsontable/base';
-import { registerPlugin, HiddenRows, ManualRowMove, NestedRows, TrimRows, UndoRedo } from 'handsontable/plugins';
+import {
+  registerPlugin, AutoColumnSize, ContextMenu, HiddenRows, ManualRowMove, NestedRows, TrimRows, UndoRedo,
+} from 'handsontable/plugins';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 registerPlugin(NestedRows);
@@ -7,6 +9,8 @@ registerPlugin(ManualRowMove);
 registerPlugin(TrimRows);
 registerPlugin(HiddenRows);
 registerPlugin(UndoRedo);
+registerPlugin(AutoColumnSize);
+registerPlugin(ContextMenu);
 
 /**
  * The keyboard move and the menu items of ManualRowMove ask NestedRows where a row can go, and make each step and the
@@ -118,6 +122,46 @@ describe('NestedRows tree moves', () => {
 
     expect(tree()).toBe('A(A2 A1(a b) A3) B(B1 B2) T C(C1)');
     expect(names()).toBe('A A2 A1 A3 B T C C1');
+  });
+
+  it('tells that the tree is being changed while the parents expand and collapse, and not in the move hooks', () => {
+    const during = [];
+    const inHooks = [];
+    const onCacheUpdate = () => during.push(moves().isRewriting());
+
+    collapse('B');
+    hot.addHook('afterRowSequenceCacheUpdate', onCacheUpdate);
+    hot.addHook('afterRowMove', () => inHooks.push(moves().isRewriting()));
+
+    moves().run(drag(['A2'], rowOf('A1')));
+    hot.removeHook('afterRowSequenceCacheUpdate', onCacheUpdate);
+
+    expect(during).toEqual([true, true]);
+    expect(inHooks).toEqual([false]);
+    expect(moves().isRewriting()).toBe(false);
+  });
+
+  it('a step keeps the selection on the moved row while a parent above it is collapsed', () => {
+    collapse('A1');
+    hot.selectRows(rowOf('B1'));
+
+    moves().run(drag(['B1'], rowOf('T')));
+
+    expect(tree()).toBe('A(A1(a b) A2 A3) B(B2 B1) T C(C1)');
+    expect(hot.getSelected()).toEqual([[rowOf('B1'), -1, rowOf('B1'), 0]]);
+  });
+
+  it('a drag reports one selection, of the moved rows, and does not select them twice', () => {
+    const onSelection = jest.fn();
+
+    collapse('A1');
+    hot.selectRows(rowOf('B1'));
+    hot.addHook('afterSelection', (row, column) => onSelection(hot.getDataAtCell(row, 0), column));
+
+    drag(['B1'], rowOf('T'))();
+
+    expect(onSelection.mock.calls).toEqual([['B1', 0]]);
+    expect(hot.getSelected()).toEqual([[rowOf('B1'), 0, rowOf('B1'), 0]]);
   });
 
   it('restores the tree, the cell meta and the row heights, and fires the move hooks for it', () => {
@@ -260,6 +304,72 @@ describe('NestedRows tree moves', () => {
 
       expect(moves().run(drag(['A2'], rowOf('T')))).toBe(true);
       expect(tree()).toBe('A(A1(a b) A3 A2) B(B1 B2) T C(C1)');
+    });
+
+    it.each(['trimRows', 'hiddenRows'])('a menu step never lands in a top-level row that %s leaves out', (plugin) => {
+      const all = physicalNames();
+      const leaveOut = (rows) => {
+        const indexes = rows.map(name => all.indexOf(name));
+
+        hot.updateSettings({ contextMenu: true, [plugin]: plugin === 'trimRows' ? indexes : { rows: indexes } });
+      };
+      const step = direction => hot.getPlugin('contextMenu').executeCommand(`move_row_${direction}`);
+      const selectedName = () => hot.getDataAtCell(hot.getSelected()[0][0], 0);
+
+      leaveOut(['T']);
+      hot.selectRows(rowOf('C1'));
+      step('up');
+
+      expect(tree()).toBe('A(A1(a b) A2 A3) B(B1 B2 C1) T C');
+      expect(selectedName()).toBe('C1');
+      expect(moves().getPosition(rowOf('C1'))).toMatchObject({ childPosition: 3, childCount: 3 });
+
+      step('up');
+
+      expect(tree()).toBe('A(A1(a b) A2 A3) B(B1 C1 B2) T C');
+      expect(selectedName()).toBe('C1');
+    });
+
+    it('a menu step steps over a hidden parent with its children, and reports where the row landed', () => {
+      const onRowMove = jest.fn();
+      const hiddenNames = () => hot.getPlugin('hiddenRows').getHiddenRows().map(row => hot.getDataAtCell(row, 0));
+
+      hot.updateSettings({
+        contextMenu: true, hiddenRows: { rows: ['B', 'B1', 'B2', 'T'].map(name => physicalNames().indexOf(name)) },
+      });
+      hot.addHook('afterRowMove', (rows, finalIndex) => onRowMove(finalIndex));
+      hot.selectRows(rowOf('C1'));
+      hot.getPlugin('contextMenu').executeCommand('move_row_up');
+
+      expect(tree()).toBe('A(A1(a b) A2 A3 C1) B(B1 B2) T C');
+      expect(onRowMove.mock.calls).toEqual([[rowOf('C1')]]);
+      expect(hiddenNames()).toEqual(['B', 'B1', 'B2', 'T']);
+      expect(hot.getSelected()).toEqual([[rowOf('C1'), -1, rowOf('C1'), 0]]);
+    });
+
+    it('names no parent for a row whose parent is hidden', () => {
+      hot.updateSettings({ hiddenRows: { rows: [physicalNames().indexOf('B')] } });
+
+      expect(moves().getPosition(rowOf('B1'))).toBeNull();
+      expect(moves().getPosition(rowOf('A2'))).toMatchObject({ parent: '1', childPosition: 2, childCount: 3 });
+    });
+
+    it('updates the row index once for a settings update, and once more in a move for the hidden rows', () => {
+      const onCacheUpdate = jest.fn();
+      const changes = () => onCacheUpdate.mock.calls.splice(0)
+        .map(([state]) => [state.trimmedIndexesChanged && 'trimmed', state.hiddenIndexesChanged && 'hidden']
+          .filter(Boolean).join());
+
+      hot.updateSettings({ hiddenRows: { rows: [physicalNames().indexOf('B1')] } });
+      collapse('C');
+      hot.addHook('afterRowSequenceCacheUpdate', onCacheUpdate);
+
+      hot.updateSettings({ nestedRows: true });
+      expect(changes()).toEqual(['trimmed']);
+
+      // The collapsed parent expands, the hidden rows follow the move, and the parent collapses again.
+      drag(['A3'], rowOf('A2'))();
+      expect(changes()).toEqual(['trimmed', 'hidden', 'trimmed']);
     });
 
     it('keeps the cell meta through an undo of a move that changes the parent and not the index of a row', () => {

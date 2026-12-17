@@ -216,6 +216,20 @@ export default class RowMoveController implements TreeMoves {
   }
 
   /**
+   * Gets the drop index a step uses instead of the one it found. They differ when hidden rows are in front of the drop
+   * index, and the rows would get a parent that nobody sees: the step drops them in front of those hidden rows.
+   *
+   * @param {number} dropIndex The visual drop index.
+   * @returns {number}
+   */
+  getStepDropIndex(dropIndex: number): number {
+    const rowAbove = this.#getShownRowAbove(dropIndex);
+
+    return rowAbove !== null && this.#hasUnseenTargetParent(this.#getPhysicalDropIndex(dropIndex)) ?
+      rowAbove + 1 : dropIndex;
+  }
+
+  /**
    * Runs `drag`, a `dragRows()` call, and tells whether it moved the rows. The selection stays on the rows it was on.
    *
    * @param {Function} drag Makes the move.
@@ -299,14 +313,15 @@ export default class RowMoveController implements TreeMoves {
    * Gets where a row sits in the tree, for the announcement of a step.
    *
    * @param {number} row The visual index of the row.
-   * @returns {TreeMovePosition|null} `null` when there is no parent to name, such as one that another plugin trims.
+   * @returns {TreeMovePosition|null} `null` when there is no parent to name, such as one that another plugin trims or
+   * hides.
    */
   getPosition(row: number): TreeMovePosition | null {
     const physicalRow = this.dataManager.translateTrimmedRow(row);
     const treePosition = this.dataManager.getRowTreePosition(physicalRow);
     const parentRow = this.dataManager.getRowIndex(this.dataManager.getRowParent(physicalRow));
 
-    if (treePosition === null || parentRow === null || this.hot.rowIndexMapper.isTrimmed(parentRow)) {
+    if (treePosition === null || parentRow === null || !this.#isShown(parentRow)) {
       return null;
     }
 
@@ -418,26 +433,62 @@ export default class RowMoveController implements TreeMoves {
   }
 
   /**
-   * Converts a visual drop index of a step into the physical one. When the rows before the drop index are trimmed, a
-   * drag puts the moved rows under the parent of the last of them, which can be a parent that nobody sees. A step puts
-   * them right behind the visible row above instead.
+   * Converts a visual drop index of a step into the physical one. When the rows before the drop index are trimmed or
+   * hidden, a drag puts the moved rows under the parent of the last of them, which can be a parent that nobody sees. A
+   * step puts them right behind the shown row above instead.
    *
    * @param {number} dropIndex The visual drop index.
    * @returns {number}
    */
   #getPhysicalStepDropIndex(dropIndex: number): number {
     const physicalDropIndex = this.#getPhysicalDropIndex(dropIndex);
+    const rowAbove = this.#getShownRowAbove(dropIndex);
 
+    return rowAbove !== null && this.#hasUnseenTargetParent(physicalDropIndex) ?
+      this.dataManager.translateTrimmedRow(rowAbove) + 1 : physicalDropIndex;
+  }
+
+  /**
+   * Tells whether rows dropped at the index would get a parent that is trimmed or hidden.
+   *
+   * @param {number} physicalDropIndex The physical drop index.
+   * @returns {boolean}
+   */
+  #hasUnseenTargetParent(physicalDropIndex: number): boolean {
     if (physicalDropIndex === 0) {
-      return physicalDropIndex;
+      return false;
     }
 
     const targetParent = this.getTargetParent(physicalDropIndex === this.hot.countSourceRows(), physicalDropIndex);
-    // A top-level row without children becomes the parent of the rows dropped behind it.
-    const parentRow = this.dataManager.getRowIndex(targetParent) ?? physicalDropIndex - 1;
 
-    return this.hot.rowIndexMapper.isTrimmed(parentRow) ?
-      this.dataManager.translateTrimmedRow(dropIndex - 1) + 1 : physicalDropIndex;
+    // A top-level row without children becomes the parent of the rows dropped behind it.
+    return !this.#isShown(this.dataManager.getRowIndex(targetParent) ?? physicalDropIndex - 1);
+  }
+
+  /**
+   * Gets the closest row above the drop index that is not hidden. A trimmed row has no visual index, so it is never one.
+   *
+   * @param {number} dropIndex The visual drop index.
+   * @returns {number|null} The visual index of the row, or `null` when there is none.
+   */
+  #getShownRowAbove(dropIndex: number): number | null {
+    let row = dropIndex - 1;
+
+    while (row >= 0 && !this.#isShown(this.dataManager.translateTrimmedRow(row))) {
+      row -= 1;
+    }
+
+    return row < 0 ? null : row;
+  }
+
+  /**
+   * Tells whether the user can see the row: it is neither trimmed nor hidden.
+   *
+   * @param {number} physicalRow The physical index of the row.
+   * @returns {boolean}
+   */
+  #isShown(physicalRow: number): boolean {
+    return !this.hot.rowIndexMapper.isTrimmed(physicalRow) && !this.hot.rowIndexMapper.isHidden(physicalRow);
   }
 
   /**
@@ -469,7 +520,7 @@ export default class RowMoveController implements TreeMoves {
       } finally {
         if (!this.#isRunning) {
           // A drag selects the moved rows after the move, so the stash does not put the selection back on the rows it
-          // was on before (DEV-509).
+          // was on before.
           this.collapsingUI.dropSelectionRecords();
         }
 

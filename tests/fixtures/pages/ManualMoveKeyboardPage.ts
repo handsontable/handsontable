@@ -45,6 +45,7 @@ type HotWindow = Window & {
     unlisten(): void;
     setCellMeta(row: number, col: number, key: string, value: unknown): void;
     getCellMeta(row: number, col: number): Record<string, unknown>;
+    getCoords(element: Element): { row: number; col: number } | null;
     countRows(): number;
   };
   moves: MoveRecord[];
@@ -324,6 +325,34 @@ export class ManualMoveKeyboardPage {
       const highlight = (window as unknown as HotWindow).hot.getSelectedRangeActive()?.highlight;
 
       return highlight ? { row: highlight.row, col: highlight.col } : undefined;
+    });
+  }
+
+  /**
+   * Reads where the browser's focus is, and the treegrid attributes of that row: the name of the row, and
+   * `level`, `position` and `setSize` as assistive technologies get them. Returns `null` when the focus is not on a
+   * cell or a header of the grid.
+   */
+  async focusedTreeRow(): Promise<{
+    name: unknown; level: string | null; position: string | null; setSize: string | null;
+  } | null> {
+    return this.page.evaluate(() => {
+      const { hot } = window as unknown as HotWindow;
+      const element = document.activeElement?.closest('th, td') ?? null;
+      const coords = element && hot.rootElement.contains(element) ? hot.getCoords(element) : null;
+
+      if (!element || !coords) {
+        return null;
+      }
+
+      const row = element.closest('tr')!;
+
+      return {
+        name: hot.getDataAtRow(coords.row)[0],
+        level: row.getAttribute('aria-level'),
+        position: row.getAttribute('aria-posinset'),
+        setSize: row.getAttribute('aria-setsize'),
+      };
     });
   }
 

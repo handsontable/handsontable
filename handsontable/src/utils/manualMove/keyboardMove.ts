@@ -100,6 +100,11 @@ export interface TreeMoves {
    */
   canDrop(dropIndex: number): boolean;
   /**
+   * Returns the drop index a step makes its drop with, for an allowed drop index it found. The two differ when the
+   * indexes would land behind a hidden row that becomes their parent.
+   */
+  getStepDropIndex(dropIndex: number): number;
+  /**
    * Runs `drag`, a call of `MoveOwner#drag()`, and tells whether it moved the indexes. The tree makes the move inside
    * the `before*Move` hook and refuses the owner's own one, so the result of `drag` does not tell.
    */
@@ -889,7 +894,7 @@ export class KeyboardMove {
     }
 
     const mapper = this.#axis.getIndexMapper(this.#hot);
-    const dropIndex = getAllowedStepDropIndex(block.start, block.end, direction, {
+    const allowedDropIndex = getAllowedStepDropIndex(block.start, block.end, direction, {
       length: this.#axis.getLength(this.#hot),
       isHidden: (visualIndex) => {
         const physicalIndex = mapper.getPhysicalFromVisualIndex(visualIndex);
@@ -899,10 +904,11 @@ export class KeyboardMove {
       dropIndexAfter: visualIndex => this.#owner.dropIndexAfter(visualIndex),
     }, stepDropIndex => tree?.canDrop(stepDropIndex) !== false);
 
-    if (dropIndex === null) {
+    if (allowedDropIndex === null) {
       return null;
     }
 
+    const dropIndex = tree?.getStepDropIndex(allowedDropIndex) ?? allowedDropIndex;
     const finalIndex = this.#owner.countFinalIndex(indexes, dropIndex);
 
     return this.#owner.isMovePossible(indexes, finalIndex) ? { indexes, dropIndex, finalIndex } : null;

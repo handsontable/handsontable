@@ -101,7 +101,8 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   - `run(drag)` tells a made move from a refused one, and `hasMoved()` tells it when a listener threw.
   - `canMove()` and `canDrop()` answer before the move, so the menu items of a parent or a top-level row are
     disabled. `getAllowedStepDropIndex()` walks past a refused drop: a step skips a collapsed parent, where a pointer
-    drop puts the row inside it and out of sight.
+    drop puts the row inside it and out of sight. `getStepDropIndex()` then corrects the drop index that was found,
+    when hidden rows sit in front of it.
   - The tree keeps the selection on the moved rows, so `#followSelection()` lays it again with no shift. It must not
     add the distance, or the selection ends up that far below the rows.
   - Expanding and collapsing the parents during a move can drop the selection for a moment. `isRewriting()` keeps
