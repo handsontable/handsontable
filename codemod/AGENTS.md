@@ -1162,7 +1162,7 @@ Their fixtures are `detect-autocomplete-list-selector` (css), `-js`, `-class-api
 variable, naming neither class), `-negative` (a `HandsontableEditor` subclass, and `getEditor('handsontable')`),
 `-negative-names` (a list editor that names the members only in a comment and in longer names).
 
-The guide section 23 ("Menus are lists, and `hotMenu` is removed") has three rules, with the anchor
+The guide section 24 ("Menus are lists, and `hotMenu` is removed") has three rules, with the anchor
 `menus-are-lists-and-hotmenu-is-removed`:
 
 - `20.0.0/menu-list-markup` is a `selector` matcher over stylesheets, js strings, and templates (`requires: "none"` with
