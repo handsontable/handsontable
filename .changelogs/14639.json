@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Added the `validationMessages` option, which shows why a cell's value is invalid in a popup next to the cell, and the `validationMessage` option, which sets the message for a cell, a column, or the grid.",
+  "type": "added",
+  "issueOrPR": 14639,
+  "breaking": false,
+  "framework": "none"
+}

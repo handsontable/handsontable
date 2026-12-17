@@ -749,6 +749,45 @@ class TableView {
   }
 
   /**
+   * Runs a callback that changes row heights, and scrolls by what the rows above the first one in view gained or
+   * lost, so that row stays where it is. Call it right before a draw: the cells drawn now have the old heights.
+   *
+   * The first row in view is asked for the current scroll position, not read from the last draw: a scroll made in
+   * this task is drawn only once the browser reports it.
+   *
+   * The heights are summed from the first row that scrolls, because the frozen top rows push the rows below them
+   * without changing the scroll position. The scroll range is resized before the scroll, or the browser would stop
+   * it at the old range.
+   *
+   * @param {Function} changeRowHeights The callback.
+   */
+  keepFirstVisibleRowInPlace(changeRowHeights: () => void): void {
+    const { wtOverlays: { topOverlay }, wtViewport } = this._wt;
+    const firstScrolledRow = this._wt.wtSettings.getSetting<number>('fixedRowsTop');
+
+    // The calculator reads the row offsets as they are, and answers the first row when a change since the last draw
+    // dropped them.
+    wtViewport.rowHeightCache.ensureBuilt();
+
+    const firstVisibleRow = wtViewport.createRowsCalculator(['partiallyVisible'], 'visible', { proposeOnly: true })
+      .getResultsFor('partiallyVisible')?.startRow ?? -1;
+    const getHeightAbove = () => (firstVisibleRow > firstScrolledRow ?
+      topOverlay.sumCellSizes(firstScrolledRow, firstVisibleRow) : 0);
+    const heightAbove = getHeightAbove();
+
+    changeRowHeights();
+
+    const heightChange = getHeightAbove() - heightAbove;
+
+    if (heightChange !== 0) {
+      const scrollPosition = topOverlay.getScrollPosition();
+
+      this.adjustElementsSize(true);
+      topOverlay.setScrollPosition(scrollPosition + heightChange);
+    }
+  }
+
+  /**
    * Returns td object given coordinates.
    *
    * @param {CellCoords} coords Renderable cell coordinates.

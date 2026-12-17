@@ -673,25 +673,70 @@ export class ManualColumnMove extends BasePlugin {
       guidelineStart -= ((rootElementOffset <= scrollableElement.scrollX) ? rootElementOffset : 0);
     }
 
+    // The guideline first: placing it measures the overlays, and a style written before that forces another layout.
+    if (this.isFixedColumnsStart(hoveredColumn)) {
+      this.#placeGuideline(
+        guidelineStart, tdOffsetStart - scrollStart, this.hot.view._wt.wtOverlays.inlineStartOverlay.clone?.wtTable
+      );
+
+    } else {
+      const endTable = this.#getEndTableForDrop();
+      // where the end overlay starts in the master table's coordinates
+      const endBandStart = endTable ? hiderWidth + this.#getEndBandShift() - endTable.TABLE.offsetWidth : 0;
+
+      if (this.isFixedColumnsEnd(hoveredColumn)) {
+        this.#placeGuideline(guidelineStart, tdOffsetStart - endBandStart, endTable);
+
+      } else {
+        // The overlay also covers the line after a scrolling column that is next to it or partly under it. Such a
+        // line goes to the overlay's start edge. The slack is for the fractions a zoomed page adds to the edges.
+        const isCovered = tdOffsetStart >= endBandStart - 2;
+
+        this.#placeGuideline(guidelineStart, 0, isCovered ? endTable : undefined);
+      }
+    }
+
     this.#backlight.setPosition(undefined, backlightStart);
-    this.#placeGuideline(guidelineStart, tdOffsetStart - (this.isFixedColumnsStart(hoveredColumn) ? scrollStart : 0));
   }
 
   /**
-   * Places the guideline. Over a frozen start column it goes into the frozen overlay and not into the master
+   * Gets the table of the frozen end overlay when the guideline can be drawn in it: the overlay has a column to
+   * show, and the grid accepts the drop. A scrolling column cannot be dropped among the frozen end columns, so no
+   * line is shown there for it.
+   *
+   * @returns {Table | undefined}
+   */
+  #getEndTableForDrop() {
+    const endTable = this.hot.view.countFixedColumnsEnd() > 0 ?
+      this.hot.view._wt.wtOverlays.inlineEndOverlay?.clone?.wtTable : undefined;
+
+    // an overlay whose columns are all hidden is empty and covers nothing
+    if (!endTable || endTable.TABLE.offsetWidth === 0) {
+      return undefined;
+    }
+
+    const finalIndex = this.countFinalIndex(this.#columnsToMove, this.#target.col ?? 0);
+
+    return this.isMovePossible(this.#columnsToMove, finalIndex) ? endTable : undefined;
+  }
+
+  /**
+   * Places the guideline. Over a frozen column it goes into the frozen overlay and not into the master
    * table: the overlay paints over the master as a whole (the master is a stacking context), so a guideline
    * living in the master is covered there however high its `z-index` is. The line stays in the master
    * everywhere else, where it scrolls with the columns.
    *
    * @param {number} masterStart The guideline start offset in the master table's coordinates.
    * @param {number} overlayStart The same position in the frozen overlay's coordinates: the target column's
-   * offset without the scroll that the master coordinates add for a frozen column, and without the clamps
+   * offset without what the master coordinates add for a frozen column, and without the clamps
    * `masterStart` goes through. Taken before them on purpose, so a window-scrolled grid is not shifted twice.
+   * @param {Table} [cloneTable] The table of the frozen overlay to draw the line in. Without it the line is drawn
+   * in the master table.
    */
-  #placeGuideline(masterStart: number, overlayStart: number) {
+  #placeGuideline(
+    masterStart: number, overlayStart: number, cloneTable?: { TABLE: HTMLElement, hider: HTMLElement }
+  ) {
     const masterHider = this.hot.view._wt.wtTable.hider;
-    const overFrozen = this.isFixedColumnsStart(this.#hoveredColumn ?? 0);
-    const cloneTable = overFrozen ? this.hot.view._wt.wtOverlays.inlineStartOverlay.clone?.wtTable : undefined;
     const cloneHider = cloneTable?.hider;
 
     if (!cloneTable || !cloneHider) {
@@ -702,8 +747,8 @@ export class ManualColumnMove extends BasePlugin {
     }
 
     this.#attachGuideline(cloneHider);
-    // The overlay's table starts at the grid's start edge. A drop at the freeze line is the table's last pixel: the
-    // overlay holder clips anything past it. The overlay's hider has no width of its own, so the table is measured.
+    // A drop at the overlay's far edge is the table's last pixel: the overlay holder clips anything past it. The
+    // overlay's hider has no width of its own, so the table is measured.
     this.#guideline.setPosition(undefined, Math.min(Math.max(overlayStart, 1), cloneTable.TABLE.offsetWidth - 1));
   }
 

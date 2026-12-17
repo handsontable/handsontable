@@ -86,3 +86,29 @@ export function getStepDropIndex(start: number, end: number, direction: StepDire
 export function getRestoreDropIndex(currentStart: number, originalStart: number, count: number): number {
   return originalStart < currentStart ? originalStart : originalStart + count;
 }
+
+/**
+ * Gets the drop index of one step like `getStepDropIndex()`, and walks on past the places where the block may not be
+ * dropped, to the nearest one where it may. Returns `null` when none is left in that direction.
+ *
+ * @param {number} start The first visual index of the block.
+ * @param {number} end The last visual index of the block.
+ * @param {StepDirection} direction The direction of the move.
+ * @param {StepAxis} axis The axis.
+ * @param {Function} canDrop Tells whether the block may be dropped at the drop index.
+ * @returns {number | null}
+ */
+export function getAllowedStepDropIndex(
+  start: number, end: number, direction: StepDirection, axis: StepAxis, canDrop: (dropIndex: number) => boolean
+): number | null {
+  let dropIndex = getStepDropIndex(start, end, direction, axis);
+
+  while (dropIndex !== null && !canDrop(dropIndex)) {
+    // The refused place counts as a part of the block, so the next step looks past it.
+    dropIndex = direction === -1 ?
+      getStepDropIndex(dropIndex, end, direction, axis) :
+      getStepDropIndex(start, dropIndex - 1, direction, axis);
+  }
+
+  return dropIndex;
+}

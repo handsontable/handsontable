@@ -277,6 +277,14 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
         if (!skipSecondPass) {
           wtViewport.createVisibleCalculators();
         }
+
+      } else if (!wtViewport.rowHeightCache.isCurrent()) {
+        // With an external calculator nothing measures the rows during the draw, so a row-height cache that is
+        // not current here means a `beforeDraw` listener changed heights after `createCalculators` chose the
+        // rows. The cells were drawn at the new heights, so the visible ranges have to follow them.
+        wtViewport.rowHeightCache.ensureBuilt();
+        wtViewport.columnWidthCache.ensureBuilt();
+        wtViewport.createVisibleCalculators();
       }
 
       // The seam: the master has rendered and both size caches and the viewport calculators were

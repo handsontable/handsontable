@@ -5,6 +5,7 @@ import { createFocusScope } from './scope';
 import { useEventListener } from './eventListener';
 import { FOCUS_SOURCES, DEFAULT_SHORTCUTS_CONTEXT } from './constants';
 import { FOCUS_OWNER_SELECTOR } from '../utils/ui/popup/marker';
+import { runAsKeyboardMove } from '../shortcuts/keyDownState';
 import { EDITOR_SCOPE, GRID_SCOPE } from '../shortcuts/contexts/constants';
 import {
   getComposedEventTargetEl,
@@ -404,7 +405,13 @@ export function createFocusScopeManager(hotInstance: HotInstance): FocusScopeMan
       shortcutManager.setActiveContextName(scope.getShortcutsContextName());
     }
 
-    activeScope.activate(focusSource);
+    const scopeToActivate = activeScope;
+
+    if (isReentryThroughCatcher) {
+      runAsKeyboardMove(shortcutManager, () => scopeToActivate.activate(focusSource));
+    } else {
+      scopeToActivate.activate(focusSource);
+    }
   }
 
   /**

@@ -7,7 +7,8 @@ keyboard move or its menu items.
 - `keyboardMove.ts` — `KeyboardMove`: the keyboard move (`Ctrl`/`Cmd`+`Alt`+`G`, the arrow keys, `Enter`,
   `Escape`), the one-place step the menu items call, the selection that follows the block, and the polite
   announcements. `COLUMN_MOVE_AXIS` and `ROW_MOVE_AXIS` say which axis it moves.
-- `stepMove.ts` — the pure step math (`getStepDropIndex()`, `getRestoreDropIndex()`), unit-tested in `__tests__/`.
+- `stepMove.ts` — the pure step math (`getStepDropIndex()`, `getAllowedStepDropIndex()`, `getRestoreDropIndex()`),
+  unit-tested in `__tests__/`.
 - `menuItems.ts` — the `move_column_left`, `move_column_right`, `move_row_up` and `move_row_down` items.
 
 ## What it owns, and what it does not
@@ -37,7 +38,8 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   left three undo steps behind `Escape` that cancelled out. Known limit: with `customBorders` on, `Escape` still leaves
   a step that changes nothing, because CustomBorders records its state as a version that every move raises, the move
   back included. Do not drop the raise on a move: undoing a real move rebuilds the borders only when the version
-  differs. The keyboard shortcuts guide names the limit. A menu step is not inside a keyboard move, so it is one undo
+  differs. NestedRows has the same limit for a row move: it records versions of the tree and the cell meta shifts. The
+  keyboard shortcuts guide names both. A menu step is not inside a keyboard move, so it is one undo
   step of its own.
 - **The undo step is described in `#finish()`, through the hold.** Each arrow step runs one level down in the
   transaction (`resume()` adds a level and `drag*()` opens its own operation inside), where `describe()` is
@@ -93,11 +95,23 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   `[singular, plural]` pairs, and `getPluralForm()` picks by the size of the selected block.
 - **Every step goes through `drag*()`, not `move*()`.** `drag*()` converts the drop index with `countFinalIndex()`
   and calls `move*()`, so it is one pair of hooks, and the hooks get the drop index a pointer drop would give.
-- **NestedRows turns the row move off.** Its `beforeRowMove` listener (`../../plugins/nestedRows/utils/rowMoveController.ts`)
-  moves the rows itself, selects them, and returns `false`, so `dragRows()` reports no move: the mode lost its
-  selection, nothing was announced, and the menu items stayed enabled on rows it refuses. The row plugin's
-  `canMove()` answers `false` while NestedRows is enabled, so the shortcut does not start and the row items are
-  hidden. Supporting it needs a move result from NestedRows, not a guess here.
+- **With NestedRows, the row moves go through the tree** (`MoveOwner#getTree()`, the `TreeMoves` type; the only
+  implementation is `../../plugins/nestedRows/utils/rowMoveController.ts`). Its `beforeRowMove` listener moves the
+  rows itself and returns `false`, so `dragRows()` answers `false` for a move that was made. Five things follow:
+  - `run(drag)` tells a made move from a refused one, and `hasMoved()` tells it when a listener threw.
+  - `canMove()` and `canDrop()` answer before the move, so the menu items of a parent or a top-level row are
+    disabled. `getAllowedStepDropIndex()` walks past a refused drop: a step skips a collapsed parent, where a pointer
+    drop puts the row inside it and out of sight. `getStepDropIndex()` then corrects the drop index that was found,
+    when hidden rows sit in front of it.
+  - The tree keeps the selection on the moved rows, so `#followSelection()` lays it again with no shift. It must not
+    add the distance, or the selection ends up that far below the rows.
+  - Expanding and collapsing the parents during a move can drop the selection for a moment. `isRewriting()` keeps
+    `onSelectionChange` and `onGridLeft` from ending the mode then.
+  - A visual index does not name a place in a tree: the same index can belong to another parent. "Is the block where
+    it started" and the way back of `Escape` go through `captureOrigin()`, never through `getRestoreDropIndex()`.
+  - What `captureOrigin()` returns is plain data, and `isAtOrigin()` and `restore()` are asked of the CURRENT
+    `getTree()`. Every `updateSettings()` that carries `nestedRows` builds a new data manager and a new controller, and
+    a wrapper sends it on each render, so an origin that closed over the old ones left the row under the wrong parent.
 - **A step passes the nearest visible index, and lands where a pointer drop would.** Hidden indexes in between are
   stepped over. The index after the passed one comes from the plugin (`dropIndexAfter()`): the column plugin steps
   over the hidden columns after it, the row plugin asks `getLowerHalfDropIndex()`, with its band and merged-cell
@@ -114,7 +128,8 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   header selection is re-laid with `selectColumns()` / `selectRows()`, because `selectCell()` refuses a range that
   holds headers and is not a single header. A selection that `updateData()` lays again (source `'updateData'`,
   `selection.getSelectionSource()`) does not end it either: the React and Angular wrappers send `data` on every
-  render, so an app that keeps the order in its state ended the move after the first step.
+  render, so an app that keeps the order in its state ended the move after the first step. A plugin that lays the
+  selection again because of the update marks the same source (NestedRows does, after it collapses the parents again).
 - **A cleared selection and a grid that lost the keyboard end the mode** (`onGridLeft`, on `afterDeselect` and
   `afterUnlisten`). Neither fires `afterSelection` or a key, so the move stayed on with its undo hold open, and the
   next undo step of an unrelated edit joined it.

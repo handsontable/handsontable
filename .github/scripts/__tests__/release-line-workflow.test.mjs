@@ -85,6 +85,13 @@ test('a patch RC is checked before the RC job writes anything', () => {
     .includes("release-line.mjs check-branch '${{ steps.version.outputs.version }}' 'origin/${{ github.ref_name }}'\n"));
 });
 
+test('the RC check runs the scripts of the release branch with read access only', () => {
+  const body = job(publishYml, 'rc-check');
+
+  assert.match(body, /^ {4}permissions:\n {6}contents: read\b[^\n]*\n {4}\S/m, 'without its own block the job can push and mint the npm publish token');
+  assert.match(body, /uses: actions\/checkout@[\s\S]*?\n {10}persist-credentials: false$/m);
+});
+
 test('only an X.Y.0 release is merged into develop by the workflow', () => {
   assert.match(step('stable-merge', 'Merge to develop'), /^ {8}if: \$\{\{ needs\.stable-prepare\.outputs\.is-patch != 'true' \}\}$/m);
   assert.match(step('stable-merge', 'Prepare the merge-back pull request'), /^ {8}if: \$\{\{ needs\.stable-prepare\.outputs\.is-patch == 'true' \}\}$/m);

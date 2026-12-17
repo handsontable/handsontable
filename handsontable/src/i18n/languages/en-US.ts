@@ -211,6 +211,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Moved to column [position] of [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Moved to row [position] of [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Moved to row [position] of [count]. Parent row [parent], level [level], [childPosition] of [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Cannot move further in this direction.',
   [C.MANUAL_MOVE_FINISHED]: 'Move finished.',
   [C.MANUAL_MOVE_REFUSED]: 'This move is not allowed.',
@@ -273,6 +275,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] choices available. First: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Invalid value. Correct it, or press Escape to cancel.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Incomplete date discarded. Nothing was changed.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Error',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Select options for [column], row [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Select options for [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Search options for [column], row [row]',

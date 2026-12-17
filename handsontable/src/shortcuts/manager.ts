@@ -5,6 +5,7 @@ import { isMacOS } from '../helpers/browser';
 import type { Context } from './context';
 import { createContext, isContextObject } from './context';
 import { useRecorder } from './recorder';
+import { registerOwnKeyDownState } from './keyDownState';
 import { getEventKeyCombinations } from './utils';
 import { toSingleLine } from '../helpers/templateLiteralTag';
 
@@ -339,7 +340,7 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
     return combinations.some(keys => context.hasShortcut(keys));
   };
 
-  return {
+  const manager: ShortcutManager = {
     addContext,
     getActiveContextName,
     getContext,
@@ -380,4 +381,8 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
       keyRecorder.unmount();
     },
   };
+
+  registerOwnKeyDownState(manager, () => keyRecorder.isKeyDownInProgress());
+
+  return manager;
 };

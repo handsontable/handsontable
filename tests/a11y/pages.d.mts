@@ -8,6 +8,7 @@ export type A11yState =
   | 'comment'
   | 'data-provider'
   | 'selection'
+  | 'selection-key'
   | 'selection-hover'
   | 'async-pending'
   | 'formula-suggestions'
