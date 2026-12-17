@@ -265,6 +265,18 @@ When the [`Filters`](@/api/filters.md) plugin is enabled, it adds the following 
 dropdown menu. These items build the filtering interface and work only in the dropdown menu, not in
 the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md).
 
+<span class="img-light">
+
+![The filter menu with each part labeled: two condition selects, the And and Or operators between them, the value list, and the action bar with OK and Cancel](/img/pages/column-menu/filters-menu-light.svg)
+
+</span>
+
+<span class="img-dark">
+
+![The filter menu with each part labeled: two condition selects, the And and Or operators between them, the value list, and the action bar with OK and Cancel](/img/pages/column-menu/filters-menu-dark.svg)
+
+</span>
+
 | Key                                            | Action                                                                                       |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | [`filter_by_condition`](@/api/filters.md)      | Add the first filter condition.                                                              |
