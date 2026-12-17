@@ -1206,8 +1206,8 @@ the only removed name in the three is `Handsontable.dom.getComputedStyle`.
   it is a `review` rule of its own. `.my-grid.handsontable` is one too (`container-class-selector`): it breaks for a class
   of the container, and still matches a class that the `className` option sets. That rule skips the classes the grid puts
   there itself (`mobile`, `listbox`, `autocompleteEditor`, and the `ht` names) and a name that starts with a word
-  (`orders.handsontable.title`, a translation key). The advice names `.ht-wrapper.handsontable`, which also holds after the 18.0 change
-  of the wrapper levels, and not a child path.
+  (`orders.handsontable.title`, a translation key). The advice names `.ht-wrapper.handsontable`, which also holds after the
+  18.0 change of the wrapper levels, and not a child path.
 - **The `--ht-icon-active-button-*` rename is safe for another reason than it seems.** 16.0 reads
   `var(--new, var(--old))`, but its themes declare the new name, so the old one is never reached. Do not write that the old
   name is not read, or that the defaults are equal: some changed.
@@ -1231,10 +1231,10 @@ follows "How to add a version" and also does this:
 - **Remove the step from `EARLIER_GUIDES`.** The same test fails for a step that is in both places, and for a manifest that
   leaves a step out between it and the next one, so add them without a hole. Never ship an empty `released` manifest or a
   `draft` for such a step: `oldestCovered()` counts both, so the tool would accept the project and check nothing.
-- **Link the later rules to the new ones.** For the steps from 14.0 this is done, and it works the same below. 17.0 reports the legacy wrapper packages (`17.0.0/legacy-wrapper-imports`, and
-  `replaced` of `17.0.0/dependencies`, which merges by package name and needs no link), the legacy stylesheet
-  (`17.0.0/legacy-stylesheet`), and PersistentState (`17.0.0/persistent-state` and its template, plugin, and type rules).
-  A rule of an older version on the same spot goes into `twins` of the 17.0 rule and has its `kind`. No signature finds a
+- **Link the later rules to the new ones.** A rule of an older version that reports the same spot as a later rule goes into
+  `twins` of the later one and has its `kind`. The 17.0 rules for the legacy wrapper imports, the legacy stylesheet, and
+  PersistentState link to 15.0, 16.0, and 16.1 this way. `replaced` of a `dependency` rule merges by package name and needs
+  no link. No signature finds a
   missing link between two `detect` rules with no `mergeKey`, so the last block of `below-17.test.mjs` runs the shipped
   manifests from the `from` of each and fails when one of these spots is reported twice.
 - **The snapshot of the guide exists** (`test/helpers/site-anchors/`, one per entry of `EARLIER_GUIDES`). Add its row to
