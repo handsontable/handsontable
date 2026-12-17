@@ -3,10 +3,10 @@
   "scenario": "multiselect-editor",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:36:57.644Z"
+    "at": "2026-12-15T17:37:53.664Z"
   },
   "steps": {
     "open-editor": "",
@@ -14,7 +14,7 @@
     "arrow-down-second": "alfa unchecked checkbox select options for a row 1 group",
     "space-check": "checked alfa checkbox",
     "arrow-down-third": "alto unchecked checkbox select options for a row 1 group",
-    "commit-selection": "a alpha",
-    "back-to-committed": "a alpha alfa"
+    "commit-selection": "alpha",
+    "back-to-committed": "alpha alfa"
   }
 }

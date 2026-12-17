@@ -3,17 +3,17 @@
   "scenario": "read-only",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:49:39.097Z"
+    "at": "2026-12-15T17:50:57.813Z"
   },
   "steps": {
     "arrow-right-read-only": "",
-    "enter-on-read-only": "b read only b2",
+    "enter-on-read-only": "read only b2",
     "type-on-read-only": "",
     "delete-on-read-only": "",
-    "arrow-down-read-only": "b read only b3",
-    "arrow-up-unchanged": "b read only b2"
+    "arrow-down-read-only": "read only b3",
+    "arrow-up-unchanged": "read only b2"
   }
 }

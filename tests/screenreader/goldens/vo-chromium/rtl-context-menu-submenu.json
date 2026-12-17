@@ -3,10 +3,10 @@
   "scenario": "rtl-context-menu-submenu",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T11:27:07.713Z"
+    "at": "2026-12-15T18:29:48.862Z"
   },
   "steps": {
     "open-menu": "",
@@ -14,6 +14,6 @@
     "open-submenu": "alignment expanded menu item group",
     "down-to-center": "center menu item group",
     "close-submenu": "alignment collapsed menu item group",
-    "close-menu": "name alice column 2 row 1 alice 34 oslo tree grid 4 columns 5 rows"
+    "close-menu": "alice column 2 row 1 alice 34 oslo tree grid 4 columns 5 rows"
   }
 }

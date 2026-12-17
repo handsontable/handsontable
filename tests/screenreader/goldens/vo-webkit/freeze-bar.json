@@ -3,10 +3,10 @@
   "scenario": "freeze-bar",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:46:16.739Z"
+    "at": "2026-12-15T17:47:36.687Z"
   },
   "steps": {
     "f6-to-first-bar": "",
@@ -15,6 +15,6 @@
     "f6-to-next-bar": "horizontal splitter 2 frozen rows at the top",
     "arrow-down-grow": "3",
     "home-unfreeze": "0",
-    "escape-to-grid": "c c3 table 16 columns"
+    "escape-to-grid": "c3 table 16 columns"
   }
 }

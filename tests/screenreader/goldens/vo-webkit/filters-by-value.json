@@ -3,10 +3,10 @@
   "scenario": "filters-by-value",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T09:08:39.860Z"
+    "at": "2026-12-15T17:31:48.426Z"
   },
   "steps": {
     "open-menu": "",
@@ -17,7 +17,7 @@
     "arrow-down-next": "red checked checkbox",
     "space-uncheck": "unchecked red checkbox",
     "tab-to-ok": "ok button menu column menu 9 items",
-    "apply-filter": "color green table 3 columns",
-    "arrow-down-filtered": "color blue"
+    "apply-filter": "green table 3 columns",
+    "arrow-down-filtered": "blue"
   }
 }

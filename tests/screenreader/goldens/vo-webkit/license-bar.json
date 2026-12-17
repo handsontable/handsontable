@@ -3,16 +3,16 @@
   "scenario": "license-bar",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:51:02.760Z"
+    "at": "2026-12-15T17:50:46.318Z"
   },
   "steps": {
     "tab-to-renew": "",
-    "read-notice": "a a a1 column 2 of 3",
+    "read-notice": "a a1 column 2 of 3",
     "tab-to-sales": "",
     "shift-tab-to-renew": "link sales handsontable com",
-    "shift-tab-to-grid": "b b1 table 3 columns"
+    "shift-tab-to-grid": "b1 table 3 columns"
   }
 }

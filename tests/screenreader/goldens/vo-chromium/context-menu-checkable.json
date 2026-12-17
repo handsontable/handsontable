@@ -3,15 +3,15 @@
   "scenario": "context-menu-checkable",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T11:18:48.163Z"
+    "at": "2026-12-15T18:22:30.868Z"
   },
   "steps": {
     "open-menu": "",
-    "read-next-item": "b b b1 column 3 of 6",
-    "read-next-separator": "c c c1 column 4 of 6",
+    "read-next-item": "b b1 column 3 of 6",
+    "read-next-separator": "c c1 column 4 of 6",
     "end-to-borders": "borders collapsed menu item group context menu menu",
     "up-to-cut": "cut menu item group",
     "up-to-copy": "copy menu item group",

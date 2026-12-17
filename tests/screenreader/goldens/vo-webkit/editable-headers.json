@@ -3,16 +3,16 @@
   "scenario": "editable-headers",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-08T15:32:00.098Z"
+    "at": "2026-12-15T17:30:28.454Z"
   },
   "steps": {
     "arrow-up-to-header": "",
     "f2-open-field": "",
     "type-name": "t cost",
-    "enter-save": "header renamed to cost",
+    "enter-save": "cost menu pop up header renamed to cost",
     "f2-open-again": "",
     "escape-cancel": "cost menu pop up"
   }

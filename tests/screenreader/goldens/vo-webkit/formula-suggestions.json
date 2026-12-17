@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T11:00:21.436Z"
+    "at": "2026-12-15T18:02:06.920Z"
   },
   "steps": {
     "open-editor": "",
@@ -14,8 +14,8 @@
     "type-su": "su",
     "down-to-subtotal": "subtotal selected 2 of 14",
     "down-to-sum": "sum selected 3 of 14",
-    "accept-sum": "sum collapsed sum",
+    "accept-sum": "collapsed sum",
     "close-help": "",
-    "cancel-edit": "c 3 formula a1 b1 table 4 columns"
+    "cancel-edit": "3 formula a1 b1"
   }
 }

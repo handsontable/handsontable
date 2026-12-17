@@ -3,10 +3,10 @@
   "scenario": "dropdown-menu",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:05:16.324Z"
+    "at": "2026-12-15T18:25:48.627Z"
   },
   "steps": {
     "open-menu": "",
@@ -14,7 +14,7 @@
     "arrow-down-remove": "remove column menu item group",
     "arrow-down-clear": "clear column menu item group",
     "arrow-down-read-only": "read only menu item group",
-    "close-menu": "color red column 3 row 1 alice red tree grid 3 columns 6 rows",
-    "arrow-down-in-grid": "color green column 3 row 2 bob green"
+    "close-menu": "red column 3 row 1 alice red tree grid 3 columns 6 rows",
+    "arrow-down-in-grid": "green column 3 row 2 bob green"
   }
 }

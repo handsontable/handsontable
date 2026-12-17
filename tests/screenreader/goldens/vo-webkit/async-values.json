@@ -3,17 +3,17 @@
   "scenario": "async-values",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:46:05.891Z"
+    "at": "2026-12-15T17:45:53.903Z"
   },
   "steps": {
     "arrow-right-pending": "",
-    "value-resolves": "name new a",
-    "arrow-down-pending": "name loading old b website cell busy",
+    "value-resolves": "new a",
+    "arrow-down-pending": "loading old b website cell busy",
     "request-fails": "price service unavailable",
-    "arrow-up-resolved": "name new a",
-    "arrow-down-failed": "price service unavailable name old b price service unavailable invalid data"
+    "arrow-up-resolved": "new a",
+    "arrow-down-failed": "price service unavailable old b price service unavailable invalid data"
   }
 }

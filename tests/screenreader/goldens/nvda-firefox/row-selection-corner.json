@@ -6,17 +6,17 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-10T10:10:43.812Z"
+    "at": "2026-12-15T17:10:44.189Z"
   },
   "steps": {
     "arrow-left-row-checkbox": "select row 1 row header selected row 2 column 2",
-    "space-select-row": "select row 1 row header selected row 2 column 2 row 1 selected",
+    "space-select-row": "row 1 selected select row 1 row header selected row 2 column 2",
     "arrow-up-corner": "select all rows 1 of 5 selected selected row 1 column 2",
     "space-select-all": "select all rows 5 of 5 selected selected row 1 column 2 5 of 5 rows selected",
     "space-clear-all": "select all rows 0 of 5 selected selected row 1 column 2 0 of 5 rows selected",
     "arrow-down-row-header": "select row 1 row header selected row 2 column 2",
-    "arrow-right-cell": "a 1 selected a row 2 a column 3",
+    "arrow-right-cell": "a 1 selected row 2 a column 3",
     "select-all-cells": "all cells selected",
-    "arrow-down-after-select-all": "a 2 selected a row 3 a column 3"
+    "arrow-down-after-select-all": "a 2 selected row 3 a column 3"
   }
 }

@@ -3,10 +3,10 @@
   "scenario": "dropdown-menu",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:29:09.997Z"
+    "at": "2026-12-15T17:28:55.383Z"
   },
   "steps": {
     "open-menu": "",
@@ -14,7 +14,7 @@
     "arrow-down-remove": "remove column menu item group 3 of 9",
     "arrow-down-clear": "clear column menu item group 4 of 9",
     "arrow-down-read-only": "read only menu item 5 of 9",
-    "close-menu": "color red table 3 columns",
-    "arrow-down-in-grid": "color green"
+    "close-menu": "red table 3 columns",
+    "arrow-down-in-grid": "green"
   }
 }

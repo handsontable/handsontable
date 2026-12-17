@@ -3,20 +3,20 @@
   "scenario": "dialog",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:48:30.379Z"
+    "at": "2026-12-15T17:48:26.945Z"
   },
   "steps": {
     "dialog-opens": "",
     "tab-ok": "ok button confirm this is a confirm web alert dialog",
     "tab-past-ok": "cancel button",
     "shift-tab-ok": "ok button",
-    "escape-closes": "country country 1 table 5 columns",
-    "arrow-down-after-close": "country country 2",
+    "escape-closes": "country 1 table 5 columns",
+    "arrow-down-after-close": "country 2",
     "dialog-opens-again": "cancel button confirm this is a confirm web alert dialog",
     "tab-ok-again": "ok button",
-    "enter-ok": "country country 2 table 5 columns"
+    "enter-ok": "country 2 table 5 columns"
   }
 }

@@ -3,20 +3,20 @@
   "scenario": "column-summary",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:23:24.388Z"
+    "at": "2026-12-15T17:23:11.040Z"
   },
   "steps": {
     "arrow-down-data-row": "",
-    "arrow-down-summary-cell": "a read only 10",
+    "arrow-down-summary-cell": "read only 10",
     "enter-on-read-only-summary": "",
-    "arrow-right-editable-summary": "b 100",
-    "arrow-up-source-cell": "b 40",
+    "arrow-right-editable-summary": "100",
+    "arrow-up-source-cell": "40",
     "open-editor": "40",
     "select-all": "",
     "type-new-value": "0 50",
-    "commit-to-summary": "b 110"
+    "commit-to-summary": "110"
   }
 }

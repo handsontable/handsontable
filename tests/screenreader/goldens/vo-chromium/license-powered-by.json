@@ -3,14 +3,14 @@
   "scenario": "license-powered-by",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-04T09:29:44.779Z"
+    "at": "2026-12-15T18:52:48.370Z"
   },
   "steps": {
     "tab-to-badge": "link powered by handsontable datagrid",
-    "shift-tab-to-grid": "c c1 column 4 row 1 a1 b1 c1 tree grid 4 columns 5 rows",
+    "shift-tab-to-grid": "c1 column 4 row 1 a1 b1 c1 tree grid 4 columns 5 rows",
     "tab-to-badge-again": "link powered by handsontable datagrid"
   }
 }

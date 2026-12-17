@@ -3,10 +3,10 @@
   "scenario": "nested-headers",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:48:35.537Z"
+    "at": "2026-12-15T17:49:42.627Z"
   },
   "steps": {
     "arrow-up-to-header": "",
@@ -16,6 +16,6 @@
     "arrow-left-lowest-level": "h2 menu pop up",
     "arrow-up-middle-level": "h",
     "arrow-down-lowest-again": "h2 menu pop up",
-    "arrow-down-to-cell": "h2 h1"
+    "arrow-down-to-cell": "h1"
   }
 }

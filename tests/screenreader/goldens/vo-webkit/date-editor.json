@@ -3,17 +3,17 @@
   "scenario": "date-editor",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-10T10:26:23.797Z"
+    "at": "2026-12-15T17:27:32.808Z"
   },
   "steps": {
     "open-editor": "",
     "type-date": "20",
-    "commit-date": "start 1 5 24",
-    "back-to-committed": "start 12 10 24",
+    "commit-date": "1 5 24",
+    "back-to-committed": "12 10 24",
     "reopen-editor": "12 month stepper",
-    "cancel-edit": "start 12 10 24"
+    "cancel-edit": "12 10 24"
   }
 }

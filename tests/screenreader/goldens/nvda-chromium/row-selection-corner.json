@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-04T07:54:18.020Z"
+    "at": "2026-12-15T17:10:54.492Z"
   },
   "steps": {
     "arrow-left-row-checkbox": "select row 1 row header 1 row 2 column 2",
@@ -15,8 +15,8 @@
     "space-select-all": "5 of 5 rows selected",
     "space-clear-all": "0 of 5 rows selected",
     "arrow-down-row-header": "select row 1 row header 1 row 2 column 2",
-    "arrow-right-cell": "a 1 a 1 select row 1 row 2 a column 3",
+    "arrow-right-cell": "a 1 1 select row 1 row 2 a column 3",
     "select-all-cells": "all cells selected",
-    "arrow-down-after-select-all": "a 2 a 2 select row 2 row 3 a column 3"
+    "arrow-down-after-select-all": "a 2 2 select row 2 row 3 a column 3"
   }
 }
