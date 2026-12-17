@@ -18,7 +18,7 @@ editLink: false
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/dragToScroll/scrollTimer.ts#L88
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/dragToScroll/scrollTimer.ts#L88
 
 :::
 
@@ -35,7 +35,7 @@ Whether the timer is currently active.
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/dragToScroll/scrollTimer.ts#L99
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/dragToScroll/scrollTimer.ts#L99
 
 :::
 
@@ -60,7 +60,7 @@ Configures the scroll timing settings.
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/dragToScroll/scrollTimer.ts#L116
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/dragToScroll/scrollTimer.ts#L116
 
 :::
 
@@ -76,7 +76,7 @@ Stops the timer.
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/dragToScroll/scrollTimer.ts#L106
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/dragToScroll/scrollTimer.ts#L106
 
 :::
 

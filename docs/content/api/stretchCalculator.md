@@ -23,7 +23,7 @@ Initializes the stretch columns calculator with the Handsontable instance and re
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/stretchColumns/calculator.ts#L134
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/stretchColumns/calculator.ts#L134
 
 :::
 
@@ -44,7 +44,7 @@ Gets the calculated column width.
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/stretchColumns/calculator.ts#L99
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/stretchColumns/calculator.ts#L99
 
 :::
 
@@ -60,7 +60,7 @@ Recalculates the column widths.
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/stretchColumns/calculator.ts#L94
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/stretchColumns/calculator.ts#L94
 
 :::
 

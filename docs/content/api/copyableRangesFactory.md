@@ -26,7 +26,7 @@ angular:
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/copyPaste/copyableRanges.ts#L158
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/copyPaste/copyableRanges.ts#L158
 
 :::
 
@@ -43,7 +43,7 @@ Returns a new coords object within all column headers layers (including nested h
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/copyPaste/copyableRanges.ts#L109
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/copyPaste/copyableRanges.ts#L109
 
 :::
 
@@ -60,7 +60,7 @@ and `endCol` keys.
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/copyPaste/copyableRanges.ts#L134
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/copyPaste/copyableRanges.ts#L134
 
 :::
 
@@ -77,7 +77,7 @@ Returns a new coords object within the most-bottom column headers range with `st
 
 :::
 
-::: source-code-link https://github.com/handsontable/handsontable/blob/205a58e68133feae957490a509ec834b0c529443/handsontable/handsontable/tmp/plugins/copyPaste/copyableRanges.ts#L101
+::: source-code-link https://github.com/handsontable/handsontable/blob/24f25b238458ca6f3bfda321e077cec2b858c5e6/handsontable/handsontable/tmp/plugins/copyPaste/copyableRanges.ts#L101
 
 :::
 
