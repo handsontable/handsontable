@@ -102,6 +102,17 @@ export function insertSection(text, section, version) {
 }
 
 /**
+ * Raises level 4 category headings (`#### Fixed`) to level 3, the level develop's pages use. Branches cut
+ * before that change still have level 4 right under the version heading, which skips a heading level.
+ *
+ * @param {string} section The section with its heading.
+ * @returns {string} The section. Unchanged when it has level 3 headings, because then level 4 skips nothing.
+ */
+export function raiseCategoryHeadings(section) {
+  return /^### /m.test(section) ? section : section.replace(/^#### /gm, '### ');
+}
+
+/**
  * The pull requests a commit is, or is a pick of. A squash adds its number at the end, so a pick ends
  * with `(#1) (#2)`, and a written one says "backport of #1". A number anywhere else is a mention:
  * "Fix the regression from #1 (#2)" is not on develop because #1 is.
@@ -220,7 +231,9 @@ export function buildMergeBack({
       } else if (!existsSync(inTree(page))) {
         notes.push(`\`${page}\` does not exist on \`develop\`, so its ${version} section was not added.`);
       } else {
-        writeFileSync(inTree(page), insertSection(readFileSync(inTree(page), 'utf8'), section, version));
+        const source = readFileSync(inTree(page), 'utf8');
+
+        writeFileSync(inTree(page), insertSection(source, raiseCategoryHeadings(section), version));
       }
     }
 
