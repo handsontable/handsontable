@@ -1,9 +1,3 @@
-#example2 .handsontable td.dark {
-  background: #000 !important;
-  color: #fff !important;
-}
-
-#example2 .handsontable td {
-  background: #fff !important;
-  color: #000 !important;
+#example2 .handsontable td.highlighted {
+  background: light-dark(#e8edfd, #1d2b5c);
 }
