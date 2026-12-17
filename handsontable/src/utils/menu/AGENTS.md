@@ -205,6 +205,9 @@ of them has a measured failure behind it.
   self-healed by accident, because its unconditional `openSubMenu()` cleared the stale entry on the
   way through. `#isSubMenuOpenAtRow()` reads `subMenus[key]?.isOpened()` instead, which is false
   after such a close, so the hover falls through to the switch and reopens.
+  `isAllSubMenusClosed()` asks the same question of every entry (`isOpened()`), so a stale entry does not keep
+  `onDocumentMouseDown` from closing the menu on a press outside it, nor the focus and click listeners from giving
+  the open menu its keys back (pinned by `menu/__tests__/keyboardOwnership.unit.js`).
   Do **not** "fix" this by deleting the entry in an `afterClose` hook: nothing else destroys that
   sub-menu, so its `eventManager` listeners leak and `test/e2e/MemoryLeakTest.js` goes red with a
   non-zero listener count — measured, 24 of them.

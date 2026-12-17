@@ -121,6 +121,61 @@ describe('Menu: the keys it takes from the host grid and gives back', () => {
     expect(seen).toEqual(['Enter']);
   });
 
+  describe('after a submenu closed from inside', () => {
+    /**
+     * Opens the Alignment submenu with the keyboard and closes it with Escape, which leaves its entry in
+     * `subMenus`.
+     *
+     * @returns {Menu} The top-level menu.
+     */
+    function openAndEscapeSubMenu() {
+      const menu = openContextMenu();
+      const subMenu = menu.openSubMenu(menu.getItemPositionByKey('alignment'));
+
+      subMenu.focus();
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape', bubbles: true, cancelable: true,
+      }));
+
+      expect(subMenu.isOpened()).toBe(false);
+      expect(menu.isOpened()).toBe(true);
+
+      return menu;
+    }
+
+    it('should report every submenu closed', () => {
+      createGrid();
+
+      expect(openAndEscapeSubMenu().isAllSubMenusClosed()).toBe(true);
+    });
+
+    it('should close the menu on a press outside it', () => {
+      createGrid();
+
+      const menu = openAndEscapeSubMenu();
+
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+
+      expect(menu.isOpened()).toBe(false);
+    });
+
+    it('should keep the keys with the menu when a script moves the focus to the page', async() => {
+      createGrid();
+
+      const menu = openAndEscapeSubMenu();
+      const input = document.body.appendChild(document.createElement('input'));
+
+      input.focus();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(hot.isListening()).toBe(true);
+      expect(hot.getShortcutManager().getActiveContextName()).toBe(menu.shortcutsContextName);
+
+      input.remove();
+    });
+  });
+
   describe('global-scoped shortcuts while a menu holds the keys', () => {
     /**
      * Sends a key to the element that holds the focus, the way the browser does.

@@ -1891,12 +1891,13 @@ export class Menu {
   }
 
   /**
-   * Checks if all created and opened sub menus are closed.
+   * Checks if all created and opened sub menus are closed. Asked of each sub-menu, because one that Escape or
+   * ArrowLeft closed from inside keeps its entry in `subMenus` until the next `openSubMenu()`.
    *
    * @returns {boolean}
    */
   isAllSubMenusClosed() {
-    return Object.keys(this.subMenus).length === 0;
+    return Object.values(this.subMenus).every(subMenu => !subMenu.isOpened());
   }
 
   /**
