@@ -3066,7 +3066,7 @@ export class Filters extends BasePlugin {
       const byValueState = isDrawn('filter_by_value') ?
         this.#getValueComponent()?.getState() ?? stored.none : stored.byValue;
       const activeOperation = isDrawn('filter_operators') ?
-        this.#getOperatorsComponent()?.getActiveOperationId() : stored.operation;
+        this.#getOperatorsComponent()?.getActiveOperationId() : null;
 
       const operation = this.getOperationBasedOnArguments(
         activeOperation ?? OPERATION_AND,
@@ -3111,8 +3111,9 @@ export class Filters extends BasePlugin {
 
   /**
    * Reads the column's applied conditions as the states of the panel parts that hold them: the first and the
-   * second condition, the by-value condition, and the operator between the conditions. OK submits these for the
-   * parts the panel does not draw, so a part the user cannot see keeps what the column holds.
+   * second condition, and the by-value condition. OK submits these for the parts the panel does not draw, so a
+   * condition the user cannot see stays on the column. The operator is not read: without the operators drawn, OK
+   * joins the conditions with AND, as 19.x does.
    *
    * @param {number} physicalColumn The physical column index.
    * @returns {object}
@@ -3123,14 +3124,12 @@ export class Filters extends BasePlugin {
       { command: { key: condition.name }, args: condition.args } : none);
     const conditions = this.conditionCollection?.getConditions(physicalColumn) ?? [];
     const byCondition = conditions.filter(({ name }) => name !== CONDITION_BY_VALUE);
-    const operation = this.conditionCollection?.getOperation(physicalColumn);
 
     return {
       none,
       condition1: toState(byCondition[0]),
       condition2: toState(byCondition[1]),
       byValue: toState(conditions.find(({ name }) => name === CONDITION_BY_VALUE)),
-      operation: operation === OPERATION_OR_THEN_VARIABLE ? OPERATION_OR : operation,
     };
   }
 

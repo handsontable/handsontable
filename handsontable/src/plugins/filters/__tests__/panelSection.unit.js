@@ -358,14 +358,14 @@ describe('Filters: the panel as a section of the column menu', () => {
     };
   }
 
-  it('should keep a second condition the panel does not draw, with its operator, with `conditions: 1`', () => {
+  it('should keep a second condition the panel does not draw, joined with AND, with `conditions: 1`', () => {
     buildGrid({ filters: { conditions: 1 } });
 
     expect(editFirstConditionAndSubmit()).toEqual([
       { name: 'contains', args: ['x'] },
       { name: 'contains', args: ['b'] },
     ]);
-    expect(columnConditions(0).operation).toBe('disjunction');
+    expect(columnConditions(0).operation).toBe('conjunction');
   });
 
   it('should keep a condition set through the API when a values-only panel is confirmed with no edit', () => {

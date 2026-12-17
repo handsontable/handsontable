@@ -183,7 +183,8 @@ message. Pressing <kbd>**Enter**</kbd> applies the filter only with
 `searchMode: 'apply'`.
 
 Pressing **OK** changes only the parts the panel draws. A condition the panel does not show, such as a
-second condition with `conditions: 1` set through the API, stays on the column, with its operator.
+second condition with `conditions: 1` set through the API, stays on the column. Without the And/Or
+operators in the panel, **OK** joins the conditions with And.
 
 ::: only-for javascript
 
