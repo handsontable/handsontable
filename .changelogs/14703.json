@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the trial license popover opening past the frozen columns and over the Formula Bar.",
+  "type": "fixed",
+  "issueOrPR": 14703,
+  "breaking": false,
+  "framework": "none"
+}
