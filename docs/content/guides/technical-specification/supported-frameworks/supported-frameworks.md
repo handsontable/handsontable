@@ -19,13 +19,7 @@ vue:
 searchCategory: Guides
 category: Technical specification
 ---
-Check which React, Angular, and Vue versions work with your Handsontable DataGrid release line, and how long they stay supported.
-
-::: warning
-
-**Draft.** The support policy on this page is a proposal that waits for a product decision. Remove this note before publishing.
-
-:::
+Handsontable DataGrid supports React, Angular, and Vue. This page lists the framework versions that each release line supports, and how long that support lasts.
 
 [[toc]]
 
