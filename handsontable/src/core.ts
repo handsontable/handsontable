@@ -9525,7 +9525,10 @@ export default function Core(
   };
 
   /**
-   * Returns an array of column values from the data source.
+   * Returns an array of column values from the data source, one value per source row, in the order of the
+   * physical row indexes. The length is the same as the result of {@link Core#countSourceRows}.
+   * With the [`nestedRows`](@/api/options.md#nestedrows) option, the result includes every child row, also
+   * the children of collapsed parents.
    *
    * The `column` argument is a visual index, so it follows moved and trimmed columns. A hidden column keeps
    * its index. To read a column by its physical index, translate it first with {@link Core#toVisualColumn}.
