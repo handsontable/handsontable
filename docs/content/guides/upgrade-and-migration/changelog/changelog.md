@@ -35,7 +35,7 @@ Released on November 26th, 2026
 For more information about this release, see:
 - [Documentation (19.0)](https://handsontable.com/docs/19.0)
 
-#### Added
+### Added
 - **Breaking change**: Added treegrid accessibility to the NestedRows plugin: tree attributes on rows, Ctrl/Cmd+arrow keys on a row header to expand, collapse, or move to the parent row, and screen reader announcements. On a row header, Ctrl/Cmd+arrow keys no longer jump to the edge of the row, and Enter no longer toggles while an overlay covers the grid. [#13759](https://github.com/handsontable/handsontable/pull/13759)
 - **Breaking change**: The `Loading` plugin now needs the `Dialog` plugin registered: `new Handsontable()` throws an error without it, where the loading overlay used to show nothing. Register `Dialog` alongside `Loading`. Added `dist/manifest.json` to the package: a list of every feature, the license token that names it, and the features it needs. [#14094](https://github.com/handsontable/handsontable/pull/14094)
 - Added the FormulaBuilder plugin: a formula bar, an inline formula editor with colored references, cell/range/header reference picking, autocomplete, function help, and formula error indicators. DragToScroll no longer starts auto-scrolling on a mouse press that an earlier listener stopped with `stopImmediatePropagation()`, and the autocomplete, dropdown, and multiselect cell arrows ignore such a press too. [#13172](https://github.com/handsontable/handsontable/pull/13172)
@@ -85,7 +85,7 @@ For more information about this release, see:
 - Added the `AutoRowHeaderSize` plugin, which sizes the row header column to its longest label instead of clipping it. [#7147](https://github.com/handsontable/handsontable/issues/7147)
 - React: Added a console warning when a Handsontable function renderer is passed to the `renderer` prop of `HotTable` or `HotColumn`, pointing to the `hotRenderer` prop instead. [#14010](https://github.com/handsontable/handsontable/pull/14010)
 
-#### Changed
+### Changed
 - **Breaking change**: Changed `colToProp()` and `propToCol()` to return `null` when the column index or property names no column that exists and is visible, instead of returning the passed argument. Both TypeScript declarations widened to include `null`. A property name your data does not use is still returned unchanged, and the `modifyData` hook now receives `null` as its column argument for a numeric property that names no column, with its TypeScript declaration widened to match. [#13330](https://github.com/handsontable/handsontable/pull/13330)
 - **Breaking change**: Changed `height: 'auto'` to no longer clip the grid, so the page or the nearest scrolling ancestor scrolls it and its rows stay virtualized. See the migration guide for the other `width` and `height` changes. [#13381](https://github.com/handsontable/handsontable/pull/13381)
 - **Breaking change**: The `autocomplete`, `dropdown`, and `handsontable` cell types now default `textEllipsis` to `true`, so a long value stays on a single line and truncates with an ellipsis clear of the dropdown arrow, and `autoRowSize` sizes their rows to one line; set `textEllipsis: false` on the column to restore wrapping. [#13509](https://github.com/handsontable/handsontable/pull/13509)
@@ -134,17 +134,17 @@ For more information about this release, see:
 - Angular: Changed the `[data]` input to update the grid outside Angular's zone, like the `[settings]` input. A callback added with `addHook()` now runs outside the zone on a `[data]` change too, so async work it starts no longer triggers change detection by itself. [#14388](https://github.com/handsontable/handsontable/pull/14388)
 - Changed the "Powered by Handsontable DataGrid" bar so that a trial license key shows it only when the key's terms ask for it, like any other key. [#14465](https://github.com/handsontable/handsontable/pull/14465)
 
-#### Deprecated
+### Deprecated
 - Deprecated writing past the last column of an object data source. A paste, `populateFromArray()`, or `setDataAtCell()` still adds a property named after the column index, which no column can display, and prints a one-time console warning; the write will be ignored in Handsontable 20.0.0. Use `setDataAtRowProp()` to write a field the grid shows no column for. [#13343](https://github.com/handsontable/handsontable/pull/13343)
 - Deprecated the `spliceCol()` and `spliceRow()` methods. They still work but print a one-time console warning and will be removed in 20.0.0. Use `populateFromArray()` or `alter()` instead. [#13599](https://github.com/handsontable/handsontable/pull/13599)
 - Added the `sr-Latn-RS` language code for Serbian (Latin) and deprecated the `sr-SP` code, which will be removed in 20.0. [#13782](https://github.com/handsontable/handsontable/pull/13782)
 
-#### Removed
+### Removed
 - **Breaking change**: Removed the `non-commercial-and-evaluation` license key. Handsontable now reads it, and its second form, as an invalid key, which locks the grid. Deprecated the Angular wrapper's `NON_COMMERCIAL_LICENSE` constant, which holds that key. It will be removed in 20.0. [#14144](https://github.com/handsontable/handsontable/pull/14144)
 - **Breaking change**: Removed the APIs deprecated for removal in 19.0: `saveManualColumnWidths()`, `loadManualColumnWidths()`, `saveManualRowHeights()`, `loadManualRowHeights()`, `Handsontable.helper.sanitize()`, the `columnHeaders` export option (use `colHeaders`), and the `Settings` and `DataProviderOptions` type aliases (use `ExportFileSettings` and `DataProviderFetchOptions`). Also fixed the `CollapsibleColumns` plugin warning that nested headers were missing when a sheet of the SheetsBar plugin declares them. [#14182](https://github.com/handsontable/handsontable/pull/14182)
 - Removed the unused `useHeaders` key from the `AutoRowSize` plugin's default settings. Nothing read it, so row sizing is unchanged, but `autoRowSize.getSetting()` no longer returns that key. [#13239](https://github.com/handsontable/handsontable/pull/13239)
 
-#### Fixed
+### Fixed
 - **Breaking change**: Fixed autocomplete, dropdown, and handsontable arrows wrapping onto a second line next to a long value. The `autoColumnSize` plugin now measures the arrow into the column width, so existing columns of those types can grow on upgrade. Pin a column with `width`, or the grid with `colWidths`, to keep the previous size. [#13532](https://github.com/handsontable/handsontable/pull/13532)
 - **Breaking change**: Fixed `getCopyableData()` returning the raw cell value, such as a number, a boolean, or `null`, instead of the string its documentation and TypeScript type describe. `getCopyableSourceData()` still returns the stored value, and its TypeScript return type is now `unknown` instead of `string` to match. [#13559](https://github.com/handsontable/handsontable/pull/13559)
 - **Breaking change**: Fixed `editor: false` being ignored by a column `type` and by checkbox cells, and added the `readOnlyStyling` option for making a grid read-only without the dimmed styling. [#13584](https://github.com/handsontable/handsontable/pull/13584)
@@ -519,6 +519,16 @@ For more information about this release, see:
 - Angular: Fixed an error logged on every server request when the grid renders on the server, and an error logged on click after the page hydrates. [#14007](https://github.com/handsontable/handsontable/pull/14007)
 - Fixed `customBorders` edges that were not drawn on the first column and the first row after the frozen ones. [#14294](https://github.com/handsontable/handsontable/pull/14294)
 - Fixed the XLSX export rounding numbers in a column whose `numericFormat` sets no fraction digits, such as a currency format with no `minimumFractionDigits`, and the XLSX import rounding numbers under a format with optional fraction digits, such as `0.##`. [#14376](https://github.com/handsontable/handsontable/pull/14376)
+
+## 18.1.4
+
+Released on December 17th, 2026
+
+For more information about this release, see:
+- [Documentation (18.1)](https://handsontable.com/docs/18.1)
+
+### Fixed
+- Fixed `customBorders` edges that were not drawn on the first column and the first row after the frozen ones. [#14294](https://github.com/handsontable/handsontable/pull/14294)
 
 ## 18.1.3
 

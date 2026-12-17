@@ -96,6 +96,39 @@ describe('createWriteLedger', () => {
     call.answered(callChange, false);
     call.claim([callChange], restoreValidity);
 
-    expect(restoreValidity).toHaveBeenCalledWith(sharedMeta, false, 7);
+    expect(restoreValidity).toHaveBeenCalledWith(sharedMeta, false, 7, undefined);
+  });
+
+  it('should hand an overtaken change the validation message of the write that landed', () => {
+    const open = createWriteLedger();
+    const older = open();
+    const newer = open();
+    const sharedMeta = { valid: true as boolean | undefined };
+    const restoreValidity = jest.fn();
+    const olderChange = change('older');
+    const newerChange = change('newer');
+    const reason = { title: 'Quantity', description: 'Qty must be 1 to 100' };
+
+    older.register(olderChange, '0:p0', sharedMeta, 3);
+    newer.register(newerChange, '0:p0', sharedMeta, 3);
+    newer.answered(newerChange, false, reason);
+    newer.settle([newerChange]);
+    older.answered(olderChange, true);
+    older.claim([olderChange], restoreValidity);
+
+    expect(restoreValidity).toHaveBeenCalledWith(sharedMeta, false, 3, reason);
+  });
+
+  it('should drop the validation message of a valid answer', () => {
+    const open = createWriteLedger();
+    const call = open();
+    const restoreValidity = jest.fn();
+    const callChange = change('only');
+
+    call.register(callChange, '0:p0', meta(), 1);
+    call.answered(callChange, true, { description: 'stale' });
+    call.claim([callChange], restoreValidity);
+
+    expect(restoreValidity).toHaveBeenCalledWith(expect.anything(), true, 1, undefined);
   });
 });

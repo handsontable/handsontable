@@ -1,4 +1,4 @@
-import { getRestoreDropIndex, getStepDropIndex, type StepAxis } from '../stepMove';
+import { getAllowedStepDropIndex, getRestoreDropIndex, getStepDropIndex, type StepAxis } from '../stepMove';
 
 /**
  * Builds an axis of `length` indexes with the hidden ones listed, whose drop index after a visible index steps over
@@ -93,5 +93,31 @@ describe('getRestoreDropIndex', () => {
   it('drops a block that moved back past its original end', () => {
     // A block of 2 now at 0, which started at 2: drop index 4 gives the final index 2.
     expect(getRestoreDropIndex(0, 2, 2)).toBe(4);
+  });
+});
+
+describe('getAllowedStepDropIndex', () => {
+  const allowing = (...dropIndexes: number[]) => (dropIndex: number) => dropIndexes.includes(dropIndex);
+
+  it('takes the nearest place when it is allowed', () => {
+    expect(getAllowedStepDropIndex(2, 2, -1, axisOf(6), () => true)).toBe(1);
+    expect(getAllowedStepDropIndex(2, 3, 1, axisOf(6), () => true)).toBe(5);
+  });
+
+  it('walks past the places that are not allowed, in both directions', () => {
+    expect(getAllowedStepDropIndex(4, 4, -1, axisOf(6), allowing(1))).toBe(1);
+    expect(getAllowedStepDropIndex(1, 2, 1, axisOf(6), allowing(6))).toBe(6);
+  });
+
+  it('steps over hidden indexes while it walks', () => {
+    // [0] 1 2(h) 3 4: in front of 3 is refused, so the block goes past 3
+    expect(getAllowedStepDropIndex(0, 0, 1, axisOf(5, [2]), allowing(4))).toBe(4);
+    // 0 1(h) 2 [3]: in front of 2 is refused, so the block goes in front of 0
+    expect(getAllowedStepDropIndex(3, 3, -1, axisOf(4, [1]), allowing(0))).toBe(0);
+  });
+
+  it('returns null when no place up to the edge is allowed', () => {
+    expect(getAllowedStepDropIndex(2, 2, -1, axisOf(6), () => false)).toBeNull();
+    expect(getAllowedStepDropIndex(2, 2, 1, axisOf(6), () => false)).toBeNull();
   });
 });

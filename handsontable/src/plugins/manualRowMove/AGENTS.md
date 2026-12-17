@@ -111,6 +111,34 @@ There are also clamps for the backlight below the table and the guideline below 
 `fixedRowsBottom` behaves differently as a drop target. Both are checked — a fix aimed at only the top
 band misses the bottom one.
 
+## Over a frozen row the line and the half come from the drawn cell
+
+`refreshPositions()` places a scrolling row by the sum of the row heights above it. A frozen row is drawn in an
+overlay, away from that place, so the sum put the guideline hundreds of pixels off and picked the wrong half of the
+row. It was wrong for `fixedRowsBottom` always, and for `fixedRowsTop` once the grid was scrolled. For a frozen row
+the code therefore reads the hovered cell, which belongs to the overlay:
+
+- **The half** compares the pointer's `clientY` with the cell's box (`#isPointerBelowMiddle()`). Not `pageY`:
+  `refreshPositions()` scrolls the viewport first, and in a grid the page scrolls that leaves the event's `pageY`
+  behind by the scrolled distance.
+- **The line** goes into the overlay's hider (`#placeGuideline()`), at the cell's offset in the overlay's table. In the
+  master it is covered even at the right position, because the overlays paint over `.ht_master` as a whole. The rules
+  for moving it (only once appended, back to the master when the drag ends, the backlight stays) are in
+  `../manualColumnMove/AGENTS.md`, "The guideline over frozen columns lives in the frozen overlay".
+- **A line an overlay covers** goes to that overlay's edge (`#getOverlayTableOverLine()`): under a scrolling row that
+  is next to the frozen bottom rows or partly under them, and above one that is next to the frozen top rows or the
+  column headers, or partly under them. That includes row 0 of any grid with column headers. Compare the edges with a
+  sign, not by how close they are: most scroll positions stop in the middle of a row, and a zoomed page adds fractions.
+- **An overlay can be rendered and empty.** `shouldBeRendered()` reads the configured count, so with every frozen row
+  hidden the overlay's table is 0px tall. It covers nothing, and a line put there is gone. Check the height.
+- **The clamp at the overlay's end uses the line's own height.** Zoomed out, the browser draws the 1px line thicker,
+  and the overlay cut it when the clamp left one pixel.
+- A column header has a negative row index, which `isFixedRowTop()` takes for a frozen row. `#getFrozenRowTable()`
+  sorts it out first, so hovering a header keeps the master path.
+
+Pinned by `tests/e2e/manual-row-move-frozen-rows.spec.ts`. A position check alone cannot see a covered line; probe it
+with `document.elementFromPoint()` at a whole pixel.
+
 ## A press that never traveled is a click and fires no move hook
 
 `#onMouseUp` calls `dragRows()` only for the drag controller's `onRelease`, which runs once the pointer passed
@@ -167,8 +195,8 @@ The row half of `KeyboardMove` (`../../utils/manualMove/AGENTS.md`): a whole-row
 starts it with `Ctrl`/`Cmd`+`Alt`+`G`, `↑`/`↓` move the rows, and `move_row_up` and `move_row_down` join the default
 context menu. Each step passes `getLowerHalfDropIndex()` of the row it steps past to `dragRows()`, so the keyboard
 lands rows where a lower-half drop would, with the same band and merged-cell exceptions. While NestedRows is enabled
-the mover's `canMove()` is `false`, so neither the shortcut nor the items move rows (NestedRows moves them by its
-own path and reports the drag as refused; `../../utils/manualMove/AGENTS.md`). This plugin's
+`getTree()` hands the mover that plugin's `getTreeMoves()`, and each step goes through the tree
+(`../../utils/manualMove/AGENTS.md`). This plugin's
 `updatePlugin()` sets `#restarting`, which keeps a held drag and a running keyboard move through the update cycle.
 `beforeLoadData`, a real `disablePlugin()`, a cleared selection (`afterDeselect`) and the grid losing the keyboard
 (`afterUnlisten`) end the mode. `canMove()` also answers `false` while a header press of this plugin is held, so the

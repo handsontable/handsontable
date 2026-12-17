@@ -216,6 +216,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Přesunuto na sloupec [position] z [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Přesunuto na řádek [position] z [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Přesunuto na řádek [position] z [count]. ' +
+    'Nadřízený řádek [parent], úroveň [level], [childPosition] z [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'V tomto směru již nelze přesunout dál.',
   [C.MANUAL_MOVE_FINISHED]: 'Přesun dokončen.',
   [C.MANUAL_MOVE_REFUSED]: 'Tento přesun není povolen.',
@@ -279,6 +282,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Počet dostupných voleb: [count]. První: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Neplatná hodnota. Opravte ji, nebo ji stisknutím klávesy Escape zrušte.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Neúplné datum bylo zahozeno. Nic nebylo změněno.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Chyba',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Vybrat možnosti pro [column], řádek [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Vybrat možnosti pro [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Hledat možnosti pro [column], řádek [row]',

@@ -7,7 +7,7 @@ import { normalizeEventKey } from '../../shortcuts/utils';
 import * as C from '../../i18n/constants';
 import { EDITOR_EDIT_GROUP, GRID_GROUP } from '../../shortcuts/contexts';
 import { isRowSelection } from '../manualResize/axis';
-import { getRestoreDropIndex, getStepDropIndex, type StepDirection } from './stepMove';
+import { getAllowedStepDropIndex, getRestoreDropIndex, type StepDirection } from './stepMove';
 
 /**
  * The keys of a keyboard move besides the arrows of its axis. They keep the move only when pressed alone: with a
@@ -80,7 +80,99 @@ export interface MoveOwner {
    * Returns the drop index right after the visible index, the one a pointer drop at its far edge gives.
    */
   dropIndexAfter(visualIndex: number): number;
+  /**
+   * Returns the tree the moves happen in, or `null` when the tracks are not in one. Only the row plugin has it, while
+   * NestedRows is enabled.
+   */
+  getTree?(): TreeMoves | null;
 }
+
+/**
+ * The tree a block moves in: which steps it allows, and what a visual index alone does not say about a row.
+ */
+export interface TreeMoves {
+  /**
+   * Tells whether the indexes can move at all.
+   */
+  canMove(indexes: number[]): boolean;
+  /**
+   * Tells whether indexes that can move may be dropped at the drop index by a step.
+   */
+  canDrop(dropIndex: number): boolean;
+  /**
+   * Returns the drop index a step makes its drop with, for an allowed drop index it found. The two differ when the
+   * indexes would land behind a hidden row that becomes their parent.
+   */
+  getStepDropIndex(dropIndex: number): number;
+  /**
+   * Runs `drag`, a call of `MoveOwner#drag()`, and tells whether it moved the indexes. The tree makes the move inside
+   * the `before*Move` hook and refuses the owner's own one, so the result of `drag` does not tell.
+   */
+  run(drag: () => void): boolean;
+  /**
+   * Tells whether the last `run()` moved the indexes, also when it threw.
+   */
+  hasMoved(): boolean;
+  /**
+   * Tells whether a move is changing the tree now. The selection changes of that time are the tree's own, and it puts
+   * the selection back on the moved indexes before the move ends.
+   */
+  isRewriting(): boolean;
+  /**
+   * Records where the indexes are in the tree.
+   */
+  captureOrigin(indexes: number[]): TreeMoveOrigin;
+  /**
+   * Tells whether the indexes are at the recorded place.
+   */
+  isAtOrigin(origin: TreeMoveOrigin, indexes: number[]): boolean;
+  /**
+   * Puts the tree back as it was when the place was recorded. It runs `drag` like `run()` does, so the move hooks fire
+   * and can refuse it.
+   */
+  restore(origin: TreeMoveOrigin, drag: () => void): boolean;
+  /**
+   * Gets where an index sits in the tree, or `null` when the tree does not know it.
+   */
+  getPosition(index: number): TreeMovePosition | null;
+}
+
+/**
+ * The place in the tree a keyboard move started from. It is plain data, because a settings update during the move can
+ * replace the `TreeMoves` that recorded it: always hand it to the current one.
+ */
+export interface TreeMoveOrigin {
+  /**
+   * The paths of the indexes in the tree.
+   */
+  readonly paths: string;
+  /**
+   * The recorded tree, readable only by the plugin that recorded it.
+   */
+  readonly shape: object | undefined;
+}
+
+/**
+ * The position of a row in the tree, the placeholders of the phrase announced after a step.
+ */
+export type TreeMovePosition = {
+  /**
+   * The text that names the parent row.
+   */
+  parent: string;
+  /**
+   * The 1-based level of the row.
+   */
+  level: number;
+  /**
+   * The 1-based position of the row among its siblings.
+   */
+  childPosition: number;
+  /**
+   * The number of rows the parent has.
+   */
+  childCount: number;
+};
 
 /**
  * The axis a mover moves along.
@@ -270,6 +362,10 @@ export class KeyboardMove {
    */
   #originStart = 0;
   /**
+   * The place in the tree the block started at, or `null` when the tracks are not in a tree.
+   */
+  #origin: TreeMoveOrigin | null = null;
+  /**
    * The visual index the block starts at now, for the undo step the keyboard move records. The selection cannot
    * tell: the move often ends on a selection change.
    */
@@ -391,6 +487,7 @@ export class KeyboardMove {
 
     this.#active = true;
     this.#originStart = block.start;
+    this.#origin = this.#getTree()?.captureOrigin(this.#indexesOf(block)) ?? null;
     this.#currentStart = block.start;
     this.#blockLength = block.end - block.start + 1;
     addClass(this.#hot.rootElement, this.#axis.keyboardMovingClassName);
@@ -497,7 +594,7 @@ export class KeyboardMove {
   onSelectionChange = () => {
     // `updateData()` lays the same selection again, and the React and Angular wrappers send `data` on every
     // render: an app that saves the order in its state after each step would end the move after the first one.
-    if (!this.#relaying && this.#hot.selection.getSelectionSource() !== 'updateData') {
+    if (!this.#relaying && !this.#isTreeRewriting() && this.#hot.selection.getSelectionSource() !== 'updateData') {
       this.#finish();
     }
   };
@@ -509,7 +606,9 @@ export class KeyboardMove {
    * registers it on `afterDeselect` and `afterUnlisten`.
    */
   onGridLeft = () => {
-    this.#finish();
+    if (!this.#isTreeRewriting()) {
+      this.#finish();
+    }
   };
 
   /**
@@ -594,6 +693,7 @@ export class KeyboardMove {
     const finalIndex = this.#currentStart;
 
     this.#active = false;
+    this.#origin = null;
     this.#pendingStep = null;
     removeClass(this.#hot.rootElement, this.#axis.keyboardMovingClassName);
 
@@ -649,13 +749,13 @@ export class KeyboardMove {
   #cancelKeyboardMove() {
     const block = this.#getBlock();
 
-    if (block && block.start !== this.#originStart) {
+    if (block && !this.#isAtOrigin(block.start)) {
       const indexes = this.#indexesOf(block);
       const dropIndex = getRestoreDropIndex(block.start, this.#originStart, indexes.length);
       const finalIndex = this.#owner.countFinalIndex(indexes, dropIndex);
 
       this.#runInStep(
-        () => this.#moveTo({ indexes, dropIndex, finalIndex }, false),
+        () => this.#moveTo({ indexes, dropIndex, finalIndex }, false, this.#origin),
         () => this.#finishCanceled()
       );
     }
@@ -668,10 +768,43 @@ export class KeyboardMove {
    * block stays where it is, and the move is recorded there.
    */
   #finishCanceled() {
-    const isRestored = this.#currentStart === this.#originStart;
+    const isRestored = this.#isAtOrigin(this.#currentStart);
 
     this.#finish(false);
     this.#announce(isRestored ? C.ARMED_PICK_CANCELED : C.MANUAL_MOVE_REFUSED);
+  }
+
+  /**
+   * Tells whether the block is where the keyboard move started. In a tree the visual index alone does not say it: the
+   * same index can belong to another parent.
+   *
+   * @param {number} start The visual index the block starts at.
+   * @returns {boolean}
+   */
+  #isAtOrigin(start: number): boolean {
+    const tree = this.#getTree();
+
+    return this.#origin === null || tree === null ?
+      start === this.#originStart :
+      tree.isAtOrigin(this.#origin, this.#indexesOf({ start, end: start + this.#blockLength - 1 }));
+  }
+
+  /**
+   * Gets the tree the block moves in, or `null`.
+   *
+   * @returns {TreeMoves | null}
+   */
+  #getTree(): TreeMoves | null {
+    return this.#owner.getTree?.() ?? null;
+  }
+
+  /**
+   * Tells whether the tree drops and restores the selection itself now, as a part of a move.
+   *
+   * @returns {boolean}
+   */
+  #isTreeRewriting(): boolean {
+    return this.#getTree()?.isRewriting() ?? false;
   }
 
   /**
@@ -679,19 +812,30 @@ export class KeyboardMove {
    *
    * @param {StepTarget} target The move.
    * @param {boolean} [announcePosition=true] Whether to announce the new position.
+   * @param {TreeMoveOrigin | null} [origin=null] The place in the tree the move puts the block back to.
    * @returns {boolean} `true` when the order changed.
    */
-  #moveTo({ indexes, dropIndex, finalIndex }: StepTarget, announcePosition = true): boolean {
+  #moveTo(
+    { indexes, dropIndex, finalIndex }: StepTarget, announcePosition = true, origin: TreeMoveOrigin | null = null
+  ): boolean {
     const mapper = this.#axis.getIndexMapper(this.#hot);
+    const tree = this.#getTree();
     const firstPhysicalIndex = mapper.getPhysicalFromVisualIndex(indexes[0]!);
+    const drag = () => this.#owner.drag(indexes, dropIndex);
+    const hasLanded = () => (tree ? tree.hasMoved() :
+      firstPhysicalIndex !== null && mapper.getVisualFromPhysicalIndex(firstPhysicalIndex) === finalIndex);
     let moved = false;
 
     try {
-      moved = this.#owner.drag(indexes, dropIndex);
+      if (tree) {
+        moved = origin ? tree.restore(origin, drag) : tree.run(drag);
+      } else {
+        moved = drag();
+      }
 
     } catch (error) {
       // An `after*Move` listener throws once the order has changed: draw that order and keep the selection on the block.
-      if (firstPhysicalIndex !== null && mapper.getVisualFromPhysicalIndex(firstPhysicalIndex) === finalIndex) {
+      if (hasLanded()) {
         this.#showMovedBlock(indexes, finalIndex);
       }
 
@@ -729,7 +873,8 @@ export class KeyboardMove {
 
   /**
    * Gets what one step in the direction would do, or `null` when it cannot be made: nothing is selected on this
-   * axis, no visible index is left that way, or the plugin refuses the move (`isMovePossible()`).
+   * axis, no visible index is left that way, or the plugin refuses the move (`isMovePossible()`). In a tree the step
+   * goes on past the places the tree refuses.
    *
    * @param {StepDirection} direction The direction of the move.
    * @returns {StepTarget | null}
@@ -741,8 +886,15 @@ export class KeyboardMove {
       return null;
     }
 
+    const indexes = this.#indexesOf(block);
+    const tree = this.#getTree();
+
+    if (tree?.canMove(indexes) === false) {
+      return null;
+    }
+
     const mapper = this.#axis.getIndexMapper(this.#hot);
-    const dropIndex = getStepDropIndex(block.start, block.end, direction, {
+    const allowedDropIndex = getAllowedStepDropIndex(block.start, block.end, direction, {
       length: this.#axis.getLength(this.#hot),
       isHidden: (visualIndex) => {
         const physicalIndex = mapper.getPhysicalFromVisualIndex(visualIndex);
@@ -750,13 +902,13 @@ export class KeyboardMove {
         return physicalIndex === null || mapper.isHidden(physicalIndex);
       },
       dropIndexAfter: visualIndex => this.#owner.dropIndexAfter(visualIndex),
-    });
+    }, stepDropIndex => tree?.canDrop(stepDropIndex) !== false);
 
-    if (dropIndex === null) {
+    if (allowedDropIndex === null) {
       return null;
     }
 
-    const indexes = this.#indexesOf(block);
+    const dropIndex = tree?.getStepDropIndex(allowedDropIndex) ?? allowedDropIndex;
     const finalIndex = this.#owner.countFinalIndex(indexes, dropIndex);
 
     return this.#owner.isMovePossible(indexes, finalIndex) ? { indexes, dropIndex, finalIndex } : null;
@@ -806,13 +958,17 @@ export class KeyboardMove {
    * A header selection goes through `selectColumns()` / `selectRows()`, because `selectCell()` refuses a range that
    * holds headers and is not a single header.
    *
-   * @param {number} delta The number of visual indexes the block moved by.
+   * In a tree the selection is on the moved block already, and laying it there again scrolls the grid to it.
+   *
+   * @param {number} distance The number of visual indexes the block moved by.
    */
-  #followSelection(delta: number) {
+  #followSelection(distance: number) {
     const hot = this.#hot;
     const range = hot.getSelectedRangeActive();
+    const isInTree = this.#getTree() !== null;
+    const delta = isInTree ? 0 : distance;
 
-    if (!range || delta === 0) {
+    if (!range || (delta === 0 && !isInTree)) {
       return;
     }
 
@@ -839,7 +995,8 @@ export class KeyboardMove {
   }
 
   /**
-   * Announces where the block landed, counted in the tracks the grid shows.
+   * Announces where the block landed, counted in the tracks the grid shows. In a tree the message names the parent and
+   * the level too, because a step can change them.
    *
    * @param {number} finalIndex The visual index the block starts at.
    */
@@ -847,9 +1004,12 @@ export class KeyboardMove {
     const mapper = this.#axis.getIndexMapper(this.#hot);
     // The block starts at a visible index after a step, so it has a renderable index.
     const renderable = mapper.getRenderableFromVisualIndex(finalIndex) ?? 0;
-    const phrase = this.#hot.getTranslatedPhrase(this.#axis.positionPhrase, {
+    const treePosition = this.#getTree()?.getPosition(finalIndex) ?? null;
+    const phraseKey = treePosition ? C.MANUAL_MOVE_ROW_TREE_POSITION : this.#axis.positionPhrase;
+    const phrase = this.#hot.getTranslatedPhrase(phraseKey, {
       position: renderable + 1,
       count: mapper.getRenderableIndexesLength(),
+      ...treePosition,
     });
 
     announce(String(phrase ?? ''), 'polite');

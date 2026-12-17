@@ -5,6 +5,7 @@ import CellMeta, {
   type CellMetaAtRowEntry,
   type CellMetaKeyState,
   type CellMetaKeyStateEntry,
+  type InvalidCellMetaEntry,
 } from './metaLayers/cellMeta';
 import localHooks from '../../mixins/localHooks';
 import { hasOwnProperty, mixin } from '../../helpers/object';
@@ -657,8 +658,9 @@ export default class MetaManager {
    * Returns the physical coordinates of every cell whose last validation failed. The validation flow
    * writes `valid` directly onto the meta object, so `getUserDefinedCellMetas` does not cover it.
    * Used to preserve the invalid-cell highlight across a `clearCache` call during `updateSettings`.
+   * Each entry also carries the cell's `invalidReason` and `invalidReasonTitle`, when it has them.
    *
-   * @returns {{physicalRow: number, physicalColumn: number}[]}
+   * @returns {InvalidCellMetaEntry[]}
    */
   getInvalidCellMetas() {
     return this.cellMeta.getInvalidMetas();
@@ -667,9 +669,9 @@ export default class MetaManager {
   /**
    * Re-applies the failed validation results captured by `getInvalidCellMetas`.
    *
-   * @param {{physicalRow: number, physicalColumn: number}[]} invalidCellMetas Coordinates to flag as invalid.
+   * @param {InvalidCellMetaEntry[]} invalidCellMetas The cells to flag as invalid.
    */
-  restoreInvalidCellMetas(invalidCellMetas: { physicalRow: number, physicalColumn: number }[]) {
+  restoreInvalidCellMetas(invalidCellMetas: InvalidCellMetaEntry[]) {
     this.cellMeta.restoreInvalidMetas(invalidCellMetas);
   }
 

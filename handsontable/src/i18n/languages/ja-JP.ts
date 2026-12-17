@@ -213,6 +213,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: '[count] 列中 [position] 列目に移動しました',
   [C.MANUAL_MOVE_ROW_POSITION]: '[count] 行中 [position] 行目に移動しました',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    '[count] 行中 [position] 行目に移動しました。親の行 [parent]、レベル [level]、[childCount] 件中 [childPosition] 件目。',
   [C.MANUAL_MOVE_BLOCKED]: 'この方向にはこれ以上移動できません。',
   [C.MANUAL_MOVE_FINISHED]: '移動を終了しました。',
   [C.MANUAL_MOVE_REFUSED]: 'この移動は許可されていません。',
@@ -274,6 +276,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '候補が [count] 件あります。最初: [first]',
   [C.EDITOR_VALUE_REJECTED]: '無効な値です。修正するか、キャンセルするには Esc キーを押します。',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '不完全な日付は破棄されました。何も変更されていません。',
+  [C.VALIDATION_MESSAGES_TITLE]: 'エラー',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '[column]、行 [row] のオプションを選択',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: '[column]、[row] のオプションを選択',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '[column]、行 [row] のオプションを検索',

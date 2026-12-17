@@ -793,6 +793,8 @@ jobs:
     name: Guard RC build
     runs-on: ubuntu-26.04
     if: github.event_name == 'workflow_dispatch' && inputs.publish-rc && startsWith(github.ref, 'refs/heads/release/')
+    permissions:
+      contents: read # It runs scripts of the release branch, and only reads git, npm and the release list
     outputs:
       allowed: ${{ steps.check.outputs.allowed }}
       is-patch: ${{ steps.line.outputs.is-patch }}
@@ -827,6 +829,7 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Use Node.js
         if: ${{ steps.check.outputs.allowed == 'true' }}
@@ -2211,13 +2214,13 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
 
-          # The prod-docs branch was cut before these DEV-2925 scripts existed, so the
-          # `git checkout "$DOCS_BRANCH"` below deletes them from the working tree
-          # (they are tracked on the release branch, absent on prod-docs). Preserve
-          # them in $RUNNER_TEMP, which survives the branch switch, and run them from
-          # there in the two steps below. They import nothing but `node:` built-ins,
-          # so they are self-contained away from the repo tree.
-          cp .github/scripts/sync-release-docs-delta.mjs .github/scripts/set-package-version.mjs "$RUNNER_TEMP/"
+          # The `git checkout "$DOCS_BRANCH"` below replaces the scripts in the working
+          # tree with the prod-docs branch's own: an older copy, or none when the branch
+          # was cut before the script existed. Preserve this release's copies in
+          # $RUNNER_TEMP, which survives the branch switch, and run them from there in
+          # the three steps below. They import nothing but Node built-ins, so they are
+          # self-contained away from the repo tree.
+          cp .github/scripts/sync-release-docs-delta.mjs .github/scripts/set-package-version.mjs .github/scripts/update-docs-changelog.mjs "$RUNNER_TEMP/"
 
           if git ls-remote --heads origin "$DOCS_BRANCH" | grep -q "$DOCS_BRANCH"; then
             echo "Docs branch ${DOCS_BRANCH} already exists, checking out..."
@@ -2359,7 +2362,8 @@ jobs:
         continue-on-error: true
         env:
           CHANGELOG_FILE: ${{ runner.temp }}/changelog.md
-        run: node .github/scripts/update-docs-changelog.mjs '${{ needs.stable-build.outputs.version }}'
+        # The $RUNNER_TEMP copy, with the page given, because its default path is relative to the script.
+        run: node "$RUNNER_TEMP/update-docs-changelog.mjs" '${{ needs.stable-build.outputs.version }}' docs/content/guides/upgrade-and-migration/changelog/changelog.md
 
       # DEV-2925: on a PATCH release the docs branch is checked out, not re-cut from
       # the tag, so every `docs/content` change the release introduced stays frozen

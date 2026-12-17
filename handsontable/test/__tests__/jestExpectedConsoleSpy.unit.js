@@ -15,7 +15,7 @@ describe('Jest expected console allowlist, with a spec spy on console.warn', () 
     spy.mockRestore();
 
     // The precondition: the spy took the message, so the console path saw nothing.
-    expect(swallowed).toEqual([expect.stringMatching(/^The license key for Handsontable is missing/)]);
+    expect(swallowed).toEqual([expect.stringMatching(/^The license key for Handsontable DataGrid is missing/)]);
     expect(() => assertNoUnexpectedLicenseMessage())
       .toThrow(/built without the test license key and shows the license lock\.(?! .*logged)/);
 

@@ -5,6 +5,7 @@ import { registerRenderer } from '../renderers/registry';
 import { registerValidator } from '../validators/registry';
 import type { BaseRenderer } from '../renderers/baseRenderer';
 import type { HotInstance } from '../core/types';
+import type { ValidatorCallback } from '../core/settings';
 import type { CELL_TYPE as AUTOCOMPLETE_TYPE } from './autocompleteType';
 import type { CELL_TYPE as CHECKBOX_TYPE } from './checkboxType';
 import type { CELL_TYPE as DATE_TYPE } from './dateType';
@@ -22,7 +23,7 @@ export interface CellTypeObject {
   CELL_TYPE: string;
   editor?: new (hotInstance: HotInstance) => unknown;
   renderer?: BaseRenderer;
-  validator?: (value: unknown, callback: (valid: boolean) => void) => void;
+  validator?: (value: unknown, callback: ValidatorCallback) => void;
   [key: string]: unknown;
 }
 

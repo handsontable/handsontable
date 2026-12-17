@@ -367,6 +367,36 @@ describe('Table.draw() lifecycle hooks (characterization for the drawCycle refac
     expect(rowHeaderWidth()).toBe(widthBeforeScroll);
   });
 
+  it('should report the visible rows of the heights a `beforeDraw` listener set with an external row calculator', async() => {
+    let height = 30;
+    let nextHeight = height;
+    const wt = walkontable({
+      data: getData,
+      totalRows: getTotalRows,
+      totalColumns: getTotalColumns,
+      rowHeight: () => height,
+      externalRowCalculator: true,
+      beforeDraw: () => {
+        if (nextHeight !== height) {
+          height = nextHeight;
+          wt.wtViewport.invalidateRowHeightCache();
+        }
+      },
+    });
+
+    wt.draw();
+
+    // 201px of rows, 30px each.
+    expect(wt.wtTable.getLastVisibleRow()).toBe(5);
+
+    nextHeight = 60;
+    wt.draw();
+
+    // The rows were chosen before the listener ran, and the visible ones have to follow the drawn heights.
+    expect(wt.wtTable.getLastVisibleRow()).toBe(2);
+    expect(wt.wtTable.getLastPartiallyVisibleRow()).toBe(3);
+  });
+
   it('should fire `beforeDraw` but SKIP `onDraw` when beforeDraw sets skipRender', async() => {
     const beforeDraw = jasmine.createSpy('beforeDraw').and.callFake((_, skip) => {
       skip.skipRender = true;

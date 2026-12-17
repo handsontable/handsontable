@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "scenario": "validation-message",
+  "project": "nvda-firefox",
+  "recorded": {
+    "screenReader": "NVDA 0.2.1-2026.2",
+    "browser": "firefox 153.0",
+    "platform": "win32 10.0.26100",
+    "at": "2026-12-11T12:05:53.869Z"
+  },
+  "steps": {
+    "move-to-invalid": "500 invalid entry qty error qty must be 1 to 100 row 2 column 2",
+    "hide-with-escape": "qty",
+    "move-to-valid": "2 qty row 3 column 2",
+    "move-back-to-invalid": "500 invalid entry qty error qty must be 1 to 100 row 2 column 2"
+  }
+}

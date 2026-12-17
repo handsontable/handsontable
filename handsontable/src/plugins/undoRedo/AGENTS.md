@@ -458,20 +458,25 @@ runs the old callback protocol (`#undoCustomAction`), including `canUndo`/`canRe
 `{ wasUndone: false }` or `{ wasRedone: false }` is put back the way a vetoed replay is - with its own
 stack hook pair, and with no `afterUndo`/`afterRedo`.
 
-## Known gaps
+## Cell writes in a step that moves NestedRows rows
 
-- A multi-operation step on a NestedRows grid that MOVES rows with a row move and edits cells can
-  put an edit on another row. The cell writes are mapped to the restored tree shape through the
-  step's `insertRows`/`removeRows` entries and the `metaRows` entries marked `movesData`; the row
-  move journals plain `metaRows` entries, which `spliceCellsMeta()` also records for a meta-only
-  shift, so they cannot be read as data moves. A detach is mapped: `DataManager#moveCellsMeta()`
-  records its two entries with `movesData: true`, and `restoredCells.ts` reads such a pair as a row
-  removal and insertion, with a row inside the moved block mapped to the same offset on the other
-  side. The formula text Formulas writes back after a detach depends on it (pinned by
-  `__tests__/restoredCells.unit.ts` and `../formulas/__tests__/nestedRowsDetachUndo.unit.js`).
+- A step on a NestedRows grid can move rows and edit cells. The cell writes are mapped to the restored
+  tree shape through the step's `insertRows`/`removeRows` entries and the `metaRows` entries marked
+  `movesData`; a plain `metaRows` entry, which `spliceCellsMeta()` records, is a meta-only shift and maps
+  nothing. `restoredCells.ts` reads a removal with `movesData` and the insertion **right after it**, of the
+  same amount, as one move, with a row inside the moved block mapped to the same offset on the other side.
+  A detach records one such pair (`DataManager#moveCellsMeta()`). A row move records one pair per moved row
+  (`RowMoveController#captureCellsMeta()`, the order from `getSingleRowMoves()`): all the removals first and
+  the insertions after them do not pair, and an `afterRowMove` listener that edits a cell then gets its edit
+  undone on another row. The formula text Formulas writes back after a detach depends on it (pinned by
+  `__tests__/restoredCells.unit.ts`, `../formulas/__tests__/nestedRowsDetachUndo.unit.js` and
+  `../nestedRows/__tests__/treeMoves.unit.js`).
   `toFinalIndex()` also maps the hide and trim flags a structural restore keeps (`readRemovedFlags()`,
   `applyKeptFlags()` in `restore.ts`), so in a step that also inserts or removes rows those flags follow
   the move too.
+
+## Known gaps
+
 - The value maps and the row and column order of a structural step are restored from its snapshot,
   so a size or an order set outside any step after the step (a `manualColumnResize` or
   `manualColumnMove` settings update) is lost on undo. Trims and hides are kept (step 4 of the

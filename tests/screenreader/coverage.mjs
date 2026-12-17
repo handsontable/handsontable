@@ -52,6 +52,7 @@ export const SR_PAGE_COVERAGE = {
   'dropdown-menu-sections': { gap: 'a section of the column menu (a named group of form controls below the menu of items) has no scenario yet: the move from the menu into the group and back, and how each reader names both' },
   'filters-conditions': { scenarios: ['filters-by-condition'] },
   'text-editor': { scenarios: ['grid-core', 'grid-core-horizon', 'editor-rejection'] },
+  'validation-message': { scenarios: ['validation-message'] },
   'formula-builder': { scenarios: ['formula-builder', 'formula-bar'] },
   'formula-builder-suggestions': { scenarios: ['formula-builder', 'formula-suggestions'] },
   'formula-builder-function-help': { scenarios: ['formula-builder', 'formula-function-help'] },
