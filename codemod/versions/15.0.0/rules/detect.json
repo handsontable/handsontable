@@ -123,7 +123,7 @@
       "match": {
         "allOf": [
           {
-            "regex": "\\b(?:renderer|editor)\\s*=(?<=<HotTable\\b(?:\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>{}\"']){0,2000}?\\s(?:renderer|editor)\\s*=)|\\b(?:renderer\\s*=|editor\\s*=(?!\\s*\\{\\s*false\\s*\\}))(?<=<HotColumn\\b(?:\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>{}\"']){0,2000}?\\s(?:renderer|editor)\\s*=)",
+            "regex": "\\b(?:renderer\\s*=|editor\\s*=(?!\\s*\\{\\s*false\\s*\\}))(?<=<(?:HotTable|HotColumn)\\b(?:\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>{}\"']){0,2000}?\\s(?:renderer|editor)\\s*=)",
             "code": true
           },
           {
@@ -133,11 +133,36 @@
           }
         ]
       },
-      "message": "Rename this prop when you move to @handsontable/react-wrapper: renderer becomes hotRenderer, and editor becomes hotEditor. The new wrapper reads renderer and editor as React components, so a renderer function, an editor class, or a registered name needs the new name. Keep editor={false} as it is. On <HotTable> it turns editing off only from 19.0 on, so on an earlier version set it on each <HotColumn> too.",
+      "message": "Rename this prop when you move to @handsontable/react-wrapper: renderer becomes hotRenderer, and editor becomes hotEditor. The new wrapper reads renderer and editor as React components, so a renderer function, an editor class, or a registered name needs the new name.",
       "example": {
         "before": "<HotColumn renderer={scoreRenderer} editor=\"numeric\" />",
         "after": "<HotColumn hotRenderer={scoreRenderer} hotEditor=\"numeric\" />"
       }
+    },
+    {
+      "id": "15.0.0/react-table-editor-false",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "introducing-the-new-react-wrapper",
+      "match": {
+        "allOf": [
+          {
+            "regex": "\\beditor\\s*=(?<=<HotTable\\b(?:\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>{}\"']){0,2000}?\\s(?:editor)\\s*=)(?=\\s*\\{\\s*false\\s*\\})",
+            "code": true
+          },
+          {
+            "import": [
+              "@handsontable/react"
+            ]
+          }
+        ]
+      },
+      "message": "Keep editor={false} as it is, and set it on each <HotColumn> too if you stay below 19.0. Do not rename it to hotEditor. In @handsontable/react-wrapper, this prop on <HotTable> turns editing off only from 19.0 on, while on <HotColumn> it works in every version."
     },
     {
       "id": "15.0.0/renderer-template",
@@ -153,7 +178,7 @@
       "match": {
         "property": "rendererTemplate"
       },
-      "message": "Replace this option with a custom renderer. Handsontable 15.2 removed rendererTemplate, so the text renderer ignores it and shows the plain value."
+      "message": "Replace this option with a custom renderer. Handsontable 15.2 removed rendererTemplate, so the text renderer ignores it and shows the plain value. Only a project pinned to 15.0 or 15.1 still reads it."
     }
   ]
 }

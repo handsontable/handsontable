@@ -13,7 +13,7 @@
       },
       "replaced": {
         "@handsontable/react": "was removed in 17.0. Use @handsontable/react-wrapper and update your imports: https://handsontable.com/docs/javascript-data-grid/migration-from-14.6-to-15.0",
-        "@handsontable/angular": "was removed in 17.0. Use @handsontable/angular-wrapper and update your imports: https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0",
+        "@handsontable/angular": "was removed in 17.0. Its last release, 16.2, accepts only handsontable 16.x, so the install fails until you remove it. Use @handsontable/angular-wrapper and update your imports: https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0",
         "@handsontable/vue": "was removed in 17.0. It is the Vue 2 wrapper. For Vue 3, use @handsontable/vue3."
       }
     },

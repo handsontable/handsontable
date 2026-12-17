@@ -28,6 +28,7 @@ const BAD = `${HEAD}const = ;\n`;
  */
 const REVIEW = [
   '15.0.0/dependency-hyperformula',
+  '15.0.0/react-table-editor-false',
   '16.0.0/container-class-selector',
   '16.0.0/container-theme-selector',
   '16.0.0/root-element-reads',

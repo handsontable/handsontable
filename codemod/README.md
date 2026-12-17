@@ -410,7 +410,7 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 
 | Migration | Rules | Rewrite | Report |
 |---|---|---|---|
-| 14.x to 15.0 | 10 | 1 | 9 |
+| 14.x to 15.0 | 11 | 1 | 10 |
 | 15.x to 16.0 | 17 | 7 | 10 |
 | 16.0 to 16.1 | 5 | 1 | 4 |
 | 16.1 to 17.0 | 55 | 2 | 53 |
@@ -436,7 +436,7 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 7 | 48 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 72 | Code that needs a decision. It only reports. |
+| `detect` | 0 | 73 | Code that needs a decision. It only reports. |
 | `dependency` | 8 | 7 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
 | `custom` | 1 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` rewrites where the change is certain and reports the rest. The two sanitizer rules of 18.1 only report. |
 
@@ -482,12 +482,13 @@ come from the published packages and say so by having no guide link. The tool ra
 - What the new React wrapper reads another way, in a file that imports `@handsontable/react`: the `settings` prop, the
   components marked with `hot-renderer` or `hot-editor`, a class that extends `BaseEditorComponent`, and the `renderer`
   and `editor` props of `<HotTable>` and `<HotColumn>`, which take components now (`hotRenderer` and `hotEditor` take the
-  functions, classes, and registered names). `editor={false}` on `<HotColumn>` keeps working and is not reported. The rules
-  read JSX and not `React.createElement()`, and a `renderer` or `editor` prop after an expression with more than five
-  levels of braces is missed.
+  functions, classes, and registered names). `editor={false}` keeps its name. On `<HotColumn>` it keeps working
+  and is not reported. On `<HotTable>` it is listed to review, because the new wrapper honors it only from 19.0 on. The
+  rules read JSX and not `React.createElement()`, and a `renderer` or `editor` prop after an expression with more than
+  five levels of braces is missed.
 - The `rendererTemplate` option, which 15.2 removed, and `Handsontable.dom.getComputedStyle()`, which 15.0 removed.
 - `pikaday` imported by your code and not declared in `package.json` (14.6 installed it, and 15.0 does not), and a
-  declared `hyperformula` to review, because 15.1 moved to HyperFormula 3.
+  declared `hyperformula` to review when its range does not admit 3.x, because 15.1 moved to HyperFormula 3.
 
 One migration covers all of 15.x, so a project that is on 15.x already starts at the next one. It gets no report of
 `rendererTemplate` or HyperFormula 3, and for `@handsontable/react` only the report of the package and its imports. To see
@@ -503,14 +504,17 @@ reports:
 
 - The `@handsontable/angular` package, in `package.json` and in imports. `@handsontable/angular-wrapper` replaces it for
   Angular 16 and later, with another API, so the import is not rewritten. The report also lists `hotId` and the bound
-  options on `<hot-table>`, a `<hot-column>` with an Angular binding, and `new HotTableRegisterer()`.
+  options on `<hot-table>`, a `<hot-column>` with an Angular binding, and a `HotTableRegisterer` that is created or
+  injected. The last release of the old package, 16.2, accepts only `handsontable` 16.x, so in a run to 17.0 or later the
+  install fails until you remove it.
 - Selectors that no longer match, because the grid is an element inside your container now: the grid class or the theme
   class on the container, a child selector from the container to a part of the grid, and a child selector from `body` to a
   menu or the date picker. Each form was checked in a browser on 15.3 and 16.0.
 - To review: a class of yours next to the grid class (`.my-grid.handsontable`), and an id or a class of yours next to the
   theme class. Both match nothing when they are on your container. Also a read of `rootElement`, a rule for `.htDimmed`,
   and a `modifyData` hook, which gets a visual row index now.
-- The `--ht-checkbox-checked-focus-ring-color` variable, which 16.0 does not read.
+- The `--ht-checkbox-checked-focus-ring-color` variable, which 16.0 does not read. `--ht-checkbox-focus-ring-color` colors
+  the ring of every checkbox now.
 
 ### 16.0 to 16.1
 
@@ -521,8 +525,8 @@ and the `@handsontable/vue` package.
 The stylesheet import is not rewritten. Without the `themeName` option, the new files change the row height, the column
 widths, and the font, and the option often stands in another file.
 
-In a run that goes on to 17.0, each of these spots is reported once, under the rule of the earlier migration and with the
-text of 17.0.
+In a run that goes on to 17.0, each of these spots is reported once, under the rule of the earlier migration. The entry has
+the text of 17.0, except for a wrapper import, which keeps the text about its own package.
 
 ### 16.1 to 17.0
 

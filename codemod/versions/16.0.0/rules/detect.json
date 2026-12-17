@@ -55,7 +55,7 @@
       "requires": "hot-file",
       "guide": "update-table-instance-references",
       "match": {
-        "regex": "\\bnew\\s+(?:[\\w$]+\\s*\\.\\s*)*HotTableRegisterer\\b",
+        "regex": "(?:\\bnew\\s+|\\b[iI]nject\\s*\\(\\s*|:\\s*)(?:[\\w$]+\\s*\\.\\s*)*HotTableRegisterer\\b(?!\\s*=\\s*(?:new\\b|inject\\b))",
         "code": true
       },
       "message": "Read the grid from the component when you move to @handsontable/angular-wrapper: take HotTableComponent with @ViewChild() and use its hotInstance. The new wrapper has no HotTableRegisterer.",

@@ -155,6 +155,7 @@
       "kind": "detect",
       "safe": false,
       "severity": "review",
+      "twins": ["15.0.0/react-table-editor-false"],
       "files": ["js", "template"],
       "requires": "option-object",
       "guide": "editor-false-is-honored-by-typed-and-checkbox-columns",

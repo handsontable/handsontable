@@ -178,16 +178,16 @@ For the 14.x to 15.0 migration, the codemod reports:
 
 - The `@handsontable/react` package, which `@handsontable/react-wrapper` replaces, and the code that the new wrapper reads another way: the `settings` prop, components marked with `hot-renderer` or `hot-editor`, classes that extend `BaseEditorComponent`, and the `renderer` and `editor` props. It does not report `editor={false}` on `<HotColumn>`, which keeps working.
 - The `rendererTemplate` option and `Handsontable.dom.getComputedStyle()`, which 15.x removed.
-- A `pikaday` import that `package.json` does not declare, and a `hyperformula` dependency, to review. Handsontable 15.0 no longer installs Pikaday, and 15.1 moved to HyperFormula 3.
+- A `pikaday` import that `package.json` does not declare, and a `hyperformula` range that does not admit 3.x, to review. Handsontable 15.0 no longer installs Pikaday, and 15.1 moved to HyperFormula 3.
 
 A project that is on 15.x already starts at the next migration, so it gets no details about the new React wrapper. To see them, run the codemod with `--from 14.6 --only "15.0.0/react-*" --dry-run`.
 
 For the 15.x to 16.0 migration, the codemod reports:
 
-- The `@handsontable/angular` package, which `@handsontable/angular-wrapper` replaces, and the component inputs and `HotTableRegisterer` calls that the new wrapper does not have.
+- The `@handsontable/angular` package, which `@handsontable/angular-wrapper` replaces, and the component inputs and the created or injected `HotTableRegisterer` that the new wrapper does not have. The old package accepts only `handsontable` 16.x, so from 17.0 on the install fails until you remove it.
 - CSS selectors and DOM queries that stop matching, because the grid is now an element inside your container.
 - Places to review: reads of `rootElement`, rules for the `htDimmed` class, selectors that combine a class or an ID of your own with the grid class or a theme class, and `modifyData` hooks, which now get a visual row index.
-- Overrides of `--ht-checkbox-checked-focus-ring-color`, which 16.0 does not read.
+- Overrides of `--ht-checkbox-checked-focus-ring-color`, which 16.0 does not read. Use `--ht-checkbox-focus-ring-color` instead.
 
 For the 16.0 to 16.1 migration, the codemod reports what 16.1 deprecated: the legacy stylesheet, the `PersistentState` plugin, and the `@handsontable/vue` package. When you replace the stylesheet, also set `themeName: 'ht-theme-classic'`. Without it, the row height, the column widths, and the font change.
 

@@ -228,6 +228,71 @@ describe('a project below 17.0 runs through to the current release', () => {
     }
   });
 
+  it('reports editor={false} on <HotTable> once, with the text of 19.0 only when the run gets there', async() => {
+    const files = {
+      'src/Grid.jsx': `import { HotTable, HotColumn } from '@handsontable/react';
+
+export const Grid = () => (
+  <HotTable data={[]} editor={false}>
+    <HotColumn data="score" editor={false} />
+  </HotTable>
+);
+`,
+    };
+    const entriesOf = async(to) => {
+      let entries = null;
+
+      await withProject(files, async(dir) => {
+        const { report } = await run({ cwd: dir, from: '14.6', to, allowDirty: true });
+
+        entries = report.entries.filter(entry => /editor-(?:false|props)$/.test(entry.ruleId));
+      });
+
+      return entries.map(({ ruleId, line, message }) => [ruleId, line, message.split('.')[0]]);
+    };
+
+    assert.deepEqual(await entriesOf('18.1'), [
+      ['15.0.0/react-table-editor-false', 4,
+        'Keep editor={false} as it is, and set it on each <HotColumn> too if you stay below 19'],
+    ]);
+    assert.deepEqual(await entriesOf('19.0'), [
+      ['15.0.0/react-table-editor-false', 4, 'Check the columns this editor setting reaches'],
+      ['19.0.0/editor-false', 5, 'Check the columns this editor setting reaches'],
+    ]);
+  });
+
+  it('keeps the text of the wrapper that a file imports when the run goes on to 17.0', async() => {
+    for (const [name, from, replacement] of [
+      ['@handsontable/react', '14.6', /@handsontable\/react-wrapper\. /],
+      ['@handsontable/angular', '15.3', /@handsontable\/angular-wrapper, which needs Angular 16/],
+      ['@handsontable/vue', '16.0', /@handsontable\/vue3, which needs Vue 3/],
+    ]) {
+      await withProject({ 'grid.js': `import * as wrapper from '${name}';\n\nexport { wrapper };\n` }, async(dir) => {
+        const { report } = await run({ cwd: dir, from, allowDirty: true });
+        const imports = report.entries.filter(entry => entry.ruleId.endsWith('/legacy-wrapper-imports'));
+
+        assert.equal(imports.length, 1, name);
+        assert.match(imports[0].message, replacement);
+      });
+    }
+  });
+
+  it('says that the old Angular wrapper blocks the install next to Handsontable 17.0 or later', async() => {
+    for (const from of ['14.6', '15.3', '16.0', '16.1']) {
+      const files = {
+        'package.json': packageOf({ '@handsontable/angular': '^14.0.0 || ^15.0.0 || ^16.0.0', handsontable: '>=14' }),
+      };
+
+      await withProject(files, async(dir) => {
+        const { report } = await run({ cwd: dir, from, allowDirty: true });
+        const replaced = report.entries.filter(entry => /^@handsontable\/angular (?:has|was)/.test(entry.message));
+
+        assert.equal(replaced.length, 1, from);
+        assert.match(replaced[0].message, /16\.2, accepts only handsontable 16\.x/, from);
+      });
+    }
+  });
+
   it('says what 16.1 deprecates when the run stops there, and what 17.0 removed when it goes on', async() => {
     const stylesheetOf = async(to) => {
       let message = null;

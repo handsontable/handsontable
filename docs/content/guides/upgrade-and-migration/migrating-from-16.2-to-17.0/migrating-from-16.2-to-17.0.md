@@ -17,6 +17,10 @@ category: Upgrade and migration
 ---
 Migrate from Handsontable 16.2 to Handsontable 17.0, released on March 9, 2026.
 
+The migration codemod automates part of this migration. It rewrites the changes that are certain and reports the rest. To run it, see:
+
+- [How to run the migration codemod](@/guides/upgrade-and-migration/migration-codemod/migration-codemod.md)
+
 More information about this release can be found in the [`17.0.0` release blog post](https://handsontable.com/blog/handsontable-17.0.0-multiselect-cell-type-simpler-custom-cells-and-a-new-themes-api).<br/>
 For a detailed list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md#_17-0-0).
 

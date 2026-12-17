@@ -567,7 +567,8 @@ name or a non-empty list; the item applies when the `package.json` declares one 
 is the one that holds the first of them), `whenFact`. `reportMissing` items (the package
 is not declared) take `name*`, `range` (named in the message as a safe start), `shippedIn` (the release that shipped
 `range`, 17.1.0 when left out), `whenFact`, `onlyIfDependsOn`, `message`. `reportPresent` items (the package is
-declared) take `name*`, `message*`, `whenFact`, `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
+declared) take `name*`, `message*`, `unlessRange` (no report when every section that declares the package gives a range
+that can resolve to this one; a spec with no version in it is still reported), `whenFact`, `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
 project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `{ import: "<module>" }` or
 `{ property: "<key>", withKey?: "<key>" }`, and phase 1 adds the fact when a js part matches. `browserslist` is one object, not a list: `minimums*` (Browserslist name of a browser to its lowest version), `release*` (the name a message uses, `Handsontable 19.0`), `onlyIfDependsOn*` (a package name or a list: a `package.json` that declares none of them is not checked), `names` (display name per browser), and `aliases` (other Browserslist names of a browser in `minimums`: `ios`, `ff`, `fx`). `assertBrowserslist()` checks it when the manifest loads. The rule that holds it is `safe: false` and never edits.
 
@@ -1188,7 +1189,9 @@ the only removed name in the three is `Handsontable.dom.getComputedStyle`.
   a project on 15.x does not get them, nor the details of the React rules. The README says so, with the `--only` run that
   shows them.
 - **The old wrappers are reported, never rewritten.** The new ones have another API, and the old ones have releases up to
-  16.2, so the `dependency` rules raise their range with the core and the run leaves it at `^16.1.0`.
+  16.2, so the `dependency` rules raise their range with the core and the run leaves it at `^16.1.0`. The React and Vue ones
+  accept any later core (`>=16.0.0`), but `@handsontable/angular` asks for `handsontable ^16.0.0`, so its install fails next
+  to 17.0 or later, and both `replaced` texts say so. Do not drop the bump instead: a run that ends at 15.x or 16.x needs it.
 - **A React rule needs an import of `@handsontable/react` in the same file** (`allOf` with `import`): `settings`,
   `renderer`, and `editor` are valid props of the other wrappers. `react-renderer-editor-props` is a `regex`, because
   `property` with `in: "column"` also reads plain column objects, where `renderer` is right. It reads five levels of
@@ -1196,9 +1199,9 @@ the only removed name in the three is `Handsontable.dom.getComputedStyle`.
   is bounded, because an unbounded one costs time with the square of a text full of `editor=`.
 - **Never advise `hotEditor={false}`.** The new wrapper reads `else if (props.hotEditor)` up to 18.x, so `false` is dropped
   and the column becomes editable. `editor={false}` on `<HotColumn>` reaches the core as it is, so the rule leaves it alone.
-  On `<HotTable>` neither form works before 19.0 and both do from 19.0 on (`resolveEditorSetting()`), so that spot is
-  reported. The text must hold for a run that ends on either side of 19.0, and `19.0.0/editor-false` reports the same spots
-  with its own advice.
+  On `<HotTable>` neither form works before 19.0 and both do from 19.0 on (`resolveEditorSetting()`), so that spot has a
+  `review` rule of its own, `15.0.0/react-table-editor-false`. `19.0.0/editor-false` lists it in `twins`, so a run that ends
+  at 19.0 reports the spot once, with the text of 19.0.
 - **The `angular-component-inputs` rule reads Angular bindings only** (`[name]`, `*ngFor`, `hotId`). An unbound
   `<hot-column data="x">` looks the same in Vue, and the `partial` entry says so.
 - **`container-selectors` was measured, not read from the guide.** Each form was counted with `querySelectorAll()` on
@@ -1217,6 +1220,9 @@ the only removed name in the three is `Handsontable.dom.getComputedStyle`.
   of 30 px instead of 24 px, and columns of 100 px instead of 52 px, and the option often stands in another file. A
   rewrite would also hide the spot from the 17.0 rule. The rule has no `example`: a twin takes over the message of the 17.0
   rule and not its example, so an example of 16.1 would stand under the text of 17.0.
+- **`17.0.0/legacy-wrapper-imports` sets `twinText: "earliest"`.** Its own text names all three wrappers, and the earlier
+  ones name the package the file imports and what it needs (Angular 16, Vue 3). The other 17.0 twins keep the latest text,
+  because their 16.1 advice does not hold from 17.0 on.
 - **PersistentState types have no 16.1 rule**, because they still exist there. The 17.0 rules report them.
 - `16.0.0/modify-data-visual-row` and `19.0.0/col-to-prop-null` can report the same hook. They are not twins: each gives
   its own advice.

@@ -55,7 +55,7 @@
       "inGuide": false,
       "from": "--ht-checkbox-checked-focus-ring-color",
       "removed": true,
-      "advice": "Set --ht-checkbox-checked-focus-border-color instead, because 16.0 draws no separate ring around a checked checkbox with focus. The variable has no effect from 16.0 on."
+      "advice": "Set --ht-checkbox-focus-ring-color instead, because from 16.0 on it colors the focus ring of every checkbox, checked or not. The old variable has no effect."
     }
   ]
 }

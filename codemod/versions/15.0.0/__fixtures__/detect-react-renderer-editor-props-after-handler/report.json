@@ -9,11 +9,6 @@
     {
       "ruleId": "15.0.0/react-renderer-editor-props",
       "severity": "manual",
-      "line": 11
-    },
-    {
-      "ruleId": "15.0.0/react-renderer-editor-props",
-      "severity": "manual",
       "line": 13
     }
   ]

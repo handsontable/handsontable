@@ -38,6 +38,7 @@
       "safe": false,
       "severity": "manual",
       "twins": ["15.0.0/legacy-wrapper-imports", "16.0.0/legacy-wrapper-imports", "16.1.0/legacy-wrapper-imports"],
+      "twinText": "earliest",
       "inGuide": false,
       "files": [
         "js"
