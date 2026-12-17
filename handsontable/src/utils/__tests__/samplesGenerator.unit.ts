@@ -264,6 +264,135 @@ describe('SamplesGenerator', () => {
     expect(result.get('10').strings).toEqual([{ col: 9, value: true }]);
   });
 
+  describe('row samples of cells that come with the width they are drawn at', () => {
+    const createGenerator = (cells) => {
+      return new SamplesGenerator((row, col) => cells[col]);
+    };
+    const sampledColumns = (sg, cells, seed) => {
+      return sg.generateSample('row', { from: 0, to: cells.length - 1 }, 0).get(seed).strings.map(({ col }) => col);
+    };
+
+    it('should also sample a narrower cell that the limit of samples per length leaves out', () => {
+      const cells = [
+        { value: 'AA', width: 100 },
+        { value: 'BB', width: 100 },
+        { value: 'CC', width: 100 },
+        { value: 'DD', width: 100 },
+        { value: 'EE', width: 50 },
+      ];
+
+      expect(sampledColumns(createGenerator(cells), cells, '2')).toEqual([0, 1, 2, 4]);
+    });
+
+    it('should also sample a value that was already sampled when a narrower cell holds it', () => {
+      const cells = [
+        { value: 'AA', width: 100 },
+        { value: 'AA', width: 80 },
+        { value: 'AA', width: 50 },
+        { value: 'AA', width: 60 },
+      ];
+
+      expect(sampledColumns(createGenerator(cells), cells, '2')).toEqual([0, 2]);
+    });
+
+    it('should sample every narrow cell with the same value when duplicates are allowed', () => {
+      const cells = [
+        { value: 'AA', width: 100 },
+        { value: 'AA', width: 100 },
+        { value: 'AA', width: 100 },
+        { value: 'AA', width: 60 },
+        { value: 'AA', width: 50 },
+      ];
+      const sg = createGenerator(cells);
+
+      sg.allowDuplicates = true;
+
+      expect(sampledColumns(sg, cells, '2')).toEqual([0, 1, 2, 4, 3]);
+    });
+
+    it('should add no more narrow cells than the number of samples per length', () => {
+      const cells = [
+        { value: 'AA', width: 100 },
+        { value: 'BB', width: 100 },
+        { value: 'CC', width: 70 },
+        { value: 'DD', width: 60 },
+        { value: 'EE', width: 50 },
+      ];
+      const sg = createGenerator(cells);
+
+      sg.customSampleCount = 2;
+
+      expect(sampledColumns(sg, cells, '2')).toEqual([0, 1, 4, 3]);
+    });
+
+    it('should pick the narrow cells for each length separately', () => {
+      const cells = [
+        { value: 'AA', width: 100 },
+        { value: 'B', width: 100 },
+        { value: 'CC', width: 50 },
+        { value: 'D', width: 40 },
+      ];
+      const sg = createGenerator(cells);
+
+      sg.customSampleCount = 1;
+
+      const result = sg.generateSample('row', { from: 0, to: 3 }, 0);
+
+      expect(result.get('2').strings).toEqual([{ value: 'AA', col: 0 }, { value: 'CC', col: 2 }]);
+      expect(result.get('1').strings).toEqual([{ value: 'B', col: 1 }, { value: 'D', col: 3 }]);
+    });
+
+    it('should add nothing when the cells are equally wide, or when they are wider than the sampled ones', () => {
+      const equal = ['AA', 'BB', 'CC', 'DD', 'EE'].map(value => ({ value, width: 100 }));
+      const wider = ['AA', 'BB', 'CC', 'DD', 'EE'].map((value, index) => ({ value, width: 100 + index }));
+
+      expect(sampledColumns(createGenerator(equal), equal, '2')).toEqual([0, 1, 2]);
+      expect(sampledColumns(createGenerator(wider), wider, '2')).toEqual([0, 1, 2]);
+    });
+
+    it('should not pick a cell that comes without a width', () => {
+      const cells = [
+        { value: 'AA', width: 100 },
+        { value: 'BB', width: 100 },
+        { value: 'CC', width: 100 },
+        { value: 'DD' },
+      ];
+
+      expect(sampledColumns(createGenerator(cells), cells, '2')).toEqual([0, 1, 2]);
+    });
+
+    it('should sample the narrow cells when a sampled cell comes without a width', () => {
+      const unsized = [
+        { value: 'AA' },
+        { value: 'BB' },
+        { value: 'CC' },
+        { value: 'DD', width: 50 },
+      ];
+      const repeated = [
+        { value: 'AA' },
+        { value: 'AA', width: 50 },
+      ];
+      const mixed = [
+        { value: 'AA' },
+        { value: 'BB' },
+        { value: 'CC', width: 60 },
+        { value: 'DD', width: 80 },
+      ];
+
+      expect(sampledColumns(createGenerator(unsized), unsized, '2')).toEqual([0, 1, 2, 3]);
+      expect(sampledColumns(createGenerator(repeated), repeated, '2')).toEqual([0, 1]);
+      expect(sampledColumns(createGenerator(mixed), mixed, '2')).toEqual([0, 1, 2, 3]);
+    });
+
+    it('should leave a bucket with a custom `bundleSeed` alone', () => {
+      const cells = ['AA', 'BB', 'CC', 'DD'].map((value, index) => ({
+        value, width: 100 - index, bundleSeed: 'custom'
+      }));
+
+      expect(sampledColumns(createGenerator(cells), cells, 'custom')).toEqual([0, 1, 2]);
+    });
+  });
+
   it('should generate column sample', () => {
     const sg = new SamplesGenerator((row, col) => {
       const data = [

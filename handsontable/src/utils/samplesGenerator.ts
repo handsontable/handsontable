@@ -8,12 +8,16 @@ import { stringify } from './../helpers/mixed';
  * block's top-left cell, and the number of columns it spans from the sampled cell on.
  */
 type SampleBlock = { row: number; col: number; colspan: number };
-type DataFactoryResult = false | { value: unknown; bundleSeed?: string; block?: SampleBlock };
+type DataFactoryResult = false | { value: unknown; bundleSeed?: string; block?: SampleBlock; width?: number };
 type DataFactory = (row: number, col: number, instance: SamplesGenerator) => DataFactoryResult;
 type SampleEntry = {
   needed: number;
   strings: Array<{ value: unknown; col?: number; row?: number; block?: SampleBlock }>;
 };
+/**
+ * A value that comes with the width it is drawn at, and the opposite-axis index it belongs to.
+ */
+type SizedValue = { index: number; value: unknown; width: number };
 type SampleRange = { from: number; to: number } | number[];
 type SamplingOptions = { samplingRatio: unknown; allowDuplicates: boolean };
 
@@ -189,6 +193,9 @@ class SamplesGenerator {
    * map. This lets callers sweep a large range in slices (e.g. one slice per animation frame)
    * while keeping the per-bucket sample limits and the duplicate detection working across slices.
    *
+   * When the data factory returns the `width` a value is drawn at, the narrowest values of each bucket are
+   * sampled on top of the usual ones. That rule looks at the values of one call only, not across slices.
+   *
    * @param {string} type Samples type `row` or `col`.
    * @param {object|number[]} range The range (or an explicit list of indexes) to generate the samples.
    * @param {number} specifierValue The row (for `row` type) or column (for `col` type) index to sample.
@@ -206,6 +213,7 @@ class SamplesGenerator {
     const samples = existingSamples ?? new Map<string, SampleEntry>();
     const computedKey = type === 'row' ? 'col' : 'row';
     const sampledValues: unknown[] = [];
+    const sizedValues = new Map<string, SizedValue[]>();
 
     if (existingSamples) {
       existingSamples.forEach((sample) => {
@@ -221,7 +229,18 @@ class SamplesGenerator {
         return;
       }
 
-      this.#collectSample(samples, sampledValues, computedKey, index, data.value, data.bundleSeed, data.block);
+      const { value, bundleSeed, block, width } = data;
+      const seed = this.#collectSample(samples, sampledValues, computedKey, index, value, bundleSeed, block);
+
+      if (width !== undefined && !bundleSeed) {
+        const bucket = sizedValues.get(seed);
+
+        if (bucket) {
+          bucket.push({ index, value, width });
+        } else {
+          sizedValues.set(seed, [{ index, value, width }]);
+        }
+      }
     };
 
     if (Array.isArray(range)) {
@@ -229,6 +248,10 @@ class SamplesGenerator {
     } else {
       rangeEach(range.from, range.to, collect);
     }
+
+    sizedValues.forEach((values, seed) => {
+      this.#addNarrowestSamples(samples.get(seed)!, values, computedKey);
+    });
 
     return samples;
   }
@@ -280,6 +303,7 @@ class SamplesGenerator {
    * @param {string|undefined} bundleSeed A custom bucket seed provided by the data factory.
    * @param {object|undefined} block The merged block the value belongs to, from the data factory. Kept on the
    * sample string when the sampled cell is a covered one that the block is drawn on, which cannot say it.
+   * @returns {string} The key of the bucket the value belongs to.
    */
   #collectSample(
     samples: Map<string, SampleEntry>,
@@ -335,6 +359,55 @@ class SamplesGenerator {
         }
       }
     }
+
+    return seed;
+  }
+
+  /**
+   * Adds the narrowest values of a bucket to its samples, up to the sample limit, when they are narrower than
+   * the widest value sampled so far.
+   *
+   * The limit and the duplicate detection assume that values of one length take the same space. That holds down
+   * a column. The cells of a row sit in columns of different widths, where the same text can fit on one line or
+   * wrap into several, and the cell that wraps most is a narrow one. The samples collected before stay, so the
+   * measured size can only get closer to the real one.
+   *
+   * A sampled value that came without a width counts as the widest one: nothing says that it wraps as much as a
+   * narrow cell does.
+   *
+   * @param {object} sample The bucket to add to.
+   * @param {Array} values All values of the bucket, with the width each of them is drawn at.
+   * @param {string} computedKey The key (`row` or `col`) under which the index is stored in the sample string.
+   */
+  #addNarrowestSamples(sample: SampleEntry, values: SizedValue[], computedKey: 'row' | 'col') {
+    const widths = new Map(values.map(({ index, width }) => [index, width]));
+    const sampledIndexes = new Set(sample.strings.map(string => string[computedKey]));
+    let widestSampled = 0;
+
+    sampledIndexes.forEach((index) => {
+      const width = index === undefined ? undefined : widths.get(index);
+
+      widestSampled = Math.max(widestSampled, width ?? Infinity);
+    });
+
+    const pickedValues = new Set<unknown>();
+    let needed = this.getSampleCount();
+
+    values
+      .filter(({ width }) => width < widestSampled)
+      .sort((a, b) => a.width - b.width)
+      .forEach(({ index, value }) => {
+        if (needed === 0 || (pickedValues.has(value) && !this.allowDuplicates)) {
+          return;
+        }
+
+        pickedValues.add(value);
+        needed -= 1;
+
+        if (!sampledIndexes.has(index)) {
+          sample.strings.push({ value, [computedKey]: index });
+        }
+      });
   }
 }
 

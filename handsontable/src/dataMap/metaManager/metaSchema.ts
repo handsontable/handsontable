@@ -965,6 +965,10 @@ export default (): Record<string, unknown> => {
      * | `samplingRatio`         | A number                        | The number of samples of the same length to be used in row height calculations                             |
      * | `allowSampleDuplicates` | `true` \| `false`               | When calculating row heights:<br>`true`: Allow duplicate samples<br>`false`: Don't allow duplicate samples |
      *
+     * To calculate the height of a row, the plugin measures a few cells of each text length (`samplingRatio`, default: `3`),
+     * and up to as many of the narrowest cells of that length, because the same text can wrap into more lines in a narrower column.
+     * The narrowest cells are not added when [`stretchH`](#stretchH) is on.
+     *
      * The rows past `syncLimit` are measured after the grid is rendered, and their heights are applied
      * together, when the last row is measured. Until then, a row that has not been on the screen keeps its previous
      * height, which is the default height in a new grid.

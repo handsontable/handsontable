@@ -17,10 +17,37 @@ differs, and the differences are the part people get wrong.
 3. **A vertical scrollbar of the right size requires this plugin.** Without it the grid guesses row heights,
    so the scrollbar length and `scrollViewportTo()` are both wrong on any grid with multiline text or custom
    renderers.
-4. **`allowSampleDuplicates` matters more here.** By default identical values are sampled once, on the
-   assumption they render at the same height. That assumption breaks with multiline text and with renderers
-   that vary height by row position — then one row's height gets applied to the rest. The trade is measuring
-   more rows, which lengthens the blocking part of the calculation.
+4. **The cells of one measurement have different widths.** AutoColumnSize samples down a column, where every
+   cell has one width. This plugin samples across a row, so the same text can fit on one line in one cell and
+   wrap in the next. See the next section. `allowSampleDuplicates` is still needed for renderers that vary a
+   cell's height by its position or other data. The trade is measuring more cells, which lengthens the
+   blocking part of the calculation.
+
+## The sampler is told the width of each cell
+
+`SamplesGenerator` keeps `samplingRatio` values of each text length and skips a value it already sampled. Both
+rules assume that texts of one length take the same space. In a row they do not, and the one cell that wraps can
+be the one left out. The master row then grows with its content while the stored height, which the row header
+uses, stays short, and every row header below is out of line.
+
+So the data factory returns a `width` for a body cell, and the sampler adds the narrowest cells of each length
+to its samples. It only adds, so no row is measured shorter than without it. Values of one length can still
+wrap differently at close widths; that is the sampling trade-off, and `samplingRatio` controls it.
+
+- **A cell with `rowspan` above 1 sends no `width`.** The ghost table measures it on its first row alone, so
+  picking it because it is narrow gives that row the height its rows share. It can still be one of the usual
+  samples, and the sampler then counts it as the widest, so the narrow cells beside it are picked.
+- **No cell sends a `width` while StretchColumns is enabled.** The rows are measured before it computes the widths:
+  at init and after `loadData()` the stretched widths do not exist yet, and a render measures first as well
+  (`PLUGIN_PRIORITY` 40 against 155). A column that `stretchH` widens still looks narrow then, and picking its cell
+  stores a row several lines too tall. StretchColumns itself reads the row heights to predict the scrollbar, so the
+  two cannot just be swapped. Such a grid samples the way it did before the rule, and a cell can still be missed.
+- **A width that is not a finite number is dropped.** A `modifyColWidth` hook can return `'100px'`.
+- **A header sends no `width`.** The column header height keeps its own samples.
+- **A block drawn on a covered cell sends none.** It has its own bucket and is always measured.
+- **The widths are read once per measurement** (`#sampledColumnWidths`). The factory runs for every cell, and
+  `getColWidth()` runs the `cells` function and the `modifyColWidth` hook on each call. A new measuring entry
+  point has to clear the map first, or it samples with the widths of the previous measurement.
 
 ## The column-header height cache has a guard you must not remove
 

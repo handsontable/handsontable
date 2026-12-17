@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed row headers that moved out of line with their rows after narrowing a column in a grid with `autoRowSize` enabled.",
+  "type": "fixed",
+  "issueOrPR": 14682,
+  "breaking": false,
+  "framework": "none"
+}
