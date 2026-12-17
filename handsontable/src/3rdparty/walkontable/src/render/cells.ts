@@ -281,9 +281,9 @@ export class CellsRenderer extends BaseRenderer {
         // it in the table model (Firefox ignores `aria-owns` on a row) still announces the header label.
         // The header is stamped by whichever overlay owns the column (master or inline-start), so a cell
         // in any overlay resolves to it (see `ownsAriaColumnHeaderId`). The prefix is grid-wide and
-        // draw-constant, so a bottom-overlay cell - whose own clone renders no header row - still
-        // gets the reference; it is empty for a cell of the grid row's own table, when the grid has no
-        // column headers, and then no attribute is written.
+        // draw-constant. It is empty for a cell of the grid row's own table (`isGridRowOfTable`: the
+        // master, or the top or bottom clone for a frozen row) and when the grid has no column
+        // headers, and then no attribute is written.
         const columnHeaderId = columnHeaderIdPrefixForRow ? `${columnHeaderIdPrefixForRow}${sourceColumnIndex}` : '';
 
         prepareCellAriaAttributes(TD, ariaEnabled, ariaColIndex, columnHeaderId);
