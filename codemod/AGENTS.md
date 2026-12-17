@@ -1196,7 +1196,9 @@ the only removed name in the three is `Handsontable.dom.getComputedStyle`.
   is bounded, because an unbounded one costs time with the square of a text full of `editor=`.
 - **Never advise `hotEditor={false}`.** The new wrapper reads `else if (props.hotEditor)` up to 18.x, so `false` is dropped
   and the column becomes editable. `editor={false}` on `<HotColumn>` reaches the core as it is, so the rule leaves it alone.
-  On `<HotTable>` neither form works before 19.0, so that spot is reported.
+  On `<HotTable>` neither form works before 19.0 and both do from 19.0 on (`resolveEditorSetting()`), so that spot is
+  reported. The text must hold for a run that ends on either side of 19.0, and `19.0.0/editor-false` reports the same spots
+  with its own advice.
 - **The `angular-component-inputs` rule reads Angular bindings only** (`[name]`, `*ngFor`, `hotId`). An unbound
   `<hot-column data="x">` looks the same in Vue, and the `partial` entry says so.
 - **`container-selectors` was measured, not read from the guide.** Each form was counted with `querySelectorAll()` on
