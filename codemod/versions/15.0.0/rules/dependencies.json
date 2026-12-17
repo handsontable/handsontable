@@ -57,7 +57,7 @@
       "reportPresent": [
         {
           "name": "hyperformula",
-          "unlessRange": "^3.0.0",
+          "unlessRange": ">=3.0.0",
           "onlyIfDependsOn": [
             "handsontable",
             "@handsontable/react-wrapper",

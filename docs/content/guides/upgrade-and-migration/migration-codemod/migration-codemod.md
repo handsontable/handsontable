@@ -178,7 +178,7 @@ For the 14.x to 15.0 migration, the codemod reports:
 
 - The `@handsontable/react` package, which `@handsontable/react-wrapper` replaces, and the code that the new wrapper reads another way: the `settings` prop, components marked with `hot-renderer` or `hot-editor`, classes that extend `BaseEditorComponent`, and the `renderer` and `editor` props. It does not report `editor={false}` on `<HotColumn>`, which keeps working.
 - The `rendererTemplate` option and `Handsontable.dom.getComputedStyle()`, which 15.x removed.
-- A `pikaday` import that `package.json` does not declare, and a `hyperformula` range that does not admit 3.x, to review. Handsontable 15.0 no longer installs Pikaday, and 15.1 moved to HyperFormula 3.
+- A `pikaday` import that `package.json` does not declare, and a `hyperformula` range that admits only versions below 3.0, to review. Handsontable 15.0 no longer installs Pikaday, and 15.1 moved to HyperFormula 3.
 
 A project that is on 15.x already starts at the next migration, so it gets no details about the new React wrapper. To see them, run the codemod with `--from 14.6 --only "15.0.0/react-*" --dry-run`.
 

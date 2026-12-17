@@ -39,7 +39,7 @@ How versions are chosen:
   from is 14.0.
   - 14.x to 15.0 (`versions/15.0.0/`): 11 rules, 1 that rewrites (the package ranges). It reports the old React wrapper and
     what the new one reads another way, `rendererTemplate`, `Handsontable.dom.getComputedStyle()`, a `pikaday` import that
-    `package.json` does not declare, and a `hyperformula` range that does not admit 3.x.
+    `package.json` does not declare, and a `hyperformula` range that admits only versions below 3.0.
   - 15.x to 16.0 (`versions/16.0.0/`): 17 rules, 7 that rewrite (the package ranges and six renamed theme variables).
     It reports the old Angular wrapper and its inputs, selectors that the new DOM structure breaks, reads of
     `rootElement`, rules for `.htDimmed`, and `modifyData` hooks.

@@ -1137,6 +1137,12 @@ describe('reportMissing and reportPresent', () => {
       dependencies: { hyperformula: '^3.0.0' },
       peerDependencies: { hyperformula: '^2.6.2' },
     }), true);
+
+    const orLater = rule({ reportPresent: [{ name: 'hyperformula', message: 'Raise it.', unlessRange: '>=3.0.0' }] });
+
+    for (const [range, count] of [['^4.0.0', 0], ['^3.1.0', 0], ['^2.6.2 || ^3.0.0', 0], ['^2.6.2', 1], ['<3', 1]]) {
+      assert.equal((await messages(orLater, { dependencies: { hyperformula: range } })).length, count, range);
+    }
   });
 
   it('reportMissing reports a package that is not declared', async() => {

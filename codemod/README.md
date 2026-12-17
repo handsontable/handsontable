@@ -488,7 +488,7 @@ come from the published packages and say so by having no guide link. The tool ra
   five levels of braces is missed.
 - The `rendererTemplate` option, which 15.2 removed, and `Handsontable.dom.getComputedStyle()`, which 15.0 removed.
 - `pikaday` imported by your code and not declared in `package.json` (14.6 installed it, and 15.0 does not), and a
-  declared `hyperformula` to review when its range does not admit 3.x, because 15.1 moved to HyperFormula 3.
+  declared `hyperformula` to review when its range admits only versions below 3.0, because 15.1 moved to HyperFormula 3.
 
 One migration covers all of 15.x, so a project that is on 15.x already starts at the next one. It gets no report of
 `rendererTemplate` or HyperFormula 3, and for `@handsontable/react` only the report of the package and its imports. To see
