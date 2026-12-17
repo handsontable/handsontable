@@ -228,6 +228,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Déplacée à la colonne [position] sur [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Déplacée à la ligne [position] sur [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Déplacée à la ligne [position] sur [count]. ' +
+    'Ligne parente [parent], niveau [level], [childPosition] sur [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Impossible de déplacer davantage dans cette direction.',
   [C.MANUAL_MOVE_FINISHED]: 'Déplacement terminé.',
   [C.MANUAL_MOVE_REFUSED]: 'Ce déplacement n’est pas autorisé.',
@@ -291,6 +294,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] choix disponibles. Premier : [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Valeur non valide. Corrigez-la ou appuyez sur Échap pour annuler.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Date incomplète ignorée. Rien n\'a été modifié.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Erreur',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Sélectionner des options pour [column], ligne [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Sélectionner des options pour [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Chercher des options pour [column], ligne [row]',

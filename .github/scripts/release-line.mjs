@@ -234,6 +234,37 @@ function previousCommits(cwd, version) {
 }
 
 /**
+ * Refuses a branch that holds work from develop made after the previous release, which a patch would
+ * ship unreleased. Picks and ports are commits of their own, so they pass.
+ *
+ * It looks for commits of develop's own line, its first parents. A search for merge commits would miss
+ * a fast-forward, and would refuse the merge of a release into its LTS branch. What develop only took
+ * over from a release branch is not on that line either. A squashed merge of develop is one new commit,
+ * so it passes: a person has to spot it in the list of commits that `base` prints.
+ *
+ * @param {object} options The input.
+ * @param {string} options.version The patch version.
+ * @param {string} options.ref The branch.
+ * @param {string} options.previous The previous release.
+ * @param {string[]} options.commits The commits its tag can stand for.
+ * @param {string} options.develop The develop ref.
+ * @param {string} options.cwd The repository.
+ */
+function refuseDevelopWork({ version, ref, previous, commits, develop, cwd }) {
+  const released = commits.map(commit => `^${commit}`);
+  const ownLine = new Set(git(cwd, 'rev-list', '--first-parent', develop, ...released).split('\n'));
+  const taken = git(cwd, 'log', '--format=%H %s', ref, ...released)
+    .split('\n')
+    .filter(line => line && ownLine.has(line.slice(0, 40)));
+
+  if (taken.length > 0) {
+    throw new Error(`${ref} took commits from develop made after the ${previous} release, so ${version} would ship `
+      + `unreleased changes: ${taken.length} in total, the newest is ${taken[0].slice(0, 10)} ${taken[0].slice(41)}. `
+      + 'A revert does not remove them. See .ai/RELEASES.md.');
+  }
+}
+
+/**
  * Finds the commit a patch release is cut from: the LTS branch for an LTS patch, else the previous
  * release branch while it exists, else the release tag, which holds the released files either way.
  *
@@ -241,11 +272,12 @@ function previousCommits(cwd, version) {
  * @param {string} options.version The patch version.
  * @param {boolean} options.isLts Whether the version belongs to an LTS line.
  * @param {string} options.mergeTarget The branch the release merges into.
+ * @param {string} [options.develop] The develop ref.
  * @param {string} [options.cwd] The repository, with every branch under `origin/`.
  * @returns {{ref: string, sha: string, previous: string, extraCommits: Array<{sha: string, subject: string}>}}
  * The base, and the commits it has on top of the previous release.
  */
-export function patchBase({ version, isLts, mergeTarget, cwd = process.cwd() }) {
+export function patchBase({ version, isLts, mergeTarget, develop = 'origin/develop', cwd = process.cwd() }) {
   const [major, minor] = parse(version);
   const newest = newestStable(git(cwd, 'tag', '--list', `${major}.${minor}.*`).split('\n'));
 
@@ -263,6 +295,9 @@ export function patchBase({ version, isLts, mergeTarget, cwd = process.cwd() }) 
   }
 
   const [ref, sha] = isUsable ? [branch, branchSha] : [previous, commitOf(cwd, `refs/tags/${previous}`)];
+
+  refuseDevelopWork({ version, ref, previous, commits, develop, cwd });
+
   const log = git(cwd, 'log', '--no-merges', '--format=%H %s', sha, ...commits.map(commit => `^${commit}`));
 
   return {
@@ -287,18 +322,9 @@ export function patchBase({ version, isLts, mergeTarget, cwd = process.cwd() }) 
 export function checkPatchBranch({ version, ref, develop = 'origin/develop', cwd = process.cwd() }) {
   const { previous, commits } = previousCommits(cwd, version);
 
-  // What the branch shares with develop has to be part of the previous release, or of its branch,
-  // which a patch is cut from. `--all`, because histories that merged into each other share more
-  // than one newest commit, and git would pick one of them by date. This check comes first: after
-  // a merge-back develop contains the release too, so containing it does not prove where a branch
-  // was cut.
-  const allowed = [...commits, commitOf(cwd, `origin/release/${previous}`)].filter(Boolean);
-  const shared = git(cwd, 'merge-base', '--all', ref, develop).split('\n');
-
-  if (!shared.every(commit => allowed.some(tip => contains(cwd, commit, tip)))) {
-    throw new Error(`${ref} took commits from develop made after the ${previous} release, so ${version} would ship `
-      + 'unreleased changes. Cut the branch again with `cut-release`, and bring fixes in as cherry-picks.');
-  }
+  // This check comes first: after a merge-back develop contains the release too, so containing it does
+  // not prove where a branch was cut.
+  refuseDevelopWork({ version, ref, previous, commits, develop, cwd });
 
   if (!commits.some(commit => contains(cwd, commit, ref))) {
     throw new Error(`${ref} does not contain the ${previous} release. Cut the branch again with \`cut-release\`.`);

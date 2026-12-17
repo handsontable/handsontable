@@ -22,6 +22,18 @@ Use Handsontable DataGrid's built-in cell types such as autocomplete, date, time
 
 ## Overview
 
+<span class="img-light">
+
+![Examples of built-in cell types as they look in a grid: text, numeric, password, checkbox, multiselect, date, time, date-time, dropdown and autocomplete, and a custom color picker cell](/img/pages/cell-type/cell-types-light.svg)
+
+</span>
+
+<span class="img-dark">
+
+![Examples of built-in cell types as they look in a grid: text, numeric, password, checkbox, multiselect, date, time, date-time, dropdown and autocomplete, and a custom color picker cell](/img/pages/cell-type/cell-types-dark.svg)
+
+</span>
+
 There are three functions associated with every table cell: [`renderer`](@/api/options.md#renderer), [`editor`](@/api/options.md#editor), and optionally [`validator`](@/api/options.md#validator). These functions are mostly used all together as they are strongly connected.
 
 Example scenario - To store a date in a cell, you would:

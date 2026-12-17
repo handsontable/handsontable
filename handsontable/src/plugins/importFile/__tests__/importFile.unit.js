@@ -3502,7 +3502,7 @@ describe('ImportFile license gate', () => {
       // A tier unlocks a plugin through its registered class.
       registerPlugin(ImportFile);
     });
-    const pluginMessage = 'The license key for Handsontable does not include these features: '
+    const pluginMessage = 'The license key for Handsontable DataGrid does not include these features: '
       + 'Import from file (feat:import_file).';
     const rootPluginFor = (licenseKey) => {
       const fake = pluginWithFakeHot({ engines: { xlsx: ExcelJS } }, { licenseKey });

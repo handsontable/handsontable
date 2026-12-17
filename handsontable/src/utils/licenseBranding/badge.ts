@@ -137,7 +137,7 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
         tag: 'button',
         ref: 'badge',
         className: BADGE_CLASS,
-        attrs: { type: 'button', 'aria-label': 'Handsontable license information' },
+        attrs: { type: 'button', 'aria-label': 'Handsontable DataGrid license information' },
       },
       {
         tag: 'div',

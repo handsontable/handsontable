@@ -220,6 +220,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Verschoben zu Spalte [position] von [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Verschoben zu Zeile [position] von [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Verschoben zu Zeile [position] von [count]. ' +
+    'Vorgängerzeile [parent], Ebene [level], [childPosition] von [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'In diese Richtung kann nicht weiter verschoben werden.',
   [C.MANUAL_MOVE_FINISHED]: 'Verschieben abgeschlossen.',
   [C.MANUAL_MOVE_REFUSED]: 'Dieses Verschieben ist nicht zulässig.',
@@ -283,6 +286,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] Optionen verfügbar. Erste: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Ungültiger Wert. Korrigieren Sie ihn, oder brechen Sie mit Escape ab.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Unvollständiges Datum verworfen. Es wurde nichts geändert.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Fehler',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Optionen für [column], Zeile [row] auswählen',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Optionen für [column], [row] auswählen',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Optionen für [column], Zeile [row] suchen',

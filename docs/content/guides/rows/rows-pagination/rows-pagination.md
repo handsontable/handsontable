@@ -131,6 +131,18 @@ const configurationOptions = {
 };
 ```
 
+<span class="img-light">
+
+![The pagination bar with each part labeled by the option that controls it: showPageSize on the page size selector, pageSizeList on its list of values, showCounter on the row counter, and showNavigation on the page navigation](/img/pages/rows-pagination/pagination-light.svg)
+
+</span>
+
+<span class="img-dark">
+
+![The pagination bar with each part labeled by the option that controls it: showPageSize on the page size selector, pageSizeList on its list of values, showCounter on the row counter, and showNavigation on the page navigation](/img/pages/rows-pagination/pagination-dark.svg)
+
+</span>
+
 In the data grid below, several pagination options are applied to provide a customized experience. The demo allows you to resize the table container and observe how the auto page size feature (`pageSize: 'auto'`) dynamically adjusts the number of visible rows to fit the available space.
 
 ::: only-for javascript

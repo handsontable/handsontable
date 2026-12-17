@@ -617,7 +617,7 @@ describe('licenseBranding', () => {
       const popover = hotInstance.rootOverlaysElement.querySelector('.ht-license-popover');
 
       expect(popover.getAttribute('role')).toBe('tooltip');
-      expect(popover.querySelector('.ht-license-popover__title').textContent).toBe('Handsontable Trial');
+      expect(popover.querySelector('.ht-license-popover__title').textContent).toBe('Handsontable DataGrid Trial');
       expect(popover.querySelector('.ht-license-popover__body').textContent).toContain('expires in 5 days');
       expect(popover.querySelector('.ht-license-popover__link').textContent).toBe('Contact Sales');
       expect(popover.querySelector('.ht-license-popover__link').getAttribute('href'))
@@ -647,7 +647,7 @@ describe('licenseBranding', () => {
 
       const body = hotInstance.rootOverlaysElement.querySelector('.ht-license-popover__body').textContent;
 
-      expect(body).toContain('Your Handsontable license key expires today.');
+      expect(body).toContain('Your Handsontable DataGrid license key expires today.');
       expect(body).not.toContain('0 days');
     });
   });
@@ -664,7 +664,8 @@ describe('licenseBranding', () => {
       const popover = overlays.querySelector('.ht-license-popover');
       const closeButton = popover.querySelector('.ht-license-popover__close');
 
-      expect(popover.querySelector('.ht-license-popover__title').textContent).toBe('Handsontable Trial Expired');
+      expect(popover.querySelector('.ht-license-popover__title').textContent)
+        .toBe('Handsontable DataGrid Trial Expired');
       expect(popover.classList.contains('is-open')).toBe(true);
       expect(closeButton).not.toBe(null);
 
@@ -842,7 +843,7 @@ describe('licenseBranding', () => {
       // rest of the page is unavailable.
       expect(lock.hasAttribute('aria-modal')).toBe(false);
       expect(lock.querySelector('.ht-dialog__title').textContent)
-        .toBe('Your Handsontable trial license key expired on 2026-09-26.');
+        .toBe('Your Handsontable DataGrid trial license key expired on 2026-09-26.');
       expect(lock.querySelector('.ht-dialog__description').textContent)
         .toBe('You may no longer use Handsontable under the trial license. To continue using the ' +
           'software, contact sales@handsontable.com to purchase a valid license.');
@@ -927,7 +928,10 @@ describe('licenseBranding', () => {
       expect(hotInstance.rootGridElement.hasAttribute('inert')).toBe(true);
       expect(hotInstance.rootOverlaysElement.querySelector('.ht-license-lock').hasAttribute('inert')).toBe(false);
       expect(announce).toHaveBeenCalledTimes(1);
-      expect(announce).toHaveBeenCalledWith('Your Handsontable trial license key expired on 2026-09-26.', 'polite');
+      expect(announce).toHaveBeenCalledWith(
+        'Your Handsontable DataGrid trial license key expired on 2026-09-26.',
+        'polite',
+      );
     });
 
     it('should read the license key only at init - no settings-update hook', () => {
@@ -944,8 +948,8 @@ describe('licenseBranding', () => {
     // DEV-2562: both are install faults, and both now BLOCK - the specification's S4.5 shape. Their
     // sentences moved here from the bottom bar, which no longer renders for either state.
     it.each([
-      ['invalid', 'The license key for Handsontable is invalid.'],
-      ['missing', 'The license key for Handsontable is missing.'],
+      ['invalid', 'The license key for Handsontable DataGrid is invalid.'],
+      ['missing', 'The license key for Handsontable DataGrid is missing.'],
     ])('should mount the same non-closable modal for the "%s" state', (state, title) => {
       const hotInstance = mountLock(state);
       const lock = hotInstance.rootOverlaysElement.querySelector('.ht-license-lock');

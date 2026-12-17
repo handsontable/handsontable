@@ -968,6 +968,10 @@ export default (): Record<string, unknown> => {
      * | `samplingRatio`         | A number                        | The number of samples of the same length to be used in row height calculations                             |
      * | `allowSampleDuplicates` | `true` \| `false`               | When calculating row heights:<br>`true`: Allow duplicate samples<br>`false`: Don't allow duplicate samples |
      *
+     * The rows past `syncLimit` are measured after the grid is rendered, and their heights are applied
+     * together, when the last row is measured. Until then, a row that has not been on the screen keeps its previous
+     * height, which is the default height in a new grid.
+     *
      * Unlike [`colWidths`](#colWidths), which switches [`AutoColumnSize`](@/api/autoColumnSize.md)
      * off, the [`rowHeights`](#rowHeights) option does **not** disable this plugin. A height set
      * through `rowHeights` acts as a minimum: the plugin still measures the row, and a row whose
@@ -1925,6 +1929,36 @@ export default (): Record<string, unknown> => {
      * ```
      */
     comments: false,
+
+    /**
+     * @description
+     * The `validationMessages` option shows the message of an invalid cell in a popup next to the cell.
+     * The popup opens when the user hovers over the cell, or at once when the user moves to the cell
+     * with the keyboard. A click opens it after the hover delay, and an API selection opens nothing.
+     * The message comes from the validator's callback or from the
+     * [`validationMessage`](#validationmessage) option. The popup's title is the message's own `title`
+     * when it has one, and "Error" otherwise.
+     *
+     * You can set the `validationMessages` option to one of the following:
+     *
+     * | Setting   | Description           |
+     * | --------- | --------------------- |
+     * | `false`   | Do not show the popup |
+     * | `true`    | Show the popup        |
+     *
+     * @memberof Options#
+     * @type {boolean}
+     * @default false
+     * @since 20.0.0
+     * @category Core
+     * @configScope grid
+     *
+     * @example
+     * ```js
+     * validationMessages: true,
+     * ```
+     */
+    validationMessages: false,
 
     /**
      * @description
@@ -5369,15 +5403,9 @@ export default (): Record<string, unknown> => {
      * | A string with your [commercial license key](@/guides/getting-started/license-key/license-key.md#commercial-license) | For [commercial use](@/guides/technical-specification/software-license/software-license.md#commercial-use)         |
      * | A string with your [entitlement license key](@/guides/getting-started/license-key/license-key.md#entitlement-license-keys) (plain-English text ending with a `[...]` block) | For trial, subscription, or perpetual use |
      *
-     * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` key, and its second form
-     * `'ht68e-1f2b7-47158-70b05-0842f'`, are not valid keys: they lock the grid, as any invalid key does.
+     * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` key is not a valid key: it locks the
+     * grid, as any invalid key does.
      * See [Get a license key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
-     *
-     * An entitlement license key can name one or more tiers. The grid turns on the features of those
-     * tiers, and a plugin they do not include stays off: the console and the bar under the grid name it.
-     * The plugin's option keeps the value you set, so passing a key whose tier includes the feature
-     * through `updateSettings()` turns the plugin on. A key that names no tier turns on every feature. See
-     * [Keys that name a tier](@/guides/getting-started/license-key/license-key.md#keys-that-name-a-tier).
      *
      * Read more:
      * - [License key](@/guides/getting-started/license-key/license-key.md)
@@ -9425,6 +9453,61 @@ export default (): Record<string, unknown> => {
      * ```
      */
     validator: undefined,
+
+    /**
+     * @description
+     * The `validationMessage` option sets the text that tells why a cell's value is invalid.
+     *
+     * A validator can pass its own message as the second argument of its callback
+     * (`callback(false, 'Enter a number from 1 to 100')`). That message wins over this option.
+     * The [`validationMessages`](#validationmessages) option shows the message in a popup.
+     *
+     * You can set the `validationMessage` option to one of the following:
+     *
+     * | Setting    | Description                                                                        |
+     * | ---------- | ---------------------------------------------------------------------------------- |
+     * | A string   | The message                                                                        |
+     * | An object  | `{ title?: string, description: string }`: the message and the title of its popup  |
+     * | A function | Gets the value and the cell meta, and returns a string or an object                |
+     *
+     * The validator's callback takes the same string or object.
+     *
+     * The object's `description` is the message. Its `title` replaces the "Error" title of the popup.
+     * Without a `title`, the popup shows "Error". An object with an empty or missing `description` counts
+     * as no message.
+     *
+     * @memberof Options#
+     * @type {string|object|Function}
+     * @default undefined
+     * @since 20.0.0
+     * @category Core
+     * @configScope grid columns cells cell
+     *
+     * @example
+     * ```js
+     * columns: [
+     *   {
+     *     validator: 'numeric',
+     *     validationMessage: 'Enter a number',
+     *   },
+     *   {
+     *     validator(value, callback) {
+     *       callback(value >= 1 && value <= 100, 'Enter a number from 1 to 100');
+     *     },
+     *   },
+     *   {
+     *     validator: 'numeric',
+     *     validationMessage: { title: 'Quantity', description: 'Enter a whole number' },
+     *   },
+     *   {
+     *     validator(value, callback) {
+     *       callback(value >= 1 && value <= 100, { title: 'Quantity', description: 'Qty must be 1 to 100' });
+     *     },
+     *   },
+     * ],
+     * ```
+     */
+    validationMessage: undefined,
 
     /**
      * @description

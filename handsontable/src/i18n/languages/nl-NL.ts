@@ -222,6 +222,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Verplaatst naar kolom [position] van [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Verplaatst naar rij [position] van [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Verplaatst naar rij [position] van [count]. ' +
+    'Bovenliggende rij [parent], niveau [level], [childPosition] van [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Kan niet verder verplaatsen in deze richting.',
   [C.MANUAL_MOVE_FINISHED]: 'Verplaatsen voltooid.',
   [C.MANUAL_MOVE_REFUSED]: 'Deze verplaatsing is niet toegestaan.',
@@ -284,6 +287,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] keuzes beschikbaar. Eerste: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Ongeldige waarde. Corrigeer deze of druk op Escape om te annuleren.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Onvolledige datum genegeerd. Er is niets gewijzigd.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Fout',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Opties selecteren voor [column], rij [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Opties selecteren voor [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Opties zoeken voor [column], rij [row]',

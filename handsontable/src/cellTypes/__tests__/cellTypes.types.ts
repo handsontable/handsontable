@@ -97,3 +97,8 @@ registerCellType('custom', {
   allowInvalid: true,
   myCustomCellState: 'complete',
 });
+
+registerCellType('customWithMessage', {
+  CELL_TYPE: 'customWithMessage',
+  validator: (value, callback) => callback(false, 'Enter a value'),
+});

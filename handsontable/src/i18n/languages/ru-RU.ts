@@ -214,6 +214,9 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Перемещено в столбец [position] из [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Перемещено в строку [position] из [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Перемещено в строку [position] из [count]. ' +
+    'Родительская строка [parent], уровень [level], [childPosition] из [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Дальше в этом направлении переместить нельзя.',
   [C.MANUAL_MOVE_FINISHED]: 'Перемещение завершено.',
   [C.MANUAL_MOVE_REFUSED]: 'Это перемещение запрещено.',
@@ -279,6 +282,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Число доступных вариантов: [count]. Первый: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Недопустимое значение. Исправьте его или нажмите Escape, чтобы отменить.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Неполная дата не сохранена. Ничего не изменено.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Ошибка',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты для [column], строка [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Выбрать варианты для [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов для [column], строка [row]',
