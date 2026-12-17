@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "id": "16.0.0/dependencies",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": true,
+      "bump": {
+        "handsontable": "16.0.0",
+        "@handsontable/react-wrapper": "16.0.0",
+        "@handsontable/angular-wrapper": "16.0.0",
+        "@handsontable/vue3": "16.0.0",
+        "@handsontable/react": "16.0.0",
+        "@handsontable/angular": "16.0.0",
+        "@handsontable/vue": "16.0.0"
+      },
+      "replaced": {
+        "@handsontable/angular": "has a successor for Angular 16 and later since 16.0, and 17.0 removed it. Use @handsontable/angular-wrapper and update your imports: https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0"
+      }
+    }
+  ]
+}

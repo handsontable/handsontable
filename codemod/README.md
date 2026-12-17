@@ -101,9 +101,9 @@ a source is not a version: `file:`, `link:`, `workspace:`, `portal:`, a git or `
 
 ### Which versions it covers
 
-The tool migrates a project that is on Handsontable 16.1 or later (see "Supported migrations"). A project on an
+The tool migrates a project that is on Handsontable 14.0 or later (see "Supported migrations"). A project on an
 older version stops with exit code 2 and a message that names the earlier migration guides, for example
-`migration-from-16.0-to-16.1`. Follow those guides first. To run the covered migrations anyway, pass
+`migration-from-13.1-to-14.0`. Follow those guides first. To run the covered migrations anyway, pass
 `--allow-uncovered`: the report then starts with the guides of the steps the tool does not cover.
 
 `--to` above the newest migration the tool knows (`--to 21`, `--to 19.2`) is not an error when a migration is left to
@@ -410,6 +410,9 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 
 | Migration | Rules | Rewrite | Report |
 |---|---|---|---|
+| 14.x to 15.0 | 10 | 1 | 9 |
+| 15.x to 16.0 | 16 | 7 | 9 |
+| 16.0 to 16.1 | 5 | 1 | 4 |
 | 16.1 to 17.0 | 55 | 2 | 53 |
 | 17.x to 18.0 | 106 | 41 | 65 |
 | 18.0 to 18.1 | 8 | 1 | 7 |
@@ -422,7 +425,7 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 |---|---|---|---|
 | `importSource` | 3 | 0 | Named imports that moved to another entry point, such as `handsontable/common`. |
 | `exportRename` | 15 | 0 | Type names that changed. A rename to a type of another shape is applied, and its rule reports one note that says what changed in the shape. |
-| `namespaceType` | 15 | 14 | `Handsontable.X` types that became named imports, and the ones that were removed. |
+| `namespaceType` | 15 | 15 | `Handsontable.X` types that became named imports, and the ones that were removed. |
 | `exportRemoved` | 0 | 37 | Names that an entry point no longer exports. The import stays and gets a TODO. |
 | `optionRename` | 2 | 0 | An option that changed its name. |
 | `optionMove` | 1 | 0 | An option that moved, such as `numericFormat.culture` to `locale`. |
@@ -431,10 +434,10 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `methodRemove` | 3 | 0 | Methods that do nothing now. |
 | `methodMove` | 2 | 0 | Methods that moved to a plugin. |
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
-| `cssVariable` | 1 | 47 | CSS custom properties that were renamed or removed. |
+| `cssVariable` | 7 | 48 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 53 | Code that needs a decision. It only reports. |
-| `dependency` | 5 | 5 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
+| `detect` | 0 | 71 | Code that needs a decision. It only reports. |
+| `dependency` | 8 | 7 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
 | `custom` | 1 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` rewrites where the change is certain and reports the rest. The two sanitizer rules of 18.1 only report. |
 
 ### Draft migrations
@@ -468,6 +471,53 @@ handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run
 A run that includes a draft whose packages are not on npm yet, and that rewrites a `package.json`, prints a note under its
 "Next:" lines: a range without a prerelease tag never matches a release candidate, so install the candidate with
 `npm install handsontable@rc` until the release.
+
+### 14.x to 15.0
+
+The migration follows the guide `migration-from-14.6-to-15.0`, which describes the new React wrapper. The other rules
+come from the published packages and say so by having no guide link. The tool raises the version ranges in
+`package.json` to 15.0, the old wrappers included, because they have releases up to 16.2. It reports:
+
+- The `@handsontable/react` package, in `package.json` and in imports. `@handsontable/react-wrapper` replaces it.
+- What the new React wrapper reads another way, in a file that imports `@handsontable/react`: the `settings` prop, the
+  components marked with `hot-renderer` or `hot-editor`, a class that extends `BaseEditorComponent`, and the `renderer`
+  and `editor` props of `<HotTable>` and `<HotColumn>`, which take components now (`hotRenderer` and `hotEditor` take what
+  they took before).
+- The `rendererTemplate` option, which 15.2 removed, and `Handsontable.dom.getComputedStyle()`, which 15.0 removed.
+- `pikaday` imported by your code and not declared in `package.json` (14.6 installed it, and 15.0 does not), and a
+  declared `hyperformula`, because 15.1 moved to HyperFormula 3.
+
+One migration covers all of 15.x, so a project that is on 15.0 or 15.1 already starts at the next one and gets no report
+of `rendererTemplate` or HyperFormula 3.
+
+### 15.x to 16.0
+
+The migration follows the guide `migration-from-15.3-to-16.0`. The tool raises the version ranges in `package.json` to
+16.0 and renames the six `--ht-icon-active-button-*` theme variables to `--ht-icon-button-active-*`. The themes of 16.0
+set the new names, so an override of an old name has no effect until it is renamed. Some default colors changed too. It
+reports:
+
+- The `@handsontable/angular` package, in `package.json` and in imports. `@handsontable/angular-wrapper` replaces it for
+  Angular 16 and later, with another API, so the import is not rewritten. The report also lists `hotId` and the bound
+  options on `<hot-table>`, a `<hot-column>` with an Angular binding, and `new HotTableRegisterer()`.
+- Selectors that no longer match, because the grid is an element inside your container now: the grid class or the theme
+  class on the container, a child selector from the container to a part of the grid, and a child selector from `body` to a
+  menu. Each one was checked in a browser on 15.3 and 16.0.
+- To review: an `#id.ht-theme-*` selector, a read of `rootElement`, a rule for `.htDimmed`, and a `modifyData` hook,
+  which gets a visual row index now.
+- The `--ht-checkbox-checked-focus-ring-color` variable, which 16.0 does not read.
+
+### 16.0 to 16.1
+
+The migration follows the guide `migration-from-16.0-to-16.1`. The tool raises the version ranges in `package.json` to
+16.1 and reports what 16.1 deprecated and 17.0 removed: the legacy stylesheet in `dist/`, the `PersistentState` plugin,
+and the `@handsontable/vue` package.
+
+The stylesheet import is not rewritten. Without the `themeName` option, the new files change the row height, the column
+widths, and the font, and the option often stands in another file.
+
+In a run that goes on to 17.0, each of these spots is reported once, under the rule of the earlier migration and with the
+text of 17.0.
 
 ### 16.1 to 17.0
 

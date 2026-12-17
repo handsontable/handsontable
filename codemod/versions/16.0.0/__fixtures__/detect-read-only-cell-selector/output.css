@@ -1,0 +1,4 @@
+/* TODO(handsontable-codemod 16.0.0/read-only-cell-selector): Check the colors this rule gives to read-only cells. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#read-only-cell-styling */
+.handsontable td.htDimmed {
+  color: #777;
+}

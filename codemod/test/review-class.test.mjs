@@ -27,6 +27,10 @@ const BAD = `${HEAD}const = ;\n`;
  * of this table is a decision about what a project must do, so it is made on purpose, in the rule and here.
  */
 const REVIEW = [
+  '16.0.0/container-theme-selector',
+  '16.0.0/root-element-reads',
+  '16.0.0/read-only-cell-selector',
+  '16.0.0/modify-data-visual-row',
   '18.0.0/date-default-format',
   '18.0.0/time-default-format',
   '18.1.0/column-move-hooks',

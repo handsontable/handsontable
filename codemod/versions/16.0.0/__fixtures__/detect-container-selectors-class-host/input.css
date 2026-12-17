@@ -1,0 +1,15 @@
+.grid-host > .ht_master {
+  margin: 0;
+}
+
+.card:first-child > div.handsontable {
+  margin: 0;
+}
+
+.page #grid.wide > .ht_clone_top {
+  margin: 0;
+}
+
+body > .htCommentsContainer {
+  z-index: 10;
+}

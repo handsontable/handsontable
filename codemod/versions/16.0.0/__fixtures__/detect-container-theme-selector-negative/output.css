@@ -1,0 +1,8 @@
+.ht-theme-main,
+#grid .ht-theme-main,
+#grid > .ht-theme-main,
+#grid.ht-theme,
+#grid.handsontable.ht-theme-main,
+.ht-theme-main .handsontable {
+  margin: 0;
+}

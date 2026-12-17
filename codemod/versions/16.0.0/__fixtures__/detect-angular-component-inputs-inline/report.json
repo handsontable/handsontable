@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.0.0/angular-component-inputs",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "16.0.0/angular-component-inputs",
+      "severity": "manual",
+      "line": 7
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "rules": [
+    {
+      "id": "16.0.0/legacy-wrapper-imports",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "switched-to-the-new-angular-wrapper-for-angular-16",
+      "match": {
+        "import": [
+          "@handsontable/angular"
+        ]
+      },
+      "message": "Replace this import with @handsontable/angular-wrapper, which needs Angular 16 or later. Handsontable 16.0 introduced it as the successor of @handsontable/angular, which still works through 16.x and which 17.0 removed. Its component takes only data and settings: follow the migration guide."
+    },
+    {
+      "id": "16.0.0/angular-component-inputs",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "template"
+      ],
+      "guide": "update-component-configuration",
+      "match": {
+        "anyOf": [
+          {
+            "regex": "<hot-table(?=\\s)(?=(?:\"[^\"]*\"|'[^']*'|[^\"'<>])*?\\s(?:\\[?hotId\\]?\\s*=|\\[(?!(?:data|settings|id|hidden|class|style|ngClass|ngStyle)\\]|(?:class|style|attr)\\.)[\\w-]+\\]\\s*=))",
+            "code": true
+          },
+          {
+            "regex": "<hot-column(?=\\s)(?=(?:\"[^\"]*\"|'[^']*'|[^\"'<>])*?\\s(?:\\[[\\w.-]+\\]|\\*ng[A-Z]\\w*)\\s*=)",
+            "code": true
+          }
+        ]
+      },
+      "message": "Move these options to the settings object when you move to @handsontable/angular-wrapper. Its <hot-table> takes only [data] and [settings], it has no hotId, and it has no <hot-column>: describe the columns in settings.columns.",
+      "example": {
+        "before": "<hot-table [data]=\"rows\" [colHeaders]=\"true\">\n  <hot-column data=\"id\"></hot-column>\n</hot-table>",
+        "after": "<hot-table [data]=\"rows\" [settings]=\"{ colHeaders: true, columns: [{ data: 'id' }] }\"></hot-table>"
+      }
+    },
+    {
+      "id": "16.0.0/angular-table-registerer",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "update-table-instance-references",
+      "match": {
+        "regex": "\\bnew\\s+(?:[\\w$]+\\s*\\.\\s*)*HotTableRegisterer\\b",
+        "code": true
+      },
+      "message": "Read the grid from the component when you move to @handsontable/angular-wrapper: take HotTableComponent with @ViewChild() and use its hotInstance. The new wrapper has no HotTableRegisterer.",
+      "example": {
+        "before": "private hotRegisterer = new HotTableRegisterer();\n\nthis.hotRegisterer.getInstance('grid').loadData(rows);",
+        "after": "@ViewChild(HotTableComponent) hotTable!: HotTableComponent;\n\nthis.hotTable.hotInstance?.loadData(rows);"
+      }
+    },
+    {
+      "id": "16.0.0/container-selectors",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "handsontable|ht-wrapper|ht_master|ht_clone_|htFocusCatcher|htContextMenu|htDropdownMenu|htFiltersConditionsMenu|htCommentsContainer",
+      "guide": "introducing-the-new-dom-structure",
+      "match": {
+        "selector": "#[\\w-]+(?:\\.[\\w-]+)*\\.(?:handsontable|ht-wrapper)(?![\\w-])|\\.(?:handsontable|ht-wrapper)(?:\\.[\\w-]+)*#[\\w-]|(?<![^\\s,>+~\"'`{}()])(?=[^\\s,>+~\"'`{}()]*[.#][\\w-])(?:(?!\\.(?:ht[-_A-Z]|handsontable))[^\\s,>+~\"'`{}()])+\\s*>\\s*(?:div)?\\.(?:(?:handsontable|ht-wrapper)(?![\\w-])|ht_(?:master|clone_\\w+))|(?:(?<![^\\s,>+~\"'`{}()])(?=[^\\s,>+~\"'`{}()]*[.#][\\w-])(?:(?!\\.(?:ht[-_A-Z]|handsontable))[^\\s,>+~\"'`{}()])+|\\.handsontable(?:\\.[\\w-]+)*)\\s*>\\s*(?:input)?\\.htFocusCatcher(?![\\w-])|\\.handsontable(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]|\\.ht-theme-[\\w-]+(?:\\.[\\w-]+)*\\.handsontable(?![\\w-])|(?<![\\w.#-])body\\s*>\\s*(?:div)?\\.(?:handsontable|htContextMenu\\w*|htDropdownMenu\\w*|htFiltersConditionsMenu\\w*|htCommentsContainer)(?![\\w-])"
+      },
+      "message": "Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. Your container is now only a mount point: the grid is the .ht-wrapper.handsontable element inside it, the theme class is on elements around that one, and menus and comments are in .ht-portal instead of directly in body. Use a descendant selector, such as #grid .ht-wrapper.handsontable or .ht-theme-main .handsontable.",
+      "example": {
+        "before": "#grid.handsontable td {\n  color: #333;\n}",
+        "after": "#grid .ht-wrapper.handsontable td {\n  color: #333;\n}"
+      }
+    },
+    {
+      "id": "16.0.0/container-theme-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "css",
+        "js",
+        "template"
+      ],
+      "requires": "none",
+      "precheck": "ht-theme-",
+      "guide": "introducing-the-new-dom-structure",
+      "match": {
+        "selector": "(?<![\\w.#-])(?![\\w.#-]*\\.handsontable(?![\\w-]))(?:[\\w-]*(?:\\.[\\w-]+)*#[\\w-]+(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]|[\\w-]*(?:\\.[\\w-]+)*\\.ht-theme-[\\w-]+(?:\\.[\\w-]+)*#[\\w-])"
+      },
+      "message": "Check where the theme class of this grid comes from. From 16.0 on, the themeName option sets the class on elements inside your container, so a selector of the container with the class matches only when you write the class on the container yourself. Otherwise use a descendant selector, such as #grid .ht-theme-main."
+    },
+    {
+      "id": "16.0.0/root-element-reads",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "introducing-the-new-dom-structure",
+      "match": {
+        "regex": "\\.\\s*rootElement\\b|\\{[^{}]*\\brootElement\\b[^{}]*\\}\\s*=(?!=|>)",
+        "code": true
+      },
+      "message": "Check that this code does not expect your container. From 16.0 on, rootElement is an element that Handsontable creates inside the container, with an id of its own, and it was the container itself before. Keep a reference to the container where you need its id, its size, or its parent."
+    },
+    {
+      "id": "16.0.0/read-only-cell-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "css",
+        "template"
+      ],
+      "guide": "read-only-cell-styling",
+      "match": {
+        "selector": "\\.htDimmed(?![\\w-])"
+      },
+      "message": "Check the colors this rule gives to read-only cells. In the main and horizon themes, 16.0 sets their text and background color with !important, so a color set through .htDimmed has no effect. Set --ht-read-only-color and --ht-cell-read-only-background-color on the theme class instead.",
+      "example": {
+        "before": ".handsontable td.htDimmed {\n  color: #777;\n}",
+        "after": ".ht-theme-main {\n  --ht-read-only-color: #777;\n}"
+      }
+    },
+    {
+      "id": "16.0.0/modify-data-visual-row",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "inGuide": false,
+      "match": {
+        "hook": "modifyData"
+      },
+      "message": "Check how this hook uses its row argument. From 16.0 on, modifyData gets the visual row index, and it got the physical one before. The two differ when rows are sorted, moved, trimmed, or filtered: call hot.toPhysicalRow(row) where you read your source data."
+    }
+  ]
+}

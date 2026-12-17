@@ -634,6 +634,9 @@ describe('notAutomated', () => {
       // unnumbered `##` groups that hold the numbered `###` changes, and the snapshot of an older one with no number in
       // its headings lists the changes (`changesOf()`).
       const GUIDES = {
+        '15.0.0': { snapshot: 'migration-from-14.6-to-15.0.json', changes: 4 },
+        '16.0.0': { snapshot: 'migration-from-15.3-to-16.0.json', changes: 5 },
+        '16.1.0': { snapshot: 'migration-from-16.0-to-16.1.json', changes: 1 },
         '17.0.0': { snapshot: 'migration-from-16.2-to-17.0.json', changes: 8 },
         '18.0.0': { snapshot: 'migration-from-17.1-to-18.0.json', changes: 10 },
         '18.1.0': { snapshot: 'migration-from-18.0-to-18.1.json', changes: 7 },

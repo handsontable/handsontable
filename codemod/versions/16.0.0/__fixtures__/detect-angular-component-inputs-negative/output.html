@@ -1,0 +1,5 @@
+<hot-table [data]="rows" [settings]="settings"></hot-table>
+<hot-table *ngIf="ready" class="grid" [class.wide]="wide" [style.width.px]="width" [settings]="settings"></hot-table>
+<!-- <hot-table [colHeaders]="true"></hot-table> -->
+<hot-table-toolbar [colHeaders]="true"></hot-table-toolbar>
+<app-chart [colHeaders]="true"></app-chart>

@@ -5,6 +5,7 @@
       "kind": "detect",
       "safe": false,
       "severity": "manual",
+      "twins": ["16.1.0/legacy-stylesheet"],
       "files": [
         "js",
         "css",
@@ -36,6 +37,7 @@
       "kind": "detect",
       "safe": false,
       "severity": "manual",
+      "twins": ["15.0.0/legacy-wrapper-imports", "16.0.0/legacy-wrapper-imports", "16.1.0/legacy-wrapper-imports"],
       "inGuide": false,
       "files": [
         "js"
@@ -55,6 +57,7 @@
       "kind": "detect",
       "safe": false,
       "severity": "manual",
+      "twins": ["16.1.0/persistent-state"],
       "inGuide": false,
       "files": [
         "js"
@@ -93,6 +96,7 @@
       "kind": "detect",
       "safe": false,
       "severity": "manual",
+      "twins": ["16.1.0/persistent-state-template"],
       "inGuide": false,
       "files": [
         "template"

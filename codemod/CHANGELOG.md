@@ -36,7 +36,16 @@ How versions are chosen:
   twin with `twinText: "earliest"`.
 - Groundwork for migrations below 17.0: a rule can repeat several rules of earlier migrations (`twins`), and a run that
   holds them merges their entries for the same spot, also when a rule lists more than five matches as one entry.
-  The oldest version the tool migrates from is still 16.1.
+- Three migrations below 17.0, so a project on 14.0 or later runs through to 19.0. The oldest version the tool migrates
+  from is 14.0.
+  - 14.x to 15.0 (`versions/15.0.0/`): 10 rules, 1 that rewrites (the package ranges). It reports the old React wrapper and
+    what the new one reads another way, `rendererTemplate`, `Handsontable.dom.getComputedStyle()`, a `pikaday` import that
+    `package.json` does not declare, and a declared `hyperformula`.
+  - 15.x to 16.0 (`versions/16.0.0/`): 16 rules, 7 that rewrite (the package ranges and six renamed theme variables).
+    It reports the old Angular wrapper and its inputs, selectors that the new DOM structure breaks, reads of
+    `rootElement`, rules for `.htDimmed`, and `modifyData` hooks.
+  - 16.0 to 16.1 (`versions/16.1.0/`): 5 rules, 1 that rewrites (the package ranges). It reports the legacy stylesheet,
+    the `PersistentState` plugin, and the Vue 2 wrapper. In a run that goes on to 17.0, the 17.0 rules do not repeat them.
 - The `--dry-run` diff of a `package.json` shows every string value that is a URL or a repository address (a dependency
   spec, but also `homepage` or `repository.url`) as `***`, because a secret can stand in the path of a URL. A secret in a message about a Handsontable package that is
   installed from a URL is hidden only in its user information and in a query or fragment parameter.

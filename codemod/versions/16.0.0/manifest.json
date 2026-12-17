@@ -1,0 +1,60 @@
+{
+  "version": "16.0.0",
+  "from": "15",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-15.3-to-16.0/migrating-from-15.3-to-16.0.md"
+  },
+  "include": [
+    "rules/dependencies.json",
+    "rules/css-variables.json",
+    "rules/detect.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "introducing-the-new-dom-structure",
+      "heading": "Introducing the new DOM structure",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules read selectors and reads of rootElement, and not code that keeps your container in a variable and reads its classes, its id, or its children."
+    },
+    {
+      "guide": "positioning-handsontable-in-flex-layouts",
+      "heading": "Positioning Handsontable in flex layouts",
+      "kind": "behavior",
+      "reason": "A grid whose container has no height collapses in a flex layout, and the height of an element depends on styles the tool cannot add up."
+    },
+    {
+      "guide": "new-css-variables",
+      "heading": "New CSS variables",
+      "kind": "behavior",
+      "reason": "Radio inputs read the new --ht-radio-* variables instead of the checkbox ones, and a checkbox override does not show whether the grid has radio inputs."
+    },
+    {
+      "guide": "updated-the-placement-of-custom-borders",
+      "heading": "Updated the placement of custom borders",
+      "kind": "behavior",
+      "reason": "Custom borders move by a pixel or so and the guide asks for no code change."
+    },
+    {
+      "guide": "update-component-configuration",
+      "heading": "Update component configuration",
+      "kind": "compiler",
+      "partial": true,
+      "reason": "An option written as a plain attribute looks the same in an Angular and in a Vue template, so the rule reads only the Angular bindings, and the Angular compiler names the rest."
+    },
+    {
+      "guide": "introducing-pnpm-as-the-repository-package-manager",
+      "heading": "Introducing pnpm as the repository package manager",
+      "kind": "not-breaking",
+      "reason": "It matters only to a custom build from a clone of the Handsontable repository."
+    },
+    {
+      "title": "Menus show a focus outline",
+      "kind": "behavior",
+      "reason": "The menus got a visible focus outline in 16.0, and no pattern in your code shows a style that relies on its absence."
+    }
+  ]
+}

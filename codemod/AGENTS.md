@@ -641,8 +641,8 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
 
 `versions/17.0.0/` is released (`status: "released"`, `from: "16.1"`). It follows the guide `migrating-from-16.2-to-17.0`
 (eight numbered `##` changes, a flat guide). `from` is `16.1` and not `16`: the guide `migrating-from-16.0-to-16.1` has a
-breaking section, so a project on 16.0 gets the usage error that names it (`EARLIER_GUIDES` in `versions.mjs`), while
-`--from 16`, `--from 16.1`, and `--from 16.2` run. No guide covers 16.1 to 16.2. The snapshot
+breaking section, so it is a migration of its own (`versions/16.1.0/`). `--from 16.0` runs it first, while `--from 16`
+(any 16.x), `--from 16.1`, and `--from 16.2` start here. No guide covers 16.1 to 16.2. The snapshot
 `test/helpers/site-anchors/migration-from-16.2-to-17.0.json` holds the 57 heading ids of the published JavaScript page (a
 heading inside an `only-for` block of another framework, `Global theme management in Angular`, is not on it). The
 exports diff compares `handsontable` 16.2.0 with 17.0.0 and the three wrappers at the same versions; only `PersistentState`
@@ -1178,11 +1178,44 @@ that names the draft and `--include-draft`. A `--to 19.1` or `--to 19.2` names a
 migration that has rules, `--to` selects it and says "has no rules yet") is pinned with temporary manifests in
 `draft-manifest.test.mjs`, because the shipped draft is not empty.
 
-### Versions below 17.0
+### The 14.x to 16.1 migrations
 
-The migrations below 17.0 are added from the top down, one manifest per major, and `16.1.0` on its own because its guide
-is a step of its own. Until a step has its manifest, its guide stays in `EARLIER_GUIDES` (`versions.mjs`), and the usage
-error names it. A pull request that adds one of these manifests follows "How to add a version" and also does this:
+`versions/15.0.0/` (`from: "14"`), `versions/16.0.0/` (`from: "15"`), and `versions/16.1.0/` (`from: "16.0"`) are released.
+The exports diffs end at the last release each manifest covers (14.6.2 to 15.3.0, 15.3.0 to 16.0.1, 16.0.1 to 16.2.0), and
+the only removed name in the three is `Handsontable.dom.getComputedStyle`.
+
+- **One manifest per major.** A removal of 15.2 (`rendererTemplate`) and the HyperFormula 3 bump of 15.1 sit in 15.0.0, so
+  a project on 15.0 or 15.1 does not get them. The README says so.
+- **The old wrappers are reported, never rewritten.** The new ones have another API, and the old ones have releases up to
+  16.2, so the `dependency` rules raise their range with the core and the run leaves it at `^16.1.0`.
+- **A React rule needs an import of `@handsontable/react` in the same file** (`allOf` with `import`): `settings`,
+  `renderer`, and `editor` are valid props of the other wrappers. `react-renderer-editor-props` is a `regex`, because
+  `property` with `in: "column"` also reads plain column objects, where `renderer` is right. It reads three levels of
+  braces before the prop and stops at a `<`, so a prop of an element nested in an attribute is not the grid's.
+- **The `angular-component-inputs` rule reads Angular bindings only** (`[name]`, `*ngFor`, `hotId`). An unbound
+  `<hot-column data="x">` looks the same in Vue, and the `partial` entry says so.
+- **`container-selectors` was measured, not read from the guide.** Each form was counted with `querySelectorAll()` on
+  15.3.0 and 16.0.1. The host compound is any one with a class or an id and no class of the grid, because
+  `.htContextMenu > .ht_master`, `.htMenu > .handsontable`, and `.handsontableInputHolder > .handsontable` still match.
+  Keep them in the negative fixture. An `#id.ht-theme-*` selector still matches when the container has the class itself, so
+  it is a `review` rule of its own. The advice names `.ht-wrapper.handsontable`, which also holds after the 18.0 change
+  of the wrapper levels, and not a child path.
+- **The `--ht-icon-active-button-*` rename is safe for another reason than it seems.** 16.0 reads
+  `var(--new, var(--old))`, but its themes declare the new name, so the old one is never reached. Do not write that the old
+  name is not read, or that the defaults are equal: some changed.
+- **`16.1.0/legacy-stylesheet` reports and does not rewrite.** On 16.1.1 a rewritten import without `themeName` gives rows
+  of 30 px instead of 24 px, and columns of 100 px instead of 52 px, and the option often stands in another file. A
+  rewrite would also hide the spot from the 17.0 rule. The rule has no `example`: a twin takes over the message of the 17.0
+  rule and not its example, so an example of 16.1 would stand under the text of 17.0.
+- **PersistentState types have no 16.1 rule**, because they still exist there. The 17.0 rules report them.
+- `16.0.0/modify-data-visual-row` and `19.0.0/col-to-prop-null` can report the same hook. They are not twins: each gives
+  its own advice.
+
+### Versions below 14.0
+
+The migrations below 14.0 are added from the top down, one manifest per major. Until a
+step has its manifest, its guide stays in `EARLIER_GUIDES` (`versions.mjs`), and the usage error names it. A pull request
+that adds one of these manifests follows "How to add a version" and also does this:
 
 - **`from` is the line the step below ends at, not the start in the name of the guide.** 15.0.0 takes `"14"` (its guide is
   14.6 to 15.0), 16.0.0 takes `"15"`, and 16.1.0 takes `"16.0"`, as 17.0.0 takes `"16.1"`. With `"14.6"` a project on 14.0
