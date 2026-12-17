@@ -149,6 +149,63 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
     });
   });
 
+  test.describe('the popover anchor', () => {
+    const expectPopoverAtCornerCell = async () => {
+      await expect(license.popover).toBeVisible();
+      await expect.poll(async () => {
+        const { popover, corner } = await license.popoverAndCornerBoxes();
+
+        return {
+          inlineGap: Math.round(Math.abs(popover.left - corner.right)),
+          blockGap: Math.round(Math.abs(popover.top - corner.top)),
+        };
+      }).toEqual({ inlineGap: 0, blockGap: 0 });
+    };
+
+    test('points at the corner cell, not past the frozen columns', async () => {
+      await license.goto(INSTANT.trialSoftStop, { variant: 'frozen-columns' });
+
+      await expectPopoverAtCornerCell();
+
+      const { popover } = await license.popoverAndCornerBoxes();
+      const frozenHeader = await license.frozenColumnHeader.boundingBox();
+
+      expect(frozenHeader).not.toBeNull();
+      expect(popover.left).toBeLessThan(frozenHeader!.x + frozenHeader!.width);
+    });
+
+    test('starts at the header row, under a bar in the top slot', async () => {
+      await license.goto(INSTANT.trialSoftStop, { variant: 'top-bar' });
+
+      await expect(license.topBar).toBeVisible();
+      await expectPopoverAtCornerCell();
+
+      const { popover, topBarBottom } = await license.popoverAndCornerBoxes();
+
+      expect(topBarBottom).not.toBeNull();
+      expect(popover.top).toBeGreaterThanOrEqual(topBarBottom! - 1);
+    });
+
+    test('points at the corner cell with frozen columns and a top bar together', async () => {
+      await license.goto(INSTANT.trialSoftStop, { variant: 'frozen-columns-top-bar' });
+
+      await expect(license.topBar).toBeVisible();
+      await expectPopoverAtCornerCell();
+    });
+
+    test('opens on the corner cell, never on the header of a frozen column', async () => {
+      await license.goto(INSTANT.duringTrial, { variant: 'frozen-columns' });
+
+      await license.frozenColumnHeader.hover();
+      await expect(license.badgeWrapper).not.toHaveClass(/is-corner-hover/);
+      await expect(license.popover).toBeHidden();
+
+      await license.cornerHeaderCell.hover();
+      await expect(license.badgeWrapper).toHaveClass(/is-corner-hover/);
+      await expect(license.popover).toBeVisible();
+    });
+  });
+
   test.describe('a trial inside its grace period', () => {
     test('opens the popover by itself and shows the bar under the grid', async () => {
       await license.goto(INSTANT.trialSoftStop);

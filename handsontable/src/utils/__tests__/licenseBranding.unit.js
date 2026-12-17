@@ -97,6 +97,7 @@ function createMockHotInstance(overrides = {}) {
       getWorkspaceWidth: jest.fn(() => 400),
       getTotalTableWidth: jest.fn(() => 600),
       getOverlayByName: jest.fn(() => ({ clone: { wtTable: cornerCloneWtTable } })),
+      getRowHeadersCount: jest.fn(() => (overrides.rowHeaders === false ? 0 : 1)),
     },
     deselectCell: jest.fn(),
     listen: jest.fn(),
@@ -113,6 +114,18 @@ function createMockHotInstance(overrides = {}) {
     rootWindow: { open: jest.fn(), location: { href: '' }, queueMicrotask: fn => queueMicrotask(fn), Element, Node },
     ...overrides,
   };
+}
+
+/**
+ * Lays out the corner clone for the popover anchor measurement: the clone table and the corner header
+ * cell, by their inline edges in viewport coordinates.
+ *
+ * @param {HTMLElement} element The table or the cell.
+ * @param {number} left The left edge.
+ * @param {number} right The right edge.
+ */
+function setInlineEdges(element, left, right) {
+  element.getBoundingClientRect = () => ({ left, right, top: 0, bottom: 30, width: right - left, height: 30 });
 }
 
 /**
@@ -565,7 +578,8 @@ describe('licenseBranding', () => {
       setLifecycle('trial_notice', { daysRemaining: 5 });
       const hotInstance = createMockHotInstance();
 
-      Object.defineProperty(hotInstance.cornerTable, 'offsetWidth', { configurable: true, value: 48 });
+      setInlineEdges(hotInstance.cornerTable, 10, 58);
+      setInlineEdges(hotInstance.cornerHeaderCell, 10, 58);
 
       initLicenseBranding(hotInstance);
 
@@ -574,17 +588,50 @@ describe('licenseBranding', () => {
       expect(wrapper.style.getPropertyValue('--ht-license-badge-area-width')).toBe('48px');
 
       // The corner resizes at runtime (for example wider row numbers) - the next render re-syncs.
-      Object.defineProperty(hotInstance.cornerTable, 'offsetWidth', { configurable: true, value: 64 });
+      setInlineEdges(hotInstance.cornerTable, 10, 74);
+      setInlineEdges(hotInstance.cornerHeaderCell, 10, 74);
       hotInstance.hooks.addHook.afterRender();
 
       expect(wrapper.style.getPropertyValue('--ht-license-badge-area-width')).toBe('64px');
+    });
+
+    it('should anchor the popover at the corner header cell, not past the frozen columns', () => {
+      setLifecycle('trial_notice', { daysRemaining: 5 });
+      const hotInstance = createMockHotInstance();
+      const frozenHeaderCell = document.createElement('th');
+
+      hotInstance.cornerHeaderRow.appendChild(frozenHeaderCell);
+      setInlineEdges(hotInstance.cornerTable, 0, 350);
+      setInlineEdges(hotInstance.cornerHeaderCell, 0, 50);
+
+      initLicenseBranding(hotInstance);
+
+      const wrapper = hotInstance.rootOverlaysElement.querySelector('.ht-license-badge-wrapper');
+
+      expect(wrapper.style.getPropertyValue('--ht-license-badge-area-width')).toBe('50px');
+    });
+
+    it('should measure the corner header cell from the inline-start edge in RTL', () => {
+      setLifecycle('trial_notice', { daysRemaining: 5 });
+      const hotInstance = createMockHotInstance();
+
+      hotInstance.isRtl.mockReturnValue(true);
+      setInlineEdges(hotInstance.cornerTable, 100, 450);
+      setInlineEdges(hotInstance.cornerHeaderCell, 400, 450);
+
+      initLicenseBranding(hotInstance);
+
+      const wrapper = hotInstance.rootOverlaysElement.querySelector('.ht-license-badge-wrapper');
+
+      expect(wrapper.style.getPropertyValue('--ht-license-badge-area-width')).toBe('50px');
     });
 
     it('should ignore the 1px corner flutter of the scrolled-state border compensation', () => {
       setLifecycle('trial_notice', { daysRemaining: 5 });
       const hotInstance = createMockHotInstance();
 
-      Object.defineProperty(hotInstance.cornerTable, 'offsetWidth', { configurable: true, value: 50 });
+      setInlineEdges(hotInstance.cornerTable, 0, 50);
+      setInlineEdges(hotInstance.cornerHeaderCell, 0, 50);
 
       initLicenseBranding(hotInstance);
 
@@ -594,13 +641,15 @@ describe('licenseBranding', () => {
 
       // Horizontal scroll grows the corner clone by exactly 1px (doubled-border compensation) - the
       // popover anchor must NOT follow, or the open popover nudges left/right on every scroll.
-      Object.defineProperty(hotInstance.cornerTable, 'offsetWidth', { configurable: true, value: 51 });
+      setInlineEdges(hotInstance.cornerTable, 0, 51);
+      setInlineEdges(hotInstance.cornerHeaderCell, 0, 51);
       hotInstance.hooks.addHook.afterRender();
 
       expect(wrapper.style.getPropertyValue('--ht-license-badge-area-width')).toBe('50px');
 
       // Scrolling back restores 50 - still no write.
-      Object.defineProperty(hotInstance.cornerTable, 'offsetWidth', { configurable: true, value: 50 });
+      setInlineEdges(hotInstance.cornerTable, 0, 50);
+      setInlineEdges(hotInstance.cornerHeaderCell, 0, 50);
       hotInstance.hooks.addHook.afterRender();
 
       expect(wrapper.style.getPropertyValue('--ht-license-badge-area-width')).toBe('50px');
@@ -793,6 +842,26 @@ describe('licenseBranding', () => {
 
       roamPointerOver(dataCell);
       expect(wrapper.classList.contains('is-corner-hover')).toBe(false);
+    });
+
+    it('should NOT stamp `is-corner-hover` over the header of a frozen column inside the corner clone', () => {
+      setLifecycle('trial_notice', { daysRemaining: 5 });
+      const hotInstance = createMockHotInstance();
+      const frozenHeaderCell = document.createElement('th');
+      const frozenHeaderLabel = document.createElement('span');
+
+      frozenHeaderCell.appendChild(frozenHeaderLabel);
+      hotInstance.cornerHeaderRow.appendChild(frozenHeaderCell);
+
+      initLicenseBranding(hotInstance);
+
+      const wrapper = hotInstance.rootOverlaysElement.querySelector('.ht-license-badge-wrapper');
+
+      roamPointerOver(frozenHeaderLabel);
+      expect(wrapper.classList.contains('is-corner-hover')).toBe(false);
+
+      roamPointerOver(hotInstance.cornerHeaderCell);
+      expect(wrapper.classList.contains('is-corner-hover')).toBe(true);
     });
 
     it('should resolve event targets against the grid\'s own realm, not the library\'s globals', () => {

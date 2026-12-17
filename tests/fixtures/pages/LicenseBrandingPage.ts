@@ -22,7 +22,7 @@ type LicenseKeyName = 'trial' | 'trial-external' | 'trial-attribution-bar' | 'su
 export interface PixelBox { minX: number; maxX: number; minY: number; maxY: number }
 
 type Variant = 'default' | 'no-row-headers' | 'no-headers-frozen' | 'narrow-corner' | 'dialog' |
-  'nested' | 'narrow';
+  'nested' | 'narrow' | 'frozen-columns' | 'top-bar' | 'frozen-columns-top-bar';
 
 /**
  * Page Object for the license branding fixture.
@@ -58,6 +58,8 @@ export class LicenseBrandingPage {
   readonly lockTitle: Locator;
   readonly corner: Locator;
   readonly cornerHeaderCell: Locator;
+  readonly frozenColumnHeader: Locator;
+  readonly topBar: Locator;
 
   constructor(page: Page, theme = 'main', bundle = 'umd') {
     this.page = page;
@@ -92,6 +94,8 @@ export class LicenseBrandingPage {
     // structural `.ht_clone_top_inline_start_corner` selector would match that one too.
     this.corner = page.locator('.ht-license-badge-corner');
     this.cornerHeaderCell = this.corner.locator('thead tr:first-child th:first-child');
+    this.frozenColumnHeader = this.corner.locator('thead tr:first-child th').nth(1);
+    this.topBar = page.getByTestId('top-bar');
   }
 
   /**
@@ -391,6 +395,34 @@ export class LicenseBrandingPage {
    */
   async cornerWidthPx(): Promise<number> {
     return this.corner.evaluate(element => (element as HTMLElement).offsetWidth);
+  }
+
+  /**
+   * The popover's and the corner header cell's boxes, read in one evaluation, plus the bottom edge of
+   * the top slot bar when the fixture mounts one.
+   */
+  async popoverAndCornerBoxes(): Promise<{
+    popover: { left: number; right: number; top: number };
+    corner: { left: number; right: number; top: number };
+    topBarBottom: number | null;
+  }> {
+    return this.page.evaluate(() => {
+      const box = (element: Element) => {
+        const { left, right, top } = element.getBoundingClientRect();
+
+        return { left, right, top };
+      };
+      const popover = document.querySelector('.ht-license-popover') as Element;
+      const corner = document.querySelector(
+        '.ht-license-badge-corner thead tr:first-child th:first-child') as Element;
+      const topBar = document.querySelector('[data-testid="top-bar"]');
+
+      return {
+        popover: box(popover),
+        corner: box(corner),
+        topBarBottom: topBar ? topBar.getBoundingClientRect().bottom : null,
+      };
+    });
   }
 
   /**

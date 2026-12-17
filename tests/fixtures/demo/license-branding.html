@@ -147,6 +147,9 @@
       // A grid narrower than the modal's longest unbreakable token (support@handsontable.com, 24
       // chars). `width` comes after the shared default below, so the variant wins.
       narrow: { rowHeaders: true, colHeaders: true, width: 150 },
+      'frozen-columns': { rowHeaders: true, colHeaders: true, fixedColumnsStart: 2 },
+      'top-bar': { rowHeaders: true, colHeaders: true },
+      'frozen-columns-top-bar': { rowHeaders: true, colHeaders: true, fixedColumnsStart: 2 },
       nested: {
         rowHeaders: true,
         colHeaders: true,
@@ -192,6 +195,15 @@
       ...(LICENSE_KEYS[keyName] === '' ? {} : { licenseKey: LICENSE_KEYS[keyName] }),
       ...VARIANTS[variantName],
     });
+
+    if (variantName.endsWith('top-bar')) {
+      const topBar = document.createElement('div');
+
+      topBar.setAttribute('data-testid', 'top-bar');
+      topBar.style.height = '40px';
+      topBar.style.background = '#eef';
+      window.hot.getLayoutManager().register('test-top-bar', topBar, { side: 'top' });
+    }
   </script>
 </body>
 </html>

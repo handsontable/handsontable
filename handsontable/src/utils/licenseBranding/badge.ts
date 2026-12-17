@@ -47,6 +47,44 @@ function getCornerClone(hotInstance: HotInstance): { table: HTMLElement; thead: 
 }
 
 /**
+ * The corner header cell the popover points at: the last row header cell of the corner clone's first
+ * header row. The corner clone also renders the headers of the frozen columns (`fixedColumnsStart`), so
+ * neither the clone table's width nor its whole header section stands for the corner.
+ *
+ * @param {HotInstance} hotInstance The root Handsontable instance.
+ * @returns {HTMLTableCellElement|null}
+ */
+function getCornerAnchorCell(hotInstance: HotInstance): HTMLTableCellElement | null {
+  const thead = getCornerClone(hotInstance)?.thead as HTMLTableSectionElement | null | undefined;
+  const rowHeadersCount = hotInstance.view?.getRowHeadersCount() ?? 0;
+
+  if (!thead || rowHeadersCount === 0) {
+    return null;
+  }
+
+  return thead.rows[0]?.cells[rowHeadersCount - 1] ?? null;
+}
+
+/**
+ * Tells whether an element sits in a header cell of the corner: a row header cell of the corner clone's
+ * header section. A header of a frozen column sits in the same section and does not count.
+ *
+ * @param {HotInstance} hotInstance The root Handsontable instance.
+ * @param {Element} target The element under the pointer.
+ * @returns {boolean}
+ */
+function isInCornerHeaderCell(hotInstance: HotInstance, target: Element): boolean {
+  const thead = getCornerClone(hotInstance)?.thead ?? null;
+  const cell = target.closest('th');
+
+  if (!thead || !cell || !thead.contains(cell)) {
+    return false;
+  }
+
+  return cell.cellIndex < (hotInstance.view?.getRowHeadersCount() ?? 0);
+}
+
+/**
  * Wires the corner-hover detection for the click-through badge. The badge and its wrapper render with
  * `pointer-events: none`, so the corner header cell underneath keeps its native behavior: the
  * select-all click, the right-click context menu, drag selection, and touch. Hovering is detected by
@@ -77,14 +115,13 @@ function wireCornerHoverDetection(
     // `Element` does not match nodes from the iframe's document, and the bare `instanceof Element`
     // would silently kill hover detection there.
     const target = event.target instanceof hotInstance.rootWindow.Element ? event.target : null;
-    // Only the corner HEADER area (the clone's `thead`, read from the overlay - THIS grid's, never a
-    // nested grid's) triggers the popover: the corner clone also holds frozen data cells
-    // (`fixedRowsTop` + `fixedColumnsStart`), and hovering the user's own data must never pop the
-    // license tooltip. Without a corner cell (`is-cornerless`) there is no badge to point at, so
+    // Only the corner header cells (read from the overlay - THIS grid's, never a nested grid's)
+    // trigger the popover: the corner clone also holds frozen data cells (`fixedRowsTop` +
+    // `fixedColumnsStart`) and the headers of the frozen columns, and hovering those must never pop
+    // the license tooltip. Without a corner cell (`is-cornerless`) there is no badge to point at, so
     // hover never triggers - only the auto-open popovers show there.
-    const cornerThead = getCornerClone(hotInstance)?.thead ?? null;
     const overCornerHeader = !wrapper.classList.contains(CORNERLESS_CLASS) &&
-      target !== null && cornerThead !== null && cornerThead.contains(target);
+      target !== null && isInCornerHeaderCell(hotInstance, target);
 
     wrapper.classList.toggle(CORNER_HOVER_CLASS, overCornerHeader);
     onPointerRoam();
@@ -202,19 +239,24 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
   syncCornerPresence();
   hotInstance.addHook('afterRender', () => syncCornerPresence());
 
-  // Popover anchor: the popover offsets from the corner's inline-end edge, so it needs the corner
-  // WIDTH - the only measured value left (the glyph itself is CSS-anchored inside the corner cell
-  // and needs no measurement). Badge-only states return above and skip this entirely.
+  // Popover anchor: the popover offsets from the corner cell's inline-end edge, measured from the
+  // corner clone's inline-start edge - the only measured value left (the glyph itself is
+  // CSS-anchored inside the corner cell and needs no measurement). The clone table's own width is
+  // no anchor: it also holds the frozen columns. Badge-only states return above and skip this
+  // entirely.
   let lastAnchorWidth = 0;
 
   const measurePopoverAnchor = () => {
     const corner = getCornerClone(hotInstance);
+    const cell = getCornerAnchorCell(hotInstance);
 
-    if (!corner || !hasCornerCell()) {
+    if (!corner || !cell || !hasCornerCell()) {
       return;
     }
 
-    const width = corner.table.offsetWidth;
+    const tableRect = corner.table.getBoundingClientRect();
+    const cellRect = cell.getBoundingClientRect();
+    const width = Math.round(hotInstance.isRtl() ? tableRect.right - cellRect.left : cellRect.right - tableRect.left);
 
     // 1px deadband: while horizontally scrolled, walkontable grows the corner clone by 1px (the
     // doubled-border compensation), and copying that flutter into the anchor would nudge the open
@@ -232,23 +274,23 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
     // Measuring inside an `afterRender` hook would read `offsetWidth` right after the draw's DOM
     // writes - a forced synchronous reflow on EVERY render. A ResizeObserver delivers its entries
     // after layout, when the tree is clean, so the anchor stays fresh at zero per-render layout
-    // cost. The clone element persists for the instance lifetime, but the render hook re-attaches
-    // defensively when the element identity changed - a DOM query, no layout.
+    // cost. It watches the corner cell, which a frozen column never resizes. The render hook
+    // re-attaches when the cell's identity changed (a header row rebuilt) - a DOM query, no layout.
     const observer = new win.ResizeObserver(() => measurePopoverAnchor());
-    let observedTable: HTMLElement | null = null;
+    let observedCell: HTMLElement | null = null;
 
     const observeCorner = () => {
-      const table = getCornerClone(hotInstance)?.table ?? null;
+      const cell = getCornerAnchorCell(hotInstance);
 
-      if (table === observedTable) {
+      if (cell === observedCell) {
         return;
       }
 
       observer.disconnect();
-      observedTable = table;
+      observedCell = cell;
 
-      if (table) {
-        observer.observe(table);
+      if (cell) {
+        observer.observe(cell);
       }
       // No synchronous measure here: `observe()` delivers an initial entry after the next layout.
     };

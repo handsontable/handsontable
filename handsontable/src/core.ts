@@ -3365,14 +3365,15 @@ export default function Core(
 
       instance.addHook('afterRender', syncEdgeSlotsWidth);
 
-      const gridArea = { start: '', size: '' };
+      const gridArea = { start: '', size: '', blockStart: '' };
 
       /**
-       * Writes where the grid area sits inside the root wrapper as two custom properties: the
-       * distance from the wrapper's inline-start edge to the grid, and the grid's inline size.
-       * Neither depends on the free space past the `end` panel of a fixed-width component, which
-       * changes with the container without a render; the stylesheet derives the inline-end inset
-       * from them.
+       * Writes where the grid area sits inside the root wrapper as custom properties: the
+       * distance from the wrapper's inline-start edge to the grid, the grid's inline size, and the
+       * distance from the wrapper's top edge to the grid (the height of the top slot). The inline
+       * values do not depend on the free space past the `end` panel of a fixed-width component,
+       * which changes with the container without a render; the stylesheet derives the inline-end
+       * inset from them.
        */
       const syncGridInsets = () => {
         if (!instance || instance.isDestroyed) {
@@ -3395,6 +3396,13 @@ export default function Core(
         if (size !== gridArea.size) {
           gridArea.size = size;
           wrapper.style.setProperty('--ht-grid-inline-size', size);
+        }
+
+        const blockStart = grid.offsetTop > 0 ? `${grid.offsetTop}px` : '';
+
+        if (blockStart !== gridArea.blockStart) {
+          gridArea.blockStart = blockStart;
+          wrapper.style.setProperty('--ht-grid-inset-block-start', blockStart);
         }
       };
 
