@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-17T14:40:56.813Z",
+  "generatedAt": "2026-12-17T15:29:52.235Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 281,
     "needsTicket": 43,
     "quarantined": 1,
-    "entries": 1723
+    "entries": 1722
   },
   "rows": [
     {
@@ -1585,10 +1585,10 @@
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
       "count7": 0,
-      "count30": 54,
+      "count30": 53,
       "countAll": 55,
-      "runs30": 46,
-      "flakyRuns30": 46,
+      "runs30": 45,
+      "flakyRuns30": 45,
       "branches30": 32,
       "nightlyRuns30": 0,
       "openBranches30": 32,
@@ -6819,7 +6819,7 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the detached container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 15,
+      "countAll": 14,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
