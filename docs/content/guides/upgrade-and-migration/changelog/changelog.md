@@ -518,6 +518,16 @@ For more information about this release, see:
 - Fixed `customBorders` edges that were not drawn on the first column and the first row after the frozen ones. [#14294](https://github.com/handsontable/handsontable/pull/14294)
 - Fixed the XLSX export rounding numbers in a column whose `numericFormat` sets no fraction digits, such as a currency format with no `minimumFractionDigits`, and the XLSX import rounding numbers under a format with optional fraction digits, such as `0.##`. [#14376](https://github.com/handsontable/handsontable/pull/14376)
 
+## 18.1.4
+
+Released on December 17th, 2026
+
+For more information about this release, see:
+- [Documentation (18.1)](https://handsontable.com/docs/18.1)
+
+#### Fixed
+- Fixed `customBorders` edges that were not drawn on the first column and the first row after the frozen ones. [#14294](https://github.com/handsontable/handsontable/pull/14294)
+
 ## 18.1.3
 
 Released on November 20th, 2026
