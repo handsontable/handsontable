@@ -430,8 +430,19 @@ const allSettings: Required<Handsontable.GridSettings> = {
       }
     },
   }),
+  validationMessage: oneOf(
+    'Enter a number',
+    { title: 'Quantity', description: 'Enter a whole number' },
+    { description: 'Enter a whole number' },
+    (value: unknown, cellMeta: CellProperties) => `${String(value)} is not allowed in ${String(cellMeta.prop)}`,
+    (value: unknown) => ({ title: 'Error', description: String(value) })
+  ),
+  validationMessages: oneOf(true, false),
   validator: oneOf(
     (value: any, callback: (valid: boolean) => void) => callback(true),
+    (value: any, callback: (valid: boolean, message?: string) => void) => callback(false, 'Too long'),
+    (value: any, callback: (valid: boolean, message?: { title?: string, description: string }) => void) =>
+      callback(false, { title: 'Code', description: 'Use three letters' }),
     /^[0-9]$/,
     'autocomplete', 'date', 'numeric', 'time', 'custom.validator'
   ),
@@ -1150,6 +1161,7 @@ const _validatorFromGetCellValidator = _hotForValidatorThis.getCellValidator(0, 
 
 if (typeof _validatorFromGetCellValidator === 'function') {
   _validatorFromGetCellValidator('value', () => {});
+  _validatorFromGetCellValidator('value', (valid: boolean, message?: Handsontable.ValidationMessage) => {});
 }
 
 // === `handsontable` cell-type setting typing ===

@@ -93,12 +93,18 @@ export function useRecorder(
   dispatchGlobalShortcutsWhenTableBlocked: ((event: KeyboardEvent, keys: string[]) => boolean) | null = null,
 ) {
   /**
+   * How many `keydown` events this recorder is handling right now. A shortcut can dispatch another `keydown`
+   * from its callback, so this is a depth, not a flag.
+   */
+  let keyDownDepth = 0;
+
+  /**
    * `KeyboardEvent`'s callback function
    *
    * @private
    * @param {KeyboardEvent} event The event object
    */
-  const onkeydown = (event: KeyboardEvent) => {
+  const handleKeyDown = (event: KeyboardEvent) => {
     const tableShortcutsAllowed = handleEvent(event) !== false;
 
     if (tableShortcutsAllowed) {
@@ -168,6 +174,23 @@ export function useRecorder(
     }
 
     afterKeyDown(event);
+  };
+
+  /**
+   * `KeyboardEvent`'s listener. It marks the `keydown` as in progress for this recorder while it is handled
+   * (`isKeyDownInProgress()`), also when a shortcut throws.
+   *
+   * @private
+   * @param {KeyboardEvent} event The event object
+   */
+  const onkeydown = (event: KeyboardEvent) => {
+    keyDownDepth += 1;
+
+    try {
+      handleKeyDown(event);
+    } finally {
+      keyDownDepth -= 1;
+    }
   };
 
   /**
@@ -244,5 +267,13 @@ export function useRecorder(
     unmount,
     isPressed: (key: string) => modifierKeysObserver.isPressed(key),
     releasePressedKeys: () => modifierKeysObserver.releaseAll(),
+    /**
+     * Checks whether this recorder is handling a `keydown` event at the moment, from its `beforeKeyDown` hook to
+     * its `afterKeyDown` hook. Another recorder's `keydown` does not count, because each recorder runs its own
+     * listener.
+     *
+     * @returns {boolean}
+     */
+    isKeyDownInProgress: () => keyDownDepth > 0,
   };
 }

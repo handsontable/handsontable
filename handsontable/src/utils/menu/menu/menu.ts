@@ -5,6 +5,7 @@ import { Positioner } from './positioner';
 import { createMenuNavigator } from './navigator';
 import { refreshFocusCatchers } from '../../../focusManager/scopeManager';
 import { createKeyboardShortcutsCtrl } from './shortcuts';
+import { linkKeyDownSource } from '../../../shortcuts/keyDownState';
 import { SEPARATOR, NO_ITEMS, predefinedItems } from './../predefinedItems';
 import {
   filterSeparators,
@@ -248,6 +249,11 @@ export class Menu {
    * @type {string}
    */
   #lifecycle: MenuLifecycle = 'closed';
+  /**
+   * Removes the link that makes a key the menu's grid handles count as a key of the host grid
+   * (`linkKeyDownSource()`), set while the menu's grid exists.
+   */
+  #unlinkKeyDownSource: () => void = () => {};
   /**
    * Set by `destroy()`. A build already in flight stops instead of finishing into a menu that
    * nothing holds any more.
@@ -844,6 +850,9 @@ export class Menu {
       this.hotMenu.selection.highlight.setCellAttributes([]);
       this.hotMenu.addHook('afterInit', () => this.onAfterInit());
       this.hotMenu.init();
+      this.#unlinkKeyDownSource = linkKeyDownSource(
+        this.hot.getShortcutManager(), this.hotMenu.getShortcutManager(),
+      );
 
       this.#navigator = createMenuNavigator(this.hotMenu as unknown as Record<string, Function>);
       this.#shortcutsCtrl = createKeyboardShortcutsCtrl(this);
@@ -983,6 +992,8 @@ export class Menu {
    * the end even when the teardown before it threw.
    */
   #resetToClosed() {
+    this.#unlinkKeyDownSource();
+    this.#unlinkKeyDownSource = () => {};
     this.hotMenu = null;
     this.#lifecycle = 'closed';
     this.container.style.display = 'none';

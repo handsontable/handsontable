@@ -8,6 +8,7 @@ import {
   buildMergeBack,
   extractSection,
   insertSection,
+  raiseCategoryHeadings,
   unmatchedCommits,
 } from '../patch-merge-back.mjs';
 
@@ -65,6 +66,16 @@ test('inserting a section twice keeps one copy', () => {
   const once = insertSection(changelog(section('2.0.0', 5)), section('2.0.1', 7), '2.0.1');
 
   assert.equal(insertSection(once, section('2.0.1', 7), '2.0.1'), once);
+});
+
+test('category headings that skip a level are raised, the rest of the section stays', () => {
+  const skipped = '## 2.0.1\n\n#### Added\n- A #### b\n\n#### Fixed\n- C';
+
+  assert.equal(raiseCategoryHeadings(skipped), '## 2.0.1\n\n### Added\n- A #### b\n\n### Fixed\n- C');
+
+  const nested = '## 2.0.1\n\n### Fixed\n\n#### Core\n- C';
+
+  assert.equal(raiseCategoryHeadings(nested), nested, 'a level 4 heading under a level 3 one skips nothing');
 });
 
 test('a release commit is matched by the pull request it picks, not by one it mentions', () => {
@@ -180,6 +191,18 @@ test('an LTS patch brings its docs changelog only, so the next minor still lists
       `M\t${DOCS}/changelog/changelog.md`,
     ], 'a section in CHANGELOG.md beside the pending entry would fail `changelog consume` on every pull request');
     assert.match(git('show', `${commit}:${DOCS}/changelog/changelog.md`), /^## 2\.0\.1$/m);
+  });
+});
+
+test('a section from a line with level 4 category headings lands at level 3, as develop has them', () => {
+  withRelease(({ cwd, git }) => {
+    for (const isLts of [true, false]) {
+      const { commit } = buildMergeBack({ ...INPUT, isLts, cwd });
+
+      for (const page of ['changelog/changelog.md', 'changelog-2/changelog-2.md']) {
+        assert.match(extractSection(git('show', `${commit}:${DOCS}/${page}`), '2.0.1'), /^### Fixed$/m, page);
+      }
+    }
   });
 });
 
