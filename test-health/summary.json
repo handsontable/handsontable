@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-17T10:27:36.070Z",
+  "generatedAt": "2026-12-17T11:11:49.623Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 530,
     "needsTicket": 43,
     "quarantined": 1,
-    "entries": 2981
+    "entries": 2972
   },
   "rows": [
     {
@@ -2876,7 +2876,7 @@
       "file": "handsontable/src/__tests__/a11y/rows.spec.js",
       "line": null,
       "title": "Row-related a11y config DOM structure should have the `aria-rowindex` attribute set, taken the headers into account (headers and cells share the row indexes)",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -2911,7 +2911,7 @@
       "file": "handsontable/src/__tests__/a11y/rows.spec.js",
       "line": null,
       "title": "Row-related a11y config DOM structure should have the `role=row` attribute set",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -6692,7 +6692,7 @@
       "title": "cross-realm width-only grid: the engine must agree with itself about the owner › keeps the top clone aligned while an arrow key scrolls the holder",
       "count7": 0,
       "count30": 0,
-      "countAll": 12,
+      "countAll": 11,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -6829,7 +6829,7 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the detached container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 19,
+      "countAll": 17,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -9965,7 +9965,7 @@
       "title": "Core.batch should batch adjusting fixed headers correctly",
       "count7": 0,
       "count30": 0,
-      "countAll": 12,
+      "countAll": 6,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -9983,7 +9983,6 @@
         "failed"
       ],
       "isolation": [
-        "fails alone (1 failed)",
         "fails alone (2 failed)"
       ],
       "quarantine": null,
