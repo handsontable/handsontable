@@ -157,6 +157,26 @@ describe('Menu: roles and names', () => {
     expect(menu.getItemElement(rowAboveRow).hasAttribute('aria-expanded')).toBe(false);
   });
 
+  it('should make the item that opened a submenu current when the submenu gives it the focus back', () => {
+    createGrid();
+
+    const menu = openMenu('contextMenu');
+    const alignmentRow = menu.getItemPositionByKey('alignment');
+
+    expect(menu.getSelectedIndex()).toBe(-1);
+
+    const subMenu = menu.openSubMenu(alignmentRow, { focus: false });
+
+    subMenu.focus();
+    subMenu.close();
+
+    const anchor = menu.getItemElement(alignmentRow);
+
+    expect(document.activeElement).toBe(anchor);
+    expect(menu.getSelectedIndex()).toBe(alignmentRow);
+    expect(anchor.hasAttribute('data-ht-active')).toBe(true);
+  });
+
   it('should not open the submenu of an item that disables its selection', () => {
     createGrid({
       contextMenu: {

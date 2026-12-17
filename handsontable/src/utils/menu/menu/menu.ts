@@ -1678,12 +1678,17 @@ export class Menu {
 
     parent.listen();
 
-    // The sub-menu took the focused item with it; the anchor item gets it back, unless a command moved the
-    // focus to a real element.
+    // The sub-menu took the focused item with it; the anchor item becomes current and gets it back, unless a
+    // command moved the focus to a real element. A bare focus left the item with no mark when a hover had opened
+    // the sub-menu with no item current.
     const focused = getDeepActiveElement(this.container.ownerDocument);
 
     if (anchor && (!focused || focused === this.container.ownerDocument.body || this.container.contains(focused))) {
-      anchor.focus({ preventScroll: true });
+      parent.getNavigator()?.setCurrentPage(this.#anchorRow);
+
+      if (parent.getSelectedIndex() !== this.#anchorRow) {
+        anchor.focus({ preventScroll: true });
+      }
     }
   }
 
