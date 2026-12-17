@@ -51,7 +51,9 @@ const AUTO_ROW_SIZE_CLASS_NAME = 'htAutoRowSize';
  * To speed up the calculations, the plugin samples a subset of the cells in each row rather than measuring every
  * cell. By default, it skips a cell whose value it has already sampled in that row, on the assumption that identical
  * values render at the same height. On top of these samples, it measures the narrowest cells of each text length,
- * because the same text can wrap into more lines in a narrower column.
+ * because the same text can wrap into more lines in a narrower column. It does not do so when the
+ * [`stretchH`](@/api/options.md#stretchh) option is on, because the stretched widths are not known yet when the rows
+ * are first measured.
  *
  * Sampling accepts additional options:
  * - *samplingRatio* - Defines how many samples for the same length will be used to calculate, and up to how many of
@@ -74,8 +76,9 @@ const AUTO_ROW_SIZE_CLASS_NAME = 'htAutoRowSize';
  * `samplingRatio` must be a whole number above zero; any other value falls back to the default.
  *
  * Enable this option when cells with the same value in one row can still render at different heights - for example,
- * with custom renderers that vary a cell's height based on its position or other data. Without it, the plugin may
- * measure only some of those cells, leading to incorrect row heights.
+ * with custom renderers that vary a cell's height based on its position or other data, or with columns of different
+ * widths in a grid that uses `stretchH`. Without it, the plugin may measure only some of those cells, leading to
+ * incorrect row heights.
  *
  * The tradeoff is performance: allowing duplicates increases the number of cells measured, which lengthens the
  * calculation and can block the UI for longer on large data sets.
@@ -314,8 +317,6 @@ export class AutoRowSize extends BasePlugin {
     }
 
     if (block === null) {
-      // The columns of a row differ in width, so the sampler has to know which cells are the narrow ones.
-      // A header has no meta and gets no width.
       const width = cellMeta ? this.#getSampledCellWidth(column, cellMeta) : undefined;
 
       return width === undefined ? { value: cellValue } : { value: cellValue, width };
@@ -843,11 +844,13 @@ export class AutoRowSize extends BasePlugin {
    *
    * @param {number} column Visual column index.
    * @param {object} cellMeta The meta object of the cell.
-   * @returns {number|undefined} `undefined` for a cell that spans several rows. Its text can use the height of all
-   * of them, so a narrow one must not be picked to decide the height of the first.
+   * @returns {number|undefined} `undefined` when the width must not decide which cells are measured. A cell that
+   * spans several rows can use the height of all of them, so a narrow one must not decide the height of the first.
+   * With StretchColumns on, the rows are measured before it widens the columns, so a column that looks narrow here
+   * can end up wide. A `modifyColWidth` hook can return something that is not a number.
    */
   #getSampledCellWidth(column: number, cellMeta: CellProperties): number | undefined {
-    if (Number(cellMeta.rowspan) > 1) {
+    if (Number(cellMeta.rowspan) > 1 || this.hot.getPlugin('stretchColumns')?.enabled) {
       return undefined;
     }
 
@@ -865,7 +868,7 @@ export class AutoRowSize extends BasePlugin {
       width += columnWidth;
     });
 
-    return width;
+    return Number.isFinite(width) ? width : undefined;
   }
 
   /**

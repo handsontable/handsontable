@@ -967,6 +967,7 @@ export default (): Record<string, unknown> => {
      *
      * To calculate the height of a row, the plugin measures a few cells of each text length (`samplingRatio`, default: `3`),
      * and up to as many of the narrowest cells of that length, because the same text can wrap into more lines in a narrower column.
+     * The narrowest cells are not added when [`stretchH`](#stretchH) is on.
      *
      * Unlike [`colWidths`](#colWidths), which switches [`AutoColumnSize`](@/api/autoColumnSize.md)
      * off, the [`rowHeights`](#rowHeights) option does **not** disable this plugin. A height set

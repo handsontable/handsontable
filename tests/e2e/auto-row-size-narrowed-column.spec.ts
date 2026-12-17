@@ -29,7 +29,6 @@ test.describe('AutoRowSize after a column is made narrower', { tag: THEMES_TAG }
 
     await expect.poll(async() => (await grid.rowsGeometry()).worstHeaderDrift).toBeLessThanOrEqual(1);
 
-    // The control: the text did wrap, so the row headers had something to follow.
     const after = await grid.rowsGeometry();
 
     expect(after.heights[1]).toBeGreaterThan(before.heights[1] * 1.5);
@@ -73,8 +72,18 @@ test.describe('AutoRowSize after a column is made narrower', { tag: THEMES_TAG }
 
     const after = await grid.rowsGeometry();
 
-    // The cell spans rows 1 to 3 and its text fits in the three of them together.
     expect(after.heights[1]).toBeCloseTo(before.heights[1], 0);
     expect(after.worstHeaderDrift).toBeLessThanOrEqual(1);
+  });
+
+  test('leaves a row at one line when its text fits in the column that stretching widens', async() => {
+    await grid.goto('stretched');
+
+    expect(await grid.columnWidth(5)).toBeGreaterThan(NARROW_WIDTH * 2);
+
+    const { heights, worstHeaderDrift } = await grid.rowsGeometry();
+
+    expect(heights[1]).toBeCloseTo(heights[2], 0);
+    expect(worstHeaderDrift).toBeLessThanOrEqual(1);
   });
 });

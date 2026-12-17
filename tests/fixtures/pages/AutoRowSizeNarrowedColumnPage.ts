@@ -5,7 +5,7 @@ import { ManualResizePage } from './ManualResizePage';
 /**
  * Which texts row 1 of the fixture holds. See the comment in the fixture.
  */
-export type NarrowedColumnCase = 'distinct' | 'identical' | 'merged' | 'beside-merged';
+export type NarrowedColumnCase = 'distinct' | 'identical' | 'merged' | 'beside-merged' | 'stretched';
 
 /**
  * The geometry of the rendered rows, in CSS pixels, read in one round trip.
@@ -31,19 +31,20 @@ export class AutoRowSizeNarrowedColumnPage extends ManualResizePage {
    * @param {number} width The width to drag the column to, in CSS pixels.
    */
   async narrowColumn(column: number, width: number): Promise<void> {
-    const startWidth = await this.#columnWidth(column);
+    const startWidth = await this.columnWidth(column);
 
     expect(startWidth, 'the column starts wider than the width it is dragged to').toBeGreaterThan(width);
 
     await this.dragColumnHandle(column, width - startWidth);
 
-    await expect.poll(async() => Math.abs(await this.#columnWidth(column) - width), {
+    await expect.poll(async() => Math.abs(await this.columnWidth(column) - width), {
       message: `column ${column} is ${width}px wide after the drag`,
     }).toBeLessThanOrEqual(1);
   }
 
   /**
-   * Reads the heights of the rows, and how far the row headers sit from them.
+   * Reads the heights of the rows, and how far the row headers sit from them. Throws when there is nothing to
+   * compare, which would otherwise read as a drift of 0.
    *
    * @returns {Promise<RowsGeometry>}
    */
@@ -52,7 +53,6 @@ export class AutoRowSizeNarrowedColumnPage extends ManualResizePage {
       const rows = [...root.querySelectorAll('.ht_master .wtHolder table tbody tr')];
       const headerRows = [...root.querySelectorAll('.ht_clone_inline_start .wtHolder table tbody tr')];
 
-      // An empty or a short list would report a drift of 0 while comparing nothing.
       if (rows.length === 0 || rows.length !== headerRows.length) {
         throw new Error(`Cannot compare ${rows.length} rows with ${headerRows.length} row header rows.`);
       }
@@ -92,7 +92,7 @@ export class AutoRowSizeNarrowedColumnPage extends ManualResizePage {
    * @param {number} column The visual column index.
    * @returns {Promise<number>}
    */
-  async #columnWidth(column: number): Promise<number> {
+  async columnWidth(column: number): Promise<number> {
     const box = await this.columnHeader(column).boundingBox();
 
     if (!box) {

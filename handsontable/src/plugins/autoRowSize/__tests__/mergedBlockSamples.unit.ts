@@ -1,6 +1,6 @@
 import Handsontable from 'handsontable/base';
 import {
-  registerPlugin, AutoRowSize, MergeCells, HiddenRows, HiddenColumns, UndoRedo, ColumnSorting,
+  registerPlugin, AutoRowSize, MergeCells, HiddenRows, HiddenColumns, UndoRedo, ColumnSorting, StretchColumns,
 } from 'handsontable/plugins';
 import { createSpreadsheetData } from '../../../helpers/data';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
@@ -11,6 +11,7 @@ registerPlugin(HiddenRows);
 registerPlugin(HiddenColumns);
 registerPlugin(UndoRedo);
 registerPlugin(ColumnSorting);
+registerPlugin(StretchColumns);
 
 const BLOCK = { row: 1, col: 4, rowspan: 2, colspan: 2 };
 
@@ -205,6 +206,31 @@ describe('AutoRowSize width of the sampled cells', () => {
     hot.destroy();
   });
 
+  it.each(['all', 'last'])('should report no width while `stretchH: \'%s\'` can still change the widths', (stretchH) => {
+    const hot = buildGrid({ stretchH, mergeCells: false });
+
+    expect(sampleOf(hot, 1, 3)).toEqual({ value: 'D2' });
+    expect(sampleOf(hot, 1, 9)).toEqual({ value: 'J2' });
+
+    hot.updateSettings({ stretchH: 'none' });
+
+    expect(sampleOf(hot, 1, 3)).toEqual({ value: 'D2', width: hot.getColWidth(3) });
+
+    hot.destroy();
+  });
+
+  it('should report no width for a column whose width is not a number', () => {
+    const hot = buildGrid({ mergeCells: false });
+
+    hot.addHook('modifyColWidth', (width, column) => (column === 3 ? '100px' as unknown as number : width));
+    hot.getPlugin('autoRowSize').calculateRowsHeight(1, undefined, true);
+
+    expect(sampleOf(hot, 1, 3)).toEqual({ value: 'D2' });
+    expect(sampleOf(hot, 1, 4)).toHaveProperty('width', hot.getColWidth(4));
+
+    hot.destroy();
+  });
+
   it('should read the width of a column once for all the rows of a measurement, and again for the next one', () => {
     const hot = buildGrid({ mergeCells: false });
     const plugin = hot.getPlugin('autoRowSize');
@@ -222,7 +248,6 @@ describe('AutoRowSize width of the sampled cells', () => {
       return width;
     });
 
-    // The ghost table reads the widths of the sampled cells as well, so only the sampler is left running.
     jest.spyOn(plugin.ghostTable, 'addRow').mockImplementation(() => {});
 
     plugin.calculateRowsHeight({ from: 0, to: 9 }, { from: 0, to: 9 }, true);

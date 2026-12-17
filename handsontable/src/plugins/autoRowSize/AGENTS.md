@@ -37,6 +37,12 @@ wrap differently at close widths; that is the sampling trade-off, and `samplingR
 - **A cell with `rowspan` above 1 sends no `width`.** The ghost table measures it on its first row alone, so
   picking it because it is narrow gives that row the height its rows share. It can still be one of the usual
   samples, and the sampler then counts it as the widest, so the narrow cells beside it are picked.
+- **No cell sends a `width` while StretchColumns is enabled.** The rows are measured before it computes the widths:
+  at init and after `loadData()` the stretched widths do not exist yet, and a render measures first as well
+  (`PLUGIN_PRIORITY` 40 against 155). A column that `stretchH` widens still looks narrow then, and picking its cell
+  stores a row several lines too tall. StretchColumns itself reads the row heights to predict the scrollbar, so the
+  two cannot just be swapped. Such a grid samples the way it did before the rule, and a cell can still be missed.
+- **A width that is not a finite number is dropped.** A `modifyColWidth` hook can return `'100px'`.
 - **A header sends no `width`.** The column header height keeps its own samples.
 - **A block drawn on a covered cell sends none.** It has its own bucket and is always measured.
 - **The widths are read once per measurement** (`#sampledColumnWidths`). The factory runs for every cell, and
