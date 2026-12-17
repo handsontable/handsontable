@@ -335,6 +335,122 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(drawnParts(openMenu())).toEqual(['value']);
   });
 
+  it('should keep a grid-level `conditions` over the deprecated keys after an update that leaves it out', () => {
+    buildGrid({
+      dropdownMenu: ['filter_by_condition', 'filter_operators', 'filter_by_condition2', 'filter_action_bar'],
+    });
+    hot.updateSettings({ filters: { conditions: 1 } });
+    hot.updateSettings({ filters: { searchMode: 'apply' } });
+    hot.getPlugin('filters').addCondition(0, 'contains', ['a']);
+    hot.getPlugin('filters').filter();
+
+    expect(drawnParts(openMenu(0))).toEqual(['condition', 'buttons']);
+  });
+
+  it('should let the deprecated keys pick the conditions again after `conditions` is reset to `undefined`', () => {
+    buildGrid({
+      dropdownMenu: ['filter_by_condition', 'filter_operators', 'filter_by_condition2', 'filter_action_bar'],
+      filters: { conditions: 1 },
+    });
+    hot.updateSettings({ filters: { conditions: undefined } });
+    hot.updateSettings({ filters: { searchMode: 'apply' } });
+    hot.getPlugin('filters').addCondition(0, 'contains', ['a']);
+    hot.getPlugin('filters').filter();
+
+    expect(drawnParts(openMenu(0))).toEqual(['condition', 'operators', 'condition', 'buttons']);
+  });
+
+  /**
+   * Filters column 0 with `contains a OR contains b` through the API, opens its menu, changes the first condition's
+   * value to `x`, and presses **OK**.
+   *
+   * @returns {object[]} The conditions of column 0 after the submit, as `{ name, args }`.
+   */
+  function editFirstConditionAndSubmit() {
+    const plugin = hot.getPlugin('filters');
+
+    plugin.addCondition(0, 'contains', ['a'], 'disjunction');
+    plugin.addCondition(0, 'contains', ['b'], 'disjunction');
+    plugin.filter();
+
+    const menu = openMenu(0);
+    const condition = plugin.components.get('filter_by_condition');
+
+    condition.setState({ ...condition.getState(), args: ['x'] });
+    menu.querySelector('.htUIButtonOK').click();
+
+    return (plugin.exportConditions().find(({ column }) => column === 0)?.conditions ?? [])
+      .map(({ name, args }) => ({ name, args }));
+  }
+
+  /**
+   * Reads the conditions and the operation the column holds.
+   *
+   * @param {number} column The visual column.
+   * @returns {object}
+   */
+  function columnConditions(column) {
+    const entry = hot.getPlugin('filters').exportConditions().find(item => item.column === column);
+
+    return {
+      operation: entry?.operation,
+      conditions: (entry?.conditions ?? []).map(({ name, args }) => ({ name, args })),
+    };
+  }
+
+  it('should keep a second condition the panel does not draw, joined with AND, with `conditions: 1`', () => {
+    buildGrid({ filters: { conditions: 1 } });
+
+    expect(editFirstConditionAndSubmit()).toEqual([
+      { name: 'contains', args: ['x'] },
+      { name: 'contains', args: ['b'] },
+    ]);
+    expect(columnConditions(0).operation).toBe('conjunction');
+  });
+
+  it('should keep a condition set through the API when a values-only panel is confirmed with no edit', () => {
+    buildGrid({ filters: { panel: ['byValue', 'buttons'] } });
+
+    const plugin = hot.getPlugin('filters');
+
+    plugin.addCondition(1, 'gt', [15]);
+    plugin.filter();
+
+    openMenu(1).querySelector('.htUIButtonOK').click();
+
+    expect(columnConditions(1).conditions).toEqual([{ name: 'gt', args: [15] }]);
+    expect(hot.getDataAtCol(1)).toEqual([20]);
+  });
+
+  it('should keep a by-value condition set through the API when a panel without `byValue` is confirmed', () => {
+    buildGrid({ filters: { panel: ['byCondition', 'buttons'] } });
+
+    const plugin = hot.getPlugin('filters');
+
+    plugin.addCondition(0, 'contains', ['a']);
+    plugin.addCondition(0, 'by_value', [['Apple', 'Banana']]);
+    plugin.filter();
+
+    openMenu(0).querySelector('.htUIButtonOK').click();
+
+    expect(columnConditions(0)).toEqual({
+      operation: 'conjunction',
+      conditions: [
+        { name: 'contains', args: ['a'] },
+        { name: 'by_value', args: [['Apple', 'Banana']] },
+      ],
+    });
+  });
+
+  it('should submit both drawn conditions with `conditions: 2`', () => {
+    buildGrid();
+
+    expect(editFirstConditionAndSubmit()).toEqual([
+      { name: 'contains', args: ['x'] },
+      { name: 'contains', args: ['b'] },
+    ]);
+  });
+
   it('should keep the deprecated keys of the object form of `items` working', () => {
     buildGrid({ dropdownMenu: { items: { col_left: {}, filter_by_value: {} } } });
 

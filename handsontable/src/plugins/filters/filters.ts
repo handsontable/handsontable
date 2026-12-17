@@ -121,6 +121,8 @@ export interface FiltersSettings {
   availableConditions?: AvailableConditions;
   /**
    * The parts of the Filters panel the column menu shows, in the order they are drawn and reached with Tab.
+   * A list that leaves out `'buttons'` draws no OK and Cancel buttons, and the plugin logs no message.
+   * <kbd>Enter</kbd> applies the filter only with `searchMode: 'apply'`. OK changes only the parts the panel draws.
    */
   panel?: FiltersPanelPart[];
   /**
@@ -146,6 +148,7 @@ export interface FiltersColumnSettings {
   availableConditions?: AvailableConditions;
   /**
    * The parts of the Filters panel this column's menu shows. Replaces the grid-level value.
+   * A list that leaves out `'buttons'` draws no OK and Cancel buttons.
    */
   panel?: FiltersPanelPart[];
   /**
@@ -274,7 +277,7 @@ function isPhysicalRowInRange(value: unknown, countSourceRows: number): value is
  * | `searchMode`      | `'show'`: Filter only the values shown in the list<br>`'apply'`: Apply the search term as the filter                                                         |
  * | `filterFixedRows` | `true`: Filter the whole dataset, including the frozen rows<br>`false`: Leave the rows frozen by `fixedRowsTop` and `fixedRowsBottom` out of the filter<br>Grid-level only |
  * | `availableConditions` | The operators the **Filter by condition** lists offer: an array of condition names, `{ exclude: [...] }`, or an object keyed by data type<br>Grid level and column level |
- * | `panel`           | The parts of the filter panel the column menu shows, in drawing order: `'byCondition'`, `'byValue'`, `'buttons'`<br>Grid level and column level |
+ * | `panel`           | The parts of the filter panel the column menu shows, in drawing order: `'byCondition'`, `'byValue'`, `'buttons'`. Without `'buttons'` the panel has no OK and Cancel<br>Grid level and column level |
  * | `conditions`      | `1` or `2`: how many conditions the **Filter by condition** part offers<br>Grid level and column level |
  *
  * To turn filtering off for a single column, set `filters` to `false` for that column in the
@@ -507,6 +510,15 @@ export class Filters extends BasePlugin {
    * @type {boolean}
    */
   #isPinnedRowCheckPending = false;
+
+  /**
+   * The grid-level panel keys (`panel`, `conditions`) the user set and did not reset to `undefined`. The plugin
+   * merges each `filters` object into the previous one, so a key an earlier object set stays set when a later
+   * object leaves it out, and the deprecated `dropdownMenu` keys must not override it then.
+   *
+   * @type {Set<string>}
+   */
+  #userSetPanelKeys: Set<string> = new Set();
 
   /**
    * Initializes the plugin and registers the column header hook needed to inject the filter UI.
@@ -1304,6 +1316,40 @@ export class Filters extends BasePlugin {
     this.enablePlugin();
 
     super.updatePlugin();
+  }
+
+  /**
+   * Updates the plugin settings and records which grid-level panel keys the user set, following the merge of the
+   * base class: a valid key of an object sets it, `undefined` resets it, and a value that is not an object
+   * (`true`, `false`) replaces the whole setting.
+   *
+   * @param {*} newSettings New settings.
+   * @returns {object} Updated settings object.
+   */
+  updatePluginSettings(newSettings: unknown) {
+    const result = super.updatePluginSettings(newSettings);
+
+    if (!isPlainObject(newSettings)) {
+      this.#userSetPanelKeys.clear();
+
+      return result;
+    }
+
+    const validators = Filters.SETTINGS_VALIDATORS as Record<string, (value: unknown) => boolean>;
+
+    [PANEL_KEY, CONDITIONS_KEY].forEach((key) => {
+      if (!(key in newSettings) || !validators[key](newSettings[key])) {
+        return;
+      }
+
+      if (newSettings[key] === undefined) {
+        this.#userSetPanelKeys.delete(key);
+      } else {
+        this.#userSetPanelKeys.add(key);
+      }
+    });
+
+    return result;
   }
 
   /**
@@ -2877,6 +2923,20 @@ export class Filters extends BasePlugin {
    * @returns {BaseComponent[]}
    */
   #getPanelComponents(): BaseComponent[] {
+    return this.#getPanelComponentIds()
+      .map(id => this.components.get(id))
+      .filter((component): component is BaseComponent => !!component && !component.isHiddenInMenu());
+  }
+
+  /**
+   * Lists the ids of the components the `panel` and `conditions` settings pick for the column the menu is built
+   * for, in drawing order, whether or not a component is hidden for now (the second condition waits for the
+   * first). Only these components take the column's saved state, and only their values are submitted: a part
+   * the panel does not draw cannot change the column's conditions.
+   *
+   * @returns {string[]}
+   */
+  #getPanelComponentIds(): string[] {
     const visualColumn = this.getSelectedColumn()?.visualIndex ?? -1;
 
     if (!this.#isColumnFilterable(visualColumn)) {
@@ -2892,9 +2952,7 @@ export class Filters extends BasePlugin {
     };
 
     return this.#getPanelSetting(visualColumn, PANEL_KEY, isPanelSetting)
-      .flatMap(part => componentsOfPart[part])
-      .map(id => this.components.get(id))
-      .filter((component): component is BaseComponent => !!component && !component.isHiddenInMenu());
+      .flatMap(part => componentsOfPart[part]);
   }
 
   /**
@@ -2917,11 +2975,7 @@ export class Filters extends BasePlugin {
       }
     }
 
-    const pluginSettings = this.hot.getSettings()[PLUGIN_KEY] as unknown;
-    const isSetByUser = isObject(pluginSettings) &&
-      (pluginSettings as Record<string, unknown>)[key] !== undefined;
-
-    if (!isSetByUser) {
+    if (!this.#userSetPanelKeys.has(key)) {
       // A `dropdownMenu` list with the keys of 19.x picks the parts, unless the grid-level setting does.
       const deprecated = this.#getDeprecatedPanelSettings();
 
@@ -2947,9 +3001,9 @@ export class Filters extends BasePlugin {
     // The column's saved state goes into the components here, not in `afterDropdownMenuShow`: a menu with no
     // items puts the focus on the first control of the panel as it opens, before that hook, and the control
     // must already show its value when it is focused.
-    this.restoreComponents(
-      Array.from(this.components.values()).filter((c): c is BaseComponent => c !== null)
-    );
+    this.restoreComponents(this.#getPanelComponentIds()
+      .map(id => this.components.get(id))
+      .filter((component): component is BaseComponent => !!component));
 
     return () => components.forEach(component => component.unmount());
   }
@@ -3005,13 +3059,20 @@ export class Filters extends BasePlugin {
       }
 
       const { physicalIndex } = selectedColumn;
-      const noneState: Record<string, unknown> = { command: { key: CONDITION_NONE }, args: [] };
-      const byConditionState1 = this.#getConditionComponent('filter_by_condition')?.getState() ?? noneState;
-      const byConditionState2 = this.#getConditionComponent('filter_by_condition2')?.getState() ?? noneState;
-      const byValueState = this.#getValueComponent()?.getState() ?? noneState;
+      const drawnIds = new Set(this.#getPanelComponentIds());
+      const isDrawn = (id: string) => drawnIds.has(id);
+      const stored = this.#getStoredPartStates(physicalIndex);
+      const byConditionState1 = isDrawn('filter_by_condition') ?
+        this.#getConditionComponent('filter_by_condition')?.getState() ?? stored.none : stored.condition1;
+      const byConditionState2 = isDrawn('filter_by_condition2') ?
+        this.#getConditionComponent('filter_by_condition2')?.getState() ?? stored.none : stored.condition2;
+      const byValueState = isDrawn('filter_by_value') ?
+        this.#getValueComponent()?.getState() ?? stored.none : stored.byValue;
+      const activeOperation = isDrawn('filter_operators') ?
+        this.#getOperatorsComponent()?.getActiveOperationId() : null;
 
       const operation = this.getOperationBasedOnArguments(
-        this.#getOperatorsComponent()?.getActiveOperationId() ?? OPERATION_AND,
+        activeOperation ?? OPERATION_AND,
         byConditionState1,
         byConditionState2,
         byValueState
@@ -3044,11 +3105,35 @@ export class Filters extends BasePlugin {
       }
 
       this.conditionUpdateObserver?.flush();
-      this.components.forEach(component => component?.saveState(physicalIndex));
+      drawnIds.forEach(id => this.components.get(id)?.saveState(physicalIndex));
       this.filter();
     }
 
     this.dropdownMenuPlugin?.close();
+  }
+
+  /**
+   * Reads the column's applied conditions as the states of the panel parts that hold them: the first and the
+   * second condition, and the by-value condition. OK submits these for the parts the panel does not draw, so a
+   * condition the user cannot see stays on the column. The operator is not read: without the operators drawn, OK
+   * joins the conditions with AND, as 19.x does.
+   *
+   * @param {number} physicalColumn The physical column index.
+   * @returns {object}
+   */
+  #getStoredPartStates(physicalColumn: number) {
+    const none: Record<string, unknown> = { command: { key: CONDITION_NONE }, args: [] };
+    const toState = (condition: ConditionId | undefined): Record<string, unknown> => (condition ?
+      { command: { key: condition.name }, args: condition.args } : none);
+    const conditions = this.conditionCollection?.getConditions(physicalColumn) ?? [];
+    const byCondition = conditions.filter(({ name }) => name !== CONDITION_BY_VALUE);
+
+    return {
+      none,
+      condition1: toState(byCondition[0]),
+      condition2: toState(byCondition[1]),
+      byValue: toState(conditions.find(({ name }) => name === CONDITION_BY_VALUE)),
+    };
   }
 
   /**

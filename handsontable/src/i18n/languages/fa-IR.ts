@@ -214,6 +214,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'به ستون [position] از [count] منتقل شد',
   [C.MANUAL_MOVE_ROW_POSITION]: 'به ردیف [position] از [count] منتقل شد',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'به ردیف [position] از [count] منتقل شد. سرردیف [parent]، سطح [level]، [childPosition] از [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'در این جهت نمی‌توان بیشتر جابه‌جا کرد.',
   [C.MANUAL_MOVE_FINISHED]: 'جابه‌جایی تمام شد.',
   [C.MANUAL_MOVE_REFUSED]: 'این جابه‌جایی مجاز نیست.',
@@ -275,6 +277,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] گزینه موجود است. اولی: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'مقدار نامعتبر است. آن را اصلاح کنید، یا برای لغو، کلید Escape را فشار دهید.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'تاریخ ناقص نادیده گرفته شد. چیزی تغییر نکرد.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'خطا',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'انتخاب گزینه‌ها برای [column]، ردیف [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'انتخاب گزینه‌ها برای [column]، [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'جستجوی گزینه‌ها برای [column]، ردیف [row]',

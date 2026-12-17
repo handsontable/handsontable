@@ -220,6 +220,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Flyttet til kolonne [position] av [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Flyttet til rad [position] av [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Flyttet til rad [position] av [count]. Overordnet rad [parent], nivå [level], [childPosition] av [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'Kan ikke flytte lenger i denne retningen.',
   [C.MANUAL_MOVE_FINISHED]: 'Flytting fullført.',
   [C.MANUAL_MOVE_REFUSED]: 'Denne flyttingen er ikke tillatt.',
@@ -283,6 +285,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] valg tilgjengelige. Første: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Ugyldig verdi. Rett den, eller trykk Escape for å avbryte.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Ufullstendig dato forkastet. Ingenting ble endret.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Feil',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Velg alternativer for [column], rad [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Velg alternativer for [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Søk i alternativer for [column], rad [row]',

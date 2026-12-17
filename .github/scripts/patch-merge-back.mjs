@@ -30,7 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareVersions, previousRelease } from './release-line.mjs';
 
-const { findRepublishedEntries } = createRequire(import.meta.url)('../../bin/lib/published-entries.js');
+const { findRepublishedEntries, formatRepublishedEntry } = createRequire(import.meta.url)('../../bin/lib/published-entries.js');
 
 const DOCS_DIR = 'docs/content/guides/upgrade-and-migration';
 const VERSION_HEADING = /^## \[?(\d+\.\d+\.\d+)(?:-rc\d+)?\]?(?=\s|$)/;
@@ -99,6 +99,17 @@ export function insertSection(text, section, version) {
   lines.splice(lower === -1 ? lines.length : lower, 0, ...`${section.trimEnd()}\n`.split('\n'));
 
   return lines.join('\n');
+}
+
+/**
+ * Raises level 4 category headings (`#### Fixed`) to level 3, the level develop's pages use. Branches cut
+ * before that change still have level 4 right under the version heading, which skips a heading level.
+ *
+ * @param {string} section The section with its heading.
+ * @returns {string} The section. Unchanged when it has level 3 headings, because then level 4 skips nothing.
+ */
+export function raiseCategoryHeadings(section) {
+  return /^### /m.test(section) ? section : section.replace(/^#### /gm, '### ');
 }
 
 /**
@@ -220,7 +231,9 @@ export function buildMergeBack({
       } else if (!existsSync(inTree(page))) {
         notes.push(`\`${page}\` does not exist on \`develop\`, so its ${version} section was not added.`);
       } else {
-        writeFileSync(inTree(page), insertSection(readFileSync(inTree(page), 'utf8'), section, version));
+        const source = readFileSync(inTree(page), 'utf8');
+
+        writeFileSync(inTree(page), insertSection(source, raiseCategoryHeadings(section), version));
       }
     }
 
@@ -231,9 +244,15 @@ export function buildMergeBack({
           .map(file => ({ file, entry: JSON.parse(readFileSync(inTree(`.changelogs/${file}`), 'utf8')) }))
         : [];
 
-      findRepublishedEntries(pending, published)
-        .filter(({ severity }) => severity === 'error')
-        .forEach(({ file }) => rmSync(inTree(`.changelogs/${file}`)));
+      findRepublishedEntries(pending, published).forEach((record) => {
+        if (record.severity === 'error') {
+          rmSync(inTree(`.changelogs/${record.file}`));
+        } else {
+          // A public issue number or a title can match another, unreleased change, so a person decides.
+          notes.push(`${formatRepublishedEntry({ ...record, file: `\`.changelogs/${record.file}\`` })}. `
+            + 'Delete the file if it describes the same change, or the next release lists it again.');
+        }
+      });
 
       git('diff', '--name-only', previous, releaseRef, '--', 'package.json', '*/package.json')
         .split('\n')

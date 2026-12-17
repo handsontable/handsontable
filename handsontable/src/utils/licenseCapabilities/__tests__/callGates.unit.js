@@ -69,7 +69,7 @@ describe('license gates of the plugins that are on in every grid', () => {
    * @returns {string}
    */
   function messageFor(feature) {
-    return `The license key for Handsontable does not include these features: ${feature}. ` +
+    return `The license key for Handsontable DataGrid does not include these features: ${feature}. ` +
       'They are turned off. To add them, contact sales@handsontable.com.';
   }
 

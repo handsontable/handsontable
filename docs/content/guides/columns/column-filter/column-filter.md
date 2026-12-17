@@ -178,6 +178,14 @@ By default, the column menu presents the filtering interface along with other de
 [`dropdownMenu`](@/api/options.md#dropdownmenu) option. To pick the parts of the interface, use the
 `panel` and `conditions` settings of the [`filters`](@/api/options.md#filters) option.
 
+If `panel` leaves out `'buttons'`, the panel has no **OK** and **Cancel** buttons, and Handsontable logs no
+message. Pressing <kbd>**Enter**</kbd> applies the filter only with
+`searchMode: 'apply'`.
+
+Pressing **OK** changes only the parts the panel draws. A condition the panel does not show, such as a
+second condition with `conditions: 1` set through the API, stays on the column. Without the And/Or
+operators in the panel, **OK** joins the conditions with And.
+
 ::: only-for javascript
 
 ::: example #exampleShowFilterItemsOnly --html 1 --js 2 --ts 3

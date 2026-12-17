@@ -93,7 +93,7 @@
       min-block-size: var(--ht-icon-button-hit-area-size);
       padding-block: 0;
       padding-inline: var(--ht-gap-size);
-      border-color: transparent;
+      border-style: none;
       background-color: transparent;
       color: color-mix(in srgb, var(--ht-link-color) 60%, var(--ht-foreground-color));
       // The `ht-button` transition covers `all`, which would fade the focus outline in.

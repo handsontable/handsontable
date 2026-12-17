@@ -204,6 +204,8 @@ const dictionary = {
   [C.MANUAL_MOVE_ROW_STARTED]: ['正在移动行。使用上下方向键移动，按 Enter 键完成，按 Esc 键取消。', '正在移动多行。使用上下方向键移动，按 Enter 键完成，按 Esc 键取消。'],
   [C.MANUAL_MOVE_COLUMN_POSITION]: '已移动到第 [position] 列，共 [count] 列',
   [C.MANUAL_MOVE_ROW_POSITION]: '已移动到第 [position] 行，共 [count] 行',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    '已移动到第 [position] 行，共 [count] 行。母行 [parent]，第 [level] 级，第 [childPosition] 项，共 [childCount] 项。',
   [C.MANUAL_MOVE_BLOCKED]: '无法再向此方向移动。',
   [C.MANUAL_MOVE_FINISHED]: '移动已完成。',
   [C.MANUAL_MOVE_REFUSED]: '不允许此移动。',
@@ -265,6 +267,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '有 [count] 个选项可用。第一个：[first]',
   [C.EDITOR_VALUE_REJECTED]: '值无效。请更正，或按 Esc 键取消。',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '已丢弃不完整的日期。未做任何更改。',
+  [C.VALIDATION_MESSAGES_TITLE]: '错误',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '选择 [column]，第 [row] 行的选项',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: '选择 [column]，[row] 的选项',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '搜索 [column]，第 [row] 行的选项',

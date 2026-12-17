@@ -1,4 +1,5 @@
 import { createShortcutManager } from '../manager';
+import { isKeyDownInProgress, linkKeyDownSource, runAsKeyboardMove } from '../keyDownState';
 
 /**
  * Managers created by a test, torn down in `afterEach`.
@@ -367,6 +368,80 @@ describe('Shortcut Manager', () => {
       pressKey('a', { ctrlKey: true });
 
       expect(controlMetaSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('isKeyDownInProgress', () => {
+    it('is true only while its own manager handles the `keydown`', () => {
+      const seen: Record<string, boolean> = {};
+      const managerB = createTestManager();
+      const managerA = createTestManager({
+        beforeKeyDown: () => {
+          seen.own = isKeyDownInProgress(managerA);
+          seen.other = isKeyDownInProgress(managerB);
+        },
+      });
+
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+
+      expect(seen).toEqual({ own: true, other: false });
+      expect(isKeyDownInProgress(managerA)).toBe(false);
+    });
+
+    it('counts a key a linked manager handles, and stops once the link is removed', () => {
+      const seen: boolean[] = [];
+      const host = createTestManager();
+      const menu = createTestManager({
+        beforeKeyDown: () => {
+          seen.push(isKeyDownInProgress(host));
+        },
+      });
+      const unlink = linkKeyDownSource(host, menu);
+
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      unlink();
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+
+      expect(seen).toEqual([true, false]);
+      expect(isKeyDownInProgress(host)).toBe(false);
+    });
+
+    it('does not count a key of the host for the linked manager', () => {
+      let seen: boolean | null = null;
+      const menu = createTestManager();
+      const host = createTestManager({
+        beforeKeyDown: () => {
+          seen = isKeyDownInProgress(menu);
+        },
+      });
+
+      linkKeyDownSource(host, menu);
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+
+      expect(seen).toBe(false);
+    });
+
+    it('is true for its own manager only while a keyboard move runs, also when the move throws', () => {
+      const manager = createTestManager();
+      const other = createTestManager();
+      const seen: boolean[] = [];
+
+      runAsKeyboardMove(manager, () => {
+        seen.push(isKeyDownInProgress(manager), isKeyDownInProgress(other));
+        runAsKeyboardMove(manager, () => seen.push(isKeyDownInProgress(manager)));
+        seen.push(isKeyDownInProgress(manager));
+      });
+
+      expect(seen).toEqual([true, false, true, true]);
+      expect(isKeyDownInProgress(manager)).toBe(false);
+      expect(() => runAsKeyboardMove(manager, () => {
+        throw new Error('move');
+      })).toThrow('move');
+      expect(isKeyDownInProgress(manager)).toBe(false);
+    });
+
+    it('is not a member of the manager', () => {
+      expect('isKeyDownInProgress' in createTestManager()).toBe(false);
     });
   });
 });

@@ -35,6 +35,22 @@ const SUBSCRIPTION_HARD_STOP = Date.parse('2027-12-01T00:00:00Z'); // past the g
 // The perpetual fixture covers builds released on or before 2027-08-12.
 const BUILD_COVERED = '30/06/2027';
 const BUILD_PAST_MAINTENANCE = '30/09/2027';
+// The console copy of a missing and of an invalid key. Both point a developer, or the AI agent
+// writing the code, to the two ways of getting a key without buying one.
+const LICENSE_KEY_HELP_LINES = [
+  'To set up your license key, see https://handsontable.com/docs/javascript-data-grid/license-key/.',
+  'To get a free trial key, go to https://handsontable.com/evaluation/.',
+  'For a non-commercial project, apply for a sponsored license at https://handsontable.com/sponsorship/.',
+  'If you need any help, contact us at support@handsontable.com.',
+];
+const MISSING_KEY_CONSOLE_MESSAGE = [
+  'The license key for Handsontable DataGrid is missing. Use your purchased key to activate the product.',
+  ...LICENSE_KEY_HELP_LINES,
+].join('\n');
+const INVALID_KEY_CONSOLE_MESSAGE = [
+  'The license key for Handsontable DataGrid is invalid.',
+  ...LICENSE_KEY_HELP_LINES,
+].join('\n');
 
 describe('entitlement license notification (via _injectProductInfo)', () => {
   let _injectProductInfo;
@@ -73,7 +89,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
 
       expect(console.warn).toHaveBeenCalledTimes(1);
       expect(console.warn).toHaveBeenCalledWith(
-        'Your Handsontable license key expires in 10 days. ' +
+        'Your Handsontable DataGrid license key expires in 10 days. ' +
         'To continue using Handsontable, you need to purchase a license.'
       );
       expect(console.error).not.toHaveBeenCalled();
@@ -86,7 +102,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       const { node } = inject(TRIAL_KEY, { now: TRIAL_LAST_DAY });
 
       expect(console.warn).toHaveBeenCalledWith(
-        'Your Handsontable license key expires today. ' +
+        'Your Handsontable DataGrid license key expires today. ' +
         'To continue using Handsontable, you need to purchase a license.'
       );
       expect(console.error).not.toHaveBeenCalled();
@@ -97,7 +113,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       const { node, bar } = inject(TRIAL_KEY, { now: TRIAL_SOFT_STOP });
 
       expect(console.error).toHaveBeenCalledWith(
-        'Your Handsontable trial license key expired on 2026-09-26 (UTC). ' +
+        'Your Handsontable DataGrid trial license key expired on 2026-09-26 (UTC). ' +
         'To continue using Handsontable, you need to purchase a license.'
       );
       // The badge popover auto-opens with these same two sentences, and the bar stays anyway: it is
@@ -105,7 +121,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       // dismissed. See the note on `entitlementDomMessages` in `helpers/mixed.ts`.
       expect(node).not.toBe(null);
       expect(bar()).toBe(
-        'Your Handsontable license key has expired. To continue using Handsontable, you need to ' +
+        'Your Handsontable DataGrid license key has expired. To continue using Handsontable, you need to ' +
         'purchase a license. <a href="mailto:sales@handsontable.com">Contact Sales</a>.'
       );
     });
@@ -114,7 +130,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       const { node } = inject(TRIAL_KEY, { now: TRIAL_HARD_STOP });
 
       expect(console.error).toHaveBeenCalledWith(
-        'Your Handsontable trial license key expired on 2026-09-26 (UTC). You may no longer use ' +
+        'Your Handsontable DataGrid trial license key expired on 2026-09-26 (UTC). You may no longer use ' +
         'Handsontable under the trial license. To continue using the software, contact ' +
         'sales@handsontable.com to purchase a valid license.'
       );
@@ -143,7 +159,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       inject(SUBSCRIPTION_KEY, { now: SUBSCRIPTION_NOTICE });
 
       expect(console.warn).toHaveBeenCalledWith(
-        'Your Handsontable subscription license expires on 2027-08-12 (UTC). ' +
+        'Your Handsontable DataGrid subscription license expires on 2027-08-12 (UTC). ' +
         'To renew your license, contact sales@handsontable.com.'
       );
     });
@@ -152,7 +168,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       const { node } = inject(SUBSCRIPTION_KEY, { now: SUBSCRIPTION_SOFT_STOP });
 
       expect(console.error).toHaveBeenCalledWith(
-        'Your Handsontable subscription license expired on 2027-08-12 (UTC). To continue using the ' +
+        'Your Handsontable DataGrid subscription license expired on 2027-08-12 (UTC). To continue using the ' +
         'software, contact sales@handsontable.com to purchase a valid license key.'
       );
       expect(node).toBe(null);
@@ -162,7 +178,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       const { node } = inject(SUBSCRIPTION_KEY, { now: SUBSCRIPTION_HARD_STOP });
 
       expect(console.error).toHaveBeenCalledWith(
-        'Your Handsontable subscription license expired on 2027-08-12 (UTC). To continue using the ' +
+        'Your Handsontable DataGrid subscription license expired on 2027-08-12 (UTC). To continue using the ' +
         'software, contact sales@handsontable.com to purchase a valid license key.'
       );
       expect(node).toBe(null);
@@ -177,7 +193,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
         inject(key, { now: SUBSCRIPTION_NOTICE });
 
         expect(console.warn).toHaveBeenCalledWith(
-          'Your Handsontable subscription license expires on 2027-08-12 (UTC). ' +
+          'Your Handsontable DataGrid subscription license expires on 2027-08-12 (UTC). ' +
           'To renew your license, contact sales@handsontable.com.'
         );
       });
@@ -200,7 +216,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       });
 
       expect(console.error).toHaveBeenCalledWith(
-        'The license key for Handsontable expired on 2027-08-12, and is not valid for the installed ' +
+        'The license key for Handsontable DataGrid expired on 2027-08-12, and is not valid for the installed ' +
         `version ${process.env.HOT_VERSION}. Renew your license key or downgrade to a version ` +
         'released on or before 2027-08-12. If you need any help, contact us at sales@handsontable.com.'
       );
@@ -232,14 +248,14 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       expect(console.warn).not.toHaveBeenCalled();
       expect(console.error).not.toHaveBeenCalled();
       expect(node).not.toBe(null);
-      expect(bar()).toContain('Your Handsontable license key has expired.');
+      expect(bar()).toContain('Your Handsontable DataGrid license key has expired.');
     });
 
     it('should keep the bar quiet and the console loud with no-ui-warns', () => {
       const { node } = inject(TRIAL_NO_UI_WARNS_KEY, { now: TRIAL_SOFT_STOP });
 
       expect(console.error).toHaveBeenCalledWith(
-        'Your Handsontable trial license key expired on 2026-09-26 (UTC). ' +
+        'Your Handsontable DataGrid trial license key expired on 2026-09-26 (UTC). ' +
         'To continue using Handsontable, you need to purchase a license.'
       );
       expect(node).toBe(null);
@@ -252,7 +268,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       });
 
       expect(console.error).toHaveBeenCalledWith(expect.stringContaining(
-        'The license key for Handsontable expired on 2027-08-12'
+        'The license key for Handsontable DataGrid expired on 2027-08-12'
       ));
       expect(node).toBe(null);
     });
@@ -268,7 +284,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       inject(NO_UI_WARNS_KEY, { now: SUBSCRIPTION_NOTICE });
 
       expect(console.warn).toHaveBeenCalledWith(
-        'Your Handsontable subscription license expires on 2027-08-12 (UTC). ' +
+        'Your Handsontable DataGrid subscription license expires on 2027-08-12 (UTC). ' +
         'To renew your license, contact sales@handsontable.com.'
       );
     });
@@ -281,20 +297,14 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
     it('should treat a key granting only another product as invalid, with no bar', () => {
       const { node } = inject(HF_ONLY_KEY, { now: SUBSCRIPTION_RUNNING });
 
-      expect(console.warn).toHaveBeenCalledWith(
-        'The license key for Handsontable is invalid. If you need any help, contact us at ' +
-        'support@handsontable.com.'
-      );
+      expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
       expect(node).toBe(null);
     });
 
     it('should treat a tampered key as invalid, with no bar', () => {
       const { node } = inject(`${SUBSCRIPTION_KEY.slice(0, -3)}00]`, { now: SUBSCRIPTION_RUNNING });
 
-      expect(console.warn).toHaveBeenCalledWith(
-        'The license key for Handsontable is invalid. If you need any help, contact us at ' +
-        'support@handsontable.com.'
-      );
+      expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
       expect(node).toBe(null);
     });
 
@@ -306,10 +316,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       it(`should treat ${form} as invalid`, () => {
         inject(key, { now: SUBSCRIPTION_RUNNING });
 
-        expect(console.warn).toHaveBeenCalledWith(
-          'The license key for Handsontable is invalid. If you need any help, contact us at ' +
-          'support@handsontable.com.'
-        );
+        expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
       });
     });
   });
@@ -318,19 +325,17 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
     it('should keep reporting a missing key in the console, and no longer in a bar', () => {
       const { node } = inject(undefined, { now: SUBSCRIPTION_RUNNING });
 
-      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(
-        'The license key for Handsontable is missing.'
-      ));
-      // The console message is untouched; only the bar gave way to the blocking modal.
+      expect(console.warn).toHaveBeenCalledWith(MISSING_KEY_CONSOLE_MESSAGE);
+      // Only the bar gave way to the blocking modal.
       expect(node).toBe(null);
     });
 
     it('should report the non-commercial key as invalid, without a bar (Handsontable 19.0)', () => {
       const { node } = inject('non-commercial-and-evaluation', { now: SUBSCRIPTION_RUNNING });
 
-      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(
-        'The license key for Handsontable is invalid.'
-      ));
+      // The key an AI agent still writes from older docs: the message sends it to a trial or a
+      // sponsored license.
+      expect(console.warn).toHaveBeenCalledWith(INVALID_KEY_CONSOLE_MESSAGE);
       expect(console.error).not.toHaveBeenCalled();
       expect(node).toBe(null);
     });
@@ -339,7 +344,7 @@ describe('entitlement license notification (via _injectProductInfo)', () => {
       const { node } = inject('00000-00000-00000-00000-00000', { now: SUBSCRIPTION_RUNNING });
 
       expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(
-        'The license key for Handsontable is invalid.'
+        'The license key for Handsontable DataGrid is invalid.'
       ));
       expect(node).toBe(null);
     });

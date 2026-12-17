@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed `getSourceDataAtCol()` returning too few values when the `nestedRows` option is on, and not following the row count that a `modifySourceLength` hook reports.",
+  "type": "fixed",
+  "issueOrPR": 14695,
+  "breaking": false,
+  "framework": "none"
+}

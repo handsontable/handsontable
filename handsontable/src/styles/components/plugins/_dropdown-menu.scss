@@ -234,6 +234,10 @@
         cursor: pointer;
         transition: var(--ht-table-transition) background ease-in-out;
 
+        &.ht-menu__item--custom {
+          cursor: auto;
+        }
+
         &:not(&.ht-menu__item--custom, &.ht-menu__item--disabled) {
           &:hover {
             background: color-mix(in srgb, var(--ht-menu-item-hover-color) var(--ht-menu-item-hover-color-opacity, 100%), transparent);

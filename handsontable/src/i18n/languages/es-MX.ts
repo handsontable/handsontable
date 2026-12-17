@@ -220,6 +220,8 @@ const dictionary = {
   ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: 'Movida a la columna [position] de [count]',
   [C.MANUAL_MOVE_ROW_POSITION]: 'Movida a la fila [position] de [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Movida a la fila [position] de [count]. Fila padre [parent], nivel [level], [childPosition] de [childCount].',
   [C.MANUAL_MOVE_BLOCKED]: 'No se puede mover más en esta dirección.',
   [C.MANUAL_MOVE_FINISHED]: 'Movimiento terminado.',
   [C.MANUAL_MOVE_REFUSED]: 'Este movimiento no está permitido.',
@@ -285,6 +287,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] opciones disponibles. Primera: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Valor no válido. Corríjalo o presione Escape para cancelar.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Fecha incompleta descartada. No se cambió nada.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Error',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Seleccionar opciones de [column], fila [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Seleccionar opciones de [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Buscar opciones de [column], fila [row]',

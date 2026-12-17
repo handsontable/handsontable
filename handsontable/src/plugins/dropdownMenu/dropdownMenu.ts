@@ -765,6 +765,7 @@ export class DropdownMenu extends BasePlugin {
     const retiredKeys = this.#collectRetiredKeys(pluginSections);
     let itemsPattern: unknown = settings;
     let sections: DropdownMenuSection[] = [];
+    const listedNames = new Map<string, string>();
     // A section listed twice is drawn once: its `render` moves the same controls.
     const addSection = (section: DropdownMenuSection) => {
       if (!sections.some(listed => listed.key === section.key)) {
@@ -782,6 +783,10 @@ export class DropdownMenu extends BasePlugin {
 
         if (pluginSection) {
           if (!isHidden(pluginSection)) {
+            if (!listedNames.has(pluginSection.key)) {
+              listedNames.set(pluginSection.key, entry as string);
+            }
+
             addSection(pluginSection);
           }
 
@@ -791,7 +796,7 @@ export class DropdownMenu extends BasePlugin {
           // after a section draws nothing next to it, so it is no item to report.
           if (reportsOrder && entry !== SEPARATOR) {
             // Every section listed so far stands before this item, not only the last one.
-            sections.forEach(section => this.#warnAboutSectionOrder(section));
+            sections.forEach(section => this.#warnAboutSectionOrder(section, listedNames.get(section.key)));
           }
 
           items.push(entry);
@@ -1058,11 +1063,16 @@ export class DropdownMenu extends BasePlugin {
    * so the list should end with them.
    *
    * @param {DropdownMenuSection} section The section listed before an item.
+   * @param {string} [listedName] The key the list placed the section with, when it is a key the section retired.
    */
-  #warnAboutSectionOrder(section: DropdownMenuSection) {
+  #warnAboutSectionOrder(section: DropdownMenuSection, listedName?: string) {
+    const subject = listedName && listedName !== section.key
+      ? `The "${listedName}" entry of the \`dropdownMenu\` list places the "${section.key}" section, which`
+      : `The "${section.key}" section of the \`dropdownMenu\` list`;
+
     warnOnce(this.hot, `dropdownMenu.section-order:${section.key}`,
-      `The "${section.key}" section of the \`dropdownMenu\` list stands before a menu item. Sections are drawn ` +
-      'below the items of the column menu, so list them after the items.');
+      `${subject} stands before a menu item. Sections are drawn below the items of the column menu, so list them ` +
+      'after the items.');
   }
 
   /**

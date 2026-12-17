@@ -472,8 +472,8 @@ export class Menu {
    */
   #hoveredRowInSections = -1;
   /**
-   * The row of the item the last `mouseover` named, or `-1`. It counts as pointed at only once a `mousemove`
-   * follows.
+   * The row of the item the last `mouseover` named, or `-1` once the pointer is off that item. It counts as
+   * pointed at only once a `mousemove` follows.
    */
   #rowUnderPointer = -1;
   /**
@@ -1014,6 +1014,16 @@ export class Menu {
       this.eventManager.addEventListener(list, 'mousedown', event => this.#onItemPress(event as MouseEvent)),
       this.eventManager.addEventListener(list, 'touchstart', event => this.#onItemPress(event)),
       this.eventManager.addEventListener(list, 'mouseup', event => this.#onItemRelease(event as MouseEvent)),
+      this.eventManager.addEventListener(list, 'mouseout', (event) => {
+        const { relatedTarget } = event as MouseEvent;
+
+        if (
+          (relatedTarget as Partial<Node> | null)?.nodeType !== 1
+          || this.#list!.getIndexOf(relatedTarget as Element) < 0
+        ) {
+          this.#rowUnderPointer = -1;
+        }
+      }),
       this.eventManager.addEventListener(list, 'touchend', event => this.#onItemRelease(event)),
       this.eventManager.addEventListener(list, 'contextmenu', (event) => {
         event.preventDefault();
@@ -1580,6 +1590,8 @@ export class Menu {
     this.#mountedSections = null;
     this.#keyboardInSections = false;
     this.#lastItemRow = -1;
+    this.#rowUnderPointer = -1;
+    this.#hoveredRowInSections = -1;
 
     this.container.removeAttribute(SECTIONS_ATTRIBUTE);
     this.container.removeAttribute('tabindex');
@@ -1860,10 +1872,12 @@ export class Menu {
   }
 
   /**
-   * Closes every open sub menu. A throw from one stops the rest and reaches the caller, as every
-   * other teardown here does.
+   * Closes every open sub menu, and drops the hover timers that would open one or switch to one: with every
+   * sub-menu closed on purpose, a hover armed before is no longer what the user does. A throw from one stops the
+   * rest and reaches the caller, as every other teardown here does.
    */
   closeAllSubMenus() {
+    this.#clearHoverSubMenuTimers();
     this.#items.forEach((item, row) => {
       this.closeSubMenu(row);
     });

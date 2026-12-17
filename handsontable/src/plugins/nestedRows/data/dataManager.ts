@@ -5,6 +5,7 @@ import { arrayEach } from '../../../helpers/array';
 import { warnOnce } from '../../../helpers/console';
 import type { NestedRows } from '../nestedRows';
 import { recordMetaRowsShift } from '../../../dataMap/dataJournal';
+import type { IndexMap } from '../../../translations';
 
 type ReadTreeResult = number | { result: unknown; end: boolean };
 
@@ -43,6 +44,12 @@ export interface RowTreePosition extends RowSetPosition {
  * itself when it was not an array.
  */
 type ChildrenState = RowObject[] | { readonly value: unknown };
+
+/**
+ * The last version a cache was given. All the managers share it: `updateSettings()` builds a new manager, and an undo
+ * step in progress compares a shape of the old one with a shape of the new one.
+ */
+let lastShapeVersion = 0;
 
 /**
  * The shape of the nested source at one moment, as `DataManager#captureShape()` returns it.
@@ -141,7 +148,7 @@ class DataManager {
     nodeInfo: new WeakMap<object, NodeInfo>()
   };
   /**
-   * Advances every time the cache is rebuilt, which every change of the tree's shape does, so a
+   * Changes every time the cache is rebuilt, which every change of the tree's shape does, so a
    * shape capture can tell whether anything moved since the previous one.
    */
   #shapeVersion = 0;
@@ -245,6 +252,30 @@ class DataManager {
   }
 
   /**
+   * Tells whether the source still holds exactly the rows a shape recorded, in whatever order. Data replaced or
+   * extended since holds other rows, and restoring the shape would drop them.
+   *
+   * @param {object} shape The shape to check.
+   * @returns {boolean}
+   */
+  canRestoreShape(shape: NestedRowsShape): boolean {
+    if (shape.data !== this.data) {
+      return false;
+    }
+
+    let count = shape.roots.length;
+
+    shape.children.forEach((state) => {
+      count += Array.isArray(state) ? state.length : 0;
+    });
+
+    const isKnown = (node: RowObject) => this.getRowIndex(node) !== null;
+
+    return count === this.countAllRows() && shape.roots.every(isKnown) &&
+      Array.from(shape.children.values()).every(state => !Array.isArray(state) || state.every(isKnown));
+  }
+
+  /**
    * Puts the nested source back into a shape `captureShape()` returned. The arrays the host holds are
    * refilled in place, so the host keeps seeing the grid's data.
    *
@@ -296,7 +327,8 @@ class DataManager {
    * @private
    */
   rewriteCache() {
-    this.#shapeVersion += 1;
+    lastShapeVersion += 1;
+    this.#shapeVersion = lastShapeVersion;
     this.invalidateSetPositions();
     this.cache = {
       levels: [],
@@ -1025,6 +1057,46 @@ class DataManager {
   }
 
   /**
+   * Captures, by row object, which rows the other plugins trim or hide (TrimRows, Filters, HiddenRows). Their index
+   * maps hold physical indexes, so a row move, which rewrites the tree under fixed indexes, would leave the flag of a
+   * row on the row that takes its place. Call it while the collapsed parents are expanded: `CollapsingUI` keeps those.
+   *
+   * @returns {Function} Puts each row's flags back at the row's new physical index.
+   */
+  captureRowVisibility(): () => void {
+    const { trimmingMapsCollection, hidingMapsCollection } = this.hot.rowIndexMapper;
+    const maps = [trimmingMapsCollection, hidingMapsCollection]
+      .flatMap(collection => collection.get() as IndexMap[])
+      .filter(map => map.getValues().includes(true));
+    const rows: (RowObject | null)[] = maps.length > 0 ? this.cache.rows.slice() : [];
+
+    const restore = () => {
+      maps.forEach((map) => {
+        const values = map.getValues();
+        const next = values.slice();
+
+        rows.forEach((row, physicalRow) => {
+          const newPhysicalRow = row === null ? null : this.getRowIndex(row);
+
+          if (newPhysicalRow !== null) {
+            next[newPhysicalRow] = values[physicalRow];
+          }
+        });
+
+        map.setValues(next);
+      });
+    };
+
+    // One update of the row index for all the maps, so no listener sees one of them moved and another one not yet.
+    return () => {
+      if (maps.length > 0) {
+        // Flushed at once, also inside a batch of the application: the cell meta is written by visual index next.
+        this.hot._batchExecutionWithoutHooks(restore, true);
+      }
+    };
+  }
+
+  /**
    * Moves the cell meta of a relocated block of rows, so meta stored between the block's old and
    * new position moves with its data.
    *
@@ -1524,7 +1596,8 @@ class DataManager {
    *
    */
   moveRow(fromIndex: number, toIndex: number, moveToCollapsed: boolean, moveToLastChild: boolean) {
-    const moveToLastRow = toIndex === this.hot.countRows();
+    // Counted in the source, as the index is: the grid shows fewer rows when another plugin trims some.
+    const moveToLastRow = toIndex === this.cache.rows.length;
     const fromParent = this.getRowParent(fromIndex)!;
     const indexInFromParent = this.getRowIndexWithinParent(fromIndex);
     const elemToMove = fromParent.__children!.slice(indexInFromParent, indexInFromParent + 1);

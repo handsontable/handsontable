@@ -93,6 +93,41 @@ export class RadioGroupUI extends BaseUI {
   }
 
   /**
+   * Update element: the legend and the choice labels follow the grid's language, which can change while the
+   * plugin keeps its controls. A text is written only when it differs, as `update()` runs on every read of
+   * `element`.
+   */
+  update() {
+    if (!this.isBuilt() || !this.#group) {
+      return;
+    }
+
+    const options = this.options as unknown as RadioGroupUIOptions;
+    const { element } = this.#group;
+    const legend = element.querySelector('legend');
+    const legendText = String(this.translateIfPossible(options.legend));
+
+    if (legend && legend.textContent !== legendText) {
+      legend.textContent = legendText;
+    }
+
+    element.querySelectorAll<HTMLInputElement>('.ht-radio__input').forEach((input) => {
+      const choice = options.choices.find(({ value }) => value === input.value);
+      const text = input.closest('.ht-radio')?.querySelector('.ht-radio__label');
+
+      if (!choice || !text) {
+        return;
+      }
+
+      const labelText = String(this.translateIfPossible(choice.label));
+
+      if (text.textContent !== labelText) {
+        text.textContent = labelText;
+      }
+    });
+  }
+
+  /**
    * Gets the checked value.
    *
    * @returns {string|null}

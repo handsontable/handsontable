@@ -8,6 +8,7 @@ import {
   buildMergeBack,
   extractSection,
   insertSection,
+  raiseCategoryHeadings,
   unmatchedCommits,
 } from '../patch-merge-back.mjs';
 
@@ -65,6 +66,16 @@ test('inserting a section twice keeps one copy', () => {
   const once = insertSection(changelog(section('2.0.0', 5)), section('2.0.1', 7), '2.0.1');
 
   assert.equal(insertSection(once, section('2.0.1', 7), '2.0.1'), once);
+});
+
+test('category headings that skip a level are raised, the rest of the section stays', () => {
+  const skipped = '## 2.0.1\n\n#### Added\n- A #### b\n\n#### Fixed\n- C';
+
+  assert.equal(raiseCategoryHeadings(skipped), '## 2.0.1\n\n### Added\n- A #### b\n\n### Fixed\n- C');
+
+  const nested = '## 2.0.1\n\n### Fixed\n\n#### Core\n- C';
+
+  assert.equal(raiseCategoryHeadings(nested), nested, 'a level 4 heading under a level 3 one skips nothing');
 });
 
 test('a release commit is matched by the pull request it picks, not by one it mentions', () => {
@@ -183,6 +194,18 @@ test('an LTS patch brings its docs changelog only, so the next minor still lists
   });
 });
 
+test('a section from a line with level 4 category headings lands at level 3, as develop has them', () => {
+  withRelease(({ cwd, git }) => {
+    for (const isLts of [true, false]) {
+      const { commit } = buildMergeBack({ ...INPUT, isLts, cwd });
+
+      for (const page of ['changelog/changelog.md', 'changelog-2/changelog-2.md']) {
+        assert.match(extractSection(git('show', `${commit}:${DOCS}/${page}`), '2.0.1'), /^### Fixed$/m, page);
+      }
+    }
+  });
+});
+
 test('a version develop already passed is never lowered', () => {
   withRelease(({ cwd, git, commit }) => {
     git('checkout', '--quiet', 'develop');
@@ -224,6 +247,23 @@ test('a missing changelog-N section is reported, not fatal', () => {
     git('update-ref', 'refs/remotes/origin/release/2.0.1', 'release/2.0.1');
 
     assert.match(buildMergeBack({ ...INPUT, isLts: false, cwd }).body, /changelog-2\.md.*no 2\.0\.1 section/);
+  });
+});
+
+test('an entry that only looks published stays on develop, and the description asks a person to decide', () => {
+  withRelease(({ cwd, git, commit }) => {
+    git('checkout', '--quiet', 'develop');
+    commit('Fix seven, reported in an issue', {
+      '.changelogs/7.json': JSON.stringify({ ...JSON.parse(entry(7)), issuesOrigin: 'public', title: 'Fixed seven, in the words of develop.' }),
+    });
+    git('update-ref', 'refs/remotes/origin/develop', 'develop');
+
+    const { commit: merge, body } = buildMergeBack({ ...INPUT, isLts: false, cwd });
+
+    assert.match(git('ls-tree', '-r', '--name-only', merge), /^\.changelogs\/7\.json$/m);
+    assert.match(body, /### To do by hand\n\n- \[ \] `\.changelogs\/7\.json`: #7 is already cited in \[2\.0\.1\]/);
+    assert.doesNotMatch(body, /8\.json/);
+    assert.doesNotMatch(buildMergeBack({ ...INPUT, isLts: true, cwd }).body, /7\.json/, 'the next minor lists an LTS fix again');
   });
 });
 
