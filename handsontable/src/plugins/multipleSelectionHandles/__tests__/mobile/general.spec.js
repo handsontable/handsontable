@@ -61,13 +61,13 @@ describe('MultipleSelectionHandles', () => {
     await selectCell(0, 0);
 
     const topSelectionHandle = spec().$container
-      .find('.topSelectionHandle');
+      .find('.ht_master .htBorders div:first-child .topSelectionHandle');
     const topSelectionHandleHitArea = spec().$container
-      .find('.topSelectionHandle-HitArea');
+      .find('.ht_master .htBorders div:first-child .topSelectionHandle-HitArea');
     const bottomSelectionHandle = spec().$container
-      .find('.bottomSelectionHandle');
+      .find('.ht_master .htBorders div:first-child .bottomSelectionHandle');
     const bottomSelectionHandleHitArea = spec().$container
-      .find('.bottomSelectionHandle-HitArea');
+      .find('.ht_master .htBorders div:first-child .bottomSelectionHandle-HitArea');
 
     expect(topSelectionHandle.is(':visible')).toBe(true);
     expect(topSelectionHandleHitArea.is(':visible')).toBe(true);
@@ -94,6 +94,11 @@ describe('MultipleSelectionHandles', () => {
 
     getPlugin('contextMenu').menu.getNavigator().toFirstItem();
 
+    const menuItems = $('.htContextMenu').eq(0).find('.ht-menu__list > li');
+
+    expect(menuItems.size()).toBeGreaterThan(0);
+    expect($('.htContextMenu').eq(0).find('.ht_master').size()).toBe(0);
+
     const topSelectionHandle = $('.htContextMenu').eq(0)
       .find('.topSelectionHandle');
     const topSelectionHandleHitArea = $('.htContextMenu').eq(0)
@@ -119,6 +124,11 @@ describe('MultipleSelectionHandles', () => {
     await dropdownMenu(0);
 
     await waitForNextAnimationFrames(2);
+
+    const menuItems = $('.htDropdownMenu').eq(0).find('.ht-menu__list > li');
+
+    expect(menuItems.size()).toBeGreaterThan(0);
+    expect($('.htDropdownMenu').eq(0).find('.ht_master').size()).toBe(0);
 
     const topSelectionHandle = $('.htDropdownMenu').eq(0)
       .find('.topSelectionHandle');
