@@ -29,6 +29,7 @@
 - Lint: `npm run lint --prefix wrappers/angular-wrapper` (ESLint 9 flat config in `eslint.config.js`; the monorepo root stays on ESLint 8)
 - Gotcha: Tests use `NODE_OPTIONS=--openssl-legacy-provider`
 - Gotcha: `peerDependencies["@angular/core"]` (`>=16.0.0 <23.0.0`) is the support matrix, not the Angular version we build with. The partial-Ivy `minVersion` in the built `fesm2022` bundle (12.0.0 and 14.0.0) is what lets Angular 16+ link the package. After a compiler bump, grep `minVersion` in `dist/hot-table/fesm2022/*.mjs` and build a consumer app on the oldest supported major against `npm pack` output before changing the range.
+- Gotcha: the [Supported frameworks](../../docs/content/guides/technical-specification/supported-frameworks/supported-frameworks.md) guide restates that range in the first row of its table (`16 to 22`). A changed range fails `scripts/__tests__/supported-frameworks-table.test.mjs` (root `test:tooling`) until the row matches.
 - **Test paradigm:** the presence gate covers `wrappers/**` — a wrapper source change must ship a matching test. The Jest suite here is **jsdom** (inputs, lifecycle, change detection). Anything user-visible / real-browser goes to **Playwright E2E** in `tests/e2e/` — see the `handsontable-playwright-e2e` skill (NgZone / `runOutsideAngular` gotchas in its `references/wrappers.md`). Local gates + exact rules: `.ai/LOCAL-ENFORCEMENT.md`.
 
 ## Common Pitfalls
