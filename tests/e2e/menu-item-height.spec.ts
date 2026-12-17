@@ -52,4 +52,29 @@ test.describe('menu item height', { tag: THEMES_TAG }, () => {
     // A plain item keeps the height of a grid row.
     expect(regular).toBeLessThan(TALL_RENDERER_HEIGHT);
   });
+
+  test('gives a plain item the height of a grid row in the theme', async({ page }) => {
+    await menu.openContextMenuByKeyboard();
+
+    const item = page.locator(`${CONTEXT_MENU} > .ht-menu__list > .ht-menu__item`).first();
+    const { height, expected } = await item.evaluate((element) => {
+      const probe = document.createElement('div');
+
+      probe.style.cssText = 'position:absolute;visibility:hidden;'
+        + 'height:calc(var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px)';
+      element.appendChild(probe);
+
+      const result = {
+        height: element.getBoundingClientRect().height,
+        expected: probe.getBoundingClientRect().height,
+      };
+
+      probe.remove();
+
+      return result;
+    });
+
+    expect(expected).toBeGreaterThan(0);
+    expect(Math.abs(height - expected)).toBeLessThanOrEqual(0.5);
+  });
 });
