@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "15.0.0/react-table-editor-false",
+      "severity": "review",
+      "line": 4
+    },
+    {
+      "ruleId": "15.0.0/react-table-editor-false",
+      "severity": "review",
+      "line": 11
+    }
+  ]
+}

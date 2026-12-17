@@ -1,0 +1,75 @@
+{
+  "rules": [
+    {
+      "id": "15.0.0/dependencies",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": true,
+      "bump": {
+        "handsontable": "15.0.0",
+        "@handsontable/react-wrapper": "15.0.0",
+        "@handsontable/vue3": "15.0.0",
+        "@handsontable/react": "15.0.0",
+        "@handsontable/angular": "15.0.0",
+        "@handsontable/vue": "15.0.0"
+      },
+      "replaced": {
+        "@handsontable/react": "has a successor since 15.0, and 17.0 removed it. Use the functional wrapper, @handsontable/react-wrapper, and update your imports: https://handsontable.com/docs/javascript-data-grid/migration-from-14.6-to-15.0"
+      }
+    },
+    {
+      "id": "15.0.0/dependency-pikaday",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": false,
+      "reportMissing": [
+        {
+          "name": "pikaday",
+          "range": "1.8.2",
+          "shippedIn": "14.6.2",
+          "whenFact": "imports-original-pikaday",
+          "onlyIfDependsOn": [
+            "handsontable",
+            "@handsontable/react-wrapper",
+            "@handsontable/angular-wrapper",
+            "@handsontable/vue3",
+            "@handsontable/react",
+            "@handsontable/angular",
+            "@handsontable/vue"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "name": "imports-original-pikaday",
+          "when": {
+            "import": "pikaday"
+          }
+        }
+      ]
+    },
+    {
+      "id": "15.0.0/dependency-hyperformula",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": false,
+      "severity": "review",
+      "reportPresent": [
+        {
+          "name": "hyperformula",
+          "unlessRange": ">=3.0.0",
+          "onlyIfDependsOn": [
+            "handsontable",
+            "@handsontable/react-wrapper",
+            "@handsontable/angular-wrapper",
+            "@handsontable/vue3",
+            "@handsontable/react",
+            "@handsontable/angular",
+            "@handsontable/vue"
+          ],
+          "message": "Check your hyperformula range, and raise it to ^3.0.0. Handsontable 15.1 moved from HyperFormula 2 to HyperFormula 3. Keep 2.x only in a project pinned to Handsontable 15.0. HyperFormula 3 has breaking changes of its own: https://hyperformula.handsontable.com/guide/migration-from-2.x-to-3.0.html."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,293 @@
+{
+  "generatedBy": "codemod/tools/derive-type-map.mjs (typescript 6.0.3)",
+  "old": {
+    "name": "handsontable",
+    "version": "16.0.1",
+    "entryPointCount": 111
+  },
+  "new": {
+    "name": "handsontable",
+    "version": "16.2.0",
+    "entryPointCount": 116
+  },
+  "entryPoints": {
+    "removed": [],
+    "added": [
+      {
+        "specifier": "handsontable/plugins/dialog",
+        "exports": [
+          {
+            "name": "Dialog",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "DialogConfig",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "Settings",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "TemplateOptions",
+            "kind": "type",
+            "space": "type"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/plugins/emptyDataState",
+        "exports": [
+          {
+            "name": "EmptyDataState",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "EmptyDataStateConfig",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "EmptyDataStateMessage",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "Settings",
+            "kind": "type",
+            "space": "type"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/plugins/loading",
+        "exports": [
+          {
+            "name": "Loading",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "LoadingConfig",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "Settings",
+            "kind": "type",
+            "space": "type"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/plugins/pagination",
+        "exports": [
+          {
+            "name": "DetailedSettings",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "PageSizeOption",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "Pagination",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "PaginationData",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "Settings",
+            "kind": "type",
+            "space": "type"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/settings",
+        "exports": [
+          {
+            "name": "CellMeta",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "CellProperties",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "CellSettings",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "ColumnSettings",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "GridSettings",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "Omit",
+            "kind": "type",
+            "space": "type"
+          }
+        ]
+      }
+    ],
+    "changed": {
+      "handsontable/plugins": {
+        "removed": [],
+        "added": [
+          {
+            "name": "Dialog",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "EmptyDataState",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "Loading",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "Pagination",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      "handsontable/plugins/filters": {
+        "removed": [],
+        "added": [
+          {
+            "name": "FiltersConfig",
+            "kind": "interface",
+            "space": "type"
+          }
+        ]
+      }
+    }
+  },
+  "namespace": {
+    "removed": [],
+    "added": [
+      {
+        "path": "Handsontable.plugins.Dialog",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.plugins.Dialog.Settings",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.EmptyDataState",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.plugins.EmptyDataState.Settings",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.Loading",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.plugins.Loading.Settings",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.Pagination",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.plugins.Pagination.Settings",
+        "kind": "type",
+        "space": "type"
+      }
+    ],
+    "spaceChanged": []
+  },
+  "candidates": [],
+  "wrappers": {
+    "@handsontable/react-wrapper": {
+      "old": {
+        "name": "@handsontable/react-wrapper",
+        "version": "16.0.1",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/react-wrapper",
+        "version": "16.2.0",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    },
+    "@handsontable/angular-wrapper": {
+      "old": {
+        "name": "@handsontable/angular-wrapper",
+        "version": "16.0.1",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/angular-wrapper",
+        "version": "16.2.0",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    },
+    "@handsontable/vue3": {
+      "old": {
+        "name": "@handsontable/vue3",
+        "version": "16.0.1",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/vue3",
+        "version": "16.2.0",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    }
+  }
+}

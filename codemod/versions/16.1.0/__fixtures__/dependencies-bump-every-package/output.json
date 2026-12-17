@@ -1,0 +1,12 @@
+{
+  "name": "grid-app",
+  "dependencies": {
+    "@handsontable/react": "^16.1.0",
+    "@handsontable/react-wrapper": "^16.1.0",
+    "@handsontable/angular": "^16.1.0",
+    "@handsontable/vue": "^16.1.0",
+    "@handsontable/vue3": "^16.1.0",
+    "handsontable": "^16.1.0",
+    "@handsontable/angular-wrapper": "^16.1.0"
+  }
+}

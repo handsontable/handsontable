@@ -1,0 +1,9 @@
+/* Overrides of the 15.3 theme variables */
+.ht-theme-main {
+  --ht-icon-active-button-border-color: #000000;
+  --ht-icon-active-button-background-color: #000001;
+  --ht-icon-active-button-icon-color: #000002;
+  --ht-icon-active-button-hover-border-color: #000003;
+  --ht-icon-active-button-hover-background-color: #000004;
+  --ht-icon-active-button-hover-icon-color: #000005;
+}

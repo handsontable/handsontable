@@ -1,0 +1,9 @@
+/* TODO(handsontable-codemod 16.0.0/container-theme-selector): Check where the theme class of this grid comes from. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+#grid.ht-theme-main {
+  margin: 0;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-theme-selector): Check where the theme class of this grid comes from. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+div.ht-theme-horizon-dark#grid td {
+  color: #333;
+}

@@ -1,0 +1,19 @@
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+hot-table > .handsontable {
+  margin: 0;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+:host > .ht_master {
+  margin: 0;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+[data-grid] > .handsontable {
+  margin: 0;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+.orders.ht-theme-main > .ht_master {
+  margin: 0;
+}

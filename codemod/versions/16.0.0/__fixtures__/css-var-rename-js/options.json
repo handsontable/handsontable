@@ -1,0 +1,8 @@
+{ "only": [
+    "16.0.0/css-icon-button-active-border-color",
+    "16.0.0/css-icon-button-active-background-color",
+    "16.0.0/css-icon-button-active-icon-color",
+    "16.0.0/css-icon-button-active-hover-border-color",
+    "16.0.0/css-icon-button-active-hover-background-color",
+    "16.0.0/css-icon-button-active-hover-icon-color"
+  ] }

@@ -1,0 +1,23 @@
+#grid .handsontable td,
+#grid .ht_master,
+#grid .ht_clone_top,
+.handsontable > .ht_master,
+.handsontable .htFocusCatcher,
+.ht-theme-main .handsontable,
+.ht-wrapper.handsontable,
+#grid .ht-wrapper.handsontable,
+body .htContextMenu,
+.page-body > .htContextMenu,
+#grid.handsontable-host,
+div > .ht_master,
+.htContextMenu > .ht_master,
+.htMenu > .handsontable,
+.handsontableInputHolder > .handsontable,
+.ht-root-wrapper > .handsontable,
+.ht-root-wrapper > .htFocusCatcher,
+.ht-portal > .handsontable,
+.orders-grid.handsontable,
+.grid-host > .ht-theme-main,
+#grid, .handsontable {
+  margin: 0;
+}

@@ -1,0 +1,35 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.0.0/css-icon-button-active-border-color",
+      "severity": "changed",
+      "line": 3
+    },
+    {
+      "ruleId": "16.0.0/css-icon-button-active-background-color",
+      "severity": "changed",
+      "line": 4
+    },
+    {
+      "ruleId": "16.0.0/css-icon-button-active-icon-color",
+      "severity": "changed",
+      "line": 5
+    },
+    {
+      "ruleId": "16.0.0/css-icon-button-active-hover-border-color",
+      "severity": "changed",
+      "line": 6
+    },
+    {
+      "ruleId": "16.0.0/css-icon-button-active-hover-background-color",
+      "severity": "changed",
+      "line": 7
+    },
+    {
+      "ruleId": "16.0.0/css-icon-button-active-hover-icon-color",
+      "severity": "changed",
+      "line": 8
+    }
+  ]
+}

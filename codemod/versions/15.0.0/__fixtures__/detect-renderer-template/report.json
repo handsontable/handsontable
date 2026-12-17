@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "15.0.0/renderer-template",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "15.0.0/renderer-template",
+      "severity": "manual",
+      "line": 11
+    }
+  ]
+}

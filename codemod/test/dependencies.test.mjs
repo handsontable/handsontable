@@ -1121,6 +1121,30 @@ describe('reportMissing and reportPresent', () => {
     assert.deepEqual(await messages(gated, declared, ['imports-moment@.']), ['Drop moment.']);
   });
 
+  it('reportPresent leaves out a package whose every range can resolve to unlessRange', async() => {
+    const present = rule({ reportPresent: [{ name: 'hyperformula', message: 'Raise it.', unlessRange: '^3.0.0' }] });
+    const reported = async sections => (await messages(present, sections)).length === 1;
+
+    for (const range of ['^3.0.0', '^3.1.0', '~3.2.0', '3.0.1', '>=2.0.0', '^2.6.2 || ^3.0.0', '*',
+      'npm:hyperformula@^3']) {
+      assert.equal(await reported({ dependencies: { hyperformula: range } }), false, range);
+    }
+    for (const range of ['^2.6.2', '2.x', '>=2 <3', '^4.0.0', 'latest', 'catalog:', 'workspace:*',
+      'github:handsontable/hyperformula#3.0.0', 'npm:hyperformula@^2']) {
+      assert.equal(await reported({ dependencies: { hyperformula: range } }), true, range);
+    }
+    assert.equal(await reported({
+      dependencies: { hyperformula: '^3.0.0' },
+      peerDependencies: { hyperformula: '^2.6.2' },
+    }), true);
+
+    const orLater = rule({ reportPresent: [{ name: 'hyperformula', message: 'Raise it.', unlessRange: '>=3.0.0' }] });
+
+    for (const [range, count] of [['^4.0.0', 0], ['^3.1.0', 0], ['^2.6.2 || ^3.0.0', 0], ['^2.6.2', 1], ['<3', 1]]) {
+      assert.equal((await messages(orLater, { dependencies: { hyperformula: range } })).length, count, range);
+    }
+  });
+
   it('reportMissing reports a package that is not declared', async() => {
     const missing = rule({ reportMissing: [{ name: 'numbro', message: 'Add numbro.' }] });
 
@@ -1133,6 +1157,11 @@ describe('reportMissing and reportPresent', () => {
 
     assert.deepEqual(problems({ reportPresent: [{ name: 'a', message: 'm' }] }), []);
     assert.match(problems({ reportPresent: [{ name: 'a' }] })[0], /"reportPresent\[0\]\.message" must be a string/);
+    assert.deepEqual(problems({ reportPresent: [{ name: 'a', message: 'm', unlessRange: '^3' }] }), []);
+    assert.match(problems({ reportPresent: [{ name: 'a', message: 'm', unlessRange: 3 }] })[0],
+      /"reportPresent\[0\]\.unlessRange" must be a range/);
+    assert.match(problems({ reportMissing: [{ name: 'a', unlessRange: '^3' }] })[0],
+      /"reportMissing\[0\]\.unlessRange" must be a range/);
     assert.match(problems({ reportMissing: [{ message: 'm' }] })[0], /"reportMissing\[0\]\.name" must be a string/);
     assert.match(problems({ add: [{ name: 'a' }] })[0], /"add\[0\]\.range" must be a string/);
     assert.deepEqual(problems({ add: [{ name: 'a', range: '^1', onlyIfDependsOn: 'handsontable' }] }), []);
