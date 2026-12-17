@@ -157,6 +157,13 @@ ui/               the fields UI; talks to the controller only
 - **State is in attributes**, not classes: `data-ht-*` (`data-ht-collapsed`, `data-ht-start`,
   `data-ht-pivot-*` for the drag), `aria-*`, `hidden`. `data-zone`, `data-chip`, `data-field`,
   `data-drag`, and `data-focus-id` are what the drag code and the tests select by.
+- **An empty zone shows the hint "Drag fields here"** (`PIVOT_DROP_HINT`, `ctx.labels.dropHint`) in both
+  UIs: a `span.ht-pivot-drop-hint` as the only child of the zone's pill list, with the host's own class
+  for its box (`ht-pivot-field-list__hint`, `ht-pivot-toolbar__hint`). The color and the font size are
+  the shared rule's in `_pivot-drag.scss`. The hint is as tall as a pill, so a zone keeps its height
+  when its first field lands. In the bar it is one line with an ellipsis and takes no pointer event,
+  and the insertion line of an empty zone stays under the header (the add button holds
+  `data-drop-end`); in the pane the hint itself holds `data-drop-end`.
 - **The UI root carries the `handsontable` class** and sets its own surface, text color, and font. The
   `ht-button`, `ht-switch`, and `ht-checkbox` rules are scoped to that class, and a plain slot element
   is unstyled (white in dark mode).
@@ -172,14 +179,16 @@ ui/               the fields UI; talks to the controller only
   `ul` of its fields). In both, zones are named groups (`role="group"`) whose pills are a `role="list"`
   of `listitem`s, each with native `button`s (label, remove). The bar has no field list: each zone
   header has an add [+] button that opens a menu of fields. A drag grip is an icon, hidden from
-  assistive technology.
+  assistive technology. The hint of an empty zone ("Drag fields here") is plain text inside the zone's
+  group in both UIs: readable, not a control, not a tab stop, and not hidden. It is no part of a
+  name: the zone keeps its `aria-label` and the add button its own. It is not announced.
   The source/pivot switch is a `button role="switch"`. Menus are the menu library's (`menu`,
   `menuitem`, `menuitemcheckbox`). The value filter is a popup with a focus layer around the shared
   value list of checkboxes. The start prompt is `role="group"` named by its heading.
 - Names: every phrase is a `PIVOT_*` constant. Pane and bar: "Pivot fields"; switch: "Pivot"; search
   (pane): "Search fields"; Reset; "More options"; collapse and expand (pane); zone names (Filters,
   Columns, Rows, Values); pill label = the field or value label; remove = "Remove <label>"; add (bar)
-  = "Add field to <zone>"; swap = "Swap rows and columns"; a menu = the name of its opener.
+  = "Add rows field" (one phrase per zone); swap = "Swap rows and columns"; a menu = the name of its opener.
 - Keyboard: Tab order follows the DOM (pane: header, search, fields, zones; bar: switch, the zones
   with their swap and add buttons and pills, Reset, More). In the field pane the list of fields is one
   tab stop: the arrows, Home, and End move between the checkboxes, and ArrowDown in the search box
@@ -208,8 +217,10 @@ ui/               the fields UI; talks to the controller only
   is silent. The bar names a drop, a removal, a swap, and a reset directly. A change made outside the
   UI is not announced, and neither is one that moves no field (an aggregation, subtotals, a total).
 - Theme: `--ht-*` tokens only; the pill reuses the `--ht-chip-*` tokens; icon buttons keep the 24px
-  target (`--ht-icon-button-hit-area-size`).
-- Proof: `tests/e2e/pivot-fields-ui.spec.ts` (keyboard path with accessible names). The `pivot` entry
+  target (`--ht-icon-button-hit-area-size`). The hint text is `--ht-foreground-color` at
+  `--ht-font-size-small`, in the pane and in the bar.
+- Proof: `tests/e2e/pivot-fields-ui.spec.ts` (keyboard path with accessible names; the hint of the bar
+  with the names of the zones and the add buttons, and a drop on it). The `pivot` entry
   of `tests/a11y/coverage.mjs` names the axe pages `pivot-sidebar` and `pivot-toolbar`.
 
 ## Accessibility plan of the header menu, the context menu entry, and the drill-through

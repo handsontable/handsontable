@@ -5,6 +5,7 @@ import {
   type PivotFieldsUi,
   type PivotGeometry,
   type PivotPageOptions,
+  type PivotZone,
 } from '../fixtures/pages/PivotPage';
 
 /**
@@ -20,6 +21,8 @@ const REGIONS = ['Americas', 'Asia', 'Europe'];
 // A grid tall enough for the sidebar to show its four zones without scrolling the pane.
 const TALL = { height: 660 };
 const FIELDS_UIS: PivotFieldsUi[] = ['sidebar', 'toolbar'];
+const ZONES: PivotZone[] = ['filters', 'columns', 'rows', 'values'];
+const ZONE_NAMES: Record<PivotZone, string> = { filters: 'Filters', columns: 'Columns', rows: 'Rows', values: 'Values' };
 
 /**
  * Asserts two boxes are the same box, within a pixel.
@@ -512,6 +515,40 @@ test.describe('Pivot fields UI: the toolbar', { tag: THEMES_TAG }, () => {
     // A field a zone holds is no longer offered there.
     await pivot.addButton('rows').click();
     expect(await pivot.menuLabels()).not.toContain('Region');
+  });
+
+  test('shows "Drag fields here" in each empty zone, hides it when a field lands, and takes a drop on it', async() => {
+    await pivot.goto({ fieldsUi: 'toolbar', layout: 'empty', wizard: false });
+
+    const hint = (zone: PivotZone) => pivot.zone(zone).locator('.ht-pivot-toolbar__hint');
+    const emptyBar = await pivot.boxOf(pivot.toolbar);
+
+    for (const zone of ZONES) {
+      await expect(hint(zone)).toBeVisible();
+      await expect(hint(zone)).toHaveText('Drag fields here');
+      // The hint is no part of a name: the zone and its add button keep theirs.
+      await expect(pivot.zone(zone)).toHaveAccessibleName(ZONE_NAMES[zone]);
+      await expect(pivot.addButton(zone)).toHaveAccessibleName(`Add ${zone} field`);
+    }
+
+    await pivot.addButton('rows').click();
+    await pivot.menuItem('Region').click();
+
+    await expect(pivot.pills('rows')).toHaveCount(1);
+    await expect(hint('rows')).toHaveCount(0);
+    await expect(hint('columns')).toBeVisible();
+    await expect(pivot.toolbar.locator('.ht-pivot-toolbar__hint')).toHaveCount(3);
+    // The hint is as tall as a pill: the bar keeps its height when the first field lands.
+    expect((await pivot.boxOf(pivot.toolbar)).height).toBeCloseTo(emptyBar.height, 0);
+
+    // A drop right on the hint text lands in that zone: the hint takes no pointer event.
+    await pivot.drag(pivot.pillLabel('rows', 'region'), hint('columns'),
+      box => ({ x: box.left + 12, y: box.top + (box.height / 2) }));
+
+    await expect.poll(() => pivot.getConfig()).toMatchObject({ rows: [], columns: ['region'] });
+    expect(await pivot.pillTexts('columns')).toEqual(['Region']);
+    await expect(hint('columns')).toHaveCount(0);
+    await expect(hint('rows')).toHaveText('Drag fields here');
   });
 
   test('drags a pill to another zone, and a drag out of the bar removes it', async() => {

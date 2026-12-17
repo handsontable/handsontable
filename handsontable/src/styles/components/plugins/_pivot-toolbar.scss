@@ -108,10 +108,6 @@
       overflow-x: hidden;
       overflow-y: auto;
 
-      &:empty {
-        display: none;
-      }
-
       // More than four pills: the list fades out at its bottom edge until it is scrolled to its end.
       &[data-ht-more] {
         // A mask reads the alpha only, so the color is not a theme color. From the bottom edge, so
@@ -125,6 +121,23 @@
         inline-size: 100%;
         block-size: var(--ht-pivot-toolbar-pill-height);
       }
+    }
+
+    // "Drag fields here" in an empty zone (the color and the font size are the shared hint's,
+    // `_pivot-drag.scss`): one line in the place of the first pill and as tall as one, so the bar keeps
+    // its height when a field lands. A long phrase ends in an ellipsis. It takes no pointer event: a
+    // press or a drop there goes to the zone.
+    .ht-pivot-toolbar__hint {
+      display: block;
+      flex: none;
+      box-sizing: border-box;
+      min-block-size: 0;
+      block-size: var(--ht-pivot-toolbar-pill-height);
+      overflow: hidden;
+      line-height: var(--ht-pivot-toolbar-pill-height);
+      text-overflow: ellipsis;
+      pointer-events: none;
+      user-select: none;
     }
 
     .ht-pivot-toolbar__actions {

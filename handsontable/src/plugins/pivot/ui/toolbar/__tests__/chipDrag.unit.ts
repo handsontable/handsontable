@@ -320,7 +320,8 @@ describe('the chip drag of the zone bar', () => {
     const columns = zoneEl('columns');
     const handle = label('rows', 'category');
 
-    expect(columns.querySelector('.ht-pivot-drop-hint')).toBeNull();
+    // The hint of the empty zone is not the marker of the line: the line stays under the header.
+    expect(columns.querySelector('.ht-pivot-drop-hint')?.textContent).toBe('Drag fields here');
     press(handle, { x: rect(columns).left + 10, y: H * 4 });
 
     const line = columns.querySelector(':scope > .ht-pivot-drop-line') as HTMLElement;

@@ -1,4 +1,6 @@
 import EventManager from '../../../../../eventManager';
+import plPL from '../../../../../i18n/languages/pl-PL';
+import { registerLanguageDictionary } from '../../../../../i18n/registry';
 import { announce } from '../../../../../utils/a11yAnnouncer';
 import { generateSales } from '../../../engine/__tests__/fixtures';
 import { totalsOf } from '../../../engine';
@@ -666,12 +668,61 @@ describe('the pivot zone bar', () => {
       .map(button => button.getAttribute('data-focus-id'))).toEqual(['reset', 'more']);
   });
 
-  it('an empty zone is only its header: no hint text', () => {
+  it('an empty zone shows the "Drag fields here" hint under its header; a zone with a pill does not', () => {
+    const zoneOf = (zone: string) => bar().querySelector(`[data-zone="${zone}"]`) as HTMLElement;
+    const hintOf = (zone: string) => zoneOf(zone).querySelector('.ht-pivot-toolbar__hint');
+    const filters = hintOf('filters') as HTMLElement;
+
+    expect(filters.textContent).toBe(labels.dropHint);
+    expect(filters.textContent).toBe('Drag fields here');
+    // The shared hint of the drag feedback, as in the field pane; the only child of the pill list.
+    expect(filters.classList.contains('ht-pivot-drop-hint')).toBe(true);
+    expect(filters.parentElement?.classList.contains('ht-pivot-toolbar__chips')).toBe(true);
+    expect(filters.parentElement?.children).toHaveLength(1);
+    // Plain text: no control, no tab stop, and the insertion line stays under the header.
+    expect(filters.tagName).toBe('SPAN');
+    expect(filters.hasAttribute('tabindex')).toBe(false);
+    expect(filters.hasAttribute('data-drop-end')).toBe(false);
+    expect(hintOf('rows')).toBeNull();
+    expect(hintOf('columns')).toBeNull();
+    expect(hintOf('values')).toBeNull();
+  });
+
+  it('the hint leaves the names of the zone and of its add button as they are', () => {
     const filters = bar().querySelector('[data-zone="filters"]') as HTMLElement;
 
-    expect(filters.querySelector('.ht-pivot-toolbar__chips')?.children).toHaveLength(0);
-    expect(bar().querySelector('.ht-pivot-drop-hint')).toBeNull();
-    expect(filters.textContent).toBe('Filters');
+    expect(filters.getAttribute('aria-label')).toBe('Filters');
+    expect(filters.querySelector('.ht-pivot-toolbar__label')?.textContent).toBe('Filters');
+    expect(filters.querySelector('[data-focus-id="add:filters"]')?.getAttribute('aria-label'))
+      .toBe(labels.addFieldButton('filters'));
+    expect(filters.querySelector('[data-focus-id="add:filters"]')?.hasAttribute('data-drop-end')).toBe(true);
+  });
+
+  it('the hint goes when a field lands in the zone and comes back when its last pill is removed', () => {
+    const { controller } = mounted;
+    const hints = () => Array.from(bar().querySelectorAll('.ht-pivot-toolbar__hint'))
+      .map(hint => (hint.closest('[data-zone]') as HTMLElement).dataset.zone);
+
+    expect(hints()).toEqual(['filters']);
+    click(bar(), '[data-focus-id="remove:rows:region"]');
+    expect(hints()).toEqual(['filters', 'rows']);
+    controller.setConfig({ rows: ['country'] });
+    expect(hints()).toEqual(['filters']);
+    controller.setConfig(EMPTY_LAYOUT);
+    expect(hints()).toEqual(['filters', 'columns', 'rows', 'values']);
+  });
+
+  it('the hint follows the language of the grid', () => {
+    const { raw, controller } = mounted;
+    const hint = () => bar().querySelector('[data-zone="filters"] .ht-pivot-toolbar__hint') as HTMLElement;
+
+    registerLanguageDictionary(plPL);
+    raw.updateSettings({ language: 'pl-PL' });
+    controller.setConfig({ rows: ['country'] });
+    expect(hint().textContent).toBe('Przeciągnij pola tutaj');
+    raw.updateSettings({ language: 'en-US' });
+    controller.setConfig({ rows: ['region'] });
+    expect(hint().textContent).toBe('Drag fields here');
   });
 
   it('Reset is a button of the shared UI layer, followed only by More', () => {

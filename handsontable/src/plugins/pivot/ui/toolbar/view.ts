@@ -286,7 +286,8 @@ function renderZoneHeader(scope: RenderScope, zone: Zone): HTMLElement {
 }
 
 /**
- * Renders a zone: a fixed-width column, its header over its stacked pills.
+ * Renders a zone: a fixed-width column, its header over its stacked pills, or over the "Drag fields here"
+ * hint while the zone is empty.
  *
  * @param {RenderScope} scope The render scope.
  * @param {Zone} zone The zone.
@@ -308,6 +309,17 @@ function renderZone(scope: RenderScope, zone: Zone): HTMLElement {
   }
 
   chips.forEach(chip => list.appendChild(renderPill(scope, zone, chip)));
+
+  // An empty zone says where fields go, as in the field pane: plain text in the place of the first
+  // pill. The insertion line of an empty zone stays under the header (the add button's `dropEnd`).
+  if (chips.length === 0) {
+    const hint = ctx.ui.rootDocument.createElement('span');
+
+    hint.className = `${BLOCK}__hint ht-pivot-drop-hint`;
+    hint.textContent = ctx.labels.dropHint;
+    list.appendChild(hint);
+  }
+
   group.append(renderZoneHeader(scope, zone), list);
 
   // More pills than fit scroll: a bottom fade says so, until the list is scrolled to its end.
