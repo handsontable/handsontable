@@ -24,13 +24,13 @@ Use Handsontable DataGrid's built-in cell types such as autocomplete, date, time
 
 <span class="img-light">
 
-![Built-in cell types as they look in a grid: text, numeric, password, checkbox, multiselect, date, time, date-time, dropdown and autocomplete, and a custom color picker cell](/img/pages/cell-type/cell-types-light.svg)
+![Examples of built-in cell types as they look in a grid: text, numeric, password, checkbox, multiselect, date, time, date-time, dropdown and autocomplete, and a custom color picker cell](/img/pages/cell-type/cell-types-light.svg)
 
 </span>
 
 <span class="img-dark">
 
-![Built-in cell types as they look in a grid: text, numeric, password, checkbox, multiselect, date, time, date-time, dropdown and autocomplete, and a custom color picker cell](/img/pages/cell-type/cell-types-dark.svg)
+![Examples of built-in cell types as they look in a grid: text, numeric, password, checkbox, multiselect, date, time, date-time, dropdown and autocomplete, and a custom color picker cell](/img/pages/cell-type/cell-types-dark.svg)
 
 </span>
 
