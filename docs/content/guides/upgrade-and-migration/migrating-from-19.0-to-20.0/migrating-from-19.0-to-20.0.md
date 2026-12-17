@@ -45,7 +45,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role or by the name "Search options", or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name, which now names the cell; find it by the `searchbox` role, with a descendant selector |
 | [The comment textarea sits in a field](#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label) | CSS, code, or tests that reach the comment textarea through a child combinator from `.htComments`, that use the textarea's `parentNode`, or that read its `aria-label` | Use descendant selectors and `closest('.htComments')`; read the textarea's accessible name |
 | [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
-| [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
+| [The **Filter by condition** select is a combobox with a list](#the-filter-by-condition-select-is-a-combobox-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the combobox, its value, and the list's `li` options by the new markup |
 | [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
 | [The `autocomplete` and `dropdown` lists are a listbox](#the-autocomplete-and-dropdown-lists-are-a-listbox) | CSS, code, or tests that reach into the list of an `autocomplete` or `dropdown` editor: `.autocompleteEditor`, or `.handsontable.listbox` and table cells of these two lists (the `handsontable` cell type keeps them); custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `htEditor`, `htContainer`, or `htOptions`; cells that set the `handsontable` option; CSS on `.handsontableEditor` for the `multiselect` editor | Target `.ht-editor__list` and `.ht-listbox__option`; read choices from the editor, not from a nested grid |
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
@@ -714,7 +714,7 @@ After:
 }
 ```
 
-### 17. The Filter by condition select is a button with a list
+### 17. The Filter by condition select is a combobox with a list
 
 In 19.0, the **Filter by condition** select of the [column filter](@/guides/columns/column-filter/column-filter.md)
 menu was a `div.htUISelect` with a caption (`.htUISelectCaption`), and its list of conditions was a Handsontable
@@ -723,7 +723,7 @@ instance of its own: a menu, `.htFiltersConditionsMenu.htMenu`, with one table r
 is a `ul.ht-listbox` with one `li.ht-listbox__option` per condition, inside `div.ht-popup.htFiltersConditionsMenu`.
 The list keeps the `htSelectUI` and `htFiltersConditionsMenu` class names, its place under the select, and its look.
 
-With [`ariaTags`](@/api/options.md#ariatags) on, the button is a `combobox` named "Filter by condition", the second
+With [`ariaTags`](@/api/options.md#ariatags) on, the select is a `combobox` named "Filter by condition", the second
 select is named "Second condition", and the list is a `listbox` of `option` elements. In 19.0, the select was a
 `listbox` and each condition a `menuitem`.
 
@@ -732,7 +732,7 @@ select is named "Second condition", and the list is a `listbox` of `option` elem
 selector now matches nothing. Code that reads the text of `.htUISelect` gets the select's name before the chosen
 condition, because the element holds a visually hidden `label`.
 
-**Do:** Select the button, its value, and the options by the new markup.
+**Do:** Select the combobox, its value, and the options by the new markup.
 
 Before:
 
@@ -760,13 +760,13 @@ const chosen = document.querySelector('.htFiltersMenuCondition .ht-select__value
 const options = document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');
 ```
 
-::: details Details: The Filter by condition select is a button with a list
+::: details Details: The Filter by condition select is a combobox with a list
 - <kbd>**Enter**</kbd> and <kbd>**Space**</kbd> open the list and choose a condition, and <kbd>**Escape**</kbd>
   closes the list and leaves the menu open, as before. <kbd>**↓**</kbd> and <kbd>**↑**</kbd> on the closed select now
   open the list. In 19.0, they did nothing there.
 - The list opens with the chosen condition highlighted. In 19.0, it opened with the first condition highlighted.
-- The `div.htUISelect` wrapper is no control any more: a click on it outside the button does not open the list, and it
-  carries no `tabindex` and, with [`ariaTags`](@/api/options.md#ariatags) on, no `role="listbox"`. The button
+- The `div.htUISelect` wrapper is no control any more: a click on it outside the combobox does not open the list, and it
+  carries no `tabindex` and, with [`ariaTags`](@/api/options.md#ariatags) on, no `role="listbox"`. The combobox
   inside it takes the click, `tabindex="-1"`, and the `combobox` role.
 - A typed character moves to the next condition that starts with it.
 - Both lists stay in the document while closed, hidden, and an open list carries the `data-ht-open` attribute. In

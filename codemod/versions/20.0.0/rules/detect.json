@@ -225,7 +225,7 @@
       "files": ["css", "js", "template"],
       "requires": "none",
       "precheck": "htUISelectCaption|htUISelectDropdown|htFiltersConditionsMenu",
-      "guide": "the-filter-by-condition-select-is-a-button-with-a-list",
+      "guide": "the-filter-by-condition-select-is-a-combobox-with-a-list",
       "example": {
         "before": "document.querySelectorAll('.htFiltersConditionsMenu tbody td');",
         "after": "document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');"

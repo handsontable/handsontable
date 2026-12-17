@@ -89,8 +89,8 @@
     },
     {
       "level": 3,
-      "markdown": "17. The Filter by condition select is a button with a list",
-      "id": "the-filter-by-condition-select-is-a-button-with-a-list"
+      "markdown": "17. The Filter by condition select is a combobox with a list",
+      "id": "the-filter-by-condition-select-is-a-combobox-with-a-list"
     },
     {
       "level": 3,
