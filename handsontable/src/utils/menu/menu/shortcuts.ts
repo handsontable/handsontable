@@ -98,7 +98,11 @@ export function createKeyboardShortcutsCtrl(
 
     contextNames.add(name);
 
-    return manager.getContext(name) ?? manager.addContext(name);
+    const context = manager.getContext(name) ?? manager.addContext(name);
+
+    context.setGlobalShortcutsPassThrough(true);
+
+    return context;
   }
 
   /**
@@ -107,6 +111,7 @@ export function createKeyboardShortcutsCtrl(
    * @param {string} [contextName] The name of the sub-context.
    */
   function listen(contextName?: string) {
+    getContext(contextName);
     menu.hot.getShortcutManager().setActiveContextName(getContextName(contextName));
   }
 

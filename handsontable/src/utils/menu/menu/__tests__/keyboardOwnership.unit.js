@@ -121,6 +121,70 @@ describe('Menu: the keys it takes from the host grid and gives back', () => {
     expect(seen).toEqual(['Enter']);
   });
 
+  describe('global-scoped shortcuts while a menu holds the keys', () => {
+    /**
+     * Sends a key to the element that holds the focus, the way the browser does.
+     *
+     * @param {string} key The `KeyboardEvent.key` value.
+     */
+    function pressKey(key) {
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {
+        key, bubbles: true, cancelable: true,
+      }));
+    }
+
+    it('should run a shortcut of a global context while the menu is open', () => {
+      createGrid();
+
+      const spy = jasmine.createSpy('globalShortcut');
+
+      hot.getShortcutManager().getOrCreateContext('test:global', 'global').addShortcut({
+        keys: [['F6']],
+        callback: spy,
+        group: 'test',
+      });
+
+      openContextMenu();
+      pressKey('F6');
+
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('should run the menu\'s shortcut for a key it answers and not the global one', () => {
+      createGrid();
+
+      const spy = jasmine.createSpy('globalShortcut');
+      const menu = openContextMenu();
+
+      hot.getShortcutManager().getOrCreateContext('test:global', 'global').addShortcut({
+        keys: [['ArrowDown']],
+        callback: spy,
+        group: 'test',
+      });
+      pressKey('ArrowDown');
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(menu.getSelectedIndex()).toBe(0);
+    });
+
+    it('should not run a shortcut of the grid context while the menu is open', () => {
+      createGrid();
+
+      const spy = jasmine.createSpy('gridShortcut');
+
+      hot.getShortcutManager().getContext('grid').addShortcut({
+        keys: [['F7']],
+        callback: spy,
+        group: 'test',
+      });
+
+      openContextMenu();
+      pressKey('F7');
+
+      expect(spy).not.toHaveBeenCalled();
+    });
+  });
+
   it('should reuse the shortcut contexts of destroyed menus instead of adding new ones', () => {
     createGrid();
 
