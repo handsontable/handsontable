@@ -13,3 +13,6 @@ const value = document.querySelector('td.htFiltersMenuValue');
 const panel = document.querySelector('.htFiltersMenuSection .htFiltersMenuValue');
 const settings = { dropdownMenu: ['filters'], filters: { panel: ['byValue', 'buttons'] } };
 const condition = ['by_value', 'not_between'];
+
+const okButton = document.querySelector('.htUIButtonOK');
+const input = document.createElement('input');

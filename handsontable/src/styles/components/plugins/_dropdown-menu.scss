@@ -257,6 +257,10 @@
           border-inline-start-width: 0;
         }
 
+        &.htCustomMenuRenderer {
+          cursor: auto;
+        }
+
         &.htDimmed {
           font-style: normal;
           color: inherit !important;

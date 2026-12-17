@@ -449,7 +449,7 @@
             "selector": "(?<![\\w.#-])td\\.htFiltersMenu(?:Condition|Operators|Value|ActionBar)(?![\\w-])"
           },
           {
-            "selector": "\\.htUIButton(?:OK|Cancel)?(?![\\w-])[^,{]*?\\binput(?![\\w-])|\\.htUI(?:Input|MultipleSelectSearch)(?![\\w-])\\s*>\\s*input(?![\\w-])"
+            "selector": "\\.htUIButton(?:OK|Cancel)?(?![\\w-])[^,{};'\\\"`]*?\\binput(?![\\w-])|\\.htUI(?:Input|MultipleSelectSearch)(?![\\w-])\\s*>\\s*input(?![\\w-])"
           }
         ]
       },

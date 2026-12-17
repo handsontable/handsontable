@@ -296,6 +296,7 @@ function menuFixtureHtml(theme: string, bundle: string): string {
        to match, which keeps the assertion theme-independent. -->
   <style id="host-input-rule">
     input { min-height: 40px; }
+    body div button { margin: 8px; height: 40px; }
   </style>
   <script src="/tests/fixtures/demo/test-license-key.js"></script>
 </head>
@@ -345,14 +346,20 @@ test.describe('filters UI inside a menu cell (#4363)', { tag: THEMES_TAG }, () =
       '.htUIMultipleSelectSearch input',
       '.htUIButtonOK',
       '.htUIButtonCancel',
+      '.htUISelectAll',
+      '.htUIClearAll',
     ];
 
-    await expect(menu.locator(inputSelectors[0])).toBeVisible();
+    for (const selector of inputSelectors) {
+      await expect(menu.locator(selector)).toBeVisible();
+    }
+
     // The leak reads exactly the host declaration. Without the guard this was '40px'. The shared input is
     // guarded like every control of the UI layer (`base/_host-guards.scss`), which reverts the host's value.
     expect(await computedStyleOf(menu.locator(inputSelectors[0]), 'min-height')).not.toBe('40px');
 
     const withHostRule = await menuInputHeights(page, inputSelectors);
+    const marginsWithHostRule = await marginTopsOf(page, inputSelectors.slice(1));
 
     // Dropping the host rule must change nothing: the grid's normalize already neutralized it.
     // Comparing the two readings makes the check theme-independent — no hardcoded pixel bound.
@@ -361,6 +368,7 @@ test.describe('filters UI inside a menu cell (#4363)', { tag: THEMES_TAG }, () =
     const withoutHostRule = await menuInputHeights(page, inputSelectors);
 
     expect(withHostRule).toEqual(withoutHostRule);
+    expect(await marginTopsOf(page, inputSelectors.slice(1))).toEqual(marginsWithHostRule);
     // Guard against a vacuous pass (a menu that never rendered would report zero heights).
     expect(withoutHostRule.every(height => height > 0)).toBe(true);
   });
@@ -381,6 +389,19 @@ async function menuInputHeights(page: Page, selectors: string[]): Promise<number
   }
 
   return heights;
+}
+
+/** The computed `margin-top` (px) of each given menu element, in selector order. */
+async function marginTopsOf(page: Page, selectors: string[]): Promise<number[]> {
+  const margins: number[] = [];
+
+  for (const selector of selectors) {
+    const value = await computedStyleOf(page.locator('.htDropdownMenu').locator(selector), 'margin-top');
+
+    margins.push(parseFloat(value));
+  }
+
+  return margins;
 }
 
 /** Read a computed style property off a locator's element. */

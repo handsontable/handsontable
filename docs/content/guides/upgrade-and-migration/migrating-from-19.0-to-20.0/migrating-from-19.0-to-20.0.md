@@ -487,8 +487,8 @@ After:
   font-style: italic;
 }
 
-.handsontable .htUISelectAll button,
-.handsontable .htUIClearAll button {
+.handsontable .htUISelectAll,
+.handsontable .htUIClearAll {
   text-decoration: underline;
 }
 ```
@@ -1077,7 +1077,7 @@ dropdownMenu: ['col_left', '---------', 'filters'],
 | `filter_by_value` | `'byValue'` in `panel` |
 | `filter_action_bar` | `'buttons'` in `panel` |
 
-A grid with `dropdownMenu: true` and `filters: true` needs no change: the menu shows the whole panel, as before. Until 21.0, a `dropdownMenu` list that names one of the five keys keeps working: the keys place the panel and pick the parts the table above lists, in the order of their first key, and a console warning is logged once. A `panel` or `conditions` value you set wins over the parts the keys pick. Two combinations have no exact counterpart: `filter_operators` without `filter_by_condition2`, and `filter_by_condition2` without `filter_by_condition`, both show two conditions with the operators. Properties set on an item stored under one of the keys, such as `hidden` and `name`, are ignored, and a console warning names the key: to show different parts in different columns, set `filters` in `columns`. A `dropdownMenu` list given as a function, new in 20.0, does not read the keys.
+A grid with `dropdownMenu: true` and `filters: true` needs no change: the menu shows the whole panel, as before. Until 21.0, a `dropdownMenu` list that names one of the five keys keeps working: the keys place the panel and pick the parts the table above lists, in the order of their first key, and a console warning is logged once. A `panel` or `conditions` value you set wins over the parts the keys pick. Three combinations have no exact 20.0 counterpart. `filter_operators` without `filter_by_condition2`, and `filter_by_condition2` without `filter_by_condition`, both show two conditions with the operators. `filter_by_condition` with `filter_by_condition2` and no `filter_operators` showed no **And** and **Or** choice in 19.x, and now maps to `conditions: 2`, which draws the radios. An array entry such as `{ key: 'filter_by_value', name: '…' }` was the filter item in 19.x, and is a plain menu item in 20.0. Properties set on an item stored under one of the keys, such as `hidden` and `name`, are ignored, and a console warning names the key: to show different parts in different columns, set `filters` in `columns`. A `dropdownMenu` list given as a function, new in 20.0, does not read the keys.
 
 What else changed:
 
