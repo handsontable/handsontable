@@ -351,8 +351,8 @@ export class Menu {
    */
   #hoveredRowInSections = -1;
   /**
-   * The row of the item the last `mouseover` named, or `-1`. It counts as pointed at only once a `mousemove`
-   * follows.
+   * The row of the item the last `mouseover` named, or `-1` once the pointer is off that cell. It counts as
+   * pointed at only once a `mousemove` follows.
    */
   #rowUnderPointer = -1;
   /**
@@ -726,6 +726,9 @@ export class Menu {
 
         this.#rowUnderPointer = coords.row;
       },
+      beforeOnCellMouseOut: () => {
+        this.#rowUnderPointer = -1;
+      },
       afterOnCellMouseOver: (event: MouseEvent, coords: { row: number; col: number }) => {
         // Dropped, not deferred: a genuine hover that lands on a new row while this
         // window is armed gets no submenu toggle at all — the user has to cross another
@@ -1019,6 +1022,8 @@ export class Menu {
     this.#mountedSections = null;
     this.#keyboardInSections = false;
     this.#lastItemRow = -1;
+    this.#rowUnderPointer = -1;
+    this.#hoveredRowInSections = -1;
 
     this.container.removeAttribute(SECTIONS_ATTRIBUTE);
 
@@ -1244,10 +1249,12 @@ export class Menu {
   }
 
   /**
-   * Closes every open sub menu. A throw from one stops the rest and reaches the caller, as every
-   * other teardown here does.
+   * Closes every open sub menu, and drops the hover timers that would open one or switch to one: with every
+   * sub-menu closed on purpose, a hover armed before is no longer what the user does. A throw from one stops the
+   * rest and reaches the caller, as every other teardown here does.
    */
   closeAllSubMenus() {
+    this.#clearHoverSubMenuTimers();
     arrayEach(this.hotMenu!.getData(), (value: unknown, row: number) => {
       this.closeSubMenu(row);
     });

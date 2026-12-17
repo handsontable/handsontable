@@ -640,4 +640,141 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(itemTexts(menu)).toEqual(['Insert column left', 'Own item']);
     expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
   });
+
+  it('should name the retired key the list holds when the section it places stands before an item', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    createGrid({
+      dropdownMenu: ['old_probe', '---------', 'col_left'],
+      afterDropdownMenuDefaultOptions(options) {
+        options.items.push({ key: 'probe', title: 'Probe', render() {}, retiredKeys: ['old_probe'] });
+      },
+    });
+    openMenu();
+
+    const messages = warn.mock.calls.map(([message]) => String(message))
+      .filter(message => message.includes('stands before a menu item'));
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('"old_probe"');
+    expect(messages[0]).toContain('"probe" section');
+  });
+
+  describe('the pointer and the keyboard in the sections', () => {
+    const SUB_MENU_HOVER_DELAY = 300;
+
+    /**
+     * Waits until the menu lifts the hover guard it arms for two frames after it is positioned.
+     *
+     * @returns {Promise<void>}
+     */
+    function waitForHoverGuard() {
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      });
+    }
+
+    /**
+     * Dispatches a mouse event of the given type on an element.
+     *
+     * @param {HTMLElement} target The element.
+     * @param {string} type The event type.
+     * @param {object} [init] Extra event options.
+     */
+    function pointer(target, type, init = {}) {
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+    }
+
+    /**
+     * Moves the pointer onto the cell of an item row, as a real move does: `mouseover` and then `mousemove`.
+     *
+     * @param {object} menu The opened menu.
+     * @param {number} row The item row.
+     */
+    function moveOntoItem(menu, row) {
+      const cell = menu.hotMenu.getCell(row, 0);
+
+      pointer(cell, 'mouseover');
+      pointer(cell, 'mousemove');
+    }
+
+    /**
+     * Presses Tab, or Shift+Tab, on the document.
+     *
+     * @param {boolean} [shift=false] `true` for Shift+Tab.
+     */
+    function pressTab(shift = false) {
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Tab', code: 'Tab', keyCode: 9, shiftKey: shift, bubbles: true, cancelable: true,
+      }));
+    }
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('should not return Shift+Tab to an item the pointer left before a move over the items that is on no cell',
+      async() => {
+        createGrid({ dropdownMenu: ['col_left', 'col_right', 'remove_col', inputSection('fields')] });
+
+        const menu = openMenu();
+
+        const items = menu.hotMenu.rootElement.querySelector(':scope > .ht_master');
+
+        await waitForHoverGuard();
+        moveOntoItem(menu, 2);
+        pointer(menu.hotMenu.getCell(2, 0), 'mouseout', { relatedTarget: items });
+
+        expect(menu.enterSections(false)).toBe(true);
+
+        pointer(items, 'mousemove');
+        pressTab(true);
+
+        expect(menu.hotMenu.getSelectedActive()[0]).toBe(0);
+      });
+
+    it('should return Shift+Tab to the item the pointer moved over while the keyboard was in the sections',
+      async() => {
+        createGrid({ dropdownMenu: ['col_left', 'col_right', 'remove_col', inputSection('fields')] });
+
+        const menu = openMenu();
+
+        await waitForHoverGuard();
+
+        expect(menu.enterSections(false)).toBe(true);
+
+        moveOntoItem(menu, 1);
+        pressTab(true);
+
+        expect(menu.hotMenu.getSelectedActive()[0]).toBe(1);
+      });
+
+    it('should not open a sub-menu a hover armed before Tab moved the keyboard into the sections', async() => {
+      createGrid({ dropdownMenu: ['col_left', 'alignment', inputSection('fields')] });
+
+      const menu = openMenu();
+
+      await waitForHoverGuard();
+      jest.useFakeTimers();
+      pointer(menu.hotMenu.getCell(1, 0), 'mouseover');
+      menu.getNavigator().toFirstItem();
+      pressTab();
+      jest.advanceTimersByTime(SUB_MENU_HOVER_DELAY);
+
+      expect(menu.isAllSubMenusClosed()).toBe(true);
+    });
+
+    it('should open the sub-menu of the item the pointer rests on when no key is pressed', async() => {
+      createGrid({ dropdownMenu: ['col_left', 'alignment', inputSection('fields')] });
+
+      const menu = openMenu();
+
+      await waitForHoverGuard();
+      jest.useFakeTimers();
+      pointer(menu.hotMenu.getCell(1, 0), 'mouseover');
+      jest.advanceTimersByTime(SUB_MENU_HOVER_DELAY);
+
+      expect(menu.isAllSubMenusClosed()).toBe(false);
+    });
+  });
 });
