@@ -508,6 +508,24 @@
         "code": true
       },
       "message": "Replace this read of hotMenu. Handsontable 20.0 draws a menu as a list, with no Handsontable instance of its own, so hotMenu is undefined. Read the menu through its own methods: getSelectedItem() returns the highlighted item, getSelectedIndex() its index, getItemElement() the li of an item, and getNavigator() moves the highlight. A custom item renderer gets the grid the menu belongs to as its first argument. The migration guide has the details."
+    },
+    {
+      "id": "20.0.0/menu-table-border-width",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "menus-are-lists-and-hotmenu-is-removed",
+      "example": {
+        "before": "const width = menu.tableBorderWidth;",
+        "after": "const width = parseInt(getComputedStyle(menu.container.querySelector('.ht-menu__list')).borderWidth, 10);"
+      },
+      "match": {
+        "regex": "\\.\\s*tableBorderWidth(?![\\w$])|\\[\\s*['\"]tableBorderWidth['\"]\\s*\\]|\\{[^{}]*\\btableBorderWidth\\b[^{}]*\\}\\s*=\\s*[A-Za-z_$]",
+        "code": true
+      },
+      "message": "Replace this read of tableBorderWidth. Handsontable 20.0 draws a menu as a list, with no table, so the getter is removed. The theme draws the menu box on ul.ht-menu__list: read the border width from the computed style of that element. The migration guide has the details."
     }
   ]
 }

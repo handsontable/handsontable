@@ -1162,7 +1162,7 @@ Their fixtures are `detect-autocomplete-list-selector` (css), `-js`, `-class-api
 variable, naming neither class), `-negative` (a `HandsontableEditor` subclass, and `getEditor('handsontable')`),
 `-negative-names` (a list editor that names the members only in a comment and in longer names).
 
-The guide section 24 ("Menus are lists, and `hotMenu` is removed") has three rules, with the anchor
+The guide section 24 ("Menus are lists, and `hotMenu` is removed") has four rules, with the anchor
 `menus-are-lists-and-hotmenu-is-removed`:
 
 - `20.0.0/menu-list-markup` is a `selector` matcher over stylesheets, js strings, and templates (`requires: "none"` with
@@ -1174,6 +1174,8 @@ The guide section 24 ("Menus are lists, and `hotMenu` is removed") has three rul
   submenu class built with a template literal (`` `.htContextMenuSub_${name} td` ``) is a known gap.
 - `20.0.0/menu-hot-menu` is a `regex` matcher (`code: true`) over js (`requires: "hot-file"`) for a read of `.hotMenu`,
   `['hotMenu']`, or a destructuring of `hotMenu` from a variable. A longer name (`hotMenuItems`) stays silent.
+- `20.0.0/menu-table-border-width` is the same kind of rule for a read of `.tableBorderWidth`, `['tableBorderWidth']`, or a
+  destructuring of it. A longer name (`tableBorderWidthPx`) stays silent.
 
 - `20.0.0/menu-legacy-class-names` (`review`, because the legacy names keep working) is a `selector`
   matcher over stylesheets, js strings, and templates (`requires: "none"` with a `precheck` of the class roots). It reports
@@ -1186,8 +1188,8 @@ The guide section 24 ("Menus are lists, and `hotMenu` is removed") has three rul
   (`.htUISelectCaption`, `.htMenuBar`) stays silent. The `.htUI*` names may also be a project's own markup, which the
   theme keeps styling, so the message says such a selector keeps working.
 
-Their fixtures are `detect-menu-list-markup` (css), `-js`, `-negative`, `detect-menu-hot-menu`, `-negative`, and
-`detect-menu-legacy-class-names`, `-negative`.
+Their fixtures are `detect-menu-list-markup` (css), `-js`, `-negative`, `detect-menu-hot-menu`, `-negative`,
+`detect-menu-table-border-width`, `-negative`, and `detect-menu-legacy-class-names`, `-negative`.
 
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,
