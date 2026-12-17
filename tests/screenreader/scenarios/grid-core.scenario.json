@@ -34,7 +34,7 @@
           "column 3"
         ]
       ],
-      "note": "The cell to the right: its value, the column header the cell is described by, and its position. VoiceOver names no row number on a cell move, and WebKit no column number either, on a well-formed ARIA grid too: VoiceOver's behavior, not the grid's. VoiceOver with Chromium counts the column from the row header, `column 3`, as on a well-formed grid: each grid row holds its row header and its cells."
+      "note": "The cell to the right: its value, its column header, and its position. NVDA reads all four on both browsers. Finding: VoiceOver says nothing here on the macOS 26 runner, on both browsers: this is the first key after the setup's API selectCell(). It reads from the next move on (arrow-down). VoiceOver names no row number on a cell move, and WebKit no column number either, on a well-formed ARIA grid too: VoiceOver's behavior, not the grid's. VoiceOver with Chromium counts the column from the row header, `column 3` on arrow-down, as on a well-formed grid: each grid row holds its row header and its cells."
     },
     {
       "id": "arrow-down",
