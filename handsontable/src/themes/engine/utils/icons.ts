@@ -14,6 +14,8 @@ export const ICON_NAMES = [
   'selectArrow', 'arrowNarrowUp', 'arrowNarrowDown', 'check', 'checkbox', 'caretHiddenLeft',
   'caretHiddenRight', 'caretHiddenUp', 'caretHiddenDown', 'collapseOff', 'collapseOn', 'radio',
   'chipClose', 'search', 'plus', 'menuList',
+  // TO REPLACE: the nine icons below have placeholder shapes that are not in Figma. The pivot
+  // redesign brings their final shapes. See the Pivot plugin's AGENTS.md, "Traps".
   'grip', 'edit', 'delete', 'swap', 'more', 'pivotFilters', 'pivotColumns', 'pivotRows', 'pivotValues',
 ] as const satisfies readonly IconKey[];
 

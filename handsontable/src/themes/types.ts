@@ -73,6 +73,8 @@ export type IconKey =
   | 'search'
   | 'plus'
   | 'menuList'
+  // TO REPLACE: the nine keys below have placeholder shapes that are not in Figma. The pivot
+  // redesign brings their final shapes.
   | 'grip'
   | 'edit'
   | 'delete'

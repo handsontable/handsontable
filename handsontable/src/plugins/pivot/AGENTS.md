@@ -611,6 +611,16 @@ session bound). A refused first switch writes nothing and warns.
   grouping adds and removes fields, and a label missing from the list falls back to the key.
 - **The switch shows what the host set last**, not what the click asked for: the controller decides
   whether the pivot turns on.
+- **TO REPLACE: the nine pivot icons are placeholders.** `grip`, `edit`, `delete`, `swap`, `more`,
+  `pivotFilters`, `pivotColumns`, `pivotRows`, and `pivotValues` (`src/themes/types.ts`) have shapes
+  that are not in Figma. They were written by hand into the generated files
+  `src/themes/static/variables/icons/{main,horizon}.ts` and
+  `src/themes/static/css/icons/ht-icons-{main,horizon}.css`, so a regeneration from `tokens.json`
+  drops them. The pivot redesign brings the final shapes: design adds them in Figma, then a normal
+  regeneration replaces the files. Do not polish the current shapes. The pivot tab icon in the
+  sheets bar uses `pivotRows` for lack of a "pivot table" icon; the redesign may give it its own key.
+  Remove this trap and the two `TO REPLACE` comments (`src/themes/types.ts`,
+  `src/themes/engine/utils/icons.ts`) when the Figma icons land.
 
 ## Where to look next
 
