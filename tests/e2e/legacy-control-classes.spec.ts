@@ -126,4 +126,61 @@ test.describe('19.x filter panel part class names keep their layout', { tag: THE
       expect(part.styled, part.name).toBe(true);
     }
   });
+
+  test('keeps the padding and the line of a part built with the 19.x name above a stronger page rule', async({
+    page, theme, bundle,
+  }) => {
+    const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
+
+    await grid.goto();
+    await grid.openMenuWithKeyboard(0, 0);
+
+    const styles = await page.evaluate((legacyNames) => {
+      const panel = document.querySelector('.ht-filters-panel')!;
+      const read = (className: string) => {
+        const part = document.createElement('div');
+
+        part.className = className;
+        part.textContent = 'Part';
+        panel.appendChild(part);
+
+        const computed = getComputedStyle(part);
+        const result = {
+          paddingTop: computed.paddingTop,
+          paddingBottom: computed.paddingBottom,
+          borderBottomWidth: computed.borderBottomWidth,
+        };
+
+        part.remove();
+
+        return result;
+      };
+      const before = legacyNames.map(read);
+      const override = document.createElement('style');
+
+      override.textContent = legacyNames
+        .map(name => `.handsontable .ht-filters-panel .${name} {
+          padding-top: 41px; padding-bottom: 43px; border-bottom: 7px solid red;
+        }`)
+        .join('\n');
+      document.head.appendChild(override);
+
+      const after = legacyNames.map(read);
+
+      override.remove();
+
+      return legacyNames.map((name, index) => ({ name, before: before[index], after: after[index] }));
+    }, ['htFiltersMenuCondition', 'htFiltersMenuValue', 'htFiltersMenuOperators', 'htUISelectionControls']);
+
+    for (const part of styles) {
+      expect(part.after.paddingTop, part.name).toBe(part.before.paddingTop);
+      expect(part.after.paddingBottom, part.name).toBe(part.before.paddingBottom);
+    }
+
+    const value = styles.find(part => part.name === 'htFiltersMenuValue')!;
+    const condition = styles.find(part => part.name === 'htFiltersMenuCondition')!;
+
+    expect(value.after.borderBottomWidth).toBe('1px');
+    expect(condition.after.borderBottomWidth).toBe('7px');
+  });
 });

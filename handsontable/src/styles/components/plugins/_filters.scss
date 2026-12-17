@@ -66,7 +66,7 @@
     }
 
     // The layout rules of the panel's parts read the 19.x name of each part too (legacy names, kept), so markup an
-    // application builds with them keeps its 19.x look.
+    // application builds with them keeps its 19.x look, `!important` on the padding and the line included.
 
     // Menu label
     :is(.ht-filters-panel__label, .htFiltersMenuLabel) {
@@ -84,6 +84,10 @@
     :is(.ht-filters-panel__condition, .htFiltersMenuCondition) {
       padding-block: calc(var(--ht-gap-size, 2px) * 3) 0;
 
+      &.htFiltersMenuCondition {
+        padding-block: calc(var(--ht-gap-size, 2px) * 3) 0 !important;
+      }
+
       .ht-filters-panel__input {
         margin-top: calc(var(--ht-gap-size, 2px) * 2);
       }
@@ -92,10 +96,19 @@
     :is(.ht-filters-panel__values, .htFiltersMenuValue) {
       padding-block: calc(var(--ht-gap-size, 2px) * 3) 0;
       border-block-end: 1px solid var(--ht-border-color);
+
+      &.htFiltersMenuValue {
+        padding-block: calc(var(--ht-gap-size, 2px) * 3) 0 !important;
+        border-block-end: 1px solid var(--ht-border-color) !important;
+      }
     }
 
     :is(.ht-filters-panel__operators, .htFiltersMenuOperators) {
       padding-block: calc(var(--ht-gap-size, 2px) * 2) 0;
+
+      &.htFiltersMenuOperators {
+        padding-block: calc(var(--ht-gap-size, 2px) * 2) 0 !important;
+      }
     }
 
     :is(.ht-filters-panel__selection, .htUISelectionControls) {
@@ -104,6 +117,10 @@
       white-space: normal;
       padding-block: calc(var(--ht-gap-size, 2px) * 2) var(--ht-gap-size, 2px);
       margin: 0 calc(var(--ht-gap-size, 2px) * -1);
+
+      &.htUISelectionControls {
+        padding-block: calc(var(--ht-gap-size, 2px) * 2) var(--ht-gap-size, 2px) !important;
+      }
     }
 
     // The list of the "Filter by value" section (`plugins/filters/ui/valueList.ts`): a `ul` of native
