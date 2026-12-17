@@ -4,4 +4,12 @@ export {
   DropdownMenu,
 } from './dropdownMenu';
 
-export type { MenuAnchorRectProvider } from './dropdownMenu';
+export type {
+  MenuAnchorRectProvider,
+  DropdownMenuContext,
+  DropdownMenuEntry,
+  DropdownMenuList,
+  DropdownMenuSection,
+  DropdownMenuSectionContext,
+  DropdownMenuSettings,
+} from './dropdownMenu';

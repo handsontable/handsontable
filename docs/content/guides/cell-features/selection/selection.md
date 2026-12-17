@@ -16,7 +16,6 @@ vue:
   metaTitle: Selection | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell features
-menuTag: updated
 ---
 Select a single cell, a range of adjacent cells, or multiple non-adjacent ranges of cells.
 
@@ -388,6 +387,22 @@ Use [`selectCell()`](@/api/core.md#selectcell) to select a single cell or a rang
 :::
 
 :::
+
+## React to a click outside the grid
+
+By default, a mouse click outside the grid clears the selection. Handsontable then runs the [`afterDeselect`](@/api/hooks.md#afterdeselect) hook, so you can use it to run your code when the user clicks away:
+
+```js
+afterDeselect() {
+  console.log('The selection was cleared');
+},
+```
+
+Add the hook to the grid options. In React, pass it as a prop of the component.
+
+The hook runs whenever the selection is cleared, for example when you call [`deselectCell()`](@/api/core.md#deselectcell).
+
+To keep the selection when the user clicks outside the grid, set [`outsideClickDeselects`](@/api/options.md#outsideclickdeselects) to `false`. The selection stays, and `afterDeselect` runs only when something else clears it. To decide per click, pass a function that receives the click target and returns `true` to clear the selection or `false` to keep it.
 
 ## Jump across the grid's edges
 

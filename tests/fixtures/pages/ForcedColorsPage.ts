@@ -1,6 +1,6 @@
 import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, type Bundle } from '../bundle';
-import { ComboboxPage, COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL } from './ComboboxPage';
+import { ComboboxPage, COMBOBOX_HIGHLIGHTED_OPTION } from './ComboboxPage';
 
 /**
  * How the fixture draws the checkbox and radio marks: as mask icons (the themes' default), or as
@@ -445,16 +445,16 @@ export class ForcedColorsPage {
    * @returns {Promise<string>}
    */
   async highlightedOptionOutlineColor(): Promise<string> {
-    return this.page.evaluate(([rows, highlighted]) => {
-      const cell = document.querySelector('.handsontableInputHolder:not(.ht_editor_hidden)')
-        ?.querySelector(`${rows} ${highlighted}`);
+    return this.page.evaluate((highlighted) => {
+      const option = document.querySelector('.handsontableInputHolder:not(.ht_editor_hidden)')
+        ?.querySelector(highlighted);
 
-      if (!cell) {
+      if (!option) {
         throw new Error('No option of the open list is highlighted');
       }
 
-      return getComputedStyle(cell).outlineColor;
-    }, [COMBOBOX_OPTION_ROWS, COMBOBOX_HIGHLIGHTED_CELL] as const);
+      return getComputedStyle(option).outlineColor;
+    }, COMBOBOX_HIGHLIGHTED_OPTION);
   }
 
   /**

@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.0.0/angular-table-registerer",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "16.0.0/angular-table-registerer",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "16.0.0/angular-table-registerer",
+      "severity": "manual",
+      "line": 9
+    },
+    {
+      "ruleId": "16.0.0/angular-table-registerer",
+      "severity": "manual",
+      "line": 12
+    }
+  ]
+}

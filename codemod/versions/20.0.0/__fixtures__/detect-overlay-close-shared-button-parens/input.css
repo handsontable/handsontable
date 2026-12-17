@@ -1,0 +1,23 @@
+.ht-notification__close:not(.ht-button) {
+  color: red;
+}
+
+:not(.ht-button).ht-notification__close {
+  color: red;
+}
+
+.ht-notification__close:has(.ht-button) {
+  color: red;
+}
+
+.ht-notification__close:lang("en") {
+  color: red;
+}
+
+.ht-button:not(.ht-button--ghost).ht-notification__close {
+  color: blue;
+}
+
+[title="a\"b"] .ht-notification__close {
+  color: red;
+}

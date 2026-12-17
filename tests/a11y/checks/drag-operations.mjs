@@ -54,13 +54,35 @@ export const DRAG_OPERATIONS = [
     id: 'column-move', plugin: 'manualColumnMove', gesture: 'drag', operation: 'Move a column by dragging its selected header',
     page: 'shared-demo', expect: 'moves',
     drag: [{ click: { colHeader: 1 } }, { drag: { from: { colHeader: 1 }, to: { colHeader: 3 } } }],
-    alternatives: [],
+    alternatives: [
+      { input: 'keyboard', covers: 'full', how: 'Ctrl/Cmd+Alt+G starts the move of the selected columns, each arrow key moves them one place and Enter ends it',
+        steps: [{ select: [1, 1] }, { press: ['ControlOrMeta+Alt+g', 'ArrowRight', 'ArrowRight', 'Enter'] }] },
+      { input: 'single-pointer', covers: 'full', how: 'The context menu\'s Move column right moves the selected columns one place',
+        steps: [{ click: { cell: [1, 1] }, button: 'right' }, { click: { text: 'Move column right', within: '.htContextMenu' } }] },
+    ],
   },
   {
     id: 'row-move', plugin: 'manualRowMove', gesture: 'drag', operation: 'Move a row by dragging its selected header',
     page: 'shared-demo', expect: 'moves',
     drag: [{ click: { rowHeader: 1 } }, { drag: { from: { rowHeader: 1 }, to: { rowHeader: 4 } } }],
-    alternatives: [],
+    alternatives: [
+      { input: 'keyboard', covers: 'full', how: 'Ctrl/Cmd+Alt+G starts the move of the selected rows, each arrow key moves them one place and Enter ends it',
+        steps: [{ click: { rowHeader: 1 } }, { press: ['ControlOrMeta+Alt+g', 'ArrowDown', 'ArrowDown', 'Enter'] }] },
+      { input: 'single-pointer', covers: 'full', how: 'The context menu\'s Move row down moves the selected rows one place',
+        steps: [{ click: { rowHeader: 1 } }, { click: { rowHeader: 1 }, button: 'right' }, { click: { text: 'Move row down', within: '.htContextMenu' } }] },
+    ],
+  },
+  {
+    // the tree changes and the index order does not, so the effect is the values the rows show
+    id: 'nested-row-move', plugin: 'nestedRows', gesture: 'drag', operation: 'Move a child row in the tree by dragging its selected header',
+    fixture: 'nested-rows-treegrid.html', query: 'rowMove=on', expect: 'value-changes', compare: 'data',
+    drag: [{ click: { rowHeader: 7 } }, { drag: { from: { rowHeader: 7 }, to: { rowHeader: 8 }, by: [0, 8] } }],
+    alternatives: [
+      { input: 'keyboard', covers: 'full', how: 'Ctrl/Cmd+Alt+G starts the move of the selected child rows, each arrow key moves them one place in the tree and Enter ends it',
+        steps: [{ click: { rowHeader: 7 } }, { press: ['ControlOrMeta+Alt+g', 'ArrowDown', 'Enter'] }] },
+      { input: 'single-pointer', covers: 'full', how: 'The context menu\'s Move row down moves the selected child rows one place in the tree',
+        steps: [{ click: { rowHeader: 7 } }, { click: { rowHeader: 7 }, button: 'right' }, { click: { text: 'Move row down', within: '.htContextMenu' } }] },
+    ],
   },
   {
     id: 'column-resize', plugin: 'manualColumnResize', gesture: 'drag', operation: 'Resize a column by dragging the handle on its header edge',

@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Clipboard
 metaTitle: Clipboard | Handsontable DataGrid for JavaScript

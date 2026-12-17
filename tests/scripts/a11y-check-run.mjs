@@ -39,7 +39,7 @@
  *
  * On an audit (a schedule or a dispatch) every scan reads the findings ledger as the audit before left it
  * (`auditLedgerInput()` of `lib/a11y-verdict-inputs.mjs`: `A11Y_LEDGER_FILE`, or `A11Y_LEDGER_URL`, the published
- * `a11y.json` by default): every open finding stays listed, known debt is a warning at most, and a regression or a new
+ * `a11y.json` by default): every open finding stays listed, known debt and a flapping return are a warning at most, and a regression or a new
  * finding counts, so the run turns red on what changed since that audit. A ledger that does not load leaves every open
  * finding counted, with a note.
  */

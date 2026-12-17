@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/dropdown-menu-entry-render",
+      "severity": "review",
+      "line": 7
+    }
+  ]
+}

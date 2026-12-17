@@ -20,7 +20,6 @@ vue:
   metaTitle: Understanding metadata and inheritance | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Configuration
-menuTag: new
 ---
 Handsontable DataGrid keeps its configuration as metadata on three levels: the grid, each column, and each cell. A cell inherits any value it does not set itself from the levels above it. Read this to understand where a value comes from, why `getSettings()` does not show every value, and when a metadata change needs a render.
 

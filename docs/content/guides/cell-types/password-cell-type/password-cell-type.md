@@ -13,7 +13,6 @@ vue:
   metaTitle: Password cell type | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell types
-menuTag: updated
 ---
 Use the password cell type to mask confidential values by rendering entered characters as symbols.
 

@@ -173,6 +173,7 @@ export class StickyScrollStrategy {
     const startTop = typeof renderedStartTop === 'number' ? renderedStartTop : 0;
     const startLeft = typeof renderedStartLeft === 'number' ? renderedStartLeft : 0;
 
+    // Both come from the rows, not from the browser's scroll offset, so their difference is the inset as it is.
     const stickyTop = startTop - this.#getScrollTop();
     const stickyLeft = startLeft - this.#getScrollLeft();
 
@@ -199,7 +200,9 @@ export class StickyScrollStrategy {
     // The spreader is placed with a transform (`../spreaderOffset.ts`); its recorded offset is the
     // first rendered row/column, which is what the inset formula needs. `x` is negative in RTL.
     const { x: startLeft, y: startTop } = getSpreaderOffset(this.#deps.wtTable.spreader);
-    const stickyTop = startTop - this.#getScrollTop();
+    const topOverlay = this.#deps.getTopOverlay();
+    // Both are places inside the hider, so this takes the offset the browser holds, not the one of the rows.
+    const stickyTop = startTop - (topOverlay.getNativeScrollPosition() - topOverlay.getTableParentOffset());
     const stickyLeft = Math.abs(startLeft) - this.#getScrollLeft();
 
     this.#active = true;
@@ -246,7 +249,8 @@ export class StickyScrollStrategy {
   }
 
   /**
-   * Returns the current vertical scroll offset in the hider's coordinate system.
+   * Returns the current vertical scroll offset, in pixels of rows from the top of the hider. Past the height
+   * the browser lets one element take, it is not the offset the browser holds.
    *
    * @returns {number}
    */
@@ -269,12 +273,17 @@ export class StickyScrollStrategy {
   }
 
   /**
-   * Sets the scroll position, converting from hider coordinates back to absolute.
+   * Sets the scroll position, converting from offsets inside the table back to absolute.
    *
-   * @param {number} top Vertical offset (hider coordinates).
+   * @param {number} top Vertical offset, in pixels of rows (see `#getScrollTop()`).
    * @param {number} left Horizontal offset (hider coordinates).
    */
   #setScrollPosition(top: number, left: number): void {
+    const topOverlay = this.#deps.getTopOverlay();
+
+    // Through the overlay, which knows the scroll offset that stands for this many pixels of rows.
+    topOverlay.setScrollPosition(top + topOverlay.getTableParentOffset());
+
     if (this.#isWindowScroll()) {
       const { rootWindow } = this.#deps;
       // Hider coordinates run from the table's inline-start edge: add back the page's offset to it
@@ -283,12 +292,13 @@ export class StickyScrollStrategy {
       // on an LTR page scrolls into positive values.
       const absoluteLeft = left + this.#deps.getInlineStartOverlay().getTableParentOffset();
 
-      rootWindow.scrollTo(
-        this.#isPageRtl() ? -absoluteLeft : absoluteLeft,
-        top + this.#deps.getTopOverlay().getTableParentOffset()
-      );
+      const targetLeft = this.#isPageRtl() ? -absoluteLeft : absoluteLeft;
+
+      // A drag moves one axis. On a page that scrolls smoothly, a second write would stop the vertical one.
+      if (targetLeft !== rootWindow.scrollX) {
+        rootWindow.scrollTo(targetLeft, rootWindow.scrollY);
+      }
     } else {
-      this.#deps.wtTable.holder.scrollTop = top;
       this.#deps.wtTable.holder.scrollLeft = this.#isRtl() ? -left : left;
     }
   }

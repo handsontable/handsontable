@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Nav pieejamu opciju',
   [C.CONTEXTMENU_LABEL]: 'Konteksta izvēlne',
   [C.DROPDOWNMENU_LABEL]: 'Kolonnas izvēlne',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Kolonnas darbības',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Ievietot rindu augšā',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Ievietot rindu apakšā',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Ievietot kolonnu pa kreisi',
@@ -38,6 +39,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'Iesaldēt kolonnu',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'Atsaldēt kolonnu',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['Pārvietot kolonnu pa kreisi', 'Pārvietot kolonnas pa kreisi'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['Pārvietot kolonnu pa labi', 'Pārvietot kolonnas pa labi'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['Pārvietot rindu uz augšu', 'Pārvietot rindas uz augšu'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['Pārvietot rindu uz leju', 'Pārvietot rindas uz leju'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'Robežas',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'Augšā',
@@ -197,6 +202,23 @@ const dictionary = {
     'Komentāra lodziņa izmēra maiņa. Izmēru maina ar bultiņu taustiņiem, Enter to lieto, Escape atceļ.',
   [C.MANUAL_RESIZE_WIDTH]: 'Platums: [size] pikseļi',
   [C.MANUAL_RESIZE_HEIGHT]: 'Augstums: [size] pikseļi',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'Kolonnas pārvietošana. Kolonnu pārvieto ar kreiso un labo bultiņu taustiņiem, Enter pabeidz, Escape atceļ.',
+    'Kolonnu pārvietošana. Kolonnas pārvieto ar kreiso un labo bultiņu taustiņiem, Enter pabeidz, Escape atceļ.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'Rindas pārvietošana. Rindu pārvieto ar augšupvērsto un lejupvērsto bultiņu taustiņiem, Enter pabeidz, Escape ' +
+      'atceļ.',
+    'Rindu pārvietošana. Rindas pārvieto ar augšupvērsto un lejupvērsto bultiņu taustiņiem, Enter pabeidz, Escape ' +
+      'atceļ.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: 'Pārvietots uz kolonnu [position] no [count]',
+  [C.MANUAL_MOVE_ROW_POSITION]: 'Pārvietots uz rindu [position] no [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Pārvietots uz rindu [position] no [count]. Vecākrinda [parent], līmenis [level], [childPosition] no [childCount].',
+  [C.MANUAL_MOVE_BLOCKED]: 'Šajā virzienā tālāk pārvietot nevar.',
+  [C.MANUAL_MOVE_FINISHED]: 'Pārvietošana pabeigta.',
+  [C.MANUAL_MOVE_REFUSED]: 'Šāda pārvietošana nav atļauta.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Izvērsta rinda [label], parādītās izvērstās rindas: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Sakļauta rinda [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Līmenis [level], [position] no [setSize]',

@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { awaitBundle, type Bundle } from '../bundle';
+import { COMBOBOX_LIST } from './ComboboxPage';
 
 /**
  * What `goto()` takes: the direction of the page, what reserves room at the viewport's edges, who scrolls
@@ -113,7 +114,11 @@ const COLUMN_MENU = '.htDropdownMenu:not([class*="htDropdownMenuSub_"]):not(.htG
 const COMMENT_EDITOR = '.htComments';
 const COMMENT_TEXTAREA = '.htCommentTextArea';
 const SUBMENU = '.htContextMenuSub_Alignment';
-const EDITOR_LIST = '.handsontableInputHolder:not(.ht_editor_hidden) .handsontableEditor';
+/**
+ * The list of the open editor: the popup of the `autocomplete` and `dropdown` editors, or the nested grid of the
+ * `handsontable` editor.
+ */
+const EDITOR_LIST = `.handsontableInputHolder:not(.ht_editor_hidden) ${COMBOBOX_LIST}`;
 const MULTI_SELECT_LIST = '.ht-multi-select-editor';
 const CONDITION_SELECT = '.htDropdownMenu .htFiltersMenuCondition .htUISelect';
 const CONDITION_LIST = '.htFiltersConditionsMenu';

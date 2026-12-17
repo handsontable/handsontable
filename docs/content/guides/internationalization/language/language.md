@@ -19,7 +19,6 @@ vue:
   metaTitle: Language | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Internationalization
-menuTag: updated
 ---
 Set Handsontable DataGrid's UI language to one of the built-in translations, or create your own language set using our templates.
 

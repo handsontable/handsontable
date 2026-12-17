@@ -166,6 +166,7 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
   if (ctx.runFastDraw) {
     snapshotSelectionVisibleRange(table, wtOverlays);
     wtOverlays.refresh(true);
+    wtOverlays.followScaledScroll();
     // Fast (scroll) draws skip the full-render header-height pass below, so the master/top
     // header heights can drift against the frozen overlays during scrolling (a tall wrapped
     // frozen header that the master never renders). Re-sync here. The method is a cheap no-op
@@ -271,6 +272,14 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
         if (!skipSecondPass) {
           wtViewport.createVisibleCalculators();
         }
+
+      } else if (!wtViewport.rowHeightCache.isCurrent()) {
+        // With an external calculator nothing measures the rows during the draw, so a row-height cache that is
+        // not current here means a `beforeDraw` listener changed heights after `createCalculators` chose the
+        // rows. The cells were drawn at the new heights, so the visible ranges have to follow them.
+        wtViewport.rowHeightCache.ensureBuilt();
+        wtViewport.columnWidthCache.ensureBuilt();
+        wtViewport.createVisibleCalculators();
       }
 
       // The seam: the master has rendered and both size caches and the viewport calculators were
@@ -1005,6 +1014,7 @@ function snapshotSelectionVisibleRange(table: Table, wtOverlays: Overlays): void
     // Left open here: the bottom clone renders inside `refresh()`, after this snapshot, and its height is
     // read on the first ask after that (`Overlays#bottomCloneCoversLinedUpRow`).
     bottomCloneCoversLinedUpRow: null,
+    lastPartialRowVisibleHeight: table.deps.getWtViewport().rowsPartiallyVisibleCalculator?.endRowVisibleHeight ?? null,
   };
 }
 

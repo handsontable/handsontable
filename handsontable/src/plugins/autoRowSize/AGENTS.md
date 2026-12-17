@@ -17,10 +17,37 @@ differs, and the differences are the part people get wrong.
 3. **A vertical scrollbar of the right size requires this plugin.** Without it the grid guesses row heights,
    so the scrollbar length and `scrollViewportTo()` are both wrong on any grid with multiline text or custom
    renderers.
-4. **`allowSampleDuplicates` matters more here.** By default identical values are sampled once, on the
-   assumption they render at the same height. That assumption breaks with multiline text and with renderers
-   that vary height by row position — then one row's height gets applied to the rest. The trade is measuring
-   more rows, which lengthens the blocking part of the calculation.
+4. **The cells of one measurement have different widths.** AutoColumnSize samples down a column, where every
+   cell has one width. This plugin samples across a row, so the same text can fit on one line in one cell and
+   wrap in the next. See the next section. `allowSampleDuplicates` is still needed for renderers that vary a
+   cell's height by its position or other data. The trade is measuring more cells, which lengthens the
+   blocking part of the calculation.
+
+## The sampler is told the width of each cell
+
+`SamplesGenerator` keeps `samplingRatio` values of each text length and skips a value it already sampled. Both
+rules assume that texts of one length take the same space. In a row they do not, and the one cell that wraps can
+be the one left out. The master row then grows with its content while the stored height, which the row header
+uses, stays short, and every row header below is out of line.
+
+So the data factory returns a `width` for a body cell, and the sampler adds the narrowest cells of each length
+to its samples. It only adds, so no row is measured shorter than without it. Values of one length can still
+wrap differently at close widths; that is the sampling trade-off, and `samplingRatio` controls it.
+
+- **A cell with `rowspan` above 1 sends no `width`.** The ghost table measures it on its first row alone, so
+  picking it because it is narrow gives that row the height its rows share. It can still be one of the usual
+  samples, and the sampler then counts it as the widest, so the narrow cells beside it are picked.
+- **No cell sends a `width` while StretchColumns is enabled.** The rows are measured before it computes the widths:
+  at init and after `loadData()` the stretched widths do not exist yet, and a render measures first as well
+  (`PLUGIN_PRIORITY` 40 against 155). A column that `stretchH` widens still looks narrow then, and picking its cell
+  stores a row several lines too tall. StretchColumns itself reads the row heights to predict the scrollbar, so the
+  two cannot just be swapped. Such a grid samples the way it did before the rule, and a cell can still be missed.
+- **A width that is not a finite number is dropped.** A `modifyColWidth` hook can return `'100px'`.
+- **A header sends no `width`.** The column header height keeps its own samples.
+- **A block drawn on a covered cell sends none.** It has its own bucket and is always measured.
+- **The widths are read once per measurement** (`#sampledColumnWidths`). The factory runs for every cell, and
+  `getColWidth()` runs the `cells` function and the `modifyColWidth` hook on each call. A new measuring entry
+  point has to clear the map first, or it samples with the widths of the previous measurement.
 
 ## The column-header height cache has a guard you must not remove
 
@@ -102,8 +129,8 @@ the text (DEV-986). The measurement was not lost: the hidden top-left row was me
   already sampled, so the block's text could otherwise be left out by the other cells of its row.
 - **Heights are keyed by the physical row, the cell a block is drawn on follows hiding, trimming and sorting.** A full
   render measures every row it draws, so a row in view is right after any of them. A row below the fold is measured
-  only when its cached height is dropped, and scrolling measures nothing. So `#remeasureMovedBlocks()` (called first in
-  `#onBeforeRender`) compares the covered cells the blocks are drawn on (`getCellsBlocksAreDrawnOn()`, keyed by physical
+  only when its cached height is dropped, and scrolling measures nothing once no sweep is running. So
+  `#remeasureMovedBlocks()` (called early in `#onBeforeRender`, right after the heights of a finished sweep are applied) compares the covered cells the blocks are drawn on (`getCellsBlocksAreDrawnOn()`, keyed by physical
   row, physical column and the block's width from there) with the ones of the last comparison, and drops the heights of
   the rows that entered or left that set (`clearCache([rows])`, which queues them). The comparison runs only after
   something that can move a block was reported: `cacheUpdated` of either index mapper with a hidden, trimmed or
@@ -198,6 +225,7 @@ as different from `6`.
 `calculateVisibleRowsHeight()` hangs off **`beforeRender`**, which `TableView#render()` raises — the engine's
 scroll draw does not. So scrolling measures nothing, and a render measures only the rows it draws. On an
 ordinary grid that is invisible, because `#onInit` sweeps every row up front through `calculateAllRowsHeight()`.
+The one exception is the time a sweep is unsettled, see "A sweep changes the layout once, when it ends" below.
 
 Anything that empties the cache has to put that sweep back, or every row below the fold keeps the default
 height for good. That is not a cosmetic default: once a wide wrapping column is scrolled into view the data
@@ -210,8 +238,8 @@ Three rules ride along:
 
 - **The full sweep runs *after* `calculateVisibleRowsHeight()`, never instead of it.**
   `calculateAllRowsHeight()` measures only up to `syncLimit` rows synchronously and leaves the rest to an
-  idle sweep that schedules no redraw of its own, so a grid scrolled past that limit would draw its visible
-  band unmeasured — re-creating the defect on the frame that was supposed to repair it.
+  idle sweep, so a grid scrolled past that limit would draw its visible band from heights the sweep has not
+  reached.
 - **The flag is held, not consumed, when the render cannot measure.** `recalculateAllRowsHeight()` is a no-op
   on a hidden grid, and on a column-less one the measurement writes a near-empty height for every row that
   nothing later corrects (`calculateVisibleRowsHeight()` bails out on that grid for the same reason, with the
@@ -260,14 +288,84 @@ the queue both times, so the rows land at the first moment that can measure them
 
 It is called from the render **and** from `calculateAllRowsHeight()` — from `loop()`'s completion branch, and
 from the top-level `else` that runs when the whole grid fitted inside `syncLimit` and `loop()` never ran at
-all. A sweep ends without a render of its own, so a queue held back by the first condition would otherwise
-wait for the next full render, which on a grid the user only scrolls never arrives. Both exits need the call:
-covering only one leaves the contract true on some grid sizes and false on others.
+all. A queue held back by the first condition would otherwise wait for the next full render, which on a grid the
+user only scrolls never arrives. Both exits need it: covering only one leaves the contract true on some grid sizes
+and false on others. The first exit reaches it through the render it asks for (`#settleSweep()`,
+`#applyPendingRowHeights()`), which a non-empty queue alone is a reason for.
 
-`#queueClearedRowsForRefresh()` skips a row already in the queue, the way the other producers do
-(`#onBeforeChange` collects into a `Set`, `#onAfterFormulasValuesUpdate` checks before pushing). While the
-queue is held back, overlapping `clearCache` calls would otherwise pile the same row up and measure it once
-per copy.
+The queue (`#visualRowsToRefresh`) is a `Set`. While it is held back, overlapping `clearCache` calls and edits would
+otherwise pile the same row up and measure it once per copy, and `#raiseRowsToDraw()` asks it about rows on every
+draw, so it must answer without a walk over the queued rows.
+
+## A sweep changes the layout once, when it ends (DEV-4432)
+
+The idle chunks of a sweep store their heights in `#pendingRowHeights`, not in `rowHeightsMap`. A height written
+to `rowHeightsMap` moves every row below it, while the scroll position stays, so a grid scrolled far down during the
+sweep showed rows far above the ones the user was on after the next draw. The rules:
+
+- **The pending heights are applied in one render, with the viewport held.** `#settleSweep()` sets
+  `#pendingRowHeightsOwed` and renders; `#applyPendingRowHeights()`, first in `#onBeforeRender`, stores them inside
+  `TableView#keepFirstVisibleRowInPlace()`. Do not store them before that render: under `suspendRender()` the scroll
+  position would move over cells drawn for the old one, which leaves a blank viewport until the renders resume. The
+  row to hold is asked for the current scroll position, not read from the last draw: an app that scrolls and resumes the
+  renders in one task has not drawn the scroll yet. That lookup builds the row height cache first: a row inserted
+  while the renders are held leaves it dropped, and a calculator on a dropped cache answers the first row.
+- **The rows within `syncLimit` do not wait for the end.** The sweep owed to a column re-measure runs in idle tasks
+  alone, so `#settleSyncRows()` applies those rows through a render of their own as soon as it is past them. Held with
+  the rest, they kept heights measured at the old column widths for as long as the whole grid took.
+  The heights stay in the pending map too, so the sweep still knows it measured them.
+  `tests/e2e/web-font-load.spec.ts` catches this on a slow machine only; the unit test of `syncLimit` always does.
+- **No render when no drawn height changes** (`#hasPendingHeightChange()`): a grid of equal rows renders nothing more.
+- **The rows about to be drawn are measured while a sweep is unsettled** (`#raiseRowsToDraw()`). An unmeasured row is
+  drawn as tall as its text, and its header at the default height. `#onBeforeViewRender` covers every draw, a scroll
+  included, and the frozen bottom rows. `calculateVisibleRowsHeight()` cannot do it: it reads the rows of the *previous*
+  draw. `#onBeforeViewportScrollVertically` covers a screen of rows around a target that is not drawn, before the engine
+  sums the heights, then resizes the scroll range; without the resize the browser stops short of the last rows. The
+  screen is counted in default-height rows that are shown, never in the rows drawn now: those can be taller than the
+  ones around the target, and a hidden block would use the count up. A test of this scrolls with `scrollViewportTo()`,
+  not `selectCell()`: the browser scrolls a focused cell into view, which hides a target that landed off the screen.
+- **A queued row is measured again there, and leaves the queue.** The refresh queue waits for the sweep to end, so a
+  row edited after the sweep passed it would be drawn at the height of its old text.
+- **That measurement only raises a row.** The engine chose the rows to draw from the stored heights, so a row lowered at
+  that point would leave the viewport short. The end of the sweep lowers it.
+- **The newest measurement wins.** While a sweep is unsettled, every write to `rowHeightsMap` goes to the pending map
+  too (`#storeMeasuredHeight()`), and every clear clears both (`#clearRowHeight()`). A new write site has to use them, or
+  the end of the sweep brings the older height back. `clearCache()` and `#abandonSweep()` empty the pending map.
+  `#abandonSweep()` also drops the two owed flags: left on after a listener threw, they kept the sweep unsettled, so
+  every draw, a scroll included, measured its rows again.
+- **`recalculateAllRowsHeight()` hands over what the sweep in flight measured** (`#storeHeightsOfInterruptedSweep()`).
+  Dropping it left every row off the screen at the default height in an app that calls it more often than a sweep
+  takes. The heights go through a render: stored with the scroll position alone, the grid stayed blank until the sweep
+  ended, because the engine takes its own scroll write as handled and draws nothing for the event. That render runs
+  listeners, so `#isHandingOver` stops one that calls the method again from recursing, and `#isFullRecalculation` tells
+  the outer call that a listener started the same sweep, so the rows within `syncLimit` are not measured twice. A
+  listener that measured a part of the grid only does not stop it.
+- **A column resize hands over too; `loadData()` and the fonts do not.** The resize restarts the sweep from a timeout,
+  where a render is safe, so it calls the public method. The other restarts call `#recalculateAllRows()`, which drops
+  the heights: they belong to the old data or fonts, and a render in the middle of `loadData()` or `afterFontsLoad`
+  comes before the core is ready for it.
+- **A measurement that ends inside `syncLimit` settles what an interrupted sweep left.** `calculateAllRowsHeight()`
+  that does not overwrite keeps the pending heights, and its synchronous exit hands them over through the same render.
+  With nothing pending that changes a height it renders nothing, which the init of a small grid relies on.
+- **A sweep walks the rows by visual index, so rows that move under it can be stepped over.** `#rowsMovedInSweep` makes
+  it walk once more from the first row it has no height for. Without that walk, a sort during the sweep left rows at
+  the default height after it ended, and a scroll to them drew the headers off their rows.
+- **It is an index map, so a row inserted, removed or moved during the sweep keeps its height**, and
+  `autoRowSize.pending` is in `DERIVED_INDEX_MAP_NAMES` (`translations/indexMapperSnapshot.ts`), so an undo never
+  restores it.
+- **`getRowHeight()` gives the default for an off-screen row until the sweep ends.** `isNeedRecalculate()` counts a pending
+  height as measured.
+
+Not covered:
+
+- An app that again and again, before a sweep ends, replaces the data (`loadData()`), hides the grid, or calls
+  `recalculateAllRowsHeight()` while the renders are held gets no height for the rows off the screen. `loadData()`
+  always reset every height, so before this rule those rows had one only until the next load. The rows on the screen
+  are measured at each draw.
+- A wheel *up* into unmeasured tall rows moves the rows in view by what the rows above them gain.
+- The synchronous part of a sweep started on a scrolled grid writes to `rowHeightsMap` at once.
+
+Pinned by `tests/e2e/auto-row-size-scroll-while-measuring.spec.ts`, whose fixture holds the idle tasks.
 
 ## The sweep reaches the last row
 
@@ -312,9 +410,8 @@ band on screen is measured just before, by `calculateVisibleRowsHeight()`, again
 render draws it right; the idle sweep starts at row 0 and measures the band once more. Do not route it through
 `#fullRecalculationScheduled`: that sweep measures `syncLimit` rows and one chunk synchronously, a task as long
 as the init measure, inside the render that ends AutoColumnSize's sweep (about 0.9 s on a 10k × 150 grid of
-varied text, measured by hand for this change). The idle sweep renders once when it ends: it overwrote heights
-the engine had drawn and sized the scroll range from, and without that render the scroll height stayed at the
-old heights (14390 px against 10050 px with 10 long rows in 300) until the next `render()`. An idle chunk that
+varied text, measured by hand for this change). Like any sweep, it renders once when it ends and a drawn height
+changed: without that render the scroll height stayed at the old heights (14390 px against 10050 px with 10 long rows in 300) until the next `render()`. An idle chunk that
 finds the grid hidden abandons the sweep (`#abandonSweep()`, which owes a full recalculation), as does one that
 throws: measured in a hidden root, every row was stored at 0 px. That check covers every sweep's idle chunks,
 not only this one. The render that starts it comes by itself: AutoColumnSize draws when a re-measure sweep ends (the font path),

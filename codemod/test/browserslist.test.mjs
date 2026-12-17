@@ -24,8 +24,14 @@ describe('the minimums of 19.0.0 come from the manifest', () => {
     assert.equal(RULE.guide, 'the-minimum-browser-versions-are-higher');
   });
 
-  it('is not in the list of the changes with no rule any more', () => {
-    assert.equal(manifest.notAutomated.some(item => item.guide === 'the-minimum-browser-versions-are-higher'), false);
+  it('lists the part of its section the rule cannot see as a partial entry', () => {
+    const entries = manifest.notAutomated.filter(item => item.guide === 'the-minimum-browser-versions-are-higher');
+
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].partial, true);
+    assert.equal(entries[0].kind, 'behavior');
+    assert.match(entries[0].reason, /no Browserslist configuration/);
+    assert.match(entries[0].reason, /bundler/);
   });
 });
 

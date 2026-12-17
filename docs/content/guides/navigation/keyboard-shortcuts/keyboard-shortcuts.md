@@ -23,7 +23,6 @@ vue:
   metaTitle: Keyboard shortcuts | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Navigation
-menuTag: updated
 ---
 Access all Handsontable DataGrid features using just your keyboard. Use shortcuts you know from Google Sheets or Microsoft Excel.
 
@@ -296,6 +295,8 @@ The <kbd>**Shift**</kbd>+<kbd>**Alt**</kbd>+<kbd>**↓**</kbd> shortcut works fr
 | <kbd>**Page Down**</kbd>                                | <kbd>**Page Down**</kbd>                            | Move one visible menu page down.                                                                             | &check; | &cross; |
 | <kbd>**Escape**</kbd>                                   | <kbd>**Escape**</kbd>                               | Close the column menu or submenu.                                                                            | &check; | &check; |
 | <kbd>**Enter**</kbd> or <kbd>**Space**</kbd>             | <kbd>**Enter**</kbd> or <kbd>**Space**</kbd>         | Run the action of the selected menu item, or open its submenu.                                               | &check; | &cross; |
+| <kbd>**Tab**</kbd> | <kbd>**Tab**</kbd> | In a menu with [sections](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): move from the menu items to the first control of the sections, then through the controls. On the last control, and in a menu without sections and without filters: close the menu and move the selection to the next column. | &cross; | &cross; |
+| <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> | <kbd>⇧</kbd>+<kbd>**Tab**</kbd> | In a menu with sections: move backward through the controls, and from the first control back to the menu item you left. On a menu item: move to the last control of the sections. In a menu without sections and without filters: close the menu and move the selection to the previous column. | &cross; | &cross; |
 
 ### Column filter keyboard shortcuts
 
@@ -415,6 +416,24 @@ These keyboard shortcuts resize a column or a row without dragging. To activate 
 | <kbd>**Escape**</kbd>                                                             | <kbd>**Escape**</kbd>                                                     | Cancel the resize and keep the old size                                                                     | &cross; | &cross; |
 
 In a right-to-left layout, the horizontal arrows swap. A screen reader announces the size at each key press, in pixels.
+
+### Column and row move keyboard shortcuts
+
+These keyboard shortcuts move columns or rows without dragging. To activate them, enable the [`ManualColumnMove`](@/api/manualColumnMove.md) plugin, the [`ManualRowMove`](@/api/manualRowMove.md) plugin, or both.
+
+<kbd>**Ctrl**</kbd>/<kbd>⌘</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> starts the move. Each arrow key press moves the columns or rows one place, and the selection moves with them. The arrow keys, <kbd>**Enter**</kbd>, and <kbd>**Escape**</kbd> work until you end the move. Any other key, including these keys pressed with a modifier, ends the move and keeps the columns or rows where they are. Selecting another cell, clearing the selection, moving the focus out of the grid, or a change your application makes to the grid, such as [`setDataAtCell()`](@/api/core.md#setdataatcell), does the same. The shortcut moves the columns of the selected cells. To move rows, select whole rows or focus a row header first. A move doesn't start while you select several ranges.
+
+| Windows                                                                           | macOS                                                                     | Action                                                                                                      |  Excel  | Sheets  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | :-----: | :-----: |
+| <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd>                           | <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>**G**</kbd>                                | Start moving the columns of the selected cells, or the selected rows                                        | &cross; | &cross; |
+| <kbd>**←**</kbd> / <kbd>**→**</kbd>                                               | <kbd>**←**</kbd> / <kbd>**→**</kbd>                                       | While you move columns, move them one place to the left or to the right. The move hooks run as they do after a drag. | &cross; | &cross; |
+| <kbd>**↑**</kbd> / <kbd>**↓**</kbd>                                               | <kbd>**↑**</kbd> / <kbd>**↓**</kbd>                                       | While you move rows, move them one place up or down                                                         | &cross; | &cross; |
+| <kbd>**Enter**</kbd>                                                              | <kbd>**Enter**</kbd>                                                      | End the move. The whole move is one undo step.                                                              | &cross; | &cross; |
+| <kbd>**Escape**</kbd>                                                             | <kbd>**Escape**</kbd>                                                     | Put the columns or rows back where the move started. Nothing is recorded for undo.                          | &cross; | &cross; |
+
+A move steps over hidden columns and rows. While the move runs, the headers of the moving columns or rows show an outline in the color of their text. A screen reader announces the start, the new position at each key press (or that the columns or rows can't move further, or that a move hook refused the move), and the end of the move. With the [`NestedRows`](@/api/nestedRows.md) plugin, the move follows the tree: see [Moving rows](@/guides/rows/row-parent-child/row-parent-child.md#moving-rows). You can also move columns and rows with the **Move column left**, **Move column right**, **Move row up**, and **Move row down** items of the context menu, and move columns with the column menu when you list `move_column_left` and `move_column_right` in it.
+
+With the [`CustomBorders`](@/api/customBorders.md) plugin enabled, a move you cancel with <kbd>**Escape**</kbd> adds an undo step that changes nothing. With the [`NestedRows`](@/api/nestedRows.md) plugin enabled, a canceled row move does too.
 
 ### Freeze bar keyboard shortcuts
 

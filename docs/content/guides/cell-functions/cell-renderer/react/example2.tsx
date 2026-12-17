@@ -1,4 +1,4 @@
-import { useState, useContext, MouseEvent, createContext } from 'react';
+import { useState, useContext, ChangeEvent, createContext } from 'react';
 import { HotTable, HotColumn } from '@handsontable/react-wrapper';
 import Handsontable from 'handsontable/base';
 import { registerAllModules } from 'handsontable/registry';
@@ -14,51 +14,58 @@ type RendererProps = {
   cellProperties?: Handsontable.CellProperties;
 };
 
-// a component
+// a context that the app component and the renderer component share
 const HighlightContext = createContext(false);
 
-// a renderer component
+// a renderer component that reads the context
 function CustomRenderer(props: RendererProps) {
-  const darkMode = useContext(HighlightContext);
+  const highlight = useContext(HighlightContext);
 
-  if (!props.TD) return;
-
-  if (darkMode) {
-    props.TD.className = 'dark';
-  } else {
-    props.TD.className = '';
-  }
+  // add or remove one class, so the classes Handsontable sets on the cell stay
+  props.TD?.classList.toggle('highlighted', highlight);
 
   return <div>{props.value}</div>;
 }
 
-const data = [['A1'], ['A2'], ['A3'], ['A4'], ['A5'], ['A6'], ['A7'], ['A8'], ['A9'], ['A10']];
+const data = [
+  ['Ana García'],
+  ['James Okafor'],
+  ['Li Wei'],
+  ['Priya Natarajan'],
+  ['Mateo Rossi'],
+  ['Hana Kobayashi'],
+  ['Lucas Moreau'],
+  ['Amara Nwosu'],
+  ['Jonas Lindqvist'],
+  ['Sofia Petrova'],
+];
 
 const ExampleComponent = () => {
-  const [darkMode, setDarkMode] = useState(false);
+  const [highlight, setHighlight] = useState(false);
 
-  const toggleDarkMode = (event: MouseEvent) => {
-    setDarkMode((event.target as HTMLInputElement).checked);
+  const toggleHighlight = (event: ChangeEvent<HTMLInputElement>) => {
+    setHighlight(event.target.checked);
   };
 
   return (
-    <HighlightContext.Provider value={darkMode}>
+    <HighlightContext.Provider value={highlight}>
       <div className="example-controls-container">
         <div className="controls">
           <label>
-            <input type="checkbox" onClick={toggleDarkMode} /> Dark mode
+            <input type="checkbox" checked={highlight} onChange={toggleHighlight} /> Highlight cells
           </label>
         </div>
       </div>
       <HotTable
         // licenseKey="your-license-key" // get a key at https://handsontable.com/pricing/
         data={data}
+        colHeaders={['Employee']}
         rowHeaders={true}
         autoRowSize={false}
         autoColumnSize={false}
         height="auto"
       >
-        <HotColumn renderer={CustomRenderer} />
+        <HotColumn width={200} renderer={CustomRenderer} />
       </HotTable>
     </HighlightContext.Provider>
   );

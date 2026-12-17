@@ -306,12 +306,11 @@ test.describe('NestedRows selection when a section is collapsed', () => {
 
     await nestedRows.updateSettings({ nestedRows: true });
 
-    // The replay leaves the selection exactly as it found it. It ends up dropped, which is a
-    // SEPARATE pre-existing effect: `disablePlugin()` untrims everything, so visual row 3 names
-    // A-2-a for the length of the rebuild, and the re-collapse strands it. What this pins is that
-    // the collapse guard did not fire - with it firing, the user would be parked on Root A ([0, 0]),
-    // moved and scrolled by a re-render they never asked for.
-    expect(await nestedRows.selectedCell()).toBeNull();
+    // The replay leaves the selection exactly as it found it. The rebuild untrims everything, so visual
+    // row 3 names A-2-a for its length, and a re-collapse seen from outside would strand the selection
+    // and drop it. And with the collapse guard firing, the user would be parked on Root A ([0, 0]), moved
+    // and scrolled by a re-render they never asked for.
+    expect(await nestedRows.selectedCell()).toEqual([3, 0]);
     expect(await nestedRows.visibleNames()).toEqual(['Root A', 'Root B', 'B-1', 'B-2']);
   });
 });

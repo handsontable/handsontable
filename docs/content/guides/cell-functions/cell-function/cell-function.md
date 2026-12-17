@@ -13,7 +13,6 @@ vue:
   metaTitle: Cell functions | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Cell functions
-menuTag: updated
 ---
 
 A cell function is one of three components -- renderer, editor, or validator -- that controls how a cell displays, accepts, and validates data.
@@ -21,6 +20,18 @@ A cell function is one of three components -- renderer, editor, or validator -- 
 [[toc]]
 
 ## Overview
+
+<span class="img-light">
+
+![One cell as three stacked layers: the editor on top, the renderer in the middle, and the validator at the bottom](/img/pages/cell-function/cell-layers-light.svg)
+
+</span>
+
+<span class="img-dark">
+
+![One cell as three stacked layers: the editor on top, the renderer in the middle, and the validator at the bottom](/img/pages/cell-function/cell-layers-dark.svg)
+
+</span>
 
 Every Handsontable DataGrid cell has three associated functions that handle distinct concerns:
 

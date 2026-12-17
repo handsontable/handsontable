@@ -51,6 +51,7 @@ export interface IndexMapperSnapshot {
  */
 const DERIVED_INDEX_MAP_NAMES: ReadonlySet<string> = new Set([
   'autoRowSize',
+  'autoRowSize.pending',
   'autoColumnSize',
   'stretchColumns',
   'nestedHeaders.widthsMap',

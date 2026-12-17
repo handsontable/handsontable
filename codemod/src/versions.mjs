@@ -146,7 +146,9 @@ export function resolveTo(input, knownVersions) {
 /**
  * The migration guides that came before the first manifest, as `[from, to]` pairs. The tool has no manifest for
  * them, so a project below the oldest covered version is pointed at these pages. Each guide lives at
- * `migration-from-<from>-to-<to>` next to the guides the manifests name.
+ * `migration-from-<from>-to-<to>` next to the guides the manifests name. A step leaves the list when its manifest
+ * ships, and the `from` of that manifest is the line the step below it ends at (`14` for 15.0), not the start in the name
+ * of its guide (14.6): no project then falls between two steps.
  */
 export const EARLIER_GUIDES = [
   ['7.4', '8.0'],
@@ -156,9 +158,6 @@ export const EARLIER_GUIDES = [
   ['11.1', '12.0'],
   ['12.4', '13.0'],
   ['13.1', '14.0'],
-  ['14.6', '15.0'],
-  ['15.3', '16.0'],
-  ['16.0', '16.1'],
 ];
 
 /**

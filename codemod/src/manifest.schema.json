@@ -384,7 +384,7 @@
               },
               "reportPresent": {
                 "type": "array",
-                "description": "Packages to report when the package.json declares them and, with whenFact, phase 1 found that fact. Each item: name, message, optional whenFact and onlyIfDependsOn.",
+                "description": "Packages to report when the package.json declares them and, with whenFact, phase 1 found that fact. Each item: name, message, optional unlessRange (no report when every declared range can resolve to this range), whenFact, and onlyIfDependsOn.",
                 "items": { "type": "object", "required": ["name", "message"] }
               },
               "facts": {
@@ -418,7 +418,7 @@
               "requires": { "enum": ["hot-file", "option-object", "none"], "description": "Defaults to hot-file." },
               "emitsFact": { "type": "string", "description": "Fact name added when the rule matches in a part." },
               "unlessFileMatches": { "type": "string", "description": "Regular expression on the text of the part. The rule skips a part that matches it." },
-              "mergeKey": { "type": "string", "description": "Rules of different versions that share a mergeKey report a spot once, on the same line of the same part. The rule of the earliest version owns the entry: its id, message, and guide link." },
+              "mergeKey": { "type": "string", "description": "Rules of different versions that share a mergeKey report a spot once, on the same line of the same part. The rule of the earliest version owns the entry: its id, message, and guide link. Link rules with twins instead: a group of more than five matches carries no mergeKey, so its spots are reported again." },
               "unresolvedMessage": { "type": "string", "description": "Message of a missingOption match (with reportUnresolved) on a grid whose settings have sources the tool could not read. {sources} stands for their names." },
               "variableMessage": { "type": "string", "description": "Message of a match whose value comes from a variable that the tool cannot resolve (a property matcher with viaReference). The other matches use message." },
               "unmarked": { "type": "object", "description": "What the rule reports in a stylesheet with no Handsontable marker, with this severity and message instead of its own. Goes with requires hot-file, a files list that has css, and a precheck that lets such a stylesheet be read. Fields: severity (review or warning) and message.", "properties": { "severity": { "enum": ["review", "warning"] }, "message": { "type": "string" } } },

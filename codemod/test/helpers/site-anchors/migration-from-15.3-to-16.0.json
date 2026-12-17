@@ -1,0 +1,136 @@
+{
+  "page": "migration-from-15.3-to-16.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 26). The levels are the ones of the Markdown: they were corrected after the published page was built, which has other levels and the same ids. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "1. Introducing the new DOM structure",
+      "id": "introducing-the-new-dom-structure"
+    },
+    {
+      "level": 3,
+      "markdown": "Key changes",
+      "id": "key-changes"
+    },
+    {
+      "level": 3,
+      "markdown": "Positioning Handsontable in flex layouts",
+      "id": "positioning-handsontable-in-flex-layouts"
+    },
+    {
+      "level": 2,
+      "markdown": "2. Updated the CSS variables",
+      "id": "updated-the-css-variables"
+    },
+    {
+      "level": 3,
+      "markdown": "New CSS variables",
+      "id": "new-css-variables"
+    },
+    {
+      "level": 3,
+      "markdown": "Renamed CSS variables",
+      "id": "renamed-css-variables"
+    },
+    {
+      "level": 3,
+      "markdown": "Read-only cell styling",
+      "id": "read-only-cell-styling"
+    },
+    {
+      "level": 3,
+      "markdown": "Migration notes",
+      "id": "migration-notes"
+    },
+    {
+      "level": 2,
+      "markdown": "3. Updated the placement of custom borders",
+      "id": "updated-the-placement-of-custom-borders"
+    },
+    {
+      "level": 3,
+      "markdown": "What changed?",
+      "id": "what-changed"
+    },
+    {
+      "level": 3,
+      "markdown": "Why is this a breaking change?",
+      "id": "why-is-this-a-breaking-change"
+    },
+    {
+      "level": 3,
+      "markdown": "Migration notes",
+      "id": "migration-notes-1"
+    },
+    {
+      "level": 2,
+      "markdown": "4. Switched to the new Angular wrapper (for Angular 16+)",
+      "id": "switched-to-the-new-angular-wrapper-for-angular-16"
+    },
+    {
+      "level": 3,
+      "markdown": "Why switch to the new Angular wrapper?",
+      "id": "why-switch-to-the-new-angular-wrapper"
+    },
+    {
+      "level": 3,
+      "markdown": "Step 1: Update package dependencies",
+      "id": "update-package-dependencies"
+    },
+    {
+      "level": 3,
+      "markdown": "Step 2: Update component configuration",
+      "id": "update-component-configuration"
+    },
+    {
+      "level": 3,
+      "markdown": "Step 3: Update table instance references",
+      "id": "update-table-instance-references"
+    },
+    {
+      "level": 3,
+      "markdown": "Step 4: Update global configuration",
+      "id": "update-global-configuration"
+    },
+    {
+      "level": 3,
+      "markdown": "Step 5: Update custom editors",
+      "id": "update-custom-editors"
+    },
+    {
+      "level": 3,
+      "markdown": "Step 6: Update custom renderers",
+      "id": "update-custom-renderers"
+    },
+    {
+      "level": 3,
+      "markdown": "Step 7: Update CSS imports",
+      "id": "update-css-imports"
+    },
+    {
+      "level": 3,
+      "markdown": "Common migration issues",
+      "id": "common-migration-issues"
+    },
+    {
+      "level": 2,
+      "markdown": "5. Introducing `pnpm` as the repository package manager",
+      "id": "introducing-pnpm-as-the-repository-package-manager"
+    },
+    {
+      "level": 3,
+      "markdown": "Will this affect me?",
+      "id": "will-this-affect-me"
+    },
+    {
+      "level": 3,
+      "markdown": "How to migrate?",
+      "id": "how-to-migrate"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}

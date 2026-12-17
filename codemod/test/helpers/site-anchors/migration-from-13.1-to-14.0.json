@@ -1,0 +1,52 @@
+{
+  "page": "migration-from-13.1-to-14.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-13.1-to-14.0/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 8). The levels are the ones of the Markdown: they were corrected after the published page was built, which has other levels and the same ids. The headings carry no number, so `changes` lists the ones that are a change. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "changes": [
+    "changes-to-ime",
+    "adjust-your-application-to-the-modified-keyboard-shortcuts",
+    "check-if-your-template-looks-fine-with-the-updated-colors",
+    "update-contextmenuopen-and-dropdownmenuopen-calls"
+  ],
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Changes to IME",
+      "id": "changes-to-ime"
+    },
+    {
+      "level": 2,
+      "markdown": "Adjust your application to the modified keyboard shortcuts",
+      "id": "adjust-your-application-to-the-modified-keyboard-shortcuts"
+    },
+    {
+      "level": 3,
+      "markdown": "<kbd>Ctrl/Cmd</kbd> + <kbd>A</kbd>",
+      "id": "ctrlcmd--a"
+    },
+    {
+      "level": 3,
+      "markdown": "<kbd>TAB</kbd> in the filtering menu",
+      "id": "tab-in-the-filtering-menu"
+    },
+    {
+      "level": 3,
+      "markdown": "Hover behavior in the filtering menu",
+      "id": "hover-behavior-in-the-filtering-menu"
+    },
+    {
+      "level": 2,
+      "markdown": "Check if your template looks fine with the updated colors",
+      "id": "check-if-your-template-looks-fine-with-the-updated-colors"
+    },
+    {
+      "level": 2,
+      "markdown": "Update `ContextMenu.open()` and `DropdownMenu.open()` calls",
+      "id": "update-contextmenuopen-and-dropdownmenuopen-calls"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}

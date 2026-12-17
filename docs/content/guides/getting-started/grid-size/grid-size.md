@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Grid size
 metaTitle: Grid size | Handsontable DataGrid for JavaScript

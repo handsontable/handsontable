@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Nenhuma opção disponível',
   [C.CONTEXTMENU_LABEL]: 'Menu de contexto',
   [C.DROPDOWNMENU_LABEL]: 'Menu da coluna',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Ações da coluna',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Inserir linha acima',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Inserir linha abaixo',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Inserir coluna esquerda',
@@ -38,6 +39,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'Congelar coluna',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'Descongelar coluna',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['Mover coluna para a esquerda', 'Mover colunas para a esquerda'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['Mover coluna para a direita', 'Mover colunas para a direita'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['Mover linha para cima', 'Mover linhas para cima'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['Mover linha para baixo', 'Mover linhas para baixo'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'Bordas',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'Superior',
@@ -202,6 +207,23 @@ const dictionary = {
     'cancelar.',
   [C.MANUAL_RESIZE_WIDTH]: 'Largura: [size] pixels',
   [C.MANUAL_RESIZE_HEIGHT]: 'Altura: [size] pixels',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'Movendo a coluna. Use as setas para a esquerda e para a direita para movê-la, Enter para concluir, Escape para ' +
+      'cancelar.',
+    'Movendo as colunas. Use as setas para a esquerda e para a direita para movê-las, Enter para concluir, Escape ' +
+      'para cancelar.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'Movendo a linha. Use as setas para cima e para baixo para movê-la, Enter para concluir, Escape para cancelar.',
+    'Movendo as linhas. Use as setas para cima e para baixo para movê-las, Enter para concluir, Escape para cancelar.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: 'Movida para a coluna [position] de [count]',
+  [C.MANUAL_MOVE_ROW_POSITION]: 'Movida para a linha [position] de [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Movida para a linha [position] de [count]. Linha pai [parent], nível [level], [childPosition] de [childCount].',
+  [C.MANUAL_MOVE_BLOCKED]: 'Não é possível mover mais nesta direção.',
+  [C.MANUAL_MOVE_FINISHED]: 'Movimentação concluída.',
+  [C.MANUAL_MOVE_REFUSED]: 'Esta movimentação não é permitida.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Linha [label] expandida, linhas expandidas exibidas: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Linha [label] recolhida',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Nível [level], [position] de [setSize]',

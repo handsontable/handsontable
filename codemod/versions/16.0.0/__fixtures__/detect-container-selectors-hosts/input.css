@@ -1,0 +1,15 @@
+hot-table > .handsontable {
+  margin: 0;
+}
+
+:host > .ht_master {
+  margin: 0;
+}
+
+[data-grid] > .handsontable {
+  margin: 0;
+}
+
+.orders.ht-theme-main > .ht_master {
+  margin: 0;
+}

@@ -186,6 +186,12 @@ export const SHORTCUT_PROBES = [
   { section: 'Column menu keyboard shortcuts', keys: 'Escape', probe: { setup: 'dropdown-menu', at: [5, 5], press: 'Escape', expect: 'menu-closes' } },
   { section: 'Column menu keyboard shortcuts', keys: 'Enter or Space',
     probe: { setup: 'dropdown-menu', at: [5, 5], prepare: ['ArrowDown'], press: ['Enter', 'Space'], expect: ['menu-closes', 'menu-opens', 'value-changes'] } },
+  // The walker's column menu has the Filters controls, so its Tab press is the one of the column filter section below;
+  // a second probe of the same key on the same page would share that step.
+  { section: 'Column menu keyboard shortcuts', keys: 'Tab',
+    notProbed: 'The column filter section presses Tab in this menu; the walk through a section and back is pressed by e2e/dropdown-menu-sections.spec.ts' },
+  { section: 'Column menu keyboard shortcuts', keys: 'Shift+Tab',
+    notProbed: 'The column filter section presses Shift+Tab in this menu; the walk through a section and back is pressed by e2e/dropdown-menu-sections.spec.ts' },
   { section: 'Column filter keyboard shortcuts', keys: 'Alt+A', probe: { setup: 'cell', at: [5, 5], prepare: [{ api: 'filter' }], press: 'Alt+a', expect: 'filters' } },
   { section: 'Column filter keyboard shortcuts', keys: 'Tab', probe: { setup: 'dropdown-menu', at: [5, 5], press: 'Tab', expect: 'focus-moves' } },
   { section: 'Column filter keyboard shortcuts', keys: 'Shift+Tab', probe: { setup: 'dropdown-menu', at: [5, 5], press: 'Shift+Tab', expect: 'focus-moves' } },
@@ -234,6 +240,19 @@ export const SHORTCUT_PROBES = [
     notProbed: 'Stores the size, which the walker snapshot does not read; e2e/manual-resize-alternatives.spec.ts presses it' },
   { section: 'Column and row resize keyboard shortcuts', keys: 'Escape',
     notProbed: 'Puts the old size back, which the walker snapshot does not read; e2e/manual-resize-alternatives.spec.ts presses it' },
+  // The move shortcuts reorder columns and rows. The pointer check proves the start key and the arrow keys (the
+  // `column-move` and `row-move` entries of `drag-operations.mjs`: the keys move), and
+  // `e2e/manual-move-keyboard.spec.ts` presses every one of them.
+  { section: 'Column and row move keyboard shortcuts', keys: 'Ctrl+Alt+G',
+    notProbed: 'Starts a move and changes nothing until an arrow key; the pointer check\'s column-move and row-move entries and e2e/manual-move-keyboard.spec.ts press it' },
+  { section: 'Column and row move keyboard shortcuts', keys: '← / →',
+    notProbed: 'Moves columns only while a move runs; the pointer check\'s column-move entry and e2e/manual-move-keyboard.spec.ts press it' },
+  { section: 'Column and row move keyboard shortcuts', keys: '↑ / ↓',
+    notProbed: 'Moves rows only while a move runs; the pointer check\'s row-move entry and e2e/manual-move-keyboard.spec.ts press it' },
+  { section: 'Column and row move keyboard shortcuts', keys: 'Enter',
+    notProbed: 'Ends a move without changing anything; e2e/manual-move-keyboard.spec.ts presses it' },
+  { section: 'Column and row move keyboard shortcuts', keys: 'Escape',
+    notProbed: 'Puts back the order a move started from; e2e/manual-move-keyboard.spec.ts presses it' },
   // Row 2 of the row-selection fixture holds a read-only checkbox on purpose, so the probes use rows 3 and 4.
   { section: 'Row selection keyboard shortcuts', keys: 'Space', ordinal: 1,
     probe: { page: 'row-selection', setup: 'cell', at: [3, 0], press: 'Space', expect: ['value-changes', 'row-selection-changes'] } },

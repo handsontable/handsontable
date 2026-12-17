@@ -965,6 +965,14 @@ export default (): Record<string, unknown> => {
      * | `samplingRatio`         | A number                        | The number of samples of the same length to be used in row height calculations                             |
      * | `allowSampleDuplicates` | `true` \| `false`               | When calculating row heights:<br>`true`: Allow duplicate samples<br>`false`: Don't allow duplicate samples |
      *
+     * To calculate the height of a row, the plugin measures a few cells of each text length (`samplingRatio`, default: `3`),
+     * and up to as many of the narrowest cells of that length, because the same text can wrap into more lines in a narrower column.
+     * The narrowest cells are not added when [`stretchH`](#stretchH) is on.
+     *
+     * The rows past `syncLimit` are measured after the grid is rendered, and their heights are applied
+     * together, when the last row is measured. Until then, a row that has not been on the screen keeps its previous
+     * height, which is the default height in a new grid.
+     *
      * Unlike [`colWidths`](#colWidths), which switches [`AutoColumnSize`](@/api/autoColumnSize.md)
      * off, the [`rowHeights`](#rowHeights) option does **not** disable this plugin. A height set
      * through `rowHeights` acts as a minimum: the plugin still measures the row, and a row whose
@@ -1620,7 +1628,7 @@ export default (): Record<string, unknown> => {
      * | `indicator`              | `true`: Display the arrow icon in the column header, to indicate a sortable column<br>`false`: Don't display the arrow icon in the column header  |
      * | `headerAction`           | `true`: Enable clicking on the column header to sort the column<br>`false`: Disable clicking on the column header to sort the column             |
      * | `sortEmptyCells`         | `true`: Sort empty cells as well<br>`false`: Place empty cells at the end                                                                        |
-     * | `sortFixedRows`          | `true`: Sort the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Keep the pinned rows in place<br>Grid-level only |
+     * | `sortFixedRows`          | `true`: Sort the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Keep the pinned rows in place<br>Not available per column |
      * | `compareFunctionFactory` | A [custom compare function](@/guides/rows/rows-sorting/rows-sorting.md#add-a-custom-comparator)                                                                |
      *
      * If you set the `columnSorting` option to an object,
@@ -1968,6 +1976,13 @@ export default (): Record<string, unknown> => {
      * | `true`    | - Enable the [`ContextMenu`](@/api/contextMenu.md) plugin<br>- Use the [default context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-default-options)                 |
      * | An array  | - Enable the [`ContextMenu`](@/api/contextMenu.md) plugin<br>- Modify [individual context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-specific-options)              |
      * | An object | - Enable the [`ContextMenu`](@/api/contextMenu.md) plugin<br>- Apply a [custom context menu configuration](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-a-fully-custom-configuration) |
+     *
+     * An entry of the array is one of the following:
+     *
+     * | Entry                   | Description                                                                                                           |
+     * | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
+     * | A string                | The key of a predefined item, or `'---------'` for a separator                                                        |
+     * | An object with a `name` | An item of your own. With the `key` of a predefined item, it changes that item and keeps the properties it leaves out |
      *
      * Read more:
      * - [Context menu](@/guides/accessories-and-menus/context-menu/context-menu.md)
@@ -3044,9 +3059,7 @@ export default (): Record<string, unknown> => {
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
      *
      * The dialog is available on the main grid only. In a grid nested in a cell, that is a cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.1.0
@@ -3245,16 +3258,42 @@ export default (): Record<string, unknown> => {
      * | `true`    | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Use the [default context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-default-options)    |
      * | An array  | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Modify [individual context menu options](@/guides/accessories-and-menus/context-menu/context-menu.md#context-menu-with-specific-options) |
      * | An object | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Apply a custom dropdown menu configuration                                                                                  |
+     * | A function | - Enable the [`DropdownMenu`](@/api/dropdownMenu.md) plugin<br>- Build the list each time the menu opens: the function gets `{ hot, column }` and returns an array                              |
+     *
+     * An entry of the array is one of the following:
+     *
+     * | Entry                                   | Description                                                                                                                    |
+     * | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+     * | A string                                | The key of a predefined item, or `'---------'` for a separator                                                                 |
+     * | An object with a `name`                 | An item of your own. With the `key` of a predefined item, it changes that item and keeps the properties it leaves out          |
+     * | An object with a `render` function      | A section: a group of your own controls, drawn below the items in the same popup (see the table below)                        |
+     *
+     * A section takes these keys:
+     *
+     * | Key      | Description                                                                                                                                              |
+     * | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+     * | `key`    | A string that identifies the section. Required.                                                                                                          |
+     * | `title`  | The section's title (a string, or a function returning one), drawn as the `legend` that names the group. Required.                                       |
+     * | `render` | A function `(element, { hot, column, close })` that draws the section's controls into `element` on each open. A function it returns runs on close. Required. |
+     *
+     * The object form takes these keys:
+     *
+     * | Key           | Description                                                                                         |
+     * | ------------- | --------------------------------------------------------------------------------------------------- |
+     * | `items`       | The list: an array of entries, a function returning one, or an object that maps keys to items       |
+     * | `callback`    | A function called after any menu item runs                                                          |
+     * | `uiContainer` | The element the menu renders in                                                                     |
      *
      * This option can only be set at the [grid level](@/guides/configuration/configuration-options/configuration-options.md#set-grid-options).
      * It is not possible to show or hide the dropdown menu icon for individual columns using this option.
      *
      * Read more:
      * - [Context menu](@/guides/accessories-and-menus/context-menu/context-menu.md)
+     * - [Column menu: Add your own controls to the column menu](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu)
      * - [Plugins: `DropdownMenu`](@/api/dropdownMenu.md)
      *
      * @memberof Options#
-     * @type {boolean|object|string[]}
+     * @type {boolean|object|string[]|Function}
      * @default undefined
      * @category DropdownMenu
      * @configScope grid
@@ -3293,6 +3332,31 @@ export default (): Record<string, unknown> => {
      *     }
      *   }
      * },
+     *
+     * // enable the `DropdownMenu` plugin
+     * // and add a section of your own controls below the items
+     * dropdownMenu: [
+     *   'make_read_only',
+     *   '---------',
+     *   'alignment',
+     *   {
+     *     key: 'renameColumn',
+     *     title: 'Rename column',
+     *     render(element, { hot, column, close }) {
+     *       const label = element.ownerDocument.createElement('label');
+     *       const input = element.ownerDocument.createElement('input');
+     *
+     *       input.value = String(hot.getColHeader(column));
+     *       input.addEventListener('change', close);
+     *       label.append('Header', input);
+     *       element.append(label);
+     *     },
+     *   },
+     * ],
+     *
+     * // enable the `DropdownMenu` plugin
+     * // and build the list for each column
+     * dropdownMenu: ({ column }) => (column === 0 ? ['col_right'] : ['col_left', 'col_right', 'remove_col']),
      * ```
      */
     dropdownMenu: undefined,
@@ -3535,9 +3599,7 @@ export default (): Record<string, unknown> => {
      *
      * The empty data state is available on the main grid only. In a grid nested in a cell, that is a
      * cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.2.0
@@ -5309,7 +5371,6 @@ export default (): Record<string, unknown> => {
      * by their default weight. The grid and the overlays layer (the
      * modal layer, such as the dialog) are not orderable through this option. The license
      * notification is not orderable either; it always renders last in the `bottom` slot.
-     * The `start` and `end` slots are available since 19.0.0.
      *
      * This option can only be set at the [grid level](@/guides/configuration/configuration-options/configuration-options.md#set-grid-options).
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
@@ -5346,15 +5407,9 @@ export default (): Record<string, unknown> => {
      * | A string with your [commercial license key](@/guides/getting-started/license-key/license-key.md#commercial-license) | For [commercial use](@/guides/technical-specification/software-license/software-license.md#commercial-use)         |
      * | A string with your [entitlement license key](@/guides/getting-started/license-key/license-key.md#entitlement-license-keys) (plain-English text ending with a `[...]` block) | For trial, subscription, or perpetual use |
      *
-     * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` key, and its second form
-     * `'ht68e-1f2b7-47158-70b05-0842f'`, are not valid keys: they lock the grid, as any invalid key does.
+     * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` key is not a valid key: it locks the
+     * grid, as any invalid key does.
      * See [Get a license key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
-     *
-     * An entitlement license key can name one or more tiers. The grid turns on the features of those
-     * tiers, and a plugin they do not include stays off: the console and the bar under the grid name it.
-     * The plugin's option keeps the value you set, so passing a key whose tier includes the feature
-     * through `updateSettings()` turns the plugin on. A key that names no tier turns on every feature. See
-     * [Keys that name a tier](@/guides/getting-started/license-key/license-key.md#keys-that-name-a-tier).
      *
      * Read more:
      * - [License key](@/guides/getting-started/license-key/license-key.md)
@@ -5503,9 +5558,7 @@ export default (): Record<string, unknown> => {
      *
      * The loading indicator is available on the main grid only. In a grid nested in a cell, that is a
      * cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.1.0
@@ -5556,9 +5609,7 @@ export default (): Record<string, unknown> => {
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
      *
      * Notifications are available on the main grid only. In a grid nested in a cell, that is a cell of
-     * the [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * the [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 17.1.0
@@ -6276,7 +6327,7 @@ export default (): Record<string, unknown> => {
      * | `indicator`              | `true`: Display the arrow icon in the column header, to indicate a sortable column<br>`false`: Don't display the arrow icon in the column header |
      * | `headerAction`           | `true`: Enable clicking on the column header to sort the column<br>`false`: Disable clicking on the column header to sort the column             |
      * | `sortEmptyCells`         | `true`: Sort empty cells as well<br>`false`: Place empty cells at the end                                                                        |
-     * | `sortFixedRows`          | `true`: Sort the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Keep the pinned rows in place<br>Grid-level only |
+     * | `sortFixedRows`          | `true`: Sort the whole dataset, including the rows pinned by [`fixedRowsTop`](#fixedrowstop) and [`fixedRowsBottom`](#fixedrowsbottom)<br>`false`: Keep the pinned rows in place<br>Not available per column |
      * | `compareFunctionFactory` | A [custom compare function](@/guides/rows/rows-sorting/rows-sorting.md#add-a-custom-comparator)                                                               |
      *
      * If you set the `multiColumnSorting` option to an object,
@@ -6798,9 +6849,7 @@ export default (): Record<string, unknown> => {
      * It has no effect when set in the [`columns`](#columns), [`cells`](#cells), or [`cell`](#cell) options.
      *
      * Pagination is available on the main grid only. In a grid nested in a cell, that is a cell of the
-     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md),
-     * [`autocomplete`](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md), or
-     * [`dropdown`](@/guides/cell-types/dropdown-cell-type/dropdown-cell-type.md) cell type, this
+     * [`handsontable`](@/guides/cell-types/handsontable-cell-type/handsontable-cell-type.md) cell type, this
      * option has no effect.
      *
      * @since 16.1.0

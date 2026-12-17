@@ -138,8 +138,8 @@ test.describe('editor list: the side follows its rendered height while the windo
         expect(states[first].below).toBeLessThan(untrimmedHeight);
       });
 
-      // Without a theme the rows of the choice lists have no height, so the list of an autocomplete or a dropdown
-      // renders 3px tall and the handsontable list fits the half window: there is nothing to trim.
+      // Without a theme the rows are as tall as the browser's default line makes them, so every list fits the half
+      // window whole: there is nothing to trim.
       if (look === 'themed') {
         test('flips above the cell as soon as there is more room above than below and the cell', async() => {
           // A short window: the list does not fit on either side for a while, and the second condition decides.

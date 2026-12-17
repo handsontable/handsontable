@@ -2,7 +2,7 @@
 type: how-to
 title: How to run the migration codemod
 metaTitle: How to run the migration codemod | Handsontable DataGrid for JavaScript
-description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 16.1 or 16.2 to 17.0, 18.0, 18.1, or 19.0, and get a report of the steps it leaves to you.
+description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 14.0 or later to any version up to 19.0, and get a report of the steps it leaves to you.
 permalink: /migration-codemod
 canonicalUrl: /migration-codemod
 tags:
@@ -17,7 +17,6 @@ vue:
   metaTitle: How to run the migration codemod | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Upgrade and migration
-menuTag: new
 ---
 
 ::: warning
@@ -58,14 +57,17 @@ The codemod makes no network request and sends no telemetry. The only program it
 
 The codemod covers these migrations:
 
+- 14.x to 15.0
+- 15.x to 16.0
+- 16.0 to 16.1
 - 16.1 and 16.2 to 17.0
 - 17.x to 18.0
 - 18.0 to 18.1
 - 18.1 to 19.0
 
-Each migration follows one page of the migration guide: [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). Every entry in the report links to its guide section.
+Each migration follows one page of the migration guide: [Migrating from 14.6 to 15.0](@/guides/upgrade-and-migration/migrating-from-14.6-to-15.0/migrating-from-14.6-to-15.0.md), [Migrating from 15.3 to 16.0](@/guides/upgrade-and-migration/migrating-from-15.3-to-16.0/migrating-from-15.3-to-16.0.md), [Migrating from 16.0 to 16.1](@/guides/upgrade-and-migration/migrating-from-16.0-to-16.1/migrating-from-16.0-to-16.1.md), [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). An entry in the report links to its guide section. A change that the guide does not describe has no link.
 
-A project on a version older than 16.1 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
+A project on a version older than 14.0 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
 
 The codemod handles these files:
 
@@ -135,7 +137,14 @@ To fail a CI job when manual steps are left, add `--fail-on-manual`. The run the
 
 ## What the codemod rewrites
 
-For the 16.x to 17.0 migration, the codemod rewrites:
+For the 14.x to 15.0 and the 16.0 to 16.1 migrations, the codemod raises the `handsontable` and wrapper ranges in `package.json`.
+
+For the 15.x to 16.0 migration, the codemod rewrites:
+
+- The `handsontable` and wrapper ranges in `package.json`.
+- The six `--ht-icon-active-button-*` CSS variables, which are now `--ht-icon-button-active-*`.
+
+For the 16.1 to 17.0 migration, the codemod rewrites:
 
 - The `handsontable` and wrapper ranges in `package.json`, which it raises to `^17.0.0`.
 - Calls to `undo()`, `redo()`, `clearUndo()`, `isUndoAvailable()`, and `isRedoAvailable()` on a grid instance, which move to the `UndoRedo` plugin: `hot.getPlugin('undoRedo').undo()`.
@@ -165,7 +174,24 @@ For the 18.1 to 19.0 migration, the codemod rewrites these kinds of change:
 
 ## What the codemod only reports
 
-For the 16.x to 17.0 migration, the codemod reports:
+For the 14.x to 15.0 migration, the codemod reports:
+
+- The `@handsontable/react` package, which `@handsontable/react-wrapper` replaces, and the code that the new wrapper reads another way: the `settings` prop, components marked with `hot-renderer` or `hot-editor`, classes that extend `BaseEditorComponent`, and the `renderer` and `editor` props. It does not report `editor={false}` on `<HotColumn>`, which keeps working.
+- The `rendererTemplate` option and `Handsontable.dom.getComputedStyle()`, which 15.x removed.
+- A `pikaday` import that `package.json` does not declare, and a `hyperformula` range that admits only versions below 3.0, to review. Handsontable 15.0 no longer installs Pikaday, and 15.1 moved to HyperFormula 3.
+
+A project that is on 15.x already starts at the next migration, so it gets no details about the new React wrapper. To see them, run the codemod with `--from 14.6 --only "15.0.0/react-*" --dry-run`.
+
+For the 15.x to 16.0 migration, the codemod reports:
+
+- The `@handsontable/angular` package, which `@handsontable/angular-wrapper` replaces, and the component inputs and the created or injected `HotTableRegisterer` that the new wrapper does not have. The old package accepts only `handsontable` 16.x, so from 17.0 on the install fails until you remove it.
+- CSS selectors and DOM queries that stop matching, because the grid is now an element inside your container.
+- Places to review: reads of `rootElement`, rules for the `htDimmed` class, selectors that combine a class or an ID of your own with the grid class or a theme class, and `modifyData` hooks, which now get a visual row index.
+- Overrides of `--ht-checkbox-checked-focus-ring-color`, which 16.0 does not read. Use `--ht-checkbox-focus-ring-color` instead.
+
+For the 16.0 to 16.1 migration, the codemod reports what 16.1 deprecated: the legacy stylesheet, the `PersistentState` plugin, and the `@handsontable/vue` package. When you replace the stylesheet, also set `themeName: 'ht-theme-classic'`. Without it, the row height, the column widths, and the font change.
+
+For the 16.1 to 17.0 migration, the codemod reports:
 
 - The legacy stylesheet (`dist/handsontable.css`, `dist/handsontable.full.css`, and their `.min.css` files), which 17.0 removed. The codemod does not read `angular.json`, so remove a legacy stylesheet from its `styles` array yourself.
 - The `@handsontable/react`, `@handsontable/angular`, and `@handsontable/vue` packages, which 17.0 removed.
@@ -200,13 +226,13 @@ For the 18.1 to 19.0 migration, the codemod reports 37 rules. They fall into the
 - Settings and hooks. This covers a hook set to `null`, an `afterChange` or `beforeChangeRender` listener whose parameters are typed `CellChange`, a `beforeInit` callback, `updateSettings()` calls that pass `data`, `pagination`, `columns`, or another key that 19.0 reads on a grid with a `dataProvider`, or that pass a `dataSchema`, a `dataSchema` with no `columns`, a `rowId` with a dot in it, and `undo: false`.
 - Deprecated and removed APIs. This covers `spliceCol()` and `spliceRow()`, the methods of the merged cells collection, the `sr-SP` language code, the `iconsMap()` helper, icon pseudo-element selectors, `colToProp()` and `propToCol()` results that can be `null`, and `Handsontable.helper.sanitize()` calls.
 - Other behavior changes. This covers a `Loading` plugin without the `Dialog` plugin that the codemod does not fix, the frozen column drag and unfreeze hooks, a `checked` menu item property, the color of custom borders, and the `handsontable` and `getValue` props of the Vue 3 wrapper.
-- Browser targets. The codemod compares the Browserslist configuration of your project with the minimum versions of 19.0: Chrome 130, Edge 130, Firefox 132, Safari 18.2, and iOS Safari 18.2. It reads the `browserslist` key of `package.json` and the `.browserslistrc` and `browserslist` files, from the package up to the directory you run it in, the way Browserslist finds them. A query below the minimum is a spot to review, not a manual step, only when a later `not` query in the same environment takes out every version below the minimum, such as `not chrome < 130`. After any other `not`, the query stays a manual step.
+- Browser targets. The codemod compares the Browserslist configuration of your project with the minimum versions of 19.0: Chrome 130, Edge 130, Firefox 132, Safari 18.2, and iOS Safari 18.2. It reads the `browserslist` key of `package.json` and the `.browserslistrc` and `browserslist` files, from the package up to the directory you run it in, the way Browserslist finds them. A query below the minimum is a spot to review, not a manual step, only when a later `not` query in the same environment takes out every version below the minimum, such as `not chrome < 130`. After any other `not`, the query stays a manual step. A project with no Browserslist configuration, or with its targets set only in a bundler, gets no report from this check, so the section is also listed with the changes that have no rule.
 
 The codemod reports the `sr-SP` language code and never rewrites it. The registration and the selection of a language can sit in different files, in a configuration file, or in a template, and a project with only one of them moved shows English with no error.
 
 Most of these reports are manual steps, for example a CSS keyword in `width` or a `Loading` plugin without `Dialog` in a place the codemod cannot edit. The others are spots to review, for example a `colWidths: null` that can come from a variable, or the result of `getCopyableData()`.
 
-The guide lists 29 more changes that no pattern in your code shows, so the codemod has no rule for them. `migrate --list` and the console report print how many there are. The `--report` file and the `--json` document list each one with the reason it has no rule and a link to its guide section. Read the guide for these changes.
+The guide lists 31 more changes, or parts of changes, that no pattern in your code shows, so no rule of the codemod covers them. `migrate --list` and the console report print how many there are. The `--report` file and the `--json` document list each one with the reason it has no rule and a link to its guide section. Read the guide for these changes.
 
 To list every rule that applies to your migration, run `migrate --list` with the same `--from` and `--to`. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) explains how the rules work.
 

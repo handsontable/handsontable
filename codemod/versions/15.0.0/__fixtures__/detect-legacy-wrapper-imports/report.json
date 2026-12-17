@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "15.0.0/legacy-wrapper-imports",
+      "severity": "manual",
+      "line": 1
+    },
+    {
+      "ruleId": "15.0.0/legacy-wrapper-imports",
+      "severity": "manual",
+      "line": 4
+    }
+  ]
+}

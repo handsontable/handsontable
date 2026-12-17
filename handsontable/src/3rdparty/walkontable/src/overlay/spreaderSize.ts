@@ -2,6 +2,24 @@ import { getHiderHeightCompensation, addContentHeightSlack } from '../axisSizing
 import type { EngineContext } from '../wire';
 
 /**
+ * The content height below which no engine limits an element, whatever the zoom. A grid shorter than this
+ * never asks for the limit, so it never pays for the probe.
+ */
+const MAX_HEIGHT_PROBE_THRESHOLD = 1000000;
+
+/**
+ * The share of the limit the hider takes. The rest is room for what else the page scrolls with the grid: the
+ * page itself is one more element with the same limit.
+ */
+const MAX_HEIGHT_SHARE = 0.99;
+
+/**
+ * The capped height is a multiple of this. The browser keeps a length this large in 32-bit floats, which hold
+ * only some of the whole numbers, and the height has to be one of those or the last row misses the end.
+ */
+const MAX_HEIGHT_STEP = 64;
+
+/**
  * Assembles the SpreaderSize's dependencies from the engine composition context.
  *
  * @param {EngineContext} ctx The engine composition context.
@@ -10,6 +28,8 @@ import type { EngineContext } from '../wire';
 export function createSpreaderSizeDeps(ctx: EngineContext) {
   return {
     wtSettings: ctx.wtSettings,
+    geometryReader: ctx.geometryReader,
+    rowScrollScale: ctx.rowScrollScale,
     wtTable: ctx.getWtTable(),
     getWtViewport: ctx.getWtViewport,
     getTopOverlay: ctx.getTopOverlay,
@@ -99,6 +119,23 @@ export class SpreaderSize {
   }
 
   /**
+   * Returns the tallest height the hider may take for the given height of its content.
+   *
+   * @param {number} contentHeight The height from {@link SpreaderSize#getProposedHiderSize}.
+   * @returns {number} `Infinity` when nothing limits it.
+   */
+  getMaxHiderHeight(contentHeight: number): number {
+    if (contentHeight <= MAX_HEIGHT_PROBE_THRESHOLD) {
+      return Infinity;
+    }
+
+    const { geometryReader, wtTable } = this.#deps;
+    const limit = geometryReader.getMaxElementHeight(wtTable.holder) * MAX_HEIGHT_SHARE;
+
+    return Math.floor(limit / MAX_HEIGHT_STEP) * MAX_HEIGHT_STEP;
+  }
+
+  /**
    * Adjust overlays elements size and master table size.
    *
    * Returns the size it wrote so the caller does not have to recompute it. `getProposedHiderSize()`
@@ -112,7 +149,7 @@ export class SpreaderSize {
     const hiderStyle = this.#deps.wtTable.hider.style;
 
     hiderStyle.width = `${size.width}px`;
-    hiderStyle.height = `${size.height}px`;
+    this.#writeHiderHeight(size.height);
 
     this.#deps.getTopOverlay().adjustElementsSize();
     this.#deps.getInlineStartOverlay().adjustElementsSize();
@@ -120,5 +157,34 @@ export class SpreaderSize {
     this.#deps.getBottomOverlay().adjustElementsSize();
 
     return size;
+  }
+
+  /**
+   * Writes the hider height, capped at what the browser lets one element take. While it is capped, or was
+   * until now, the rows in the viewport are kept where they are: the same scroll offset stands for other
+   * rows once the range changes.
+   *
+   * @param {number} contentHeight The height of the hider's content.
+   */
+  #writeHiderHeight(contentHeight: number): void {
+    const { rowScrollScale, wtTable } = this.#deps;
+    const hiderStyle = wtTable.hider.style;
+    const maxHeight = this.getMaxHiderHeight(contentHeight);
+
+    if (!rowScrollScale.isScaled() && contentHeight <= maxHeight) {
+      // No viewport height: it plays no part while the rows fit, and reading it can force a layout.
+      rowScrollScale.setRange(contentHeight, maxHeight, 0);
+      hiderStyle.height = `${contentHeight}px`;
+
+      return;
+    }
+
+    const elementHeight = Math.min(contentHeight, maxHeight);
+
+    this.#deps.getTopOverlay().changeRowRange(contentHeight, maxHeight, () => {
+      hiderStyle.height = `${elementHeight}px`;
+      // The rows drawn past the viewport can reach below the capped hider, and would lengthen the scroll range.
+      hiderStyle.overflowY = elementHeight < contentHeight ? 'clip' : '';
+    });
   }
 }

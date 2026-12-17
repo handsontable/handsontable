@@ -23,6 +23,7 @@ import {
 } from '../constants';
 import { throwWithCause } from '../../../../../helpers/errors';
 import { setSpreaderOffset } from '../spreaderOffset';
+import { changeRowRange, followViewportHeight, scrollRowsTo } from '../scroll/rowScroller';
 import { getHiderHeightCompensation } from '../../axisSizing/hiderCompensation';
 
 /**
@@ -130,32 +131,11 @@ export class TopOverlay extends Overlay {
   /**
    * Sets the main overlay's vertical scroll position.
    *
-   * @param {number} pos The scroll position.
+   * @param {number} pos The scroll position, as a sum of row heights (see `RowScrollScale`).
    * @returns {boolean}
    */
   setScrollPosition(pos: number) {
-    const { rootWindow } = this.deps;
-    const scrollableElement = this.mainTableScrollableElement;
-    const scrollEl = scrollableElement as HTMLElement;
-    const getScrollPosition = () => {
-      return scrollableElement === rootWindow ? rootWindow.scrollY : scrollEl.scrollTop;
-    };
-    const setScrollPosition = (newPosition: number) => {
-      if (scrollableElement === rootWindow) {
-        rootWindow.scrollTo(rootWindow.scrollX, newPosition);
-      } else {
-        scrollEl.scrollTop = newPosition;
-      }
-    };
-    const oldScrollPosition = getScrollPosition();
-    let result = false;
-
-    if (pos !== oldScrollPosition) {
-      setScrollPosition(pos);
-      result = oldScrollPosition !== getScrollPosition();
-    }
-
-    return result;
+    return scrollRowsTo(this.#getRowScroller(), pos);
   }
 
   /**
@@ -349,7 +329,7 @@ export class TopOverlay extends Overlay {
     const suspended = this.deps.getWtOverlays().isStickyScrollActive();
 
     if (typeof rowsRenderCalculator?.startPosition === 'number') {
-      setSpreaderOffset(this.spreader, 'y', rowsRenderCalculator.startPosition, suspended);
+      setSpreaderOffset(this.spreader, 'y', this.getPositionInHider(rowsRenderCalculator.startPosition), suspended);
 
     } else if (total === 0 || rowsRenderCalculator === null) {
       // 0 rows, or nothing rendered yet — a `null` calculator is the drawn-but-never-rendered state
@@ -463,12 +443,73 @@ export class TopOverlay extends Overlay {
   }
 
   /**
-   * Gets the main overlay's vertical scroll position.
+   * Gets the main overlay's vertical scroll position, as a sum of row heights. Past the height the browser
+   * lets one element take it is not the offset the browser holds: for a position among the boxes inside the
+   * hider, read {@link TopOverlay#getNativeScrollPosition}.
    *
    * @returns {number} Main table's vertical scroll position.
    */
   getScrollPosition() {
+    const nativePosition = this.getNativeScrollPosition();
+    const { rowScrollScale } = this.deps;
+
+    if (!rowScrollScale.isScaled()) {
+      return nativePosition;
+    }
+
+    const parentOffset = this.getTableParentOffset();
+
+    return rowScrollScale.toRowOffset(nativePosition - parentOffset) + parentOffset;
+  }
+
+  /**
+   * Gets the vertical scroll offset the browser holds.
+   *
+   * @returns {number}
+   */
+  getNativeScrollPosition() {
     return getScrollTop(this.mainTableScrollableElement, this.deps.rootWindow);
+  }
+
+  /**
+   * Changes the range the rows scroll in and keeps the rows in the viewport where they are.
+   *
+   * @param {number} contentHeight The height of all the rows with the column headers.
+   * @param {number} maxElementHeight The tallest the hider can be.
+   * @param {Function} resizeHider Gives the hider the height it takes in the new range.
+   */
+  changeRowRange(contentHeight: number, maxElementHeight: number, resizeHider: () => void) {
+    changeRowRange(this.#getRowScroller(), {
+      contentHeight,
+      maxElementHeight,
+      resizeHider,
+      readViewportHeight: () => this.#readViewportHeight(),
+    });
+  }
+
+  /**
+   * Lets a viewport that changed its height since the last draw change the range the rows scroll in. Reads
+   * nothing while the rows fit in the hider.
+   */
+  followViewportHeight() {
+    if (this.deps.rowScrollScale.isScaled()) {
+      followViewportHeight(this.#getRowScroller(), () => this.#readViewportHeight());
+    }
+  }
+
+  /**
+   * Turns a position among the rows, a sum of row heights, into a position inside the hider. The two differ
+   * only past the height the browser lets one element take.
+   *
+   * @param {number} rowPosition The position among the rows.
+   * @returns {number}
+   */
+  getPositionInHider(rowPosition: number) {
+    if (!this.deps.rowScrollScale.isScaled()) {
+      return rowPosition;
+    }
+
+    return rowPosition - this.getScrollPosition() + this.getNativeScrollPosition();
   }
 
   /**
@@ -485,7 +526,7 @@ export class TopOverlay extends Overlay {
       const overlayRootHeight = this.clone ? this.clone.wtTable.getTotalHeight() : 0;
       const maxOffset = rootHeight - overlayRootHeight;
 
-      overlayOffset = Math.max(this.getScrollPosition() - this.getTableParentOffset(), 0);
+      overlayOffset = Math.max(this.getNativeScrollPosition() - this.getTableParentOffset(), 0);
 
       if (overlayOffset > maxOffset) {
         overlayOffset = 0;
@@ -534,5 +575,31 @@ export class TopOverlay extends Overlay {
 
       this.cachedFixedRowsTop = fixedRowsTop;
     }
+  }
+
+  /**
+   * Reads the height of the visible part of the rows' scroller, without the horizontal scrollbar.
+   *
+   * @returns {number}
+   */
+  #readViewportHeight() {
+    const { geometryReader, rootDocument, rootWindow } = this.deps;
+
+    return geometryReader.clientHeight(this.mainTableScrollableElement === rootWindow ?
+      rootDocument.documentElement : this.mainTableScrollableElement as HTMLElement);
+  }
+
+  /**
+   * The scroller of the rows, for the functions that write its offset.
+   *
+   * @returns {object}
+   */
+  #getRowScroller() {
+    return {
+      element: this.mainTableScrollableElement,
+      rootWindow: this.deps.rootWindow,
+      rowScrollScale: this.deps.rowScrollScale,
+      hiderOffset: this.getTableParentOffset(),
+    };
   }
 }

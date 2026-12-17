@@ -12,6 +12,9 @@ import { clampFixedColumnsEnd } from '../../3rdparty/walkontable/src/settings/fi
 import BacklightUI from './ui/backlight';
 import GuidelineUI from './ui/guideline';
 import { LICENSE } from './feature.generated';
+import { registerMenuEntries } from '../../utils/menu/menuEntries';
+import { COLUMN_MOVE_AXIS, KeyboardMove } from '../../utils/manualMove/keyboardMove';
+import { createColumnMoveItems } from '../../utils/manualMove/menuItems';
 
 Hooks.getSingleton().register('beforeColumnMove');
 Hooks.getSingleton().register('afterColumnMove');
@@ -22,6 +25,8 @@ const CSS_PLUGIN = 'ht__manualColumnMove';
 const CSS_SHOW_UI = 'show-ui';
 const CSS_ON_MOVING = 'on-moving--columns';
 const CSS_AFTER_SELECTION = 'after-selection--columns';
+// The dropdown menu's own items come first, then the Filters ones, then the plugins' (as for ManualColumnFreeze).
+const AFTER_FILTERS_ORDER_INDEX = 1;
 
 /**
  * @plugin ManualColumnMove
@@ -43,6 +48,11 @@ const CSS_AFTER_SELECTION = 'after-selection--columns';
  * The plugin creates additional components to make moving possibly using user interface:
  * - backlight - highlight of selected columns.
  * - guideline - line which shows where columns has been moved.
+ *
+ * Columns also move without a drag. `Ctrl`/`Cmd`+`Alt`+`G` starts a keyboard move of the columns of the selected
+ * cells: the left and right arrow keys move the columns one place, `Enter` ends the move, and `Escape` puts the
+ * columns back. The default context menu lists the `move_column_left` and `move_column_right` items while the plugin
+ * is enabled. The column menu lists them only when the `dropdownMenu` option names them.
  *
  * @class ManualColumnMove
  * @plugin ManualColumnMove
@@ -83,6 +93,17 @@ export class ManualColumnMove extends BasePlugin {
    */
   readonly #guideline = new GuidelineUI(this.hot);
   /**
+   * Moves the selected columns without a drag: the keyboard move and the menu items.
+   */
+  readonly #mover = new KeyboardMove(this.hot, COLUMN_MOVE_AXIS, {
+    // a keyboard move started during a held drag would move the tracks the drag's release still points at
+    canMove: () => this.enabled && !this.#isPressed(),
+    drag: (columns, dropIndex) => this.dragColumns(columns, dropIndex),
+    countFinalIndex: (columns, dropIndex) => this.countFinalIndex(columns, dropIndex),
+    isMovePossible: (columns, finalIndex) => this.isMovePossible(columns, finalIndex),
+    dropIndexAfter: column => this.#getDropIndexAfter(column),
+  });
+  /**
    * @type {number[]}
    */
   #columnsToMove: number[] = [];
@@ -91,8 +112,8 @@ export class ManualColumnMove extends BasePlugin {
    */
   #countCols = 0;
   /**
-   * Whether `updatePlugin()` is restarting the plugin. A restart keeps a held drag: the framework wrappers
-   * send the settings again on every render.
+   * Whether `updatePlugin()` is restarting the plugin. A restart keeps a held drag and a keyboard move: the
+   * framework wrappers send the settings again on every render.
    */
   #restarting = false;
   /**
@@ -156,6 +177,17 @@ export class ManualColumnMove extends BasePlugin {
     this.addHook('afterScrollVertically', this.#onAfterScrollVertically);
     this.addHook('afterLoadData', this.#onAfterLoadData);
     this.addHook('afterColumnSequenceChange', this.#onAfterColumnSequenceChange);
+    this.addHook('afterSelection', this.#mover.onSelectionChange);
+    this.addHook('afterDeselect', this.#mover.onGridLeft);
+    this.addHook('afterUnlisten', this.#mover.onGridLeft);
+    this.addHook('beforeKeyDown', this.#mover.onBeforeKeyDown);
+
+    registerMenuEntries(this, () => createColumnMoveItems(this.#mover), {
+      contextMenu: {},
+      // The column menu offers the items only when its list names their keys: `dropdownMenu: true` stays as it was.
+      dropdownMenu: { inDefaults: false, orderIndex: AFTER_FILTERS_ORDER_INDEX },
+    });
+    this.#mover.registerShortcuts();
 
     this.buildPluginUI();
     this.registerEvents();
@@ -178,7 +210,11 @@ export class ManualColumnMove extends BasePlugin {
     this.#restarting = false;
     this.enablePlugin();
 
-    this.moveBySettingsOrLoad();
+    // The wrappers send the option on every render. Applied again during a keyboard move, an array order would
+    // move the tracks under the move, and `Escape` would then put the block back into that order, not the start.
+    if (!this.#mover.isActive()) {
+      this.moveBySettingsOrLoad();
+    }
 
     super.updatePlugin();
   }
@@ -187,9 +223,13 @@ export class ManualColumnMove extends BasePlugin {
    * Disables the plugin functionality for this Handsontable instance.
    */
   disablePlugin() {
+    // The update cycle keeps a held drag and a keyboard move: the wrappers send the option on every render.
     if (!this.#restarting) {
       this.hot._getDragController().cancelOwner(this);
+      this.#mover.cancel();
     }
+
+    this.#mover.unregisterShortcuts();
 
     removeClass(this.hot.rootElement, CSS_PLUGIN);
 
@@ -424,6 +464,31 @@ export class ManualColumnMove extends BasePlugin {
   }
 
   /**
+   * Gets the drop index right after the visible column, as a pointer drop at its far edge gives it: past the
+   * hidden columns that follow it, which have no width to drop on.
+   *
+   * @param {number} column Visual column index of a visible column.
+   * @returns {number}
+   */
+  #getDropIndexAfter(column: number): number {
+    const mapper = this.hot.columnIndexMapper;
+    const length = mapper.getNotTrimmedIndexesLength();
+    let dropIndex = column + 1;
+
+    while (dropIndex < length) {
+      const physicalColumn = mapper.getPhysicalFromVisualIndex(dropIndex);
+
+      if (physicalColumn === null || !mapper.isHidden(physicalColumn)) {
+        break;
+      }
+
+      dropIndex += 1;
+    }
+
+    return dropIndex;
+  }
+
+  /**
    * Gets the sum of the widths of columns in the provided range.
    *
    * @private
@@ -608,25 +673,70 @@ export class ManualColumnMove extends BasePlugin {
       guidelineStart -= ((rootElementOffset <= scrollableElement.scrollX) ? rootElementOffset : 0);
     }
 
+    // The guideline first: placing it measures the overlays, and a style written before that forces another layout.
+    if (this.isFixedColumnsStart(hoveredColumn)) {
+      this.#placeGuideline(
+        guidelineStart, tdOffsetStart - scrollStart, this.hot.view._wt.wtOverlays.inlineStartOverlay.clone?.wtTable
+      );
+
+    } else {
+      const endTable = this.#getEndTableForDrop();
+      // where the end overlay starts in the master table's coordinates
+      const endBandStart = endTable ? hiderWidth + this.#getEndBandShift() - endTable.TABLE.offsetWidth : 0;
+
+      if (this.isFixedColumnsEnd(hoveredColumn)) {
+        this.#placeGuideline(guidelineStart, tdOffsetStart - endBandStart, endTable);
+
+      } else {
+        // The overlay also covers the line after a scrolling column that is next to it or partly under it. Such a
+        // line goes to the overlay's start edge. The slack is for the fractions a zoomed page adds to the edges.
+        const isCovered = tdOffsetStart >= endBandStart - 2;
+
+        this.#placeGuideline(guidelineStart, 0, isCovered ? endTable : undefined);
+      }
+    }
+
     this.#backlight.setPosition(undefined, backlightStart);
-    this.#placeGuideline(guidelineStart, tdOffsetStart - (this.isFixedColumnsStart(hoveredColumn) ? scrollStart : 0));
   }
 
   /**
-   * Places the guideline. Over a frozen start column it goes into the frozen overlay and not into the master
+   * Gets the table of the frozen end overlay when the guideline can be drawn in it: the overlay has a column to
+   * show, and the grid accepts the drop. A scrolling column cannot be dropped among the frozen end columns, so no
+   * line is shown there for it.
+   *
+   * @returns {Table | undefined}
+   */
+  #getEndTableForDrop() {
+    const endTable = this.hot.view.countFixedColumnsEnd() > 0 ?
+      this.hot.view._wt.wtOverlays.inlineEndOverlay?.clone?.wtTable : undefined;
+
+    // an overlay whose columns are all hidden is empty and covers nothing
+    if (!endTable || endTable.TABLE.offsetWidth === 0) {
+      return undefined;
+    }
+
+    const finalIndex = this.countFinalIndex(this.#columnsToMove, this.#target.col ?? 0);
+
+    return this.isMovePossible(this.#columnsToMove, finalIndex) ? endTable : undefined;
+  }
+
+  /**
+   * Places the guideline. Over a frozen column it goes into the frozen overlay and not into the master
    * table: the overlay paints over the master as a whole (the master is a stacking context), so a guideline
    * living in the master is covered there however high its `z-index` is. The line stays in the master
    * everywhere else, where it scrolls with the columns.
    *
    * @param {number} masterStart The guideline start offset in the master table's coordinates.
    * @param {number} overlayStart The same position in the frozen overlay's coordinates: the target column's
-   * offset without the scroll that the master coordinates add for a frozen column, and without the clamps
+   * offset without what the master coordinates add for a frozen column, and without the clamps
    * `masterStart` goes through. Taken before them on purpose, so a window-scrolled grid is not shifted twice.
+   * @param {Table} [cloneTable] The table of the frozen overlay to draw the line in. Without it the line is drawn
+   * in the master table.
    */
-  #placeGuideline(masterStart: number, overlayStart: number) {
+  #placeGuideline(
+    masterStart: number, overlayStart: number, cloneTable?: { TABLE: HTMLElement, hider: HTMLElement }
+  ) {
     const masterHider = this.hot.view._wt.wtTable.hider;
-    const overFrozen = this.isFixedColumnsStart(this.#hoveredColumn ?? 0);
-    const cloneTable = overFrozen ? this.hot.view._wt.wtOverlays.inlineStartOverlay.clone?.wtTable : undefined;
     const cloneHider = cloneTable?.hider;
 
     if (!cloneTable || !cloneHider) {
@@ -637,8 +747,8 @@ export class ManualColumnMove extends BasePlugin {
     }
 
     this.#attachGuideline(cloneHider);
-    // The overlay's table starts at the grid's start edge. A drop at the freeze line is the table's last pixel: the
-    // overlay holder clips anything past it. The overlay's hider has no width of its own, so the table is measured.
+    // A drop at the overlay's far edge is the table's last pixel: the overlay holder clips anything past it. The
+    // overlay's hider has no width of its own, so the table is measured.
     this.#guideline.setPosition(undefined, Math.min(Math.max(overlayStart, 1), cloneTable.TABLE.offsetWidth - 1));
   }
 
@@ -1039,6 +1149,8 @@ export class ManualColumnMove extends BasePlugin {
   #onAfterColumnSequenceChange = (source: string) => {
     if (source === 'init') {
       this.hot._getDragController().cancelOwner(this);
+      // A keyboard move holds visual indexes of the order it started on, as a drag does.
+      this.#mover.cancel();
     }
   };
 
@@ -1095,6 +1207,8 @@ export class ManualColumnMove extends BasePlugin {
    * Destroys the plugin instance.
    */
   destroy() {
+    this.#mover.dispose();
+    this.#mover.unregisterShortcuts();
     this.hot._getDragController().cancelOwner(this);
     this.#backlight.destroy();
     this.#guideline.destroy();

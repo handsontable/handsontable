@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Export to Excel
 metaTitle: Export to Excel | Handsontable DataGrid for JavaScript
@@ -215,7 +216,7 @@ The export covers the selected range, or the whole grid when a single cell is se
 
 Bold, italic, and underline come from the rendered cell, or from the cell's custom class for a cell outside the rendered viewport. Font color and background are written only for a cell whose `className` holds a class other than the alignment classes. The font color is the rendered cell's own, written when it differs from what a plain cell in the same grid shows, so a color the cell inherits from its container is not. The background comes from the CSS rules that match the class on a `.handsontable td`, so a background a renderer sets inline, or one from a rule scoped to an element outside the grid (such as `#orders td.overdue`), is not written. Alignment comes from the `htLeft`, `htCenter`, `htRight`, `htJustify`, `htTop`, `htMiddle`, and `htBottom` classes, and borders from the [`CustomBorders`](@/api/customBorders.md) plugin (1 px thin, 2 px medium, 3 px and up thick). A border color can be a hex value (`#RGB` or `#RRGGBB`), `rgb()`, `hsl()`, or a named color such as `'red'`, and a border added from the context menu is written as black. An eight-digit hex value is read as Excel ARGB (`AARRGGBB`), not CSS `#RRGGBBAA`. Font size and family are not written.
 
-Read-only cells get a gray fill unless their class sets a background, and gray text unless their class sets a font color. The sheet is protected without a password and only read-only cells are locked, unless the export includes a `columnSummary` destination cell: then the sheet is not protected, because those cells are read-only only to stop edits in the grid. The grid's `readOnlyStyling` option does not change the file. Header cells get the `headerStyle` fill and border. If your license does not include styles from the [XLSX add-on](@/guides/getting-started/license-key/license-key.md#xlsx-add-on), header cells are written with no fill, border, or alignment.
+Read-only cells get a gray fill unless their class sets a background, and gray text unless their class sets a font color. The sheet is protected without a password and only read-only cells are locked, unless the export includes a `columnSummary` destination cell: then the sheet is not protected, because those cells are read-only only to stop edits in the grid. The grid's `readOnlyStyling` option does not change the file. Header cells get the `headerStyle` fill and border.
 
 Frozen panes: `fixedRowsTop` and `fixedColumnsStart` are written; `fixedRowsBottom` and `fixedColumnsEnd` are not. A right-to-left grid, through [`layoutDirection`](@/api/options.md#layoutdirection) or a right-to-left page, exports a right-to-left sheet. Comments are written from each cell's `comment` meta. `password` cells are written as text.
 
@@ -244,12 +245,6 @@ Pass these options as the second argument of `downloadFileAsync('xlsx', options)
 | `compression` | `boolean \| 1-9` | compressed | Unset or `true` compresses the entries with DEFLATE; `false` stores them uncompressed. A number from 1 to 9 sets the DEFLATE level on an engine that supports it: see [Compare the engines](@/guides/accessories-and-menus/xlsx-engine/xlsx-engine.md#compare-the-engines). |
 | `engine` | `object \| null` | - | Engine for this call only. See [Choose the engine](@/guides/accessories-and-menus/xlsx-engine/xlsx-engine.md#choose-the-engine). |
 
-### What your license unlocks
-
-Formulas, styles, layout, number formats, comments, conditional formatting, data validation, and sheet protection in the exported file are available as a bundle: the [XLSX add-on](@/guides/getting-started/license-key/license-key.md#xlsx-add-on). Every key issued before 19.0 includes all of it.
-
-When your key names only a tier that your version of Handsontable does not know, the export methods throw, [`supportsExportFormat('xlsx')`](@/api/exportFile.md#supportsexportformat) returns `false` and the **To Excel** context menu item is hidden, so check it before you offer an Excel download.
-
 ### Protect read-only cells
 
 An export protects a sheet that has a read-only cell and locks those cells, so Excel does not let users edit them. By default the sheet has no password, so anyone can unprotect it. Pass `protection` to set a password or turn protection off:
@@ -267,7 +262,7 @@ hot.getPlugin('exportFile').downloadFileAsync('xlsx', {
 - A sheet with no read-only cell is not protected, so a password writes nothing. A sheet with a `columnSummary` destination cell is not protected either.
 - A `protection` value that is not an object or `null` rejects the export with `ExportFile: the "protection" option has to be an object or null.` A `password` that is not a string rejects it with `ExportFile: the "protection.password" option has to be a string.` Excel accepts a password of at most 255 characters, so a longer one rejects the export with `ExportFile: the "protection.password" option has to be at most 255 characters long.` The messages never contain the value.
 
-The password is stored as a salted SHA-512 hash, and Excel asks for it when a user unprotects the sheet. The built-in engine computes the hash with `crypto.subtle`, which the browser exposes only in a secure context (https or localhost). On a plain `http://` page, an export that protects a sheet with a password rejects with `Sheet password hashing needs crypto.subtle, which is only available in a secure context (https or localhost).` The hash runs 100,000 SHA-512 rounds for every protected sheet, so a multi-sheet export with a password takes noticeably longer. This is a guard against accidental edits, not encryption: the cell values stay readable in the file. If your license does not include sheet protection from the [XLSX add-on](#what-your-license-unlocks), the option is ignored.
+The password is stored as a salted SHA-512 hash, and Excel asks for it when a user unprotects the sheet. The built-in engine computes the hash with `crypto.subtle`, which the browser exposes only in a secure context (https or localhost). On a plain `http://` page, an export that protects a sheet with a password rejects with `Sheet password hashing needs crypto.subtle, which is only available in a secure context (https or localhost).` The hash runs 100,000 SHA-512 rounds for every protected sheet, so a multi-sheet export with a password takes noticeably longer. This is a guard against accidental edits, not encryption: the cell values stay readable in the file.
 
 ### Multi-sheet export
 
@@ -320,7 +315,7 @@ Each export method takes the format first, `'csv'` or `'xlsx'`, and an options o
 - [`downloadFileAsync(format, options)`](@/api/exportFile.md#downloadfileasync) - starts a download and returns a `Promise`. CSV and XLSX. With the [`Dialog`](@/api/dialog.md) plugin, an XLSX export reads the data after its progress overlay is shown, so a [`loadData()`](@/api/core.md#loaddata) call in between, such as a [sheets bar](@/guides/accessories-and-menus/sheets-bar/sheets-bar.md) tab switch, rejects the `Promise` and downloads nothing.
 - [`exportAsBlobAsync(format, options)`](@/api/exportFile.md#exportasblobasync) - returns a `Promise` of a `Blob`. CSV and XLSX.
 - [`downloadFile(format, options)`](@/api/exportFile.md#downloadfile), [`exportAsBlob(format, options)`](@/api/exportFile.md#exportasblob), and [`exportAsString(format, options)`](@/api/exportFile.md#exportasstring) - synchronous, CSV only. They throw for `'xlsx'`.
-- [`supportsExportFormat(format)`](@/api/exportFile.md#supportsexportformat) - `true` when the format can be written. `supportsExportFormat('xlsx')` also returns `false` when your license key does not include Excel export.
+- [`supportsExportFormat(format)`](@/api/exportFile.md#supportsexportformat) - `true` when the format can be written.
 
 ## Hooks
 

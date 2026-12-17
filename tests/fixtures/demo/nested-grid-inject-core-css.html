@@ -46,9 +46,10 @@
 </head>
 <body>
   <!--
-    E2E fixture: the grids Handsontable builds inside the autocomplete, dropdown and handsontable
-    editors, the context and dropdown menus, and the Filters value list must use the parent grid's
-    `injectCoreCss` value, so a page that loads the core CSS itself gets no injected copy.
+    E2E fixture: the grids Handsontable builds inside the handsontable editor, the context and dropdown
+    menus, and the Filters value list must use the parent grid's `injectCoreCss` value, so a page that
+    loads the core CSS itself gets no injected copy. The autocomplete and dropdown editors build no grid
+    and stay as the check that their list injects nothing.
   -->
   <div id="grid" data-testid="grid"></div>
 

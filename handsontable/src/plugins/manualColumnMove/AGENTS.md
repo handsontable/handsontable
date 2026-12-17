@@ -138,13 +138,13 @@ and the reasons it no longer does are in `../manualColumnFreeze/AGENTS.md`.
 
 ## The guideline over frozen columns lives in the frozen overlay
 
-The guideline and the backlight start in the master table's hider, and the frozen start overlay paints over the
+The guideline and the backlight start in the master table's hider, and the frozen overlays paint over the
 master as a whole: `.ht_master` is a stacking context (`z-index: 0`), so the guideline's `z-index: 205` only ranks
 inside it and never outranks the overlay clones (120 to 180). Left in the master, the line of a drop between or in
 front of frozen columns is drawn and covered. `refreshPositions()` therefore moves it into the overlay's hider
-while the hovered column is frozen (`#placeGuideline()`), and `#onMouseUp()` moves it back. Do not raise a
-`z-index` to fix this, and do not move the line to the root: the walkontable notes say why the master's zero is
-load-bearing, and the root has no clipping or scroll tracking of its own.
+(the start or the end one) while the hovered column is frozen (`#placeGuideline()`), and `#onMouseUp()` moves it
+back. Do not raise a `z-index` to fix this, and do not move the line to the root: the walkontable notes say why the
+master's zero is load-bearing, and the root has no clipping or scroll tracking of its own.
 
 - The overlay's table starts at the grid's start edge, so its position is the master one minus the scroll offset
   that the master arithmetic adds for a frozen column. The overlay's hider has no width (measure its table), and a
@@ -152,6 +152,11 @@ load-bearing, and the root has no clipping or scroll tracking of its own.
 - **Only re-parent a guideline that was already appended.** `onMouseDown` appends the guideline and the backlight
   together, guarded by "the guideline is built and not appended". Appending the guideline from `#onMouseUp()` first
   made that guard skip the backlight, and the next drag had none (62 legacy specs failed on it).
+- The end overlay's table starts at `hider width + #getEndBandShift() - table width` in the master's coordinates. A
+  line at or past that edge, after a scrolling column that is next to the overlay or partly under it, goes to the
+  overlay's start edge. Pinned by the guideline tests of `tests/e2e/fixed-columns-end-plugins.spec.ts`.
+- **The end overlay takes the line only for a drop the grid accepts** (`#getEndTableForDrop()`). A scrolling column
+  cannot land among the end columns, so a line drawn there would promise a move that does not happen.
 - The backlight is not moved: it is a plain box that the overlay would clip, and it spans columns that can cross the
   freeze line. A plain `fixedColumnsStart` grid had the same hidden guideline before `ManualColumnFreeze` could be
   used to reach it.
@@ -184,6 +189,21 @@ A same-shape `updateData()` keeps the order (`fitToLength()`, no `'init'`) and t
   table.
 
 Pinned by `tests/e2e/manual-column-move-data-replace.spec.ts`.
+
+## Moving without a drag: the keyboard move and the menu items
+
+`Ctrl`/`Cmd`+`Alt`+`G` starts a keyboard move of the columns of the selection, the arrow keys move them one place
+per press, `Enter` ends it and `Escape` puts them back. The `move_column_left` and `move_column_right` items join
+the default context menu, and the column menu when its list names them. Both are `KeyboardMove` from `../../utils/manualMove/` (read its
+`AGENTS.md`), which every step sends through `dragColumns()`, so a step fires the move hooks and records an undo
+step the way a drop does. The plugin owns the cancels: `disablePlugin()` (not inside `updatePlugin()`, as for a
+drag), the `'init'` column sequence change, a cleared selection (`afterDeselect`) and the grid losing the keyboard
+(`afterUnlisten`) end the mode. The selection change that usually comes with a new order ends it too; the `'init'`
+cancel covers a change that keeps the selection, and no spec pins that path on its own. `canMove()` answers `false`
+while a header press of this plugin is held, so the shortcut cannot start a move whose columns the drag's release
+still points at. `#getDropIndexAfter()` is the drop
+index a pointer release at a column's far edge gives (past the hidden columns after it); change it together with
+the drop resolution in `refreshPositions()`. Pinned by `tests/e2e/manual-move-keyboard.spec.ts`.
 
 ## DataProvider blocks this plugin
 

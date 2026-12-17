@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'Нет доступных опций',
   [C.CONTEXTMENU_LABEL]: 'Контекстное меню',
   [C.DROPDOWNMENU_LABEL]: 'Меню столбца',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Действия со столбцом',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Вставить строку выше',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Вставить строку ниже',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Вставить столбец слева',
@@ -38,6 +39,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'Закрепить столбец',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'Открепить столбец',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['Переместить столбец влево', 'Переместить столбцы влево'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['Переместить столбец вправо', 'Переместить столбцы вправо'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['Переместить строку вверх', 'Переместить строки вверх'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['Переместить строку вниз', 'Переместить строки вниз'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'Границы',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'Сверху',
@@ -199,6 +204,22 @@ const dictionary = {
     'Изменение размера поля комментария. Стрелками меняйте размер, Enter применяет, Escape отменяет.',
   [C.MANUAL_RESIZE_WIDTH]: 'Ширина: [size] пикселей',
   [C.MANUAL_RESIZE_HEIGHT]: 'Высота: [size] пикселей',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'Перемещение столбца. Стрелками влево и вправо перемещайте столбец, Enter завершает, Escape отменяет.',
+    'Перемещение столбцов. Стрелками влево и вправо перемещайте столбцы, Enter завершает, Escape отменяет.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'Перемещение строки. Стрелками вверх и вниз перемещайте строку, Enter завершает, Escape отменяет.',
+    'Перемещение строк. Стрелками вверх и вниз перемещайте строки, Enter завершает, Escape отменяет.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: 'Перемещено в столбец [position] из [count]',
+  [C.MANUAL_MOVE_ROW_POSITION]: 'Перемещено в строку [position] из [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Перемещено в строку [position] из [count]. ' +
+    'Родительская строка [parent], уровень [level], [childPosition] из [childCount].',
+  [C.MANUAL_MOVE_BLOCKED]: 'Дальше в этом направлении переместить нельзя.',
+  [C.MANUAL_MOVE_FINISHED]: 'Перемещение завершено.',
+  [C.MANUAL_MOVE_REFUSED]: 'Это перемещение запрещено.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Развёрнута строка [label], показано развёрнутых строк: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Свёрнута строка [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Уровень [level], [position] из [setSize]',

@@ -1,0 +1,8 @@
+.handsontable td.htDimmedText,
+.handsontable .htPlaceholder {
+  color: #777;
+}
+
+.ht-theme-main {
+  --ht-read-only-color: #777;
+}

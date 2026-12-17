@@ -85,6 +85,8 @@ export const A11Y_PAGES = [
     surface: 'the Alignment submenu opened with ArrowRight from the context menu' },
   { id: 'dropdown-menu', fixture: 'filters-value-list.html', state: 'dropdown-menu',
     surface: 'the column dropdown menu with the filters: the condition select, the value list and its search field' },
+  { id: 'dropdown-menu-sections', fixture: 'dropdown-menu-sections.html', query: 'build=sections', state: 'dropdown-menu',
+    surface: 'the column dropdown menu with a section: the named popup, the menu of items, and a group of form controls below it' },
   { id: 'filters-conditions', fixture: 'filters-available-conditions.html', cell: [1, 2], state: 'dropdown-menu',
     surface: 'the filters menu on a numeric column: the condition components and their inputs' },
   // Editors, opened with Enter on the selected cell.

@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.0.0/container-theme-selector",
+      "severity": "review",
+      "line": 1
+    },
+    {
+      "ruleId": "16.0.0/container-theme-selector",
+      "severity": "review",
+      "line": 5
+    }
+  ]
+}

@@ -12,8 +12,8 @@
  *
  * What counts depends on the run (`countingScope()`): an audit (a schedule or a dispatch) lists every open
  * finding and counts the ones the findings ledger, as the audit before left it, does not hold as open (a new
- * finding, or a regression); known debt, and a finding on a target the audit before did not measure, is a warning
- * at most there (`AUDIT_WARNING_CLASSES`). A change (a pull request or a push) counts what the change can act on,
+ * finding, or a regression); known debt, a return of a row the ledger resolved while it was flapping, and a finding on a target the audit
+ * before did not measure, is a warning at most there (`AUDIT_WARNING_CLASSES`). A change (a pull request or a push) counts what the change can act on,
  * and a finding whose cluster in `tests/a11y/issues.json` has a tracker is a warning at most there. A finding on an
  * accepted theme (`ACCEPTED_THEMES` of `lib/a11y-baseline.mjs`, the legacy classic theme) is a warning at most in
  * every scope. The callers
@@ -45,25 +45,30 @@ export const VERDICT_RULE = '(critical/serious = red, moderate/minor = warning)'
 export const POSTED_CONCLUSIONS = ['success', 'neutral', 'failure'];
 /**
  * How a finding reads against the findings ledger (`test-health/a11y.json` on `gh-pages`), in the order a report lists
- * them: a **regression** has a resolved row (a fix came undone), a **new** finding has no row, one **not measured
- * before** has no row on a target the latest audit did not measure (a page, check, variant or scenario added since),
- * and a **known** one has an open row (new, persisting or flapping). A pull request uses three of them
- * (`lib/a11y-pr-ledger.mjs`, `ledgerClass()`); an audit all four (`auditClass()`).
+ * them: a **regression** has a resolved row (a fix came undone), a **flapping** one has a row the ledger resolved while it
+ * was flapping (its reading varies between runs), a **new** finding has no row, one **not measured before** has no row
+ * on a target the latest audit did not measure (a page, check, variant or scenario added since), and a **known** one has
+ * an open row (new, persisting or flapping). A pull request uses three of them (`lib/a11y-pr-ledger.mjs`,
+ * `ledgerClass()`); an audit all five (`auditClass()`).
  */
-export const LEDGER_CLASSES = ['regression', 'new', 'unmeasured', 'known'];
-export const LEDGER_LABELS = Object.freeze({ regression: 'Regression', new: 'New', unmeasured: 'Not measured before', known: 'Known' });
+export const LEDGER_CLASSES = ['regression', 'new', 'flapping', 'unmeasured', 'known'];
+export const LEDGER_LABELS = Object.freeze({
+  regression: 'Regression', flapping: 'Flapping', new: 'New', unmeasured: 'Not measured before', known: 'Known',
+});
 /**
- * The ledger classes that are a warning at most on an audit: known debt never turns the weekly audit red, and nor
- * does a finding on a target the audit before did not measure, because nothing was seen to work there. A regression
- * and a new finding count at their severity.
+ * The ledger classes that are a warning at most on an audit: known debt never turns the weekly audit red, nor does the
+ * return of a row the ledger resolved while it was flapping, because its reading varies between runs, nor a finding on
+ * a target the audit before did not measure, because nothing was seen to work there. A regression and a new finding
+ * count at their severity.
  */
-export const AUDIT_WARNING_CLASSES = Object.freeze(['known', 'unmeasured']);
+export const AUDIT_WARNING_CLASSES = Object.freeze(['known', 'flapping', 'unmeasured']);
 /**
  * What an audit counts when the findings ledger was read, as `renderVerdict()` says it.
  */
 export const AUDIT_LEDGER_COUNTING = 'every finding is listed, and one the findings ledger does not hold as open counts (a new one, or a regression), '
-  + 'tracked or not; known debt, and a finding on a target the audit before did not measure, is a warning at most';
-// How many regressions, new findings and findings not measured before an audit's ledger section spells out.
+  + 'tracked or not; known debt, a return of a finding the ledger resolved while it was flapping, and a finding on a target the audit before '
+  + 'did not measure, is a warning at most';
+// How many regressions, new findings, flapping findings and findings not measured before an audit's ledger section spells out.
 const AUDIT_LEDGER_ROWS = 30;
 
 const COUNTED = [...RED_SEVERITIES, ...WARNING_SEVERITIES];
@@ -218,7 +223,8 @@ export function renderVerdict(verdict, {
       ...COUNTED.map(severity => `| ${severity} | ${verdict.counted[severity]} | ${verdict.warningOnly[severity]} |`), '');
     if (COUNTED.some(severity => verdict.warningOnly[severity] > 0)) {
       lines.push(scope === 'audit'
-        ? 'A warning-only finding is a warning whatever its severity: known debt, or a finding on a target the audit before did not measure, on an audit, '
+        ? 'A warning-only finding is a warning whatever its severity: known debt, a return of a finding the ledger resolved while it was flapping, '
+          + 'or a finding on a target the audit before did not measure, on an audit, '
           + `or a finding that names no WCAG 2.2 A or AA criterion${acceptedClause}.`
         : `A warning-only finding is a warning whatever its severity: tracked debt on a change run, or a finding that names no WCAG 2.2 A or AA criterion${acceptedClause}.`, '');
     }
@@ -234,7 +240,7 @@ export function renderVerdict(verdict, {
  * How many findings of each ledger class.
  *
  * @param {Array<{ledger?: string}>} classified The findings, each with its class (`LEDGER_CLASSES`).
- * @returns {{regression: number, new: number, unmeasured: number, known: number}} The counts.
+ * @returns {{regression: number, flapping: number, new: number, unmeasured: number, known: number}} The counts.
  */
 export function ledgerCounts(classified) {
   return Object.fromEntries(LEDGER_CLASSES.map(name => [name, classified.filter(item => item.ledger === name).length]));
@@ -242,15 +248,19 @@ export function ledgerCounts(classified) {
 
 /**
  * The counts of the findings by ledger class, as a check run's title and the job summary say them. A pull request
- * never reads a finding as not measured before, so its line names three classes.
+ * never reads a finding as not measured before or flapping, so its line names three classes; an audit's names the
+ * other two only when it has one. The run verdict reads the line's start (`LEDGER_LINE`), so the two go after it.
  *
- * @param {{regression: number, new: number, unmeasured?: number, known: number}} counts The counts (`ledgerCounts()`).
+ * @param {{regression: number, flapping?: number, new: number, unmeasured?: number, known: number}} counts The counts
+ * (`ledgerCounts()`).
  * @returns {string} The line.
  */
 export function ledgerLine(counts) {
   const unmeasured = counts.unmeasured > 0 ? `, ${counts.unmeasured} not measured before` : '';
+  const flapping = counts.flapping > 0 ? `, ${counts.flapping} flapping` : '';
 
-  return `ledger: ${counts.new} new, ${counts.regression} ${counts.regression === 1 ? 'regression' : 'regressions'}${unmeasured}, ${counts.known} known`;
+  return `ledger: ${counts.new} new, ${counts.regression} ${counts.regression === 1 ? 'regression' : 'regressions'}${unmeasured}${flapping}, `
+    + `${counts.known} known`;
 }
 
 // The ledger line in a check run's title (`ledgerLine()`): an audit's check run that read the findings ledger carries
@@ -260,7 +270,8 @@ const LEDGER_LINE = /\bledger: \d+ new, \d+ regressions?\b/;
 /**
  * The section of an audit's check run that says how its findings read against the findings ledger as the audit before
  * left it: the rule, the counts, the two limits of the ledger as a baseline, and the findings that are not known debt
- * (regressions, then new findings, then the ones not measured before), at most `AUDIT_LEDGER_ROWS`.
+ * (regressions, then new findings, then flapping ones, then the ones not measured before: what counts comes before a
+ * warning, so a cut list never drops a counted finding for one), at most `AUDIT_LEDGER_ROWS`.
  *
  * @param {object} input The input.
  * @param {{auditAt?: string|null, auditRun?: string|null}} input.auditLedger The audit's ledger input (`auditLedgerOf()` of
@@ -275,19 +286,23 @@ export function renderAuditLedger({ auditLedger, classified, columns, cellsOf })
   const date = auditLedger.auditAt ? escape(String(auditLedger.auditAt).slice(0, 10)) : null;
   const run = /^\d+$/.test(String(auditLedger.auditRun ?? '')) ? ` (run ${auditLedger.auditRun})` : '';
   const audit = date ? `the audit of ${date}${run}` : 'the latest audit';
-  const listed = ['regression', 'new', 'unmeasured'].flatMap(name => classified.filter(item => item.ledger === name));
+  const listed = ['regression', 'new', 'flapping', 'unmeasured'].flatMap(name => classified.filter(item => item.ledger === name));
   const lines = [
     '#### New and known, by the findings ledger',
     '',
     `On an audit the findings ledger (\`test-health/a11y.json\` on \`gh-pages\`, as ${audit} left it) is the verdict's baseline. `
       + 'A finding whose ledger row is open is **known** debt: listed, and a warning at most. A **regression** has a resolved row: a fix came '
-      + 'undone. A **new** finding has no row. Both count by the severity rule. A finding with no row on a target that audit did not measure '
+      + 'undone. A **new** finding has no row. Both count by the severity rule. A finding whose row the ledger resolved while it was **flapping** '
+      + '(it had come back after an earlier resolution and went again before it settled) varies between runs: a return before it stayed gone as '
+      + 'many nights as a row takes to settle is a warning at most. A first return after a first resolution looks like a fix that came undone, '
+      + 'so it stays a regression, and so does a return after the row stayed gone that long. '
+      + 'A finding with no row on a target that audit did not measure '
       + '(a page, a check, a variant or a scenario added since) is **not measured before**: a warning at most, because nothing was seen to work '
       + 'there. Advisory rows never count and are left out.',
     '',
-    '| New | Regressions | Not measured before | Known |',
-    '| --: | --: | --: | --: |',
-    `| ${counts.new} | ${counts.regression} | ${counts.unmeasured} | ${counts.known} |`,
+    '| New | Regressions | Flapping | Not measured before | Known |',
+    '| --: | --: | --: | --: | --: |',
+    `| ${counts.new} | ${counts.regression} | ${counts.flapping} | ${counts.unmeasured} | ${counts.known} |`,
     '',
     'Two limits. A row is keyed by the element\'s selector or the step, so a class or step renamed since that audit makes a known finding '
       + 'read as new. And an axe scan\'s coverage is one flag per night, not a list of pages, so a page added to a scan since reads as new, '
@@ -390,8 +405,9 @@ export function runVerdict({ checkRuns, runId, prefixes, expected = [] }) {
 
 /**
  * What an audit's check runs counted, said from their titles: one that read the findings ledger carries its counts
- * (`ledgerLine()`) and treats known debt as a warning at most; one that carries none counted every open finding, or is a
- * tooling failure, so the summary never says the debt was a warning when a check run could not tell it apart.
+ * (`ledgerLine()`) and treats known debt, a flapping return and a finding not measured before as a warning at most; one
+ * that carries none counted every open finding, or is a tooling failure, so the summary never says the debt was a
+ * warning when a check run could not tell it apart.
  *
  * @param {Array<{title: string}>} rows The check runs.
  * @returns {string} The sentences, each with a leading space.
@@ -399,8 +415,8 @@ export function runVerdict({ checkRuns, runId, prefixes, expected = [] }) {
 function auditSentence(rows) {
   const unread = rows.filter(row => !LEDGER_LINE.test(String(row.title ?? ''))).length;
   const read = ' On an audit a check run that read the findings ledger (its title carries the ledger counts) counts what the ledger does '
-    + 'not hold as open (a new finding, or a regression) and a tooling failure: known debt is a warning at most, so it turns red on what '
-    + 'changed since the audit before, not on the debt that stands.';
+    + 'not hold as open (a new finding, or a regression) and a tooling failure: known debt, and a return of a finding the ledger resolved while '
+    + 'it was flapping, is a warning at most, so it turns red on what changed since the audit before, not on the debt that stands.';
 
   if (unread === 0) {
     return read;

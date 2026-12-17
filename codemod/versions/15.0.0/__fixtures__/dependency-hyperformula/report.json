@@ -1,0 +1,9 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "15.0.0/dependency-hyperformula",
+      "severity": "review"
+    }
+  ]
+}

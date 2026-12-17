@@ -1066,7 +1066,7 @@ describe('AutoRowSize', () => {
       await sleep(150);
 
       const plugin = getPlugin('autoRowSize');
-      const recalculateSpy = spyOn(plugin, 'recalculateAllRowsHeight').and.callThrough();
+      const recalculateSpy = spyOn(plugin, 'calculateAllRowsHeight').and.callThrough();
 
       // ManualColumnResize fires the hook once per selected column within one synchronous loop.
       runHooks('beforeColumnResize', 80, 0, false);

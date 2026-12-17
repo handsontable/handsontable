@@ -138,7 +138,7 @@ export class IconElementsCheckboxPage extends IconElementsPage {
     await this.page.evaluate(() => (window as unknown as { hot: any }).hot.selectCell(0, 3));
     await this.page.keyboard.press('Enter');
 
-    const dropdown = this.page.locator('.handsontableEditor.ht_editor_visible .ht-multi-select-editor');
+    const dropdown = this.page.locator('.ht-multi-select-editor__holder.ht_editor_visible .ht-multi-select-editor');
 
     await expect(dropdown).toBeVisible();
 

@@ -1,0 +1,4 @@
+.ht-theme-main {
+  /* TODO(handsontable-codemod 16.0.0/css-checkbox-checked-focus-ring-color): Set --ht-checkbox-focus-ring-color instead, because from 16.0 on it colors the focus ring of... */
+  --ht-checkbox-checked-focus-ring-color: #1a42e8;
+}

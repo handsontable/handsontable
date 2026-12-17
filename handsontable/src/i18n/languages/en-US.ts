@@ -16,6 +16,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_NO_ITEMS]: 'No available options',
   [C.CONTEXTMENU_LABEL]: 'Context menu',
   [C.DROPDOWNMENU_LABEL]: 'Column menu',
+  [C.DROPDOWNMENU_ITEMS_LABEL]: 'Column actions',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Insert row above',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Insert row below',
   [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Insert column left',
@@ -38,6 +39,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'Freeze column',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'Unfreeze column',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['Move column left', 'Move columns left'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['Move column right', 'Move columns right'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['Move row up', 'Move rows up'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['Move row down', 'Move rows down'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'Borders',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'Top',
@@ -196,6 +201,21 @@ const dictionary = {
     'Resizing the comment box. Use the arrow keys to change the size, Enter to apply, Escape to cancel.',
   [C.MANUAL_RESIZE_WIDTH]: 'Width: [size] pixels',
   [C.MANUAL_RESIZE_HEIGHT]: 'Height: [size] pixels',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'Moving the column. Use the Left and Right Arrow keys to move it, Enter to finish, Escape to cancel.',
+    'Moving the columns. Use the Left and Right Arrow keys to move them, Enter to finish, Escape to cancel.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'Moving the row. Use the Up and Down Arrow keys to move it, Enter to finish, Escape to cancel.',
+    'Moving the rows. Use the Up and Down Arrow keys to move them, Enter to finish, Escape to cancel.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: 'Moved to column [position] of [count]',
+  [C.MANUAL_MOVE_ROW_POSITION]: 'Moved to row [position] of [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Moved to row [position] of [count]. Parent row [parent], level [level], [childPosition] of [childCount].',
+  [C.MANUAL_MOVE_BLOCKED]: 'Cannot move further in this direction.',
+  [C.MANUAL_MOVE_FINISHED]: 'Move finished.',
+  [C.MANUAL_MOVE_REFUSED]: 'This move is not allowed.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Expanded row [label], expanded rows shown: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Collapsed row [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Level [level], [position] of [setSize]',

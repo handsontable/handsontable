@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.0.0/root-element-reads",
+      "severity": "review",
+      "line": 4
+    },
+    {
+      "ruleId": "16.0.0/root-element-reads",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "16.0.0/root-element-reads",
+      "severity": "review",
+      "line": 7
+    }
+  ]
+}

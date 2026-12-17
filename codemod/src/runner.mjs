@@ -17,11 +17,12 @@ import { findCatalog } from './lib/pnpm-catalog.mjs';
 import { NotUtf8Error, formatSize, readUtf8, stripBom } from './lib/text-file.mjs';
 import { unreachedPackageNotes } from './lib/unreached-package.mjs';
 import { modeOf, rewrites } from './lib/safety.mjs';
+import { spotsOf, withMatchCount, withSpots } from './lib/spots.mjs';
 import { MarkerCarriers } from './lib/carrier.mjs';
 import { anchorsAbove, arrayOfTarget, createMarkerIndex, cssTargetAt } from './lib/marker.mjs';
 import {
   addCssTodo, addJsTodo, collectComments, formatTodo, hasEarlierRuleTodo, hasEarlierTodo, hasJsTodo, hasTwinTodo,
-  lineOf, restateTodo,
+  columnOf, lineOf, restateTodo,
 } from './lib/todo.mjs';
 import { VERSIONS_DIR, buildPlan, loadManifests, matchesOnly } from './manifest.mjs';
 import { REPORT_TITLE, Report, SKIPPED_RULE_ID, plural } from './report.mjs';
@@ -435,27 +436,23 @@ function createContext({
 }) {
   const merged = new Map();
   const marks = [];
-  const twinTargets = new Set([...plan.rulesById.values()].flatMap(rule => rule.twins ?? []));
-  // Rules of different migrations that report one spot share a key: the earliest owns the entry and the marker. The
-  // key counts the entries of each rule on a line, so the n-th entry of a later twin pairs with the n-th of the
-  // earlier one, and two entries of one rule on one line stay two.
-  // `claim: false` only looks at the key the next entry of the rule on the line gets.
-  const twinCounts = new Map();
-  const twinKeyOf = (rule, line, { claim = true } = {}) => {
-    const root = rule?.twins?.[0] ?? (twinTargets.has(rule?.id) ? rule.id : null);
+  // Rules of different migrations that report one spot (`twins`) leave one entry and one marker: the earliest rule owns
+  // both. `reported` holds each spot that a rule left to the user, by line, with the rules that reported it so far. A
+  // later rule takes a spot of its twins that it has not taken yet: the one in its own column, else the first one when
+  // either column is unknown. Two known columns that differ are two spots, and two entries of one rule on one line stay
+  // two.
+  const reported = new Map();
+  const spotOfTwin = (rule, line, column) => {
+    const free = rule?.twins ? (reported.get(line) ?? [])
+      .filter(spot => !spot.rules.has(rule.id) && rule.twins.some(id => spot.rules.has(id))) : [];
 
-    if (!root || !Number.isInteger(line)) {
-      return undefined;
+    return free.find(spot => column !== undefined && spot.column === column)
+      ?? free.find(spot => column === undefined || spot.column === undefined);
+  };
+  const noteSpot = (rule, stored, line, column) => {
+    if (Number.isInteger(line)) {
+      reported.set(line, [...reported.get(line) ?? [], { stored, column, rules: new Set([rule]) }]);
     }
-
-    const counted = `${rule.id}:${line}`;
-    const index = twinCounts.get(counted) ?? 0;
-
-    if (claim) {
-      twinCounts.set(counted, index + 1);
-    }
-
-    return `twin:${root}:${line}:${index}`;
   };
   const annotatable = part.fileKind === 'js' || part.fileKind === 'css';
   // The comments `todo()` wrote into the tree, by report entry, so a later twin can restate them.
@@ -480,7 +477,32 @@ function createContext({
 
     own?.comments.forEach(item => restateTodo(item, formatTodo(own.ruleId, commentText, own.guideUrl)));
   };
-  const store = (entry, { mark }) => {
+  // The entries that earlier twins own for the spots of an entry, and the entry with the spots that are left: `null` when
+  // none is, the entry itself when no twin reported any of them.
+  const splitByTwins = (entry, owner) => {
+    const taken = [];
+    const left = [];
+
+    spotsOf(entry).forEach((spot, index) => {
+      const twin = spotOfTwin(owner, spot.line, spot.column);
+
+      if (twin) {
+        twin.rules.add(owner.id);
+        taken.push(twin.stored);
+      } else {
+        left.push(index);
+      }
+    });
+
+    if (taken.length === 0) {
+      return { taken, rest: entry };
+    }
+
+    return { taken, rest: left.length === 0 ? null : withSpots(entry, left) };
+  };
+  const store = (given, { mark }) => {
+    let entry = given;
+
     if (typeof entry?.ruleId !== 'string' || !SEVERITIES.has(entry.severity) || typeof entry.message !== 'string') {
       throw new Error(`Invalid report entry: ${JSON.stringify(entry)}`);
     }
@@ -490,14 +512,29 @@ function createContext({
     // transforms say `manual` for work left to the user, and the rule turns it into a spot to look at.
     const severity = entry.severity === 'manual' && owner && !rewrites(owner) && owner.severity === 'review'
       ? 'review' : entry.severity;
+    const key = entry.mergeKey;
     // Only work left to the user pairs with a twin: a later twin never sees a spot the earlier one rewrote, so counting
-    // a `changed` entry would shift the n-th entry of the later twin onto another spot.
-    const key = entry.mergeKey
-      ?? (severity === 'manual' || severity === 'review' ? twinKeyOf(owner, entry.line) : undefined);
-    const policy = entry.mergeKey === undefined && key ? 'earliest' : entry.merge;
+    // a `changed` entry would pair the later twin with another spot.
+    const pairs = key === undefined && (severity === 'manual' || severity === 'review');
 
     if (entry.severity === 'changed' && owner && !rewrites(owner)) {
       throw new Error(`Rule ${entry.ruleId} is not safe, so it must not edit code: ${entry.message}`);
+    }
+
+    if (pairs && owner?.twins) {
+      const { taken, rest } = splitByTwins(entry, owner);
+
+      new Set(taken).forEach((existing) => {
+        const text = withMatchCount(given.spotMessage ?? given.message, existing.lines?.length);
+
+        adopt(existing, given.ruleId, text, text);
+      });
+
+      if (rest === null) {
+        return taken[0];
+      }
+
+      entry = rest;
     }
 
     const stored = {
@@ -520,15 +557,11 @@ function createContext({
     };
 
     if (typeof key === 'string' && merged.has(key)) {
-      if (policy === 'earliest' && entry.mergeKey === undefined) {
-        adopt(merged.get(key), entry.ruleId, entry.message, entry.message);
-      }
-
       // A later step of the run says the same thing about the same spot. By default the net result replaces the
       // first entry (a range bump from the range the user wrote to the latest target). An entry that says
       // `merge: 'earliest'` keeps the first one, so the rule of the earliest migration owns the id, the message, and
       // the guide link, and its marker.
-      if (policy !== 'earliest') {
+      if (entry.merge !== 'earliest') {
         Object.assign(merged.get(key), stored);
       }
 
@@ -539,6 +572,10 @@ function createContext({
 
     if (typeof key === 'string') {
       merged.set(key, stored);
+    }
+
+    if (pairs) {
+      spotsOf(entry).forEach(spot => noteSpot(entry.ruleId, stored, spot.line, spot.column));
     }
 
     const markersOn = options.todo !== false && options.markers !== false;
@@ -650,13 +687,14 @@ function createContext({
 
   const todo = (target, ruleId, text, shortText, extra = {}) => {
     const owner = plan.rulesById.get(ruleId);
-    const twinKey = twinKeyOf(owner, lineOf(target) ?? undefined, { claim: false });
+    const column = columnOf(target);
+    const twin = spotOfTwin(owner, lineOf(target), column);
 
     // A rule of an earlier migration already reports this spot in this run, and it owns the marker. It says what this
     // later rule says.
-    if (twinKey && merged.has(twinKey)) {
-      twinKeyOf(owner, lineOf(target) ?? undefined);
-      adopt(merged.get(twinKey), ruleId, shortText ?? text, text);
+    if (twin) {
+      twin.rules.add(ruleId);
+      adopt(twin.stored, ruleId, shortText ?? text, withMatchCount(text, twin.stored.lines?.length));
 
       return false;
     }
@@ -667,6 +705,7 @@ function createContext({
       ruleId,
       severity: 'manual',
       line: lineOf(target) ?? undefined,
+      markColumn: column,
       message: text,
       // A suggestion is for the spot of the entry.
       ...(extra.suggestions ? { suggestions: extra.suggestions.map(item => ({ ...item, line: lineOf(target) })) } : {}),
@@ -1327,11 +1366,14 @@ export async function resolvePlan({
     const steps = uncoveredSteps(fromBound, oldest, guideBase);
     const list = steps.map(step => `  ${step.from} to ${step.to}: ${step.url}`).join('\n');
     const note = `Handsontable ${fromText} is older than the oldest version this tool migrates from `
-      + `(${oldest.text}). It does not cover:\n${list}`;
+      + `(${oldest.text}). ${steps.length > 0 ? `It does not cover:\n${list}`
+        : 'No migration guide covers the versions before it.'}`;
+    const first = steps.length > 0 ? `Follow those guides first and upgrade to ${oldest.text}`
+      : `Upgrade to ${oldest.text} first`;
 
     if (!allowUncovered) {
-      throw new UsageError(`${note}\nFollow those guides first and upgrade to ${oldest.text}, then run the tool `
-        + 'again. To run the migrations it has anyway, pass --allow-uncovered.');
+      throw new UsageError(`${note}\n${first}, then run the tool again. To run the migrations it has anyway, pass `
+        + '--allow-uncovered.');
     }
 
     notes.push(note);

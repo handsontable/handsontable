@@ -27,6 +27,13 @@ const BAD = `${HEAD}const = ;\n`;
  * of this table is a decision about what a project must do, so it is made on purpose, in the rule and here.
  */
 const REVIEW = [
+  '15.0.0/dependency-hyperformula',
+  '15.0.0/react-table-editor-false',
+  '16.0.0/container-class-selector',
+  '16.0.0/container-theme-selector',
+  '16.0.0/root-element-reads',
+  '16.0.0/read-only-cell-selector',
+  '16.0.0/modify-data-visual-row',
   '18.0.0/date-default-format',
   '18.0.0/time-default-format',
   '18.1.0/column-move-hooks',
@@ -55,8 +62,13 @@ const REVIEW = [
   '19.0.0/height-auto',
   '19.0.0/sizes-physical-index',
   '19.0.0/get-copyable-source-data',
+  '20.0.0/bar-button-shared-rules',
+  '20.0.0/broad-ht-button-selector',
+  '20.0.0/dropdown-menu-entry-render',
   '20.0.0/editor-shortcut-context',
   '20.0.0/list-editor-textarea-selector',
+  '20.0.0/menu-item-predefined-key',
+  '20.0.0/move-menu-items-in-defaults',
   '20.0.0/type-under-higher-type',
 ];
 

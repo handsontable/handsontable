@@ -1,4 +1,5 @@
 ---
+menuTagVersion: "19.0"
 type: how-to
 title: Dropdown cell type
 metaTitle: Dropdown cell type | Handsontable DataGrid for JavaScript
@@ -424,6 +425,72 @@ In the example below, the **Job title (default)** column uses the default height
 ::: example #example5 .docs-height-small :vue3
 
 @[code](@/content/guides/cell-types/dropdown-cell-type/vue/example5.vue)
+
+:::
+
+:::
+
+## Add an empty option
+
+To offer an option that stands for "no value", use a [key/value entry](#array-of-objects) whose `key` is `null`:
+
+```js
+columns: [{
+  type: 'dropdown',
+  source: [
+    { key: null, value: '(none)' },
+    { key: 'todo', value: 'To do' },
+    { key: 'done', value: 'Done' },
+  ],
+}],
+```
+
+The list and the cell show `(none)`. Picking it stores the whole entry, so [`getSourceDataAtCell()`](@/api/core.md#getsourcedataatcell) returns `{ key: null, value: '(none)' }`, and the cell stays valid.
+
+A bare `null` in the `source` array behaves differently. The list shows the word "null", and picking it stores the text "null", which the dropdown marks as invalid.
+
+To control what a cell stores when a user empties it, see [Empty cell values](@/guides/getting-started/binding-to-data/binding-to-data.md#empty-cell-values).
+
+## Style a single option
+
+By default, the list shows each option as plain text. To style one option, set [`allowHtml`](@/api/options.md#allowhtml) to `true`, and wrap the option's label in an element that has your class:
+
+```js
+columns: [{
+  type: 'dropdown',
+  allowHtml: true,
+  source: [
+    { key: 'todo', value: 'To do' },
+    { key: 'urgent', value: '<span class="option-urgent">Urgent</span>' },
+    { key: 'done', value: 'Done' },
+  ],
+}],
+```
+
+Then define the class in your stylesheet:
+
+```css
+.option-urgent {
+  color: #b00020;
+  font-weight: bold;
+}
+```
+
+The class applies to the element inside the option, in the list and in the cell after the user picks the option.
+
+With a key/value entry, the cell stores the entry, so you can read the short `key` (`'urgent'`) with [`getSourceDataAtCell()`](@/api/core.md#getsourcedataatcell). With a plain string in `source`, the cell stores the whole HTML string.
+
+::: warning Security
+
+The `allowHtml` option renders HTML exactly as written. Use it only with static, trusted `source` data. For details, see [The `allowHtml` option](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md#the-allowhtml-option).
+
+:::
+
+::: only-for angular
+
+::: tip
+
+By default, Angular applies a component's styles only to the elements in its own template. To style the markup that Handsontable inserts, define the class in a global stylesheet, or set `encapsulation: ViewEncapsulation.None` on the component.
 
 :::
 

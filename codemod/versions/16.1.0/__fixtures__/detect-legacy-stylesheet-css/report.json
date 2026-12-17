@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.1.0/legacy-stylesheet",
+      "severity": "manual",
+      "line": 1
+    }
+  ]
+}

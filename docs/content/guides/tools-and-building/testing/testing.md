@@ -23,7 +23,6 @@ vue:
   metaTitle: Testing | Handsontable DataGrid for Vue
 searchCategory: Guides
 category: Tools and building
-menuTag: updated
 ---
 To test your own application in Jest or Vitest, see [Test your app in Jest or Vitest](#test-your-app-in-jest-or-vitest).
 

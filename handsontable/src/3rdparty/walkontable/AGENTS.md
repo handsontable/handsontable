@@ -36,6 +36,9 @@ Self-contained rendering engine for viewport calculation, DOM rendering, scroll 
 - **Renderer**: DOM element management, cell reuse
 - **Scroll handling**: requestAnimationFrame batching required
 - **Draw cycle** (`table/drawCycle.ts`): `Table.draw()` is a two-line delegate to the class-free `runDrawCycle(table, fastDraw)`, which dispatches by role into `runMasterDrawCycle` and `runCloneDrawCycle` over shared phase helpers (`buildRenderFilters`, `renderCellBand`, `renderActiveSelections`, `placeFixedOverlays`). The clone cycle is the strict subset (no begin-layout, no view hooks, no fixed-position pass). Phase functions use the public surface + `get deps()` only — the same free-function-over-instance pattern as the `cellAccess`/`domScaffold` mixins. A per-draw `DrawContext` captures the header renderers **pre-`beforeDraw`-hook** — the cell render must use those captured values. See `.ai/RENDERING-LIFECYCLE.md` §2.
+- **With an external row calculator, the visible calculators are built again when a `beforeDraw` listener changed row
+  heights** (`runMasterDrawCycle`, the `rowHeightCache.isCurrent()` branch). The rows were chosen before the listener
+  ran, so without it `getLastFullyVisibleRow()` answers from the old heights. AutoRowSize is the one that does this.
 
 ## Naming gotcha: two "selectionHandles" in border.ts
 
@@ -369,7 +372,10 @@ The "edge on a freeze line" rules (`isFrozenBoundaryEdge`, `isEdgeOnStartFreezeL
 
 - `isEdgeOnStartFreezeLine` is false for a custom border on both axes, so the edge takes the 1px shift off the overlay's last pixel like any other custom border. `appear` hides the start edge by index only when the border is not a custom one (the row-axis hide goes through `isEdgeOnStartFreezeLine`, so it follows the same rule). The two checks are written apart, so keep them in step.
 - On the row axis the same gap hid the top edge of the first row after the frozen rows: the top overlay (z-index 160) covers the line pixel in a scrollable column, and in a frozen column both the master and the `inline_start` clone hid it, so nothing drew it.
-- A new freeze-line rule must say whether a custom border takes part. The "Border ownership" rules below describe the selection. Pinned by `test/unit/selection/border/frozenStartBoundary.unit.ts` and the "edges on the first track after the frozen ones" block of `tests/e2e/customBorders.spec.ts`, which reads pixels (`CustomBordersLabPage#edgePixelCount`) because the clone holder answers a hit test over the cell.
+- On the two end lines the edge moves back by `ceil(width / 2)`, not by 1px. `paint()` centers an edge on its gridline (`bottomDelta`, `endDelta`), so that many pixels of it lie on and past the line, under the clone's first pixel row or column, and a 1px shift left a 1px edge hidden whole and showed a 3px one as 2px. `measure()` shortens the box by it, only when that edge is drawn (a cell whose edge on that side is hidden, inside a range that runs on into the frozen tracks, keeps its box, or its other edges would stop short of the clone) and is the block's own in this overlay (an overlay that renders part of a merged block crossing a freeze line hides the edge inside the block, `interiorEdges`, and keeps its box, or its side edges would stop short of that seam), and tests the block's last row and column for a merged cell (`Border#getCustomBorderEdgeCorner`), for the bottom row (`Border#isCustomBottomEdgeUnderBottomClone`) and the end column (`isFrozenEndBoundaryEdge` or `isEdgeOnEndFreezeLine`, gated on `getFreezeLineOverlap()` so a band that covers every column changes nothing). A row of the top band is never under the bottom clone: the top overlays (z-index 160) draw it above the clone (130), also where the two bands meet. A column of the start band is: the inline-end clones paint over the inline-start ones (both 120, later in the DOM), so the last start column's edge moves too where the start and end bands meet. Both cover the last scrollable track at any scroll position as well as a lined-up one: the snapshot does not read the last scrollable column as lined up when nothing scrolls (the band's first column is partly visible), and the last scrollable row was never part of `isRowLinedUpWithBottomFreezeLine`.
+- The bottom row has a third shape, for a scrollable row before the last one only (a row of the bottom band is the clone's own): no column header, where a bottom snap leaves the row calculators counting the grid's first-row pixel of the next row (limit (1) in "Border ownership"; with AutoRowSize too, because there the pixel is in the measured row heights). `PartiallyVisibleRowsCalculationType` records how much of its last row the viewport shows (`endRowVisibleHeight`), the draw snapshot carries it (`Overlays#selectionVisibleRange.lastPartialRowVisibleHeight`), and the predicate counts a row as lined up when the next one shows no more than that pixel (`getHiderHeightCompensation()`, or 1 where `heightsCarryFirstRowPixel()` says AutoRowSize carries it), plus half a pixel. A selection keeps limit (1); only the custom border reads that shape.
+- The bottom-line hide in `paint()` (`hidesBottomCopy`, the master and the `inline_start` clone) skips a custom border, as the start-line hide does: the `inline_start` clone's copy is the only one over a frozen start column, and nothing redraws it.
+- A new freeze-line rule must say whether a custom border takes part. The "Border ownership" rules below describe the selection. Pinned by `test/unit/selection/border/frozenStartBoundary.unit.ts` and the "edges on the first track after the frozen ones", "bottom edge on the fixedRowsBottom line" and "inline-end edge on the fixedColumnsEnd line" blocks of `tests/e2e/customBorders.spec.ts`, which reads pixels (`CustomBordersLabPage#edgePixelCount`) because the clone holder answers a hit test over the cell. The freeze-line blocks read through `CustomBordersLabPage#freezeLineEdgePixelCount` and `#freezeLineCrossingEdgePixelCount`; the bottom predicate is also pinned by `test/unit/selection/border/frozenBottomLine.unit.ts`, the end predicate and the merged-block corner by `test/unit/selection/border/customBorderFreezeLine.unit.ts`. A control that an edge off the line stays put reads the edge's pixel offsets (`CustomBordersLabPage#edgePixelOffsets`), not its count: the 8px strip holds a moved edge whole.
 
 ## The master table must remain a stacking context below overlay clones
 
@@ -1054,6 +1060,51 @@ does. `getStyleForTD` is therefore declared optional on the `StylesHandler` inte
 and calling it unguarded threw inside the draw and took out 695 of 816 specs. Guard every method you
 add a dependency on, and teach the harness stub the same method.
 
+## Past the tallest element the browser allows, a scroll offset is not a row offset
+
+A browser caps the height of one element: 33,554,428px in Chromium at a device pixel ratio of 1, half of that at 2 (page
+zoom and CSS `zoom` count too). The hider used to be written as tall as the rows whatever their number, so every row past
+the cap was out of reach. `SpreaderSize#writeHiderHeight` caps it now, and `RowScrollScale`
+(`overlay/scroll/rowScrollScale.ts`, one per engine, on `EngineContext`) maps the scroll range of the capped hider onto the
+rows. While the rows fit, every mapping returns its input and the two offsets below are one number, so **a mix-up shows
+only past the cap**. `tests/e2e/walkontable/rows-past-max-element-height.spec.ts` is what sees it.
+
+**Firefox has two caps, at any pixel ratio, and the lower one counts.** Past 17,895,697px an element gets no height at all,
+where Chromium and WebKit cut it. Past 8,947,848px `position: sticky` stops following the scroll: the headers of a
+page-scrolled grid went away, and a dragged scrollbar left no rows in view (`StickyScrollStrategy`). The probe measures
+how far a sticky child gets, so the hider stays under both.
+
+| You need | Read |
+|---|---|
+| Which rows are in view, anything compared with a sum of row heights | `topOverlay.getScrollPosition()` / `setScrollPosition()` |
+| A place among drawn boxes: inside the hider, next to `getSpreaderOffset()`, `offsetTop`, `getTotalHeight()` | `topOverlay.getNativeScrollPosition()` |
+| Where a sum of row heights stands inside the hider | `topOverlay.getPositionInHider(sum)`; from a plugin, `TableView#getDrawnRowPosition(sum)` |
+
+- **Never write `holder.scrollTop` or `rootWindow.scrollTo` with a sum of row heights.** `setScrollPosition()` also pins
+  the pair it wrote, which is what puts a row on its exact pixel although one pixel of scroll stands for several of rows.
+- **Never copy `hider.style.height` to another element.** Chromium writes a large length out with six significant digits
+  (`1.653e+07px`), so the copy is another height. The inline clones were up to 50px short of the master that way, and they
+  held its scroll back from the end. `Overlay#syncHiderHeight()` writes the number.
+- **The spreader moves on every scroll while the range is scaled**, the fast draws included
+  (`Overlays#followScaledScroll()`). At one to one, a spreader that stays in place scrolls with the hider and needs no write.
+- **A change of the content height keeps the rows in view, not the scroll offset** (`changeRowRange()` in
+  `overlay/scroll/rowScroller.ts`). It writes the scroll offset only when an end would get out of reach or one side of the
+  mapping would get more than twice as steep, because a write in the middle of a wheel gesture can stop it. Three orders
+  in there matter. The scroll offset is read before the hider is resized. A viewport that grew at the end is read on its
+  new range, since the browser has pulled the offset back by then. A refused pin is dropped before the rows are scrolled,
+  or it answers that they are there already, and every row added is squeezed into the few pixels left below.
+- **The end of the range comes from the scroller's `clientHeight`**, not `getWorkspaceHeight()`, which counts the
+  horizontal scrollbar.
+- **The hider clips its block axis while scaled** (`overflow-y: clip`). The rows drawn past the viewport can reach below the
+  capped hider, and would lengthen the scroll range.
+- Past about 16.8 million drawn pixels (half as many CSS pixels at a device pixel ratio of 2) the browser keeps only every
+  other whole scroll offset, so a read-back can differ from the write by 1px. `SCROLL_OFFSET_STEP` accounts for it.
+- The probe (`domMeasure/maxElementHeight.ts`) forces a layout, so it runs only for content above 1,000,000px, once for
+  each pixel ratio and zoom.
+- **A change here is not checked until it ran in Firefox and in WebKit on Linux** (the engines job). A too tall
+  probe measures 0 in Firefox, so its cap is searched for, and WebKit on Linux has no `currentCSSZoom`.
+- The inline axis is not scaled. It would take several hundred thousand columns.
+
 ## `getDimensionsFromHeader` header levels (DEV-1176)
 
 `Border#getDimensionsFromHeader` looks up a header `th` so a full-row or full-column selection can
@@ -1238,7 +1289,7 @@ Consequences worth knowing:
   header alone brings the double line back for AutoRowSize without column headers. For a lined-up row the
   bottom clone and its corners draw the selection's line pixel, the fill handle and the mobile bottom handle
   are pulled inside the cell as on the last scrollable row, and a custom border, which no frozen overlay draws,
-  ends 1px higher. The clone is always 1px taller than counted, whether or not the first bottom row has a height
+  ends above the clone (see "A custom border has no copy in the frozen overlays"). The clone is always 1px taller than counted, whether or not the first bottom row has a height
   of its own. A row without one gets the pixel from the default height (counted without the top border, drawn
   with it). A row with one (`rowHeights`, `minRowHeights`, ManualRowResize, a recorded content height) would
   hold the border inside that height, so a lined-up row ended at the clone's top edge with both borders
@@ -1258,9 +1309,10 @@ Consequences worth knowing:
   drawn on the row's own gridline, as for any row. An AutoRowSize plugin turned on through `updateSettings()`
   used to put every grid in that state: the host read `externalRowCalculator` only when it built the engine, so
   the engine kept measuring and recorded the clone's first row with its border (`syncExternalRowCalculator()`
-  in `tableView.ts`, see `src/plugins/autoRowSize/AGENTS.md`). Two limits. (1) Where the nudge is kept (no
-  column header, AutoRowSize off), the row below is one pixel inside the calculators' viewport, so the snapshot
-  does not report the row as lined up. The line is one border high there, but the selection is drawn as for any
+  in `tableView.ts`, see `src/plugins/autoRowSize/AGENTS.md`). Two limits. (1) Without a column header, the row below is
+  one pixel inside the calculators' viewport, so the snapshot does not report the row as lined up. With
+  AutoRowSize off that pixel is the nudge; with it on the nudge is dropped, but the measured row heights carry
+  the first-row pixel instead (`heightsCarryFirstRowPixel()`), and a bottom snap leaves the same shape. The line is one border high there, but the selection is drawn as for any
   row and the fill handle is partly under the bottom rows, as it was before the bottom freeze line rule. (2) The nudge cannot tell a first
   row with a height of its own from one without: `getHiderHeightCompensation()` reads settings only, and the
   hider and the layout prediction read the same helper, so it cannot be changed for the scroll target alone.
@@ -2622,7 +2674,8 @@ the range `[total - N, total)`, queried through `table/rangeQuery/stickyColumnsE
     Narrowing the edge off the covered pixel instead leaves a gray line beside a blue edge. Two exceptions. A
     `customBorders` edge has no copy in the clones (the selection manager draws a custom border only where its
     cell is rendered), so it is the one that moves off the covered pixel, as it does on the start and top lines
-    (`Border#isCustomBorder`). And a selected merged cell reaches the border as its first cell only, so the end
+    (`Border#isCustomBorder`), by `ceil(width / 2)`, on the last scrollable column too (see "A custom border has
+    no copy in the frozen overlays"). And a selected merged cell reaches the border as its first cell only, so the end
     column is the block's (`Border#getBlockEndCorner`): a block that starts on the lined-up column and runs into
     the band does not end there (for a merged cell only, not a range that cuts a block), and the end clones must draw its outline and fill handle as usual.
   - The pointer on the line pixel hits the end clone's first cell, not the column before it.
