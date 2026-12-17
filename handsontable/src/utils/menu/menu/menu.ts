@@ -32,6 +32,7 @@ import {
   addClass,
   empty,
   eventTargetEl,
+  getComposedEventTargetEl,
   getDeepActiveElement,
   isChildOf,
   isHTMLElement,
@@ -1221,7 +1222,8 @@ export class Menu {
    * @param {Event} event The `focusin` event.
    */
   #onFocusOutsideTheGrid(event: Event) {
-    const target = event.target as Element | null;
+    // A listener on the document reads a target inside a shadow root as its host: read the composed one.
+    const target = getComposedEventTargetEl(event);
 
     // A focus in another grid (its cells, its portal, its bars) belongs to that grid, which listens now.
     if (!target || typeof target.closest !== 'function' ||
@@ -1243,7 +1245,7 @@ export class Menu {
    * @param {Event} event The `click` event.
    */
   #onClickWithoutPress(event: Event) {
-    const target = event.target as Element | null;
+    const target = getComposedEventTargetEl(event);
 
     if (!target || typeof target.closest !== 'function' || target.closest(`.${MENU_CLASS}, .ht-popup`) ||
         !this.isAllSubMenusClosed()) {

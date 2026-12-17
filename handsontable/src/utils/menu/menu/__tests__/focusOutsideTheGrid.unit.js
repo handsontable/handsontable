@@ -91,4 +91,66 @@ describe('Menu: a focus moved out of the grid while the menu is open', () => {
     expect(second.isListening()).toBe(true);
     expect(first.isListening()).toBe(false);
   });
+
+  describe('with each grid in a shadow root', () => {
+    let shadowFirst;
+    let shadowSecond;
+
+    /**
+     * Builds a grid inside the shadow root of a new host element.
+     *
+     * @returns {object} The Handsontable instance.
+     */
+    function createShadowGrid() {
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = host.attachShadow({ mode: 'open' });
+
+      return new Handsontable(root.appendChild(document.createElement('div')), {
+        data: [['A1', 'B1'], ['A2', 'B2']],
+        licenseKey: TEST_LICENSE_KEY,
+        contextMenu: true,
+      });
+    }
+
+    beforeEach(() => {
+      shadowFirst = createShadowGrid();
+      shadowSecond = createShadowGrid();
+    });
+
+    afterEach(() => {
+      shadowFirst.destroy();
+      shadowSecond.destroy();
+    });
+
+    it('should leave the keys with another grid the focus moves to', async() => {
+      shadowFirst.selectCell(0, 0);
+      shadowFirst.getPlugin('contextMenu').open({ top: 0, left: 0 });
+
+      expect(shadowFirst.getPlugin('contextMenu').menu.isOpened()).toBe(true);
+
+      shadowSecond.selectCell(1, 1);
+      shadowSecond.rootElement.querySelector('td').dispatchEvent(new FocusEvent('focusin', {
+        bubbles: true, composed: true,
+      }));
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(shadowSecond.isListening()).toBe(true);
+      expect(shadowFirst.isListening()).toBe(false);
+    });
+
+    it('should leave the keys with another grid a click without a press lands in', async() => {
+      shadowFirst.selectCell(0, 0);
+      shadowFirst.getPlugin('contextMenu').open({ top: 0, left: 0 });
+      shadowSecond.selectCell(1, 1);
+      shadowSecond.rootElement.querySelector('td').dispatchEvent(new MouseEvent('click', {
+        bubbles: true, cancelable: true, composed: true,
+      }));
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(shadowSecond.isListening()).toBe(true);
+      expect(shadowFirst.isListening()).toBe(false);
+    });
+  });
 });
