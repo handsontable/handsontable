@@ -170,7 +170,7 @@ const nestedData = [
 ];
 ```
 
-[`getSourceData()`](@/api/core.md#getsourcedata) returns this nested structure, `__children` arrays and all. [`getData()`](@/api/core.md#getdata) returns the flattened, currently visible rows -- collapsed child rows are excluded. For more on how Handsontable relates source data to what's displayed, see [Understanding data and indexes](@/guides/getting-started/understanding-data-and-indexes/understanding-data-and-indexes.md).
+[`getSourceData()`](@/api/core.md#getsourcedata) returns one entry for every row, child rows included, in the order of the tree. A parent entry keeps its `__children` array, and each child also has its own entry. Collapsing a parent doesn't change the result. [`getData()`](@/api/core.md#getdata) returns the flattened, currently visible rows -- collapsed child rows are excluded. For more on how Handsontable relates source data to what's displayed, see [Understanding data and indexes](@/guides/getting-started/understanding-data-and-indexes/understanding-data-and-indexes.md).
 
 ## User interface
 
