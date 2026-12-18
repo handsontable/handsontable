@@ -25,7 +25,5 @@ describe('a11y DOM attributes (ARIA tags)', () => {
     expect(document.querySelector('.htUIClearAll').type).toEqual('button');
     expect(document.querySelector('.htUISelectAll').hasAttribute('role')).toBe(false);
     expect(document.querySelector('.htUIClearAll').hasAttribute('role')).toBe(false);
-    expect(document.querySelector('.htUISelectAll').hasAttribute('role')).toBe(false);
-    expect(document.querySelector('.htUIClearAll').hasAttribute('role')).toBe(false);
   });
 });

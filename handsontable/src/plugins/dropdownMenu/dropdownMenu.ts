@@ -794,7 +794,7 @@ export class DropdownMenu extends BasePlugin {
           // Not on the build made while the plugin is enabled: a plugin that enables later has not added its
           // section yet, so its key still reads as an item there (`['col_left', section, 'filters']`). A separator
           // after a section draws nothing next to it, so it is no item to report.
-          if (reportsOrder && entry !== SEPARATOR) {
+          if (reportsOrder && !this.#isSeparatorEntry(entry)) {
             // Every section listed so far stands before this item, not only the last one.
             sections.forEach(section => this.#warnAboutSectionOrder(section, listedNames.get(section.key)));
           }
@@ -943,6 +943,18 @@ export class DropdownMenu extends BasePlugin {
   #isSectionEntry(entry: unknown): entry is DropdownMenuSection {
     return typeof entry === 'object' && entry !== null &&
       typeof (entry as Record<string, unknown>).render === 'function';
+  }
+
+  /**
+   * Tells whether an entry of the list is a separator: the `'---------'` string, or an object with that `name`
+   * (`DropdownMenu.SEPARATOR`).
+   *
+   * @param {unknown} entry The entry.
+   * @returns {boolean}
+   */
+  #isSeparatorEntry(entry: unknown): boolean {
+    return entry === SEPARATOR ||
+      (typeof entry === 'object' && entry !== null && (entry as Record<string, unknown>).name === SEPARATOR);
   }
 
   /**
