@@ -1751,6 +1751,13 @@ export const REGISTERED_HOOKS = [
    * Fired by the {@link PendingChanges} plugin before it writes the pending changes to the data source.
    * Return `false` to cancel the commit: the changes stay pending.
    *
+   * Use the hook to decide, not to change what is pending. A `commit()` or a `discard()` called from a listener
+   * does nothing, logs a warning and returns `false`. When a listener changes the pending changes another way
+   * (a write, `discardCells()`, `restoreRows()`), the commit is checked again and carries what is pending
+   * after the listeners: it returns `false` when nothing is left, when a change waits for its validator, or
+   * when a pending cell is invalid, and `afterCommitChanges` then gets the changes as they are after the
+   * listeners.
+   *
    * @event Hooks#beforeCommitChanges
    * @since 20.0.0
    * @param {object} changes The pending changes, as {@link PendingChanges#getChanges} returns them.

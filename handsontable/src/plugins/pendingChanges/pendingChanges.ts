@@ -888,6 +888,11 @@ export class PendingChanges extends BasePlugin {
    * stored cells hold no committed text of their own then.
    */
   #isFlushed = false;
+  /**
+   * Whether the `beforeCommitChanges` listeners are running: a `commit()` or a `discard()` made there is
+   * refused.
+   */
+  #isAskingCommit = false;
 
   /**
    * `true` while the listeners of a hook that follows a physical row or column change run
@@ -1286,8 +1291,8 @@ export class PendingChanges extends BasePlugin {
    * @fires Hooks#afterChange
    * @fires Hooks#afterCommitChanges
    * @returns {boolean} `false` when nothing is pending, a change waits for its validator
-   * (`hasPendingValidations()`), a pending cell is invalid (`blockCommitOnInvalid`), or `beforeCommitChanges`
-   * returned `false`.
+   * (`hasPendingValidations()`), a pending cell is invalid (`blockCommitOnInvalid`), `beforeCommitChanges`
+   * returned `false`, or the call is made from a `beforeCommitChanges` listener.
    */
   commit(): boolean {
     // Before the in-flight check: a validated cell's save starts a validation, and the commit then refuses
@@ -1367,7 +1372,7 @@ export class PendingChanges extends BasePlugin {
    * drops the whole undo history.
    *
    * Do not call it inside `batch()` or from a listener that runs inside another action (`beforeChange`,
-   * `afterChange`, `afterCommitChanges`, and so on), an undo, a redo or a settings update. There it changes
+   * `afterChange`, `beforeCommitChanges`, `afterCommitChanges`, and so on), an undo, a redo or a settings update. There it changes
    * nothing, logs a warning and returns `false`: that action's undo step would not know about the rows and
    * columns the discard removes. Call it after the action, for example from a button's click handler.
    *
@@ -1397,6 +1402,15 @@ export class PendingChanges extends BasePlugin {
     if (scope.isActive() || scope.isSuppressed()) {
       warn('PendingChanges: discard() was called inside batch() or inside another action, and did nothing. ' +
         'Call it after the action has finished.');
+
+      return false;
+    }
+
+    // The commit that asked goes on with the change set it holds: a session ended under it would be
+    // reported as saved.
+    if (this.#isAskingCommit) {
+      warn('PendingChanges: discard() was called from a beforeCommitChanges listener, and did nothing. ' +
+        'Return false from the listener to stop the commit, and call discard() after it.');
 
       return false;
     }
@@ -1707,6 +1721,13 @@ export class PendingChanges extends BasePlugin {
    * returned `false`.
    */
   #commitStoredChanges(): boolean {
+    if (this.#isAskingCommit) {
+      warn('PendingChanges: commit() was called from a beforeCommitChanges listener, and did nothing. ' +
+        'The commit that fired the hook is still running.');
+
+      return false;
+    }
+
     // Nothing pending, or nothing this commit can carry out: the only things left are rows or columns marked
     // for removal that a filter or TrimRows trims (an earlier commit carried them over). No hook fires.
     if (!this.hasChanges()) {
@@ -1719,13 +1740,15 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    const changeSet = this.getChanges();
+    const initialSet = this.getChanges();
 
-    if (this.#refusesInvalidChanges(changeSet)) {
+    if (this.#refusesInvalidChanges(initialSet)) {
       return false;
     }
 
-    if (this.hot.runHooks('beforeCommitChanges', changeSet) === false) {
+    const changeSet = this.#askBeforeCommit(initialSet);
+
+    if (changeSet === null) {
       return false;
     }
 
@@ -1748,6 +1771,46 @@ export class PendingChanges extends BasePlugin {
 
       return changedData;
     }, { changeSet }, COMMIT_SOURCE);
+  }
+
+  /**
+   * Fires `beforeCommitChanges` and answers with the change set to commit. A listener that changed what is
+   * pending (a write, a revert, a restore) gets the commit checked again on what is pending now: the commit
+   * carries that set, or is refused when nothing is left, a change waits for its validator or a pending cell
+   * is invalid. Without that the flush wrote cells the gate never saw, and `afterCommitChanges` reported a set
+   * the data did not hold. A `commit()` or a `discard()` made by a listener is refused while it runs.
+   *
+   * @param {object} changeSet The change set that passed the gate.
+   * @returns {object|null} The change set to commit, `null` when the commit does not go ahead.
+   */
+  #askBeforeCommit(changeSet: PendingChangeSet): PendingChangeSet | null {
+    const writes = this.#store.writes;
+    const version = this.#structure?.version;
+    let isAllowed = false;
+
+    this.#isAskingCommit = true;
+
+    try {
+      isAllowed = this.hot.runHooks('beforeCommitChanges', changeSet) !== false;
+    } finally {
+      this.#isAskingCommit = false;
+    }
+
+    if (!isAllowed) {
+      return null;
+    }
+
+    if (this.#store.writes === writes && this.#structure?.version === version) {
+      return changeSet;
+    }
+
+    if (this.hasPendingValidations() || !this.hasChanges() || !this.#hasCommittableChanges()) {
+      return null;
+    }
+
+    const currentSet = this.getChanges();
+
+    return this.#refusesInvalidChanges(currentSet) ? null : currentSet;
   }
 
   /**

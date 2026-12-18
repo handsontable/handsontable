@@ -98,6 +98,14 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   closes, `afterChange` and `afterCommitChanges` fire, and `#commitStoredChanges()` rethrows the first error
   after them. A cell whose write threw keeps its committed value and is left out of `afterChange`. Before the
   flush (the gate, `beforeCommitChanges`) a throw still leaves the data untouched (`commitListenerThrows`).
+- **`beforeCommitChanges` is a veto, and the commit does not trust the session it left.** While the
+  listeners run (`#isAskingCommit`), `commit()`, `commitAsync()` and `discard()` warn and return `false`: the
+  hook fires before `runOperation()`, so `discard()`'s in-action guard cannot see it, and a session discarded
+  there was reported as saved. Any other change a listener makes is told by two counters read around the hook
+  (`PendingStore#writes`, `StructureState#version`, so an unchanged session costs nothing): the commit then
+  reads `getChanges()` again and re-runs the in-flight check and the gate (`#askBeforeCommit()`), and
+  `afterCommitChanges` gets that set. Without it the flush wrote cells the gate never saw
+  (`commitHookChangesSession`).
 - **A commit keeps the cells of the rows and columns it carries over.** A marked row whose removal was vetoed
   (or trimmed) stays marked into the next session, and `#resetSession(REMOVED)` puts its store entries back,
   so `restoreRows()` makes them pending again, as its JSDoc says.

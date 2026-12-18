@@ -194,6 +194,18 @@ export class StructureState {
   }
 
   /**
+   * A number that changes whenever a flag is set or taken off, an index is inserted or removed, or the maps
+   * are replaced.
+   *
+   * @returns {number}
+   */
+  get version(): number {
+    this.reconcile();
+
+    return this.#version;
+  }
+
+  /**
    * How many rows and columns carry a flag. Costs two reference checks.
    *
    * @returns {number}

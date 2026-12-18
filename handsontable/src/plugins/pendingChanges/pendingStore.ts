@@ -70,6 +70,20 @@ export class PendingStore {
    * changed, since what the cell held before it is unknown.
    */
   #untracked = false;
+  /**
+   * How many times a cell was written, deleted or moved to another key. Never reset.
+   */
+  #writes = 0;
+
+  /**
+   * How many times a cell was written, deleted or moved to another key. Two equal readings mean the store
+   * holds what it held, so a caller can tell cheaply whether code it called changed it.
+   *
+   * @returns {number}
+   */
+  get writes(): number {
+    return this.#writes;
+  }
 
   /**
    * The number of cells held.
@@ -343,6 +357,8 @@ export class PendingStore {
    * @param {string|number|Function} prop The column property.
    */
   #note(physicalRow: number, prop: CellProp) {
+    this.#writes += 1;
+
     if (this.#moved || this.#untracked) {
       return;
     }
@@ -381,6 +397,8 @@ export class PendingStore {
    * Notes that a remap moved a cell to another key.
    */
   #noteMoved() {
+    this.#writes += 1;
+
     const isFirst = this.#baseline === null && !this.#moved && !this.#untracked;
 
     this.#moved = true;

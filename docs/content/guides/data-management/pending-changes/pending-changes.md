@@ -139,6 +139,8 @@ The plugin fires six hooks:
 
 Each of the four commit and discard hooks gets the change set that [`getChanges()`](@/api/pendingChanges.md#getchanges) returns. The best place to send the changes to your server is `afterCommitChanges`.
 
+Use `beforeCommitChanges` to decide whether the commit goes ahead, not to change what is pending. A `commit()` or a `discard()` called from that hook does nothing, logs a warning, and returns `false`. If a listener changes the pending changes another way, for example by writing a cell, the commit is checked again: it carries what is pending after the listeners, and it returns `false` when nothing is left, when a change waits for its validator, or when a pending cell is invalid.
+
 ### Revert single cells
 
 To take back the change of one cell and keep the rest pending, right-click the cell and choose **Revert change**. With several cells selected, the item reads **Revert changes** and reverts every changed cell of the selection. The item shows only while the selection touches a changed cell. In code, call [`discardCells()`](@/api/pendingChanges.md#discardcells) with the cells as `getChanges().cells` lists them, by physical row and column property:
