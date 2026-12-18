@@ -1415,7 +1415,9 @@ The rules:
 
 - **The axe page**: done. `pending-changes` in `tests/a11y/pages.mjs` (state `pending-changes` in
   `tests/a11y/harness.ts`: a changed cell, an inserted row and a marked row), `pages: ['pending-changes']` in
-  `tests/a11y/coverage.mjs`; it found nothing on the three themes. axe does not measure the bar's 3:1 (WCAG
+  `tests/a11y/coverage.mjs`; its only finding on the three themes is the grid-wide `aria-required-children` on the treegrid root, which
+  every page carries in `tests/a11y/axe-baseline.json` (`grid-roles`). axe marks `color-contrast` incomplete on
+  the pending cells (it cannot resolve the tint), so the scan says nothing about their text contrast, and it does not measure the bar's 3:1 (WCAG
   1.4.11), so the open contrast table above still stands. The screen reader map has the page and the plugin
   as `gap` (`SR_GAP_LIMIT` 5) until a scenario is recorded.
 - **The visual test**: done. Route `/pending-changes-demo`

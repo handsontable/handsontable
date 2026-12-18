@@ -6,6 +6,7 @@ registerPlugin(PendingChanges);
 registerPlugin(UndoRedo);
 
 describe('PendingChanges removal marks', () => {
+  const grids = [];
   let container;
 
   beforeEach(() => {
@@ -14,16 +15,22 @@ describe('PendingChanges removal marks', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    const grid = new Handsontable(container, {
       data: [['a', 'b'], ['c', 'd'], ['e', 'f']],
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
     });
+
+    grids.push(grid);
+
+    return grid;
   }
 
   it.each(['strike', 'hide'])('does not count a marked row against maxRows (removed: %s)', (removed) => {

@@ -28,6 +28,7 @@ registerPlugin(UndoRedo);
 registerCellType(NumericCellType);
 
 describe('PendingChanges commit of inserted and removed rows and columns', () => {
+  const grids = [];
   let container;
 
   beforeEach(() => {
@@ -37,16 +38,22 @@ describe('PendingChanges commit of inserted and removed rows and columns', () =>
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    const grid = new Handsontable(container, {
       data: [['a', 'b'], ['c', 'd'], ['e', 'f']],
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
     });
+
+    grids.push(grid);
+
+    return grid;
   }
 
   it('removes marked rows, keeps inserted ones, writes their cells, and fires the hooks in order', () => {

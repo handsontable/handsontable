@@ -5,6 +5,7 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 registerPlugin(PendingChanges);
 
 describe('PendingChanges store follows inserted and removed rows and columns', () => {
+  const grids = [];
   let container;
 
   beforeEach(() => {
@@ -13,15 +14,21 @@ describe('PendingChanges store follows inserted and removed rows and columns', (
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    const grid = new Handsontable(container, {
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
     });
+
+    grids.push(grid);
+
+    return grid;
   }
 
   it('a pending value stays on its record when rows are inserted above it past the session', () => {

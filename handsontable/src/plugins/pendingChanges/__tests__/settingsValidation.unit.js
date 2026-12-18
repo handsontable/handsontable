@@ -5,6 +5,7 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 registerPlugin(PendingChanges);
 
 describe('PendingChanges settings', () => {
+  const grids = [];
   let container;
 
   beforeEach(() => {
@@ -13,15 +14,21 @@ describe('PendingChanges settings', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   function createGrid(pendingChanges) {
-    return new Handsontable(container, {
+    const grid = new Handsontable(container, {
       data: [['a', 'b']],
       pendingChanges,
       licenseKey: TEST_LICENSE_KEY,
     });
+
+    grids.push(grid);
+
+    return grid;
   }
 
   it('defaults showPrevious to false', () => {
