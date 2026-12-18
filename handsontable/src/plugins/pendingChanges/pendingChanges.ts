@@ -2792,7 +2792,7 @@ export class PendingChanges extends BasePlugin {
         return;
       }
 
-      const { prop } = cell;
+      const prop = this.#toStoreProp(cell.physicalRow, cell.prop);
       const props = picked.get(cell.physicalRow) ?? new Set<CellProp>();
 
       if (props.has(prop) || !this.#isRevertible(cell.physicalRow, prop)) {
@@ -3217,7 +3217,21 @@ export class PendingChanges extends BasePlugin {
       return null;
     }
 
-    return { physicalRow, prop };
+    return { physicalRow, prop: this.#toStoreProp(physicalRow, prop) };
+  }
+
+  /**
+   * Turns a column property into the key the store holds the cell under. Core normalises every prop before it
+   * asks the overlay (`toOverlayProp()`): a numeric string that names a column of an array row
+   * (`columns: [{ data: '1' }]`) is stored as its index. `colToProp()` still answers the string, so a lookup
+   * with it missed the cell: no marker, no "Revert change", `isCellChanged()` answering `false`.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @param {string|number|Function} prop The column property.
+   * @returns {string|number|Function}
+   */
+  #toStoreProp(physicalRow: number, prop: CellProp): CellProp {
+    return typeof prop === 'string' ? toOverlayProp(prop, this.hot._getDataSource().modifyRowData(physicalRow)) : prop;
   }
 
   /**
@@ -4464,7 +4478,9 @@ export class PendingChanges extends BasePlugin {
         }
       });
     },
-    isChanged: (physicalRow: number, prop: CellProp): boolean => this.#isRevertible(physicalRow, prop),
+    isChanged: (physicalRow: number, prop: CellProp): boolean => (
+      this.#isRevertible(physicalRow, this.#toStoreProp(physicalRow, prop))
+    ),
     revert: (cells: PendingCellAddress[]): boolean => this.#revertCells(cells),
   };
 

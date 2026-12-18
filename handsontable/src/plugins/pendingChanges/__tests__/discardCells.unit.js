@@ -665,6 +665,59 @@ describe('PendingChanges discardCells() and the "Revert change" menu item', () =
       expect(getMenuItem(REVERT_KEY).name.call(hot)).toBe('Revert changes');
     });
 
+    it('offers the item and reverts a cell of a column named by a numeric string on array rows', () => {
+      const plugin = createGrid({ columns: [{ data: '0' }, { data: '1' }, { data: '2' }] });
+
+      hot.setDataAtCell(0, 1, 'X');
+
+      // The store keys the cell by the index `1`, and `colToProp()` answers `'1'`.
+      expect(plugin.getChanges().cells[0].prop).toBe(1);
+      expect(plugin.isCellChanged(0, 1)).toBe(true);
+      expect(plugin.getCommittedDataAtCell(0, 1)).toBe('b');
+      expect(isDecorated(0, 1)).toBe(true);
+
+      hot.selectCell(0, 1);
+
+      expect(isShown()).toBe(true);
+
+      getMenuItem(REVERT_KEY).callback.call(hot);
+
+      expect(hot.getDataAtCell(0, 1)).toBe('b');
+      expect(plugin.hasChanges()).toBe(false);
+    });
+
+    it('takes a numeric string prop of an array row in discardCells()', () => {
+      const plugin = createGrid();
+
+      hot.setDataAtCell(0, 1, 'X');
+
+      expect(plugin.discardCells([{ physicalRow: 0, prop: '1' }])).toBe(true);
+      expect(hot.getDataAtCell(0, 1)).toBe('b');
+    });
+
+    it('offers the item for a cell of an accessor column inside a selection larger than the store', () => {
+      const rows = [{ a: 'a0', b: 'b0' }, { a: 'a1', b: 'b1' }, { a: 'a2', b: 'b2' }];
+      const accessor = key => (row, value) => {
+        if (value === undefined) {
+          return row[key];
+        }
+        row[key] = value;
+
+        return undefined;
+      };
+      const plugin = createGrid({ data: rows, columns: [{ data: accessor('a') }, { data: accessor('b') }] });
+
+      hot.setDataAtCell(0, 1, 'X');
+      hot.selectAll();
+
+      expect(isShown()).toBe(true);
+
+      getMenuItem(REVERT_KEY).callback.call(hot);
+
+      expect(hot.getDataAtCell(0, 1)).toBe('b0');
+      expect(plugin.hasChanges()).toBe(false);
+    });
+
     it('reads a whole-column selection through the pending cells, not the rows', () => {
       const plugin = createGrid({ data: Array.from({ length: 1000 }, (_, row) => [row, `r${row}`]) });
 

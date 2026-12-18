@@ -126,6 +126,11 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   a column added or removed ahead of it shifts the physical indexes, and the cell is dropped with a warning
   instead of landing on a neighbour. The public `propToCol()` type takes no function, so `#accessorToColumn()`
   scans `colToProp()` instead of casting.
+- **A lookup by `colToProp()` goes through `#toStoreProp()`.** Core normalises a prop before it asks the
+  overlay (`toOverlayProp()`: `columns: [{ data: '1' }]` on array rows is stored under the index `1`), and
+  `colToProp()` still answers `'1'`. `#toAddress()`, the "Revert change" item's `isChanged()` and
+  `discardCells()` normalise the same way, or the cell had no marker, no description and no menu item while
+  `commit()` still wrote it. A new store lookup that starts from a visual column does too.
 - **The same array sent again keeps the session, unless its records moved.** The structure keeps a row map
   of records (`pendingChanges.records`, the row object each held or flagged row had when it joined, shifted
   by the mapper like the flags; `#noteRecords()`). `#onAfterUpdateData` ends the session when a noted row
