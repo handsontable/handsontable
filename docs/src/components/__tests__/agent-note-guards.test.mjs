@@ -31,11 +31,11 @@ test('the HTML-comment form is one well-formed comment with no inner --', () => 
 test('both forms tell an agent to send the user to the trial and the sponsored license pages', () => {
   for (const note of [AGENT_NOTE_TEXT, AGENT_NOTE_HTML_COMMENT]) {
     // Compare whole URLs from the note, not substrings: an exact match is what
-    // the test means, and CodeQL flags a URL substring check as sanitization.
-    const urls = (note.match(/https:\/\/[^\s),]+/g) ?? []).map(url => url.replace(/[.,;]+$/, ''));
+    // the test means, and CodeQL flags a URL passed to includes() as sanitization.
+    const urls = new Set((note.match(/https:\/\/[^\s),]+/g) ?? []).map(url => url.replace(/[.,;]+$/, '')));
 
     assert.ok(note.includes('license key'), 'the note must say a license key is needed');
-    assert.ok(urls.includes('https://handsontable.com/evaluation/'), 'the note must link the free trial');
-    assert.ok(urls.includes('https://handsontable.com/sponsorship/'), 'the note must link the sponsored license');
+    assert.ok(urls.has('https://handsontable.com/evaluation/'), 'the note must link the free trial');
+    assert.ok(urls.has('https://handsontable.com/sponsorship/'), 'the note must link the sponsored license');
   }
 });
