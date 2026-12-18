@@ -35,6 +35,7 @@ $license-popover-close-icon: "data:image/svg+xml;charset=utf-8,%3Csvg width='16'
     // comments: the box stops being a scroll container, which the settings/width specs measure.
     // The cost of keeping it is a scroll container that nothing ever scrolls.
     inset: 0;
+    inset-block-start: var(--ht-grid-inset-block-start);
     inset-inline:
       var(--ht-grid-inset-inline-start)
       calc(100% - var(--ht-grid-inset-inline-start) - var(--ht-grid-inline-size));
