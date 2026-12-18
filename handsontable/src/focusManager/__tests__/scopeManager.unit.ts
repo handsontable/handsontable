@@ -1015,6 +1015,32 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
     expect(onActivate).not.toHaveBeenCalledWith('tab_from_above');
   });
 
+  it('should not read a focus on the armed root as a Tab entry when a pointer press in the page followed ' +
+    'the window losing the focus', () => {
+    leaveGrid();
+
+    window.dispatchEvent(new FocusEvent('blur'));
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith('unknown');
+  });
+
+  it('should not read a focus on the armed root as a Tab entry when a key press in the page followed the ' +
+    'window losing the focus', () => {
+    leaveGrid();
+
+    window.dispatchEvent(new FocusEvent('blur'));
+    pressKey('a');
+    document.documentElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
+    root.focus();
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith('unknown');
+  });
+
   describe('inside a shadow root', () => {
     beforeEach(() => {
       const host = document.body.appendChild(document.createElement('div'));

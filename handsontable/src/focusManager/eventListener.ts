@@ -5,8 +5,9 @@ import { getComposedEventTargetEl, getDeepActiveElement, getParentWindow } from 
  *
  * It also attributes each `focusin` to what caused it. A focus is a keyboard entry while a Tab or Shift+Tab
  * key is down (its `keydown` was the last key event, with no pointer press or window `blur` since), or when
- * it is the first focus after the owner window was without the focus and it lands on another element than
- * the one that held the focus then (a Tab from the browser UI or from a frame sends no `keydown` here). Any
+ * it is the first focus after the owner window was without the focus, with no key or pointer press in the
+ * page since, and it lands on another element than the one that held the focus then (a Tab from the
+ * browser UI or from a frame sends no `keydown` here). Any
  * other focus was moved by something else: a script calling `focus()`, or assistive technology that moves
  * the keyboard focus with its own cursor.
  *
@@ -34,7 +35,11 @@ export function useEventListener(ownerWindow: Window, hooks: {
    */
   let isTabKeyDown = false;
   /**
-   * Whether the owner window was without the focus since the last `focusin`.
+   * Whether the owner window was without the focus since the last `focusin`, with no key or pointer
+   * press in the page since. A Tab from the browser UI sends the page no press before the focus it
+   * brings, so a press that reached the page means the user is back in it, and a later focus is not
+   * an entry from outside. A window that got the focus back with no press in the page (the active
+   * element was the body) keeps the flag: no event tells that return from a Tab out of the browser UI.
    */
   let wasWindowBlurred = !ownerWindow.document.hasFocus();
   /**
@@ -70,6 +75,8 @@ export function useEventListener(ownerWindow: Window, hooks: {
    */
   function handleKeyDownCapture(event: KeyboardEvent) {
     isTabKeyDown = event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey;
+    wasWindowBlurred = false;
+    focusedAtWindowBlur = null;
   }
 
   /**
@@ -129,6 +136,8 @@ export function useEventListener(ownerWindow: Window, hooks: {
   function handleMouseDown() {
     mouseDown = true;
     isTabKeyDown = false;
+    wasWindowBlurred = false;
+    focusedAtWindowBlur = null;
   }
 
   /**
