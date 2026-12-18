@@ -35,7 +35,7 @@ With the [`PendingChanges`](@/api/pendingChanges.md) plugin, Handsontable DataGr
 While changes are pending:
 
 - The grid shows the new values, and your data array keeps the saved ones.
-- The [`afterChange`](@/api/hooks.md#afterchange) hook waits. It fires once on commit, with the source `'pendingChanges.commit'`, and never on discard. It lists every change in a row the grid shows after the commit: `afterChange` names rows by their visual index, so a change in a row that a filter hides, also one that the commit's own filtering hides, is written to your data but is not in that call. [`afterCommitChanges`](@/api/hooks.md#aftercommitchanges) gets every change, by physical row.
+- The [`afterChange`](@/api/hooks.md#afterchange) hook waits. It fires once on commit, with every change and the source `'pendingChanges.commit'`, and never on discard. It fires before the commit filters and sorts the rows again, so it also names a row that the commit then filters out.
 - [`beforeChange`](@/api/hooks.md#beforechange) and validators run on every edit, as usual, so you can still reject a single edit.
 - Rows and columns that the user inserts or removes are part of the pending changes too.
 - With `showImpact: true`, the cells that follow from a change (formulas and computed columns) show what the change does to them.
@@ -696,7 +696,7 @@ A value the [AsyncValues](@/api/asyncValues.md) plugin resolves during a session
 
 - There is no built-in bar that counts the unsaved changes. Build one with `afterUpdateChanges`, as in the first example.
 - A filter or a sort applied during a session uses the saved values, except in a formula column. See [Sort and filter with pending changes](#sort-and-filter-with-pending-changes).
-- `afterChange` leaves out a committed change in a row that a filter hides once the commit is done, for example an edit that makes its row fail an applied filter condition. Save from `afterCommitChanges`, which gets every change.
+- `afterChange` names rows by their visual index, so it leaves out a committed change in a row that a filter already hides when you commit (for example, a filter applied after the edit). [`afterCommitChanges`](@/api/hooks.md#aftercommitchanges) gets every change, by physical row.
 - A removed row that a filter hides when you commit stays in your data, marked for removal.
 - When two columns read the same `data` property, a commit may not filter or sort again.
 - [`getDataMapAtColumn()`](@/api/filters.md#getdatamapatcolumn) of the Filters plugin returns the saved values while changes are pending.

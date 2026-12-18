@@ -21,7 +21,7 @@ registerPlugin(UndoRedo);
 
 // What a commit that filters or sorts again does around the rows it moves: the selection follows its
 // records, nothing scrolls or takes the focus, a listener's write lands in the next session, and the grid
-// renders once.
+// renders the written values before `afterChange` and the new view after it.
 describe('PendingChanges commit side effects', () => {
   let container;
   let hot;
@@ -216,18 +216,57 @@ describe('PendingChanges commit side effects', () => {
     ]);
   });
 
-  it('renders once for a commit that filters and sorts again', () => {
+  it('renders twice for a commit that filters and sorts again: the written values, then the new view', () => {
     createFilteredGrid({ columnSorting: { initialConfig: { column: 1, sortOrder: 'desc' } } });
+
+    const calls = [];
+
+    hot.addHook('afterRender', () => calls.push('afterRender'));
+    hot.addHook('afterChange', (changes, source) => source === 'pendingChanges.commit' && calls.push('afterChange'));
+    hot.addHook('afterFilter', () => calls.push('afterFilter'));
+    hot.addHook('afterColumnSort', () => calls.push('afterColumnSort'));
+    hot.addHook('afterCommitChanges', () => calls.push('afterCommitChanges'));
+    hot.setDataAtCell(0, 0, 'x');
+    hot.setDataAtCell(1, 1, 0);
+    calls.length = 0;
+    hot.getPlugin('pendingChanges').commit();
+
+    // `afterChange` fires on a rendered grid, before the rows move, so it names every written row.
+    expect(calls).toEqual([
+      'afterRender', 'afterChange', 'afterFilter', 'afterColumnSort', 'afterRender', 'afterCommitChanges',
+    ]);
+  });
+
+  it('renders once for a commit that has nothing to filter or sort again', () => {
+    createFilteredGrid({ pendingChanges: { reapplyViewOnCommit: false } });
 
     const afterRender = jest.fn();
 
     hot.addHook('afterRender', afterRender);
     hot.setDataAtCell(0, 0, 'x');
-    hot.setDataAtCell(1, 1, 0);
     afterRender.mockClear();
     hot.getPlugin('pendingChanges').commit();
 
     expect(afterRender).toHaveBeenCalledTimes(1);
+  });
+
+  it('filters and sorts again when an afterChange listener throws, and rethrows', () => {
+    createFilteredGrid({ columnSorting: { initialConfig: { column: 1, sortOrder: 'desc' } } });
+
+    const afterFilter = jest.fn();
+
+    hot.addHook('afterFilter', afterFilter);
+    hot.addHook('afterChange', (changes, source) => {
+      if (source === 'pendingChanges.commit') {
+        throw new Error('listener failed');
+      }
+    });
+    hot.setDataAtCell(0, 0, 'x');
+
+    expect(() => hot.getPlugin('pendingChanges').commit()).toThrow('listener failed');
+    expect(afterFilter).toHaveBeenCalledTimes(1);
+    expect(hot.isRenderSuspended()).toBe(false);
+    expect(hot.getPlugin('pendingChanges').hasChanges()).toBe(false);
   });
 
   it('sorts a row the re-filter shows into place, though no committed cell is in the sorted column', () => {

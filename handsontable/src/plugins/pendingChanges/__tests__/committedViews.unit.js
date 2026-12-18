@@ -323,7 +323,7 @@ describe('PendingChanges and the views that read committed values', () => {
     });
   });
 
-  it('leaves a cell the commit\'s own re-filter hides out of afterChange, and lists it in afterCommitChanges', () => {
+  it('reports a cell the commit\'s own re-filter hides in afterChange, by the row it had before it was hidden', () => {
     const data = [['t1', 'open'], ['t2', 'open'], ['t3', 'closed']];
     const changes = [];
     let committedSet;
@@ -352,8 +352,9 @@ describe('PendingChanges and the views that read committed values', () => {
 
     expect(hot.getPlugin('pendingChanges').commit()).toBe(true);
     expect(data).toEqual([['t1', 'closed'], ['t2x', 'open'], ['t3', 'closed']]);
-    // `t1` has no visual row once the commit filtered again, and `afterChange` names rows by visual index.
-    expect(changes).toEqual([[0, 0, 't2', 't2x']]);
+    // `afterChange` fires before the commit filters again, so `t1` still has its visual row there.
+    expect(changes).toEqual([[0, 1, 'open', 'closed'], [1, 0, 't2', 't2x']]);
+    expect(hot.getData()).toEqual([['t2x', 'open']]);
     expect(committedSet.cells.map(({ physicalRow, prop, newValue }) => [physicalRow, prop, newValue]))
       .toEqual([[0, 1, 'closed'], [1, 0, 't2x']]);
   });

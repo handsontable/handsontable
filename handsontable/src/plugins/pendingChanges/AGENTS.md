@@ -62,11 +62,13 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 - **`commit()` builds `afterChange` from the store, not from the held calls.** One tuple per cell, from
   its committed value to its last pending value, with the visual row and the prop a plain `setDataAtCell()`
   reports (the property, or the physical column index for array data). A cell whose record has no visual
-  row (trimmed) is written but left out of the call. That includes a cell the commit's own re-filter hides
-  (an edit that makes its row fail an applied condition): the tuples are built after the re-apply, and a
-  visual row from before it would name another record by the time a listener reads it. `afterCommitChanges`
-  lists every cell by physical row, and the guide and the `commit()` JSDoc send an application that saves
-  there (`committedViews`, the hidden-row case).
+  row (trimmed before the commit) is written but left out of the call; `afterCommitChanges` lists every cell
+  by physical row. **`afterChange` fires BEFORE the commit filters and sorts again**
+  (`#fireCommitEvents()` calls `#reapplyAfterCommit()` after it, in a `finally`): a cell whose edit makes
+  its row fail an applied condition still has its visual row there, so the call names it. Built after the
+  re-apply, the tuple had no row to name and the cell was dropped, and an application that saves in
+  `afterChange` never learned of it (`committedViews`, the hidden-row case). Do not move the re-apply back
+  in front of the event.
 - **`afterChange` is held, the other change hooks are not.** `beforeChange` and the validators run per
   edit, so an app can still reject a single edit. `afterSetDataAtCell` and `afterSetSourceDataAtCell` still
   fire per write; only `afterChange` is the "data changed" signal apps save on.
@@ -170,8 +172,9 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   keeps one whose pending value fails. AG Grid does the same. Do not "fix" it per row. The public
   `Filters#getDataMapAtColumn()` reads through the same funnel, so it returns committed values while
   values are pending; that is accepted and documented, not a bug.
-- **`commit()` order: flush, `#closeSession()`, then the re-apply** (`#reapplyCommittedViews()`), all
-  inside the `commitChanges` operation. `#closeSession()` must stay BEFORE the re-apply: a listener of the
+- **`commit()` order: flush, `#closeSession()`, a render, `afterChange`, the re-apply
+  (`#reapplyAfterCommit()`) with its own render, `afterCommitChanges`**, all inside the `commitChanges`
+  operation. `#closeSession()` must stay BEFORE `afterChange` and the re-apply: a listener of the
   re-filter or the re-sort (`afterFilter`, `afterColumnSort`) that writes a cell then lands in the next
   session, as a write from an `afterChange` listener does. Closed after, the write went into the store the
   close then cleared, and was lost. `discard()` re-applies nothing: the committed data never changed.
@@ -187,9 +190,14 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   where they are, as after a plain edit. A grid whose `hasExternalDataSource` listener answers `true`
   re-applies nothing either: the application filters and sorts on its server. The DataProvider plugin answers
   that hook too, but `dataProvider` keeps this plugin off, so the skip serves an application's own listener.
-- **The whole commit renders once, through `suspendRender()` with `resumeRender()` in a `finally`.** Not
-  `batch()`: the hooks of the re-filter and the re-sort are host code that runs inside, and `batch()` does
-  not resume rendering when one of them throws, which would leave the grid frozen.
+- **A commit renders once, and a second time only when it filters or sorts again** (a product decision).
+  The write phase (`#writeCommit()`) and the re-apply (`#reapplyAfterCommit()`) each run in `suspendRender()`
+  with `resumeRender()` in a `finally`, with `afterChange` between them, so the event runs on a rendered grid
+  and before the rows move. One render for both would put `afterChange` either after the re-apply (it then
+  drops the cells of rows the re-filter hides) or under a suspended render. With nothing to re-apply (`plan`
+  is `null`) there is one render. Not `batch()`: the hooks of the removals, the re-filter and the re-sort are
+  host code that runs inside, and `batch()` does not resume rendering when one of them throws, which would
+  leave the grid frozen.
 - **The selection follows its records, not its visual coordinates** (`#captureSelection()` before the
   re-apply, `#restoreSelection()` after). Every layer is read as physical rows and columns (a header
   keeps its negative index) and laid again with `selectCells(coords, false, false)`: no scroll, no
@@ -851,10 +859,11 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
 - **Commit order, inside the `commitChanges` operation:** plan the re-apply (before the removals: a column
   removal renumbers the props the plan reads), capture the selection, flush every stored cell that is not
   in a marked row or column, remove the marked rows then columns (one `alter()` call per axis with every
-  visual run), `#closeSession(REMOVED)`, re-apply, restore the selection.
+  visual run), `#closeSession(REMOVED)`, restore the selection after a removal, render, `afterChange`, then
+  the re-apply with the selection captured and restored around it, render, `afterCommitChanges`.
 - **`afterChange` and the selection are renumbered through `#structureRemovals`**, which the plugin's own
   `afterRemoveRow` / `afterRemoveCol` listener fills, because an application can veto a removal at commit.
-  The tuples are built after the removals and the re-apply.
+  The tuples are built after the removals and before the re-apply.
 - **A commit that inserts a row re-filters on any applied condition and re-sorts on any active sort**,
   whichever column was typed into: the row took its place by hand.
 - **Carry-over is one mechanism with a flag.** A marked row a commit cannot remove (a filter or TrimRows

@@ -554,6 +554,15 @@ interface ReapplyPlan {
 }
 
 /**
+ * What the write phase of a commit hands on: the cells it wrote, and the re-filter and re-sort to run once
+ * `afterChange` has fired.
+ */
+interface CommitWrite {
+  written: PendingCellEntry[];
+  plan: ReapplyPlan | null;
+}
+
+/**
  * Tells whether a kept sheet session holds anything pending: a value, or a flagged row or column.
  *
  * @param {object} session The session.
@@ -1274,10 +1283,11 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Writes every pending change to the data source, then fires `afterChange` once with the changes in the rows
-   * the grid shows after the commit, and `afterCommitChanges` with all of them. `afterChange` names rows by
-   * their visual index, so a change in a row that a filter hides, also one that the commit's own filtering
-   * hides, is written but is not in that call: save from `afterCommitChanges`.
+   * Writes every pending change to the data source, then fires `afterChange` once, filters and sorts again
+   * (`reapplyViewOnCommit`), and fires `afterCommitChanges`. `afterChange` runs before the rows move, so it
+   * names every changed row the grid showed, also one the commit then filters out. It names rows by their
+   * visual index, so a change in a row that a filter already hides is written but is not in that call;
+   * `afterCommitChanges` gets every change.
    * The session ends; with `autoStart: true` a new one opens right away. An open editor is saved first, as
    * Enter saves it. A cell with a validator then waits for its answer, so `commit()` returns `false` and the
    * value is pending; {@link PendingChanges#commitAsync} waits for it.
@@ -1768,7 +1778,8 @@ export class PendingChanges extends BasePlugin {
       this.#getHistory()?._mergeStepGroup();
 
       const errors: unknown[] = [];
-      const changedData = this.#fireCommitEvents(changeSet, this.#writeCommit(changeSet, errors));
+      const { written, plan } = this.#writeCommit(changeSet, errors);
+      const changedData = this.#fireCommitEvents(changeSet, written, () => this.#reapplyAfterCommit(plan, errors));
 
       // Once the flush starts, a listener that throws does not stop the commit: the data source and the session
       // stay in step, the events fire, and the first error reaches the caller after them. Later errors are
@@ -1823,26 +1834,27 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Writes a commit to the grid with one render: the flush, the removals, the end of the session, the
-   * re-filter and the re-sort.
+   * Writes a commit to the grid with one render: the flush, the removals and the end of the session. The
+   * re-filter and the re-sort come after `afterChange` (`#reapplyAfterCommit()`), with a render of their own.
    *
    * @param {object} changeSet The change set being committed.
    * @param {Array} errors Collects the errors listeners throw once the flush starts.
-   * @returns {object[]} The cells written to the data source.
+   * @returns {{ written: object[], plan: object|null }} The cells written to the data source, and what to
+   * re-apply once `afterChange` has fired.
    */
-  #writeCommit(changeSet: PendingChangeSet, errors: unknown[]): PendingCellEntry[] {
+  #writeCommit(changeSet: PendingChangeSet, errors: unknown[]): CommitWrite {
     // Read before the commit ends the session.
     const hadStructure = this.#hasStructure();
-    let written: PendingCellEntry[] = [];
+    let commitWrite: CommitWrite = { written: [], plan: null };
 
     this.#structureRemovals = [];
     this.#committedRemovals = 0;
-    // One render for the flush, the removals, the re-filter and the re-sort. Not `batch()`: listeners of the
-    // removal, filter and sort hooks run inside, and `batch()` does not resume rendering when one of them throws.
+    // One render for the flush and the removals. Not `batch()`: listeners of the removal hooks run inside,
+    // and `batch()` does not resume rendering when one of them throws.
     this.hot.suspendRender();
 
     try {
-      written = this.#commitSession(changeSet, errors);
+      commitWrite = this.#commitSession(changeSet, errors);
 
       // The values on screen stay as they were, so `renderMode: 'onChange'` would skip these cells. With
       // inserted or marked rows or columns the change set's indexes are stale after the removals, and nothing
@@ -1858,19 +1870,50 @@ export class PendingChanges extends BasePlugin {
 
     this.#warnCarriedOver(REMOVED);
 
-    return written;
+    return commitWrite;
+  }
+
+  /**
+   * Filters and sorts again after a commit, with one render, and keeps the selection on its records. It runs
+   * after `afterChange`, so that call can name every written cell by the visual row it has: a row the
+   * re-filter hides has none afterwards, and `afterChange` would have to leave its cell out. Nothing to
+   * re-apply (no relevant column, the option off, an external data source) costs no render.
+   *
+   * @param {object|null} plan What to re-apply, from `#planReapply()`.
+   * @param {Array} errors Collects the errors listeners throw.
+   */
+  #reapplyAfterCommit(plan: ReapplyPlan | null, errors: unknown[]) {
+    if (plan === null) {
+      return;
+    }
+
+    // Read here, not before the flush: an `afterChange` listener may have moved the selection.
+    const selection = this.#captureSelection();
+
+    this.hot.suspendRender();
+
+    try {
+      // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
+      collectError(errors, () => this.#runReapply(plan));
+      collectError(errors, () => this.#restoreSelection(selection));
+      this.hot.render();
+    } finally {
+      this.hot.resumeRender();
+    }
   }
 
   /**
    * Announces a commit and fires its events, inside the commit's operation and after its render: `afterChange`
-   * with the visual rows of the grid as it is now, then `afterCommitChanges`.
+   * with the visual rows the written cells have before the re-filter and the re-sort, then the re-apply, then
+   * `afterCommitChanges`.
    *
    * @param {object} changeSet The committed change set.
    * @param {object[]} written The cells written to the data source.
+   * @param {Function} reapply Filters and sorts again; called once, also when an `afterChange` listener throws.
    * @returns {boolean} `true` when the commit changed the data.
    */
-  #fireCommitEvents(changeSet: PendingChangeSet, written: PendingCellEntry[]): boolean {
-    // After the removals and the re-apply: `afterChange` carries the visual rows of the grid as it is now.
+  #fireCommitEvents(changeSet: PendingChangeSet, written: PendingCellEntry[], reapply: () => void): boolean {
+    // After the removals and before the re-apply: every written cell whose row was shown has its visual row.
     const changes = this.#toAfterChangeTuples(written);
     // What reached the data: the cells, the inserted rows and columns, and the removals that went ahead. A
     // marked row or column that is still there (an application vetoed its removal) is not counted.
@@ -1883,9 +1926,13 @@ export class PendingChanges extends BasePlugin {
     this.#structureRemovals = [];
     this.#announceSaved(committedCount);
 
-    if (changes.length > 0) {
-      // The listeners of the held changes heard these when they were made.
-      this.hot._reportHeldChanges(changes, COMMIT_SOURCE);
+    try {
+      if (changes.length > 0) {
+        // The listeners of the held changes heard these when they were made.
+        this.hot._reportHeldChanges(changes, COMMIT_SOURCE);
+      }
+    } finally {
+      reapply();
     }
 
     // Fired also when nothing was committed: `beforeCommitChanges` fired, and a listener that started
@@ -1927,20 +1974,21 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * The work of a commit, inside its operation: the flush, the removal of the marked rows and columns, the end
-   * of the session, the re-apply, and the selection put back on its records. A listener that throws in one of
+   * of the session, and the selection put back on its records after a removal. A listener that throws in one of
    * these steps does not skip the rest: its error is collected, and a cell whose write threw keeps its committed
    * value and is left out of the cells written.
    *
    * @param {object} changeSet The change set being committed.
    * @param {Array} errors Collects the errors listeners throw.
-   * @returns {object[]} The cells written to the data source.
+   * @returns {{ written: object[], plan: object|null }} The cells written to the data source, and the re-apply
+   * planned for after `afterChange`.
    */
-  #commitSession(changeSet: PendingChangeSet, errors: unknown[]): PendingCellEntry[] {
+  #commitSession(changeSet: PendingChangeSet, errors: unknown[]): CommitWrite {
     const toWrite = this.#store.entries().filter(({ physicalRow, prop }) => !this.#isMarkedCell(physicalRow, prop));
     // Before the flush and the removals: a column removal renumbers the props the plan reads.
     const plan = this.#planReapply(changeSet, toWrite);
     const removes = this.#hasFlagged(REMOVED);
-    const selection = plan !== null || removes ? this.#captureSelection() : null;
+    const selection = removes ? this.#captureSelection() : null;
 
     // With the overlay in force the writes would go straight back into the store. Before any removal, so the
     // store's physical keys are still valid.
@@ -1966,18 +2014,15 @@ export class PendingChanges extends BasePlugin {
       this.#isFlushed = false;
     });
 
-    // Before the re-apply, so a write a listener of the re-filter or the re-sort makes lands in the next
-    // session (as a write from an `afterChange` listener does), not in the store this clears. A mark no
-    // removal reached stays.
+    // Before `afterChange` and the re-apply, so a write a listener of either makes lands in the next session,
+    // not in the store this clears. A mark no removal reached stays.
     this.#closeSession(REMOVED);
-    // Inside the operation, so with UndoRedo the re-filter and the re-sort join the commit step.
-    collectError(errors, () => this.#runReapply(plan));
 
     if (selection !== null) {
       collectError(errors, () => this.#restoreSelection(selection));
     }
 
-    return written;
+    return { written, plan };
   }
 
   /**
@@ -2377,10 +2422,10 @@ export class PendingChanges extends BasePlugin {
 
   /**
    * Turns the cells a commit wrote into `afterChange` tuples `[visualRow, prop, oldValue, newValue]`, one per
-   * cell, with the prop a plain `setDataAtCell()` reports. Called after the commit's removals and re-apply:
-   * each cell's physical row and numeric prop is followed through the removals first, so the tuple names the
-   * row and column the cell has now. A cell whose record has no visual row is left out: one trimmed before
-   * the commit, and one the commit's own re-filter hides (`afterCommitChanges` lists both).
+   * cell, with the prop a plain `setDataAtCell()` reports. Called after the commit's removals and before
+   * its re-filter and re-sort: each cell's physical row and numeric prop is followed through the removals
+   * first, so the tuple names the row and column the cell has when `afterChange` fires. A cell whose record
+   * has no visual row (trimmed before the commit) is left out; `afterCommitChanges` lists it.
    *
    * @param {object[]} cells The stored cells.
    * @returns {Array}
