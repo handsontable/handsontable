@@ -2,6 +2,7 @@ import type { WalkontableInstance } from '../types';
 import type { EngineContext } from '../wire';
 import type Settings from '../settings';
 import type { ShouldPaintCell } from '../render/tableRenderer';
+import type { PersistedRow } from '../render/rows';
 import type { RowRangeQuery, ColumnRangeQuery } from './rangeQuery/renderedRange';
 import { cellAccess, type CellAccess } from './cellAccess';
 import { domScaffold, type DomScaffold } from './domScaffold';
@@ -389,6 +390,27 @@ class Table {
     }
 
     return renderedRowIndex < rows.length - 1 ? rows[renderedRowIndex + (persistedRow.leading ? 1 : 0)] : undefined;
+  }
+
+  /**
+   * Returns the row kept outside the rendered band in a body of the grid: this table's own body, or the
+   * body of the other table that keeps the row with it (the master and the inline-start clone keep the
+   * same grid row). The master answers `getCoords()` for the cells of every table, so the row has to be
+   * read from the table that owns the body, never from the table that was asked.
+   *
+   * @param {Node} body The TBODY element the row element stands in.
+   * @returns {PersistedRow | null} The kept row of that body, `null` when it keeps none.
+   */
+  getPersistedRowOf(body: Node): PersistedRow | null {
+    if (body === this.TBODY) {
+      return this.tableRenderer.getPersistedRow();
+    }
+
+    const master = this.isMaster ? this : this.deps.getCloneSource()?.wtTable;
+    const startClone = master?.deps.getWtOverlays()?.inlineStartOverlay?.clone?.wtTable;
+    const owner = [master, startClone].find(table => table !== undefined && table !== null && table.TBODY === body);
+
+    return owner?.tableRenderer.getPersistedRow() ?? null;
   }
 
   /**

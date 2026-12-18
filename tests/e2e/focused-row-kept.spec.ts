@@ -123,6 +123,21 @@ test.describe('The row of the focused cell is kept', { tag: [THEMES_TAG, CROSS_B
     }, { message: 'the row the focus left to leave the DOM' }).toEqual({ persistedRows: 0, rowTwoInTree: 0 });
   });
 
+  for (const { variant, title } of LAYOUTS) {
+    test(`every drawn cell maps to its own row while the focused row is kept out of sight (${title})`, async() => {
+      await grid.goto(variant);
+      await grid.cell(2, 3).click();
+      await grid.markFocusedCell();
+      await grid.wheel(3000);
+      await expect.poll(async() => (await grid.focusState()).persisted).toBe(true);
+
+      const coords = await grid.misplacedCoords();
+
+      expect(coords.checked).toBeGreaterThan(0);
+      expect(coords).toMatchObject({ rowHeaders: 0, cells: 0 });
+    });
+  }
+
   test('a script scroll keeps the focused row out of the rendered rows, with its cells', async() => {
     await grid.goto('row-headers');
     await grid.cell(2, 3).click();

@@ -382,7 +382,7 @@ const cellAccess = {
       row = this.rowFilter!.visibleColHeadedRowToSourceRow(row);
 
     } else if (this.rowFilter) {
-      const persistedRow = CONTAINER === this.TBODY ? this.tableRenderer.getPersistedRow() : null;
+      const persistedRow = this.getPersistedRowOf(CONTAINER);
 
       if (persistedRow !== null && persistedRow.element === TR) {
         row = persistedRow.sourceRow;

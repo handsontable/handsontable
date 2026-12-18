@@ -291,6 +291,32 @@ export class FocusedRowKeptPage {
   }
 
   /**
+   * Every cell the tables draw in their bodies, read through the grid's `getCoords()`: the count of row
+   * headers whose label is not the row `getCoords()` gives plus one, and the count of data cells whose
+   * test id names another row.
+   */
+  async misplacedCoords(): Promise<{ rowHeaders: number; cells: number; checked: number }> {
+    return this.page.evaluate(() => {
+      const hot = (window as unknown as GridWindow).hot;
+      const root: HTMLElement = hot.rootElement;
+      const result = { rowHeaders: 0, cells: 0, checked: 0 };
+
+      root.querySelectorAll('.ht_master tbody td, .ht_clone_inline_start tbody td').forEach((cell) => {
+        const row = Number((cell.getAttribute('data-testid') ?? '').split('-')[1]);
+
+        result.checked += 1;
+        result.cells += hot.getCoords(cell)?.row === row ? 0 : 1;
+      });
+      root.querySelectorAll('.ht_clone_inline_start tbody th').forEach((header) => {
+        result.checked += 1;
+        result.rowHeaders += hot.getCoords(header)?.row === Number(header.textContent) - 1 ? 0 : 1;
+      });
+
+      return result;
+    });
+  }
+
+  /**
    * Stamps the element the browser focus is on, and the row element it sits in, so a later read can
    * tell whether either was replaced.
    */
