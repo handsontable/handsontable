@@ -357,7 +357,9 @@ interface ReconcileContext {
 }
 
 /**
- * Returns the rows and columns a table drew, or `null` for a table that drew no cell.
+ * Returns the rows and columns of the band a table drew, or `null` for a table that drew no cell. A row the
+ * body keeps outside the band for the focus (`getTreeRows`) is no row of the band: it stands before or after
+ * the band's rows, and the row filter maps band indexes only.
  *
  * @param {AriaCellsTable | undefined} table The table.
  * @param {number} rowHeadersCount The number of row header columns.
@@ -370,8 +372,16 @@ function readDrawnRange(table: AriaCellsTable | undefined, rowHeadersCount: numb
     return null;
   }
 
+  const treeRows = table.getTreeRows?.() ?? null;
+  const bandCount = treeRows === null ? rows.length : treeRows.length - 1;
+
+  if (bandCount <= 0) {
+    return null;
+  }
+
   const headers = COLUMN_SEGMENTS[table.name] === 'end' ? 0 : rowHeadersCount;
-  const columns = rows[0].children.length - headers;
+  const firstBandRow = treeRows === null ? rows[0] : treeRows[0].row;
+  const columns = firstBandRow.children.length - headers;
 
   if (columns <= 0) {
     return null;
@@ -379,7 +389,7 @@ function readDrawnRange(table: AriaCellsTable | undefined, rowHeadersCount: numb
 
   return {
     firstRow: table.rowFilter.renderedToSource(0),
-    lastRow: table.rowFilter.renderedToSource(rows.length - 1),
+    lastRow: table.rowFilter.renderedToSource(bandCount - 1),
     firstColumn: table.columnFilter.renderedToSource(0),
     lastColumn: table.columnFilter.renderedToSource(columns - 1),
   };

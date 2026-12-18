@@ -1072,6 +1072,26 @@ describe('reconcileAriaCells over a body that holds more than the rendered band'
     container.remove();
   });
 
+  it('does not count the kept row as a row of the band when it tells whether a table draws a block', () => {
+    // A block over rows 95-99 reaches into the three frozen bottom rows. The master draws rows 93 and 94,
+    // and keeps row 2 before them for the focus: three body rows, and none of them is a row of the block.
+    const grid = layout({ totalRows: 100, fixedRowsBottom: 3, rowHeadersCount: 0 });
+    const tables = [
+      holding(table('master', { rows: [2, 93, 94], columns: [0, 1] }), [[1, 93], [2, 94], [0, 2]], 93),
+      table('bottom', { rows: [97, 98, 99], columns: [0, 1] }),
+    ];
+    const slices = Array.from(tables[1].TBODY!.children, row => row.children[1] as HTMLTableCellElement);
+
+    slices[0].rowSpan = 3;
+    slices[1].style.display = 'none';
+    slices[2].style.display = 'none';
+
+    reconcileAriaCells(tables, grid, 0, GUID, (row, column) => (column === 1 && row >= 95 ? [95, 1, 99, 1] : null));
+
+    expect(isHiddenByAriaTree(slices[0])).toBe(false);
+    expect(exposed(tables[1].TBODY)[0]).toEqual(['97:0', '97:1']);
+  });
+
   it('reads the rows from the body\'s children again when the table lists none', () => {
     const tables = [
       holding(table('master', { rows: [10, 11], columns: [0, 1], rowHeaders: 1 }), [], 10),
