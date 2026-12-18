@@ -22,7 +22,7 @@ type LicenseKeyName = 'trial' | 'trial-external' | 'trial-attribution-bar' | 'su
 export interface PixelBox { minX: number; maxX: number; minY: number; maxY: number }
 
 type Variant = 'default' | 'no-row-headers' | 'no-headers-frozen' | 'narrow-corner' | 'dialog' |
-  'nested' | 'narrow' | 'frozen-columns' | 'top-bar' | 'frozen-columns-top-bar';
+  'nested' | 'narrow' | 'frozen-columns' | 'top-bar' | 'frozen-columns-top-bar' | 'zoomed' | 'scaled';
 
 /**
  * Page Object for the license branding fixture.

@@ -150,6 +150,8 @@
       'frozen-columns': { rowHeaders: true, colHeaders: true, fixedColumnsStart: 2 },
       'top-bar': { rowHeaders: true, colHeaders: true },
       'frozen-columns-top-bar': { rowHeaders: true, colHeaders: true, fixedColumnsStart: 2 },
+      zoomed: { rowHeaders: true, colHeaders: true },
+      scaled: { rowHeaders: true, colHeaders: true },
       nested: {
         rowHeaders: true,
         colHeaders: true,
@@ -166,6 +168,13 @@
     const container = document.querySelector('[data-testid="grid"]');
 
     container.className = `ht-theme-${window.htTheme}`;
+
+    const CONTAINER_SCALE = {
+      zoomed: { zoom: '0.8' },
+      scaled: { transform: 'scale(0.8)', transformOrigin: '0 0' },
+    };
+
+    Object.assign(container.style, CONTAINER_SCALE[htParams.get('variant')] ?? {});
 
     const keyName = htParams.get('key') ?? 'trial';
     const variantName = htParams.get('variant') ?? 'default';

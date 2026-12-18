@@ -242,8 +242,9 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
   // Popover anchor: the popover offsets from the corner cell's inline-end edge, measured from the
   // corner clone's inline-start edge - the only measured value left (the glyph itself is
   // CSS-anchored inside the corner cell and needs no measurement). The clone table's own width is
-  // no anchor: it also holds the frozen columns. Badge-only states return above and skip this
-  // entirely.
+  // no anchor: it also holds the frozen columns. The viewport distance is scaled back to layout
+  // pixels, because an ancestor's `zoom` or `transform` would scale the CSS length a second time.
+  // Badge-only states return above and skip this entirely.
   let lastAnchorWidth = 0;
 
   const measurePopoverAnchor = () => {
@@ -255,8 +256,14 @@ export function mountLicenseBadge(hotInstance: HotInstance, lifecycle: LicenseLi
     }
 
     const tableRect = corner.table.getBoundingClientRect();
+
+    if (tableRect.width === 0) {
+      return;
+    }
+
     const cellRect = cell.getBoundingClientRect();
-    const width = Math.round(hotInstance.isRtl() ? tableRect.right - cellRect.left : cellRect.right - tableRect.left);
+    const visualWidth = hotInstance.isRtl() ? tableRect.right - cellRect.left : cellRect.right - tableRect.left;
+    const width = Math.round(visualWidth * (corner.table.offsetWidth / tableRect.width));
 
     // 1px deadband: while horizontally scrolled, walkontable grows the corner clone by 1px (the
     // doubled-border compensation), and copying that flutter into the anchor would nudge the open

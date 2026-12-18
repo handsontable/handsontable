@@ -123,9 +123,11 @@ function createMockHotInstance(overrides = {}) {
  * @param {HTMLElement} element The table or the cell.
  * @param {number} left The left edge.
  * @param {number} right The right edge.
+ * @param {number} [scale=1] The scale an ancestor's `zoom` or `transform` applies to the viewport box.
  */
-function setInlineEdges(element, left, right) {
+function setInlineEdges(element, left, right, scale = 1) {
   element.getBoundingClientRect = () => ({ left, right, top: 0, bottom: 30, width: right - left, height: 30 });
+  Object.defineProperty(element, 'offsetWidth', { configurable: true, value: Math.round((right - left) / scale) });
 }
 
 /**
@@ -603,6 +605,20 @@ describe('licenseBranding', () => {
       hotInstance.cornerHeaderRow.appendChild(frozenHeaderCell);
       setInlineEdges(hotInstance.cornerTable, 0, 350);
       setInlineEdges(hotInstance.cornerHeaderCell, 0, 50);
+
+      initLicenseBranding(hotInstance);
+
+      const wrapper = hotInstance.rootOverlaysElement.querySelector('.ht-license-badge-wrapper');
+
+      expect(wrapper.style.getPropertyValue('--ht-license-badge-area-width')).toBe('50px');
+    });
+
+    it('should write the anchor in layout pixels when an ancestor scales the grid', () => {
+      setLifecycle('trial_notice', { daysRemaining: 5 });
+      const hotInstance = createMockHotInstance();
+
+      setInlineEdges(hotInstance.cornerTable, 0, 280, 0.8);
+      setInlineEdges(hotInstance.cornerHeaderCell, 0, 40, 0.8);
 
       initLicenseBranding(hotInstance);
 

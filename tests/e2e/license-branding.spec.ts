@@ -193,6 +193,14 @@ test.describe('entitlement license key branding', { tag: THEMES_TAG }, () => {
       await expectPopoverAtCornerCell();
     });
 
+    for (const variant of ['zoomed', 'scaled'] as const) {
+      test(`points at the corner cell in a ${variant} container`, async () => {
+        await license.goto(INSTANT.trialSoftStop, { variant });
+
+        await expectPopoverAtCornerCell();
+      });
+    }
+
     test('opens on the corner cell, never on the header of a frozen column', async () => {
       await license.goto(INSTANT.duringTrial, { variant: 'frozen-columns' });
 
