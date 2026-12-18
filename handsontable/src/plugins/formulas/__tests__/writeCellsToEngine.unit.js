@@ -8,6 +8,8 @@ registerPlugin(Formulas);
 
 // The private seam another plugin uses when what the grid shows for a cell changed without a data write
 // (PendingChanges dropping its pending values): the cells reach the engine, the data source is left alone.
+const others = [];
+
 describe('Formulas#_writeCellsToEngine', () => {
   let container;
   let hot;
@@ -25,8 +27,11 @@ describe('Formulas#_writeCellsToEngine', () => {
   });
 
   afterEach(() => {
+    others.forEach(grid => !grid.isDestroyed && grid.destroy());
+    others.length = 0;
     hot.destroy();
     container.remove();
+    engine.destroy();
   });
 
   const sheet = () => engine.getSheetSerialized(engine.getSheetId('Data'));
@@ -129,8 +134,11 @@ describe('Formulas#_getDependentColumns', () => {
   };
 
   afterEach(() => {
+    others.forEach(grid => !grid.isDestroyed && grid.destroy());
+    others.length = 0;
     hot.destroy();
     container.remove();
+    engine.destroy();
   });
 
   it('returns the physical columns of the formulas that read the cells, directly or not', () => {
@@ -189,6 +197,8 @@ describe('Formulas#_getDependentColumns', () => {
       formulas: { engine, sheetName: 'Other' },
       licenseKey: TEST_LICENSE_KEY,
     });
+
+    others.push(other);
 
     expect(formulas._getDependentColumns([[0, 0]])).toEqual([]);
 

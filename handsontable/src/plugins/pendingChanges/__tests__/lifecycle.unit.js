@@ -5,6 +5,12 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 registerPlugin(PendingChanges);
 
 describe('PendingChanges lifecycle', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
 
   beforeEach(() => {
@@ -13,11 +19,13 @@ describe('PendingChanges lifecycle', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   it('is off by default', () => {
-    const hot = new Handsontable(container, { data: [['a']], licenseKey: TEST_LICENSE_KEY });
+    const hot = track(new Handsontable(container, { data: [['a']], licenseKey: TEST_LICENSE_KEY }));
 
     expect(hot.getPlugin('pendingChanges').enabled).toBe(false);
     expect(hot._getValueOverlay()).toBeNull();
@@ -26,11 +34,11 @@ describe('PendingChanges lifecycle', () => {
   });
 
   it('registers the overlay when enabled and removes it when disabled', () => {
-    const hot = new Handsontable(container, {
+    const hot = track(new Handsontable(container, {
       data: [['a']],
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
-    });
+    }));
 
     expect(hot._getValueOverlay()).not.toBeNull();
 
@@ -42,11 +50,11 @@ describe('PendingChanges lifecycle', () => {
   });
 
   it('reads the object settings with defaults', () => {
-    const hot = new Handsontable(container, {
+    const hot = track(new Handsontable(container, {
       data: [['a']],
       pendingChanges: { autoStart: false },
       licenseKey: TEST_LICENSE_KEY,
-    });
+    }));
     const plugin = hot.getPlugin('pendingChanges');
 
     expect(plugin.getSetting('autoStart')).toBe(false);
@@ -58,7 +66,7 @@ describe('PendingChanges lifecycle', () => {
 
   it('discards the pending values when disabled, and the source keeps its data', () => {
     const data = [['a']];
-    const hot = new Handsontable(container, { data, pendingChanges: true, licenseKey: TEST_LICENSE_KEY });
+    const hot = track(new Handsontable(container, { data, pendingChanges: true, licenseKey: TEST_LICENSE_KEY }));
 
     hot.setDataAtCell(0, 0, 'x');
     hot.updateSettings({ pendingChanges: false });
@@ -72,12 +80,12 @@ describe('PendingChanges lifecycle', () => {
   it('drops the pending values on loadData and opens a new session', () => {
     const afterChange = jest.fn();
     const loaded = [['b']];
-    const hot = new Handsontable(container, {
+    const hot = track(new Handsontable(container, {
       data: [['a']],
       pendingChanges: true,
       afterChange,
       licenseKey: TEST_LICENSE_KEY,
-    });
+    }));
 
     hot.setDataAtCell(0, 0, 'x');
     hot.loadData(loaded);
@@ -93,12 +101,23 @@ describe('PendingChanges lifecycle', () => {
   });
 
   describe('disabled with inserted and marked rows and columns', () => {
+    const elements = [];
+
+    // After the suite's own `afterEach`, which destroys the grids.
+    afterEach(() => {
+      elements.forEach(element => element.remove());
+      elements.length = 0;
+    });
+
     function createStructureGrid(data, settings = {}) {
       const element = document.createElement('div');
 
       document.body.appendChild(element);
+      elements.push(element);
 
-      return new Handsontable(element, { data, pendingChanges: true, licenseKey: TEST_LICENSE_KEY, ...settings });
+      return track(new Handsontable(element, {
+        data, pendingChanges: true, licenseKey: TEST_LICENSE_KEY, ...settings,
+      }));
     }
 
     it('removes the inserted rows and columns, unmarks the rest, fires no discard hook, and warns once', () => {

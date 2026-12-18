@@ -8,6 +8,12 @@ registerPlugin(UndoRedo);
 // A settings update that keeps the data can still restart the index mappers (`columns` with no `data`, a
 // `dataSchema` with another layout, `{ data, columns }` with another layout), which resets every index map.
 describe('PendingChanges when a settings update restarts the index mappers', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
   let warn;
 
@@ -18,16 +24,18 @@ describe('PendingChanges when a settings update restarts the index mappers', () 
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     warn.mockRestore();
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    return track(new Handsontable(container, {
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
-    });
+    }));
   }
 
   function makeChanges(hot) {

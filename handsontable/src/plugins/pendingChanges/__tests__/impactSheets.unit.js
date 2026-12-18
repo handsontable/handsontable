@@ -33,6 +33,7 @@ describe('PendingChanges impact with SheetsBar', () => {
   afterEach(() => {
     hot?.destroy();
     container.remove();
+    engine.destroy();
     jest.restoreAllMocks();
   });
 

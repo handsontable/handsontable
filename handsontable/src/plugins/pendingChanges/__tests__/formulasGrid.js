@@ -8,6 +8,19 @@ registerPlugin(Formulas);
 
 export const SHEET_NAME = 'Data';
 
+const engines = [];
+const grids = [];
+
+// Registered in every suite that imports this file, and run after the suite's own `afterEach`: the grids a
+// test left behind (an assertion that failed before its `destroy()`), then the engines, which a grid does
+// not destroy when the test handed them in.
+afterEach(() => {
+  grids.forEach(grid => grid.destroy());
+  grids.length = 0;
+  engines.forEach(engine => engine.destroy());
+  engines.length = 0;
+});
+
 /**
  * The default data: two inputs, a formula per row and a range formula.
  *
@@ -27,7 +40,11 @@ export function createData() {
  * @returns {object}
  */
 export function createEngine() {
-  return HyperFormula.buildEmpty({ licenseKey: 'internal-use-in-handsontable' });
+  const engine = HyperFormula.buildEmpty({ licenseKey: 'internal-use-in-handsontable' });
+
+  engines.push(engine);
+
+  return engine;
 }
 
 /**
@@ -51,8 +68,7 @@ export function createFormulasGrid(settings = {}, engine = createEngine()) {
     data,
   });
   const sheetId = () => engine.getSheetId(hot.getPlugin('formulas').sheetName);
-
-  return {
+  const grid = {
     hot,
     engine,
     data,
@@ -64,10 +80,17 @@ export function createFormulasGrid(settings = {}, engine = createEngine()) {
       return value !== null && typeof value === 'object' ? value.value : value;
     },
     destroy() {
-      hot.destroy();
+      if (!hot.isDestroyed) {
+        hot.destroy();
+      }
+
       container.remove();
     },
   };
+
+  grids.push(grid);
+
+  return grid;
 }
 
 /**

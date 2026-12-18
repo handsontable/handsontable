@@ -532,10 +532,9 @@ describe('PendingChanges afterUpdateChanges', () => {
     it('fires once, at the end of the task, when another grid on the engine rewrites a committed formula', async() => {
       const engine = createEngine();
       const grid = createFormulasGrid({}, engine);
-      const readerContainer = document.createElement('div');
 
-      document.body.appendChild(readerContainer);
-      hot = new Handsontable(readerContainer, {
+      // On the suite's container, so the `afterEach` cleans up after a failed assertion too.
+      hot = new Handsontable(container, {
         data: [['=Data!A1*3', '=Data!A2*2']],
         formulas: { engine, sheetName: 'Reader' },
         pendingChanges: true,
@@ -554,10 +553,6 @@ describe('PendingChanges afterUpdateChanges', () => {
       expect(afterUpdateChanges).toHaveBeenCalledTimes(1);
       expect(lastSummary().cells).toBe(1);
 
-      hot.destroy();
-      hot = null;
-      readerContainer.remove();
-      grid.hot.destroy();
     });
   });
 
@@ -603,11 +598,13 @@ describe('PendingChanges afterUpdateChanges', () => {
 
   describe('a listener added during a session', () => {
     it('gets a first report with the whole session, and none for an operation that changed nothing', () => {
-      const grid = new Handsontable(container, {
+      hot = new Handsontable(container, {
         data: [['a1', 'b1'], ['a2', 'b2']],
         pendingChanges: true,
         licenseKey: TEST_LICENSE_KEY,
       });
+
+      const grid = hot;
       const listener = jest.fn();
 
       grid.setDataAtCell(0, 0, 'edit');
@@ -620,8 +617,6 @@ describe('PendingChanges afterUpdateChanges', () => {
 
       expect(listener).toHaveBeenCalledTimes(1);
       expect(listener.mock.calls[0][0]).toMatchObject({ hasChanges: true, total: 2, cells: 2 });
-
-      grid.destroy();
     });
   });
 });

@@ -5,6 +5,12 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 registerPlugin(PendingChanges);
 
 describe('PendingChanges commit writes the stored values as they are', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
 
   beforeEach(() => {
@@ -13,18 +19,20 @@ describe('PendingChanges commit writes the stored values as they are', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   it('does not run the column valueSetter a second time', () => {
     const data = [['a']];
     const valueSetter = jest.fn(value => `${value}!`);
-    const hot = new Handsontable(container, {
+    const hot = track(new Handsontable(container, {
       data,
       columns: [{ valueSetter }],
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
-    });
+    }));
 
     hot.setDataAtCell(0, 0, 'x');
 
@@ -46,7 +54,7 @@ describe('PendingChanges commit writes the stored values as they are', () => {
       licenseKey: TEST_LICENSE_KEY,
     };
     const plainData = [['a']];
-    const plain = new Handsontable(container, { ...settings, data: plainData });
+    const plain = track(new Handsontable(container, { ...settings, data: plainData }));
 
     plain.setDataAtCell(0, 0, 'x');
     plain.destroy();
@@ -54,7 +62,7 @@ describe('PendingChanges commit writes the stored values as they are', () => {
     // Without the plugin the edit is stored: `setDataAtCell()` does not consult `sourceDataValidator`.
     expect(plainData[0][0]).toBe('x');
 
-    const hot = new Handsontable(container, { ...settings, data, pendingChanges: true });
+    const hot = track(new Handsontable(container, { ...settings, data, pendingChanges: true }));
 
     hot.setDataAtCell(0, 0, 'x');
     hot.getPlugin('pendingChanges').commit();
@@ -71,7 +79,7 @@ describe('PendingChanges commit writes the stored values as they are', () => {
     const countSetCalls = (pendingChanges) => {
       const data = [['a', 'b']];
       let calls = 0;
-      const hot = new Handsontable(container, {
+      const hot = track(new Handsontable(container, {
         data,
         pendingChanges,
         modifySourceData: (row, column, valueHolder, ioMode) => {
@@ -80,7 +88,7 @@ describe('PendingChanges commit writes the stored values as they are', () => {
           }
         },
         licenseKey: TEST_LICENSE_KEY,
-      });
+      }));
 
       edit(hot);
 
@@ -99,7 +107,7 @@ describe('PendingChanges commit writes the stored values as they are', () => {
 
   it('applies a value modifySourceData changes once', () => {
     const data = [['a']];
-    const hot = new Handsontable(container, {
+    const hot = track(new Handsontable(container, {
       data,
       pendingChanges: true,
       modifySourceData: (row, column, valueHolder, ioMode) => {
@@ -108,7 +116,7 @@ describe('PendingChanges commit writes the stored values as they are', () => {
         }
       },
       licenseKey: TEST_LICENSE_KEY,
-    });
+    }));
 
     hot.setSourceDataAtCell(0, 0, 'x');
     hot.getPlugin('pendingChanges').commit();
@@ -121,13 +129,13 @@ describe('PendingChanges commit writes the stored values as they are', () => {
   it('fires afterChange, but not afterSetSourceDataAtCell', () => {
     const afterChange = jest.fn();
     const afterSetSourceDataAtCell = jest.fn();
-    const hot = new Handsontable(container, {
+    const hot = track(new Handsontable(container, {
       data: [['a']],
       pendingChanges: true,
       afterChange,
       afterSetSourceDataAtCell,
       licenseKey: TEST_LICENSE_KEY,
-    });
+    }));
 
     hot.setDataAtCell(0, 0, 'x');
     afterChange.mockClear();

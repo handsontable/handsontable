@@ -35,6 +35,7 @@ describe('PendingChanges with SheetsBar: one session per sheet', () => {
   afterEach(() => {
     hot?.destroy();
     container.remove();
+    engine.destroy();
     jest.restoreAllMocks();
   });
 

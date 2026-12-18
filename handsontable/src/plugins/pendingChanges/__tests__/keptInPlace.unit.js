@@ -20,6 +20,12 @@ registerPlugin(MultiColumnSorting);
 registerPlugin(Filters);
 
 describe('PendingChanges inserted rows in a sort and a filter', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
 
   beforeEach(() => {
@@ -28,15 +34,17 @@ describe('PendingChanges inserted rows in a sort and a filter', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    return track(new Handsontable(container, {
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
-    });
+    }));
   }
 
   it('a sort applied during the session leaves an inserted row where it is', () => {

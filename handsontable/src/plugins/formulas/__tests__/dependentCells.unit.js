@@ -19,6 +19,7 @@ registerPlugin(HiddenRows);
 // The private seams PendingChanges uses to show what a pending change does to formula cells
 // (`pendingChanges.showImpact`): the dependents of a cell with their values, and their engine addresses.
 describe('Formulas#_getDependentCells', () => {
+  const grids = [];
   let containers;
   let engine;
 
@@ -28,12 +29,16 @@ describe('Formulas#_getDependentCells', () => {
     document.body.appendChild(container);
     containers.push(container);
 
-    return new Handsontable(container, {
+    const grid = new Handsontable(container, {
       data,
       formulas: { engine, sheetName },
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
     });
+
+    grids.push(grid);
+
+    return grid;
   };
   const byPlace = cells => cells.slice().sort((a, b) => (
     a.address.sheet - b.address.sheet || a.address.row - b.address.row || a.address.col - b.address.col
@@ -45,7 +50,10 @@ describe('Formulas#_getDependentCells', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     containers.forEach(container => container.remove());
+    engine.destroy();
   });
 
   it('returns the cells that read a cell, directly, through a formula and through a range, with their values', () => {
@@ -230,6 +238,7 @@ describe('Formulas#_toEngineAddresses and Formulas#_fromEngineCells', () => {
   afterEach(() => {
     hot.destroy();
     container.remove();
+    engine.destroy();
   });
 
   it('turns physical cells into engine addresses and back, while the engine holds them sorted', () => {

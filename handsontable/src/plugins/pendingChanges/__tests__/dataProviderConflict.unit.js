@@ -14,6 +14,12 @@ const WARNING = 'The `pendingChanges` plugin cannot be used with the `dataProvid
 // A data provider sends every change to the server when it is made and loads rows through `fetchRows`, which
 // ends a session. So the two never run together.
 describe('PendingChanges and dataProvider', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
   let warn;
 
@@ -24,17 +30,19 @@ describe('PendingChanges and dataProvider', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     warn.mockRestore();
     container.remove();
   });
 
   it('stays off, with a warning, on a grid created with `dataProvider`', () => {
-    const hot = new Handsontable(container, {
+    const hot = track(new Handsontable(container, {
       data: [['a']],
       pendingChanges: true,
       dataProvider: DATA_PROVIDER,
       licenseKey: TEST_LICENSE_KEY,
-    });
+    }));
 
     expect(hot.getPlugin('pendingChanges').enabled).toBe(false);
     expect(hot._getValueOverlay()).toBeNull();
@@ -48,13 +56,13 @@ describe('PendingChanges and dataProvider', () => {
   it('writes an edit straight to the data source on such a grid', () => {
     const afterChange = jest.fn();
     const data = [['a']];
-    const hot = new Handsontable(container, {
+    const hot = track(new Handsontable(container, {
       data,
       pendingChanges: true,
       dataProvider: DATA_PROVIDER,
       afterChange,
       licenseKey: TEST_LICENSE_KEY,
-    });
+    }));
 
     afterChange.mockClear();
     hot.setDataAtCell(0, 0, 'b');
@@ -67,7 +75,9 @@ describe('PendingChanges and dataProvider', () => {
 
   it('stays off, with a warning, when the option is turned on later on a grid with `dataProvider`', () => {
     const data = [['a']];
-    const hot = new Handsontable(container, { data, dataProvider: DATA_PROVIDER, licenseKey: TEST_LICENSE_KEY });
+    const hot = track(new Handsontable(container, {
+      data, dataProvider: DATA_PROVIDER, licenseKey: TEST_LICENSE_KEY,
+    }));
 
     hot.updateSettings({ pendingChanges: true });
 
@@ -84,7 +94,7 @@ describe('PendingChanges and dataProvider', () => {
 
   it('is switched off, and drops the pending changes, when `dataProvider` is set later', () => {
     const data = [['a']];
-    const hot = new Handsontable(container, { data, pendingChanges: true, licenseKey: TEST_LICENSE_KEY });
+    const hot = track(new Handsontable(container, { data, pendingChanges: true, licenseKey: TEST_LICENSE_KEY }));
 
     hot.setDataAtCell(0, 0, 'b');
     hot.updateSettings({ dataProvider: DATA_PROVIDER });
@@ -99,7 +109,9 @@ describe('PendingChanges and dataProvider', () => {
   });
 
   it('is enabled again by an update that turns the option on once `dataProvider` is gone', () => {
-    const hot = new Handsontable(container, { data: [['a']], pendingChanges: true, licenseKey: TEST_LICENSE_KEY });
+    const hot = track(new Handsontable(container, {
+      data: [['a']], pendingChanges: true, licenseKey: TEST_LICENSE_KEY,
+    }));
 
     hot.updateSettings({ dataProvider: DATA_PROVIDER });
     hot.updateSettings({ dataProvider: undefined, pendingChanges: true });

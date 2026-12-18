@@ -5,6 +5,12 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 registerPlugin(PendingChanges);
 
 describe('PendingChanges editing', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
 
   beforeEach(() => {
@@ -13,16 +19,18 @@ describe('PendingChanges editing', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    return track(new Handsontable(container, {
       data: [['a', 'b'], ['c', 'd']],
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
-    });
+    }));
   }
 
   it('shows the pending value and keeps the source data unchanged', () => {

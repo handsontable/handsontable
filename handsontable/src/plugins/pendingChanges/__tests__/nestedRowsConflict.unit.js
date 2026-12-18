@@ -8,6 +8,12 @@ registerPlugin(NestedRows);
 // NestedRows inserts, removes and moves rows by rewriting its tree, without the index mapper hooks the pending
 // values and flags follow, and it ignores a `beforeRemoveRow` veto. So the two never run together.
 describe('PendingChanges with NestedRows', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
   let warn;
 
@@ -18,17 +24,19 @@ describe('PendingChanges with NestedRows', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     warn.mockRestore();
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    return track(new Handsontable(container, {
       data: [{ name: 'p', __children: [{ name: 'c1' }, { name: 'c2' }] }, { name: 'q' }],
       columns: [{ data: 'name' }],
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
-    });
+    }));
   }
 
   it('does not enable at init while nestedRows is on, and warns', () => {

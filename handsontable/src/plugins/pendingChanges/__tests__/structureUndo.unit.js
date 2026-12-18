@@ -8,6 +8,12 @@ registerPlugin(UndoRedo);
 // The undo of a single mark and of a single insert is pinned next to the feature (`removalMarks`,
 // `markedReadOnly`, `structureState`). This suite pins the sequences.
 describe('PendingChanges undo and redo of inserted and marked rows and columns', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
 
   beforeEach(() => {
@@ -16,17 +22,19 @@ describe('PendingChanges undo and redo of inserted and marked rows and columns',
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    return track(new Handsontable(container, {
       data: [['a', 'b'], ['c', 'd'], ['e', 'f']],
       pendingChanges: true,
       undo: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
-    });
+    }));
   }
 
   it('undoes an edit in an inserted row, then the insert, and redoes both', () => {

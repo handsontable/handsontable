@@ -28,6 +28,7 @@ describe('PendingChanges with Formulas in a workbook (SheetsBar)', () => {
   afterEach(() => {
     hot.destroy();
     container.remove();
+    engine.destroy();
   });
 
   const pending = () => hot.getPlugin('pendingChanges');

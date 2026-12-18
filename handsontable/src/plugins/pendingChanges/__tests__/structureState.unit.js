@@ -6,6 +6,12 @@ registerPlugin(PendingChanges);
 registerPlugin(UndoRedo);
 
 describe('PendingChanges inserted rows and columns', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
 
   beforeEach(() => {
@@ -14,16 +20,18 @@ describe('PendingChanges inserted rows and columns', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    return track(new Handsontable(container, {
       data: [['a', 'b'], ['c', 'd'], ['e', 'f']],
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
-    });
+    }));
   }
 
   it('reports nothing inserted on a new grid', () => {

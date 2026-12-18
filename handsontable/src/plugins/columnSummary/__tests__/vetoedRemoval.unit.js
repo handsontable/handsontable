@@ -5,6 +5,12 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 registerPlugin(ColumnSummary);
 
 describe('ColumnSummary after a vetoed removal', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
 
   beforeEach(() => {
@@ -13,6 +19,8 @@ describe('ColumnSummary after a vetoed removal', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
@@ -21,7 +29,7 @@ describe('ColumnSummary after a vetoed removal', () => {
 
     container.appendChild(element);
 
-    return new Handsontable(element, { licenseKey: TEST_LICENSE_KEY, ...settings });
+    return track(new Handsontable(element, { licenseKey: TEST_LICENSE_KEY, ...settings }));
   }
 
   it('keeps the result of a function endpoint when a row removal is vetoed', () => {

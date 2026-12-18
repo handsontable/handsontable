@@ -5,6 +5,12 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 registerPlugin(PendingChanges);
 
 describe('PendingChanges commit and discard', () => {
+  const grids = [];
+  const track = (grid) => {
+    grids.push(grid);
+
+    return grid;
+  };
   let container;
 
   beforeEach(() => {
@@ -13,16 +19,18 @@ describe('PendingChanges commit and discard', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    return track(new Handsontable(container, {
       data: [['a', 'b'], ['c', 'd']],
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
-    });
+    }));
   }
 
   /**
@@ -35,7 +43,7 @@ describe('PendingChanges commit and discard', () => {
    */
   function plainAfterChange(settings, row, column, value) {
     const afterChange = jest.fn();
-    const hot = new Handsontable(container, { licenseKey: TEST_LICENSE_KEY, ...settings, afterChange });
+    const hot = track(new Handsontable(container, { licenseKey: TEST_LICENSE_KEY, ...settings, afterChange }));
 
     afterChange.mockClear();
     hot.setDataAtCell(row, column, value);
