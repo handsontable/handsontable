@@ -82,12 +82,8 @@
     // pointer target (WCAG 2.5.8). The `ht-button` minimum width is for a bordered button and does not apply to a
     // run of text.
 
-    // The color is the theme's link color moved 40% toward its text color (`--ht-foreground-color`), at rest and
-    // under the pointer. The link tokens alone are under 4.5:1 on the background in two themes (horizon 2.45:1,
-    // classic 3.96:1) and under the pointer in a third (main dark 4.47:1); the mix clears 4.5:1 in every theme and
-    // scheme (the lowest is horizon light, 4.85:1 at rest and 5.62:1 under the pointer), and moves the color toward
-    // the text, so it gains contrast in a light and a dark scheme alike. Both inputs are theme tokens, so a theme or an
-    // application that sets `--ht-link-color`, `--ht-link-hover-color` or `--ht-foreground-color` moves it too.
+    // The color is the theme's link token, at rest and under the pointer. Its contrast is the theme's to
+    // set: a token under 4.5:1 on the background is corrected in the theme's design source, never here.
     .ht-button--link {
       min-inline-size: 0;
       min-block-size: var(--ht-icon-button-hit-area-size);
@@ -95,12 +91,12 @@
       padding-inline: var(--ht-gap-size);
       border-style: none;
       background-color: transparent;
-      color: color-mix(in srgb, var(--ht-link-color) 60%, var(--ht-foreground-color));
+      color: var(--ht-link-color);
       // The `ht-button` transition covers `all`, which would fade the focus outline in.
       transition: none;
 
       &:hover {
-        color: color-mix(in srgb, var(--ht-link-hover-color) 60%, var(--ht-foreground-color));
+        color: var(--ht-link-hover-color);
         text-decoration: underline;
       }
 

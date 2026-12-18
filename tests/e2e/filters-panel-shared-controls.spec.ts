@@ -103,7 +103,7 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
   });
 
   for (const scheme of ['light', 'dark'] as const) {
-    test(`"Select all" is a link button with 4.5:1 text, a 3:1 focus outline, and a 24px target (${scheme})`, async({
+    test(`"Select all" is a link button in the theme's link color, with a focus outline in that color and a 24px target (${scheme})`, async({
       page, theme, bundle,
     }) => {
       const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
@@ -117,48 +117,28 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
 
       await expect(link).toBeFocused();
 
-      // Reads the text and outline colors against the first opaque background behind the button, in one
-      // evaluation. The colors come back as `rgb()` or, for a `color-mix()`, as `color(srgb …)` with channels
-      // from 0 to 1.
+      // Reads the text and outline colors beside the theme's two link tokens, resolved on a probe element in
+      // the button, in one evaluation.
       const measure = () => link.evaluate((element) => {
-        const parse = (value: string) => {
-          const numbers = (value.match(/-?[\d.]+/g) ?? []).map(Number);
-
-          return value.startsWith('color(srgb') ? numbers.map((n, i) => (i < 3 ? n * 255 : n)) : numbers;
-        };
-        const luminance = ([r, g, b]: number[]) => {
-          const [lr, lg, lb] = [r, g, b].map((channel) => {
-            const c = channel / 255;
-
-            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-          });
-
-          return (0.2126 * lr) + (0.7152 * lg) + (0.0722 * lb);
-        };
-        const ratio = (a: number[], b: number[]) => {
-          const [la, lb] = [luminance(a), luminance(b)];
-
-          return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-        };
-        let backgroundElement: Element | null = element;
-        let background = [255, 255, 255];
-
-        while (backgroundElement) {
-          const color = parse(getComputedStyle(backgroundElement).backgroundColor);
-
-          if (color.length >= 3 && (color.length === 3 || color[3] > 0)) {
-            background = color.slice(0, 3);
-            break;
-          }
-
-          backgroundElement = backgroundElement.parentElement;
-        }
-
         const style = getComputedStyle(element);
+        const resolveToken = (token: string) => {
+          const probe = element.ownerDocument.createElement('span');
+
+          probe.style.color = `var(${token})`;
+          element.append(probe);
+
+          const color = getComputedStyle(probe).color;
+
+          probe.remove();
+
+          return color;
+        };
 
         return {
-          textContrast: ratio(parse(style.color).slice(0, 3), background),
-          outlineContrast: ratio(parse(style.outlineColor).slice(0, 3), background),
+          textColor: style.color,
+          linkColor: resolveToken('--ht-link-color'),
+          linkHoverColor: resolveToken('--ht-link-hover-color'),
+          outlineColor: style.outlineColor,
           height: element.getBoundingClientRect().height,
           width: element.getBoundingClientRect().width,
           outlineStyle: style.outlineStyle,
@@ -173,12 +153,14 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
 
       const hovered = await measure();
 
-      expect(focused.textContrast).toBeGreaterThanOrEqual(4.5);
-      expect(hovered.textContrast).toBeGreaterThanOrEqual(4.5);
+      // The tokens as they are: their contrast is the theme's to set, so nothing here changes them.
+      expect(focused.textColor).toBe(focused.linkColor);
+      expect(hovered.textColor).toBe(hovered.linkHoverColor);
       expect(focused.outlineStyle).toBe('solid');
       expect(focused.outlineWidth).toBeGreaterThanOrEqual(2);
-      expect(focused.outlineContrast).toBeGreaterThanOrEqual(3);
-      expect(hovered.outlineContrast).toBeGreaterThanOrEqual(3);
+      // The outline is drawn in the text color, so it follows the same tokens.
+      expect(focused.outlineColor).toBe(focused.linkColor);
+      expect(hovered.outlineColor).toBe(hovered.linkHoverColor);
       expect(focused.height).toBeGreaterThanOrEqual(24);
       expect(focused.width).toBeGreaterThanOrEqual(24);
     });
