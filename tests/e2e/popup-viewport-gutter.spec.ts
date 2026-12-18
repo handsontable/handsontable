@@ -274,14 +274,17 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
   });
 
   test.describe('a transformed root element, an RTL comment editor near the visible left edge', () => {
-    // The editor opens on the left of its cell and flips to the right of it only when it would start before the
-    // visible left edge of the viewport. A transformed root element moves where page x = 0 sits by the transform
-    // and the scroll, so the edge is not the window's scroll offset in page coordinates.
+    // The editor opens on the left of its cell and flips to the right of it when it would start before the
+    // viewport's edge. The grid's box is no limit. A transformed root element moves where page x = 0 sits by
+    // the transform and the scroll, so the viewport's edge is not the window's scroll offset in page
+    // coordinates. Column 4 is the leftmost one: it has no room inside the grid, but the window has room on its
+    // left, so the editor stays there, past the grid's edge.
     for (const transform of ['translateX(20px)', 'translateX(-20px)']) {
       for (const scrollX of [0, -50, -120]) {
         test.describe(`${transform}, scrolled to ${scrollX}`, () => {
           let grid: PopupViewportPage;
           let editorWidth: number;
+          let gap: number;
           let anchorLeft: number;
 
           test.beforeEach(async({ page, theme, bundle }) => {
@@ -292,42 +295,60 @@ test.describe('popups and a reserved scrollbar gutter', { tag: THEMES_TAG }, () 
             await grid.widenPage(transform);
             await grid.scrollWindowToPosition(scrollX, 0);
 
-            const first = await grid.showComment(2, 4);
+            const first = await grid.showComment(2, 2);
+            const cell = await grid.cellBox(2, 2);
+
+            expect(first.right).toBeLessThanOrEqual(cell.left + TOLERANCE);
 
             editorWidth = first.right - first.left;
-            anchorLeft = (await grid.cellBox(2, 4)).left;
+            gap = cell.left - first.right;
+            anchorLeft = cell.left;
           });
 
           /**
-           * Moves the grid so the editor, if it stays on the left of its cell, would start `edge` pixels from
-           * the viewport's left edge.
+           * Moves the grid so the editor of cell (2, 2), if it stays on the left of its cell, would start
+           * `edge` pixels from the viewport's left edge, with the grid's own left edge past the viewport's.
            *
            * @param {number} edge Where the editor would start, in the viewport.
-           * @returns {Promise<{ editor: ViewportBox, cell: ViewportBox }>} The boxes after the move.
+           * @returns {Promise<{ editor: ViewportBox, cell: ViewportBox, root: ViewportBox }>} The boxes after the move.
            */
           async function placeEditorStartingAt(edge: number) {
-            // The editor ends 2px before its cell: its own border and the 1px gap.
-            await grid.moveBoxBy(edge + editorWidth + 2 - anchorLeft);
+            await grid.moveBoxBy(edge + editorWidth + gap - anchorLeft);
 
-            const editor = await grid.showComment(2, 4);
-            const cell = await grid.cellBox(2, 4);
+            const editor = await grid.showComment(2, 2);
+            const cell = await grid.cellBox(2, 2);
+            const root = await grid.gridBox();
 
-            expect(Math.abs(cell.left - editorWidth - 2 - edge)).toBeLessThanOrEqual(TOLERANCE);
+            expect(Math.abs(cell.left - editorWidth - gap - edge)).toBeLessThanOrEqual(TOLERANCE);
+            expect(root.left).toBeLessThan(0);
 
-            return { editor, cell };
+            return { editor, cell, root };
           }
 
           test('stays on the left of its cell while it fits before the visible edge', async() => {
             const { editor, cell } = await placeEditorStartingAt(10);
 
+            expect(Math.abs(editor.left - 10)).toBeLessThanOrEqual(TOLERANCE);
             expect(editor.right).toBeLessThanOrEqual(cell.left + TOLERANCE);
-            expect(editor.left).toBeGreaterThanOrEqual(-TOLERANCE);
           });
 
-          test('flips to the right of its cell when it would start before the visible edge', async() => {
-            const { editor, cell } = await placeEditorStartingAt(-10);
+          test('flips to the right of its cell, past the grid\'s edge, when it would start before the visible edge', async() => {
+            const { editor, cell, root } = await placeEditorStartingAt(-10);
+            const { clientWidth } = await grid.viewportReads();
 
-            expect(editor.left).toBeGreaterThanOrEqual(cell.right - TOLERANCE);
+            expect(Math.abs(editor.left - (cell.right + gap))).toBeLessThanOrEqual(TOLERANCE);
+            expect(editor.right).toBeGreaterThan(root.right);
+            expect(editor.right).toBeLessThanOrEqual(clientWidth - 12 + TOLERANCE);
+          });
+
+          test('opens on the left of the leftmost column, past the grid\'s edge, while the window has room there', async() => {
+            const editor = await grid.showComment(2, 4);
+            const cell = await grid.cellBox(2, 4);
+            const root = await grid.gridBox();
+
+            expect(cell.left - root.left).toBeLessThan(editorWidth);
+            expect(cell.left - gap - editorWidth).toBeGreaterThanOrEqual(12 - TOLERANCE);
+            expect(Math.abs(editor.right - (cell.left - gap))).toBeLessThanOrEqual(TOLERANCE);
           });
         });
       }

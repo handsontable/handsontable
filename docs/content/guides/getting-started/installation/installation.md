@@ -57,6 +57,12 @@ Do you want to use formulas? The `Formulas` plugin runs on HyperFormula, a separ
 - [Node.js](https://nodejs.org/) version 18 or newer
 - Angular CLI version 16 or newer: `npm install -g @angular/cli`
 
+## Get a license key
+
+**[Get a free trial key](https://handsontable.com/evaluation/)** before you install Handsontable. You add the key to your grid in the steps below, and a grid without a valid key opens locked.
+
+For a non-commercial project, [apply for a sponsored license](https://handsontable.com/sponsorship/). To compare all license types, see [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
+
 ## Install Handsontable
 
 To install Handsontable locally using a package manager, run one of these commands:
@@ -236,6 +242,12 @@ Handsontable is installed and running in your Angular application. You can now [
 
 To start using Handsontable, follow these steps:
 
+## Get a license key
+
+**[Get a free trial key](https://handsontable.com/evaluation/)** before you install Handsontable. You add the key to your grid in the steps below, and a grid without a valid key opens locked.
+
+For a non-commercial project, [apply for a sponsored license](https://handsontable.com/sponsorship/). To compare all license types, see [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
+
 ## Install Handsontable
 
 Get Handsontable's files in your preferred way.
@@ -388,6 +400,12 @@ Handsontable needs a license key. The `licenseKey` line is commented out, and a 
 
 ::: only-for react
 
+## Get a license key
+
+**[Get a free trial key](https://handsontable.com/evaluation/)** before you install Handsontable. You add the key to your grid in the steps below, and a grid without a valid key opens locked.
+
+For a non-commercial project, [apply for a sponsored license](https://handsontable.com/sponsorship/). To compare all license types, see [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
+
 ## Install Handsontable
 
 To install Handsontable locally using a package manager, run one of these commands:
@@ -516,6 +534,12 @@ Handsontable needs a license key. The `licenseKey` prop is commented out, and a 
 :::
 
 ::: only-for vue
+
+## Get a license key
+
+**[Get a free trial key](https://handsontable.com/evaluation/)** before you install Handsontable. You add the key to your grid in the steps below, and a grid without a valid key opens locked.
+
+For a non-commercial project, [apply for a sponsored license](https://handsontable.com/sponsorship/). To compare all license types, see [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
 
 ## Install Handsontable
 

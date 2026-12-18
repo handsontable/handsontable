@@ -198,9 +198,9 @@ test.describe('grid inside a native shadow root', { tag: [THEMES_TAG, BUNDLES_TA
 
   /**
    * The tooltip has to survive the pointer landing on it, or it could never be read or
-   * edited. This is the case that exercises `targetIsCommentTextArea()` with the resolved
-   * target: the editor is portaled into the light DOM, so the hover crosses out of the
-   * shadow tree and back to a document-level listener.
+   * edited. This is the case that exercises the cell popup controller's check of the resolved
+   * target (the pointer inside a shown popup): the editor is portaled into the light DOM, so the
+   * hover crosses out of the shadow tree and back to a document-level listener.
    */
   test('keeps the comment tooltip open when the pointer moves onto it', async ({ page }) => {
     // Hiding runs on a timer, so a bare assertion right after the hover would pass before a

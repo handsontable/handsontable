@@ -1,13 +1,10 @@
 {
   "popup": "comment-editor",
   "theme": "main",
-  "implementation": "handsontable/src/plugins/comments/comments.ts (Comments#refreshEditor) and viewport.ts, anchored at the cell",
+  "implementation": "handsontable/src/plugins/comments/comments.ts (Comments#placeEditor) with computeCellPopupPosition (handsontable/src/utils/ui/popup/placement/cellPopup.ts), anchored at the cell, as the error popup is",
   "config": {
     "offsets": {
-      "flippedToStartGap": 1,
-      "flippedUpBottomInset": 1,
-      "selectionBorderReach": 1,
-      "viewportMargin": 8
+      "gridPadding": 12
     },
     "prefers": {
       "block": "top-aligned",
@@ -15,13 +12,13 @@
     }
   },
   "notes": [
-    "The side is picked from `hot.isRtl()`. The LTR fit reads `innerWidth` minus the vertical scrollbar; the RTL fit only checks that the editor does not start before `rootWindow.scrollX`.",
-    "The fit checks read `innerHeight` minus the horizontal scrollbar. `clampPositionToViewport` keeps an 8px margin from the viewport's edge, applied only when it moves the box.",
-    "Hidden on scroll; it does not follow its cell.",
-    "`config.offsets` are the constants of the code, which computes with the textarea's size (`CommentEditor#getSize()`, recorded as `reads.commentInputSize`), not the measured box: the textarea is 2px wider and 4px shorter. Flipped to the inline start in an LTR grid, `x = left - editorWidth - 1` puts the textarea 1px before the cell, so the box ends 3px before it. In an RTL grid the editor opens at `left - editorWidth`, so the box ends 2px before the cell's left edge; flipped to the inline start, `x = left + columnWidth + 1` starts it 1px past the cell's right edge. Flipped up, its bottom sits 1px above the cell's bottom; on its own cell its top reaches `EDITOR_TOP_OVERLAP` (1px) up to the selection border. The clamp keeps the textarea 8px inside the viewport, so in the `cramped` spot the box sits 8px from the top and inline-start edges, 10px from the inline end and 4px from the bottom."
+    "The side is picked from `hot.isRtl()`: the editor opens at the cell's inline end, top aligned, and flips to the inline start when it does not fit there.",
+    "It is kept inside the grid's box cut to the viewport, or inside the viewport when it does not fit the grid, 12px (`CELL_POPUP_PADDING`) from the edge of that box, and capped to it.",
+    "It follows its cell while the selection or an edit opened it, and hides on the grid's own scroll when a hover opened it.",
+    "`reads.commentInputSize` is the textarea's size, which the placement computes with; the measured box is 2px wider and 4px taller."
   ],
   "recordedFrom": {
-    "commit": "2ea311ac7c",
+    "commit": "df5d9213fb",
     "handsontable": "19.0.0"
   },
   "scenarios": [
@@ -198,14 +195,14 @@
       "result": {
         "rect": {
           "top": 200,
-          "left": 919,
+          "left": 920,
           "width": 238,
           "height": 92
         },
         "written": {
           "position": "absolute",
           "top": "1404px",
-          "left": "1809px",
+          "left": "1810px",
           "right": "",
           "bottom": ""
         },
@@ -213,7 +210,7 @@
           "block": "top-aligned",
           "blockGap": 0,
           "inline": "left-of",
-          "inlineGap": 3
+          "inlineGap": 2
         }
       }
     },
@@ -389,21 +386,21 @@
       },
       "result": {
         "rect": {
-          "top": 611,
+          "top": 620,
           "left": 740,
           "width": 238,
           "height": 92
         },
         "written": {
           "position": "absolute",
-          "top": "1344px",
+          "top": "1353px",
           "left": "2150px",
           "right": "",
           "bottom": ""
         },
         "relation": {
           "block": "bottom-aligned",
-          "blockGap": 3,
+          "blockGap": 12,
           "inline": "right-of",
           "inlineGap": 0
         }
@@ -465,8 +462,8 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": {
-          "width": 224,
-          "height": 48
+          "width": 216,
+          "height": 40
         },
         "containingBlock": {
           "element": "initial",
@@ -485,23 +482,23 @@
       },
       "result": {
         "rect": {
-          "top": 8,
-          "left": 8,
-          "width": 222,
-          "height": 52
+          "top": 17,
+          "left": 12,
+          "width": 214,
+          "height": 44
         },
         "written": {
           "position": "absolute",
-          "top": "1395px",
-          "left": "1988px",
+          "top": "1404px",
+          "left": "1992px",
           "right": "",
           "bottom": ""
         },
         "relation": {
           "block": "viewport-bottom",
-          "blockGap": 4,
-          "inline": "viewport-left",
-          "inlineGap": 8
+          "blockGap": 3,
+          "inline": "overlap",
+          "inlineGap": -58
         }
       }
     },
@@ -774,14 +771,14 @@
       "result": {
         "rect": {
           "top": 200,
-          "left": 121,
+          "left": 120,
           "width": 238,
           "height": 92
         },
         "written": {
           "position": "absolute",
           "top": "1404px",
-          "left": "-769px",
+          "left": "-770px",
           "right": "",
           "bottom": ""
         },
@@ -789,7 +786,7 @@
           "block": "top-aligned",
           "blockGap": 0,
           "inline": "right-of",
-          "inlineGap": 1
+          "inlineGap": 0
         }
       }
     },
@@ -869,21 +866,21 @@
       },
       "result": {
         "rect": {
-          "top": 611,
+          "top": 620,
           "left": 400,
           "width": 238,
           "height": 92
         },
         "written": {
           "position": "absolute",
-          "top": "1344px",
+          "top": "1353px",
           "left": "-1110px",
           "right": "",
           "bottom": ""
         },
         "relation": {
           "block": "bottom-aligned",
-          "blockGap": 3,
+          "blockGap": 12,
           "inline": "left-of",
           "inlineGap": 2
         }
@@ -945,8 +942,8 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": {
-          "width": 224,
-          "height": 48
+          "width": 216,
+          "height": 40
         },
         "containingBlock": {
           "element": "initial",
@@ -965,23 +962,23 @@
       },
       "result": {
         "rect": {
-          "top": 8,
-          "left": 8,
-          "width": 222,
-          "height": 52
+          "top": 17,
+          "left": 12,
+          "width": 214,
+          "height": 44
         },
         "written": {
           "position": "absolute",
-          "top": "1395px",
-          "left": "-1972px",
+          "top": "1404px",
+          "left": "-1968px",
           "right": "",
           "bottom": ""
         },
         "relation": {
           "block": "viewport-bottom",
-          "blockGap": 4,
-          "inline": "viewport-left",
-          "inlineGap": 8
+          "blockGap": 3,
+          "inline": "overlap",
+          "inlineGap": -58
         }
       }
     },
@@ -1254,14 +1251,14 @@
       "result": {
         "rect": {
           "top": 200,
-          "left": 121,
+          "left": 120,
           "width": 238,
           "height": 92
         },
         "written": {
           "position": "absolute",
           "top": "1404px",
-          "left": "1951px",
+          "left": "1950px",
           "right": "",
           "bottom": ""
         },
@@ -1269,7 +1266,7 @@
           "block": "top-aligned",
           "blockGap": 0,
           "inline": "right-of",
-          "inlineGap": 1
+          "inlineGap": 0
         }
       }
     },
@@ -1349,21 +1346,21 @@
       },
       "result": {
         "rect": {
-          "top": 611,
+          "top": 620,
           "left": 400,
           "width": 238,
           "height": 92
         },
         "written": {
           "position": "absolute",
-          "top": "1344px",
+          "top": "1353px",
           "left": "1610px",
           "right": "",
           "bottom": ""
         },
         "relation": {
           "block": "bottom-aligned",
-          "blockGap": 3,
+          "blockGap": 12,
           "inline": "left-of",
           "inlineGap": 2
         }
@@ -1425,8 +1422,8 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": {
-          "width": 224,
-          "height": 48
+          "width": 216,
+          "height": 40
         },
         "containingBlock": {
           "element": "initial",
@@ -1445,23 +1442,23 @@
       },
       "result": {
         "rect": {
-          "top": 8,
-          "left": 8,
-          "width": 222,
-          "height": 52
+          "top": 17,
+          "left": 12,
+          "width": 214,
+          "height": 44
         },
         "written": {
           "position": "absolute",
-          "top": "1395px",
-          "left": "1788px",
+          "top": "1404px",
+          "left": "1792px",
           "right": "",
           "bottom": ""
         },
         "relation": {
           "block": "viewport-bottom",
-          "blockGap": 4,
-          "inline": "viewport-left",
-          "inlineGap": 8
+          "blockGap": 3,
+          "inline": "overlap",
+          "inlineGap": -58
         }
       }
     },
@@ -1638,14 +1635,14 @@
       "result": {
         "rect": {
           "top": 200,
-          "left": 919,
+          "left": 920,
           "width": 238,
           "height": 92
         },
         "written": {
           "position": "absolute",
           "top": "1404px",
-          "left": "-911px",
+          "left": "-910px",
           "right": "",
           "bottom": ""
         },
@@ -1653,7 +1650,7 @@
           "block": "top-aligned",
           "blockGap": 0,
           "inline": "left-of",
-          "inlineGap": 3
+          "inlineGap": 2
         }
       }
     },
@@ -1829,21 +1826,21 @@
       },
       "result": {
         "rect": {
-          "top": 611,
+          "top": 620,
           "left": 740,
           "width": 238,
           "height": 92
         },
         "written": {
           "position": "absolute",
-          "top": "1344px",
+          "top": "1353px",
           "left": "-570px",
           "right": "",
           "bottom": ""
         },
         "relation": {
           "block": "bottom-aligned",
-          "blockGap": 3,
+          "blockGap": 12,
           "inline": "right-of",
           "inlineGap": 0
         }
@@ -1905,8 +1902,8 @@
         },
         "parentMenuInsets": null,
         "commentInputSize": {
-          "width": 224,
-          "height": 48
+          "width": 216,
+          "height": 40
         },
         "containingBlock": {
           "element": "initial",
@@ -1925,23 +1922,23 @@
       },
       "result": {
         "rect": {
-          "top": 8,
-          "left": 8,
-          "width": 222,
-          "height": 52
+          "top": 17,
+          "left": 12,
+          "width": 214,
+          "height": 44
         },
         "written": {
           "position": "absolute",
-          "top": "1395px",
-          "left": "-1772px",
+          "top": "1404px",
+          "left": "-1768px",
           "right": "",
           "bottom": ""
         },
         "relation": {
           "block": "viewport-bottom",
-          "blockGap": 4,
-          "inline": "viewport-left",
-          "inlineGap": 8
+          "blockGap": 3,
+          "inline": "overlap",
+          "inlineGap": -58
         }
       }
     }

@@ -1892,6 +1892,9 @@ export default (): Record<string, unknown> => {
      * | `readOnly`     | `true` \| `false` (default) | `true`: Make comments read-only                     |
      * | `style`        | An object                   | Set comment boxes' `width` and `height` (in pixels) |
      *
+     * When a cell has both a comment and a validation error message ([`validationMessages`](#validationmessages)),
+     * the comment and the error message open and close together, and on hover both open after `displayDelay`.
+     *
      * Read more:
      * - [Comments](@/guides/cell-features/comments/comments.md)
      * - [Context menu](@/guides/accessories-and-menus/context-menu/context-menu.md)
@@ -5419,6 +5422,9 @@ export default (): Record<string, unknown> => {
      *
      * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` key is not a valid key: it locks the
      * grid, as any invalid key does.
+     *
+     * To get a key, start a [free trial](https://handsontable.com/evaluation/) or, for a non-commercial
+     * project, apply for a [sponsored license](https://handsontable.com/sponsorship/).
      * See [Get a license key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
      *
      * Read more:

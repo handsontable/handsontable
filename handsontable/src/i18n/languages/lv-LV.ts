@@ -294,6 +294,7 @@ const dictionary = {
     'Sasniegts atlases ierobežojums: [count]. Lai atlasītu citu opciju, noņemiet atzīmi kādai no ' +
     'atlasītajām.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentārs: [column], [row]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Komentārs',
 };
 
 export default dictionary;

@@ -8,8 +8,8 @@ import { CommentsEditorResizePage } from '../fixtures/pages/CommentsEditorResize
  * The mechanism is a browser one, which is why this tier is the only one that can see it. The
  * browser resolves the element a "mousemove" moved onto against the textarea's PRE-resize box and
  * applies the new size afterwards, so one drag step wider than the distance from the pressed point
- * to the box edge reports the element UNDERNEATH the pointer. That reaches the plugin's
- * `#onMouseOver` hide branch and arms `DisplaySwitch`'s 250ms timer; the next event, back over the
+ * to the box edge reports the element UNDERNEATH the pointer. That reaches the cell popup
+ * controller's pointer-away branch and arms its 250ms close step; the next event, back over the
  * grown textarea, cancelled nothing. jsdom never produces that event, so a unit test cannot
  * express any of this.
  *
@@ -208,7 +208,7 @@ test.describe('Comment editor resizing', { tag: THEMES_TAG }, () => {
 
     // The PREMISE of the whole hold-flag half of the fix, and the reason it is needed at all: a
     // press on the resizer does NOT focus the textarea. A focused editor is held open by the
-    // `isFocused()` short circuit at the top of `#onMouseOver` and needs nothing else - so if the
+    // `isEditing()` member input of the cell popup controller and needs nothing else - so if the
     // grip press focused it, the flag would be dead weight. Every OTHER press on the editor does
     // focus it, which is why no test here can observe a stranded flag: focus holds the editor open
     // in exactly those cases anyway.

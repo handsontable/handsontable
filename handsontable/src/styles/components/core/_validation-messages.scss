@@ -40,12 +40,15 @@
       var(--ht-menu-shadow-blur)
       color-mix(in srgb, var(--ht-menu-shadow-color) var(--ht-menu-shadow-opacity), transparent);
 
-    position: fixed;
+    position: absolute;
     z-index: 1059;
+    display: flex;
     box-sizing: border-box;
+    flex-direction: column;
     max-width: var(--ht-validation-message-max-width);
-    overflow: auto;
-    padding: var(--ht-validation-message-padding-vertical) var(--ht-validation-message-padding-horizontal);
+    overflow: hidden;
+    padding-block: var(--ht-validation-message-padding-vertical);
+    padding-inline: var(--ht-validation-message-padding-horizontal) 0;
     border-inline-start: var(--ht-validation-message-accent-width) solid var(--ht-validation-message-error-color);
     border-radius: var(--ht-validation-message-border-radius);
     background-color: var(--ht-validation-message-background-color);
@@ -59,6 +62,8 @@
   }
 
   .htValidationMessage__title {
+    flex: none;
+    padding-inline-end: var(--ht-validation-message-padding-horizontal);
     color: var(--ht-validation-message-error-color);
     font-family: var(--ht-validation-message-font-family);
     font-size: var(--ht-validation-message-title-font-size);
@@ -69,7 +74,11 @@
   }
 
   .htValidationMessage__message {
+    min-height: 0;
+    flex: 1 1 auto;
     margin-top: var(--ht-validation-message-gap);
+    overflow-y: auto;
+    padding-inline-end: var(--ht-validation-message-padding-horizontal);
     color: var(--ht-validation-message-text-color);
     font-family: var(--ht-validation-message-font-family);
     font-size: var(--ht-validation-message-text-font-size);

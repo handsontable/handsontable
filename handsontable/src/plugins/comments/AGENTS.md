@@ -1,8 +1,10 @@
 # Comments plugin — per-cell notes and their tooltip editor
 
 The `comments` plugin stores a note on a cell and shows a floating editor for it. Read this before touching
-`comments.ts`, `commentEditor.ts`, `displaySwitch.ts`, `editorResizeObserver.ts`, `viewport.ts`, `utils.ts`
-or anything in `contextMenuItem/`.
+`comments.ts`, `commentEditor.ts`, `editorResizeObserver.ts`, `viewport.ts`, `utils.ts`
+or anything in `contextMenuItem/`. The pointer, the hover clock, Escape, the selection, the scrolls and the
+placement of the comment belong to the cell popup controller (`../../utils/ui/popup/cellPopupController.ts`, read
+`../../utils/ui/AGENTS.md`): `comments.ts` is one of its members.
 
 ## A comment is cell meta, under a nested key
 
@@ -22,7 +24,7 @@ they soft-fail for a header. Keep that guard in this plugin: `Core#getCellMeta()
 index on purpose. What else a header does:
 
 - `show()` and `showAtCell()` return `false` before they read any meta.
-- The editor's focus handler and `#onAfterUndoRedo` return early (or hide) for a range on a header. Without
+- The editor's focus handler and `#refreshEditorContent()` return early (or hide) for a range on a header. Without
   that, a focus switches the shortcut context to `plugin:comments` and the blur's save throws before the
   context goes back to `grid`, leaving the grid shortcuts dead.
 - The write side throws on purpose, a write to a header being a caller bug: `setCommentAtCell()`,
@@ -60,109 +62,182 @@ The menu renderer (`../../utils/menu/menu/menuItemRenderer.ts`) calls `isItemDis
 because these callbacks walk the whole range: a column selected from its header on a 100k-row grid with no
 comment is a full walk on every call.
 
-## Shadow DOM: the handlers are bound twice, and the dedupe is required
+## Shadow DOM: the controller binds the pointer handlers twice, and the dedupe is required
 
-A shadow-hosted grid binds the pointer handlers **twice** — once inside the shadow tree, once on the
-document — and the two bindings never see the same element. The in-tree listener gets the real cell; the
+A shadow-hosted grid gets its pointer events **twice** — once inside the shadow tree, once on the
+document — and the two listeners never see the same element. The in-tree listener gets the real cell; the
 document listener gets the *retargeted shadow host*. That is intrinsic to event retargeting, not specific to
 a sandboxed host.
 
-Left undeduped, one hover shows the tooltip from the shadow-root listener and then hides it from the
-document listener — which also clears the display switch's flag, so the debounced show is dropped and the
-tooltip never appears at all (#8624 / DEV-2596). So:
+The binding is the controller's, not this plugin's (`#listen()` and `#once()` in
+`../../utils/ui/popup/cellPopupController.ts`). Left undeduped, one hover shows the comment from the shadow-root
+listener and then hides it from the document listener, and the comment never appears at all (#8624 / DEV-2596). So:
 
-- **An event is claimed by the first listener that receives it.** The shadow-root listener runs first (the
-  event reaches the `ShadowRoot` before it crosses to the host), so it wins for anything inside the grid,
-  and the document listener keeps handling only what never entered the shadow tree.
+- **An event runs once.** `#once()` records each handled event in a `WeakSet`. The shadow-root listener runs first
+  (the event reaches the `ShadowRoot` before it crosses to the host), so it wins for anything inside the grid, and
+  the document listener keeps handling only what never entered the shadow tree.
 - **Everything hangs off one gate.** `isShadowRoot()` recognizes a native shadow root — a
-  `DOCUMENT_FRAGMENT_NODE` carrying a `host`. A host whose *synthetic* root does not match that shape leaves
-  the gate `null`, which makes the second binding, the dedupe and the point reader all inert, and the grid
-  behaves exactly as it did before the fix. The Playwright fixture mounts a native shadow root, so the
-  gate's false side is **not covered by tests** — change it carefully.
-- **`elementFromPoint()` does not pierce shadow boundaries.** On a document it resolves to the shadow host.
-  `#cellBelowCursor` reads it and feeds a `=== target` short circuit in `#onMouseOver`. A
-  one-`mouseover`-per-cell pointer move never reaches that short circuit, so for cell hovering it is
-  hygiene with no visible behavior — but **a resizer drag does reach it**, which is why the editor-hover
-  cancel below has to sit in front of it. Do not build anything else on it.
+  `DOCUMENT_FRAGMENT_NODE` carrying a `host`. A host whose *synthetic* root does not match that shape leaves the
+  document as the only target, and the grid behaves exactly as it did before the fix. The Playwright fixture mounts
+  a native shadow root, so the gate's false side is **not covered by tests** — change it carefully.
+- **The plugin binds no pointer listener on the grid.** Its own `mouseup` on the document (`registerListeners()`)
+  reads nothing from the event's target, so it needs no second binding.
 
 Grid-wide shadow-DOM rules (`getDeepActiveElement()`, `getShadowHostChain()`, `composedPath()`) are in the
 core-package `../../../AGENTS.md`.
 
-## The size clamp must run BEFORE `observeSize()`
+## The size cap must run BEFORE `observeSize()`
 
-The editor is capped to the viewport by `shrinkSizeToViewport`, `clampPositionToViewport` and
-`VIEWPORT_MARGIN = 8`, which live in the placement engine (`../../utils/ui/popup/placement/rules/overflow.ts`;
-`viewport.ts` re-exports them, with no warning) — mostly a mobile concern. The `setSize` that applies the
-clamp **must** happen before `observeSize()`, so `EditorResizeObserver`'s `#ignoreInitialCall` guard swallows the resulting resize
-event. In the other order, the clamped size is persisted to the cell meta and overwrites the size the user
-had chosen.
+The controller's placement caps the editor to the grid or the window (`computeCellPopupPosition()` returns
+`maxWidth` and `maxHeight`, which reach `#writeEditor()`). The `setSize` that applies the cap **must** happen
+before `observeSize()`, which records the size the placement gave the editor: `EditorResizeObserver` ignores a report of that size (the observer's initial call, or
+the placement's own write) and reports any other size, which `#onEditorResize()` saves. In the other order the
+capped size is saved to the cell meta and overwrites the size the user had chosen.
 
-Both functions are pure — no DOM, no Handsontable — so they are unit-testable in isolation, and the engine's
-fixture replay runs them. Keep them that way.
+`EditorResizeObserver#observe()` observes the textarea once, until `unobserve()` (`hide()`). A second `observe()`
+only records the new placed size: observing again delivers no initial call (a flag set for one swallowed the
+next real resize, so a keyboard resize after a selection reopened the comment was never saved), and observing
+the textarea inside the controller's follower `ResizeObserver` callback raised the browser's
+`ResizeObserver loop completed with undelivered notifications`. Pinned by `__tests__/editorResizeObserver.unit.ts`,
+`tests/e2e/comments-editor-resize-alternatives.spec.ts` and `tests/e2e/popup-follow-reflow.spec.ts`.
 
-## `DisplaySwitch` owns the show/hide delays
+## The controller shows and hides the comment; the plugin is one of its members
 
-Show is a `debounce`d call whose reference is **immutable** (re-creating it per hover would never fire);
-hide is a plain `setTimeout`. The API is `show(range)` / `hide()` / `cancelHiding()` / `keepVisible()` /
-`cancel()` / `updateDelay()` —
-`updateDelay()` is what builds the debounced show, so it is also the constructor path.
+**The controller decides, not this plugin** (`../../utils/ui/popup/cellPopupController.ts`,
+`../../utils/ui/AGENTS.md`). `enablePlugin()` adds the comment to it (`addCellPopup()`, rank `comment`) and keeps the
+handle (`#handle`). The controller shows and hides the comment together with the error popup of the cell, in one
+task. The plugin answers for what only the comment knows:
 
-**`disablePlugin()` calls `cancel()` first**, and `destroy()` does too. `cancel()` drops the debounced
-show, the tracked hide timer and the carried-over range, and sets the flag back to its initial `true`.
-Without it a hover that armed a show just before `updateSettings({ comments: false })`, or a switch to a
-sheet that turns the plugin off, opened the editor a moment later over a grid with the plugin off, and
-neither Escape nor a click outside closed it: those handlers went with the plugin. Pinned by
-`__tests__/commentsDisableHover.unit.js` and `tests/e2e/comments-plugin-off-hover.spec.ts`.
+- `hasContent()`: the cell holds a comment with a value (`getCommentAtCell()`). `onHiddenCell` is `'anchor'`
+  and `keepsMinHeight` is `false`: a comment alone in a cramped window shrinks to the room left
+  (the placement fixtures' `cramped` spot pins it), and its two-line `minHeight` counts only under the error popup. `hoverDelay()` is `displayDelay`, read on each hover, so `updatePlugin()` needs no code for it.
+- `open()` and `close()`: the range moves to the cell and the editor takes its text and name (`#openEditor()`);
+  `#closeEditor()` cancels a resize mode and hides the editor.
+- `measure()` and `write()`: `#measureEditor()` and `#writeEditor()` (see "Editor positioning").
+- `refresh()` and `beforeUndoRedo()`: `#refreshEditorContent()` and `#onBeforeUndoRedo` (see "Undo and redo").
+- `isEditing()`: a focused editor, or `#preventEditorHiding` (the Ctrl+Alt+M hold). The controller leaves an edited
+  comment to the plugin: the pointer, the selection and Escape do not hide it, and a grid scroll treats it as an edit.
+- `isPointerHeld()`: `#preventEditorAutoSwitch`, a press in the editor until the release (see "A press in the editor
+  holds it open").
 
-**`loadData()` drops the pending show only, and only when the armed cell has no comment after the load**
-(`afterLoadData` calls `cancelShow()`, not `cancel()`). The armed show names a cell by position, so after
-`loadData()` or a sheet switch that keeps the plugin on it opened an empty editor over a cell of the new data,
-and a typed note was saved there. A cell that still has a comment (a `cells` function, for one) keeps the
-show: an app that reloads the same data more often than `displayDelay` never let a hovered comment open
-otherwise. `getCommentAtCell()` reads `null`, not `undefined`, for a cell whose meta the load dropped, so
-the check takes both. Two things must stay: the pending
-hide and the last-action flag, or a comment whose hide was already armed stayed open; and `updateData()` must
-not be listened to, because React and Angular send it on every re-render with the same data, and listening
-dropped every hover-armed show and every armed hide. Pinned by `__tests__/commentsDisableHover.unit.js` and
+**Only a key opens it at once**: the controller records on each selection move whether `isKeyDownInProgress()`
+(`../../shortcuts/recorder.ts`) was true. A click leaves the comment to the hover delay (`displayDelay`, on the
+shared clock, so a cell with an error popup opens both in one task), and `selectCell()` or any other API move opens
+nothing and closes a comment a key opened. Do not use `Selection#getSelectionSource()`: Ctrl+Arrow, Tab and the
+Enter move after an edit do not mark it `keyboard` (`../../core/validationMessages/AGENTS.md`). A repeat of the same
+cell keeps the flag it had, so an API call on the cell a key opened changes nothing.
+
+The comment of the cell the selection's highlight is on opens in the render the selection move makes
+(`afterRender`, which the controller listens to ahead of the focus manager's), and the controller syncs again on
+`afterSelectionEnd`, `afterDeselect`, `afterScroll`, the end of a cell edit, and the end of a hover, as for the error
+popup. **A keyboard-opened stack hides when its cell leaves the grid's view and comes back whole when the
+still-selected cell is back** (`isPopupCellInGridView()`), whatever the pointer does. A key ends its selection on
+`keyup` only, so with `afterSelectionEnd` alone the comment opened one task, or a whole key hold, after the error
+popup: the keyboard reaches a comment with no pointer. It takes no focus (`shownBy: 'selection'`), and it closes when
+the highlight leaves the cell. A focused editor is left alone. The comment shortcut and "Edit comment" still open it
+for editing. When a hover ends, the controller shows the selection's stack again.
+
+- **Escape** hides a hover comment, and a selection comment while its grid has the keyboard (`hot.isListening()`).
+  The controller suppresses the cell (`PopupCellSources#suppressed`) until the pointer and the selection leave it, so
+  the next selection change on the same cell does not reopen it, and it cancels a pending hover open.
+  `preventDefault()` is never called: the page and the grid's own Escape still get the key. The suppression holds
+  whatever opened the comment of the highlighted cell, and a hover show of a suppressed cell is skipped, so the
+  comment and the error popup of one cell stay hidden together until the highlight leaves. An open cell editor, an
+  edited comment (`isEditing()`) and an IME composition keep their Escape.
+- **Escape is read in the capture phase**, on the grid's window and on every parent window the page can reach, before
+  the grid acts on the key. The Escape that closes a cell editor reopens the comment (below), and a listener in the
+  bubble phase then hid it again in the same press.
+- **A cell editor hides it, and its end reopens it.** `afterBeginEditing` hides every popup of the stack (except the
+  error popup of a rejected edit) and the controller adds one finish listener per editor; once the editor closed
+  (saved or canceled), `#sync()` shows the highlighted cell's popups again, read only. While an editor is open the
+  sync shows nothing. An editor that reopens on a rejected value keeps the comment hidden.
+- **The cell names its shown comment, as it names the error popup.** While the comment is shown, whatever opened
+  it, `#linkDescription()` writes "Comment." and the comment's text into a hidden copy in the grid root
+  (`<guid>-comment`, `.htCommentText`) and adds its id at the end of the cell's `aria-describedby`, through the
+  helpers the error popup uses (`utils/ui/popup/describedBy.ts`). It runs in `#writeEditor()`, so the link is
+  written again after each repaint, before the focus reaches the cell, and after the error popup's (the controller
+  writes the stack from the lowest rank): a cell with both reads the error, then the comment. `#closeEditor()`
+  removes it, and a disable or `destroy()` removes the copy. An editor opened empty to add a comment, a hidden
+  cell, and `ariaTags: false` get no link. The phrase is `COMMENTS_DESCRIPTION_TITLE`. Pinned by the "accessible
+  description" cases of `tests/e2e/comment-popup.spec.ts`.
+- **A hidden cell moves the comment to the nearest visible cell before it** (`onHiddenCell: 'anchor'`, read by
+  `resolvePopupAnchorCell()` in `utils/ui/popup/cellInView.ts`), as on develop. A hidden first row or column has no
+  visible cell before it: the comment stands at the grid's first visible one, as `#measureEditor()` anchors
+  `showAtCell()` there, so a selection-opened comment stays open too. The error popup of the same cell
+  closes (`'close'`), so the comment stands alone there, and both come back when the cell shows again while it is
+  selected. The difference is deliberate and is a row of `tests/e2e/cell-popups-parity.spec.ts`.
+- **An API selection of another cell leaves a pointer-opened comment open**, as on develop: it closes when the
+  pointer leaves, or on a press on another cell or outside the grid (`#onPointerDown`). A comment a key opened hides
+  on any selection move (`#sync()`). The parity matrix pins both for the error popup too.
+- **A press outside every cell leaves a selection comment alone** (`#onPointerDown`): it closes with the
+  selection, so it stays open while `outsideClickDeselects: false` keeps the highlight, and closes on Escape or
+  when the highlight leaves. A hover comment still hides on such a press.
+- **Stacking.** With an error popup on the same cell, the error stays at the cell and the comment sits under it,
+  a theme gap (`var(--ht-gap-size)`) apart. The controller places the stack in one pass (`#placeStack()`): the lowest
+  rank first, then each next member under the box before it (`computeStackedCellPopupPosition()`). Rank order: formula
+  error, validation error, comment. The pointer moving from one popup of the cell to another keeps both
+  (`#isInShownPopup()`).
+- **The stack never overlaps.** `#measureEditor()` returns the height the comment can shrink to (`minHeight`: two
+  lines of text with the textarea's padding and borders, `#measureMinEditorHeight()`, or its own height when that is
+  smaller), and the controller keeps that much room, plus the gap, free under the error popup (`reserve`). The
+  comment opens at full height beside its base when the window has the room; otherwise it
+  shrinks to the room on the roomier side, never under `minHeight`, and the textarea scrolls. Only then is the error
+  popup capped (it scrolls too). The shrunk size is a placement cap, so it is never saved to `META_STYLE`
+  (`#writeEditor()` applies the cap before `observeSize()`, above). A window too small for the error popup and
+  `minHeight` falls back to the old clamp, which overlaps.
+- **One pass places the stack.** The controller measures every popup of the cell first, then writes each one under
+  the box of the one before it, so the comment never reads a base that moves while the stack places.
+- **Known limits.** A comment the API opened counts as a hover one for the scroll rule. After a press outside the
+  grid the grid no longer listens, so Escape there leaves a selection comment open; it closes when the highlight
+  moves, or on Escape once the grid has the keyboard again.
+
+Pinned by `tests/e2e/comment-popup.spec.ts`.
+
+## A disable and a data load must reach the controller's pending hover
+
+The comment's hover timing is the cell popup clock's (`../../utils/ui/popup/cellPopupHover.ts`,
+`../../utils/ui/AGENTS.md`): the controller asks it for the open and close steps, and the plugin starts no timer.
+
+**`disablePlugin()` and `destroy()` call `#handle.remove()`**, which hides the comment and takes it out of the
+controller. Without it a hover that armed an open just before `updateSettings({ comments: false })`, or a switch to a
+sheet that turns the plugin off, opened the editor a moment later over a grid with the plugin off, and neither Escape
+nor a click outside closed it: those handlers went with the plugin. With the member gone, the pending step runs over
+the members left and opens no editor. Pinned by `__tests__/commentsDisableHover.unit.js` and
 `tests/e2e/comments-plugin-off-hover.spec.ts`.
 
-Its internal flag records whether the last action was a show or a hide. Anything that hides the tooltip
-clears that flag — which is exactly the shadow-DOM double-binding failure above.
+**`loadData()` drops the pending open only, and only when no member has content for the pointer's cell after the
+load** (`#onAfterLoadData` in the controller cancels the open step, not the close step). The armed open names a cell
+by position, so after `loadData()` or a sheet switch that keeps the plugin on it opened an empty editor over a cell of
+the new data, and a typed note was saved there. A cell that still has a comment (a `cells` function, for one) keeps
+the open: an app that reloads the same data more often than `displayDelay` never let a hovered comment open
+otherwise. `getCommentAtCell()` reads `null`, not `undefined`, for a cell whose meta the load dropped, so
+`hasContent()` takes both (`!!`). Two things must stay: the pending close step, or a comment whose close was already
+armed stayed open; and `updateData()` must not be listened to, because React and Angular send it on every re-render
+with the same data, and listening dropped every hover-armed open and every armed close. Pinned by
+`__tests__/commentsDisableHover.unit.js` and `tests/e2e/comments-plugin-off-hover.spec.ts`.
 
-`hide()` reassigns `hidingTimer` **without clearing the previous one**, so several timers can be pending at
-once and `cancelHiding()` only ever clears the last. It still works, because every timer callback re-checks
-`wasLastActionShow` and `cancelHiding()` flips that to `true` — the flag is what does the work, not the
-`clearTimeout`. Do not "simplify" that check away.
+## A press in the editor holds it open
 
-## Being over the editor must CANCEL a pending hide
-
-The hide branch of `#onMouseOver` fires for anything in the rendered tree that is not a commented cell, and
-for a long time nothing called it off except `showAtCell()`, which only runs for a commented cell. So the
-pointer leaving the editor and coming straight back — inside the 250 ms delay — still hid it. That is
+The pointer reaching the editor must not close it, and for a resizer drag nothing else keeps it open. That is
 DEV-2871 (reported as DEV-65), and a resizer drag is the way users met it:
 
 - **The browser hit-tests a `mousemove` against the textarea's PRE-resize box** and applies the new size
   afterwards. One drag step wider than the distance from the pressed point to the box edge therefore reports
-  the element *underneath* the pointer, which reaches the hide branch. Speed only decides how often that
-  happens; a drag in small enough steps never leaves the box and never reproduced the bug.
-- **The cancel has to run BEFORE the guard block**, not as another `else if` at the bottom. By the time the
-  next event arrives over the grown textarea, `#cellBelowCursor` already holds that textarea, so the
-  `=== target` short circuit returns first and swallows the cancel. A fix placed in the `else if` chain
-  passes the hover-out-and-back case and still fails every resize drag — measured, not assumed.
-- **`#preventEditorAutoSwitch` is live again**, and it is set in **`#onInputElementMouseDown`**, never in
-  `#onMouseDown`: that handler calls `event.stopPropagation()`, so a mousedown on the textarea never
-  reaches the document-level one. It holds the editor open for the whole gesture, and the document's
-  `mouseup` clears it. The two sites that used to set this flag were deleted with
-  `onContextMenuAddComment()`/`onContextMenuRemoveComment()` in the accessibility epic; the deleted
-  `onContextMenuAddComment` set it beside a `cancelHiding()`, the same pair used here.
+  the element *underneath* the pointer, which the controller reads as the pointer leaving the popup. Speed only
+  decides how often that happens; a drag in small enough steps never leaves the box and never reproduced the bug.
+- **`#preventEditorAutoSwitch` is the hold**, and it is set in **`#onInputElementMouseDown`**, never in a
+  document-level handler: that handler calls `event.stopPropagation()`, so a mousedown on the textarea never
+  reaches the controller's document listener. The controller reads it through `isPointerHeld()` and, while it is
+  `true`, leaves the stack alone: `mouseover`, `mouseout` and `mousedown` change nothing. The hold lasts for the
+  whole gesture, and the document's `mouseup` (`#onMouseUp`) clears it.
 
-  **A press on the resizer does not focus the textarea, and that is the whole reason the flag exists.**
+  **A press on the resizer does not focus the textarea, and that is the whole reason the hold exists.**
   Measured in Chrome: a primary press on the grip leaves the focus on `body`, while a press anywhere else
-  on the textarea — primary or secondary — focuses it. A focused editor is already held open by the
-  `isFocused()` short circuit, so the grip press is the one gesture that had nothing holding it.
+  on the textarea — primary or secondary — focuses it. A focused editor is already held open by `isEditing()`, so
+  the grip press is the one gesture that had nothing holding it.
 
   That also bounds how bad a stranded flag can be, and it is easy to overestimate. The flag gates the
-  *show* branch too, and `#onMouseDown` reads it, so a stuck `true` would suppress hover switching and the
+  pointer handlers of the controller, so a stuck `true` would suppress hover switching and the
   click-outside hide — but every press that could strand one **except** the grip press has focused the
   textarea, and focus suppresses the same things by design. So there is no reachable case where the flag
   is the visible cause, and no test here can honestly pin one. Two guards are kept as hygiene rather than
@@ -171,44 +246,8 @@ DEV-2871 (reported as DEV-65), and a resizer drag is the way users met it:
   owned the pending `mouseup`). The remaining case, a grip release genuinely outside the browser window,
   heals on the user's next click anywhere.
 
-Two things follow from that ordering, and both cost a round of review to find.
-
-**The early return skips the `#cellBelowCursor` write, so the branch has to clear the field itself.** Left
-alone, the field keeps naming the cell the pointer left the editor *for* — routinely a plain, comment-less
-cell. Moving back onto that same cell then matches the `=== target` short circuit, no hide is ever armed, and
-the editor stays open until some *other* cell is visited. Setting it to `null` keeps the short circuit doing
-only its own job (dropping a repeated event for one cell) across a trip over the editor.
-
-**Cancelling a hide also revives a show, so the hold uses `keepVisible()` and not `cancelHiding()`.**
-`cancelHiding()` sets `wasLastActionShow` back to `true`, and that flag is the only thing suppressing a
-debounced show that a later `hide()` had already overruled — `hide()` never clears the pending show, and
-cannot, because the show is what a hover asked for. So a plain `cancelHiding()` here lets a show armed for
-*another* commented cell fire a moment later, and the comment on screen is replaced while the pointer rests
-on the editor. Measured with three pointer moves inside one 250 ms window. `keepVisible()` drops the pending
-show first (the `debounce` helper returns a function carrying `cancel()`), then cancels the hide.
-
-**And `updateDelay()` has to cancel, carry over, AND skip — all three.** It is the `updatePlugin()` path, so
-the wrappers reach it on every commit, and a settings update inside the 250 ms display delay is ordinary
-rather than exotic. Each half of the rule is a defect on its own, and the first two were shipped one after
-the other:
-
-- **Cancel.** A `debounce()` result keeps its timer inside its own closure, so overwriting the field leaves
-  that timer live with nothing holding a reference to stop it — and it still closes over the instance, so it
-  reads `wasLastActionShow` and shows a comment anyway. `keepVisible()` can only reach the *current*
-  function, so one orphan defeats it.
-- **Carry over.** Cancelling alone drops a hover the user already started, and the comment then never
-  appears until the pointer moves again. `#pendingShowRange` is the only piece of that state living outside
-  the closure, which is what lets the rebuild re-arm it on the replacement. **`hide()` clears that field**,
-  because a hide overrules the hover: re-arming an overruled show puts a copy of it beyond the reach of the
-  flag that was suppressing it, and the next `cancelHiding()` — which is what `showAtCell()` does when
-  another cell's comment is opened — then lets the stale timer replace it. The armed timer itself is still
-  left alone by `hide()`; the flag gating it, and `cancelHiding()` reviving it, are long-standing behavior.
-- **Skip.** When the delay is unchanged there is nothing to rebuild, so `updateDelay()` returns early and a
-  pending show keeps its original schedule. That is the common call by a distance, and it keeps an unrelated
-  settings update from disturbing the hover's timing at all.
-
-All three are pinned by `displaySwitch.unit.ts`, and each test is red without its own half. A test that
-stubs `showDebounced` must give the stub a `cancel`, which is what the field's type has always promised.
+**A pointer over any shown popup of the stack cancels the pending open and close steps** (`#isInShownPopup()`), so
+the pointer leaving the editor and coming straight back inside the delay does not hide it.
 
 The pointer cases are pinned by `tests/e2e/comments-editor-resize.spec.ts`.
 
@@ -241,36 +280,34 @@ Escape is handled in two places, and both are needed (DEV-4008).
   the comment's cell: they differ when the API opened the editor over another cell. The focus move blurs
   the textarea at once, so the blur's save runs inside the shortcut, not a frame later. Tab and Shift+Tab
   are left alone: they forward to the grid, whose selection change focuses the cell.
-- **A `keydown` listener on the document, a comment a hover opened** (`#onDocumentKeyDown`). Such a comment
-  is not focused, so the plugin's shortcut never runs for it, and Escape has to hide it (WCAG 1.4.13). It
-  is a document listener and not a `grid` shortcut, because a shortcut runs only while the grid listens: a
-  user whose focus is in a field next to the grid can hover a comment, and a shortcut left it on screen.
-  Its guard is `#shownByHover && visible && !focused`: `show()` clears the flag, the display switch's
-  `show` hook sets it when `showAtCell()` returned `true`, and `hide()` clears it. So a comment
-  `showAtCell()` or `show()` opened from the API stays on Escape, as before: an application may show one
-  on purpose. Set the flag only on a successful show: a failed one (the hovered cell left the grid inside
-  the display delay) returns before `show()` clears anything, and setting it from `isVisible()` marked an
-  API comment that was on screen as a hover's. The listener does not call `preventDefault()`, so the grid's
-  own Escape shortcuts run and the host page still gets an Escape it can act on (a dialog around the grid
-  closes on the same press). It skips an Escape that ends an IME composition (`isComposing`).
+- **The controller's `keydown` listener, a comment a hover opened** (`#onKeyDown` in
+  `../../utils/ui/popup/cellPopupController.ts`). Such a comment is not focused, so the plugin's shortcut never runs
+  for it, and Escape has to hide it (WCAG 1.4.13). It is a window listener and not a `grid` shortcut, because a
+  shortcut runs only while the grid listens: a user whose focus is in a field next to the grid can hover a comment,
+  and a shortcut left it on screen. It hides a popup whose `shownBy` is `'hover'`, and one the selection opened while
+  its grid `isListening()`. A comment `showAtCell()` or `show()` opened from the API (`shownBy: 'api'`) stays on
+  Escape, as before: an application may show one on purpose. The listener does not call `preventDefault()`, so the
+  grid's own Escape shortcuts run and the host page still gets an Escape it can act on (a dialog around the grid
+  closes on the same press). It skips an Escape that ends an IME composition (`isComposing`), and one while a cell
+  editor is open or a member is edited.
 
 **Known limits.**
 
-- The listener is on the grid's own document. With the grid in an iframe and the focus in the parent
-  document, Escape does not reach it.
-- After Escape the pointer still rests on the cell. A plain cell fires no `mouseover` until the pointer
-  leaves it, so the comment stays hidden. A cell with child elements (a checkbox, a dropdown arrow, HTML
-  from a renderer) fires one when the pointer crosses onto a child, and the comment shows again after the
-  display delay.
-- A show already armed for another commented cell is not canceled: it is a new hover.
+- The listener sits on the grid's window and on every parent window the page can reach. A parent page the
+  browser does not let the grid read (another origin) never gets it.
+- After Escape the pointer still rests on the cell, and the comment stays hidden until the pointer and the
+  selection leave the cell (`PopupCellSources`).
+- Escape cancels a pending hover open only when it hides a shown popup. With nothing shown it returns early, so a
+  comment armed for the cell under the pointer still opens after the key.
 - Escape in a focused editor with no cell selected (the editor opened through the API and focused by a
   click) depends on the grid's state, and neither case returns the focus to a cell, because
   `returnFocusToGrid()` needs a highlight. On a grid that was not listening before the click, the active
   context ends up as `grid` and Escape closes nothing. On a grid that was already listening (a cell was
   selected and deselected), Escape hides the editor and the focus falls to `body`. Both were so before
   DEV-4008.
-- A failed hover show is a race no Playwright spec can hold: the browser reports the pointer over the
-  changed grid, and that `mouseover` overrules the armed show. The Jest file pins it.
+- A hover open that finds its cell gone leaves a comment the API opened alone. It is a race no Playwright spec
+  can hold: the browser reports the pointer over the changed grid, and that `mouseover` overrules the armed open.
+  The Jest file pins it.
 
 Pinned by `tests/e2e/comments-escape-focus.spec.ts` and `__tests__/commentsEscapeHover.unit.js`.
 
@@ -306,18 +343,17 @@ focuses its field, in that order, from many editors. Pinned by `tests/e2e/editor
 ## What survives a disable, and what has to be registered again
 
 `disablePlugin()` removes every hook registered through the tracked `this.addHook()`, but the objects the
-plugin built stay: `#editor` and `#displaySwitch` are created behind `if (!...)` guards and live until
-`destroy()`. So the two kinds of listener go in opposite places, and #13410 got both wrong before it fixed
-them:
+plugin built stay: `#editor` is created behind an `if (!...)` guard and lives until `destroy()`. So the two kinds
+of registration go in opposite places, and #13410 got both wrong before it fixed them:
 
-- **`afterSetTheme` is registered on every `enablePlugin()`**, outside the `#editor` create guard. Inside
-  it, the hook is removed by the first disable and never comes back, and a theme change then stops hiding
-  the editor.
-- **The `DisplaySwitch` `hide` / `show` local hooks are registered inside the create guard**, with the
-  switch itself. `addLocalHook` in `../../mixins/localHooks.ts` pushes without a dedupe check, so
-  registering them per enable leaves another pair behind on each round trip and one hover ends up running
-  `showAtCell()` once per past enable. The editor's `resize` hook sits inside its guard for the same
-  reason.
+- **The member is added on every `enablePlugin()`** (`addCellPopup()`, outside the `#editor` create guard), and
+  `disablePlugin()` removes it (`#handle.remove()`). The theme, the pointer, the selection and the scroll hooks are
+  the controller's: it removes them with its last member and adds them again with the next one, so a theme change
+  (`afterSetTheme`, which closes every popup of the cell stack) still hides the editor after a disable and an enable.
+  Registering the member inside the create guard would leave the plugin off the controller after the first disable.
+- **The editor's `resize` local hook is registered inside the create guard**, with the editor itself.
+  `addLocalHook` in `../../mixins/localHooks.ts` pushes without a dedupe check, so registering it per enable
+  leaves another one behind on each round trip and one resize runs `#onEditorResize()` once per past enable.
 
 The shortcut context is a third case: `ShortcutManager` can create a context but never drop one, so
 `plugin:comments` is immortal.
@@ -350,22 +386,41 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
 
 ## Editor positioning
 
-- **The arithmetic is the placement engine's; `refreshEditor()` reads, calls, and writes.** It reads the cell's
-  box, the editor's size, the window's size, scroll and scrollbars, and passes them to
-  `computeCommentEditorPosition()` (`../../utils/ui/popup/placement/commentEditor.ts`), then shrinks, clamps and
-  adds `computeSelectionBorderReach()`. The order is the owner's and is part of the placement: `resetSize()` and
-  the merged block's height before `getSize()`, the shrink's `setSize()` before `observeSize()` (above). A rule
-  of where the editor opens changes in the engine, and its fixture replay
-  (`placement/__tests__/commentEditorReplay.unit.ts`) and hand-worked cases (`commentEditor.unit.ts`) with it.
-- **The editor hides on the grid's own scroll, and follows an ancestor's scroll and a resize.** One popup
-  follower (`../../utils/ui/popup/follower.ts`), created in `enablePlugin()`, carries four sources.
-  - `gridScroll` hides the editor on `afterScroll`, registered through the plugin's `addHook()`, so a disable
-    removes it. A focused editor follows its cell there instead (`#followCell()`): a grid without a height
-    scrolls with the element around it, and that scroll reaches the grid as its own `afterScroll`, right after
-    the follower's capture listener placed the editor, so hiding there would undo the follow while the user types.
-  - `onScroll` and `onResize` are DOM listeners that run only between `show()` (which calls `start()`) and
-    `hide()` (`stop()`). Both place the editor again through `#followCell()`.
-  - `afterRefreshDimensions` places the editor again too (the grid refreshes its size a frame after a resize and
+- **The editor is placed as the error popup is: the plugin measures and writes, the controller calls the engine.**
+  `#measureEditor()` reads the cell's box and the editor's size; the controller reads the viewport's client size and
+  the grid root's box, and calls `computeCellPopupPosition()` (`../../utils/ui/popup/placement/cellPopup.ts`): the
+  inline end of the cell, top aligned, flipped to the inline start when it does not fit, kept inside the window
+  (never the grid's box, so in a short grid it stays at its cell's row), 12px from its edge, and capped to it. The
+  grid root's box only keeps a following editor with a cell the page scrolled out of the window.
+  Under an error popup of the same cell it calls `computeStackedCellPopupPosition()` instead (see "The controller
+  shows and hides the comment"). The result is in viewport coordinates; the editor is page-absolute, so the
+  controller hands `#writeEditor()` `left - originX` and `top + scrollY`. The order is the member's and is part of
+  the placement: `resetSize()` and the merged block's height before `getSize()` (in `#measureEditor()`), the cap's
+  `setSize()` before `observeSize()` (in `#writeEditor()`, above). **The placement measures the
+  textarea, not the `.htComments` element.** The textarea draws the border, the fill and the shadow, so a clamped
+  comment ends 12px from the edge. The element is 4px taller by the empty line box under the inline textarea, and
+  2px narrower (the textarea's `margin: 0 -1px`, which lays the comment over the cell's inline-end border, as in
+  19.0). Measuring the element moved the drawn comment 1px and left it 16px from a clamped bottom edge, and the
+  legacy `comments.spec.js` positions failed. The box does not reach up to the selection border. The fixture replay is
+  `placement/__tests__/commentEditorReplay.unit.ts`.
+- **The grid's own scroll goes through the shared cell popup rule; an ancestor's scroll and a resize follow.** One
+  popup follower (`../../utils/ui/popup/follower.ts`), the controller's, carries the sources for the comment and the
+  error popup.
+  - The controller applies `decideCellPopupScroll()` on `afterScroll` (`#onGridScroll`): a hover (or API) comment
+    hides; a selection comment, or one being edited (`isEditing()`: `#preventEditorHiding` or a focused editor),
+    follows its cell while the cell is in the grid's view (`isPopupCellInGridView()`,
+    `../../utils/ui/popup/cellInView.ts`) and hides once it leaves. The window is not asked: the page-absolute editor
+    moves with a window scroll. While its cell is partly under the column header, the row header, or a frozen band,
+    the editor stays shown and is cut at the band's edge (`clipCellPopup()` at the end of `#placeStack()`,
+    `../../utils/ui/AGENTS.md`).
+  - **A hover never takes over the comment the selection opened.** A wheel over a resting pointer sends
+    `mouseover` and `mouseout` between scroll steps. `#openForPointer()` skips a member the selection shows at the
+    cell already (only a comment the API opened is shown again as a hover one), or the comment became a hover one and
+    closed on the next step. The close step runs `#sync()`, which shows nothing at a cell out of the grid's view, so a
+    `mouseout` after the scroll does not open the comment again at a cell nobody sees.
+  - The follower starts on the first show (`#showEntries()`) and stops once no popup is shown. Its `onScroll` and
+    `onResize` place the stack again (`#placeAll()`).
+  - `afterRefreshDimensions` places the stack again too (the grid refreshes its size a frame after a resize and
     moves a cell of a stretched grid again), but never hides it for a cell outside the window
     (`#onAfterRefreshDimensions`): a page scroll leaves the editor there, and a refresh with no scroll or resize
     must not hide it then.
@@ -379,20 +434,23 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
   - `onAnchorMove` finds a reflow: content inserted above the grid, an image that loads, a sibling that grows
     moves the cell and fires no `scroll` or `resize`. The follower observes the grid root's own box
     (`IntersectionObserver`; a cell has no stable element, the grid redraws them) while the editor is shown, and
-    each move runs `#followCell()`. A window scroll is not a move: the follower compares the grid root's page
+    each move runs `#placeAll()`. A window scroll is not a move: the follower compares the grid root's page
     position (rect plus `scrollX` and `scrollY`) and stays quiet when it did not change, so a shown comment
     editor, focused or not, is left where a page scroll puts it, as on develop. A scroll the browser anchors
-    (it shifts `scrollY` so the root's rect stays) does move the page position, and runs `#followCell()` like
+    (it shifts `scrollY` so the root's rect stays) does move the page position, and places the stack like
     a reflow. The observer sees what moves inside the grid's own document; a reflow of a parent page moves the
     frame and not the cell, so the editor needs no follow for it.
-  - A follow hides the editor when its cell left the window, or when the scrolled ancestor no longer shows any of
-    it; otherwise the viewport clamp would pin it to the window's edge, away from its cell. A focused editor (or
-    one `#preventEditorHiding` holds) is placed and never hidden, so a resize while the user types does not end
-    the edit.
-  - `#placeEditor()` returns `null` when the anchor row is no longer rendered (`wt.getCell()` answers a negative
-    code), before it resets the editor's position to (0, 0), so the editor stays where it was. Every caller hides
-    then, a focused editor too: `show()` (which returns `false`, where it used to throw), a follow, and the refresh.
-  - `#followCell()` runs the same `#placeEditor()` as `refreshEditor()`, so the shrink to the viewport still runs
+  - A follow never hides the editor for a cell outside the window or outside the scrolled ancestor: the editor goes
+    with its cell, out of the window and back, as the error popup of the cell does (`decideCellPopupScroll()`), so
+    the stack never shows one popup without the other. The placement keeps it at a cell outside the window with no clamp only when it was placed beside the cell while the cell was in the window (`resolveCellPopupFollow()`, `followsCell`): an editor opened for a cell outside the window (a scrolled parent that puts the cell past the window edge) is moved inside the window, and stays there until the cell comes in, so the error popup does the same. The
+    rest is `computeCellPopupPosition()`. Known limit: a scrolled ancestor smaller than the window clips the cell
+    and not the popups, which are in the portal, so both float over the ancestor's other content until the cell
+    leaves the window or comes back.
+  - `#measureEditor()` returns `null` when the anchor row is no longer rendered (`wt.getCell()` answers a negative
+    code), before it resets the editor's position to (0, 0), so the editor stays where it was. The controller then
+    closes the popup, a focused editor too: `show()` returns `false` (where it used to throw), and a follow or
+    `refreshEditor()` (`handle.place()`) hides it.
+  - A follow runs the same measure and write as `refreshEditor()`, so the shrink to the viewport still runs
     before `observeSize()` and a follow never writes the shrunk size into `META_STYLE` (a resize to a small window
     and back restores the saved size).
   - **Limits.** Only the ancestor that scrolled is checked for clipping, not every clipping ancestor. A grid
@@ -404,58 +462,16 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
 - **Reset the editor position to (0, 0) before measuring**, or the previous position influences the
   opening-direction calculation.
 - The editor flips left/right when it would leave the browser viewport.
-- **The box reaches up to the top edge of the cell's selection border, by as much as the border is drawn above the
-  cell.** The 2px border is drawn up to `EDITOR_TOP_OVERLAP` (1px) outside the cell's box, and the design has the
-  editor flush with it (the box's start border already overlaps the border's end edge through the textarea's
-  `margin: 0 -1px`). The reach is MEASURED, never assumed: `getSelectionBorderOverhang()` (`utils.ts`) reads the
-  drawn `.wtBorder.current` edges next to the cell's table and answers the gap between the border's top and the
-  cell's top, `0` when the border does not enclose the cell. Reading it avoids repeating `border.ts`, which moves
-  the border back onto the cell's top edge under a column header, on a cell that draws its own top border, and
-  under an overlay: a constant 1px reached past the border there. It also answers `0` for a comment opened by a
-  hover (nothing selected) and for a selection elsewhere, with no condition of ours. The reach is applied AFTER
-  the clamp, and only when the box sits on its own cell: not flipped up (a flipped box keeps its own placement,
-  its bottom ending 1px above the cell's bottom edge, pinned by the flip specs), not clamped, and not anchored to
-  the neighbor of a hidden row or column (`targetingPreviousRow`, `targetingOtherColumn`: the border drawn there
-  is the neighbor's). The reach is also capped by the room above the cell in the window (`y - scrollY`).
-  Subtracting the 1px before the clamp looked simpler and broke a cell at the window's top edge: `y` went to -1,
-  below the viewport's top edge, so `clampPositionToViewport` moved the box a whole margin (8px) down. Pinned by
-  `tests/e2e/comments-editor-selection-alignment.spec.ts` (all three themes: a plain cell, a scrolled window, the
-  window's top edge, the row under the column headers, the row under a frozen row, no selection, another cell's
-  border, a hidden column).
-  The legacy `__tests__/comments.spec.js` never selects the comment cell, so it expects no reach and does not pin
-  this. `utils.unit.js` pins the helper's branches with stubbed boxes.
-  **Two limits.** The helper depends on the Walkontable DOM names `.wtSpreader`, `.htBorders`, `.wtBorder.current`
-  and `:not(.corner)`, and on `.current` being the single focus highlight: rename any of them and the box silently
-  stops reaching, and only the Playwright cases notice. And it reads what is drawn NOW, so an editor opened inside
-  `hot.batch()` or `suspendRender()` right after a selection sees the previous border (no reach, never a wrong
-  one), and a comment cell inside a range that is not the active cell has only the `.area` outline, which the helper
-  does not read.
-- **The RTL flip compares against the viewport, not the document extent.** The branch is keyed on the
-  grid's direction (`hot.isRtl()`), not the page's, so `scrollX` can be zero, negative (RTL page), or
-  positive (RTL grid on an LTR page). The viewport's left edge in document coordinates is
-  `rootWindow.scrollX` in all three **on a page nothing moves**; under a transformed root element it is
-  `visible.left - box.originX`, where `visible` is `getVisibleRangeX()` (`popup/placement/geometry.ts`), because
-  the transform moves page x = 0 away from where the scroll offset puts it (an RTL editor that fit 10px inside
-  the viewport flipped under `translateX(20px)`, and one 10px outside it did not under `translateX(-20px)`). The flip, the
-  clamp and the LTR right-edge test all read that range, never `box.left` and `box.right` of a transformed root,
-  which move with the transform. A scrollbar drawn on the left of a transformed page is not told apart from the
-  shift and reads as 0. The document's leftmost x (`-(scrollWidth - clientWidth)`) matches
-  it only for an RTL page scrolled all the way to its inline end, so other scroll states missed the flip
-  and `clampPositionToViewport` put the editor on the cell. Never reduce the check to a sign-based or
-  document-based one. Where an RTL page's vertical scrollbar sits is not settled: headless Chromium draws it on
-  the right (measured with and without `--force-ui-direction=rtl`), and Firefox's `layout.scrollbar.side` and
-  desktop Chrome on an RTL system were not measured (headless Firefox did not start in the environment that
-  measured this). The flip and the clamp do not guess a side: they read the viewport box
-  (`getViewportBox()`, `../../utils/ui/AGENTS.md`), which is where a scrollbar or a reserved
-  `scrollbar-gutter` of either side shows up.
+- **The RTL flip is the cell popup engine's**, keyed on the grid's direction (`hot.isRtl()`) and judged against
+  the limit box in viewport coordinates, so the page's scroll direction plays no part.
 - **The editor's page origin comes from `box.originX`, which a transformed root element does not skew.**
-  `refreshEditor()` passes `getViewportBox().originX` to `computeCommentEditorPosition()` as `viewport.originX`
-  (where page x = 0 sits in the viewport). Computing it as `box.left - scrollX` counted the window scroll twice
+  the controller subtracts `getViewportBox().originX` (where page x = 0 sits in the viewport) from the
+  viewport `left` the engine returns. Computing it as `box.left - scrollX` counted the window scroll twice
   under `html { transform: translateX(20px) }`: the editor sat 50px off at `scrollX` 50, where develop was a
   constant 20px off. `popup-viewport-gutter.spec.ts` and `popup-viewport-gutter-hidden-scrollbars.spec.ts` pin it.
 - **The default height follows a merged range that spans more than one row.** The box is a fixed `88px`
   textarea (`_comments.scss`), so on a merged range it stuck out below a short one and ended short of a tall
-  one. With no saved `style`, `refreshEditor()` sizes it to the merged block through
+  one. With no saved `style`, `#measureEditor()` sizes it to the merged block through
   `#getMergedBlockHeight()` and `getEditorAnchorHeight()` (`utils.ts`), after `resetSize()` and before
   `getSize()`, so the flip and the viewport clamp see the real height. Five rules, each pinned by a case of
   `tests/e2e/comments-merged-editor-size.spec.ts` that goes red without it. (1) **Read the height from the
@@ -493,8 +509,8 @@ textarea.ht-textarea.htCommentTextArea#<id>`. Three things follow.
 `show()` and `showAtCell()` open the editor on a cell with no comment, empty, and that is a contract: `addEditComment`
 (Add comment) and the Ctrl+Alt+M shortcut call `show()` on such cells to author a comment, and applications call
 `showAtCell()` for the same reason. Do not gate either on an existing comment; it is a breaking change. Leaving the focused
-empty editor stores an empty comment (`{ value: '' }`), as before. The hover path is gated on the `htCommentCell` class
-(`targetIsCellWithComment()`), not on the comment meta, so it is not a guard for this. The empty editor is pinned for
+empty editor stores an empty comment (`{ value: '' }`), as before. The hover path is gated on the member's `hasContent()` (a comment with a value), not on
+the editor opening, so it is not a guard for this. The empty editor is pinned for
 `show()` through `showAtCell()` in `tests/e2e/comments-show-at-cell.spec.ts`. For Add comment, `comments.spec.js` pins only
 that the editor opens on a cell without a comment, not that it is empty; `addEditComment` reaches the same `show()`.
 
@@ -525,15 +541,16 @@ of its own to capture. What the plugin owns is how many steps a user action make
   through `#saveEditorComment()`, which compares the text with `#commentValueBeforeSave` (the text at
   focus) and suppresses an unchanged save. The save itself still runs, so a new comment with no
   text is created exactly as before; only its undo step is gone.
-- **An undo refreshes an open editor** (`#onAfterUndoRedo`) when it changed the comment of the
+- **An undo refreshes an open editor** (`#refreshEditorContent()`, which the controller calls on `afterUndo` and
+  `afterRedo`) when it changed the comment of the
   editor's cell. Otherwise the editor keeps the text from before the undo, and the next blur writes
   it back as a new step. The editor is hidden when its cell is gone. The comment is read in
-  `beforeUndo`/`beforeRedo` (`#commentBeforeUndoRedo`), and an undo that left it as it was only
+  `beforeUndo`/`beforeRedo` (`#onBeforeUndoRedo`, which the controller calls; `#commentBeforeUndoRedo`), and an undo that left it as it was only
   repositions the editor: an editor opened by **Add comment** on an empty cell holds text nobody
   saved yet, and an API `undo()` of an unrelated step (from a timer, with no blur) closed it and
   dropped the text.
 - **An undo that removes the comment under an open editor closes the editor without saving**
-  (`#closeEditorWithoutSave()`). Hiding a focused editor fires a blur, and that blur saves: with the
+  (`#leaveEditorWithoutSave()`). Hiding a focused editor fires a blur, and that blur saves: with the
   editor refreshed to `''` it wrote an empty comment, and with the old text left in it wrote the undone
   comment back. So the blur is fired right there, under `#preventEditorSaveOnBlur`, and the flag is
   cleared at once - a flag left set would skip the save of the next real edit. Pinned in
@@ -542,7 +559,7 @@ of its own to capture. What the plugin owns is how many steps a user action make
 ## A sheet switch saves and closes the editor first
 
 `_saveAndCloseEditor()` (`@private`) saves the open editor's text the way a blur does (`#saveEditorComment`) and
-closes it without a second save (`#closeEditorWithoutSave`). The sheets bar calls it before it captures the sheet it
+closes it without a second save (`#leaveEditorWithoutSave`). The sheets bar calls it before it captures the sheet it
 leaves: an editor opened through the API is not blurred by a switch made through the API, so it stayed over the
 arriving sheet and its text was saved into that sheet's cell. It saves only a focused editor. Typing needs the focus
 and a blur saves on its own, so an unfocused editor (a hover preview, one the API opened) holds nothing new: saving
@@ -554,8 +571,9 @@ another cell, and the save wrote one cell's comment over another's. Pinned by `t
 ## Where to look next
 
 - The menu the items land in and the registration helper: `../../utils/menu/AGENTS.md`, `../contextMenu/AGENTS.md`.
-- Theme reaction: this plugin listens on `afterSetTheme` — `useTheme()` does not go through
-  `updateSettings`, so nothing else would notice. The hook is re-registered on every enable; see
+- Theme reaction: the cell popup controller listens on `afterSetTheme` and closes every popup of the cell stack —
+  `useTheme()` does not go through `updateSettings`, so nothing else would notice. The member is added again on
+  every enable; see
   [What survives a disable](#what-survives-a-disable-and-what-has-to-be-registered-again).
 - Cell meta storage and eviction: `../../dataMap/metaManager/AGENTS.md`.
 - Plugin contract, lifecycle, priorities: `../base/AGENTS.md`.

@@ -340,10 +340,8 @@ class CommentEditor {
   /**
    * Get the input element.
    *
-   * The element is held rather than looked up. `Comments#targetIsCommentTextArea()` compares
-   * against it for every "mouseover" the document sees while the editor is open, and the textarea
-   * is built once here and never replaced, so a `querySelector` per call is pure overhead on a
-   * pointer-move path.
+   * The element is held rather than looked up: the textarea is built once here and never replaced,
+   * so a `querySelector` per call is pure overhead on a path that runs on every placement.
    *
    * @returns {HTMLTextAreaElement | null}
    */

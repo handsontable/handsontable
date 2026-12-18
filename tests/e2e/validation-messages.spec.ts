@@ -283,20 +283,43 @@ test.describe('Validation message popup', { tag: THEMES_TAG }, () => {
       expect(Math.abs(popup.y - cell.y)).toBeLessThanOrEqual(TOUCH);
     });
 
-    test('flips to the inline start when the grid has no room on the inline end', async({ page }) => {
+    test('stays at the inline end past the grid\'s edge, and flips to the inline start at the window\'s edge', async({ page }) => {
       await grid.selectCell(2, COLUMN.last);
       await page.keyboard.press('ArrowUp');
       await expect(grid.popup()).toBeVisible();
 
-      const { popup, cell } = await boxes(grid, 1, COLUMN.last);
+      const beside = await boxes(grid, 1, COLUMN.last);
 
-      expect(Math.abs(popup.x + popup.width - cell.x)).toBeLessThanOrEqual(TOUCH);
+      expect(Math.abs(beside.popup.x - (beside.cell.x + beside.cell.width))).toBeLessThanOrEqual(TOUCH);
+
+      await page.setViewportSize({
+        width: Math.ceil(beside.cell.x + beside.cell.width + (beside.popup.width / 2)),
+        height: page.viewportSize()!.height,
+      });
+
+      await expect.poll(async() => {
+        const { popup, cell } = await boxes(grid, 1, COLUMN.last);
+
+        return Math.abs(popup.x + popup.width - cell.x);
+      }).toBeLessThanOrEqual(TOUCH);
     });
 
     test('places the popup by its new text when a render changes the message', async({ page }) => {
       await grid.selectCell(2, COLUMN.last);
       await page.keyboard.press('ArrowUp');
       await expect(grid.popup()).toBeVisible();
+
+      const short = await boxes(grid, 1, COLUMN.last);
+
+      await page.setViewportSize({
+        width: Math.ceil(short.cell.x + short.cell.width + short.popup.width + 40),
+        height: page.viewportSize()!.height,
+      });
+      await expect.poll(async() => {
+        const { popup, cell } = await boxes(grid, 1, COLUMN.last);
+
+        return Math.abs(popup.x - (cell.x + cell.width));
+      }).toBeLessThanOrEqual(TOUCH);
 
       const longMessage = 'Last must be a whole number from 1 to 100, with no letters, no spaces, and no decimals';
 

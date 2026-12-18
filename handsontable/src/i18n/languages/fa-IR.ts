@@ -288,6 +288,7 @@ const dictionary = {
     'به حد انتخاب [count] رسیدید. برای انتخاب گزینه‌ای دیگر، تیک یک گزینه را ' +
     'بردارید.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'کامنت [column]، [row]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'کامنت',
 };
 
 export default dictionary;
