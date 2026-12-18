@@ -1896,13 +1896,15 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
       expect(maskImage).not.toBe('none');
 
-      // The retired div was a hardcoded 16x16 on every theme. The slot keeps that box instead of
-      // inheriting `--ht-icon-size`, which is 12px on classic - so this must hold on all three
-      // themes, not only where the token happens to be 16px.
+      // The icon is the shared search field's own, so its box is the theme's icon size (12px on classic),
+      // as in every other search field of the grid.
       const box = await searchIcon.boundingBox();
+      const iconSize = await searchIcon.evaluate(
+        element => parseFloat(getComputedStyle(element).getPropertyValue('--ht-icon-size')));
 
-      expect(box?.width).toBe(16);
-      expect(box?.height).toBe(16);
+      expect(iconSize).toBeGreaterThan(0);
+      expect(box?.width).toBe(iconSize);
+      expect(box?.height).toBe(iconSize);
     });
 
     test('a selected item shows its tick, driven by input:checked + .ht-icon', async({ page, theme, bundle }) => {

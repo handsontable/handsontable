@@ -33,65 +33,13 @@
           flex: 1 1 auto;
           inline-size: 100%;
         }
-
-        // The theme's search icon, drawn by the shared field inside the control's box. The editor
-        // keeps its own place and look for it, keyed on the legacy class the icon still carries.
-        .ht-multi-select-editor-search-icon {
-          position: absolute;
-          inset-inline-start: 10px;
-          top: 50%;
-          transform: translateY(-50%);
-          // Pinned, not `--ht-icon-size`: the old `.ht-multi-select-editor-search-icon` div was a
-          // hardcoded 16x16 on every theme, and `--ht-icon-size` is 12px on classic, so inheriting
-          // the base `.ht-icon` box would shrink this one glyph by 4px there. Same pattern as the
-          // 10px hidden-column carets: the slot's box is a CSS contract, independent of the token.
-          width: 16px;
-          height: 16px;
-          opacity: 0.5;
-          z-index: 1;
-        }
       }
 
+      // The search field is the shared search input (`ui/_input.scss`, `ui/_field.scss`): its box, its
+      // paddings and its icon come from there. Only the cursor differs, because the shared input's
+      // `cursor: pointer` is for a field that opens a list, and this one takes text.
       input.ht-multi-select-editor-search-input {
-        box-sizing: border-box;
-        width: 100%;
-        border-radius: var(--ht-input-border-radius);
-        color: var(--ht-input-foreground-color);
-        background-color: var(--ht-input-background-color);
-        border: 1px solid var(--ht-input-border-color);
-        transition: var(--ht-table-transition) all ease-in-out;
-        line-height: var(--ht-line-height);
-        font-size: var(--ht-font-size);
-        padding-block: var(--ht-input-vertical-padding);
-        padding-inline: 32px var(--ht-menu-item-horizontal-padding);
-        // The shared input's `cursor: pointer` is for a field that opens a list; this one takes text.
         cursor: text;
-
-        &:hover {
-          @include mixins.control-state-colors(input, hover);
-        }
-
-        &:disabled {
-          @include mixins.control-state-colors(input, disabled);
-        }
-
-        &:focus {
-          @include mixins.control-state-colors(input, focus);
-
-          outline: none;
-          outline-offset: 0;
-          box-shadow: none;
-        }
-
-        // The shared input's focus outline in forced colors, which the rule above would cancel.
-        &:focus-visible {
-          @include mixins.forced-colors-focus-outline;
-        }
-
-        &::placeholder {
-          color: var(--ht-foreground-color);
-          opacity: 0.6;
-        }
       }
 
       // Shown in place of the list when a search matches no option. Full opacity, unlike the

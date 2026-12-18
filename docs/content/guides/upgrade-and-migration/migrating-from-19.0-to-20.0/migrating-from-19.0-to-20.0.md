@@ -554,7 +554,8 @@ flip to `getWantedDropdownHeight()`.
 ### 14. The multi-select editor's search field and options are shared controls
 
 In 19.0, the `multiselect` editor drew its search field and its options with its own markup. In 20.0, both are the
-same controls the rest of the grid's UI uses. The look of the editor doesn't change.
+same controls the rest of the grid's UI uses. The options look the same. The search field takes the look of the
+grid's other search fields.
 
 The search field:
 
@@ -568,6 +569,9 @@ The search field:
   Colors, row 2" and "Select options for Colors, row 2", instead of "Search options" and "Select options". A cell in a
   row with a custom row header reads that header, for example "Select options for Colors, Q2".
 - The search icon keeps its `ht-multi-select-editor-search-icon` class and also carries `ht-field__icon`.
+- The search field's border, paddings, placeholder color, and icon come from the shared search input. The icon is
+  drawn at full opacity, at the theme's icon size (`--ht-icon-size`, 12px in the classic theme) instead of a fixed
+  16px, and the text starts `--ht-input-horizontal-padding` plus the icon size from the field's edge instead of 32px.
 - <kbd>**Escape**</kbd> closes the editor, as before. The browser does not clear the field first.
 
 Each option:

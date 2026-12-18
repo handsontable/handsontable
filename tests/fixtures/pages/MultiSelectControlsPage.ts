@@ -159,6 +159,34 @@ export class MultiSelectControlsPage {
   }
 
   /**
+   * The room the search field keeps for its icon, read along the writing direction: the field's paddings,
+   * the icon's distance from the field's inline start and its width, and the theme's horizontal input
+   * padding and icon size.
+   */
+  async searchIconRoom(): Promise<{
+    paddingStart: number, paddingEnd: number, iconFromStart: number, iconWidth: number, inputPadding: number,
+    iconSize: number,
+  }> {
+    return this.page.evaluate(() => {
+      const input = document.querySelector('input.ht-multi-select-editor-search-input') as HTMLElement;
+      const icon = document.querySelector('.ht-multi-select-editor-search-icon') as HTMLElement;
+      const style = getComputedStyle(input);
+      const inputRect = input.getBoundingClientRect();
+      const iconRect = icon.getBoundingClientRect();
+      const isRtl = style.direction === 'rtl';
+
+      return {
+        paddingStart: parseFloat(isRtl ? style.paddingRight : style.paddingLeft),
+        paddingEnd: parseFloat(isRtl ? style.paddingLeft : style.paddingRight),
+        iconFromStart: isRtl ? inputRect.right - iconRect.right : iconRect.left - inputRect.left,
+        iconWidth: iconRect.width,
+        inputPadding: parseFloat(style.getPropertyValue('--ht-input-horizontal-padding')),
+        iconSize: parseFloat(style.getPropertyValue('--ht-icon-size')),
+      };
+    });
+  }
+
+  /**
    * Starts recording the `input` and `search` events of the search field, with the value it held at each.
    */
   async recordSearchEvents(): Promise<void> {
