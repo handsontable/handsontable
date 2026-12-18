@@ -2577,14 +2577,17 @@ test live together on `TableRenderer` (`getAriaColumnHeaderIdPrefix`, `ownsAriaC
 `hasColumnHeaders`); the prefix is draw-constant and both renderers hoist it out of their per-element
 loop, appending the column index per element.
 
-**In a grid that joins its tables into one tree, only a cell another table's row takes writes the reference**
-(DEV-3652). A cell of the table whose row is the grid row (`isGridRowOfTable`: the master's row, or the top or bottom
-clone's for a frozen row) is a natural child of that row, so Chromium, WebKit and Firefox give it its column header from
-the table model; a reference on top of that made NVDA read the header twice ("34 age row 2 age column 3", on Firefox and
-Chromium). A cell of a frozen column, which the grid row takes through `aria-owns`, keeps it: Firefox ignores
-`aria-owns` on a row and places such a cell in no column. A hidden copy of a cell may carry the reference too; it is
-`aria-hidden`, so nothing reads it. Pinned by the "only a cell another table's row takes points at its column header"
-cases of `tests/e2e/grid-tree-rows.spec.ts` and `src/__tests__/a11y/cells.spec.js`.
+**On Windows, in a grid that joins its tables into one tree, only a cell another table's row takes writes the
+reference** (DEV-3652). A cell of the table whose row is the grid row (`isGridRowOfTable`: the master's row, or the top
+or bottom clone's for a frozen row) is a natural child of that row, so the browser gives it its column header from the
+table model. The readers split on that: NVDA reads the header from the table and the reference again ("34 age row 2 age
+column 3", on Firefox and Chromium), while VoiceOver reads the header from the reference only (without it, about 185
+steps per VoiceOver lane lost the header, run 49603880967). NVDA and JAWS run on Windows and VoiceOver on macOS and iOS,
+so `isWindowsOS()` gates it; do not drop the gate to "fix" one reader, it breaks the other. A cell of a frozen column,
+which the grid row takes through `aria-owns`, keeps the reference on every platform: Firefox ignores `aria-owns` on a
+row and places such a cell in no column. A hidden copy of a cell may carry the reference too; it is `aria-hidden`, so
+nothing reads it. Pinned by the column header reference cases of `tests/e2e/grid-tree-rows.spec.ts` (default platform
+and `navigator.platform` set to `Win32`) and `src/__tests__/a11y/cells.spec.js`.
 
 A cell may also point at a description element (`utils/cellDescription/AGENTS.md`): the cell painter appends a reference that starts
 with `CELL_DESCRIPTION_ID_PREFIX` after this one, once the renderer ran. `prepareCellAriaAttributes` keeps such a value
