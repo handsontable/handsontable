@@ -13,10 +13,10 @@ import { AutoSizeSamplingSettingsPage } from '../fixtures/pages/AutoSizeSampling
  * every measured height dropped. The Vue wrapper sends exactly that payload shape on nearly every
  * prop change, since it omits the keys whose values have not changed.
  *
- * Row 1 of the fixture holds four values of one length, so the default cap of three samples per
- * length leaves the last column unsampled - and that column is the only narrow one, so its text is
- * the only text that wraps. All of it is content-driven geometry, which reads as zero in jsdom, so
- * it can only be checked in a real browser.
+ * Row 1 of the fixture holds four values of one length in equally wide columns, so the default cap of
+ * three samples per length leaves the last column unsampled - and its text is the only one with
+ * spaces, so it is the only text that wraps. All of it is content-driven geometry, which reads as zero
+ * in jsdom, so it can only be checked in a real browser.
  */
 test.describe('Auto-size sampling settings through updateSettings()', { tag: THEMES_TAG }, () => {
   let grid: AutoSizeSamplingSettingsPage;

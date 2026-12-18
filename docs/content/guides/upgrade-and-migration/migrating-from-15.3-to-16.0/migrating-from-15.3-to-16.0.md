@@ -17,6 +17,10 @@ category: Upgrade and migration
 ---
 Migrate from Handsontable 15.3 to Handsontable 16.0, released on July 9, 2025.
 
+The migration codemod automates part of this migration. It rewrites the changes that are certain and reports the rest. To run it, see:
+
+- [How to run the migration codemod](@/guides/upgrade-and-migration/migration-codemod/migration-codemod.md)
+
 More information about this release can be found in the [`16.0.0` release blog post](https://handsontable.com/blog/handsontable-16-new-angular-wrapper-and-core-improvements).<br/>
 For a detailed list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md#_16-0-0).
 

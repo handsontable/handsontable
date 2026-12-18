@@ -1,0 +1,311 @@
+{
+  "generatedBy": "codemod/tools/derive-type-map.mjs (typescript 6.0.3)",
+  "old": {
+    "name": "handsontable",
+    "version": "14.6.2",
+    "entryPointCount": 108
+  },
+  "new": {
+    "name": "handsontable",
+    "version": "15.3.0",
+    "entryPointCount": 111
+  },
+  "entryPoints": {
+    "removed": [],
+    "added": [
+      {
+        "specifier": "handsontable/common",
+        "exports": [
+          {
+            "name": "CellChange",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "CellValue",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ChangeSource",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "ColumnDataGetterSetterFunction",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "LabelOptions",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "NumericFormatOptions",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "OverlayType",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "RangeType",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "RowObject",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "SelectOptionsObject",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "SimpleCellCoords",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "SourceRowData",
+            "kind": "type",
+            "space": "type"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/i18n/languages/fa-IR",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/plugins/stretchColumns",
+        "exports": [
+          {
+            "name": "Settings",
+            "kind": "type",
+            "space": "type"
+          },
+          {
+            "name": "StretchColumns",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      }
+    ],
+    "changed": {
+      "handsontable": {
+        "removed": [],
+        "added": [
+          {
+            "name": "Events",
+            "kind": "interface",
+            "space": "type"
+          }
+        ]
+      },
+      "handsontable/base": {
+        "removed": [],
+        "added": [
+          {
+            "name": "Events",
+            "kind": "interface",
+            "space": "type"
+          }
+        ]
+      },
+      "handsontable/i18n": {
+        "removed": [],
+        "added": [
+          {
+            "name": "arAr",
+            "kind": "namespace",
+            "space": "value"
+          },
+          {
+            "name": "csCZ",
+            "kind": "namespace",
+            "space": "value"
+          },
+          {
+            "name": "faIR",
+            "kind": "namespace",
+            "space": "value"
+          },
+          {
+            "name": "hrHR",
+            "kind": "namespace",
+            "space": "value"
+          },
+          {
+            "name": "srSP",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      "handsontable/i18n/languages": {
+        "removed": [],
+        "added": [
+          {
+            "name": "arAr",
+            "kind": "namespace",
+            "space": "value"
+          },
+          {
+            "name": "csCZ",
+            "kind": "namespace",
+            "space": "value"
+          },
+          {
+            "name": "faIR",
+            "kind": "namespace",
+            "space": "value"
+          },
+          {
+            "name": "hrHR",
+            "kind": "namespace",
+            "space": "value"
+          },
+          {
+            "name": "srSP",
+            "kind": "namespace",
+            "space": "value"
+          }
+        ]
+      },
+      "handsontable/plugins": {
+        "removed": [],
+        "added": [
+          {
+            "name": "StretchColumns",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      "handsontable/plugins/mergeCells": {
+        "removed": [],
+        "added": [
+          {
+            "name": "MergeCellsSettings",
+            "kind": "interface",
+            "space": "type"
+          }
+        ]
+      },
+      "handsontable/plugins/undoRedo": {
+        "removed": [],
+        "added": [
+          {
+            "name": "CellAlignmentAction",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "ColumnMoveAction",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "ColumnSortAction",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "MergeAction",
+            "kind": "interface",
+            "space": "type"
+          },
+          {
+            "name": "UnmergeAction",
+            "kind": "interface",
+            "space": "type"
+          }
+        ]
+      }
+    }
+  },
+  "namespace": {
+    "removed": [
+      {
+        "path": "Handsontable.dom.getComputedStyle",
+        "kind": "function",
+        "space": "value"
+      }
+    ],
+    "added": [
+      {
+        "path": "Handsontable.dom.hasZeroHeight",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.dom.isHTMLElement",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.plugins.StretchColumns",
+        "kind": "namespace",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.plugins.StretchColumns.Settings",
+        "kind": "type",
+        "space": "type"
+      }
+    ],
+    "spaceChanged": []
+  },
+  "candidates": [],
+  "wrappers": {
+    "@handsontable/react": {
+      "old": {
+        "name": "@handsontable/react",
+        "version": "14.6.2",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/react",
+        "version": "15.3.0",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    },
+    "@handsontable/vue3": {
+      "old": {
+        "name": "@handsontable/vue3",
+        "version": "14.6.2",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/vue3",
+        "version": "15.3.0",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    }
+  }
+}

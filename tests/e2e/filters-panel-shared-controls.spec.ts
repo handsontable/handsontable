@@ -88,6 +88,20 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
     await expect(grid.conditionSelect(1)).toBeFocused();
   });
 
+  // The link variant draws no border at all: a transparent one would be painted in the system's text color in
+  // forced colors, and "Select all" and "Select none" would turn into boxed buttons there.
+  test('"Select all" and "Select none" draw no border in forced colors', async({ page, theme, bundle }) => {
+    const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
+
+    await grid.goto();
+    await page.emulateMedia({ forcedColors: 'active' });
+    await grid.openMenuWithKeyboard(0, 0);
+
+    for (const name of ['Select all', 'Select none']) {
+      await expect(grid.menu.getByRole('button', { name, exact: true })).toHaveCSS('border-top-style', 'none');
+    }
+  });
+
   for (const scheme of ['light', 'dark'] as const) {
     test(`"Select all" is a link button with 4.5:1 text, a 3:1 focus outline, and a 24px target (${scheme})`, async({
       page, theme, bundle,

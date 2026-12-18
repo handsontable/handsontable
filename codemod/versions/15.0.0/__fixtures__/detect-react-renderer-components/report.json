@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "15.0.0/react-renderer-components",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "15.0.0/react-renderer-components",
+      "severity": "manual",
+      "line": 11
+    }
+  ]
+}

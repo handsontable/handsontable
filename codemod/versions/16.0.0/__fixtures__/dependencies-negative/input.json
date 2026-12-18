@@ -1,0 +1,7 @@
+{
+  "name": "grid-app",
+  "dependencies": {
+    "@handsontable/angular-wrapper": "^16.0.0",
+    "handsontable": "^16.0.0"
+  }
+}

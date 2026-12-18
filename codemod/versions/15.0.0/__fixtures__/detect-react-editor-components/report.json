@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "15.0.0/react-editor-components",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "15.0.0/react-editor-components",
+      "severity": "manual",
+      "line": 9
+    },
+    {
+      "ruleId": "15.0.0/react-editor-components",
+      "severity": "manual",
+      "line": 17
+    }
+  ]
+}

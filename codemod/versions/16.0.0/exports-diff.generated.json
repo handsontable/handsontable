@@ -1,0 +1,104 @@
+{
+  "generatedBy": "codemod/tools/derive-type-map.mjs (typescript 6.0.3)",
+  "old": {
+    "name": "handsontable",
+    "version": "15.3.0",
+    "entryPointCount": 111
+  },
+  "new": {
+    "name": "handsontable",
+    "version": "16.0.1",
+    "entryPointCount": 111
+  },
+  "entryPoints": {
+    "removed": [],
+    "added": [],
+    "changed": {}
+  },
+  "namespace": {
+    "removed": [],
+    "added": [
+      {
+        "path": "Handsontable.dom.getFractionalScalingCompensation",
+        "kind": "function",
+        "space": "value"
+      }
+    ],
+    "spaceChanged": []
+  },
+  "candidates": [],
+  "wrappers": {
+    "@handsontable/react-wrapper": {
+      "old": {
+        "name": "@handsontable/react-wrapper",
+        "version": "15.3.0",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/react-wrapper",
+        "version": "16.0.1",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    },
+    "@handsontable/vue3": {
+      "old": {
+        "name": "@handsontable/vue3",
+        "version": "15.3.0",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/vue3",
+        "version": "16.0.1",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    },
+    "@handsontable/react": {
+      "old": {
+        "name": "@handsontable/react",
+        "version": "15.3.0",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/react",
+        "version": "16.0.1",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    },
+    "@handsontable/angular": {
+      "old": {
+        "name": "@handsontable/angular",
+        "version": "15.3.0",
+        "entryPointCount": 1
+      },
+      "new": {
+        "name": "@handsontable/angular",
+        "version": "16.0.1",
+        "entryPointCount": 1
+      },
+      "entryPoints": {
+        "removed": [],
+        "added": [],
+        "changed": {}
+      },
+      "candidates": []
+    }
+  }
+}

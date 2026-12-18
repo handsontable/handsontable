@@ -1,0 +1,184 @@
+{
+  "rules": [
+    {
+      "id": "15.0.0/legacy-wrapper-imports",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "introducing-the-new-react-wrapper",
+      "match": {
+        "import": [
+          "@handsontable/react"
+        ]
+      },
+      "message": "Replace this import with @handsontable/react-wrapper. Handsontable 15.0 introduced it as the successor of the class-based @handsontable/react, which still works through 16.x and which 17.0 removed. Its components take renderers, editors, and settings another way: follow the migration guide."
+    },
+    {
+      "id": "15.0.0/react-settings-prop",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "removal-of-settings-property",
+      "match": {
+        "allOf": [
+          {
+            "property": "settings",
+            "in": "grid"
+          },
+          {
+            "import": [
+              "@handsontable/react"
+            ]
+          }
+        ]
+      },
+      "message": "Pass each option as a prop of its own when you move to @handsontable/react-wrapper. The new wrapper has no settings prop, so spread the object on the component.",
+      "example": {
+        "before": "<HotTable settings={settings} />",
+        "after": "<HotTable {...settings} />"
+      }
+    },
+    {
+      "id": "15.0.0/react-renderer-components",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "custom-renderer-changes",
+      "match": {
+        "allOf": [
+          {
+            "property": "hot-renderer"
+          },
+          {
+            "import": [
+              "@handsontable/react"
+            ]
+          }
+        ]
+      },
+      "message": "Pass this component in the renderer prop when you move to @handsontable/react-wrapper. The new wrapper does not read a child component marked with hot-renderer.",
+      "example": {
+        "before": "<HotColumn>\n  <ScoreRenderer hot-renderer />\n</HotColumn>",
+        "after": "<HotColumn renderer={ScoreRenderer} />"
+      }
+    },
+    {
+      "id": "15.0.0/react-editor-components",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "custom-editor-changes",
+      "match": {
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "property": "hot-editor"
+              },
+              {
+                "regex": "\\bextends\\s+(?:[\\w$]+\\s*\\.\\s*)*BaseEditorComponent\\b",
+                "code": true
+              }
+            ]
+          },
+          {
+            "import": [
+              "@handsontable/react"
+            ]
+          }
+        ]
+      },
+      "message": "Change this editor to a function component with the useHotEditor hook when you move to @handsontable/react-wrapper, and pass it in the editor prop. The new wrapper has no BaseEditorComponent class and does not read a child component marked with hot-editor.",
+      "example": {
+        "before": "<HotColumn>\n  <ScoreEditor hot-editor />\n</HotColumn>",
+        "after": "<HotColumn editor={ScoreEditor} />"
+      }
+    },
+    {
+      "id": "15.0.0/react-renderer-editor-props",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "introducing-the-new-react-wrapper",
+      "match": {
+        "allOf": [
+          {
+            "regex": "\\b(?:renderer\\s*=|editor\\s*=(?!\\s*\\{\\s*false\\s*\\}))(?<=<(?:HotTable|HotColumn)\\b(?:\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>{}\"']){0,2000}?\\s(?:renderer|editor)\\s*=)",
+            "code": true
+          },
+          {
+            "import": [
+              "@handsontable/react"
+            ]
+          }
+        ]
+      },
+      "message": "Rename this prop when you move to @handsontable/react-wrapper: renderer becomes hotRenderer, and editor becomes hotEditor. The new wrapper reads renderer and editor as React components, so a renderer function, an editor class, or a registered name needs the new name.",
+      "example": {
+        "before": "<HotColumn renderer={scoreRenderer} editor=\"numeric\" />",
+        "after": "<HotColumn hotRenderer={scoreRenderer} hotEditor=\"numeric\" />"
+      }
+    },
+    {
+      "id": "15.0.0/react-table-editor-false",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "introducing-the-new-react-wrapper",
+      "match": {
+        "allOf": [
+          {
+            "regex": "\\beditor\\s*=(?<=<HotTable\\b(?:\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{(?:[^{}]|\\{[^{}]*\\})*\\})*\\})*\\})*\\}|\"[^\"]*\"|'[^']*'|[^<>{}\"']){0,2000}?\\s(?:editor)\\s*=)(?=\\s*\\{\\s*false\\s*\\})",
+            "code": true
+          },
+          {
+            "import": [
+              "@handsontable/react"
+            ]
+          }
+        ]
+      },
+      "message": "Keep editor={false} as it is, and set it on each <HotColumn> too if you stay below 19.0. Do not rename it to hotEditor. In @handsontable/react-wrapper, this prop on <HotTable> turns editing off only from 19.0 on, while on <HotColumn> it works in every version."
+    },
+    {
+      "id": "15.0.0/renderer-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js",
+        "template"
+      ],
+      "requires": "hot-file",
+      "inGuide": false,
+      "match": {
+        "property": "rendererTemplate"
+      },
+      "message": "Replace this option with a custom renderer. Handsontable 15.2 removed rendererTemplate, so the text renderer ignores it and shows the plain value. Only a project pinned to 15.0 or 15.1 still reads it."
+    }
+  ]
+}

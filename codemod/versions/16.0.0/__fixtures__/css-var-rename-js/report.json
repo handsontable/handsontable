@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.0.0/css-icon-button-active-icon-color",
+      "severity": "changed",
+      "line": 3
+    }
+  ]
+}

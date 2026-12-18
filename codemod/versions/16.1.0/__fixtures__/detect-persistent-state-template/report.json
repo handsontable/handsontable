@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.1.0/persistent-state-template",
+      "severity": "manual",
+      "line": 1
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+.ht-theme-main {
+  --ht-icon-button-active-border-color: #000000;
+  --ht-icon-button-border-color: #000001;
+  --ht-icon-active-button-icon-color-custom: #000002;
+  --ht-checkbox-focus-ring-color: #000003;
+  --ht-checkbox-checked-focus-border-color: #000004;
+}

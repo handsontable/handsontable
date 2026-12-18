@@ -1,0 +1,8 @@
+<hot-table [data]="rows" [colHeaders]="true"></hot-table>
+
+<hot-table hotId="grid" [settings]="settings"></hot-table>
+
+<hot-table [hotId]="id" [settings]="settings"></hot-table>
+
+<hot-table
+  [data]="rows" [afterChange]="rows.length > 0 ? onChange : null"><hot-column [data]="'id'" [readOnly]="true"></hot-column></hot-table>
