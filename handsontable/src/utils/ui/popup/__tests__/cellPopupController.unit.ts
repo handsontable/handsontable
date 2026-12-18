@@ -327,18 +327,39 @@ describe('addCellPopup', () => {
 
       expect(log).toEqual(['error close']);
 
-      hiddenRows.hideRow(0);
+      hiddenRows.showRows([1]);
       hot!.render();
 
-      expect(log).toEqual(['error close', 'comment close']);
+      expect(log).toEqual(['error close', 'error open 1,0 selection']);
+    });
 
-      hiddenRows.showRows([0, 1]);
+    it('keeps a popup that anchors to a hidden first row or column at the grid\'s first visible cell', () => {
+      buildGrid({ hiddenRows: true, hiddenColumns: true });
+      add(CELL_POPUP_RANK.validationError, createMember('error', log, { cells: ['0,0'] }));
+
+      const comment = add(CELL_POPUP_RANK.comment, createMember('comment', log, {
+        cells: ['0,0'],
+        onHiddenCell: 'anchor',
+      }));
+
+      moveByKey([1, 0], 'ArrowUp');
+
+      expect(log).toEqual(['error open 0,0 selection', 'comment open 0,0 selection']);
+
+      log.length = 0;
+      viewState = { firstRow: 0, lastRow: 1, firstCol: 1, lastCol: 2 };
+      hot!.getPlugin('hiddenColumns').hideColumn(0);
       hot!.render();
 
-      expect(log).toEqual([
-        'error close', 'comment close',
-        'error open 1,0 selection', 'comment open 1,0 selection',
-      ]);
+      expect(log).toEqual(['error close']);
+      expect(comment.getCell()).toEqual({ row: 0, col: 0 });
+
+      viewState = { firstRow: 1, lastRow: 2, firstCol: 1, lastCol: 2 };
+      hot!.getPlugin('hiddenRows').hideRow(0);
+      hot!.render();
+
+      expect(log).toEqual(['error close']);
+      expect(comment.getCell()).toEqual({ row: 0, col: 0 });
     });
 
     it('keeps a member hidden at a cell where it has no content', () => {

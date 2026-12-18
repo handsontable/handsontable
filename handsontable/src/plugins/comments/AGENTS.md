@@ -152,7 +152,9 @@ for editing. When a hover ends, the controller shows the selection's stack again
   (saved or canceled), `#sync()` shows the highlighted cell's popups again, read only. While an editor is open the
   sync shows nothing. An editor that reopens on a rejected value keeps the comment hidden.
 - **A hidden cell moves the comment to the nearest visible cell before it** (`onHiddenCell: 'anchor'`, read by
-  `resolvePopupAnchorCell()` in `utils/ui/popup/cellInView.ts`), as on develop; the error popup of the same cell
+  `resolvePopupAnchorCell()` in `utils/ui/popup/cellInView.ts`), as on develop. A hidden first row or column has no
+  visible cell before it: the comment stands at the grid's first visible one, as `#measureEditor()` anchors
+  `showAtCell()` there, so a selection-opened comment stays open too. The error popup of the same cell
   closes (`'close'`), so the comment stands alone there, and both come back when the cell shows again while it is
   selected. The difference is deliberate and is a row of `tests/e2e/cell-popups-parity.spec.ts`.
 - **An API selection of another cell leaves a pointer-opened comment open**, as on develop: it closes when the

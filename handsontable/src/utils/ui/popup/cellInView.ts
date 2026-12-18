@@ -16,12 +16,12 @@ export interface ViewAxisBand {
  */
 export interface CellInViewIndexMapper {
   getRenderableFromVisualIndex(index: number): number | null;
-  getNearestNotHiddenIndex(index: number, searchDirection: 1 | -1): number | null;
+  getNearestNotHiddenIndex(index: number, searchDirection: 1 | -1, searchAlsoOtherWayAround?: boolean): number | null;
 }
 
 /**
  * What a popup does when the row or the column of its cell is hidden: `close`, or `anchor` to the nearest
- * visible cell before it (`resolvePopupAnchorCell()`).
+ * visible cell before it, or to the grid's first visible one when none is before it (`resolvePopupAnchorCell()`).
  */
 export type PopupHiddenCellRule = 'anchor' | 'close';
 
@@ -82,8 +82,9 @@ export function getRenderedPopupCell(hot: CellInViewHost, cell: PopupCell): HTML
 
 /**
  * Returns the cell a popup stands at under its hidden-cell rule: the cell itself under `close`, and under
- * `anchor` the nearest visible cell before it on each axis whose index is hidden. Returns `null` when no visible
- * cell is before it.
+ * `anchor` the nearest visible cell before it on each axis whose index is hidden. An axis with no visible index
+ * before the cell anchors at its first visible index, the grid's start, as the comment's `showAtCell()` does.
+ * Returns `null` when an axis has no visible index at all.
  *
  * @param {CellInViewHost} hot The Handsontable instance.
  * @param {PopupCell} cell The cell, by visual coordinates.
@@ -96,8 +97,8 @@ export function resolvePopupAnchorCell(hot: CellInViewHost, cell: PopupCell, rul
     return cell;
   }
 
-  const row = hot.rowIndexMapper.getNearestNotHiddenIndex(cell.row, -1);
-  const col = hot.columnIndexMapper.getNearestNotHiddenIndex(cell.col, -1);
+  const row = hot.rowIndexMapper.getNearestNotHiddenIndex(cell.row, -1, true);
+  const col = hot.columnIndexMapper.getNearestNotHiddenIndex(cell.col, -1, true);
 
   return row === null || col === null ? null : { row, col };
 }

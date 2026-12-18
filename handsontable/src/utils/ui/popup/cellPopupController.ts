@@ -100,7 +100,7 @@ export interface CellPopupMember {
   hasContent(cell: PopupCell): boolean;
   /**
    * What the popup does when the row or the column of its cell is hidden: the error popup closes, the comment
-   * stands at the nearest visible cell before it (`resolvePopupAnchorCell()`).
+   * stands at the nearest visible cell before it, or at the grid's start (`resolvePopupAnchorCell()`).
    */
   onHiddenCell: PopupHiddenCellRule;
   /**
