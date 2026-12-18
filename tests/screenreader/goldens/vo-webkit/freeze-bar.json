@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T18:12:58.766Z"
+    "at": "2026-12-18T11:40:28.473Z"
   },
   "steps": {
     "f6-to-first-bar": "vertical splitter 2 frozen columns at the start",
@@ -15,6 +15,6 @@
     "f6-to-next-bar": "horizontal splitter 2 frozen rows at the top",
     "arrow-down-grow": "3",
     "home-unfreeze": "0",
-    "escape-to-grid": "c3 table 16 columns 51 rows"
+    "escape-to-grid": "c c3 table 16 columns 51 rows"
   }
 }

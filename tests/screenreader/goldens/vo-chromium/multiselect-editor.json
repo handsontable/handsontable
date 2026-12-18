@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T19:00:04.864Z"
+    "at": "2026-12-18T12:31:47.266Z"
   },
   "steps": {
     "open-editor": "search options for a row 1 search search text field select options for a row 1 group",
@@ -14,7 +14,7 @@
     "arrow-down-second": "alfa unchecked checkbox list 3 items",
     "space-check": "checked alfa checkbox",
     "arrow-down-third": "alto unchecked checkbox list 3 items",
-    "commit-selection": "alpha column 2 row 2 alpha alpha",
-    "back-to-committed": "alpha alfa column 2 row 1 alpha alfa alpha"
+    "commit-selection": "a alpha column 2 row 2 alpha alpha",
+    "back-to-committed": "a alpha alfa column 2 row 1 alpha alfa alpha"
   }
 }

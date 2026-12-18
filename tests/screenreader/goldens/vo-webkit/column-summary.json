@@ -6,17 +6,17 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T18:10:35.970Z"
+    "at": "2026-12-18T11:35:28.644Z"
   },
   "steps": {
-    "arrow-down-data-row": "4",
-    "arrow-down-summary-cell": "read only 10",
+    "arrow-down-data-row": "a 4",
+    "arrow-down-summary-cell": "a read only 10",
     "enter-on-read-only-summary": "",
-    "arrow-right-editable-summary": "100",
-    "arrow-up-source-cell": "40",
+    "arrow-right-editable-summary": "b 100",
+    "arrow-up-source-cell": "b 40",
     "open-editor": "40",
     "select-all": "",
     "type-new-value": "0 50",
-    "commit-to-summary": "110"
+    "commit-to-summary": "b 110"
   }
 }
