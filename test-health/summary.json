@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-18T16:02:26.906Z",
+  "generatedAt": "2026-12-18T17:11:49.425Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 274,
     "needsTicket": 52,
     "quarantined": 1,
-    "entries": 1772
+    "entries": 1818
   },
   "rows": [
     {
@@ -1343,6 +1343,339 @@
       "needsTicket": true
     },
     {
+      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-1",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
+      "line": null,
+      "title": "js-only/filters/tab-navigation-through-action-buttons-1",
+      "count7": 17,
+      "count30": 17,
+      "countAll": 27,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-horizon-dark",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 568a33f983f9",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-2",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
+      "line": null,
+      "title": "js-only/filters/tab-navigation-through-action-buttons-2",
+      "count7": 17,
+      "count30": 17,
+      "countAll": 27,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-horizon-dark",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 01b6b48a6011",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-3",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
+      "line": null,
+      "title": "js-only/filters/tab-navigation-through-action-buttons-3",
+      "count7": 17,
+      "count30": 17,
+      "countAll": 27,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-horizon-dark",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 88b0ee270440",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-4",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
+      "line": null,
+      "title": "js-only/filters/tab-navigation-through-action-buttons-4",
+      "count7": 17,
+      "count30": 17,
+      "countAll": 27,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-horizon-dark",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 d30b74498c7d",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts|js-only/filters/tab-navigation-through-condition-components-1",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
+      "line": null,
+      "title": "js-only/filters/tab-navigation-through-condition-components-1",
+      "count7": 17,
+      "count30": 17,
+      "countAll": 27,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-horizon-dark",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 3faef8405ee6",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts|js-only/filters/tab-navigation-through-condition-components-2",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
+      "line": null,
+      "title": "js-only/filters/tab-navigation-through-condition-components-2",
+      "count7": 17,
+      "count30": 17,
+      "countAll": 32,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-horizon-dark",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 e5c9b8e119e4",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts|js-only/filters/tab-navigation-through-condition-components-3",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
+      "line": null,
+      "title": "js-only/filters/tab-navigation-through-condition-components-3",
+      "count7": 17,
+      "count30": 17,
+      "countAll": 32,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-horizon-dark",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 746ded1fc762",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts|js-only/filters/tab-navigation-through-condition-components-4",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
+      "line": null,
+      "title": "js-only/filters/tab-navigation-through-condition-components-4",
+      "count7": 17,
+      "count30": 17,
+      "countAll": 32,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-horizon-dark",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 d044bd31a0b7",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "visual|visual-tests/tests/js-only/filters/value-list-focused-cell.spec.ts|js-only/filters/value-list-focused-cell-1",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/filters/value-list-focused-cell.spec.ts",
+      "line": null,
+      "title": "js-only/filters/value-list-focused-cell-1",
+      "count7": 17,
+      "count30": 17,
+      "countAll": 27,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium",
+        "js/chromium-theme-horizon",
+        "js/chromium-theme-horizon-dark",
+        "js/chromium-theme-main",
+        "js/chromium-theme-main-dark"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-horizon-dark",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 1f356ca14c39",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
       "tier": "playwright",
       "file": "e2e/date-editor-incomplete-input.spec.ts",
@@ -1372,339 +1705,6 @@
         "leg": "e2e-main",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-1",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
-      "line": null,
-      "title": "js-only/filters/tab-navigation-through-action-buttons-1",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 22,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-horizon-dark",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 568a33f983f9",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-2",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
-      "line": null,
-      "title": "js-only/filters/tab-navigation-through-action-buttons-2",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 22,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-horizon-dark",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 f000d94b1f1f",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-3",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
-      "line": null,
-      "title": "js-only/filters/tab-navigation-through-action-buttons-3",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 22,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-horizon-dark",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 feb659ca58fe",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-4",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
-      "line": null,
-      "title": "js-only/filters/tab-navigation-through-action-buttons-4",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 22,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-horizon-dark",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 4a75bb0c022f",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts|js-only/filters/tab-navigation-through-condition-components-1",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
-      "line": null,
-      "title": "js-only/filters/tab-navigation-through-condition-components-1",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 22,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-horizon-dark",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 3faef8405ee6",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts|js-only/filters/tab-navigation-through-condition-components-2",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
-      "line": null,
-      "title": "js-only/filters/tab-navigation-through-condition-components-2",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 27,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-horizon-dark",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 e5c9b8e119e4",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts|js-only/filters/tab-navigation-through-condition-components-3",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
-      "line": null,
-      "title": "js-only/filters/tab-navigation-through-condition-components-3",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 27,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-horizon-dark",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 746ded1fc762",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts|js-only/filters/tab-navigation-through-condition-components-4",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
-      "line": null,
-      "title": "js-only/filters/tab-navigation-through-condition-components-4",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 27,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-horizon-dark",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 d044bd31a0b7",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/filters/value-list-focused-cell.spec.ts|js-only/filters/value-list-focused-cell-1",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/filters/value-list-focused-cell.spec.ts",
-      "line": null,
-      "title": "js-only/filters/value-list-focused-cell-1",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 22,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-horizon-dark",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 1f356ca14c39",
         "source": "ci"
       },
       "needsTicket": true
@@ -1812,6 +1812,39 @@
       "needsTicket": true
     },
     {
+      "key": "visual|visual-tests/tests/js-only/complex-demo/rtl/open-dropdown-menu.spec.ts|js-only/complex-demo/rtl/open-dropdown-menu-1",
+      "tier": "visual",
+      "file": "visual-tests/tests/js-only/complex-demo/rtl/open-dropdown-menu.spec.ts",
+      "line": null,
+      "title": "js-only/complex-demo/rtl/open-dropdown-menu-1",
+      "count7": 4,
+      "count30": 4,
+      "countAll": 5,
+      "runs30": 4,
+      "flakyRuns30": 0,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "js/chromium-theme-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T17:10:54Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50325286182",
+        "branch": "feature/DEV-4268_Menu-rebuild",
+        "leg": "js/chromium-theme-main",
+        "status": "failed",
+        "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 edc5a9c7fb45",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "playwright|e2e/comments-editor-resize-alternatives.spec.ts|Comment editor resizing without a drag › the size is saved to the comment like the size of a drag",
       "tier": "playwright",
       "file": "e2e/comments-editor-resize-alternatives.spec.ts",
@@ -1840,39 +1873,6 @@
         "leg": "e2e-classic",
         "status": "flaky",
         "error": "Error: expect(received).toBe(expected) // Object.is equality",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/complex-demo/rtl/open-dropdown-menu.spec.ts|js-only/complex-demo/rtl/open-dropdown-menu-1",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/complex-demo/rtl/open-dropdown-menu.spec.ts",
-      "line": null,
-      "title": "js-only/complex-demo/rtl/open-dropdown-menu-1",
-      "count7": 3,
-      "count30": 3,
-      "countAll": 4,
-      "runs30": 3,
-      "flakyRuns30": 0,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "js/chromium-theme-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-18T16:01:28Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50316715880",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "js/chromium-theme-main",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 2897a66a4132",
         "source": "ci"
       },
       "needsTicket": true
