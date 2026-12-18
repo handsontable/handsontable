@@ -1,4 +1,5 @@
 @use "../utils/mixins";
+@use "./z-index-map";
 
 // Handsontable Base Row and Col
 
@@ -178,9 +179,10 @@
         content: "";
         position: absolute;
         inset: 0;
-        z-index: 190;
         border: 2px solid var(--ht-accent-color);
         pointer-events: none;
+
+        @include z-index-map.apply-z-index("ht_root_focus_ring");
       }
     }
   }
