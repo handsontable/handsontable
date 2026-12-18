@@ -722,23 +722,40 @@ export class Menu {
   }
 
   /**
-   * Returns the number of items the open menu shows at once, for Page Up and Page Down: the items that fit in
-   * the menu's visible height, at least one.
+   * Returns the number of items a Page Up or Page Down moves by: the drawn items, separators included, whose boxes
+   * fit in the menu's visible height, counted from the item the move starts at, in the direction of the move, at least one. The
+   * navigator steps by index and a separator is an index of its own, 1px tall, so a count made from the height of
+   * one item stopped a page short of the end in a menu with separators.
    *
+   * @param {number} [direction=1] `1` for Page Down, `-1` for Page Up.
    * @returns {number}
    */
-  countVisibleItems(): number {
+  countVisibleItems(direction = 1): number {
     const list = this.#list?.element;
 
     if (!list || this.#items.length === 0) {
       return 1;
     }
 
-    const first = list.querySelector<HTMLElement>(':scope > li:not(.ht-menu__item--separator)');
-    const itemHeight = first?.offsetHeight ?? 0;
     const visibleHeight = Math.min(list.clientHeight, this.container.ownerDocument.documentElement.clientHeight);
+    const items = list.children;
+    let filled = 0;
+    let count = 0;
 
-    return itemHeight > 0 ? Math.max(1, Math.floor(visibleHeight / itemHeight)) : this.#items.length;
+    // The navigator's cursor, which a resting pointer moves without making the item current: the move starts there.
+    const start = Math.max(0, this.getNavigator()?.getCurrentPage() ?? -1);
+
+    for (let index = start; index >= 0 && index < items.length; index += direction) {
+      filled += (items[index] as HTMLElement).offsetHeight;
+
+      if (filled > visibleHeight) {
+        break;
+      }
+
+      count += 1;
+    }
+
+    return Math.max(1, count);
   }
 
   /**

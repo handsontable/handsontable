@@ -121,7 +121,7 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
     }
   }, {
     keys: [['PageUp']],
-    callback: () => menu.getNavigator()?.toPreviousPage(menu.countVisibleItems()),
+    callback: () => menu.getNavigator()?.toPreviousPage(menu.countVisibleItems(-1)),
   }, {
     keys: [['PageDown']],
     callback: () => menu.getNavigator()?.toNextPage(menu.countVisibleItems()),

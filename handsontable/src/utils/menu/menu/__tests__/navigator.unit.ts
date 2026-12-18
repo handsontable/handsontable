@@ -91,6 +91,27 @@ describe('Menu navigator', () => {
     expect(selected).toEqual([0, 2, 5, 5, 0]);
   });
 
+  it('lands past its target on a page move when nothing up to the target is reachable', () => {
+    const { navigator, selected } = createNavigator(['item', 'skip', 'item']);
+
+    navigator.toFirstItem();
+    // The target (index 1) is a separator and so is everything between it and the start.
+    navigator.toNextPage(1);
+    navigator.toPreviousPage(1);
+
+    expect(selected).toEqual([0, 2, 0]);
+  });
+
+  it('stays where it is on a page move when no other item is reachable', () => {
+    const { navigator, selected } = createNavigator(['skip', 'item', 'skip', 'skip']);
+
+    navigator.toFirstItem();
+    navigator.toNextPage(1);
+    navigator.toPreviousPage(1);
+
+    expect(selected).toEqual([1, 1, 1]);
+  });
+
   it('reports the page cursor, which a hover moves without making the item current', () => {
     const { navigator, selected } = createNavigator(['item', 'item', 'item', 'item']);
 
