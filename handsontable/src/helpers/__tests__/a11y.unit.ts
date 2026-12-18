@@ -236,6 +236,40 @@ describe('rebuildAccessibilityObject of an owned element', () => {
     cleanUp();
   });
 
+  it('finds the owner of an element whose id holds a quote and a backslash', () => {
+    const frames = captureFrames();
+    const { row, owned, cleanUp } = createOwningRow();
+    const id = 'owned"header\\1';
+
+    owned.id = id;
+    row.setAttribute('aria-owns', `${id} own-cell`);
+    rebuildAccessibilityObject(owned);
+    frames.runFrame();
+
+    expect(row.hasAttribute('aria-owns')).toBe(false);
+
+    frames.runFrame();
+
+    expect(row.getAttribute('aria-owns')).toBe(`${id} own-cell`);
+    frames.restore();
+    cleanUp();
+  });
+
+  it.each([
+    ['a line feed', '\n'],
+    ['a carriage return', '\r'],
+    ['a form feed', '\f'],
+  ])('does not throw for an element whose id holds %s, which ends a CSS string', (_, lineBreak) => {
+    const frames = captureFrames();
+    const { owned, cleanUp } = createOwningRow();
+
+    owned.id = `owned${lineBreak}header`;
+
+    expect(() => rebuildAccessibilityObject(owned)).not.toThrow();
+    frames.restore();
+    cleanUp();
+  });
+
   it('schedules nothing for an element no row owns', () => {
     const frames = captureFrames();
     const TD = createCell();

@@ -117,8 +117,11 @@ function findOwner(element: HTMLElement): Element | null {
     return null;
   }
 
-  // Inside a quoted attribute value only a quote, a backslash and a line break need escaping.
-  const id = element.id.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ');
+  // Inside a quoted attribute value a quote, a backslash and a line break need escaping; a line break is any of
+  // LF, CR and FF in CSS, and an unescaped one ends the string, so `querySelector` would throw.
+  const id = element.id
+    .replace(/["\\]/g, '\\$&')
+    .replace(/[\n\r\f]/g, char => `\\${char.charCodeAt(0).toString(16)} `);
 
   return root.querySelector(`[aria-owns~="${id}"]`);
 }
