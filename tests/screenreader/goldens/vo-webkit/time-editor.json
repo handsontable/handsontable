@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T17:42:33.279Z"
+    "at": "2026-12-18T10:58:32.824Z"
   },
   "steps": {
-    "open-editor": "",
+    "open-editor": "9 hour stepper",
     "type-time": "45",
-    "commit-time": "10 15 am",
-    "back-to-committed": "12 30 am",
+    "commit-time": "time 10 15 am",
+    "back-to-committed": "time 12 30 am",
     "reopen-editor": "12 hour stepper",
-    "cancel-edit": "12 30 am"
+    "cancel-edit": "time 12 30 am"
   }
 }

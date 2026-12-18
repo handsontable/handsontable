@@ -6,14 +6,14 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T18:29:48.862Z"
+    "at": "2026-12-18T11:48:54.272Z"
   },
   "steps": {
-    "open-menu": "",
-    "end-to-alignment": "alignment collapsed menu item group context menu menu",
+    "open-menu": "insert row above menu item group context menu menu",
+    "end-to-alignment": "alignment collapsed menu item group",
     "open-submenu": "alignment expanded menu item group",
     "down-to-center": "center menu item group",
     "close-submenu": "alignment collapsed menu item group",
-    "close-menu": "alice column 2 row 1 alice 34 oslo tree grid 4 columns 5 rows"
+    "close-menu": "name alice column 2 row 1 alice 34 oslo tree grid 4 columns 5 rows"
   }
 }

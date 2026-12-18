@@ -6,12 +6,12 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T17:36:59.587Z"
+    "at": "2026-12-18T10:53:21.193Z"
   },
   "steps": {
-    "open-editor": "",
+    "open-editor": "search options for a row 1 search search text field select options for a row 1 group",
     "search-narrow": "t 1 choice available alto lt",
     "search-no-match": "z no results found ltz",
-    "close-search": "alpha"
+    "close-search": "a alpha"
   }
 }

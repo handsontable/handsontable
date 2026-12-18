@@ -6,17 +6,17 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T17:48:26.945Z"
+    "at": "2026-12-18T11:04:37.337Z"
   },
   "steps": {
-    "dialog-opens": "",
-    "tab-ok": "ok button confirm this is a confirm web alert dialog",
+    "dialog-opens": "cancel button confirm this is a confirm web alert dialog",
+    "tab-ok": "ok button",
     "tab-past-ok": "cancel button",
     "shift-tab-ok": "ok button",
-    "escape-closes": "country 1 table 5 columns",
-    "arrow-down-after-close": "country 2",
+    "escape-closes": "country country 1 table 5 columns",
+    "arrow-down-after-close": "country country 2",
     "dialog-opens-again": "cancel button confirm this is a confirm web alert dialog",
     "tab-ok-again": "ok button",
-    "enter-ok": "country 2 table 5 columns"
+    "enter-ok": "country country 2 table 5 columns"
   }
 }

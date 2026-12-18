@@ -6,21 +6,21 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T17:57:47.583Z"
+    "at": "2026-12-18T11:21:55.415Z"
   },
   "steps": {
-    "tab-address-box": "",
+    "tab-address-box": "c1 insertion on word c1 between characters and cell address edit text",
     "tab-formula-input": "a1 b1 formula editor list box pop up collapsed combo box",
-    "tab-into-grid": "3 formula a1 b1 table 4 columns",
+    "tab-into-grid": "c 3 formula a1 b1 table 4 columns",
     "open-editor": "a1 b1 formula editor list box pop up collapsed combo box",
     "select-formula-text": "",
-    "type-function-prefix": "su",
+    "type-function-prefix": "u su",
     "type-named-prefix": "m summ",
     "erase-to-function": "m",
-    "open-function-help": "sum collapsed sum",
+    "open-function-help": "collapsed sum",
     "close-function-help": "",
-    "cancel-edit": "3 formula a1 b1",
-    "move-down": "5 formula a2 b1",
-    "error-cell": "name function name nope not recognized name formula nope a3 n check invalid data"
+    "cancel-edit": "c 3 formula a1 b1",
+    "move-down": "c 5 formula a2 b1",
+    "error-cell": "c name function name nope not recognized name formula nope a3 n check invalid data"
   }
 }

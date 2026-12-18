@@ -6,11 +6,11 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T17:52:20.580Z"
+    "at": "2026-12-18T11:08:36.409Z"
   },
   "steps": {
-    "tab-to-badge": "",
-    "shift-tab-to-grid": "c1",
+    "tab-to-badge": "link powered by handsontable datagrid",
+    "shift-tab-to-grid": "c c1 table 4 columns",
     "tab-to-badge-again": "link powered by handsontable datagrid"
   }
 }

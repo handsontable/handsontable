@@ -11,7 +11,7 @@
       "id": "arrow-up-unchecked",
       "action": {"press": "ArrowUp"},
       "expect": [["unchecked", "not checked"], ["done"]],
-      "note": "The setup turns the header checkbox off: its name, `Check all (2 of 5 checked)`, is read as the column's name on every cell by NVDA with Chromium and VoiceOver, so its word `checked` would satisfy every state group below. The header checkbox is the row selection scenarios' surface. The grid starts on Task 1's cell, the only checked one; ArrowUp reads Task 0's, unchecked. Each cell's checkbox carries its state in its name (`Checked`, `Unchecked`). Finding: VoiceOver says nothing on this first arrow key, on both browsers, with the header checkbox on and off."
+      "note": "The setup turns the header checkbox off: its name, `Check all (2 of 5 checked)`, is read as the column's name on every cell by NVDA with Chromium and VoiceOver, so its word `checked` would satisfy every state group below. The header checkbox is the row selection scenarios' surface. The grid starts on Task 1's cell, the only checked one; ArrowUp reads Task 0's, unchecked. Each cell's checkbox carries its state in its name (`Checked`, `Unchecked`)."
     },
     {
       "id": "space-check",

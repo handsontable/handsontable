@@ -12,7 +12,7 @@
       "id": "arrow-up-to-header",
       "action": {"press": "ArrowUp"},
       "expect": [["price"]],
-      "note": "Navigable headers let ArrowUp enter the Price column header. VoiceOver with WebKit says nothing on this first arrow key, as on the first key of other scenarios."
+      "note": "Navigable headers let ArrowUp enter the Price column header."
     },
     {
       "id": "f2-open-field",

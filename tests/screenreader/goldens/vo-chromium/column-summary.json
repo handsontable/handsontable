@@ -6,17 +6,17 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T18:17:05.676Z"
+    "at": "2026-12-18T12:05:48.185Z"
   },
   "steps": {
-    "arrow-down-data-row": "4 column 2 row 4 4 40 d",
-    "arrow-down-summary-cell": "read only 10 column 2 row 5 10 100 e",
+    "arrow-down-data-row": "a 4 column 2 row 4 4 40 d",
+    "arrow-down-summary-cell": "a read only 10 column 2 row 5 10 100 e",
     "enter-on-read-only-summary": "",
-    "arrow-right-editable-summary": "100 column 3 row 5 10 100 e",
-    "arrow-up-source-cell": "40 column 3 row 4 4 40 d",
+    "arrow-right-editable-summary": "b 100 column 3 row 5 10 100 e",
+    "arrow-up-source-cell": "b 40 column 3 row 4 4 40 d",
     "open-editor": "b row 4 text entry area 40 insertion at end of text",
     "select-all": "",
     "type-new-value": "",
-    "commit-to-summary": "110 column 3 row 5 10 110 e"
+    "commit-to-summary": "b 110 column 3 row 5 10 110 e"
   }
 }

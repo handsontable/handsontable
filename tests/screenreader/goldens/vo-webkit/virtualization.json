@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T17:17:28.413Z"
+    "at": "2026-12-18T10:35:19.590Z"
   },
   "steps": {
-    "page-down": "",
-    "page-down-again": "a7",
-    "to-last-row": "a200",
-    "arrow-up": "a199",
-    "to-first-row": "a1"
+    "page-down": "alpha a4",
+    "page-down-again": "alpha a7",
+    "to-last-row": "alpha a200",
+    "arrow-up": "alpha a199",
+    "to-first-row": "alpha a1"
   }
 }

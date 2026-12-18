@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T18:44:48.724Z"
+    "at": "2026-12-18T12:10:33.952Z"
   },
   "steps": {
     "f6-to-first-bar": "vertical splitter 2",
@@ -15,6 +15,6 @@
     "f6-to-next-bar": "horizontal splitter 2",
     "arrow-down-grow": "3",
     "home-unfreeze": "0",
-    "escape-to-grid": "c3 column 4 row 3 a3 b3 c3 d3 e3 f3 g3 h3 i3 j3 tree grid 16 columns 11 rows"
+    "escape-to-grid": "c c3 column 4 row 3 a3 b3 c3 d3 e3 f3 g3 h3 i3 j3 tree grid 16 columns 11 rows"
   }
 }

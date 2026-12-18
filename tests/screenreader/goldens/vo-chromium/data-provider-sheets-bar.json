@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T18:47:00.820Z"
+    "at": "2026-12-18T12:07:20.714Z"
   },
   "steps": {
     "tab-loading-overlay": "loading data please wait website group busy group",
@@ -18,6 +18,6 @@
     "server-fails": "could not load data cus failed refetch close",
     "f6-refetch": "could not load data and 3 more items alert refetch button",
     "enter-refetch": "customers menu pop up collapsed current item button sheets group loading data",
-    "server-answers": "cus 01 column 2 row 1 cus 01 2 customers tree grid 3 columns 6 rows data loaded"
+    "server-answers": "data loaded"
   }
 }

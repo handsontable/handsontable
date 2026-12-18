@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T18:38:32.883Z"
+    "at": "2026-12-18T11:57:59.923Z"
   },
   "steps": {
     "arrow-up-to-header": "check all 1 of 5 checked done column 3 row task check all 1 of 5 checked done",
     "space-check-all": "",
     "space-uncheck-all": "",
-    "arrow-down-to-cell": "unchecked column 3 row 1 task 0 unchecked",
+    "arrow-down-to-cell": "check all 0 of 5 checked done unchecked column 3 row 1 task 0 unchecked",
     "space-check-one": "",
     "arrow-up-header-mixed": "check all 1 of 5 checked done column 3 row task check all 1 of 5 checked done"
   }

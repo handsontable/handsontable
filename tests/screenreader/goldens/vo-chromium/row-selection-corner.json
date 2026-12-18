@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T18:40:39.529Z"
+    "at": "2026-12-18T12:00:14.427Z"
   },
   "steps": {
     "arrow-left-row-checkbox": "select row 1 column 2 row 1 select row 1 a1 b1 c1",
@@ -15,8 +15,8 @@
     "space-select-all": "5 of 5 rows selected",
     "space-clear-all": "0 of 5 rows selected",
     "arrow-down-row-header": "select row 1 column 2 row 1 select row 1 a1 b1 c1",
-    "arrow-right-cell": "a1 column 3 row 1 select row 1 a1 b1 c1",
+    "arrow-right-cell": "a a1 column 3 row 1 select row 1 a1 b1 c1",
     "select-all-cells": "all cells selected",
-    "arrow-down-after-select-all": "a2 column 3 row 2 select row 2 a2 b2 c2"
+    "arrow-down-after-select-all": "a a2 column 3 row 2 select row 2 a2 b2 c2"
   }
 }

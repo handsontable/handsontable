@@ -6,16 +6,16 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T17:49:42.627Z"
+    "at": "2026-12-18T11:10:50.430Z"
   },
   "steps": {
-    "arrow-up-to-header": "",
+    "arrow-up-to-header": "this is a very long header title menu pop up",
     "arrow-up-to-group": "header title expanded",
     "arrow-right-next-group": "i j expanded",
     "arrow-down-into-group": "i2 menu pop up",
     "arrow-left-lowest-level": "h2 menu pop up",
     "arrow-up-middle-level": "h",
     "arrow-down-lowest-again": "h2 menu pop up",
-    "arrow-down-to-cell": "h1"
+    "arrow-down-to-cell": "h2 h1"
   }
 }

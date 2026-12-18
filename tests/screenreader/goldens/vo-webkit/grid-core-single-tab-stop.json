@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-15T17:13:56.327Z"
+    "at": "2026-12-18T10:31:49.883Z"
   },
   "steps": {
-    "tab-out-forward": "",
-    "shift-tab-back-in": "28",
-    "arrow-left": "bruno",
+    "tab-out-forward": "after the grid button",
+    "shift-tab-back-in": "age 28 table 4 columns",
+    "arrow-left": "name bruno",
     "tab-out-backward": "before the grid button",
-    "tab-back-in": "bruno table 4 columns"
+    "tab-back-in": "name bruno table 4 columns"
   }
 }
