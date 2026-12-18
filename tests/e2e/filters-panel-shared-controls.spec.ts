@@ -191,12 +191,13 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
   }
 
   // An application can still build the 19.x button markup itself; the Filters styles draw it, so a rule of the
-  // host page for a bare `input` must not reach it.
+  // host page for a bare `input` must not reach it. The Filters styles set the padding and the border of that
+  // markup themselves, so the proof reads properties only the guard resets.
   test('a host rule for `input` does not reach a 19.x button an application builds', async({ page, theme, bundle }) => {
     const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
 
     await grid.goto();
-    await page.addStyleTag({ content: 'input { border: 7px solid rgb(255, 0, 0); padding: 23px; }' });
+    await page.addStyleTag({ content: 'input { margin: 13px; letter-spacing: 9px; }' });
     await grid.openMenuWithKeyboard(0, 0);
 
     const legacy = await grid.menu.evaluate((menuElement) => {
@@ -215,15 +216,15 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
       const read = (element: HTMLElement) => {
         const style = getComputedStyle(element);
 
-        return { border: style.borderTopWidth, padding: style.paddingTop };
+        return { margin: style.marginTop, letterSpacing: style.letterSpacing };
       };
 
       return { guarded: read(input), host: read(outside) };
     });
 
     // The control outside the grid proves the host rule is live.
-    expect(legacy.host).toEqual({ border: '7px', padding: '23px' });
-    expect(legacy.guarded.border).not.toBe('7px');
-    expect(legacy.guarded.padding).not.toBe('23px');
+    expect(legacy.host).toEqual({ margin: '13px', letterSpacing: '9px' });
+    expect(legacy.guarded.margin).not.toBe('13px');
+    expect(legacy.guarded.letterSpacing).not.toBe('9px');
   });
 });
