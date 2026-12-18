@@ -149,6 +149,12 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   rows are read from the data array itself (`#readRawRecord()`), never through `modifyRowData`, whose
   listener may return a new object per call. Identity, not values: a session with marks only is checked too, and an equal value on another
   record is not taken for the same one. Rows spliced off the end keep it (`suppressedShifts`).
+  A noted row the update cut off the end is a second case: the mapper trims the record map before
+  `afterUpdateData`, so `hasMovedRecords()` never sees its note. `#onBeforeUpdateData` takes the notes
+  (`Structure#takeNotedRecords()`) and `Structure#hasCutOffMovedRecords()` ends the session when such a record
+  is still in the array (a row spliced off the middle moved it up), by identity or by its id. The warning asks
+  whether changes were pending before the update too: by `afterUpdateData` the store has dropped the cells of
+  the rows past the new end, and `hasChanges()` may already be `false`.
 - **Marked rows do not count against `maxRows`.** `CellValueOverlay#countRowsPendingRemoval()` (read from
   `Structure#markedRowCount`, no list built: `DataMap#getLength()` asks it on every `countRows()`) lowers the
   count both insert guards compare (`core.ts` `alter()`, `DataMap#createRow()`) and raises the `getLength()`

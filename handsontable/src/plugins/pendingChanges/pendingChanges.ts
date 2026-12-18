@@ -57,6 +57,7 @@ import {
   type StructureAxis,
   type StructureSnapshot,
 } from './structure';
+import type { NotedRecord } from './structure';
 import { LICENSE } from './feature.generated';
 import { toOverlayProp } from '../../dataMap/dataSource';
 import { countLowerIndexes, getFirstInsertedIndex } from '../../translations/indexShift';
@@ -848,6 +849,15 @@ export class PendingChanges extends BasePlugin {
    * the session holds, or `null` outside an update.
    */
   #rowCountBeforeUpdate: number | null = null;
+  /**
+   * The records of the rows of the session before a data update, by physical row (`Structure#takeNotedRecords()`),
+   * or `null` outside an update and with nothing pending.
+   */
+  #notedBeforeUpdate: ReadonlyArray<NotedRecord | null | undefined> | null = null;
+  /**
+   * Whether changes were pending right before a data update.
+   */
+  #hadChangesBeforeUpdate = false;
   /**
    * Whether a write no change set holds back (`setSourceDataAtCell()`) put the first value of a session in the
    * store: `afterStartChanges` is owed, and the operation's settle fires it (`#reportChanges()`).
@@ -5242,17 +5252,23 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Notes the number of physical rows before a data update rebuilds the index maps.
+   * Notes the number of physical rows, and the records of the rows of the session, before a data update
+   * rebuilds the index maps.
    */
   #onBeforeUpdateData = () => {
     this.#rowCountBeforeUpdate = this.hot.rowIndexMapper.getNumberOfIndexes();
+    this.#hadChangesBeforeUpdate = this.hasChanges();
+    this.#notedBeforeUpdate = this.#structure !== null && this.#hadChangesBeforeUpdate ?
+      this.#structure.takeNotedRecords() : null;
   };
 
   /**
    * Tells whether the same array came back from a data update with its records moved: a row that holds a
    * pending cell or carries a flag holds another row object than when it joined the session (rows were spliced
    * off ahead of it in place, or the array was reordered). Rows spliced off the end move no record, and the
-   * index maps drop their flags and records and the store their cells, so the session goes on. Compared by
+   * index maps drop their flags and records and the store their cells, so the session goes on. Unless a row
+   * the update cut off the end is still in the array at a lower index (a row spliced off the middle moved it
+   * up): the records noted before the update tell (`Structure#hasCutOffMovedRecords()`). Compared by
    * identity, so a session with marks only is checked too, and an equal value on another record is not taken
    * for the same record. The row count does not decide it: rows spliced off and as many appended, or a
    * `reverse()`, keep the count and move every record.
@@ -5269,10 +5285,21 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    return this.#structure?.hasMovedRecords(
-      physicalRow => this.#readRawRecord(physicalRow),
-      physicalRow => this.#readKeyedRowId(physicalRow),
-    ) === true;
+    const structure = this.#structure;
+    const notedBefore = this.#notedBeforeUpdate;
+    const readId = (physicalRow: number) => this.#readKeyedRowId(physicalRow);
+
+    if (structure === null) {
+      return false;
+    }
+
+    if (structure.hasMovedRecords(physicalRow => this.#readRawRecord(physicalRow), readId)) {
+      return true;
+    }
+
+    const rows = this.hot._getDataSource().data as unknown;
+
+    return notedBefore !== null && Array.isArray(rows) && structure.hasCutOffMovedRecords(notedBefore, rows, readId);
   }
 
   /**
@@ -5287,16 +5314,22 @@ export class PendingChanges extends BasePlugin {
    */
   #onAfterUpdateData = (data: unknown) => {
     const rowCountBefore = this.#rowCountBeforeUpdate;
+    const keepsSession = data === this.#sessionData && !this.#hasShiftedRecords(rowCountBefore);
+    // Asked before the update too: an update that brings fewer rows has dropped the pending cells of the rows
+    // past the new end by now, and with them, maybe, all the session held.
+    const hadChanges = this.#hadChangesBeforeUpdate || this.hasChanges();
 
     this.#rowCountBeforeUpdate = null;
+    this.#notedBeforeUpdate = null;
+    this.#hadChangesBeforeUpdate = false;
 
-    if (data === this.#sessionData && !this.#hasShiftedRecords(rowCountBefore)) {
+    if (keepsSession) {
       return;
     }
 
     this.#sessionData = data;
 
-    if (this.hasChanges()) {
+    if (hadChanges) {
       warnOnce(this.hot, 'pendingChanges.dataReplaced',
         'PendingChanges: updateData() or updateSettings() replaced the data while changes were pending. ' +
         'They were dropped. Commit or discard before replacing the data, or pass the same array.');

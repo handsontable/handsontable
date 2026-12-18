@@ -225,6 +225,63 @@ describe('PendingChanges when the data is replaced', () => {
     expect(hot.getData()).toEqual([['r3', 'x'], ['r2', 'x'], ['r1', 'x'], ['r0', 'x']]);
   });
 
+  it('ends the session when a row spliced off the middle moves the last row with its pending cell', () => {
+    const data = [['r0', 'a'], ['r1', 'b'], ['r2', 'c'], ['r3', 'd']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(3, 1, 'EDIT-r3');
+    data.splice(1, 1);
+    hot.updateData(data);
+
+    // Record r3 is at index 2 now, and index 3 is gone: its edit would be dropped without a word.
+    expect(plugin.hasChanges()).toBe(false);
+    expect(hot.getData()).toEqual([['r0', 'a'], ['r2', 'c'], ['r3', 'd']]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('replaced the data while changes were pending'));
+  });
+
+  it('ends the session when a row spliced off the middle moves the last row of object data', () => {
+    const data = [{ name: 'r0' }, { name: 'r1' }, { name: 'r2' }, { name: 'r3' }];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(3, 0, 'EDIT-r3');
+    data.splice(1, 1);
+    hot.updateData(data);
+
+    expect(plugin.hasChanges()).toBe(false);
+    expect(hot.getDataAtCol(0)).toEqual(['r0', 'r2', 'r3']);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('replaced the data while changes were pending'));
+  });
+
+  it('ends the session when a row spliced off the middle moves the last, marked row', () => {
+    const data = [['r0'], ['r1'], ['r2'], ['r3']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.alter('remove_row', 3, 1);
+    data.splice(1, 1);
+    hot.updateData(data);
+
+    expect(plugin.hasChanges()).toBe(false);
+    expect(data).toEqual([['r0'], ['r2'], ['r3']]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('replaced the data while changes were pending'));
+  });
+
+  it('keeps the session when the row spliced off the end held a pending cell: its record is gone', () => {
+    const data = [['r0', 'a'], ['r1', 'b'], ['r2', 'c'], ['r3', 'd']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(0, 1, 'EDIT-r0');
+    hot.setDataAtCell(3, 1, 'EDIT-r3');
+    data.splice(3, 1);
+    hot.updateData(data);
+
+    expect(plugin.getChanges().cells.map(cell => [cell.physicalRow, cell.newValue])).toEqual([[0, 'EDIT-r0']]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('keeps the session when the same rows come back and a modifyRowData listener hands out copies', () => {
     const data = [['r0', 'x'], ['r1', 'x'], ['r2', 'x']];
     const hot = createGrid({ data });
@@ -294,6 +351,19 @@ describe('PendingChanges when the data is replaced', () => {
 
       // A generated id belongs to the row index, so it cannot tell the record apart.
       expect(plugin.hasChanges()).toBe(false);
+    });
+
+    it('ends the session when the last row, replaced by a copy with its id, moved up after a middle splice', () => {
+      const data = [{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'c' }];
+      const hot = createGrid({ data, rowId: 'id', columns: [{ data: 'id' }, { data: 'name' }] });
+      const plugin = hot.getPlugin('pendingChanges');
+
+      hot.setDataAtCell(2, 1, 'EDIT-3');
+      data.splice(1, 2, { id: 3, name: 'c' });
+      hot.updateData(data);
+
+      expect(plugin.hasChanges()).toBe(false);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('replaced the data while changes were pending'));
     });
   });
 

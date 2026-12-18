@@ -43,7 +43,7 @@ const RECORD_MAP_NAME = 'pendingChanges.records';
  * What the record map keeps for a row: the row object it held when it joined the session, and the id the
  * `rowId` option read from it (`null` when the option reads none).
  */
-interface NotedRecord {
+export interface NotedRecord {
   record: unknown;
   id: unknown;
 }
@@ -284,6 +284,57 @@ export class StructureState {
       if (noted !== null && noted !== undefined && readRecord(physicalRow) !== noted.record &&
           (noted.id === null || noted.id === undefined || !Object.is(readId(physicalRow), noted.id))) {
         return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Returns the noted records by physical row, as they are now. Taken before a data update rebuilds the index
+   * maps: an update that brings fewer rows trims the map, and the notes of the rows past the new end with it.
+   *
+   * @returns {Array} The noted record of each physical row, `null` for a row with none.
+   */
+  takeNotedRecords(): ReadonlyArray<NotedRecord | null | undefined> {
+    return (this.#records.getValues() as Array<NotedRecord | null | undefined>).slice();
+  }
+
+  /**
+   * Tells whether a noted row the data update cut off the end lives on at a lower index: rows were spliced
+   * off ahead of it in place, so its record moved up and its index is gone. `hasMovedRecords()` cannot see
+   * it, since the map lost the note with the index. A record that is not in the data source anymore was
+   * removed with its row, and takes its pending cells and its flag with it.
+   *
+   * @param {Array} notedBefore The noted records before the update (`takeNotedRecords()`).
+   * @param {Array} rows The rows the data source holds now.
+   * @param {Function} readId Returns the id the `rowId` option reads from a row now, `null` for none.
+   * @returns {boolean}
+   */
+  hasCutOffMovedRecords(
+    notedBefore: ReadonlyArray<NotedRecord | null | undefined>, rows: readonly unknown[],
+    readId: (physicalRow: number) => unknown,
+  ): boolean {
+    let records: Set<unknown> | null = null;
+    let ids: Set<unknown> | null = null;
+
+    for (let physicalRow = rows.length; physicalRow < notedBefore.length; physicalRow += 1) {
+      const noted = notedBefore[physicalRow];
+
+      if (noted !== null && noted !== undefined) {
+        records ??= new Set(rows);
+
+        if (records.has(noted.record)) {
+          return true;
+        }
+
+        if (noted.id !== null && noted.id !== undefined) {
+          ids ??= new Set(rows.map((row, index) => readId(index)));
+
+          if (ids.has(noted.id)) {
+            return true;
+          }
+        }
       }
     }
 
