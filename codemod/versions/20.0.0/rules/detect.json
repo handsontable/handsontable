@@ -148,7 +148,7 @@
       "guide": "the-filter-by-value-list-is-a-list-of-checkboxes",
       "example": {
         "before": ".htUISelectAll a { text-decoration: underline; }",
-        "after": ".handsontable .htUISelectAll button { text-decoration: underline; }"
+        "after": ".handsontable .htUISelectAll { text-decoration: underline; }"
       },
       "match": {
         "selector": "\\.htUIMultipleSelectHot(?![\\w-])|\\.htUI(?:SelectAll|ClearAll)(?![\\w-])(?:[.#:][\\w-]+(?:\\([^)]*\\))?|\\[[^\\]]*\\])*(?:\\s+|\\s*>\\s*)a(?![\\w-])|\\.htUIMultipleSelect(?![\\w-])[^'\"`,{};]*?(?:\\.htCheckboxRenderer(?:Label|Input)(?![\\w-])|(?:\\s|>)(?:table|tbody|tr|td)(?![\\w-]))"

@@ -2929,7 +2929,8 @@ export class Filters extends BasePlugin {
    * Lists the ids of the components the `panel` and `conditions` settings pick for the column the menu is built
    * for, in drawing order, whether or not a component is hidden for now (the second condition waits for the
    * first). Only these components take the column's saved state, and only their values are submitted: a part
-   * the panel does not draw cannot change the column's conditions.
+   * the panel does not draw keeps the conditions the column holds, but the operator it does not draw reads as AND,
+   * as in 19.0.0, so `a OR b` becomes `x AND b` once the first condition is edited with `conditions: 1`.
    *
    * @returns {string[]}
    */

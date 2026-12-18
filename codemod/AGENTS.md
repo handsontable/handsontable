@@ -1034,7 +1034,7 @@ mark of the grid).
 - `20.0.0/filters-value-list-checkboxes` (guide section 12) reports `.htUIMultipleSelectHot`, an `a` under
   `.htUISelectAll` or `.htUIClearAll` (descendant or child), and, in a selector that starts at `.htUIMultipleSelect`,
   `.htCheckboxRendererLabel`, `.htCheckboxRendererInput`, or a `table`, `tbody`, `tr`, or `td` element. The 20.0
-  classes (`.ht-filters-value-list__item`, `.htUISelectAll button`), `.htUIMultipleSelectSearch`, and the renderer's
+  classes (`.ht-filters-value-list__item`, and `.htUISelectAll` on the button itself), `.htUIMultipleSelectSearch`, and the renderer's
   classes outside the list (a checkbox cell keeps them) stay silent. The selector may wrap over lines between the two parts.
 - `20.0.0/multi-select-editor-shared-controls` (guide section 14) reports a `div` or a `label` in an `li` that follows
   `.ht-multi-select-editor` in the same selector (`li div input`, `li > div > input`, `li label`, `li label[for]`), and
