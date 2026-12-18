@@ -19,6 +19,13 @@ export interface CellPopupBounds {
  * Where a popup anchored at a cell goes, in viewport coordinates (the popup is `position: fixed`), and the size it is
  * capped to when the limit is smaller than the popup.
  */
+export interface CellPopupPosition {
+  left: number;
+  top: number;
+  maxWidth?: number;
+  maxHeight?: number;
+}
+
 /**
  * The band edges a cell crosses on the block axis: the edge under the column header and the frozen top rows
  * (`top`), and the edge over the frozen bottom rows (`bottom`).
@@ -26,13 +33,6 @@ export interface CellPopupBounds {
 export interface CellPopupBandCrossing {
   top: boolean;
   bottom: boolean;
-}
-
-export interface CellPopupPosition {
-  left: number;
-  top: number;
-  maxWidth?: number;
-  maxHeight?: number;
 }
 
 /**
