@@ -1,4 +1,4 @@
-import { type Page, type Locator } from '@playwright/test';
+import { type Page, type Locator, expect } from '@playwright/test';
 import { awaitBundle, awaitFixtureBuilt, BUNDLE_POLLING_MS, type Bundle } from '../bundle';
 import { flattenAxTree } from '../../a11y/checks/ax-tree';
 import { gridRows, structureFindings } from '../../lib/aria-tree.mjs';
@@ -341,6 +341,30 @@ export class FrozenEdgesPage {
   }
 
   /**
+   * Turns the wheel over the main table's rows, one step at a time, and waits after each step for the
+   * rows to scroll and for the frame that draws them.
+   *
+   * @param steps The number of wheel steps.
+   * @param deltaY The distance of one step in pixels.
+   */
+  async wheelRows(steps: number, deltaY: number): Promise<void> {
+    const holder = this.page.locator('.ht_master .wtHolder').first();
+    const scrollTop = () => holder.evaluate(element => element.scrollTop);
+
+    await holder.hover();
+
+    for (let step = 0; step < steps; step++) {
+      const before = await scrollTop();
+
+      await this.page.mouse.wheel(0, deltaY);
+      await expect.poll(scrollTop).toBeGreaterThan(before);
+      await this.page.evaluate(() => new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }));
+    }
+  }
+
+  /**
    * Renders the grid again with nothing changed.
    */
   async render(): Promise<void> {
@@ -355,7 +379,9 @@ export class FrozenEdgesPage {
   async watchOwnedLists(): Promise<void> {
     await this.page.evaluate(() => {
       const root = (window as unknown as { hot: { rootElement: HTMLElement } }).hot.rootElement;
-      const record = { step: 0, attached: new Map<Node, number>(), written: new Map<Node, number>(), writes: 0 };
+      const record = {
+        step: 0, attached: new Map<Node, number>(), written: new Map<Node, number>(), writes: 0, rewrites: 0,
+      };
       const noteRow = (row: Node) => record.attached.set(row, record.step);
       const consume = (mutations: MutationRecord[]) => {
         mutations.forEach((mutation) => {
@@ -364,6 +390,8 @@ export class FrozenEdgesPage {
           if (mutation.type === 'attributes') {
             record.written.set(mutation.target, record.step);
             record.writes += 1;
+            record.rewrites += mutation.oldValue !== null &&
+              (mutation.target as Element).getAttribute('aria-owns') === mutation.oldValue ? 1 : 0;
 
             return;
           }
@@ -382,7 +410,9 @@ export class FrozenEdgesPage {
       };
       const observer = new MutationObserver(consume);
 
-      observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-owns'] });
+      observer.observe(root, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ['aria-owns'], attributeOldValue: true,
+      });
       (window as unknown as { htOwnedLists: object }).htOwnedLists = { record, read: () => consume(observer.takeRecords()) };
     });
   }
@@ -391,17 +421,21 @@ export class FrozenEdgesPage {
    * What happened to the rows that list cells in `aria-owns` since the last call (or since
    * `watchOwnedLists()`), read in one evaluation: `owners` is the number of such rows now, `attached` the
    * number of them that were put into the grid again, or list a cell whose row was, `missed` the number of
-   * those whose `aria-owns` was not written after that, and `writes` the number of `aria-owns` writes on
-   * any row. The record starts over after the read.
+   * those whose `aria-owns` was not written after that, `writes` the number of `aria-owns` writes on
+   * any row, and `rewrites` the number of rows whose list was removed and set again with the same value
+   * (the observer delivers its records after the draw, so a removed list that is back reads as its old
+   * value). The record starts over after the read.
    *
    * @returns The counts.
    */
-  async ownedListWrites(): Promise<{ owners: number, attached: number, missed: number, writes: number }> {
+  async ownedListWrites(): Promise<{
+    owners: number, attached: number, missed: number, writes: number, rewrites: number,
+  }> {
     return this.page.evaluate(() => {
       const { hot, htOwnedLists } = window as unknown as {
         hot: { rootElement: HTMLElement },
         htOwnedLists: {
-          record: { attached: Map<Node, number>, written: Map<Node, number>, writes: number },
+          record: { attached: Map<Node, number>, written: Map<Node, number>, writes: number, rewrites: number },
           read(): void,
         },
       };
@@ -425,11 +459,12 @@ export class FrozenEdgesPage {
         }
       });
 
-      const result = { owners: owners.length, attached, missed, writes: record.writes };
+      const result = { owners: owners.length, attached, missed, writes: record.writes, rewrites: record.rewrites };
 
       record.attached.clear();
       record.written.clear();
       record.writes = 0;
+      record.rewrites = 0;
 
       return result;
     });

@@ -413,7 +413,7 @@ describe('reconcileAriaCells', () => {
     const [master, start] = tables;
     const frame = jest.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
 
-    setBrowserMeta({ userAgent: 'AppleWebKit/605.1.15 Version/26.5 Safari/605.1.15', vendor: 'Apple Computer, Inc.' });
+    setBrowserMeta({ userAgent: 'AppleWebKit/605.1.15 Version/26.5 Safari/605.1.15', vendor: 'Apple Computer, Inc' });
 
     reconcileAriaCells(tables, layout(), 0, GUID);
 
@@ -633,6 +633,30 @@ describe('reconcileAriaCells', () => {
   });
 
   describe('a row or a cell that a renderer attached again', () => {
+    beforeEach(() => {
+      setBrowserMeta({ userAgent: 'AppleWebKit/605.1.15 Version/26.5 Safari/605.1.15', vendor: 'Apple Computer, Inc' });
+    });
+
+    afterEach(() => {
+      setBrowserMeta();
+    });
+
+    it('writes nothing outside WebKit when the owner row and the row of a listed cell were attached', () => {
+      const tables = joinedTables();
+      const row = tables[0].TBODY!.children[1];
+      const listedRow = tables[1].TBODY!.children[1];
+
+      setBrowserMeta();
+      noteAttached(tables[0].TBODY!.insertBefore(row, row.nextSibling));
+      noteAttached(tables[1].TBODY!.insertBefore(listedRow, listedRow.nextSibling));
+
+      expect(ownsWrites(tables).order).toEqual([]);
+
+      setBrowserMeta({ userAgent: 'AppleWebKit/605.1.15 Version/26.5 Safari/605.1.15', vendor: 'Apple Computer, Inc' });
+
+      expect(ownsWrites(tables).order).toEqual([]);
+    });
+
     /**
      * Runs the pass and returns the rows whose `aria-owns` it removed and the rows it set, in call order.
      *

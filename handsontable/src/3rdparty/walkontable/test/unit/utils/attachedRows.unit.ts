@@ -1,7 +1,31 @@
-import { noteAttached, takeAttached } from 'walkontable/utils/attachedRows';
+import { noteAttached, noteAttachedRows, takeAttached } from 'walkontable/utils/attachedRows';
 import { OrderView } from 'walkontable/utils/orderView/view';
+import { setBrowserMeta } from '../../../../../helpers/browser';
 
 describe('the record of rows a renderer attached', () => {
+  beforeEach(() => {
+    setBrowserMeta({ userAgent: 'AppleWebKit/605.1.15 Version/26.5 Safari/605.1.15', vendor: 'Apple Computer, Inc' });
+  });
+
+  afterEach(() => {
+    setBrowserMeta();
+  });
+
+  it('records nothing outside WebKit: a row, the row of a cell, and the rows of a moved element', () => {
+    const table = document.createElement('table');
+    const body = table.appendChild(document.createElement('tbody'));
+    const row = document.createElement('tr');
+    const other = body.appendChild(document.createElement('tr'));
+
+    setBrowserMeta();
+    noteAttached(body.appendChild(row));
+    noteAttached(other.appendChild(document.createElement('td')));
+    noteAttachedRows(table);
+
+    expect(takeAttached(row)).toBe(false);
+    expect(takeAttached(other)).toBe(false);
+  });
+
   it('records a row that was inserted, once', () => {
     const body = document.createElement('tbody');
     const row = document.createElement('tr');

@@ -1,12 +1,18 @@
+import { isSafari } from '../../../../helpers/browser';
+
 const ROW_TAG = 'TR';
 const attachedRows = new WeakSet<Node>();
 
 /**
  * Records that a renderer put a node into a table: a row that entered a table section, or a
  * cell that entered a row. The record is kept for the row (for a cell, its row), because a relation that
- * names an element by id (`aria-owns`) is resolved by assistive technology when the attribute is written,
- * and an element that left its place and came back is no longer the one the relation was resolved to. The
+ * names an element by id (`aria-owns`) is resolved by WebKit when the attribute is written, and an
+ * element that left its place and came back is no longer the one the relation was resolved to. The
  * accessibility pass takes the record (`takeAttached`) and writes the relation of that grid row again.
+ *
+ * Only WebKit needs the record (`isSafari()` is true for every WebKit engine): Chromium resolves the ids of
+ * a list again when a listed element enters the document, and Firefox builds a row from the row's own
+ * children. Elsewhere nothing is recorded, so a scroll step that rotates the rows writes no list.
  *
  * It is a set of elements, written where the renderers insert a node, so a draw that inserts nothing
  * records nothing.
@@ -16,6 +22,10 @@ const attachedRows = new WeakSet<Node>();
  * @returns {Node} The inserted node.
  */
 export function noteAttached<T extends Node>(node: T, parent: Node | null = node.parentNode): T {
+  if (!isSafari()) {
+    return node;
+  }
+
   if (node.nodeName === ROW_TAG) {
     attachedRows.add(node);
 
@@ -34,7 +44,9 @@ export function noteAttached<T extends Node>(node: T, parent: Node | null = node
  * @param {Element} ancestor The element that was moved.
  */
 export function noteAttachedRows(ancestor: Element): void {
-  ancestor.querySelectorAll('tr').forEach(row => attachedRows.add(row));
+  if (isSafari()) {
+    ancestor.querySelectorAll('tr').forEach(row => attachedRows.add(row));
+  }
 }
 
 /**

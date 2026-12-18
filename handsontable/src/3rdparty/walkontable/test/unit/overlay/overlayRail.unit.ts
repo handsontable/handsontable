@@ -1,6 +1,7 @@
 import { OverlayRail, railCarriesAxis, type RailPlacement } from '../../../src/overlay/overlayRail';
 import { OVERLAY_RAIL_CLASS_NAME } from '../../../src/overlay/constants';
 import { takeAttached } from '../../../src/utils/attachedRows';
+import { setBrowserMeta } from '../../../../../helpers/browser';
 
 /**
  * Makes the rail's DOM moves behave like an engine that blurs a detached element at once. jsdom, like
@@ -581,6 +582,11 @@ describe('OverlayRail', () => {
       );
       clone.appendChild(table);
       rows = Array.from(clone.querySelectorAll('tr'));
+      setBrowserMeta({ userAgent: 'AppleWebKit/605.1.15 Version/26.5 Safari/605.1.15', vendor: 'Apple Computer, Inc' });
+    });
+
+    afterEach(() => {
+      setBrowserMeta();
     });
 
     it('should record every row of the clone as attached when the clone goes into the rail', () => {

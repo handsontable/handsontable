@@ -699,9 +699,10 @@ function readBandRow(tables: Array<Map<number, RowSlice> | undefined>, leading: 
  * Joins the rows of one band: the row of the leading table takes the cells the other tables of the band own.
  *
  * A list is written when it changed, and written again, unchanged, when a renderer put the row or the row
- * of a listed cell into a table since the last pass (`noteAttached`): assistive technology resolves the
- * list when the attribute is written, and it does not resolve it again for an element that left its place
- * and came back. A pass over rows that no renderer attached writes nothing. The record of a row that stands
+ * of a listed cell into a table since the last pass (`noteAttached`): WebKit resolves the list when the
+ * attribute is written, and it does not resolve it again for an element that left its place and came back.
+ * Only WebKit records an attached row, so in the other engines a list is written only when it changed. A
+ * pass over rows that no renderer attached writes nothing. The record of a row that stands
  * for no grid row is dropped here too, so it cannot make a later pass write.
  *
  * @param {Array<Map<number, RowSlice> | undefined>} tables The rows of the band's tables, in reading order.

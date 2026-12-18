@@ -20,6 +20,7 @@ import {
 } from '../axisSizing/oversizedRows';
 import { measureHolderInlineStartMargin } from './holderInlineStartMargin';
 import { readAriaTreeLayout, reconcileAriaTree } from '../overlay/ariaCells';
+import { isSafari } from '../../../../helpers/browser';
 import type Table from './baseTable';
 import type { default as Overlays } from '../overlay/overlays';
 import type Viewport from '../viewport/viewport';
@@ -329,7 +330,7 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
 
   placeFixedOverlays(table);
 
-  if (wtOverlays.takeMovedClones()) {
+  if (wtOverlays.takeMovedClones() && isSafari()) {
     reconcileAriaTree(wtSettings, wtOverlays.getTables(), wtOverlays.ariaTreeLayout);
   }
 

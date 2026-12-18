@@ -2249,6 +2249,20 @@ is frozen at the start. The kept row keeps that model:
 - **A band row is found through `Table#getBandRow(renderedIndex)` and counted with
   `getBandRowsCount()`, never through `TBODY.childNodes[i]` or `childElementCount`.** `getCell`, `getRow`,
   the oversized-row walks and the render-size probe do.
+- **The kept row is read from the table that owns the body, never from the table that was asked.** The
+  core calls the master's `getCoords()` for cells of every table, and the inline-start clone keeps a row
+  too. `Table#getPersistedRowOf(body)` finds the owner; reading `this.tableRenderer.getPersistedRow()`
+  for a clone's cell made every row header of the clone one row off while a row was kept before the band.
+- **The range a table drew is its band.** `readDrawnRange()` (`overlay/ariaCells.ts`) takes the band's
+  count and first row from `getTreeRows()` while a row is kept: `TBODY.children.length - 1` is then no
+  band index, and a merged block that starts in the row after the band read as drawn.
+- **A kept row does not outlive the index mapping.** Its source row is a renderable index of the epoch it
+  was recorded in. On a draw with another `renderEpoch`, a row kept outside the band becomes a band
+  element again, in the place it stands in (`RowsRenderer#absorbKeptRow`): it is not removed and not
+  moved, because it holds the focus, a band element at the other end of the TBODY leaves instead, and
+  the draw paints every row in place, as it does for a row kept inside the band. Keeping it gave the
+  focused cell an `aria-rowindex` and `getCoords()` of a row that moved (a row insert above it).
+  `getFocusedSourceRow()` and the partner lookup answer nothing for a row kept in another epoch.
 
 Pinned by `test/unit/renderer/persistedRow.unit.ts`, `focusedRowKeeping.unit.ts` and
 `bandEdgeMarks.unit.ts`, the tree-rows cases of `test/unit/overlay/ariaCells.unit.ts`, and
@@ -2341,10 +2355,20 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     change or for a row a renderer attached again (next bullet), so a redraw and a scroll step that keeps
     every row element in place write nothing. An `aria-hidden` a cell renderer writes itself is not kept and
     not removed by the pass.
-  - **A list is written again, unchanged, when a renderer put its row or the row of a listed cell into a
-    table again.** Assistive technology resolves `aria-owns` when the attribute is written, and it does not
+  - **In WebKit a list is written again, unchanged, when a renderer put its row or the row of a listed cell
+    into a table again.** WebKit resolves `aria-owns` when the attribute is written, and it does not
     resolve it again for an element that left its place and came back, so the same string on a row that was
-    moved names nothing for the reader. The renderers report each insert with `noteAttached()`
+    moved names nothing for VoiceOver (the row headers and the corner went unread after a height moved the
+    clones). **Only WebKit records and writes (`isSafari()` in `utils/attachedRows.ts`).** Chromium keeps
+    every owned cell after a row rotation and after a clone move with no second write (read in its
+    accessibility tree), and Firefox builds a row from the row's own children. Recording in every engine
+    made each wheel step write `aria-owns` on every rotated row: 66 writes over 10 wheel steps on a
+    2000-row grid with row headers, against 6 without the record. Do not take the engine condition off
+    without the `scroll-down` numbers. WebKit still writes on a rotation: no reader run has shown whether
+    a row that moved together with the rows of its listed cells needs it. The write is the same-task
+    remove and set, not `rebuildOwnedElements`: the recorded VoiceOver with WebKit goldens read the row
+    headers with it, and the two-frame rebuild would leave each rotated row without its cells for a frame
+    on every scroll step. The renderers report each insert with `noteAttached()`
     (`utils/attachedRows.ts`: a `WeakSet` of rows; an inserted cell records its row), and `joinBandRows`
     takes the record of every table's row for a grid row (`takeAttached`). A recorded row makes the pass
     remove the attribute and set it again in the same step (`writeOwned(…, rewrite)`). No observer, no
@@ -2359,7 +2383,7 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     `inline_start` and corner clones that way: no row or cell is inserted, the lists stay equal, and
     WebKit then read no corner and no row header. The draw cycle places the overlays
     (`placeFixedOverlays`) after the accessibility pass, so it asks `Overlays#takeMovedClones()` right
-    after and runs `reconcileAriaTree` once more in the same draw when a clone moved; without that the
+    after and, in WebKit, runs `reconcileAriaTree` once more in the same draw when a clone moved; without that the
     lists waited for the next draw, which nothing schedules. A re-pin that moves nothing records nothing
     and asks for no second pass, so the draws of a window-scrolled grid still write no `aria-owns`. **The sites that do not report:** the clone
     factory (`Overlay#makeClone` and `#insertClone` run once, in the overlay's constructor, with an empty
@@ -2371,7 +2395,10 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
     Pinned by `test/unit/utils/attachedRows.unit.ts`, the "rows of a clone it moves" block of
     `test/unit/overlay/overlayRail.unit.ts`, the "a row or a cell that a renderer
     attached again" block of `test/unit/overlay/ariaCells.unit.ts` and
-    `tests/e2e/grid-tree-owned-list-rewrite.spec.ts`.
+    `tests/e2e/grid-tree-owned-list-rewrite.spec.ts`, which runs on the three engines and pins both sides:
+    no list written again on a wheel in Chromium and Firefox, every attached row's list written again in
+    WebKit. A unit test of this path sets WebKit's browser meta first (`setBrowserMeta`), or it records
+    nothing.
   - **A cell's id belongs to the element.** A cell another table's row lists gets `${guid}-cell-<n>` once and
     keeps it while the element lives, so a recycled element reaches its renderer with that id and a new one
     without: the one exception to "a new and a recycled element start equal". An id a renderer wrote is kept
