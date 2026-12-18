@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "editable-headers",
-  "group": "editors",
+  "group": "structure",
   "surface": "Renaming a column header with the keyboard: F2 on a focused header opens a named field holding the name, Enter saves it and announces the new name, and Escape cancels.",
   "page": "editable-headers",
   "state": "header-editor",
