@@ -12,7 +12,7 @@
       "id": "page-down",
       "action": {"press": "PageDown"},
       "expect": [["a4", "a 4"], ["row 5"]],
-      "note": "PageDown moves the selection one viewport down, past the rows a user saw: the cell it lands on and its row position. Finding: VoiceOver says nothing on the first PageDown, on both browsers (both recordings); NVDA names the cell."
+      "note": "PageDown moves the selection one viewport down, past the rows a user saw: the cell it lands on and its row position."
     },
     {
       "id": "page-down-again",

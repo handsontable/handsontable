@@ -11,7 +11,7 @@
       "id": "arrow-down-data-row",
       "action": {"press": "ArrowDown"},
       "expect": [["4"]],
-      "note": "A4, the last data row, before the summary row. The column headers are letters (`A`, `B`, `C`), so no header word satisfies the summary group of the later steps. Finding: VoiceOver says nothing on this first arrow key, on both browsers."
+      "note": "A4, the last data row, before the summary row. The column headers are letters (`A`, `B`, `C`), so no header word satisfies the summary group of the later steps."
     },
     {
       "id": "arrow-down-summary-cell",
