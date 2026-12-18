@@ -2263,6 +2263,10 @@ is frozen at the start. The kept row keeps that model:
   the draw paints every row in place, as it does for a row kept inside the band. Keeping it gave the
   focused cell an `aria-rowindex` and `getCoords()` of a row that moved (a row insert above it).
   `getFocusedSourceRow()` and the partner lookup answer nothing for a row kept in another epoch.
+  The epoch is wider than the mapping: a data reload, a settings update and `markAllCellsChanged()`
+  advance it too, and the renderer cannot tell them from a remap, so each of them ends the keeping. A
+  comparison of a scrolled grid with its full repaint therefore starts with no cell focused
+  (`IncrementalRenderPage.blurFocusedCell()`).
 
 Pinned by `test/unit/renderer/persistedRow.unit.ts`, `focusedRowKeeping.unit.ts` and
 `bandEdgeMarks.unit.ts`, the tree-rows cases of `test/unit/overlay/ariaCells.unit.ts`, and
