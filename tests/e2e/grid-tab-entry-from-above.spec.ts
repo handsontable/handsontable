@@ -333,6 +333,57 @@ test.describe('focus on the grid root that no Tab key press brought', { tag: CRO
     await expect.poll(() => grid.selected()).toBeUndefined();
   });
 
+  test('a key on the focused root of a grid with nothing to enter keeps its default', async() => {
+    await grid.goto({});
+    await grid.beforeInput.focus();
+    await focusRootByScript();
+    await expect(root()).toBeFocused();
+    await grid.page.evaluate(() => {
+      (window as unknown as { hot: { loadData(data: unknown[][]): void } }).hot.loadData([]);
+    });
+    await expect.poll(() => grid.countRows()).toBe(0);
+    await expect(root()).toBeFocused();
+
+    await grid.press('ArrowDown');
+    await grid.press('Enter');
+
+    await expect(root()).toBeFocused();
+    expect(await grid.selected()).toBeUndefined();
+
+    await grid.press('Tab');
+
+    await expect(grid.afterInput).toBeFocused();
+    expect(await grid.selected()).toBeUndefined();
+  });
+
+  for (const key of ['Tab', 'Enter', 'ArrowDown']) {
+    test(`${key} on the focused root of a grid of headers alone enters at a header`, async() => {
+      await grid.goto({ navigableHeaders: true });
+      await grid.beforeInput.focus();
+      await focusRootByScript();
+      await expect(root()).toBeFocused();
+      await grid.page.evaluate(() => {
+        (window as unknown as { hot: { loadData(data: unknown[][]): void } }).hot.loadData([]);
+      });
+      await expect.poll(() => grid.countRows()).toBe(0);
+      await expect(root()).toBeFocused();
+
+      await grid.press(key);
+
+      await expect.poll(() => grid.page.evaluate(() => {
+        const focused = document.activeElement;
+        const { hot } = window as unknown as { hot: { rootElement: HTMLElement } };
+
+        return { tag: focused?.tagName, inGrid: hot.rootElement.contains(focused) && focused !== hot.rootElement };
+      })).toEqual({ tag: 'TH', inGrid: true });
+
+      const selected = await grid.selected();
+
+      expect(selected).toHaveLength(1);
+      expect(selected![0][0] < 0 || selected![0][1] < 0, 'the selection is on a header').toBe(true);
+    });
+  }
+
   test('the first focus on the root after the window was without the focus is a Tab entry', async() => {
     await grid.goto({});
     await grid.beforeInput.focus();
