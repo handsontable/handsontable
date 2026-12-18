@@ -33,10 +33,12 @@ test.describe('accessibility attributes on recycled cells and headers', () => {
 
     expect(recycled.length).toBeGreaterThan(0);
 
-    // A cell of the master's row gets its column header from the table, so it carries no reference of its
-    // own, and the custom one does not stay behind.
     recycled.forEach((cell) => {
-      expect(cell.attributes, `row ${cell.row}`).toEqual(DEFAULT_COLUMN_B);
+      const { 'aria-describedby': describedBy, ...rest } = cell.attributes;
+
+      expect(rest, `row ${cell.row}`).toEqual(DEFAULT_COLUMN_B);
+      expect(describedBy, `row ${cell.row}`).toBeTruthy();
+      expect(cell.describedBy, `row ${cell.row}`).toEqual({ count: 1, text: 'B' });
     });
   });
 
@@ -77,10 +79,12 @@ test.describe('accessibility attributes on recycled cells and headers', () => {
     await grid.scrollToRow(0);
 
     const onRecycledElements = await grid.takeEntryStates();
+    const { idPrefix } = await grid.masterColumnHeaders();
     const expected = {
       role: 'gridcell',
       tabindex: '-1',
       'aria-colindex': '4',
+      'aria-describedby': `${idPrefix}2`,
     };
 
     expect(onNewElements.length).toBeGreaterThan(0);
@@ -109,7 +113,7 @@ test.describe('accessibility attributes on recycled cells and headers', () => {
     expect(horizontal.some(mutation => mutation.tag === 'TH' && mutation.attribute === 'aria-colindex')).toBe(true);
   });
 
-  test('a plain cell that was never custom-rendered keeps the default attributes after a scroll', async() => {
+  test('a plain cell that was never custom-rendered keeps its column header reference after a scroll', async() => {
     await grid.goto();
     await grid.scrollToRow(150);
     await grid.scrollToRow(60);
@@ -119,7 +123,11 @@ test.describe('accessibility attributes on recycled cells and headers', () => {
     expect(plain.length).toBeGreaterThan(0);
 
     plain.forEach((cell) => {
-      expect(cell.attributes, `row ${cell.row}`).toEqual(DEFAULT_COLUMN_B);
+      const { 'aria-describedby': describedBy, ...rest } = cell.attributes;
+
+      expect(rest, `row ${cell.row}`).toEqual(DEFAULT_COLUMN_B);
+      expect(describedBy, `row ${cell.row}`).toBeTruthy();
+      expect(cell.describedBy, `row ${cell.row}`).toEqual({ count: 1, text: 'B' });
     });
   });
 

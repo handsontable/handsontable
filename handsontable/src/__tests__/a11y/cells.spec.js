@@ -268,18 +268,14 @@ describe('Cells-related a11y configuration', () => {
   });
 
   describe('column header association (`aria-describedby`)', () => {
-    it('should point a frozen-column cell at its column header, and the id should resolve to that header' +
-      ' (DEV-29)', async() => {
+    it('should point a data cell at its column header, and the id should resolve to that header (DEV-29)', async() => {
       handsontable({
         data: createSpreadsheetData(5, 5),
         colHeaders: ['ID', 'Name', 'Position', 'Country', 'Score'],
         rowHeaders: true,
-        fixedColumnsStart: 1,
       });
 
-      // The frozen column's cell is taken into the grid row through `aria-owns`, which Firefox ignores on
-      // a row, so the cell keeps the reference to its header.
-      const describedBy = getCell(0, 0, true).getAttribute('aria-describedby');
+      const describedBy = getCell(0, 2).getAttribute('aria-describedby');
 
       expect(describedBy).toBeTruthy();
 
@@ -287,26 +283,13 @@ describe('Cells-related a11y configuration', () => {
 
       expect(header).not.toBe(null);
       expect(header.tagName).toBe('TH');
-      expect(header.textContent).toBe('ID');
+      expect(header.textContent).toBe('Position');
       // The referenced id is unique in the document - overlay clones must not duplicate it.
       expect(document.querySelectorAll(`[id="${describedBy}"]`).length).toBe(1);
     });
 
-    it('should not point a cell of the grid row\'s own table at its column header, which the table gives it' +
-      ' already (DEV-3652)', async() => {
-      handsontable({
-        data: createSpreadsheetData(5, 5),
-        colHeaders: ['ID', 'Name', 'Position', 'Country', 'Score'],
-        rowHeaders: true,
-      });
-
-      // A reference here made NVDA read the header twice: natively and as the description.
-      expect(getCell(0, 2, true).hasAttribute('aria-describedby')).toBe(false);
-      expect(getCell(0, 2, true).closest('.ht_master')).not.toBe(null);
-    });
-
-    it('should give a cell another table\'s row takes an `aria-describedby` that resolves to exactly one' +
-      ' header, and no other cell one, across all overlays and scroll positions (DEV-29)', async() => {
+    it('should give every rendered data cell an `aria-describedby` that resolves to exactly one header,' +
+      ' across all overlays and scroll positions (DEV-29)', async() => {
       handsontable({
         data: createSpreadsheetData(50, 50),
         colHeaders: true,
@@ -318,29 +301,15 @@ describe('Cells-related a11y configuration', () => {
         height: 320,
       });
 
-      // A cell the grid row's own table draws (the master, or the top or bottom clone for a frozen row)
-      // has no reference; a cell another table's row takes (a frozen column's) references a header, and
-      // that id is unique in the document - one header owns it.
+      // Every rendered data cell (every overlay) must reference a header, and that id must be unique
+      // in the document - one header owns it, whether the column is frozen (inline-start overlay) or
+      // scrolling (master).
       const assertInvariant = () => {
-        const root = spec().$container.get(0);
-        const ownCells = [...root.querySelectorAll(
-          '.ht_master td[role="gridcell"]:not([aria-hidden="true"]), ' +
-          '.ht_clone_top td[role="gridcell"]:not([aria-hidden="true"]), ' +
-          '.ht_clone_bottom td[role="gridcell"]:not([aria-hidden="true"])'
-        )];
-        const takenCells = [...root.querySelectorAll(
-          '.ht_clone_inline_start td[role="gridcell"]:not([aria-hidden="true"]), ' +
-          '.ht_clone_top_inline_start_corner td[role="gridcell"]:not([aria-hidden="true"]), ' +
-          '.ht_clone_bottom_inline_start_corner td[role="gridcell"]:not([aria-hidden="true"])'
-        )];
+        const cells = [...spec().$container.get(0).querySelectorAll('td[role="gridcell"]')];
 
-        expect(ownCells.length).toBeGreaterThan(0);
-        expect(takenCells.length).toBeGreaterThan(0);
+        expect(cells.length).toBeGreaterThan(0);
 
-        ownCells.forEach((td) => {
-          expect(td.hasAttribute('aria-describedby')).toBe(false);
-        });
-        takenCells.forEach((td) => {
+        cells.forEach((td) => {
           const ref = td.getAttribute('aria-describedby');
 
           expect(ref).toBeTruthy();
@@ -397,7 +366,6 @@ describe('Cells-related a11y configuration', () => {
         data: createSpreadsheetData(5, 4),
         rowHeaders: true,
         colHeaders: true,
-        fixedColumnsStart: 2,
         nestedHeaders: [
           [{ label: 'Group', colspan: 4 }],
           [{ label: 'AB', colspan: 2 }, 'C', 'D'],
@@ -408,9 +376,7 @@ describe('Cells-related a11y configuration', () => {
       // makes NestedHeaders clear its state): the leaf row must actually carry the colspan.
       expect(getMaster().get(0).querySelector('thead tr:last-child th[colspan="2"]')).not.toBe(null);
 
-      // Only the frozen columns' cells, which the grid row takes through `aria-owns`, carry a reference.
-      const cells = [...spec().$container.get(0)
-        .querySelectorAll('.ht_clone_inline_start td[role="gridcell"]:not([aria-hidden="true"])')];
+      const cells = [...spec().$container.get(0).querySelectorAll('td[role="gridcell"]')];
 
       expect(cells.length).toBeGreaterThan(0);
 

@@ -261,6 +261,15 @@ export class FrozenEdgesPage {
   }
 
   /**
+   * Makes the next page load report Windows as its platform, before the bundle reads it. Call before `goto()`.
+   */
+  async emulateWindows(): Promise<void> {
+    await this.page.addInitScript(() => {
+      Object.defineProperty(navigator, 'platform', { get: () => 'Win32' });
+    });
+  }
+
+  /**
    * The column header each exposed data cell points at through `aria-describedby`, by the cell's text. A
    * cell with no reference, or one that does not resolve to a column header, maps to `null`.
    *

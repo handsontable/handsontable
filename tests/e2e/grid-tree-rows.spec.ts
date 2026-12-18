@@ -50,19 +50,31 @@ test.describe('the grid as one tree of rows', () => {
     all: ['A', 'E'],
   };
 
+  // The column header each exposed cell points at, when every cell keeps the reference, or only a frozen one.
+  const expectedReferences = (frozenOnly: string[] | null) => Object.fromEntries(
+    FULL_GRID.slice(1).flatMap(row => row.slice(1)).map(cell => [
+      cell,
+      frozenOnly === null || frozenOnly.includes(cell[0]) ? cell[0] : null,
+    ]),
+  );
+
   for (const edges of EDGES) {
-    test(`only a cell another table's row takes points at its column header (frozen edges: ${edges})`, async() => {
+    test(`every cell points at its column header outside Windows (frozen edges: ${edges})`, async() => {
       await grid.goto(edges);
 
-      // A cell of the grid row's own table gets its column header from the table, and a reference would make
-      // NVDA read the header twice. Firefox ignores `aria-owns` on a row, so a taken cell keeps the reference.
-      const expected = Object.fromEntries(FULL_GRID.slice(1).flatMap(row => row.slice(1)).map(cell => [
-        cell,
-        FROZEN_COLUMNS[edges].includes(cell[0]) ? cell[0] : null,
-      ]));
-
-      expect(await grid.columnHeaderReferences()).toEqual(expected);
+      // VoiceOver reads a cell's column header from the reference only, so every cell keeps it.
+      expect(await grid.columnHeaderReferences()).toEqual(expectedReferences(null));
     });
+
+    test(`on Windows only a cell another table's row takes points at its column header (frozen edges: ${edges})`,
+      async() => {
+        await grid.emulateWindows();
+        await grid.goto(edges);
+
+        // NVDA reads the header of a cell of the grid row's own table from the table, and the reference made it
+        // read the header twice. Firefox ignores `aria-owns` on a row, so a taken cell keeps the reference.
+        expect(await grid.columnHeaderReferences()).toEqual(expectedReferences(FROZEN_COLUMNS[edges]));
+      });
   }
 
   test('a grid without headers reads as its rows of cells', async() => {

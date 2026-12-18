@@ -20,6 +20,7 @@ import {
   setAttributeIfMissing,
 } from './ariaAttributes';
 import { isGridRowOfTable } from '../overlay/ariaCells';
+import { isWindowsOS } from '../../../../helpers/browser';
 
 const [ROLE, GRIDCELL] = A11Y_GRIDCELL();
 const TABINDEX = A11Y_TABINDEX(-1)[0];
@@ -218,10 +219,12 @@ export class CellsRenderer extends BaseRenderer {
     const hasColumnHeaders = ariaEnabled && this.table.hasColumnHeaders();
     const columnHeaderIdPrefix = hasColumnHeaders ? this.table.getAriaColumnHeaderIdPrefix() : '';
     // In a grid that joins its tables into one tree, a cell of the table whose row stands for the grid row is
-    // a natural child of that row, so every browser gives it its column header from the table model, and a
-    // reference would make NVDA say the header twice. Only a cell another table's row takes (`aria-owns`)
-    // keeps the reference: Firefox ignores `aria-owns` on a row and gives such a cell no column.
-    const treeLayout = columnHeaderIdPrefix ? this.table.getAriaTreeLayout() : null;
+    // a natural child of that row, so the browser gives it its column header from the table model. The readers
+    // split on what they do with that: NVDA reads the header from the table and the reference again, VoiceOver
+    // reads the header from the reference only. They run on different platforms, so on Windows such a cell gets
+    // no reference, and everywhere else it keeps one. A cell another table's row takes (`aria-owns`) keeps the
+    // reference on every platform: Firefox ignores `aria-owns` on a row and gives such a cell no column.
+    const treeLayout = columnHeaderIdPrefix && isWindowsOS() ? this.table.getAriaTreeLayout() : null;
     const ariaColIndexOffset = ariaEnabled
       ? ((this.table.rowUtils?.deps?.getRowHeaders() as Function[])?.length ?? 0) + 1
       : 0;
@@ -277,12 +280,13 @@ export class CellsRenderer extends BaseRenderer {
 
         // `aria-colindex` is incremented by both tbody and thead rows.
         const ariaColIndex = ariaEnabled ? String(sourceColumnIndex + ariaColIndexOffset) : '';
-        // Point a cell that another table's row takes at its column header, so a reader that cannot place
-        // it in the table model (Firefox ignores `aria-owns` on a row) still announces the header label.
+        // Point the cell at its column header, so VoiceOver, which takes the header from the reference only,
+        // and a reader that cannot place a taken cell in the table model (Firefox ignores `aria-owns` on a row)
+        // announce the header label.
         // The header is stamped by whichever overlay owns the column (master or inline-start), so a cell
         // in any overlay resolves to it (see `ownsAriaColumnHeaderId`). The prefix is grid-wide and
-        // draw-constant. It is empty for a cell of the grid row's own table (`isGridRowOfTable`: the
-        // master, or the top or bottom clone for a frozen row) and when the grid has no column
+        // draw-constant. It is empty on Windows for a cell of the grid row's own table (`isGridRowOfTable`:
+        // the master, or the top or bottom clone for a frozen row) and when the grid has no column
         // headers, and then no attribute is written.
         const columnHeaderId = columnHeaderIdPrefixForRow ? `${columnHeaderIdPrefixForRow}${sourceColumnIndex}` : '';
 
