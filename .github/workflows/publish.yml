@@ -6,8 +6,8 @@ name: Publish
 # job to another workflow — it would break OIDC for that publish until npm's
 # config is repointed, and repointing breaks the OTHER publishes instead.
 on:
-  # Two on-demand levers, one checkbox each. A dispatch with neither box ticked
-  # runs nothing — every job in this file skips.
+  # Three on-demand levers. A dispatch that sets none of them runs nothing —
+  # every job in this file skips. `.ai/RELEASES.md` has the commands per release.
   #   publish-experimental: publishes the dispatched branch as `experimental`
   #     (the feature-branch lever — see the pre-release-dispatch job), behind
   #     the `approvers` environment sign-off on the job itself.
@@ -15,6 +15,9 @@ on:
   #     release/** branch (Scenario C). A push to release/** deliberately does
   #     NOT start this workflow: a merge is not a request for an RC, and when it
   #     was one, 19.0.0 reached rc12. test.yml tests every release push.
+  #   cut-release: creates the release/x.y.z branch of a patch, for the newest
+  #     line or for an LTS line. It publishes nothing. A major or a minor starts
+  #     from a GitHub pre-release instead (Scenario B).
   workflow_dispatch:
     inputs:
       publish-experimental:
@@ -25,6 +28,10 @@ on:
         description: 'Cut the next release candidate from this release/x.y.z branch (bumps the version, tags rcN, then pauses for a release approver''s sign-off before npm)'
         type: boolean
         default: false
+      cut-release:
+        description: 'Run on develop: create the release branch of this PATCH version, for example 19.0.1 or 18.1.4 (publishes nothing)'
+        type: string
+        default: ''
   release:
     types: [created]
   # Chained final stage of the develop pipeline: fires when a `Develop` run
@@ -195,7 +202,96 @@ jobs:
           EOF
 
   # ============================================================
-  # Scenario B — First RC (release event with prerelease flag)
+  # Start of a patch — cut its release branch (dispatch on develop, cut-release set)
+  # ============================================================
+  # A patch is cut from the previous release of its line, never from develop,
+  # which already holds the next minor. release-line.mjs finds that commit. The
+  # job only creates the branch: fixes arrive as pull requests, and `publish-rc`
+  # on the branch cuts every RC, the first one included.
+  cut-release-branch:
+    name: Cut a patch release branch
+    runs-on: ubuntu-26.04
+    if: github.event_name == 'workflow_dispatch' && inputs.cut-release != ''
+    permissions:
+      contents: read # The push uses the release App token
+    steps:
+      - name: Verify the run started from develop
+        if: ${{ github.ref != 'refs/heads/develop' }}
+        run: |
+          echo "::error::Run cut-release on develop. An older branch can hold older release rules."
+          exit 1
+
+      - name: Generate release bot token
+        id: release-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # https://github.com/actions/create-github-app-token/releases/tag/v3.2.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # https://github.com/actions/checkout/releases/tag/v6.0.2
+        with:
+          ref: develop
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # https://github.com/actions/setup-node/releases/tag/v6.2.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Find the commit to cut from
+        id: base
+        env:
+          VERSION: ${{ inputs.cut-release }}
+        run: node .github/scripts/release-line.mjs base "$VERSION"
+
+      # A release runs the publish.yml of its own branch. One without
+      # `publish-rc` predates manual RCs: it publishes on every push, starting
+      # with the push below, and knows nothing about LTS lines.
+      - name: Verify the base can release a patch
+        env:
+          BASE_REF: ${{ steps.base.outputs.base-ref }}
+          BASE_SHA: ${{ steps.base.outputs.base-sha }}
+        run: |
+          # The input's definition and a step that runs the script: a comment
+          # that names them proves nothing.
+          for NEEDED in '^ +publish-rc:' '^ +run: node \.github/scripts/release-line\.mjs '; do
+            if ! git show "${BASE_SHA}:.github/workflows/publish.yml" | grep -qE -- "$NEEDED"; then
+              echo "::error::publish.yml on ${BASE_REF} has no line that matches '${NEEDED}', so it cannot release a patch. Port the release workflow to that line first. See .ai/RELEASES.md."
+              exit 1
+            fi
+          done
+
+      - name: Create release branch
+        env:
+          VERSION: ${{ inputs.cut-release }}
+          BASE_REF: ${{ steps.base.outputs.base-ref }}
+          BASE_SHA: ${{ steps.base.outputs.base-sha }}
+          PREVIOUS: ${{ steps.base.outputs.previous-version }}
+          EXTRA_COMMITS: ${{ steps.base.outputs.extra-commits }}
+          RELEASE_TOKEN: ${{ steps.release-token.outputs.token }}
+        run: |
+          RELEASE_BRANCH="${RELEASE_BRANCH_PREFIX}${VERSION}"
+
+          if git ls-remote --exit-code --heads origin "refs/heads/${RELEASE_BRANCH}" > /dev/null; then
+            echo "::error::${RELEASE_BRANCH} already exists."
+            exit 1
+          fi
+
+          git remote set-url origin "https://x-access-token:${RELEASE_TOKEN}@github.com/${{ github.repository }}.git"
+          git push origin "${BASE_SHA}:refs/heads/${RELEASE_BRANCH}"
+
+          cat >> $GITHUB_STEP_SUMMARY <<EOF
+          # 🌱 \`${RELEASE_BRANCH}\` is ready
+
+          Cut from \`${BASE_REF}\` (\`${BASE_SHA:0:10}\`), ${EXTRA_COMMITS} commit(s) on top of ${PREVIOUS}. The log of "Find the commit to cut from" lists them.
+
+          1. Open the fixes as pull requests to \`${RELEASE_BRANCH}\`, with their changelog entries.
+          2. Cut a release candidate: \`gh workflow run publish.yml --ref ${RELEASE_BRANCH} -f publish-rc=true\`
+          EOF
+
+  # ============================================================
+  # Scenario B — First RC of a major or a minor (release event with prerelease flag)
   # ============================================================
   first-rc-build:
     name: Build first RC
@@ -206,6 +302,7 @@ jobs:
     outputs:
       release-branch: ${{ steps.create-branch.outputs.release-branch }}
       rc-version: ${{ steps.version.outputs.rc-version }}
+      rc-npm-tag: ${{ steps.line.outputs.rc-npm-tag }}
     steps:
       - name: Extract version from release name
         id: version
@@ -233,6 +330,11 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
           registry-url: https://registry.npmjs.org/
+
+      # This job cuts from develop, so it refuses a patch, before any push.
+      - name: Resolve the release line
+        id: line
+        run: node .github/scripts/release-line.mjs first-rc '${{ steps.version.outputs.version }}'
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -421,7 +523,7 @@ jobs:
           | Property | Value |
           |----------|-------|
           | **Version** | \`${RC_VERSION}\` |
-          | **npm Tag** | \`rc\` |
+          | **npm Tag** | \`${{ steps.line.outputs.rc-npm-tag }}\` |
           | **Branch** | \`${RELEASE_BRANCH}\` |
           | **Release Name** | ${RELEASE_NAME} |
 
@@ -485,12 +587,14 @@ jobs:
           path: _tmp_packs/
 
       - name: Publish
+        env:
+          NPM_TAG: ${{ needs.first-rc-build.outputs.rc-npm-tag }}
         run: |
           npm install -g npm@${{ env.NPM_PUBLISH_VERSION }} # Ensure npm 11.5.1 or later for trusted publishing
-          echo "Publishing packages from _tmp_packs/ with tag: rc"
+          echo "Publishing packages from _tmp_packs/ with tag: ${NPM_TAG}"
           for TARBALL in _tmp_packs/*.tgz; do
             echo "Publishing: $(basename "$TARBALL")"
-            npm publish "./$TARBALL" --tag rc
+            npm publish "./$TARBALL" --tag "$NPM_TAG"
           done
           echo "All packages published successfully."
 
@@ -683,14 +787,20 @@ jobs:
           errors: true
 
   # ============================================================
-  # Scenario C — Subsequent RC (manual dispatch on release/**, publish-rc ticked)
+  # Scenario C — Next RC, and the first RC of a patch (manual dispatch on release/**, publish-rc ticked)
   # ============================================================
   rc-check:
     name: Guard RC build
     runs-on: ubuntu-26.04
     if: github.event_name == 'workflow_dispatch' && inputs.publish-rc && startsWith(github.ref, 'refs/heads/release/')
+    permissions:
+      contents: read # It runs scripts of the release branch, and only reads git, npm and the release list
     outputs:
       allowed: ${{ steps.check.outputs.allowed }}
+      is-patch: ${{ steps.line.outputs.is-patch }}
+      merge-target: ${{ steps.line.outputs.merge-target }}
+      rc-npm-tag: ${{ steps.line.outputs.rc-npm-tag }}
+      previous-version: ${{ steps.branch.outputs.previous-version }}
     steps:
       - name: Extract version from branch name
         id: version
@@ -714,6 +824,40 @@ jobs:
             echo "allowed=true" >> $GITHUB_OUTPUT
           fi
 
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # https://github.com/actions/checkout/releases/tag/v6.0.2
+        if: ${{ steps.check.outputs.allowed == 'true' }}
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js
+        if: ${{ steps.check.outputs.allowed == 'true' }}
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # https://github.com/actions/setup-node/releases/tag/v6.2.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Resolve the release line
+        id: line
+        if: ${{ steps.check.outputs.allowed == 'true' }}
+        run: node .github/scripts/release-line.mjs resolve '${{ steps.version.outputs.version }}'
+
+      # A patch branch cut from develop, or one that merged develop in, would
+      # ship unreleased work as a patch (17.0.1 was cut that way).
+      - name: Verify the patch continues the previous release
+        id: branch
+        if: ${{ steps.line.outputs.is-patch == 'true' }}
+        run: node .github/scripts/release-line.mjs check-branch '${{ steps.version.outputs.version }}' 'origin/${{ github.ref_name }}'
+
+      - name: Verify there is a changelog to publish
+        if: ${{ steps.check.outputs.allowed == 'true' }}
+        run: |
+          VERSION='${{ steps.version.outputs.version }}'
+          if ! grep -q "^## \[${VERSION}-rc[0-9]*\]" CHANGELOG.md && ! ls .changelogs/*.json > /dev/null 2>&1; then
+            echo "::error::CHANGELOG.md has no ${VERSION} section, and .changelogs/ has no entries to build it from. Merge a fix with its changelog entry first."
+            exit 1
+          fi
+
   rc-build:
     name: Build RC
     runs-on: ubuntu-26.04
@@ -722,6 +866,10 @@ jobs:
     outputs:
       rc-version: ${{ steps.rc-version.outputs.rc-version }}
       changelog-synced: ${{ steps.sync-changelog.outputs.synced }}
+      is-patch: ${{ needs.rc-check.outputs.is-patch }}
+      rc-npm-tag: ${{ needs.rc-check.outputs.rc-npm-tag }}
+      merge-target: ${{ needs.rc-check.outputs.merge-target }}
+      previous-version: ${{ needs.rc-check.outputs.previous-version }}
     steps:
       - name: Extract version from branch name
         id: version
@@ -839,6 +987,14 @@ jobs:
           PATTERN="^## \[${VERSION}-rc[0-9]\+\] - [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}$"
 
           MATCHES=$(grep -c "$PATTERN" CHANGELOG.md || true)
+
+          # The first RC of a patch: its section does not exist yet, so build it
+          # from the pending entries, as first-rc-build does for an X.Y.0.
+          if [ "$MATCHES" -eq 0 ] && [ "$RC_VERSION" = "${VERSION}-rc1" ]; then
+            npm run changelog consume < /dev/null
+            exit 0
+          fi
+
           if [ "$MATCHES" -ne 1 ]; then
             echo "::error::Expected exactly 1 matching line in CHANGELOG.md for version ${VERSION}-rcX, found ${MATCHES}"
             exit 1
@@ -907,7 +1063,7 @@ jobs:
           | Property | Value |
           |----------|-------|
           | **Version** | \`${RC_VERSION}\` |
-          | **npm Tag** | \`rc\` |
+          | **npm Tag** | \`${{ needs.rc-check.outputs.rc-npm-tag }}\` |
           | **Branch** | \`${BRANCH}\` |
 
           ## ⏳ Awaiting Approval
@@ -941,6 +1097,7 @@ jobs:
       - name: Update GitHub release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_PATCH: ${{ needs.rc-build.outputs.is-patch }}
         run: |
           RC_VERSION='${{ needs.rc-build.outputs.rc-version }}'
           VERSION="${RC_VERSION%-rc*}"
@@ -952,8 +1109,21 @@ jobs:
             | node .github/scripts/rc-prerelease-tag.mjs "${VERSION}")
 
           node .github/scripts/release-notes.mjs "${RC_VERSION}" "${RC_VERSION}" > /tmp/release-notes.md
-          gh release edit "${CURRENT_TAG}" --tag "${RC_VERSION}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
-          echo "Updated release '${CURRENT_TAG}' to point to tag '${RC_VERSION}'"
+
+          # A patch has no pre-release before its first RC. This one is created
+          # with GITHUB_TOKEN on purpose: a release created with the App token
+          # would start this workflow again, as first-rc-build. An X.Y.0 starts
+          # from its pre-release, so there a missing one is an error.
+          if [ -z "$CURRENT_TAG" ] && [ "$IS_PATCH" != "true" ]; then
+            echo "::error::No GitHub pre-release found for ${VERSION}. The first RC creates it; check the Releases page."
+            exit 1
+          elif [ -z "$CURRENT_TAG" ]; then
+            gh release create "${RC_VERSION}" --verify-tag --prerelease --title "${VERSION}-rc" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
+            echo "Created the pre-release of ${VERSION} on tag '${RC_VERSION}'"
+          else
+            gh release edit "${CURRENT_TAG}" --tag "${RC_VERSION}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
+            echo "Updated release '${CURRENT_TAG}' to point to tag '${RC_VERSION}'"
+          fi
 
   rc-test:
     name: Run tests (RC)
@@ -999,9 +1169,11 @@ jobs:
           path: _tmp_packs/
 
       - name: Publish
+        env:
+          NPM_TAG: ${{ needs.rc-build.outputs.rc-npm-tag }}
         run: |
           npm install -g npm@${{ env.NPM_PUBLISH_VERSION }} # Ensure npm 11.5.1 or later for trusted publishing
-          echo "Publishing packages from _tmp_packs/ with tag: rc"
+          echo "Publishing packages from _tmp_packs/ with tag: ${NPM_TAG}"
           for TARBALL in _tmp_packs/*.tgz; do
             # Skip what a failed earlier attempt already published: npm refuses
             # a version that exists, so without this a re-run after a partial
@@ -1013,9 +1185,27 @@ jobs:
               continue
             fi
             echo "Publishing: $(basename "$TARBALL")"
-            npm publish "./$TARBALL" --tag rc
+            npm publish "./$TARBALL" --tag "$NPM_TAG"
           done
           echo "All packages published successfully."
+
+  # The version bump is pushed with GITHUB_TOKEN, and such a push starts no
+  # workflow, so without this the docs preview of an RC shows the version before
+  # it. `actions: write` is this job's only right: it starts one workflow. The
+  # RC is on npm by now, so a failure here must not turn the run red:
+  # componentsource.yml builds its package only after a green run.
+  rc-docs-preview:
+    name: Rebuild the RC docs preview
+    runs-on: ubuntu-26.04
+    needs: [rc-build, rc-publish]
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Start the docs staging deployment
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run docs-staging.yml --repo "${{ github.repository }}" --ref '${{ github.ref_name }}'
 
   # ============================================================
   # Scenario C.1 — Subsequent RC NuGet build and publish
@@ -1128,6 +1318,8 @@ jobs:
           NUGET_RESULT: ${{ needs.rc-publish-nuget.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_TARGET: ${{ needs.rc-build.outputs.merge-target }}
+          PREVIOUS_VERSION: ${{ needs.rc-build.outputs.previous-version }}
         run: |
           if [ "$NPM_RESULT" = "success" ]; then
             STATUS=":white_check_mark: Success"; NPM_STATUS=":white_check_mark: :npm: *npm*"; NPM_OK="true"
@@ -1139,12 +1331,13 @@ jobs:
           BASE_VERSION=$(echo "$RC_VERSION" | sed 's/-rc[0-9]*//')
           RC_NUMBER=$(echo "$RC_VERSION" | sed -n 's/.*-rc\([0-9]*\)/\1/p')
           PREV_TAG="${BASE_VERSION}-rc$((RC_NUMBER - 1))"
+          if [ "$RC_NUMBER" = "1" ] && [ -n "$PREVIOUS_VERSION" ]; then PREV_TAG="$PREVIOUS_VERSION"; fi
           BASE_VERSION_DASHES=$(echo "$BASE_VERSION" | tr '.' '-')
           DOCS_URL="https://rc-${BASE_VERSION_DASHES}.handsontable-docs-staging.pages.dev/docs/javascript-data-grid/"
           RELEASE_BRANCH="${{ github.ref_name }}"
           CHANGELOG_URL="${REPO_URL}/blob/${RELEASE_BRANCH}/CHANGELOG.md"
-          MERGE_SECTION=$(bash .github/scripts/release-merge-check.sh "$RELEASE_BRANCH") \
-            || MERGE_SECTION=$'*Merge into `master`*\n:grey_question: Merge check skipped. See the run log.'
+          MERGE_SECTION=$(bash .github/scripts/release-merge-check.sh "$RELEASE_BRANCH" "$MERGE_TARGET") \
+            || MERGE_SECTION="*Merge into \`${MERGE_TARGET}\`*"$'\n:grey_question: Merge check skipped. See the run log.'
 
           git fetch --unshallow 2>/dev/null || true
           git fetch --tags --quiet
@@ -1247,6 +1440,10 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       release-branch: ${{ steps.version.outputs.release-branch }}
+      is-lts: ${{ steps.line.outputs.is-lts }}
+      is-patch: ${{ steps.line.outputs.is-patch }}
+      merge-target: ${{ steps.line.outputs.merge-target }}
+      npm-tag: ${{ steps.line.outputs.npm-tag }}
     steps:
       - name: Extract and validate version
         id: version
@@ -1279,6 +1476,12 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
           registry-url: https://registry.npmjs.org/
+
+      # Decides where the release merges and which npm tag it gets. It fails
+      # here, before the first push, when the version belongs to no line.
+      - name: Resolve the release line
+        id: line
+        run: node .github/scripts/release-line.mjs resolve '${{ steps.version.outputs.version }}'
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -1393,15 +1596,29 @@ jobs:
           gh release edit "${VERSION}" --repo "${{ github.repository }}" --notes-file /tmp/release-notes.md
           echo "Updated release description for ${VERSION}"
 
+      # GitHub marks a new release as "Latest" unless its author unticks the box.
+      # Last, and also after a failure, so nothing above can take the mark back.
+      - name: Keep the newest release marked as Latest
+        if: ${{ !cancelled() && steps.line.outputs.is-lts == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit '${{ steps.line.outputs.latest-version }}' --latest --repo "${{ github.repository }}"
+
   stable-merge:
-    name: Merge release to develop and master
+    name: Merge the release
     runs-on: ubuntu-26.04
     needs: [stable-prepare]
+    permissions:
+      contents: write
+      pull-requests: write # Opens the merge-back pull request when the release App cannot
     outputs:
       version: ${{ needs.stable-prepare.outputs.version }}
       release-branch: ${{ needs.stable-prepare.outputs.release-branch }}
       develop-merge-pr: ${{ steps.merge-develop.outputs.pr-url }}
       develop-merge-result: ${{ steps.merge-develop.outcome }}
+      merge-back-pr: ${{ steps.merge-back.outputs.pr-url }}
+      merge-back-compare: ${{ steps.merge-back.outputs.compare-url }}
+      merge-back-note: ${{ steps.merge-back.outputs.note }}
     steps:
       - name: Generate release bot token
         id: release-token
@@ -1428,28 +1645,30 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Check merge compatibility (master)
+      # The target is master, or lts/<major>.x for an LTS patch.
+      - name: Check merge compatibility
         run: |
           RELEASE_BRANCH='${{ needs.stable-prepare.outputs.release-branch }}'
+          TARGET='${{ needs.stable-prepare.outputs.merge-target }}'
 
-          git fetch origin develop master
+          git fetch origin develop "${TARGET}"
 
-          # Only dry-run master — develop conflicts are handled gracefully via PR.
-          git checkout -b _dry_master origin/master
+          # Only dry-run the target — develop conflicts are handled gracefully via PR.
+          git checkout -b _dry_merge "origin/${TARGET}"
 
           if ! git merge --no-commit --no-ff origin/${RELEASE_BRANCH} 2>/dev/null; then
             CONFLICTS=$(git diff --name-only --diff-filter=U)
             UNEXPECTED=$(echo "$CONFLICTS" | grep -v '^pnpm-lock.yaml$' || true)
 
             if [ -n "$UNEXPECTED" ]; then
-              echo "::error::Conflicts with master require human attention:"
+              echo "::error::Conflicts with ${TARGET} require human attention:"
               echo "$UNEXPECTED" | while IFS= read -r f; do echo "  - $f"; done
               git merge --abort 2>/dev/null || true
               git checkout -
-              git branch -D _dry_master
+              git branch -D _dry_merge
               exit 1
             else
-              echo "::notice::master: pnpm-lock.yaml conflict will be auto-resolved"
+              echo "::notice::${TARGET}: pnpm-lock.yaml conflict will be auto-resolved"
             fi
 
             git merge --abort 2>/dev/null || true
@@ -1458,10 +1677,14 @@ jobs:
           fi
 
           git checkout -
-          git branch -D _dry_master
+          git branch -D _dry_merge
 
+      # An X.Y.0 only. A patch carries fixes adapted to older code, so merging it
+      # as text conflicts with develop; "Prepare the merge-back pull request"
+      # below brings its release data back instead.
       - name: Merge to develop
         id: merge-develop
+        if: ${{ needs.stable-prepare.outputs.is-patch != 'true' }}
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ steps.release-token.outputs.token }}
@@ -1563,11 +1786,15 @@ jobs:
             git push origin develop
           fi
 
-      - name: Merge to master
+      - name: Merge to the release line
         env:
           RELEASE_TOKEN: ${{ steps.release-token.outputs.token }}
         run: |
           RELEASE_BRANCH='${{ needs.stable-prepare.outputs.release-branch }}'
+          TARGET='${{ needs.stable-prepare.outputs.merge-target }}'
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
 
           # Clean up any leftover merge/dirty state from the develop step
           git merge --abort 2>/dev/null || true
@@ -1575,14 +1802,14 @@ jobs:
 
           git remote set-url origin "https://x-access-token:${RELEASE_TOKEN}@github.com/${{ github.repository }}.git"
 
-          git checkout master
+          git checkout "${TARGET}"
 
           if ! git merge origin/${RELEASE_BRANCH} --no-edit; then
             UNRESOLVED=$(git diff --name-only --diff-filter=U)
             UNEXPECTED=$(echo "$UNRESOLVED" | grep -v '^pnpm-lock.yaml$' || true)
 
             if [ -n "$UNEXPECTED" ]; then
-              echo "::error::Unexpected conflicts during merge to master: $UNEXPECTED"
+              echo "::error::Unexpected conflicts during merge to ${TARGET}: $UNEXPECTED"
               git merge --abort
               exit 1
             fi
@@ -1593,21 +1820,99 @@ jobs:
             git commit --no-edit
           fi
 
-          git push origin master
+          git push origin "${TARGET}"
 
-      - name: Move version tag to post-merge master commit
+      - name: Move version tag to the post-merge commit
         env:
           GITHUB_TOKEN: ${{ steps.release-token.outputs.token }}
         run: |
           VERSION='${{ needs.stable-prepare.outputs.version }}'
-          NEW_SHA=$(git rev-parse HEAD) # HEAD is master after the merge step
+          NEW_SHA=$(git rev-parse HEAD) # HEAD is the merge target after the merge step
 
           gh api repos/${{ github.repository }}/git/refs/tags/${VERSION} \
             -X PATCH \
             -f sha="$NEW_SHA" \
             -F force=true
 
-          echo "Tag ${VERSION} updated to ${NEW_SHA} (post-merge master)"
+          echo "Tag ${VERSION} updated to ${NEW_SHA} (post-merge ${{ needs.stable-prepare.outputs.merge-target }})"
+
+      # A person merges this pull request, so it must not hold back the publish.
+      # It is opened with the App token because a pull request opened with
+      # GITHUB_TOKEN runs no CI until a maintainer approves its workflows; that
+      # token is the fallback, as the App may lack the `pull_requests: write`
+      # permission.
+      - name: Prepare the merge-back pull request
+        id: merge-back
+        if: ${{ needs.stable-prepare.outputs.is-patch == 'true' }}
+        continue-on-error: true
+        env:
+          VERSION: ${{ needs.stable-prepare.outputs.version }}
+          IS_LTS: ${{ needs.stable-prepare.outputs.is-lts }}
+          APP_TOKEN: ${{ steps.release-token.outputs.token }}
+          WORKFLOW_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          MERGE_BRANCH="merge/${VERSION}-to-develop"
+          BODY_FILE="$RUNNER_TEMP/merge-back.md"
+
+          git fetch origin develop
+          COMMIT=$(node .github/scripts/patch-merge-back.mjs "$VERSION" "$IS_LTS" "$BODY_FILE")
+
+          PR_URL=""
+          NOTE="Review it and merge it as its description says."
+
+          # A re-run keeps the branch: somebody may have worked on it already.
+          if git ls-remote --exit-code --heads origin "refs/heads/${MERGE_BRANCH}" > /dev/null; then
+            echo "::notice::${MERGE_BRANCH} already exists, so it is not pushed again."
+            git fetch origin "refs/heads/${MERGE_BRANCH}"
+
+            # "Re-run all jobs" can commit a new release date to the release branch.
+            if [ "$IS_LTS" != "true" ] && ! git merge-base --is-ancestor "origin/release/${VERSION}" FETCH_HEAD; then
+              NOTE="${MERGE_BRANCH} was built before the last commit of release/${VERSION}. Delete the branch and re-run this job."
+              echo "::warning::${NOTE}"
+            fi
+          else
+            git push origin "${COMMIT}:refs/heads/${MERGE_BRANCH}"
+          fi
+
+          for TOKEN in "$APP_TOKEN" "$WORKFLOW_TOKEN"; do
+            export GH_TOKEN="$TOKEN"
+            PR_URL=$(gh pr list --repo "$REPO" --base develop --head "$MERGE_BRANCH" --json url --jq '.[0].url // empty' || true)
+
+            if [ -z "$PR_URL" ]; then
+              PR_URL=$(gh pr create --repo "$REPO" --base develop --head "$MERGE_BRANCH" \
+                --title "Merge ${VERSION} back to develop" --body-file "$BODY_FILE" || true)
+
+              if [ -n "$PR_URL" ] && [ "$TOKEN" = "$WORKFLOW_TOKEN" ]; then
+                NOTE="The release App could not open it, so its checks wait: approve the workflows to run on the pull request."
+                echo "::warning::${NOTE}"
+              fi
+            fi
+
+            if [ -n "$PR_URL" ]; then break; fi
+          done
+
+          LINK="$PR_URL"
+
+          if [ -z "$PR_URL" ]; then
+            LINK="${{ github.server_url }}/${REPO}/compare/develop...${MERGE_BRANCH}?expand=1"
+            NOTE="This job could not open the pull request. Open it from the link, with the description from the run summary."
+            echo "::warning::${NOTE} ${LINK}"
+            echo "compare-url=${LINK}" >> $GITHUB_OUTPUT
+          fi
+
+          echo "pr-url=${PR_URL}" >> $GITHUB_OUTPUT
+          echo "note=${NOTE}" >> $GITHUB_OUTPUT
+
+          {
+            echo "### Merge ${VERSION} back to develop"
+            echo
+            echo "${LINK}"
+            echo
+            echo "${NOTE}"
+            echo
+            cat "$BODY_FILE"
+          } >> $GITHUB_STEP_SUMMARY
 
       - name: Create LTS branch for previous even major version
         env:
@@ -1662,7 +1967,7 @@ jobs:
   stable-build:
     name: Build stable release
     runs-on: ubuntu-26.04
-    needs: [stable-merge]
+    needs: [stable-prepare, stable-merge]
     outputs:
       version: ${{ needs.stable-merge.outputs.version }}
       release-branch: ${{ needs.stable-merge.outputs.release-branch }}
@@ -1713,6 +2018,15 @@ jobs:
           VERSION='${{ needs.stable-merge.outputs.version }}'
           RELEASE_BRANCH='${{ needs.stable-merge.outputs.release-branch }}'
           RELEASE_TAG='${{ github.event.release.tag_name }}'
+          NPM_TAG='${{ needs.stable-prepare.outputs.npm-tag }}'
+          MERGE_TARGET='${{ needs.stable-prepare.outputs.merge-target }}'
+
+          if [ "$NPM_TAG" = "latest" ]; then
+            EFFECT="This release will be published as \`latest\` and will be the default version installed by users."
+          else
+            EFFECT="This LTS release will be published as \`${NPM_TAG}\`. The npm \`latest\` tag and \`master\` stay as they are."
+          fi
+
           cat >> $GITHUB_STEP_SUMMARY <<EOF
           # ✅ Stable Release Publication Summary
 
@@ -1724,15 +2038,16 @@ jobs:
           |----------|-------|
           | **Version** | \`${VERSION}\` |
           | **Release Tag** | \`${RELEASE_TAG}\` |
-          | **npm Tag** | \`latest\` |
+          | **npm Tag** | \`${NPM_TAG}\` |
           | **Branch** | \`${RELEASE_BRANCH}\` |
+          | **Merged into** | \`${MERGE_TARGET}\` |
 
           ## ⏳ Awaiting Approval
 
           This job will proceed once approved by the \`approvers\` environment.
           Review the details above and approve the deployment to publish to npm.
 
-          > This release will be published as \`latest\` and will be the default version installed by users.
+          > ${EFFECT}
 
           ---
           _Triggered by **${{ github.actor }}** on **${{ github.ref_name }}**_
@@ -1798,7 +2113,7 @@ jobs:
   stable-publish:
     name: Publish stable release
     runs-on: ubuntu-26.04
-    needs: [stable-build]
+    needs: [stable-prepare, stable-build]
     environment: approvers
     outputs:
       docs-result: ${{ steps.docs-result.outputs.result }}
@@ -1827,12 +2142,14 @@ jobs:
           path: _tmp_packs/
 
       - name: Publish
+        env:
+          NPM_TAG: ${{ needs.stable-prepare.outputs.npm-tag }}
         run: |
           npm install -g npm@${{ env.NPM_PUBLISH_VERSION }} # Ensure npm 11.5.1 or later for trusted publishing
-          echo "Publishing packages from _tmp_packs/ with tag: latest"
+          echo "Publishing packages from _tmp_packs/ with tag: ${NPM_TAG}"
           for TARBALL in _tmp_packs/*.tgz; do
             echo "Publishing: $(basename "$TARBALL")"
-            npm publish "./$TARBALL" --tag latest
+            npm publish "./$TARBALL" --tag "$NPM_TAG"
           done
           echo "All packages published successfully."
 
@@ -1854,7 +2171,7 @@ jobs:
 
       - name: Purge jsDelivr CDN cache
         continue-on-error: true
-        run: node .github/scripts/purge-jsdelivr-cache.mjs '${{ needs.stable-build.outputs.version }}'
+        run: node .github/scripts/purge-jsdelivr-cache.mjs '${{ needs.stable-build.outputs.version }}' '${{ needs.stable-prepare.outputs.npm-tag }}'
 
       - name: Extract changelog for docs
         id: docs-changelog-content
@@ -1897,13 +2214,13 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
 
-          # The prod-docs branch was cut before these DEV-2925 scripts existed, so the
-          # `git checkout "$DOCS_BRANCH"` below deletes them from the working tree
-          # (they are tracked on the release branch, absent on prod-docs). Preserve
-          # them in $RUNNER_TEMP, which survives the branch switch, and run them from
-          # there in the two steps below. They import nothing but `node:` built-ins,
-          # so they are self-contained away from the repo tree.
-          cp .github/scripts/sync-release-docs-delta.mjs .github/scripts/set-package-version.mjs "$RUNNER_TEMP/"
+          # The `git checkout "$DOCS_BRANCH"` below replaces the scripts in the working
+          # tree with the prod-docs branch's own: an older copy, or none when the branch
+          # was cut before the script existed. Preserve this release's copies in
+          # $RUNNER_TEMP, which survives the branch switch, and run them from there in
+          # the three steps below. They import nothing but Node built-ins, so they are
+          # self-contained away from the repo tree.
+          cp .github/scripts/sync-release-docs-delta.mjs .github/scripts/set-package-version.mjs .github/scripts/update-docs-changelog.mjs "$RUNNER_TEMP/"
 
           if git ls-remote --heads origin "$DOCS_BRANCH" | grep -q "$DOCS_BRANCH"; then
             echo "Docs branch ${DOCS_BRANCH} already exists, checking out..."
@@ -2045,7 +2362,8 @@ jobs:
         continue-on-error: true
         env:
           CHANGELOG_FILE: ${{ runner.temp }}/changelog.md
-        run: node .github/scripts/update-docs-changelog.mjs '${{ needs.stable-build.outputs.version }}'
+        # The $RUNNER_TEMP copy, with the page given, because its default path is relative to the script.
+        run: node "$RUNNER_TEMP/update-docs-changelog.mjs" '${{ needs.stable-build.outputs.version }}' docs/content/guides/upgrade-and-migration/changelog/changelog.md
 
       # DEV-2925: on a PATCH release the docs branch is checked out, not re-cut from
       # the tag, so every `docs/content` change the release introduced stays frozen
@@ -2228,7 +2546,7 @@ jobs:
   stable-notify:
     name: Notify Slack — stable release
     runs-on: ubuntu-26.04
-    needs: [stable-build, stable-publish, stable-publish-nuget]
+    needs: [stable-prepare, stable-merge, stable-build, stable-publish, stable-publish-nuget]
     if: ${{ !cancelled() && needs.stable-build.result == 'success' && (needs.stable-publish.result == 'success' || needs.stable-publish.result == 'failure') }}
     steps:
       - name: Prepare and send Slack message
@@ -2241,6 +2559,12 @@ jobs:
           DEVELOP_MERGE_RESULT: ${{ needs.stable-build.outputs.develop-merge-result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          IS_LTS: ${{ needs.stable-prepare.outputs.is-lts }}
+          IS_PATCH: ${{ needs.stable-prepare.outputs.is-patch }}
+          MERGE_TARGET: ${{ needs.stable-prepare.outputs.merge-target }}
+          MERGE_BACK_PR: ${{ needs.stable-merge.outputs.merge-back-pr }}
+          MERGE_BACK_COMPARE: ${{ needs.stable-merge.outputs.merge-back-compare }}
+          MERGE_BACK_INFO: ${{ needs.stable-merge.outputs.merge-back-note }}
         run: |
           if [ "$NPM_RESULT" = "success" ]; then
             STATUS=":white_check_mark: Success"; NPM_STATUS=":white_check_mark: :npm: *npm*"; NPM_OK="true"
@@ -2255,7 +2579,7 @@ jobs:
           else
             DOCS_STATUS=":x: :chrome: *Docs*"
           fi
-          if [ -n "$DEVELOP_MERGE_PR" ] || [ "$DEVELOP_MERGE_RESULT" = "failure" ]; then
+          if [ -n "$DEVELOP_MERGE_PR" ] || [ "$DEVELOP_MERGE_RESULT" = "failure" ] || { [ "$IS_PATCH" = "true" ] && [ -z "$MERGE_BACK_PR" ]; }; then
             GITHUB_STATUS=":x: :github: *GitHub*"
           else
             GITHUB_STATUS=":white_check_mark: :github: *GitHub*"
@@ -2273,7 +2597,17 @@ jobs:
           elif [ "$DEVELOP_MERGE_RESULT" = "failure" ]; then
             FAILURE_NOTES="${FAILURE_NOTES}• *GitHub*: merge to develop failed. Check the <${RUN_URL}|Actions run> and merge manually.${NL}"
           fi
-          CHANGELOG_URL="${REPO_URL}/blob/master/CHANGELOG.md"
+          MERGE_BACK_NOTE=""
+          if [ -n "$MERGE_BACK_PR" ]; then
+            MERGE_BACK_NOTE="*🔁 Next step*${NL}Merge ${VERSION} back to develop: <${MERGE_BACK_PR}|the prepared pull request>. ${MERGE_BACK_INFO}"
+          elif [ -n "$MERGE_BACK_COMPARE" ]; then
+            FAILURE_NOTES="${FAILURE_NOTES}• *GitHub*: the merge of ${VERSION} back to develop has no pull request: <${MERGE_BACK_COMPARE}|open it here>. ${MERGE_BACK_INFO}${NL}"
+          elif [ "$IS_PATCH" = "true" ]; then
+            FAILURE_NOTES="${FAILURE_NOTES}• *GitHub*: the pull request that brings ${VERSION} back to develop was not prepared. Check the <${RUN_URL}|Actions run>, and see \`.ai/RELEASES.md\`.${NL}"
+          fi
+          CHANGELOG_URL="${REPO_URL}/blob/${MERGE_TARGET}/CHANGELOG.md"
+          DOCS_URL="https://handsontable.com/docs/javascript-data-grid/"
+          if [ "$IS_LTS" = "true" ]; then DOCS_URL="https://handsontable.com/docs/${VERSION%.*}/javascript-data-grid/"; fi
 
           jq -n \
             --arg version       "${VERSION}" \
@@ -2284,6 +2618,9 @@ jobs:
             --arg docs_status   "$DOCS_STATUS" \
             --arg github_status "$GITHUB_STATUS" \
             --arg failure_notes "$FAILURE_NOTES" \
+            --arg merge_back    "$MERGE_BACK_NOTE" \
+            --arg merge_target  "$MERGE_TARGET" \
+            --arg docs_url      "$DOCS_URL" \
             --arg changelog_url "$CHANGELOG_URL" \
             --arg repo_url      "${REPO_URL}" \
             --arg run_url       "${RUN_URL}" \
@@ -2301,7 +2638,7 @@ jobs:
                   { type: "mrkdwn", text: ("*Status*\n" + $status) },
                   { type: "mrkdwn", text: "*Type*\n📦 Stable release" },
                   { type: "mrkdwn", text: ("*Version*\n<https://www.npmjs.com/package/handsontable/v/" + $version + "|" + $version + ">") },
-                  { type: "mrkdwn", text: ("*Branch*\n<" + $repo_url + "/tree/master|master>") }
+                  { type: "mrkdwn", text: ("*Branch*\n<" + $repo_url + "/tree/" + $merge_target + "|" + $merge_target + ">") }
                 ]
               },
               { type: "divider" },
@@ -2315,11 +2652,15 @@ jobs:
                 ]
               },
               { type: "divider" },
+              (if $merge_back != "" then
+                { type: "section", text: { type: "mrkdwn", text: $merge_back } },
+                { type: "divider" }
+              else empty end),
               {
                 type: "section",
                 text: {
                   type: "mrkdwn",
-                  text: ("*📋 Changelog*\n<" + $changelog_url + "|View CHANGELOG.md>" + if $npm_ok == "true" then "\n\n*🎮 Demos*\n• :javascript: <https://handsontable.com/codesandbox-vm?example-dir=javascript&handsontable-version=" + $version + "|JS>\n• :react: <https://handsontable.com/codesandbox-vm?example-dir=react&handsontable-version=" + $version + "|React>\n• :angular: <https://handsontable.com/codesandbox-vm?example-dir=angular&handsontable-version=" + $version + "|Angular>\n• :vue: <https://handsontable.com/codesandbox-vm?example-dir=vue&handsontable-version=" + $version + "|Vue>\n• :typescript: <https://handsontable.com/codesandbox-vm?example-dir=typescript&handsontable-version=" + $version + "|TypeScript>\n\n*📖 Docs*\n• :chrome: <https://handsontable.com/docs/javascript-data-grid/|View Docs>" else "" end)
+                  text: ("*📋 Changelog*\n<" + $changelog_url + "|View CHANGELOG.md>" + if $npm_ok == "true" then "\n\n*🎮 Demos*\n• :javascript: <https://handsontable.com/codesandbox-vm?example-dir=javascript&handsontable-version=" + $version + "|JS>\n• :react: <https://handsontable.com/codesandbox-vm?example-dir=react&handsontable-version=" + $version + "|React>\n• :angular: <https://handsontable.com/codesandbox-vm?example-dir=angular&handsontable-version=" + $version + "|Angular>\n• :vue: <https://handsontable.com/codesandbox-vm?example-dir=vue&handsontable-version=" + $version + "|Vue>\n• :typescript: <https://handsontable.com/codesandbox-vm?example-dir=typescript&handsontable-version=" + $version + "|TypeScript>\n\n*📖 Docs*\n• :chrome: <" + $docs_url + "|View Docs>" else "" end)
                 }
               },
               {

@@ -346,6 +346,18 @@ export const STATES: Record<A11yState, (page: Page, entry: A11yPage, root: strin
     await selectCell(page, root, cell);
     await expect(page.locator(`${root} .ht_master td.current`)).toBeVisible();
   },
+  // A selection a key moved onto `cell`, from the cell below it: what only a keyboard move opens (the
+  // validation message popup opens at once for a key, and not for the API).
+  'selection-key': async(page, _entry, root, [row, col]) => {
+    await selectCell(page, root, [row + 1, col]);
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator(`${root} .ht_master td.current`)).toBeVisible();
+    await expect.poll(() => page.evaluate(([selector]) => {
+      const hot = (document.querySelector(selector)?.querySelector('.ht-root-wrapper') as RootWrapper | null)?.__hotInstance;
+
+      return hot?.getSelectedRangeActive()?.highlight.row ?? null;
+    }, [root] as const)).toBe(row);
+  },
   // The desktop selection handles draw only while the pointer is over a selected range, so this
   // state selects three by three cells from `cell` and hovers the middle one: a pointer-only surface,
   // which the scan can still check for names and contrast.

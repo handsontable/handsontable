@@ -1,0 +1,7 @@
+{
+  "name": "grid-app",
+  "dependencies": {
+    "hyperformula": "^2.6.2",
+    "react": "^18.3.0"
+  }
+}

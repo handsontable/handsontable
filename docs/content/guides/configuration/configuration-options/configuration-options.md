@@ -171,6 +171,18 @@ Handsontable's configuration cascades down:
 - Through the mid-level column options ([`ColumnMeta`](https://github.com/handsontable/handsontable/blob/master/handsontable/src/dataMap/metaManager/metaLayers/columnMeta.js))
 - To the bottom-level cell options ([`CellMeta`](https://github.com/handsontable/handsontable/blob/master/handsontable/src/dataMap/metaManager/metaLayers/cellMeta.js))
 
+<span class="img-light">
+
+![The same placeholder option set at three levels: the grid level in the configuration root, the column level in the columns option, and the cell level in the cell and cells options](/img/pages/configuration-options/config-levels-light.png)
+
+</span>
+
+<span class="img-dark">
+
+![The same placeholder option set at three levels: the grid level in the configuration root, the column level in the columns option, and the cell level in the cell and cells options](/img/pages/configuration-options/config-levels-dark.png)
+
+</span>
+
 When you modify the mid-level column options (using the [`columns`](@/api/options.md#columns) option):
 
 - The options that you change overwrite the top-level grid options.

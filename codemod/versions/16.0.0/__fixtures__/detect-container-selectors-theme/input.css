@@ -1,0 +1,15 @@
+.handsontable.ht-theme-main {
+  margin: 0;
+}
+
+.ht-theme-main.handsontable td {
+  color: #333;
+}
+
+#grid > .ht_clone_inline_start {
+  margin: 0;
+}
+
+.handsontable > .htFocusCatcher {
+  margin: 0;
+}

@@ -147,7 +147,7 @@ test.describe('License checks on the built bundle', { tag: BUNDLES_TAG }, () => 
     await expect(grid.bar).toBeVisible();
     await expect(grid.bar).toContainText('expired');
     await expect(grid.lock).toHaveCount(0);
-    await expect.poll(() => grid.licenseMessages().join('\n')).toMatch(/license key for Handsontable expired/);
+    await expect.poll(() => grid.licenseMessages().join('\n')).toMatch(/license key for Handsontable DataGrid expired/);
     // A key past its maintenance date keeps every feature the version it covers had.
     expect(await grid.isPluginEnabled('filters')).toBe(true);
   });
@@ -164,7 +164,7 @@ test.describe('License checks on the built bundle', { tag: BUNDLES_TAG }, () => 
     await expect(grid.poweredBy).toBeVisible();
     expect(await grid.bottomSlotItems()).toEqual(['warning', 'powered-by']);
     await expect(grid.lock).toHaveCount(0);
-    await expect.poll(() => grid.licenseMessages().join('\n')).toMatch(/license key for Handsontable expired/);
+    await expect.poll(() => grid.licenseMessages().join('\n')).toMatch(/license key for Handsontable DataGrid expired/);
 
     // `no-ui-warns` hides the warning bar and not the "Powered by" bar, which is branding, not a warning.
     await grid.goto({ licenseKey: releaseKeyUntil(lapsed, ['attribution-bar', 'no-ui-warns']) });
@@ -192,7 +192,7 @@ test.describe('License checks on the built bundle', { tag: BUNDLES_TAG }, () => 
 
       expect(await grid.host()).toBe(host);
       await expect(grid.lock, host).toHaveCount(1);
-      await expect.poll(() => grid.licenseMessages().join('\n'), host).toMatch(/license key for Handsontable is missing/);
+      await expect.poll(() => grid.licenseMessages().join('\n'), host).toMatch(/license key for Handsontable DataGrid is missing/);
     }
   });
 

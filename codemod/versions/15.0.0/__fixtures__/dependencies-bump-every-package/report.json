@@ -1,0 +1,33 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "15.0.0/dependencies",
+      "severity": "changed"
+    },
+    {
+      "ruleId": "15.0.0/dependencies",
+      "severity": "changed"
+    },
+    {
+      "ruleId": "15.0.0/dependencies",
+      "severity": "changed"
+    },
+    {
+      "ruleId": "15.0.0/dependencies",
+      "severity": "changed"
+    },
+    {
+      "ruleId": "15.0.0/dependencies",
+      "severity": "changed"
+    },
+    {
+      "ruleId": "15.0.0/dependencies",
+      "severity": "changed"
+    },
+    {
+      "ruleId": "15.0.0/dependencies",
+      "severity": "manual"
+    }
+  ]
+}

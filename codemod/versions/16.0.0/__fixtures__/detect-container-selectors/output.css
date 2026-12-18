@@ -1,0 +1,24 @@
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+#grid.handsontable td {
+  color: #333;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+#grid > .ht_master .wtHolder {
+  overflow: hidden;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+#grid.wide.ht-wrapper {
+  margin: 0;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+.grid-host > .handsontable {
+  margin: 0;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+body > .htContextMenu {
+  z-index: 10;
+}

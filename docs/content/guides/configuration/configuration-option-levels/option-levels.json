@@ -6,10 +6,10 @@
     "cells",
     "cell"
   ],
-  "total": 193,
+  "total": 195,
   "counts": {
-    "grid": 117,
-    "grid columns cells cell": 65,
+    "grid": 118,
+    "grid columns cells cell": 66,
     "grid columns": 9,
     "columns": 2
   },
@@ -1821,6 +1821,27 @@
         "grid"
       ],
       "since": null,
+      "note": null
+    },
+    {
+      "name": "validationMessage",
+      "category": "Core",
+      "levels": [
+        "grid",
+        "columns",
+        "cells",
+        "cell"
+      ],
+      "since": "20.0.0",
+      "note": null
+    },
+    {
+      "name": "validationMessages",
+      "category": "Core",
+      "levels": [
+        "grid"
+      ],
+      "since": "20.0.0",
       "note": null
     },
     {

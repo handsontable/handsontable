@@ -64,6 +64,17 @@ import {
 } from './core/index';
 import { installSelectionAnnouncer } from './core/selectionAnnouncer';
 import {
+  getValidationMessages,
+  installValidationMessages,
+  uninstallValidationMessages,
+} from './core/validationMessages';
+import {
+  readInvalidReason,
+  resolveValidationMessage,
+  writeInvalidReason,
+  type InvalidReason,
+} from './core/validationMessages/message';
+import {
   countSurplusTrailingItems,
   countTrailingItems,
   isSizeLowered,
@@ -74,7 +85,7 @@ import { RowSizeSettings, type RowSizeOption } from './core/rowSizeSettings';
 import { isAutoRowSizeOn, isExactRowHeight, resolveRowHeightSetting } from './core/rowHeightSetting';
 import { isColumnLayoutKept, isSameColumnLayout, type ColumnLayout } from './core/columnLayout';
 import type { HookCallback } from './core/hooks/bucket';
-import type { GridSettings } from './core/settings';
+import type { GridSettings, ValidationMessage } from './core/settings';
 import {
   FocusGridManager,
   createFocusScopeManager,
@@ -3366,6 +3377,7 @@ export default function Core(
 
       installAccessibilityAnnouncer(instance.rootPortalElement);
       installSelectionAnnouncer(instance);
+      installValidationMessages(instance);
       initLicenseNotification(instance);
       initLicenseBranding(instance);
 
@@ -3914,6 +3926,7 @@ export default function Core(
     pendingRowMetas.forEach((cellProperties) => {
       if ((cellProperties.row as number) >= sourceRowsCount) {
         delete cellProperties.valid;
+        writeInvalidReason(cellProperties, undefined);
       }
     });
   }
@@ -3926,21 +3939,32 @@ export default function Core(
    * @param {object} cellMeta The cell meta the validators wrote on.
    * @param {boolean} valid The validity of the write that lands on the cell.
    * @param {number} structureVersion The structure version captured when validation started.
+   * @param {object} [reason] The validation message of the write that lands on the cell, when it is invalid.
    */
-  function restoreValidity(cellMeta: LedgerCellMeta, valid: boolean, structureVersion: number) {
+  function restoreValidity(
+    cellMeta: LedgerCellMeta, valid: boolean, structureVersion: number, reason?: InvalidReason,
+  ) {
     const answerMeta = readAnswerMeta(
       cellMeta as Parameters<typeof persistValidationResult>[0], displacedMetas.get(cellMeta) ?? null,
     );
+    const landingReason = valid ? undefined : reason;
 
     if (answerMeta === cellMeta) {
-      if (cellMeta.valid === valid) {
+      const currentReason = readInvalidReason(cellMeta);
+
+      if (
+        cellMeta.valid === valid &&
+        currentReason?.description === landingReason?.description &&
+        currentReason?.title === landingReason?.title
+      ) {
         return;
       }
 
       cellMeta.valid = valid;
+      writeInvalidReason(cellMeta, landingReason);
     }
 
-    persistValidationResult(answerMeta, valid, structureVersion);
+    persistValidationResult(answerMeta, valid, structureVersion, landingReason);
   }
 
   /**
@@ -4280,6 +4304,7 @@ export default function Core(
                 // we canceled the change, so cell value is still valid
                 if (!displacedMetas.has(cellPropertiesReference)) {
                   cellPropertiesReference.valid = true;
+                  writeInvalidReason(cellPropertiesReference, undefined);
                 }
 
                 // ...and the stored meta has to hear about it too, or a cache clear that landed while
@@ -4291,7 +4316,7 @@ export default function Core(
                 );
               }
 
-              ledger?.answered(change, result);
+              ledger?.answered(change, result, result ? undefined : readInvalidReason(cellPropertiesReference));
               waitingForValidator.removeValidatorFormQueue();
             };
           }(i, cellProperties, changes[i])), source);
@@ -4770,7 +4795,8 @@ export default function Core(
   function persistValidationResult(
     cellProperties: Record<string, unknown> & { row?: number, col?: number, visualRow?: number, visualCol?: number },
     valid: boolean,
-    structureVersion: number
+    structureVersion: number,
+    reason?: InvalidReason,
   ) {
     if (metaManager.getStructureVersion() !== structureVersion) {
       return;
@@ -4795,6 +4821,7 @@ export default function Core(
 
     if (storedCellProperties !== undefined) {
       (storedCellProperties as { valid?: boolean }).valid = valid;
+      writeInvalidReason(storedCellProperties, reason);
       markCellMetaChanged(storedCellProperties);
 
     } else if (valid === false) {
@@ -4805,6 +4832,7 @@ export default function Core(
       }) as { valid?: boolean };
 
       materializedCellProperties.valid = valid;
+      writeInvalidReason(materializedCellProperties, reason);
       markCellMetaChanged(materializedCellProperties);
     }
   }
@@ -4990,7 +5018,7 @@ export default function Core(
         validatorAnswerDepth += 1;
 
         try {
-          hold.resume(() => validator.call(cellProperties, value, (valid: boolean) => {
+          hold.resume(() => validator.call(cellProperties, value, (valid: boolean, message?: ValidationMessage) => {
             if (!instance) {
               countAnswer();
               hold.release();
@@ -5013,12 +5041,15 @@ export default function Core(
                   return;
                 }
 
+                const reason = valid ? undefined : resolveValidationMessage(message, value, cellProperties);
+
                 if (answerMeta === cellProperties) {
                   cellProperties.valid = valid;
+                  writeInvalidReason(cellProperties, reason);
                   markCellMetaChanged(cellProperties);
                 }
 
-                persistValidationResult(answerMeta, valid, structureVersion);
+                persistValidationResult(answerMeta, valid, structureVersion, reason);
                 countAnswer();
 
                 done(valid, true, answerMeta);
@@ -5035,7 +5066,7 @@ export default function Core(
 
                 try {
                   instance.runHooks(
-                    'postAfterValidate', valid, value, answerMeta.visualRow, getColArg(), source
+                    'postAfterValidate', valid, value, answerMeta.visualRow, getColArg(), source, reason
                   );
                 } finally {
                   isAnsweringStaleValidation = wasAnsweringStaleValidation;
@@ -5065,6 +5096,7 @@ export default function Core(
       // dependents of every edit, and a hold would record each edit a tick late.
       instance._registerMicrotask(() => {
         cellProperties.valid = true;
+        writeInvalidReason(cellProperties, undefined);
         markCellMetaChanged(cellProperties);
         done(cellProperties.valid, false);
       });
@@ -6390,8 +6422,9 @@ export default function Core(
   this._batchExecutionWithoutHooks = function<T>(wrappedOperations: () => T, forceFlushChanges = false): T {
     const executionState = instance as HotInstance & CoreInternals;
 
-    // An operation, like `batchExecution()`: UndoRedo reads the batch as one `'batch'` entry.
-    return operationScope.run('batch', undefined, () => {
+    // An operation, like `batchExecution()`: UndoRedo reads the batch as one `'batch'` entry. A keyboard move
+    // that waits for its next key takes it in: a measurement after a step scrolled the grid must not end the move.
+    return operationScope.runBookkeeping('batch', () => {
       suspendExecution.call(executionState, false);
 
       let completed = false;
@@ -8813,6 +8846,7 @@ export default function Core(
 
     selection.updateHighlightClassNames();
     instance.renderChangeTracker.markAllChanged();
+    getValidationMessages(instance)?.syncWithSettings();
     instance.runHooks('afterUpdateSettings', settings);
 
     // After the hook, so a plugin a listener turned on or off is picked up too. A scroll draw that a suspended
@@ -9938,7 +9972,10 @@ export default function Core(
   };
 
   /**
-   * Returns an array of column values from the data source.
+   * Returns an array of column values from the data source, one value per source row, in the order of the
+   * physical row indexes. The length is the same as the result of {@link Core#countSourceRows}.
+   * With the [`nestedRows`](@/api/options.md#nestedrows) option, the result includes every child row, also
+   * the children of collapsed parents.
    *
    * The `column` argument is a visual index, so it follows moved and trimmed columns. A hidden column keeps
    * its index. To read a column by its physical index, translate it first with {@link Core#toVisualColumn}.
@@ -11003,6 +11040,7 @@ export default function Core(
             const storedCellMeta = instance.getCellMeta(row, column, { skipMetaExtension: true });
 
             storedCellMeta.valid = false;
+            writeInvalidReason(storedCellMeta, readInvalidReason(cellMeta));
             markCellMetaChanged(storedCellMeta);
           }
           waitingForValidator.removeValidatorFormQueue();
@@ -12315,6 +12353,7 @@ export default function Core(
     instance.batchExecution(() => {
       instance.rowIndexMapper.destroy();
       instance.columnIndexMapper.destroy();
+      uninstallValidationMessages(instance);
 
       pluginsRegistry
         .getItems()

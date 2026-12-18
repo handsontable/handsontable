@@ -523,7 +523,7 @@ describe('ExportFile license capabilities', () => {
   describe('on a key that unlocks only the features it names', () => {
     // The plugin's own token (`feat:export_file`) and the xlsx token are checked one after the other.
     const listedKey = tokens => tierKeyWith(tokens);
-    const pluginMessage = 'The license key for Handsontable does not include these features: '
+    const pluginMessage = 'The license key for Handsontable DataGrid does not include these features: '
       + 'Export to file (feat:export_file).';
     const xlsxMessage = 'ExportFile: the license does not unlock "xlsx:export".';
 

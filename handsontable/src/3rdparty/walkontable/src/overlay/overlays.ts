@@ -60,6 +60,7 @@ export function createOverlaysDeps(ctx: EngineContext) {
     rootDocument: ctx.rootDocument,
     rootWindow: ctx.rootWindow,
     geometryReader: ctx.geometryReader,
+    rowScrollScale: ctx.rowScrollScale,
     eventManager: ctx.makeEventManager(),
     wtTable: ctx.getWtTable(),
     makeOverlayDeps: () => createOverlayDeps(ctx),
@@ -286,7 +287,7 @@ class Overlays {
    * @protected
    * @type {TopOverlay}
    */
-  declare topOverlay: Overlay;
+  declare topOverlay: TopOverlay;
 
   /**
    * Refer to the BottomOverlay instance.
@@ -566,6 +567,9 @@ class Overlays {
       this.#scrollSync.resyncScrollableElementsWithOwners();
       this.#scrollSync.resetSizesMeasuredBeforeLayoutSettled();
     }
+
+    // On a scroll draw too: the browser scrolls a viewport that grew at the end, and that draw can come first.
+    this.topOverlay.followViewportHeight();
 
     this.#scrollSync.setRenderingStateChanged(this.#overlays.reduce((acc, overlay) => {
       return overlay.hasRenderingStateChanged() || acc;
@@ -1300,6 +1304,17 @@ class Overlays {
   }
 
   /**
+   * Puts the drawn rows back under the viewport after a scroll that kept the rendered band. Past the height the
+   * browser lets one element take, a pixel of scroll stands for more than a pixel of rows, so the band moves
+   * inside the hider with every scroll step, not only when it changes.
+   */
+  followScaledScroll() {
+    if (this.#deps.rowScrollScale.isScaled()) {
+      this.applyToDOM();
+    }
+  }
+
+  /**
    *
    */
   applyToDOM() {
@@ -1430,7 +1445,8 @@ class Overlays {
    * string. Compared against the signature captured by the last {@link Overlays#adjustElementsSize}
    * so the resize runs only when its result would actually differ.
    *
-   * The first two terms are the numbers the write itself uses (`SpreaderSize#getProposedHiderSize`),
+   * The first terms are the numbers the write itself uses (`SpreaderSize#getProposedHiderSize`, and the
+   * tallest height the browser allows, which a page zoom changes with no other term moving),
    * so the gate can never disagree with the writer. The rest are NOT there for the overlay roots -
    * those re-size themselves on every master draw, because `placeFixedOverlays` calls each region's
    * `resetFixedPosition()` outside the render gate and each of those ends in its own
@@ -1440,7 +1456,7 @@ class Overlays {
    * deep the frozen regions reach - exactly the terms below. Drop them and the scrollbar bands stop
    * following a container resize.
    *
-   * Cost: no forced layout read at all, against the two the old gate did on every draw (the
+   * Cost: no forced layout read at all (content above 1,000,000px reads its CSS zoom, a style read), against the two the old gate did on every draw (the
    * spreader's `clientWidth` and `clientHeight` — `LiveGeometryReader` caches nothing). `getLayout()`
    * returns the snapshot `Viewport#beginDrawLayout` already resolved for this draw,
    * `getRowHeaderWidth()` is memoized on the viewport, and every row sum is O(1) off the prefix-sum
@@ -1469,6 +1485,7 @@ class Overlays {
       // What the write would produce.
       hider.width,
       hider.height,
+      this.#spreaderSize.getMaxHiderHeight(hider.height),
       // The box the overlays are sized against, and the scrollbars that box implies.
       layout.workspaceWidth,
       layout.workspaceHeight,

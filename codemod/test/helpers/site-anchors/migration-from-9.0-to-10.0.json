@@ -1,0 +1,36 @@
+{
+  "page": "migration-from-9.0-to-10.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-9.0-to-10.0/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 6). The levels are the same there. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Step 1: Rename your Handsontable hooks",
+      "id": "rename-your-handsontable-hooks"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 2: Adapt to the HyperFormula dependency update",
+      "id": "adapt-to-the-hyperformula-dependency-update"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 3: Adapt to the configuration options' new default values",
+      "id": "adapt-to-the-configuration-options-new-default-values"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 4: Adapt to the Handsontable hooks changes",
+      "id": "adapt-to-the-handsontable-hooks-changes"
+    },
+    {
+      "level": 2,
+      "markdown": "Step 5: Adapt to the font changes",
+      "id": "adapt-to-the-font-changes"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "page": "migration-from-8.4-to-9.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-8.4-to-9.0/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 13). The levels are the same there. The headings carry no number, so `changes` lists the ones that are a change. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "changes": [
+    "plugin-initialization",
+    "available-methods",
+    "available-functions",
+    "autofill-hooks",
+    "header-tooltips",
+    "observe-changes"
+  ],
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Overview",
+      "id": "overview"
+    },
+    {
+      "level": 2,
+      "markdown": "Plugin initialization",
+      "id": "plugin-initialization"
+    },
+    {
+      "level": 2,
+      "markdown": "Available methods",
+      "id": "available-methods"
+    },
+    {
+      "level": 2,
+      "markdown": "Available functions",
+      "id": "available-functions"
+    },
+    {
+      "level": 3,
+      "markdown": "Functions with a new name or an operator",
+      "id": "functions-with-a-new-name-or-an-operator"
+    },
+    {
+      "level": 3,
+      "markdown": "Functions without a built-in equivalent",
+      "id": "functions-without-a-built-in-equivalent"
+    },
+    {
+      "level": 3,
+      "markdown": "Formula syntax",
+      "id": "formula-syntax"
+    },
+    {
+      "level": 3,
+      "markdown": "Migrate formulas that are already stored",
+      "id": "migrate-formulas-that-are-already-stored"
+    },
+    {
+      "level": 2,
+      "markdown": "Autofill hooks",
+      "id": "autofill-hooks"
+    },
+    {
+      "level": 2,
+      "markdown": "Removed plugins",
+      "id": "removed-plugins"
+    },
+    {
+      "level": 3,
+      "markdown": "Header tooltips",
+      "id": "header-tooltips"
+    },
+    {
+      "level": 3,
+      "markdown": "Observe changes",
+      "id": "observe-changes"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}

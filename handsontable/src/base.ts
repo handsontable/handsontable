@@ -328,6 +328,9 @@ declare namespace Handsontable {
   export type SanitizerContext = import('./core/settings').SanitizerContext;
   export type TextExtractorContext = import('./core/settings').TextExtractorContext;
   export type PasteClipboardData = import('./core/settings').PasteClipboardData;
+  export type ValidationMessage = import('./core/settings').ValidationMessage;
+  export type ValidationMessageObject = import('./core/settings').ValidationMessageObject;
+  export type ValidatorCallback = import('./core/settings').ValidatorCallback;
   export type ColumnSettings = ColumnSettingsType;
   export type CellProperties = CellPropertiesType;
   /** Alias of the top-level `CellMeta` export. */

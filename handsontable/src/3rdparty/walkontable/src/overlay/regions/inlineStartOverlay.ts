@@ -280,7 +280,7 @@ export class InlineStartOverlay extends Overlay {
     const selectionCornerOffset = this.deps.getSelectionManager()
       .getFocusSelection() ? parseInt(cornerStyle.width as string, 10) / 2 : 0;
 
-    this.clone.wtTable.hider.style.height = this.hider.style.height;
+    this.syncHiderHeight();
     const holderParent = holder.parentNode as HTMLElement;
 
     holder.style.height = holderParent.style.height;
@@ -338,9 +338,15 @@ export class InlineStartOverlay extends Overlay {
     const rowsRenderCalculator = this.deps.getWtViewport().rowsRenderCalculator;
     const start = typeof rowsRenderCalculator?.startPosition === 'number'
       ? rowsRenderCalculator.startPosition : 0;
+    const wtOverlays = this.deps.getWtOverlays();
 
     // The clone is suspended only while the strategy positions the clones itself (element mode).
-    setSpreaderOffset(this.clone.wtTable.spreader, 'y', start, this.deps.getWtOverlays().isStickyScrollOwningClones());
+    setSpreaderOffset(
+      this.clone.wtTable.spreader,
+      'y',
+      wtOverlays.topOverlay.getPositionInHider(start),
+      wtOverlays.isStickyScrollOwningClones()
+    );
   }
 
   /**

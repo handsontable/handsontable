@@ -57,6 +57,12 @@ Do you want to use formulas? The `Formulas` plugin runs on HyperFormula, a separ
 - [Node.js](https://nodejs.org/) version 18 or newer
 - Angular CLI version 16 or newer: `npm install -g @angular/cli`
 
+## Get a license key
+
+**[Get a free trial key](https://handsontable.com/evaluation/)** before you install Handsontable. You add the key to your grid in the steps below, and a grid without a valid key opens locked.
+
+For a non-commercial project, [apply for a sponsored license](https://handsontable.com/sponsorship/). To compare all license types, see [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
+
 ## Install Handsontable
 
 To install Handsontable locally using a package manager, run one of these commands:
@@ -97,6 +103,18 @@ claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
 To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
+
+### Ask your agent to install Handsontable DataGrid
+
+With the skills installed, you can ask your coding agent to do the setup. Paste this prompt into Claude Code, Codex, or another agent, from your project's root:
+
+```text wrap
+Set up Handsontable DataGrid in this Angular project with the handsontable skill.
+Install handsontable and @handsontable/angular-wrapper if they're missing, and add a <hot-table> with column headers and five rows of sample data.
+Then tell me how to run the project.
+```
+
+Check what the agent changed before you commit it, as with any generated code. The grid opens locked until you add a license key. See [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key). If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version.
 
 ## Configure `app.config.ts`
 
@@ -224,6 +242,12 @@ Handsontable is installed and running in your Angular application. You can now [
 
 To start using Handsontable, follow these steps:
 
+## Get a license key
+
+**[Get a free trial key](https://handsontable.com/evaluation/)** before you install Handsontable. You add the key to your grid in the steps below, and a grid without a valid key opens locked.
+
+For a non-commercial project, [apply for a sponsored license](https://handsontable.com/sponsorship/). To compare all license types, see [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
+
 ## Install Handsontable
 
 Get Handsontable's files in your preferred way.
@@ -268,6 +292,18 @@ claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
 To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
+
+#### Ask your agent to install Handsontable DataGrid
+
+With the skills installed, you can ask your coding agent to do the setup. Paste this prompt into Claude Code, Codex, or another agent, from your project's root:
+
+```text wrap
+Set up Handsontable DataGrid in this project with the handsontable skill.
+Install handsontable if it's missing, and create a grid with column headers and five rows of sample data.
+Then tell me how to run the project.
+```
+
+Check what the agent changed before you commit it, as with any generated code. The grid opens locked until you add a license key. See [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key). If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version.
 
 ### Using a CDN
 
@@ -364,6 +400,12 @@ Handsontable needs a license key. The `licenseKey` line is commented out, and a 
 
 ::: only-for react
 
+## Get a license key
+
+**[Get a free trial key](https://handsontable.com/evaluation/)** before you install Handsontable. You add the key to your grid in the steps below, and a grid without a valid key opens locked.
+
+For a non-commercial project, [apply for a sponsored license](https://handsontable.com/sponsorship/). To compare all license types, see [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
+
 ## Install Handsontable
 
 To install Handsontable locally using a package manager, run one of these commands:
@@ -404,6 +446,18 @@ claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
 To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
+
+### Ask your agent to install Handsontable DataGrid
+
+With the skills installed, you can ask your coding agent to do the setup. Paste this prompt into Claude Code, Codex, or another agent, from your project's root:
+
+```text wrap
+Set up Handsontable DataGrid in this React project with the handsontable skill.
+Install handsontable and @handsontable/react-wrapper if they're missing, and render a HotTable with column headers and five rows of sample data.
+Then tell me how to run the project.
+```
+
+Check what the agent changed before you commit it, as with any generated code. The grid opens locked until you add a license key. See [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key). If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version.
 
 ## Register Handsontable's modules
 
@@ -481,6 +535,12 @@ Handsontable needs a license key. The `licenseKey` prop is commented out, and a 
 
 ::: only-for vue
 
+## Get a license key
+
+**[Get a free trial key](https://handsontable.com/evaluation/)** before you install Handsontable. You add the key to your grid in the steps below, and a grid without a valid key opens locked.
+
+For a non-commercial project, [apply for a sponsored license](https://handsontable.com/sponsorship/). To compare all license types, see [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
+
 ## Install Handsontable
 
 To install Handsontable locally using a package manager, run one of these commands:
@@ -521,6 +581,18 @@ claude plugin install handsontable-skills@handsontable-skills --scope project
 ```
 
 To install them for your user instead, or for Codex and other agents, see [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md#install-the-skills).
+
+### Ask your agent to install Handsontable DataGrid
+
+With the skills installed, you can ask your coding agent to do the setup. Paste this prompt into Claude Code, Codex, or another agent, from your project's root:
+
+```text wrap
+Set up Handsontable DataGrid in this Vue 3 project with the handsontable skill.
+Install handsontable and @handsontable/vue3 if they're missing, and render a HotTable with column headers and five rows of sample data.
+Then tell me how to run the project.
+```
+
+Check what the agent changed before you commit it, as with any generated code. The grid opens locked until you add a license key. See [License key](@/guides/getting-started/license-key/license-key.md#get-a-license-key). If the agent says the skill covers an older Handsontable version than the one you installed, install the skills again to get the latest version.
 
 ## Register Handsontable's modules
 

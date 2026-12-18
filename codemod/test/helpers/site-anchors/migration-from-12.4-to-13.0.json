@@ -1,0 +1,79 @@
+{
+  "page": "migration-from-12.4-to-13.0",
+  "note": "Headings of the guide as written in Markdown (the JavaScript page: a heading inside an `only-for` block of another framework is left out), with the id the docs build gives each one. The ids were read from the published page https://handsontable.com/docs/javascript-data-grid/migration-from-12.4-to-13.0/ (its h2 to h6 ids, without the table of contents and the dialog about a newer version, equal these 13). The levels are the ones of the Markdown: they were corrected after the published page was built, which has other levels and the same ids. The headings carry no number, so `changes` lists the ones that are a change. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "changes": [
+    "update-to-angular-12-or-higher",
+    "stop-using-the-beforeautofillinsidepopulate-hook",
+    "remove-direction-and-deltas-from-your-populatefromarray-calls",
+    "change-from-getfirstnothiddenindex-to-getnearestnothiddenindex",
+    "replace-insert_row-and-insert_col-in-your-alter-calls",
+    "the-beforechange-hook-is-now-fired-before-the-aftersetdataatcell-and-aftersetdataatrowprop-hooks"
+  ],
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Update to Angular 12 or higher",
+      "id": "update-to-angular-12-or-higher"
+    },
+    {
+      "level": 2,
+      "markdown": "Stop using the `beforeAutofillInsidePopulate` hook",
+      "id": "stop-using-the-beforeautofillinsidepopulate-hook"
+    },
+    {
+      "level": 2,
+      "markdown": "Remove `direction` and `deltas` from your `populateFromArray()` calls",
+      "id": "remove-direction-and-deltas-from-your-populatefromarray-calls"
+    },
+    {
+      "level": 2,
+      "markdown": "Change from `getFirstNotHiddenIndex()` to `getNearestNotHiddenIndex()`",
+      "id": "change-from-getfirstnothiddenindex-to-getnearestnothiddenindex"
+    },
+    {
+      "level": 3,
+      "markdown": "Before",
+      "id": "before"
+    },
+    {
+      "level": 3,
+      "markdown": "After",
+      "id": "after"
+    },
+    {
+      "level": 2,
+      "markdown": "Replace `'insert_row'` and `'insert_col'` in your `alter()` calls",
+      "id": "replace-insert_row-and-insert_col-in-your-alter-calls"
+    },
+    {
+      "level": 3,
+      "markdown": "Before",
+      "id": "before-1"
+    },
+    {
+      "level": 3,
+      "markdown": "After",
+      "id": "after-1"
+    },
+    {
+      "level": 2,
+      "markdown": "The `beforeChange` hook is now fired before the `afterSetDataAtCell` and `afterSetDataAtRowProp` hooks",
+      "id": "the-beforechange-hook-is-now-fired-before-the-aftersetdataatcell-and-aftersetdataatrowprop-hooks"
+    },
+    {
+      "level": 3,
+      "markdown": "Before",
+      "id": "before-2"
+    },
+    {
+      "level": 3,
+      "markdown": "After",
+      "id": "after-2"
+    },
+    {
+      "level": 2,
+      "markdown": "Result",
+      "id": "result"
+    }
+  ]
+}

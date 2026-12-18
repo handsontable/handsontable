@@ -39,6 +39,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'Zamrzni stupac',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'Odmrzni stupac',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['Premjesti stupac ulijevo', 'Premjesti stupce ulijevo'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['Premjesti stupac udesno', 'Premjesti stupce udesno'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['Premjesti redak prema gore', 'Premjesti retke prema gore'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['Premjesti redak prema dolje', 'Premjesti retke prema dolje'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'Granice',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'Gore',
@@ -206,6 +210,22 @@ const dictionary = {
     'Promjena veličine okvira komentara. Strelicama mijenjate veličinu, Enter primjenjuje, Escape otkazuje.',
   [C.MANUAL_RESIZE_WIDTH]: 'Širina: [size] piksela',
   [C.MANUAL_RESIZE_HEIGHT]: 'Visina: [size] piksela',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'Premještanje stupca. Strelicama lijevo i desno premještate stupac, Enter dovršava, Escape otkazuje.',
+    'Premještanje stupaca. Strelicama lijevo i desno premještate stupce, Enter dovršava, Escape otkazuje.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'Premještanje retka. Strelicama gore i dolje premještate redak, Enter dovršava, Escape otkazuje.',
+    'Premještanje redaka. Strelicama gore i dolje premještate retke, Enter dovršava, Escape otkazuje.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: 'Premješteno na stupac [position] od [count]',
+  [C.MANUAL_MOVE_ROW_POSITION]: 'Premješteno na redak [position] od [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Premješteno na redak [position] od [count]. ' +
+    'Nadređeni redak [parent], razina [level], [childPosition] od [childCount].',
+  [C.MANUAL_MOVE_BLOCKED]: 'Nije moguće premjestiti dalje u ovom smjeru.',
+  [C.MANUAL_MOVE_FINISHED]: 'Premještanje završeno.',
+  [C.MANUAL_MOVE_REFUSED]: 'Ovo premještanje nije dopušteno.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Proširen redak [label], prikazani prošireni retci: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Sažet redak [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Razina [level], [position] od [setSize]',
@@ -266,6 +286,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Broj dostupnih izbora: [count]. Prvi: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Nevažeća vrijednost. Ispravite je ili pritisnite Escape za otkazivanje.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Nepotpuni datum je odbačen. Ništa nije promijenjeno.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Pogreška',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Odaberi opcije za [column], redak [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Odaberi opcije za [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Pretraži opcije za [column], redak [row]',

@@ -81,7 +81,7 @@ function isExpected(args) {
  * takes the internal test key (`test/helpers/licenseKey.js`), which logs nothing, so a test that logs
  * one built a grid without it, and that grid sits behind the license lock.
  */
-const LICENSE_KEY_MESSAGE = /^The license key for Handsontable (?:is missing|is invalid|expired)\b/;
+const LICENSE_KEY_MESSAGE = /^The license key for Handsontable DataGrid (?:is missing|is invalid|expired)\b/;
 
 /**
  * The test files that build such keys on purpose: they test how a key is read, what a key unlocks,

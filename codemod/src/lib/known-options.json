@@ -184,6 +184,8 @@
   "type",
   "uncheckedTemplate",
   "undo",
+  "validationMessage",
+  "validationMessages",
   "validator",
   "valueFormatter",
   "valueGetter",

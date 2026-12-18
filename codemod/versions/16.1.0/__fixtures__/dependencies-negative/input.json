@@ -1,0 +1,7 @@
+{
+  "name": "grid-app",
+  "dependencies": {
+    "@handsontable/vue3": "^16.1.0",
+    "handsontable": "^16.1.0"
+  }
+}

@@ -40,6 +40,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'انجماد ستون',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'باز کردن ستون',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['انتقال ستون به چپ', 'انتقال ستون ها به چپ'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['انتقال ستون به راست', 'انتقال ستون ها به راست'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['انتقال ردیف به بالا', 'انتقال ردیف ها به بالا'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['انتقال ردیف به پایین', 'انتقال ردیف ها به پایین'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'مرز ها',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'بالا',
@@ -198,6 +202,21 @@ const dictionary = {
     'تغییر اندازه کادر نظر. با کلیدهای جهت اندازه را تغییر دهید، با Enter اعمال کنید و با Escape لغو کنید.',
   [C.MANUAL_RESIZE_WIDTH]: 'عرض: [size] پیکسل',
   [C.MANUAL_RESIZE_HEIGHT]: 'ارتفاع: [size] پیکسل',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'جابه‌جایی ستون. با کلیدهای جهت چپ و راست آن را جابه‌جا کنید، با Enter پایان دهید و با Escape لغو کنید.',
+    'جابه‌جایی ستون‌ها. با کلیدهای جهت چپ و راست آن‌ها را جابه‌جا کنید، با Enter پایان دهید و با Escape لغو کنید.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'جابه‌جایی ردیف. با کلیدهای جهت بالا و پایین آن را جابه‌جا کنید، با Enter پایان دهید و با Escape لغو کنید.',
+    'جابه‌جایی ردیف‌ها. با کلیدهای جهت بالا و پایین آن‌ها را جابه‌جا کنید، با Enter پایان دهید و با Escape لغو کنید.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: 'به ستون [position] از [count] منتقل شد',
+  [C.MANUAL_MOVE_ROW_POSITION]: 'به ردیف [position] از [count] منتقل شد',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'به ردیف [position] از [count] منتقل شد. سرردیف [parent]، سطح [level]، [childPosition] از [childCount].',
+  [C.MANUAL_MOVE_BLOCKED]: 'در این جهت نمی‌توان بیشتر جابه‌جا کرد.',
+  [C.MANUAL_MOVE_FINISHED]: 'جابه‌جایی تمام شد.',
+  [C.MANUAL_MOVE_REFUSED]: 'این جابه‌جایی مجاز نیست.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'ردیف [label] باز شد، ردیف‌های بازشدهٔ نمایش داده‌شده: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'ردیف [label] بسته شد',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'سطح [level]، [position] از [setSize]',
@@ -256,6 +275,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] گزینه موجود است. اولی: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'مقدار نامعتبر است. آن را اصلاح کنید، یا برای لغو، کلید Escape را فشار دهید.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'تاریخ ناقص نادیده گرفته شد. چیزی تغییر نکرد.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'خطا',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'انتخاب گزینه‌ها برای [column]، ردیف [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'انتخاب گزینه‌ها برای [column]، [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'جستجوی گزینه‌ها برای [column]، ردیف [row]',

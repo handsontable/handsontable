@@ -148,6 +148,27 @@ export type TextExtractorContext =
   | (string & {});
 
 /**
+ * A message that tells why a cell's value is invalid, in its object form. The `description` is the message itself.
+ * The optional `title` replaces the translated "Error" title of the validation popup.
+ */
+export interface ValidationMessageObject {
+  title?: string;
+  description: string;
+}
+
+/**
+ * A message that tells why a cell's value is invalid: a string, or an object with a `description` and an
+ * optional `title`.
+ */
+export type ValidationMessage = string | ValidationMessageObject;
+
+/**
+ * The callback a cell validator calls with its answer: `valid`, and an optional message that tells why the
+ * value is invalid.
+ */
+export type ValidatorCallback = (valid: boolean, message?: ValidationMessage) => void;
+
+/**
  * Grid settings interface representing all possible Handsontable configuration options.
  * Derived from the metaSchema factory in dataMap/metaManager/metaSchema.ts.
  */
@@ -269,7 +290,9 @@ export interface GridSettings {
   trimWhitespace?: boolean;
   undo?: boolean | UndoRedoSettings;
   // Handsontable calls a function validator with the cell properties object as `this`.
-  validator?: string | RegExp | ((this: CellProperties, value: unknown, callback: (valid: boolean) => void) => void);
+  validator?: string | RegExp |
+    ((this: CellProperties, value: unknown, callback: ValidatorCallback) => void);
+  validationMessage?: ValidationMessage | ((value: unknown, cellProperties: CellProperties) => ValidationMessage);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   valueParser?(value: any, cellProperties: CellProperties): CellValue;
   wordWrap?: boolean;
@@ -340,6 +363,7 @@ export interface GridSettings {
   collapsibleColumns?: boolean | { row: number; col: number; collapsible?: boolean; [key: string]: unknown }[];
   columnSummary?: object[] | (() => object[]);
   comments?: boolean | object | object[];
+  validationMessages?: boolean;
   contextMenu?: boolean | object | string[];
   customBorders?: boolean | object[];
   customBordersProgressive?: boolean | { chunkSize?: number };

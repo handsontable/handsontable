@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the license messages to name the product as Handsontable DataGrid. The console messages for a missing and an invalid license key now put each topic on its own line and link to the license key guide, a free trial, and a sponsored license.",
+  "type": "changed",
+  "issueOrPR": 14672,
+  "breaking": false,
+  "framework": "none"
+}

@@ -36,6 +36,9 @@ Self-contained rendering engine for viewport calculation, DOM rendering, scroll 
 - **Renderer**: DOM element management, cell reuse
 - **Scroll handling**: requestAnimationFrame batching required
 - **Draw cycle** (`table/drawCycle.ts`): `Table.draw()` is a two-line delegate to the class-free `runDrawCycle(table, fastDraw)`, which dispatches by role into `runMasterDrawCycle` and `runCloneDrawCycle` over shared phase helpers (`buildRenderFilters`, `renderCellBand`, `renderActiveSelections`, `placeFixedOverlays`). The clone cycle is the strict subset (no begin-layout, no view hooks, no fixed-position pass). Phase functions use the public surface + `get deps()` only — the same free-function-over-instance pattern as the `cellAccess`/`domScaffold` mixins. A per-draw `DrawContext` captures the header renderers **pre-`beforeDraw`-hook** — the cell render must use those captured values. See `.ai/RENDERING-LIFECYCLE.md` §2.
+- **With an external row calculator, the visible calculators are built again when a `beforeDraw` listener changed row
+  heights** (`runMasterDrawCycle`, the `rowHeightCache.isCurrent()` branch). The rows were chosen before the listener
+  ran, so without it `getLastFullyVisibleRow()` answers from the old heights. AutoRowSize is the one that does this.
 
 ## Naming gotcha: two "selectionHandles" in border.ts
 
@@ -1056,6 +1059,51 @@ host may implement only part of it** — the engine's own Puppeteer harness (`te
 does. `getStyleForTD` is therefore declared optional on the `StylesHandler` interface in `types.ts`,
 and calling it unguarded threw inside the draw and took out 695 of 816 specs. Guard every method you
 add a dependency on, and teach the harness stub the same method.
+
+## Past the tallest element the browser allows, a scroll offset is not a row offset
+
+A browser caps the height of one element: 33,554,428px in Chromium at a device pixel ratio of 1, half of that at 2 (page
+zoom and CSS `zoom` count too). The hider used to be written as tall as the rows whatever their number, so every row past
+the cap was out of reach. `SpreaderSize#writeHiderHeight` caps it now, and `RowScrollScale`
+(`overlay/scroll/rowScrollScale.ts`, one per engine, on `EngineContext`) maps the scroll range of the capped hider onto the
+rows. While the rows fit, every mapping returns its input and the two offsets below are one number, so **a mix-up shows
+only past the cap**. `tests/e2e/walkontable/rows-past-max-element-height.spec.ts` is what sees it.
+
+**Firefox has two caps, at any pixel ratio, and the lower one counts.** Past 17,895,697px an element gets no height at all,
+where Chromium and WebKit cut it. Past 8,947,848px `position: sticky` stops following the scroll: the headers of a
+page-scrolled grid went away, and a dragged scrollbar left no rows in view (`StickyScrollStrategy`). The probe measures
+how far a sticky child gets, so the hider stays under both.
+
+| You need | Read |
+|---|---|
+| Which rows are in view, anything compared with a sum of row heights | `topOverlay.getScrollPosition()` / `setScrollPosition()` |
+| A place among drawn boxes: inside the hider, next to `getSpreaderOffset()`, `offsetTop`, `getTotalHeight()` | `topOverlay.getNativeScrollPosition()` |
+| Where a sum of row heights stands inside the hider | `topOverlay.getPositionInHider(sum)`; from a plugin, `TableView#getDrawnRowPosition(sum)` |
+
+- **Never write `holder.scrollTop` or `rootWindow.scrollTo` with a sum of row heights.** `setScrollPosition()` also pins
+  the pair it wrote, which is what puts a row on its exact pixel although one pixel of scroll stands for several of rows.
+- **Never copy `hider.style.height` to another element.** Chromium writes a large length out with six significant digits
+  (`1.653e+07px`), so the copy is another height. The inline clones were up to 50px short of the master that way, and they
+  held its scroll back from the end. `Overlay#syncHiderHeight()` writes the number.
+- **The spreader moves on every scroll while the range is scaled**, the fast draws included
+  (`Overlays#followScaledScroll()`). At one to one, a spreader that stays in place scrolls with the hider and needs no write.
+- **A change of the content height keeps the rows in view, not the scroll offset** (`changeRowRange()` in
+  `overlay/scroll/rowScroller.ts`). It writes the scroll offset only when an end would get out of reach or one side of the
+  mapping would get more than twice as steep, because a write in the middle of a wheel gesture can stop it. Three orders
+  in there matter. The scroll offset is read before the hider is resized. A viewport that grew at the end is read on its
+  new range, since the browser has pulled the offset back by then. A refused pin is dropped before the rows are scrolled,
+  or it answers that they are there already, and every row added is squeezed into the few pixels left below.
+- **The end of the range comes from the scroller's `clientHeight`**, not `getWorkspaceHeight()`, which counts the
+  horizontal scrollbar.
+- **The hider clips its block axis while scaled** (`overflow-y: clip`). The rows drawn past the viewport can reach below the
+  capped hider, and would lengthen the scroll range.
+- Past about 16.8 million drawn pixels (half as many CSS pixels at a device pixel ratio of 2) the browser keeps only every
+  other whole scroll offset, so a read-back can differ from the write by 1px. `SCROLL_OFFSET_STEP` accounts for it.
+- The probe (`domMeasure/maxElementHeight.ts`) forces a layout, so it runs only for content above 1,000,000px, once for
+  each pixel ratio and zoom.
+- **A change here is not checked until it ran in Firefox and in WebKit on Linux** (the engines job). A too tall
+  probe measures 0 in Firefox, so its cap is searched for, and WebKit on Linux has no `currentCSSZoom`.
+- The inline axis is not scaled. It would take several hundred thousand columns.
 
 ## `getDimensionsFromHeader` header levels (DEV-1176)
 

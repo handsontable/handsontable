@@ -91,6 +91,8 @@ export const A11Y_PAGES = [
     surface: 'the filters menu on a numeric column: the condition components and their inputs' },
   // Editors, opened with Enter on the selected cell.
   { id: 'text-editor', fixture: 'grid.html', state: 'editor', surface: 'the open text editor' },
+  { id: 'validation-message', fixture: 'validation-messages.html', state: 'selection-key', cell: [0, 0],
+    surface: 'the validation message popup next to an invalid cell the selection moved to' },
   { id: 'formula-builder', fixture: 'formula-builder.html', cell: [0, 2], state: 'editor',
     surface: 'the formula bar (address box and formula input) and the open formula editor with a colored reference' },
   { id: 'formula-builder-suggestions', fixture: 'formula-builder.html', cell: [0, 2], state: 'formula-suggestions',
@@ -202,6 +204,7 @@ export function stateSteps(page) {
     comment: `${select}, then press Ctrl+Alt+M`,
     'data-provider': 'release the parked first fetch (window.htServer.release(\'ORD\'))',
     selection: select,
+    'selection-key': `select cell (${row + 1}, ${col}) (hot.selectCell(${row + 1}, ${col})), then press ArrowUp`,
     'selection-hover': `select cells (${row}, ${col}) to (${row + 2}, ${col + 2}) (hot.selectCells([[${row}, ${col}, ${row + 2}, ${col + 2}]])), then move the pointer over cell (${row + 1}, ${col + 1})`,
     'async-pending': `start a request that never settles for cell (${row}, ${col}) (window.startRequest(${row}, ${col}))`,
     'pending-changes': `set cell (${row}, ${col}) to "Changed", insert a row below row 0 and set its first cell to "New", then remove the last row (each held pending)`,

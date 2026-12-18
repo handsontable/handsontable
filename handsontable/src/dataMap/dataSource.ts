@@ -10,7 +10,6 @@ import {
   writeOwnProperty,
 } from '../helpers/object';
 import { cloneRow, countFirstRowKeys } from '../helpers/data';
-import { arrayEach } from '../helpers/array';
 import { rangeEach } from '../helpers/number';
 import { isFunction } from '../helpers/function';
 import { colToPropOrIndex } from '../helpers/columnProp';
@@ -170,7 +169,9 @@ class DataSource {
   }
 
   /**
-   * Returns array of column values from the data source. `column` is the index of the row in the data source.
+   * Returns array of column values from the data source, one value per source row. The rows are counted
+   * with `countRows()`, because a `modifySourceLength` listener (NestedRows is one) can report another
+   * number of rows than the source array holds.
    *
    * @param {number} column Visual column index.
    * @returns {Array}
@@ -178,10 +179,8 @@ class DataSource {
   getAtColumn(column: number) {
     const result: unknown[] = [];
 
-    arrayEach(this.data!, (row: unknown, rowIndex: number) => {
-      const value = this.getAtCell(rowIndex, column);
-
-      result.push(value);
+    rangeEach(0, this.countRows() - 1, (rowIndex: number) => {
+      result.push(this.getAtCell(rowIndex, column));
     });
 
     return result;

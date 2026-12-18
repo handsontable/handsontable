@@ -39,6 +39,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: '열 고정',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: '열 고정 해제',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['열을 왼쪽으로 이동', '여러 열을 왼쪽으로 이동'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['열을 오른쪽으로 이동', '여러 열을 오른쪽으로 이동'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['행을 위로 이동', '여러 행을 위로 이동'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['행을 아래로 이동', '여러 행을 아래로 이동'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: '테두리',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: '위쪽',
@@ -194,6 +198,21 @@ const dictionary = {
   [C.MANUAL_RESIZE_COMMENT_STARTED]: '댓글 상자 크기를 조절하는 중입니다. 화살표 키로 크기를 변경하고, Enter 키로 적용하고, Esc 키로 취소하세요.',
   [C.MANUAL_RESIZE_WIDTH]: '너비: [size]픽셀',
   [C.MANUAL_RESIZE_HEIGHT]: '높이: [size]픽셀',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    '열을 이동하는 중입니다. 왼쪽 및 오른쪽 화살표 키로 이동하고, Enter 키로 완료하고, Esc 키로 취소하세요.',
+    '여러 열을 이동하는 중입니다. 왼쪽 및 오른쪽 화살표 키로 이동하고, Enter 키로 완료하고, Esc 키로 취소하세요.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    '행을 이동하는 중입니다. 위쪽 및 아래쪽 화살표 키로 이동하고, Enter 키로 완료하고, Esc 키로 취소하세요.',
+    '여러 행을 이동하는 중입니다. 위쪽 및 아래쪽 화살표 키로 이동하고, Enter 키로 완료하고, Esc 키로 취소하세요.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: '[count]개 중 [position]번째 열로 이동했습니다',
+  [C.MANUAL_MOVE_ROW_POSITION]: '[count]개 중 [position]번째 행으로 이동했습니다',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    '[count]개 중 [position]번째 행으로 이동했습니다. 부모 행 [parent], 수준 [level], [childCount]개 중 [childPosition]번째.',
+  [C.MANUAL_MOVE_BLOCKED]: '이 방향으로는 더 이상 이동할 수 없습니다.',
+  [C.MANUAL_MOVE_FINISHED]: '이동을 마쳤습니다.',
+  [C.MANUAL_MOVE_REFUSED]: '이 이동은 허용되지 않습니다.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: '[label]행 펼침, 펼쳐진 행: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: '[label]행 접음',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: '수준 [level], [setSize]개 중 [position]번째',
@@ -252,6 +271,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '선택 항목 [count]개 사용 가능. 첫 번째: [first]',
   [C.EDITOR_VALUE_REJECTED]: '잘못된 값입니다. 수정하거나, 취소하려면 Esc 키를 누르세요.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: '불완전한 날짜는 무시되었습니다. 변경된 내용이 없습니다.',
+  [C.VALIDATION_MESSAGES_TITLE]: '오류',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: '[column], [row]행 옵션 선택',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: '[column], [row] 옵션 선택',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: '[column], [row]행 옵션 찾기',

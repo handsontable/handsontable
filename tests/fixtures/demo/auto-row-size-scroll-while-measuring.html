@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AutoRowSize scroll while measuring e2e fixture</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the
+    // Playwright projects, mapped through fixed allowlists to LITERALS so a
+    // crafted param can never be reflected into the document — no XSS. An
+    // ABSENT param keeps the default (main / plain UMD) so the fixture stays
+    // browsable by hand; an unknown value THROWS instead of falling back.
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    AutoRowSize measures the rows past `syncLimit` in idle tasks. This page holds those tasks, so a spec
+    decides when the plugin measures: `runIdleTasks(count)` runs some of them, `releaseIdleTasks()` runs
+    the rest and stops holding. Every third row holds three lines, so it is taller than the default row.
+    `buildGrid()` builds the grid and runs the spec's action in one task, before any idle task.
+  -->
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    const nativeRequestIdleCallback = window.requestIdleCallback.bind(window);
+    const heldIdleTasks = new Map();
+    let isHoldingIdleTasks = true;
+    let lastIdleTaskId = 0;
+
+    window.requestIdleCallback = function(callback) {
+      lastIdleTaskId += 1;
+
+      const id = lastIdleTaskId;
+
+      heldIdleTasks.set(id, callback);
+
+      if (!isHoldingIdleTasks) {
+        nativeRequestIdleCallback(() => runIdleTask(id));
+      }
+
+      return id;
+    };
+    window.cancelIdleCallback = function(id) {
+      heldIdleTasks.delete(id);
+    };
+
+    /**
+     * Runs a held idle task, unless it was cancelled.
+     *
+     * @param {number} id The id of the task.
+     */
+    function runIdleTask(id) {
+      const callback = heldIdleTasks.get(id);
+
+      if (callback) {
+        heldIdleTasks.delete(id);
+        callback({ didTimeout: false, timeRemaining: () => 50 });
+      }
+    }
+
+    /**
+     * Runs a number of the held idle tasks, the ones they queue included.
+     *
+     * @param {number} count The number of tasks.
+     */
+    window.runIdleTasks = function(count) {
+      for (let i = 0; i < count && heldIdleTasks.size > 0; i++) {
+        runIdleTask(heldIdleTasks.keys().next().value);
+      }
+    };
+
+    /**
+     * Stops holding the idle tasks, and lets the held ones run when the browser is idle.
+     */
+    window.releaseIdleTasks = function() {
+      isHoldingIdleTasks = false;
+      Array.from(heldIdleTasks.keys()).forEach(id => nativeRequestIdleCallback(() => runIdleTask(id)));
+    };
+  </script>
+  <script>
+    // The bundle under test, selected above from the sanitized allowlist. The
+    // closing tag is split so the HTML parser does not end THIS script block.
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+
+    container.className = `ht-theme-${window.htTheme}`;
+    window.renderCount = 0;
+
+    /**
+     * Builds the grid.
+     *
+     * @param {object} options The options.
+     * @param {number} options.rows The number of rows.
+     * @param {boolean} [options.equalRows] Whether every row holds one line.
+     * @param {object} [options.settings] Grid settings to add.
+     */
+    window.buildGrid = function({ rows, equalRows = false, settings = {} }) {
+      window.hot = new Handsontable(container, {
+        data: Array.from({ length: rows }, (_, row) => [
+          row, equalRows || row % 3 !== 0 ? 'x' : 'x\ny\nz', 'c',
+        ]),
+        width: 500,
+        height: 450,
+        rowHeaders: true,
+        colHeaders: true,
+        autoRowSize: { syncLimit: 100 },
+        licenseKey: window.htTestLicenseKey,
+        afterRender() {
+          window.renderCount += 1;
+        },
+        ...settings,
+      });
+    };
+  </script>
+</body>
+</html>

@@ -39,6 +39,16 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'Figer la colonne',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'Libérer la colonne',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: [
+    'Déplacer la colonne vers la gauche',
+    'Déplacer les colonnes vers la gauche',
+  ],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: [
+    'Déplacer la colonne vers la droite',
+    'Déplacer les colonnes vers la droite',
+  ],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['Déplacer la ligne vers le haut', 'Déplacer les lignes vers le haut'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['Déplacer la ligne vers le bas', 'Déplacer les lignes vers le bas'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'Bordures',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'Supérieure',
@@ -204,6 +214,26 @@ const dictionary = {
     'Échap pour annuler.',
   [C.MANUAL_RESIZE_WIDTH]: 'Largeur : [size] pixels',
   [C.MANUAL_RESIZE_HEIGHT]: 'Hauteur : [size] pixels',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'Déplacement de la colonne. Utilisez les flèches gauche et droite pour la déplacer, Entrée pour terminer, Échap ' +
+      'pour annuler.',
+    'Déplacement des colonnes. Utilisez les flèches gauche et droite pour les déplacer, Entrée pour terminer, Échap ' +
+      'pour annuler.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'Déplacement de la ligne. Utilisez les flèches haut et bas pour la déplacer, Entrée pour terminer, Échap pour ' +
+      'annuler.',
+    'Déplacement des lignes. Utilisez les flèches haut et bas pour les déplacer, Entrée pour terminer, Échap pour ' +
+      'annuler.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: 'Déplacée à la colonne [position] sur [count]',
+  [C.MANUAL_MOVE_ROW_POSITION]: 'Déplacée à la ligne [position] sur [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Déplacée à la ligne [position] sur [count]. ' +
+    'Ligne parente [parent], niveau [level], [childPosition] sur [childCount].',
+  [C.MANUAL_MOVE_BLOCKED]: 'Impossible de déplacer davantage dans cette direction.',
+  [C.MANUAL_MOVE_FINISHED]: 'Déplacement terminé.',
+  [C.MANUAL_MOVE_REFUSED]: 'Ce déplacement n’est pas autorisé.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Ligne [label] développée, lignes développées affichées : [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Ligne [label] réduite',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Niveau [level], [position] sur [setSize]',
@@ -264,6 +294,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: '[count] choix disponibles. Premier : [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Valeur non valide. Corrigez-la ou appuyez sur Échap pour annuler.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Date incomplète ignorée. Rien n\'a été modifié.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Erreur',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Sélectionner des options pour [column], ligne [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Sélectionner des options pour [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Chercher des options pour [column], ligne [row]',

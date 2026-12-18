@@ -1,0 +1,117 @@
+{
+  "rules": [
+    {
+      "id": "16.1.0/legacy-stylesheet",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js",
+        "css",
+        "template"
+      ],
+      "requires": "hot-file",
+      "guide": "migrate-from-legacy-styles-to-classic-theme",
+      "match": {
+        "anyOf": [
+          {
+            "regex": "(?:^|[/@~])handsontable(?:@[^/\"']*)?/dist/handsontable(?:\\.full)?(?:\\.min)?\\.css(?:[?#][^\"']*)?$",
+            "in": "strings",
+            "code": true
+          },
+          {
+            "regex": "(?:url\\(\\s*|(?<![\\w-])href\\s*=\\s*)(?![\"'])(?:[^\\s\"')>]*[/@~])?handsontable(?:@[^/\\s\"')>]*)?/dist/handsontable(?:\\.full)?(?:\\.min)?\\.css(?=[\\s)>?#]|/>|$)",
+            "code": true
+          }
+        ]
+      },
+      "message": "Replace this legacy stylesheet with handsontable/styles/handsontable.min.css and handsontable/styles/ht-theme-classic.min.css, and set themeName: 'ht-theme-classic' on the grid in the same change. Handsontable 16.1 deprecated dist/handsontable.css and dist/handsontable.full.css (and their .min files), and 17.0 removed them. The new files without the theme name change the row height, the font, and the column widths. The tool does not read angular.json: change its styles array by hand."
+    },
+    {
+      "id": "16.1.0/legacy-wrapper-imports",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "inGuide": false,
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "match": {
+        "import": [
+          "@handsontable/vue"
+        ]
+      },
+      "message": "Replace this import with @handsontable/vue3, which needs Vue 3. Handsontable 16.1 deprecated @handsontable/vue, the Vue 2 wrapper, and 17.0 removed it."
+    },
+    {
+      "id": "16.1.0/persistent-state",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "inGuide": false,
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "match": {
+        "anyOf": [
+          {
+            "property": "persistentState"
+          },
+          {
+            "property": "persistentStateSave"
+          },
+          {
+            "property": "persistentStateLoad"
+          },
+          {
+            "property": "persistentStateReset"
+          },
+          {
+            "regex": "^persistentState(?:Save|Load|Reset)$",
+            "in": "strings",
+            "code": true
+          },
+          {
+            "call": "getPlugin",
+            "argMatches": "^[Pp]ersistentState$",
+            "receiver": "instance"
+          }
+        ]
+      },
+      "message": "Replace the PersistentState plugin with your own storage. Handsontable 16.1 deprecated the plugin, its persistentState option, and its hooks, and 17.0 removed them. Save and restore the state in your application code, for example with localStorage in the afterColumnResize and afterColumnSort hooks."
+    },
+    {
+      "id": "16.1.0/persistent-state-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "inGuide": false,
+      "files": [
+        "template"
+      ],
+      "match": {
+        "anyOf": [
+          {
+            "property": "persistentState"
+          },
+          {
+            "property": "persistentStateSave"
+          },
+          {
+            "property": "persistentStateLoad"
+          },
+          {
+            "property": "persistentStateReset"
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:persistent-state-(?:save|load|reset)|persistentState(?:Save|Load|Reset))(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Replace the PersistentState plugin with your own storage. Handsontable 16.1 deprecated the plugin, its persistentState option, and its hooks, and 17.0 removed them. Save and restore the state in your application code, for example with localStorage in the afterColumnResize and afterColumnSort hooks."
+    }
+  ]
+}

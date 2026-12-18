@@ -39,6 +39,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'Закрепить столбец',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'Открепить столбец',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['Переместить столбец влево', 'Переместить столбцы влево'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['Переместить столбец вправо', 'Переместить столбцы вправо'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['Переместить строку вверх', 'Переместить строки вверх'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['Переместить строку вниз', 'Переместить строки вниз'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'Границы',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'Сверху',
@@ -200,6 +204,22 @@ const dictionary = {
     'Изменение размера поля комментария. Стрелками меняйте размер, Enter применяет, Escape отменяет.',
   [C.MANUAL_RESIZE_WIDTH]: 'Ширина: [size] пикселей',
   [C.MANUAL_RESIZE_HEIGHT]: 'Высота: [size] пикселей',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'Перемещение столбца. Стрелками влево и вправо перемещайте столбец, Enter завершает, Escape отменяет.',
+    'Перемещение столбцов. Стрелками влево и вправо перемещайте столбцы, Enter завершает, Escape отменяет.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'Перемещение строки. Стрелками вверх и вниз перемещайте строку, Enter завершает, Escape отменяет.',
+    'Перемещение строк. Стрелками вверх и вниз перемещайте строки, Enter завершает, Escape отменяет.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: 'Перемещено в столбец [position] из [count]',
+  [C.MANUAL_MOVE_ROW_POSITION]: 'Перемещено в строку [position] из [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Перемещено в строку [position] из [count]. ' +
+    'Родительская строка [parent], уровень [level], [childPosition] из [childCount].',
+  [C.MANUAL_MOVE_BLOCKED]: 'Дальше в этом направлении переместить нельзя.',
+  [C.MANUAL_MOVE_FINISHED]: 'Перемещение завершено.',
+  [C.MANUAL_MOVE_REFUSED]: 'Это перемещение запрещено.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Развёрнута строка [label], показано развёрнутых строк: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Свёрнута строка [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Уровень [level], [position] из [setSize]',
@@ -262,6 +282,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Число доступных вариантов: [count]. Первый: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Недопустимое значение. Исправьте его или нажмите Escape, чтобы отменить.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Неполная дата не сохранена. Ничего не изменено.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Ошибка',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Выбрать варианты для [column], строка [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Выбрать варианты для [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Поиск вариантов для [column], строка [row]',

@@ -277,6 +277,23 @@ class CollapsingUI extends BaseUI {
   }
 
   /**
+   * Runs a change of the tree and keeps the stashed parents on their row objects, so `applyStash()` collapses the same
+   * parents after it. The change has to rewrite the cache of the data manager.
+   *
+   * @private
+   * @param {Function} rewriteTree Changes the tree.
+   */
+  keepStashedParentsWhile(rewriteTree: () => void): void {
+    const parents = (this.lastCollapsedRows ?? []).map(row => this.dataManager.getDataObject(row));
+
+    rewriteTree();
+
+    this.lastCollapsedRows = parents
+      .map(parent => this.dataManager.getRowIndex(parent))
+      .filter((row): row is number => row !== null);
+  }
+
+  /**
    * Releases the selection's grid-tracking grow this stash holds, if it holds it. `applyStash()` calls
    * it once the parents are collapsed again, so the held grow is applied to the re-collapsed grid.
    * `disablePlugin()` calls it for a stash that is never applied - a removal's deferred re-collapse

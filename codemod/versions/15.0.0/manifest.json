@@ -1,0 +1,34 @@
+{
+  "version": "15.0.0",
+  "from": "14",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-14.6-to-15.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-14.6-to-15.0/migrating-from-14.6-to-15.0.md"
+  },
+  "include": [
+    "rules/dependencies.json",
+    "rules/types.json",
+    "rules/detect.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "introducing-the-new-react-wrapper",
+      "heading": "Introducing the new React wrapper",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules read JSX in a file that imports @handsontable/react. They do not read React.createElement(), and the rule for the renderer and editor props does not read a component imported under another name or a prop that follows an expression with more than five levels of braces."
+    },
+    {
+      "title": "The alignment submenu shows no check marks",
+      "kind": "behavior",
+      "reason": "The Alignment submenu of the context menu stopped marking the active alignment in 15.0, and no pattern in your code shows a test or a style that relies on the mark."
+    },
+    {
+      "title": "Handsontable installs newer versions of numbro and DOMPurify",
+      "kind": "behavior",
+      "reason": "15.0 moved numbro from 2.1.2 to 2.5.0 and DOMPurify from 2 to 3 inside the package, and the 18.0 migration, which stops installing both, reports code that imports them in a run that goes past 17.0."
+    }
+  ]
+}

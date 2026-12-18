@@ -4,19 +4,25 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadManifests } from '../src/manifest.mjs';
-import { anchorListOf, changeAnchorsOf, headingTextOf, slugOf } from './helpers/guide-anchors.mjs';
+import { EARLIER_GUIDES } from '../src/versions.mjs';
+import {
+  anchorListOf, changeAnchorsOf, changesOf, headingTextOf, slugOf, uncoveredChanges,
+} from './helpers/guide-anchors.mjs';
 
 const DIR = fileURLToPath(new URL('./helpers/site-anchors/', import.meta.url));
 const fixtures = await Promise.all((await readdir(DIR)).filter(name => name.endsWith('.json')).sort()
   .map(async name => JSON.parse(await readFile(join(DIR, name), 'utf8'))));
 
 describe('slugOf() gives the ids the built docs site gave', () => {
-  it('has a fixture for every migration guide of the package', async() => {
+  it('has a fixture for every migration guide of the package, and for every earlier guide', async() => {
     // A draft with no guide (a draft whose page does not exist yet) has no page to snapshot. The draft of 20.0 has one.
     const pages = (await loadManifests()).filter(manifest => manifest.guide)
       .map(manifest => manifest.guide.source.split('/').pop().replace('.md', '').replace('migrating-', 'migration-'));
 
-    assert.deepEqual(fixtures.map(item => item.page).sort(), [...pages].sort());
+    // The step that turns an earlier guide into a manifest finds the snapshot of its page here.
+    const earlier = EARLIER_GUIDES.map(([from, to]) => `migration-from-${from}-to-${to}`);
+
+    assert.deepEqual(fixtures.map(item => item.page).sort(), [...pages, ...earlier].sort());
   });
 
   for (const fixture of fixtures) {
@@ -51,6 +57,13 @@ describe('headingTextOf() and slugOf()', () => {
     assert.equal(slugOf('A -- b'), 'a--b');
     assert.equal(slugOf('A `--b` c'), 'a---b-c');
     assert.equal(slugOf('How-to guide'), 'how-to-guide');
+  });
+
+  it('drops a step prefix, as the site does, and only at the start', () => {
+    assert.equal(slugOf('Step 1: Update CSS imports'), 'update-css-imports');
+    assert.equal(slugOf('Step 12. Update CSS imports'), 'update-css-imports');
+    assert.equal(slugOf('3. Custom editor changes'), 'custom-editor-changes');
+    assert.equal(slugOf('Step by step: 1. first'), 'step-by-step-1-first');
   });
 
   it('keeps a long anchor with a slash between two tags', () => {
@@ -113,6 +126,13 @@ describe('changeAnchorsOf()', () => {
     assert.deepEqual(changeAnchorsOf(grouped), ['1-stop', '2-check', '1-undo']);
   });
 
+  it('reads the "Step N:" headings of an older flat guide', () => {
+    const steps = [heading(2, 'Step 1: Rename'), heading(3, 'Step 1: A part'), heading(2, 'Step 2: Adapt'),
+      heading(2, 'Result')];
+
+    assert.deepEqual(changeAnchorsOf(steps), ['step-1-rename', 'step-2-adapt']);
+  });
+
   it('skips an h3 that has no number, an h3 above any group, and a guide with no change', () => {
     const loose = [heading(3, '1. Loose'), heading(2, 'Group'), heading(3, 'Who is affected')];
 
@@ -127,5 +147,30 @@ describe('changeAnchorsOf()', () => {
     assert.equal(counts['migration-from-18.1-to-19.0'], 62);
     assert.ok(counts['migration-from-17.1-to-18.0'] > 0);
     assert.ok(counts['migration-from-18.0-to-18.1'] > 0);
+  });
+
+  it('finds a change in every snapshot: a guide with a change that has no number lists them', () => {
+    for (const { page, headings, changes } of fixtures) {
+      const ids = headings.map(item => item.id);
+
+      assert.ok(changesOf({ headings, changes }).length > 0, `${page} has no change, so nothing checks its coverage`);
+
+      if (changes) {
+        const numbered = changeAnchorsOf(headings);
+
+        assert.deepEqual(numbered.filter(id => !changes.includes(id)), [], `${page} leaves a numbered change out`);
+        assert.ok(changes.length > numbered.length, `${page} lists only its numbered headings: drop "changes"`);
+        assert.deepEqual(changes, ids.filter(id => changes.includes(id)),
+          `${page}: unknown, repeated, or out of order`);
+      }
+    }
+  });
+
+  it('holds a guide to the changes it names', () => {
+    const headings = [heading(2, 'Alpha'), heading(3, 'Part'), heading(2, 'Beta'), heading(2, 'Result')];
+    const guide = { headings, changes: ['alpha', 'beta'] };
+
+    assert.deepEqual(uncoveredChanges(guide, new Set(['part'])), ['beta']);
+    assert.deepEqual(uncoveredChanges({ headings }, new Set()), []);
   });
 });

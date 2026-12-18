@@ -229,8 +229,8 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   package's CI. `test/draft-manifest.test.mjs` pins both halves with a temporary manifest and guide, and also pins
   that a draft stays out of a default run and of the default `--to`, and that an empty one is never the end of a run (temporary manifests), that the shipped 20.0.0 is the end of a run with `--include-draft`, that every change of every released guide, and of the 20.0 draft, has a
   rule or a `notAutomated` entry and no entry names a section the guide lacks (a change is a numbered `h2` of a flat
-  guide, or a numbered `h3` under an unnumbered `h2` group of a grouped one, never one under "Also new":
-  `changeAnchorsOf()` in `test/helpers/guide-anchors.mjs`; read from the snapshot of the headings in
+  guide, or a numbered `h3` under an unnumbered `h2` group of a grouped one, never one under "Also new", unless the
+  snapshot lists the changes itself in `changes`: `changesOf()` in `test/helpers/guide-anchors.mjs`; read from the snapshot of the headings in
   `test/helpers/site-anchors/`, not from the live guide, which other people edit: refreshing the snapshot is what makes a
   new section need a rule or an entry, and the test prints the live guide's distance from the snapshot as a diagnostic), (`fixtures.test.mjs` holds every rule of every manifest, drafts included, to the `report.json` of some fixture).
   `type-rules.test.mjs` reads one guide of its own (the first
@@ -265,6 +265,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/lib/anchor.mjs` | Where a comment about a property can go: `enclosingAnchor()`, `hasOwnLines()`, `anchorForProperty()`. |
 | `src/lib/option-sites.mjs` | `templateOptionSites()` (wrapper tag attributes in template text) and `dynamicOptionSites()` (assignments and `setCellMeta()`), shared by `options.mjs` and the `detect` `property` matcher. |
 | `src/adapters/unsupported-style.mjs`, `unsupported-markup.mjs` | `.less`, `.styl`, `.stylus`, `.sass`, `.pcss`, `.postcss`, and `.svelte`, `.astro`, `.mdx`: never parsed, only reported through `skipReason` when the text names Handsontable or a theme variable. |
+| `src/lib/spots.mjs` | The places one report entry is about: `spotsOf()`, `withSpots()` (a collapsed entry cut down to some of its lines), and `withMatchCount()` (the "This part has N matches." sentence). Used by the twin merge of `runner.mjs` and the collapse of `detect.mjs`. |
 | `src/lib/safety.mjs` | The meaning of `safe`: `rewrites(rule)`, `modeOf(rule)`, `requiresSafe(kind)`, `reportInstead()`. |
 | `src/lib/json-edit.mjs` | `JsonDocument`: edits a `package.json` by offset (`setString()`, `addMember()`), `scanJson()`, `memberPosition()`. Every edit is verified against the parsed model. |
 | `src/lib/css-edit.mjs` | `CssDocument`: edits a stylesheet by offset (`replaceInDeclaration()`, `replaceInAtRule()`, `insertCommentBefore()`) and prints the original text with the edits spliced in. `print()` parses the result again and compares it with the postcss model. |
@@ -322,7 +323,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
    resolve to different versions are a usage error that asks for `--from`.
    The `from` of every manifest says which line it migrates from, and the lowest one is the oldest covered version
    (`oldestCovered()`). A `--from` below it is a usage error that names the earlier guides from `EARLIER_GUIDES` in
-   `versions.mjs` (`uncoveredSteps()`), unless `--allow-uncovered` turns the same text into a note at the top of the
+   `versions.mjs` (`uncoveredSteps()`; with no guide to name, it says so), unless `--allow-uncovered` turns the same text into a note at the top of the
    report. A `--to` on a later minor line than the newest migration in range (`isNewerLine()`) runs up to that
    migration and says so, in the notes and at the top of the report. When the line `--to` names holds a draft that was
    left out, the note says that the draft was skipped and where the run stops, not that no migration is known. An empty range explains itself through
@@ -557,7 +558,7 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 | `callUnwrap` | `callee*` (dotted path), `arg` |
 | `cssVariable`, `themeToken` | `from*`, then `to` or `removed` + `advice`; `themeToken` also `callees` |
 | `dependency` | `bump`, `replaced`, `add`, `reportMissing`, `reportPresent`, `facts`, `browserslist` (item fields below) |
-| `detect` | `match*`, `files`, `message`, `severity`, `requires`, `precheck` (regex source, tested without case, only with `requires: "none"` or with `unmarked`: a file the adapter's precheck rejects still runs this rule when it matches), `unmarked` (`{ severity: "review" | "warning", message }`, a stylesheet only: see the traps of the 19.0 migration), `emitsFact`, `unlessFileMatches` (regex on the part text: the rule skips a part that matches), `mergeKey` (rules of other versions with the same key report a spot once, the earliest one wins), `todo` (`false` leaves no marker for the rule) |
+| `detect` | `match*`, `files`, `message`, `severity`, `requires`, `precheck` (regex source, tested without case, only with `requires: "none"` or with `unmarked`: a file the adapter's precheck rejects still runs this rule when it matches), `unmarked` (`{ severity: "review" | "warning", message }`, a stylesheet only: see the traps of the 19.0 migration), `emitsFact`, `unlessFileMatches` (regex on the part text: the rule skips a part that matches), `mergeKey` (rules of other versions with the same key report a spot once, the earliest one wins, up to five matches in a file: use `twins` instead), `todo` (`false` leaves no marker for the rule) |
 | `custom` | `module*`, plus whatever the module reads (`mode`, `match`, `files`, `requires`) |
 
 `dependency` item fields: `bump` maps a package name to a target version. `replaced` maps a package name to the
@@ -566,7 +567,8 @@ name or a non-empty list; the item applies when the `package.json` declares one 
 is the one that holds the first of them), `whenFact`. `reportMissing` items (the package
 is not declared) take `name*`, `range` (named in the message as a safe start), `shippedIn` (the release that shipped
 `range`, 17.1.0 when left out), `whenFact`, `onlyIfDependsOn`, `message`. `reportPresent` items (the package is
-declared) take `name*`, `message*`, `whenFact`, `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
+declared) take `name*`, `message*`, `unlessRange` (no report when every section that declares the package gives a range
+that can resolve to this one; a spec with no version in it is still reported), `whenFact`, `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
 project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `{ import: "<module>" }` or
 `{ property: "<key>", withKey?: "<key>" }`, and phase 1 adds the fact when a js part matches. `browserslist` is one object, not a list: `minimums*` (Browserslist name of a browser to its lowest version), `release*` (the name a message uses, `Handsontable 19.0`), `onlyIfDependsOn*` (a package name or a list: a `package.json` that declares none of them is not checked), `names` (display name per browser), and `aliases` (other Browserslist names of a browser in `minimums`: `ios`, `ff`, `fx`). `assertBrowserslist()` checks it when the manifest loads. The rule that holds it is `safe: false` and never edits.
 
@@ -640,8 +642,8 @@ project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `
 
 `versions/17.0.0/` is released (`status: "released"`, `from: "16.1"`). It follows the guide `migrating-from-16.2-to-17.0`
 (eight numbered `##` changes, a flat guide). `from` is `16.1` and not `16`: the guide `migrating-from-16.0-to-16.1` has a
-breaking section, so a project on 16.0 gets the usage error that names it (`EARLIER_GUIDES` in `versions.mjs`), while
-`--from 16`, `--from 16.1`, and `--from 16.2` run. No guide covers 16.1 to 16.2. The snapshot
+breaking section, so it is a migration of its own (`versions/16.1.0/`). `--from 16.0` runs it first, while `--from 16`
+(any 16.x), `--from 16.1`, and `--from 16.2` start here. No guide covers 16.1 to 16.2. The snapshot
 `test/helpers/site-anchors/migration-from-16.2-to-17.0.json` holds the 57 heading ids of the published JavaScript page (a
 heading inside an `only-for` block of another framework, `Global theme management in Angular`, is not on it). The
 exports diff compares `handsontable` 16.2.0 with 17.0.0 and the three wrappers at the same versions; only `PersistentState`
@@ -1176,6 +1178,83 @@ that names the draft and `--include-draft`. A `--to 19.1` or `--to 19.2` names a
 `dependency` rule. The empty-draft behavior (`defaultTo()` skips a manifest with no rules, the run ends at the newest
 migration that has rules, `--to` selects it and says "has no rules yet") is pinned with temporary manifests in
 `draft-manifest.test.mjs`, because the shipped draft is not empty.
+
+### The 14.x to 16.1 migrations
+
+`versions/15.0.0/` (`from: "14"`), `versions/16.0.0/` (`from: "15"`), and `versions/16.1.0/` (`from: "16.0"`) are released.
+The exports diffs end at the last release each manifest covers (14.6.2 to 15.3.0, 15.3.0 to 16.0.1, 16.0.1 to 16.2.0), and
+the only removed name in the three is `Handsontable.dom.getComputedStyle`.
+
+- **One manifest per major.** A removal of 15.2 (`rendererTemplate`) and the HyperFormula 3 bump of 15.1 sit in 15.0.0, so
+  a project on 15.x does not get them, nor the details of the React rules. The README says so, with the `--only` run that
+  shows them.
+- **The old wrappers are reported, never rewritten.** The new ones have another API, and the old ones have releases up to
+  16.2, so the `dependency` rules raise their range with the core and the run leaves it at `^16.1.0`. The React and Vue ones
+  accept any later core (`>=16.0.0`), but `@handsontable/angular` asks for `handsontable ^16.0.0`, so its install fails next
+  to 17.0 or later, and both `replaced` texts say so. Do not drop the bump instead: a run that ends at 15.x or 16.x needs it.
+- **A React rule needs an import of `@handsontable/react` in the same file** (`allOf` with `import`): `settings`,
+  `renderer`, and `editor` are valid props of the other wrappers. `react-renderer-editor-props` is a `regex`, because
+  `property` with `in: "column"` also reads plain column objects, where `renderer` is right. It reads five levels of
+  braces before the prop and stops at a `<`, so a prop of an element nested in an attribute is not the grid's. The look back
+  is bounded, because an unbounded one costs time with the square of a text full of `editor=`.
+- **Never advise `hotEditor={false}`.** The new wrapper reads `else if (props.hotEditor)` up to 18.x, so `false` is dropped
+  and the column becomes editable. `editor={false}` on `<HotColumn>` reaches the core as it is, so the rule leaves it alone.
+  On `<HotTable>` neither form works before 19.0 and both do from 19.0 on (`resolveEditorSetting()`), so that spot has a
+  `review` rule of its own, `15.0.0/react-table-editor-false`. `19.0.0/editor-false` lists it in `twins`, so a run that ends
+  at 19.0 reports the spot once, with the text of 19.0.
+- **The `angular-component-inputs` rule reads Angular bindings only** (`[name]`, `*ngFor`, `hotId`). An unbound
+  `<hot-column data="x">` looks the same in Vue, and the `partial` entry says so.
+- **`container-selectors` was measured, not read from the guide.** Each form was counted with `querySelectorAll()` on
+  15.3.0 and 16.0.1. The host compound is any one with a class or an id and no class of the grid, because
+  `.htContextMenu > .ht_master`, `.htMenu > .handsontable`, and `.handsontableInputHolder > .handsontable` still match.
+  Keep them in the negative fixture. An `#id.ht-theme-*` selector still matches when the container has the class itself, so
+  it is a `review` rule of its own. `.my-grid.handsontable` is one too (`container-class-selector`): it breaks for a class
+  of the container, and still matches a class that the `className` option sets. That rule skips the classes the grid puts
+  there itself (`mobile`, `listbox`, `autocompleteEditor`, and the `ht` names) and a name that starts with a word
+  (`orders.handsontable.title`, a translation key). The advice names `.ht-wrapper.handsontable`, which also holds after the
+  18.0 change of the wrapper levels, and not a child path.
+- **The `--ht-icon-active-button-*` rename is safe for another reason than it seems.** 16.0 reads
+  `var(--new, var(--old))`, but its themes declare the new name, so the old one is never reached. Do not write that the old
+  name is not read, or that the defaults are equal: some changed.
+- **`16.1.0/legacy-stylesheet` reports and does not rewrite.** On 16.1.1 a rewritten import without `themeName` gives rows
+  of 30 px instead of 24 px, and columns of 100 px instead of 52 px, and the option often stands in another file. A
+  rewrite would also hide the spot from the 17.0 rule. The rule has no `example`: a twin takes over the message of the 17.0
+  rule and not its example, so an example of 16.1 would stand under the text of 17.0.
+- **`17.0.0/legacy-wrapper-imports` sets `twinText: "earliest"`.** Its own text names all three wrappers, and the earlier
+  ones name the package the file imports and what it needs (Angular 16, Vue 3). The other 17.0 twins keep the latest text,
+  because their 16.1 advice does not hold from 17.0 on.
+- **PersistentState types have no 16.1 rule**, because they still exist there. The 17.0 rules report them.
+- `16.0.0/modify-data-visual-row` and `19.0.0/col-to-prop-null` can report the same hook. They are not twins: each gives
+  its own advice.
+
+### Versions below 14.0
+
+The migrations below 14.0 are added from the top down, one manifest per major. Until a step has its manifest, its guide
+stays in `EARLIER_GUIDES` (`versions.mjs`), and the usage error names it. A pull request that adds one of these manifests
+follows "How to add a version" and also does this:
+
+- **`from` is the line the step below ends at, not the start in the name of the guide.** 15.0.0 takes `"14"` (its guide is
+  14.6 to 15.0), 16.0.0 takes `"15"`, and 16.1.0 takes `"16.0"`, as 17.0.0 takes `"16.1"`. With `"14.6"` a project on 14.0
+  would be refused with no guide to follow. `versions.test.mjs` (`chainProblems()`) fails for a gap.
+- **Remove the step from `EARLIER_GUIDES`.** The same test fails for a step that is in both places, and for a manifest that
+  leaves a step out between it and the next one, so add them without a hole. Never ship an empty `released` manifest or a
+  `draft` for such a step: `oldestCovered()` counts both, so the tool would accept the project and check nothing.
+- **Link the later rules to the new ones.** A rule of an older version that reports the same spot as a later rule goes into
+  `twins` of the later one and has its `kind`. The 17.0 rules for the legacy wrapper imports, the legacy stylesheet, and
+  PersistentState link to 15.0, 16.0, and 16.1 this way. `replaced` of a `dependency` rule merges by package name and needs
+  no link. No signature finds a
+  missing link between two `detect` rules with no `mergeKey`, so the last block of `below-17.test.mjs` runs the shipped
+  manifests from the `from` of each and fails when one of these spots is reported twice.
+- **The snapshot of the guide exists** (`test/helpers/site-anchors/`, one per entry of `EARLIER_GUIDES`). Add its row to
+  `GUIDES` in `draft-manifest.test.mjs`. An older guide can have a change whose heading carries no number, and its snapshot
+  then lists every change in `changes` (`changesOf()`). One section can hold several changes (the removals of 8.0): the
+  test asks for one rule or entry per heading, so cover the rest with a `partial: true` entry.
+- **Generate the exports diff** with `tools/derive-type-map.mjs`, also for a step that only reports: a released
+  manifest without one fails `type-rules.test.mjs`. The tool reads the packages from 10.0 on. The steps from 11.1 to 16.1
+  remove almost nothing but the entry points of 14.0, while 11.0 reorganized the typings and took 179 members out of the
+  `Handsontable` namespace, so that step needs type rules.
+- The README and the docs page (`docs/content/guides/upgrade-and-migration/migration-codemod/`) say which version is the
+  oldest one, in the text and in the "Supported migrations" list.
 
 ## How to add a rule
 
@@ -1890,7 +1969,7 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   empty list, an empty name, and a non-string in every list-valued matcher field (`import`, `call`, `hook`, `property`,
   `annotatedObject`, `namespaceMember`, `whenAnyKey`): an empty list passes `every()` and would match nothing (the shape check
   only requires `match`). `unlessFileMatches` is a regex on the part text, and `mergeKey` makes the reports of two
-  rules on one line collapse into the later one. `requires` defaults to
+  rules on one line collapse into the earliest one (use `twins` instead, see "Twin rules report one spot once"). `requires` defaults to
   `hot-file`: a js part must import or use Handsontable. `option-object` makes `property` and `hook` matchers sit in
   an object `findOptionObjects` finds, or on a wrapper element. It never applies to css or template parts.
   `match` is one matcher object, `{ anyOf: [...] }`, or `{ allOf: [first, ...gates] }` (the first reports, the others
@@ -1958,8 +2037,8 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
 - `18.1.0/pikaday-theme-leftovers` reads `css` and `template` parts, so the inline `<style>` of an HTML page is
   covered (class attributes are not: the rule looks for `.pika-single`, `.pika-next`, and `.pika-prev` selectors).
   `unlessFileMatches: "pikaday"` skips a stylesheet or a page that mentions `pikaday`, such as a `<link>` or `<script
-  src>` that loads Pikaday itself. It shares `mergeKey: "pikaday"` with `18.0.0/pikaday-leftovers`, so a chained run
-  reports one entry per spot.
+  src>` that loads Pikaday itself. It lists `18.0.0/pikaday-leftovers` in `twins` with `twinText: "earliest"`, so a chained
+  run reports one entry per spot, with the 18.0 text.
 - **Facts carry a location.** `addFact(ctx, name, line)` also adds `site:<name>@<dir>=<file>:<line>` for the first sighting
   in a directory, and `factSite()` reads it by the nearest-package rule of `hasFactFor()`. The set stays a set of strings.
   `reportMissing` items take `range` (what 17.1.0 shipped: `numbro` 2.5.0, `moment` 2.30.1, `@handsontable/pikaday` ^1.0.0,
@@ -2161,20 +2240,29 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
 - **Twin rules report one spot once (`twins`).** A rule of a later migration that repeats a rule of an earlier one
   (`19.0.0/resize-state-methods`, `helper-sanitize`, `export-column-headers`) lists the earlier ids in `twins`, which
   `test/twin-rules.test.mjs` checks (an earlier rule of the same kind). `createContext()` in `runner.mjs` then gives the
-  entries of the pair one merge key per line and per entry of the rule on that line (`twin:<earliest id>:<line>:<n>`,
-  policy `earliest`, so two spots of one rule on one line stay two entries; only `manual` and `review` entries count,
-  because a later twin never sees a spot the earlier one rewrote), so in a run that holds
-  both the earliest rule owns the entry, and a later rule's `ctx.todo()` and generic marker are skipped. When only the
+  entries of the pair one spot: it keeps every spot that a rule left to the user by line (`reported`), with the rules
+  that reported it, and a later rule takes a spot of any of its twins that it has not taken yet (the one in its own column,
+  else the first when either column is unknown), so two spots on one line stay two entries. Only `manual` and `review`
+  entries count, because a later twin never sees a spot the earlier one rewrote. So in a run that holds
+  both the earliest rule owns the entry, and a later rule's `ctx.todo()` and generic marker are skipped. A later rule may
+  repeat several earlier ones that each see a part of its spots (the three packages of `17.0.0/legacy-wrapper-imports`,
+  one per migration below 17.0). A collapsed group (`lines`) is split spot by spot (`splitByTwins()`, `lib/spots.mjs`): the
+  spots an earlier twin owns go to that entry, with the text of one match (`spotMessage`) and the count of that entry, and
+  the later rule keeps an entry for the rest. List every earlier rule in `twins`, the twins of a twin too, oldest first: a
+  stepwise run looks for the marker of each id of the list, and `twin-rules.test.mjs` fails for a list with a hole. Limits: an entry has one text, so a collapsed group takes the one of
+  the last match that joined it; the `import` matcher reads one match per line, so two imports on one line can share an
+  entry; and a rule with a `mergeKey` pairs by that key alone, which a collapsed group does not have, so link
+  rules with `twins` and not with a `mergeKey` (no shipped `detect` rule has one). When only the
   later migration runs, over code the earlier one marked, `ctx.comment()` and `applyMarkers()` look for a comment that
   starts `TODO(handsontable-codemod <twin id>)` on the target and the anchors above it (`hasTwinTodo()`) and leave
   none, while the later rule still reports its entry. A rule that repeats an older one adds the id to `twins`. A
   stylesheet marker is found the same way (`addCssTodo()` takes the twin ids and looks through the run of comments before the
-  node), so the Pikaday rules of 18.0 and 18.1, which also share a `mergeKey`, leave one marker in a stepwise run.
+  node), so the Pikaday rules of 18.0 and 18.1 leave one marker in a stepwise run.
   `test/twin-rules.test.mjs` derives a signature for every kind (`exportRename`: source, from, to; `detect`: `mergeKey`) and
   fails for a rule that repeats an earlier signature without listing it, so the next pair cannot be missed. **The kept
   entry says what the latest twin of the plan says.** When a later twin reports the spot the earlier one already owns
-  (`adopt()` in `createContext()`), a `manual` entry from a twin path (a `mergeKey` is not one: the Pikaday pair keeps
-  the earlier text on purpose, and so does a later rule with `twinText: "earliest"`) takes the later message, the pending marker takes it too (`mark.text`), and a comment that
+  (`adopt()` in `createContext()`), a `manual` entry from a twin path (a `mergeKey` is not one, and a later rule with
+  `twinText: "earliest"`, as the Pikaday rule of 18.1, keeps the earlier text on purpose) takes the later message, the pending marker takes it too (`mark.text`), and a comment that
   `ctx.todo()` wrote into the tree in this run is restated (`restateTodo()`, from the `sink` of `addJsTodo()`). Id, guide
   link, and anchor stay those of the earlier rule. A CSS comment and a comment of an earlier run keep their words, so the
   entry and a marker of an earlier run can differ in the first sentence. Every rule finds its own marker of an
@@ -2282,7 +2370,9 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   twice). `hot?.undo()` still moves, because the optional link is the member.
 - **`detect` vocabulary added with the 19.0 rules.** `property` takes `<hook>` for every hook the core registers
   (`lib/hook-names.json`, a copy of the `REGISTERED_HOOKS` of `handsontable/src/core/hooks/constants.ts`; only `19.0.0/hook-set-to-null` uses it, and the test that compares the copy with the core prints a diagnostic and never fails, because another team changes that list: it fails only for a hook that a rule names and the copy lacks), and
-  `valueIs: null` also matches a conditional with a `null` branch and `a ?? null`. `withoutSiblingKey` (one-segment path,
+  `valueIs: null` also matches a conditional with a `null` branch and `a ?? null`. `siblingValueIsNot` (`false`, `null`, or a list of them; needs `siblingKey`) skips an object or element whose last
+  member of that key is set to one of them, so `contextMenu: true` beside `manualColumnMove: false` is not reported
+  (`20.0.0/move-menu-items-in-defaults`). `withoutSiblingKey` (one-segment path,
   not with `siblingKey`) wants an object or element that certainly lacks a key: no such key, no computed key, no spread
   that does not resolve (`exact`) or that holds it. It reads js and JSX, not templates and not assignments.
   `18.0.0/date-default-format` and `time-default-format` use it: 17.1.0 defaults `dateFormat` to `'DD/MM/YYYY'` and

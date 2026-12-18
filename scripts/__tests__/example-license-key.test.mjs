@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * The example sources, docs scripts, and READMEs carry no license key. A commented-out placeholder
- * marks where the key goes. The retired `non-commercial-and-evaluation` key, and the Angular wrapper
+ * marks where the key goes. A README may name the retired key in prose, to say it is invalid, never in a snippet. The retired `non-commercial-and-evaluation` key, and the Angular wrapper
  * constant that holds it, must not come back.
  */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -31,6 +31,10 @@ const ALLOWED = [
   [
     /^docs\/content\/guides\/getting-started\/license-key\/license-key\.md$/,
     'says the retired key reads as invalid since 19.0',
+  ],
+  [
+    /^(wrappers\/(react-wrapper|vue3|angular-wrapper)\/)?README\.md$/,
+    'the READMEs say in prose that the retired key reads as invalid since 19.0, and where to get a sponsored key',
   ],
   [
     /^docs\/content\/api\/(core|options)\.md$/,

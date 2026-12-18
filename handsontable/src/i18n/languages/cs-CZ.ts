@@ -39,6 +39,10 @@ const dictionary = {
 
   [C.CONTEXTMENU_ITEMS_FREEZE_COLUMN]: 'Zmrazit sloupec',
   [C.CONTEXTMENU_ITEMS_UNFREEZE_COLUMN]: 'Zrušit zmrazení sloupce',
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_LEFT]: ['Přesunout sloupec doleva', 'Přesunout sloupce doleva'],
+  [C.CONTEXTMENU_ITEMS_MOVE_COLUMN_RIGHT]: ['Přesunout sloupec doprava', 'Přesunout sloupce doprava'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_UP]: ['Přesunout řádek nahoru', 'Přesunout řádky nahoru'],
+  [C.CONTEXTMENU_ITEMS_MOVE_ROW_DOWN]: ['Přesunout řádek dolů', 'Přesunout řádky dolů'],
 
   [C.CONTEXTMENU_ITEMS_BORDERS]: 'Ohraničení',
   [C.CONTEXTMENU_ITEMS_BORDERS_TOP]: 'Nahoře',
@@ -200,6 +204,22 @@ const dictionary = {
     'Změna velikosti pole komentáře. Velikost měníte šipkami, Enter ji použije, Escape ji zruší.',
   [C.MANUAL_RESIZE_WIDTH]: 'Šířka: [size] pixelů',
   [C.MANUAL_RESIZE_HEIGHT]: 'Výška: [size] pixelů',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'Přesun sloupce. Sloupec přesouváte šipkami doleva a doprava, Enter přesun dokončí, Escape ho zruší.',
+    'Přesun sloupců. Sloupce přesouváte šipkami doleva a doprava, Enter přesun dokončí, Escape ho zruší.',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'Přesun řádku. Řádek přesouváte šipkami nahoru a dolů, Enter přesun dokončí, Escape ho zruší.',
+    'Přesun řádků. Řádky přesouváte šipkami nahoru a dolů, Enter přesun dokončí, Escape ho zruší.',
+  ],
+  [C.MANUAL_MOVE_COLUMN_POSITION]: 'Přesunuto na sloupec [position] z [count]',
+  [C.MANUAL_MOVE_ROW_POSITION]: 'Přesunuto na řádek [position] z [count]',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]:
+    'Přesunuto na řádek [position] z [count]. ' +
+    'Nadřízený řádek [parent], úroveň [level], [childPosition] z [childCount].',
+  [C.MANUAL_MOVE_BLOCKED]: 'V tomto směru již nelze přesunout dál.',
+  [C.MANUAL_MOVE_FINISHED]: 'Přesun dokončen.',
+  [C.MANUAL_MOVE_REFUSED]: 'Tento přesun není povolen.',
   [C.NESTED_ROWS_ANNOUNCEMENT_EXPANDED]: 'Rozbalen řádek [label], zobrazené rozbalené řádky: [count]',
   [C.NESTED_ROWS_ANNOUNCEMENT_COLLAPSED]: 'Sbalen řádek [label]',
   [C.NESTED_ROWS_ANNOUNCEMENT_LEVEL]: 'Úroveň [level], [position] z [setSize]',
@@ -260,6 +280,7 @@ const dictionary = {
   [C.EDITOR_CHOICES_AVAILABLE]: 'Počet dostupných voleb: [count]. První: [first]',
   [C.EDITOR_VALUE_REJECTED]: 'Neplatná hodnota. Opravte ji, nebo ji stisknutím klávesy Escape zrušte.',
   [C.EDITOR_INCOMPLETE_DATE_DISCARDED]: 'Neúplné datum bylo zahozeno. Nic nebylo změněno.',
+  [C.VALIDATION_MESSAGES_TITLE]: 'Chyba',
   [C.EDITOR_MULTISELECT_LIST_LABEL]: 'Vybrat možnosti pro [column], řádek [row]',
   [C.EDITOR_MULTISELECT_LIST_LABEL_ROW_HEADER]: 'Vybrat možnosti pro [column], [row]',
   [C.EDITOR_MULTISELECT_SEARCH_LABEL]: 'Hledat možnosti pro [column], řádek [row]',

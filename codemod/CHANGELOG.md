@@ -28,12 +28,25 @@ How versions are chosen:
   package ranges to 17.0 and moves the core undo calls to the `undoRedo` plugin. It reports the legacy stylesheet in
   `dist/`, the legacy wrapper packages, the `PersistentState` plugin, a `core-js` import that `package.json` does not
   declare, and the 45 theme variables that 17.0 removed, each with the variables of the 16.2 themes that read it.
-  A project on 16.1 or 16.2 now runs through to 19.0, and the oldest version the tool migrates from is 16.1. In such a
-  run, the 18.0 rules leave the spots that 17.0 already reports alone: a read of the `undoRedo` property is reported
+  A project on 16.1 or 16.2 now runs through to 19.0. In such a run, the 18.0 rules leave the spots that 17.0 already reports alone: a read of the `undoRedo` property is reported
   once, and the `PersistentState` types do not get the advice to use `GridSettings['persistentState']`.
 - A `namespaceType` rule can list paths in `except`, as an `exportRemoved` rule can list modules. A `methodMove` rule can
   say in `undefinedWhen` when the old member was undefined, and a rule with `twins` can keep the text of the earliest
   twin with `twinText: "earliest"`.
+- Groundwork for migrations below 17.0: a rule can repeat several rules of earlier migrations (`twins`), and a run that
+  holds them merges their entries for the same spot, also when a rule lists more than five matches as one entry.
+- Three migrations below 17.0, so a project on 14.0 or later runs through to 19.0. The oldest version the tool migrates
+  from is 14.0.
+  - 14.x to 15.0 (`versions/15.0.0/`): 11 rules, 1 that rewrites (the package ranges). It reports the old React wrapper and
+    what the new one reads another way, `rendererTemplate`, `Handsontable.dom.getComputedStyle()`, a `pikaday` import that
+    `package.json` does not declare, and a `hyperformula` range that admits only versions below 3.0.
+  - 15.x to 16.0 (`versions/16.0.0/`): 17 rules, 7 that rewrite (the package ranges and six renamed theme variables).
+    It reports the old Angular wrapper and its inputs, selectors that the new DOM structure breaks, reads of
+    `rootElement`, rules for `.htDimmed`, and `modifyData` hooks.
+  - 16.0 to 16.1 (`versions/16.1.0/`): 5 rules, 1 that rewrites (the package ranges). It reports the legacy stylesheet,
+    the `PersistentState` plugin, and the Vue 2 wrapper. In a run that goes on to 17.0, the 17.0 rules do not repeat them.
+- A `reportPresent` item of a `dependency` rule can say `unlessRange`: a package whose range can resolve to it is not
+  reported.
 - The `--dry-run` diff of a `package.json` shows every string value that is a URL or a repository address (a dependency
   spec, but also `homepage` or `repository.url`) as `***`, because a secret can stand in the path of a URL. A secret in a message about a Handsontable package that is
   installed from a URL is hidden only in its user information and in a query or fragment parameter.
@@ -246,6 +259,7 @@ How versions are chosen:
 
 ### Fixed
 
+- A run over 18.0 and 18.1 reports each Pikaday rule of a stylesheet once, also when the stylesheet has more than five.
 - The 18.1 to 19.0 migration lists the sections "Undo and redo restore a recorded state" and "The minimum browser
   versions are higher" under "Changes with no rule", as partial entries for the part their rules do not see.
   `19.0.0/undo-false` reports only `undo: false`, and the section affects every grid with `UndoRedo` on.

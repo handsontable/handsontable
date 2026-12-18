@@ -1,0 +1,7 @@
+{
+  "name": "grid-app",
+  "dependencies": {
+    "handsontable": "^14.6.0",
+    "hyperformula": "^4.0.0"
+  }
+}

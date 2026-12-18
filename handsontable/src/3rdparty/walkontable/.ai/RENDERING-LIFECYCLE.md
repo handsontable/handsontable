@@ -337,7 +337,10 @@ All line numbers are in `table.ts` unless noted. "Master only" = guarded by `thi
   existed, so the clause restores the original truth table rather than adding a case. The rule it
   encodes: nothing between `renderCellBand` and this predicate may rebuild a size cache without also
   feeding the predicate. This whole block is itself gated by `!externalRowCalculator` (i.e. skipped
-  when AutoRowSize owns row sizes).
+  when AutoRowSize owns row sizes). With an external calculator the pass runs only when the row-height cache is
+  not current at that point: a `beforeDraw` listener then changed heights after pass 1 chose the rows
+  (AutoRowSize measures the rows about to be drawn while its idle sweep runs), and without the pass
+  `getLastFullyVisibleRow()` answers from the old heights.
 - `wtOverlays.refresh(false)` (`609`) — full overlay re-render — `syncOversizedColumnHeadersWithFrozenOverlays()`
   (`610`), `wtOverlays.applyToDOM()` (`611`).
 - Fire the `onDraw` setting (`613`) → the **public `afterViewRender` hook** (mid-draw, before Phase G).
