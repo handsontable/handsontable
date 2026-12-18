@@ -26,6 +26,36 @@ export type DataAccessorFn = {
 }['bivarianceHack'];
 
 /**
+ * Writes a value under a dotted property of a row copy. The copy shares its nested objects with the row of
+ * the data source, so every object on the way is copied first: the write must not reach the source.
+ *
+ * @param {object} rowCopy The copy of the row.
+ * @param {string} prop The dotted property.
+ * @param {*} value The value to write.
+ */
+function writeToCopiedPath(rowCopy: Record<string | number, unknown>, prop: string, value: unknown) {
+  const keys = prop.split('.');
+  const lastKey = keys.pop()!;
+  let holder = rowCopy;
+
+  keys.forEach((key) => {
+    const nested = holder[key];
+    let copy: Record<string | number, unknown> = {};
+
+    if (Array.isArray(nested)) {
+      copy = nested.slice() as unknown as Record<string | number, unknown>;
+    } else if (isObject(nested)) {
+      copy = { ...(nested as Record<string, unknown>) };
+    }
+
+    holder[key] = copy;
+    holder = copy;
+  });
+
+  holder[lastKey] = value;
+}
+
+/**
  * Returns the overlay address of a column in a row: the array index a numeric string names in an
  * array row (the index `DataSource#setAtCell()` writes it to), or the property as given. Every read
  * and write that asks the cell value overlay goes through it, so `'1'` and `1` in an array row are one
@@ -276,10 +306,49 @@ class DataSource {
             newDataRow![prop] = cellValue;
           }
         });
+
+        if (!holdsNoCell(this.hot!._getValueOverlay())) {
+          this.#readOverlaidProps(row, dataRow as Record<string, unknown>, newDataRow!);
+        }
       }
     }
 
     return newDataRow;
+  }
+
+  /**
+   * Adds to an object row read whole the values the value overlay holds under a property the row does not
+   * own: a dotted property (`user.name`), and a key the row has not got yet. The walk of the row's own keys
+   * misses both, so without this the row would read differently than its cells (`getSourceDataAtCell()`)
+   * and than its array form. A column bound to an accessor function has no key to read the value under,
+   * so it is left out.
+   *
+   * @param {number} row Physical row index.
+   * @param {object} dataRow The row of the data source.
+   * @param {object} newDataRow The copy of the row being built.
+   */
+  #readOverlaidProps(row: number, dataRow: Record<string, unknown>, newDataRow: Record<string | number, unknown>) {
+    const overlay = this.hot!._getValueOverlay()!;
+    const { dataDotNotation, columns, maxCols } = this.hot!.getSettings();
+    const cachedColumns = this.countCachedColumns?.() ?? 0;
+    const declaredColumns = Array.isArray(columns) ?
+      Math.max(cachedColumns, Math.min(maxCols ?? Infinity, columns.length)) : cachedColumns;
+
+    rangeEach(0, declaredColumns - 1, (column: number) => {
+      const prop = colToPropOrIndex(this.#columnResolver, column);
+
+      if (typeof prop !== 'string' || hasOwnProperty(dataRow, prop) || !overlay.has(row, prop)) {
+        return;
+      }
+
+      const cellValue = this.getAtPhysicalCell(row, prop, dataRow);
+
+      if (dataDotNotation && prop.includes('.')) {
+        writeToCopiedPath(newDataRow, prop, cellValue);
+      } else {
+        newDataRow[prop] = cellValue;
+      }
+    });
   }
 
   /**

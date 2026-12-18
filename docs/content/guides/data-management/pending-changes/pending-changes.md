@@ -278,6 +278,8 @@ While changes are pending, the methods that read the grid return what the grid s
 
 To read the saved values, read your `data` array, or call `getCommittedDataAtCell()`. Don't save the result of `getSourceData()` as the saved state before a commit.
 
+One exception: a column whose [`data`](@/api/options.md#data) option is a function has no property name. When your rows are objects, `getSourceData()` and `getSourceDataAtRow()` return such a row without the pending value of that column. Read it with `getSourceDataAtCell()` or `getDataAtCell()`.
+
 With the sheets bar, [`getSheetData()`](@/api/sheetsBar.md#getsheetdata) returns a sheet's data array, so it returns the saved values, with the rows inserted during that sheet's session in it.
 
 Every row and column index in the change set is a physical index, and it names the row or column as it is before the commit. A sort or a filter doesn't change it. To find where a row is on screen, use [`toVisualRow()`](@/api/core.md#tovisualrow). For more on the two kinds of indexes, see [Row and column indexes](@/guides/getting-started/understanding-data-and-indexes/understanding-data-and-indexes.md).

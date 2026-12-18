@@ -32,8 +32,10 @@ export type KeptInPlacePurpose = 'sort' | 'filter';
  *
  * Known gaps, where a read still shows the source's value while the grid shows the pending one:
  * - `DataSource#getAtRow()` for an object row read whole (`getSourceDataAtRow(row)`, and
- *   `getSourceData()` without a range) walks the row's own top-level keys, so it misses a pending value under a dotted property, under an accessor column,
- *   and under a key the row object does not own yet. While the overlay holds a cell, that walk also reads
+ *   `getSourceData()` without a range) walks the row's own top-level keys, then the declared columns for a
+ *   pending value under a property the row does not own (a dotted property, a key the row has not got yet).
+ *   It misses a pending value under an accessor column, which has no key to read it under. While the
+ *   overlay holds a cell, that walk also reads
  *   and writes every own key through `dataDotNotation`, so a literal dotted key (`{ 'a.b': 1 }`) comes back
  *   as a path (`{ a: {} }`), as it does under a `modifyRowData` hook. An overlay that holds no cell
  *   (`isEmpty()`) leaves `getSourceData()` on its fast path, which clones the rows as they are.

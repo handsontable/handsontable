@@ -5,6 +5,7 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 registerPlugin(PendingChanges);
 
 describe('PendingChanges read state', () => {
+  const grids = [];
   let container;
   let hot;
 
@@ -21,6 +22,8 @@ describe('PendingChanges read state', () => {
 
   afterEach(() => {
     hot.destroy();
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     container.remove();
   });
 
@@ -141,6 +144,8 @@ describe('PendingChanges read state', () => {
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
     });
+
+    grids.push(other);
     const plugin = other.getPlugin('pendingChanges');
 
     // A literal dotted key survives only when the rows are cloned as they are.
@@ -153,7 +158,68 @@ describe('PendingChanges read state', () => {
     plugin.discard();
 
     expect(other.getSourceData()).toEqual([{ 'a.b': 1, name: 'Ann' }]);
+  });
 
-    other.destroy();
+  describe('getSourceData() of object rows read whole', () => {
+    let other;
+
+    const createOther = (settings) => {
+      other = new Handsontable(document.createElement('div'), {
+        pendingChanges: true,
+        licenseKey: TEST_LICENSE_KEY,
+        ...settings,
+      });
+      grids.push(other);
+
+      return other;
+    };
+
+    it('returns the pending value of a column bound to a dotted property, and leaves the data alone', () => {
+      const data = [{ id: 1, user: { name: 'Ann', age: 30 } }, { id: 2, user: { name: 'Bob', age: 40 } }];
+
+      createOther({ data, columns: [{ data: 'id' }, { data: 'user.name' }] });
+      other.setDataAtCell(0, 1, 'Anna');
+
+      expect(other.getSourceData()).toEqual([
+        { id: 1, user: { name: 'Anna', age: 30 } }, { id: 2, user: { name: 'Bob', age: 40 } },
+      ]);
+      expect(other.getSourceDataAtRow(0)).toEqual({ id: 1, user: { name: 'Anna', age: 30 } });
+      expect(other.getSourceData()[0].user.name).toBe(other.getSourceDataAtCell(0, 'user.name'));
+      // The read builds its own nested object: the pending value must not reach the committed row.
+      expect(data[0].user).toEqual({ name: 'Ann', age: 30 });
+
+      other.getPlugin('pendingChanges').discard();
+
+      expect(other.getSourceData()[0]).toEqual({ id: 1, user: { name: 'Ann', age: 30 } });
+    });
+
+    it('returns the pending value of a column whose key the row does not own yet', () => {
+      const data = [{ id: 1 }, { id: 2, note: 'kept' }];
+
+      createOther({ data, columns: [{ data: 'id' }, { data: 'note' }] });
+      other.setDataAtCell(0, 1, 'typed');
+
+      expect(other.getSourceData()).toEqual([{ id: 1, note: 'typed' }, { id: 2, note: 'kept' }]);
+      expect(data[0]).toEqual({ id: 1 });
+    });
+
+    it('returns the pending value of a dotted column whose path the row does not hold yet', () => {
+      const data = [{ id: 1 }];
+
+      createOther({ data, columns: [{ data: 'id' }, { data: 'user.name' }] });
+      other.setDataAtCell(0, 1, 'Anna');
+
+      expect(other.getSourceData()).toEqual([{ id: 1, user: { name: 'Anna' } }]);
+      expect(data[0]).toEqual({ id: 1 });
+    });
+
+    it('returns the pending value under the literal key with dataDotNotation off', () => {
+      const data = [{ id: 1 }];
+
+      createOther({ data, dataDotNotation: false, columns: [{ data: 'id' }, { data: 'user.name' }] });
+      other.setDataAtCell(0, 1, 'Anna');
+
+      expect(other.getSourceData()).toEqual([{ id: 1, 'user.name': 'Anna' }]);
+    });
   });
 });

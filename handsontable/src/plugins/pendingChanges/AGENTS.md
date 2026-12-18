@@ -27,7 +27,12 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   `holdsNoCell()` keeps those fast paths on then: with the per-cell path a grid that only enabled the
   plugin returned other rows from `getSourceData()` (a literal dotted key `{ 'a.b': 1 }` came back as
   `{ a: {} }`). A new bulk read takes the same test, never `_getValueOverlay() === null`
-  (`readState.unit.js`, the `getSourceData()` case).
+  (`readState.unit.js`, the `getSourceData()` case). **An object row read whole** (`DataSource#getAtRow()`
+  with no range, behind `getSourceData()` and `getSourceDataAtRow()`) walks the row's own keys, so it also
+  walks the declared columns for a pending value under a property the row does not own
+  (`#readOverlaidProps()`: a dotted property, a key the row has not got yet). The row copy shares its nested
+  objects with the data, so a dotted write copies every object on its path first (`writeToCopiedPath()`), or
+  the pending value would reach the committed row. An accessor column has no key and stays out.
 
 ## The traps
 
