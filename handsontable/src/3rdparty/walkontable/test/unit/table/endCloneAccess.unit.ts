@@ -182,6 +182,7 @@ describe('Table#getCoords for the end clones', () => {
         visibleRowHeadedColumnToSourceColumn: (col: number) => col + 200,
       },
       wot: { createCellCoords: (row: number, col: number) => ({ row, col }) },
+      getPersistedRowOf: () => null,
     };
 
     return { self, tbody, thead };
