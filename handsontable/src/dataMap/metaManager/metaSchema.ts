@@ -5406,6 +5406,9 @@ export default (): Record<string, unknown> => {
      *
      * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` key is not a valid key: it locks the
      * grid, as any invalid key does.
+     *
+     * To get a key, start a [free trial](https://handsontable.com/evaluation/) or, for a non-commercial
+     * project, apply for a [sponsored license](https://handsontable.com/sponsorship/).
      * See [Get a license key](@/guides/getting-started/license-key/license-key.md#get-a-license-key).
      *
      * Read more:
