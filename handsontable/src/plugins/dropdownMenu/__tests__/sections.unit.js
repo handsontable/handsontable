@@ -451,6 +451,25 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toEqual(['col_left']);
   });
 
+  it('should not report a section followed by a separator only, in its string or its object form', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    createGrid({
+      dropdownMenu: [
+        'col_left',
+        { key: 'first', title: 'First', render() {} },
+        '---------',
+        { name: '---------' },
+      ],
+    });
+    openMenu();
+
+    const messages = warn.mock.calls.map(([message]) => String(message)).filter(m => m.includes('stands before'));
+
+    warn.mockRestore();
+    expect(messages).toEqual([]);
+  });
+
   it('should report every section listed before an item, once each', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
