@@ -718,6 +718,31 @@ describe('PendingChanges discardCells() and the "Revert change" menu item', () =
       expect(plugin.hasChanges()).toBe(false);
     });
 
+    it('reverts both pending cells of a row whose columns read through accessors of one factory', () => {
+      const rows = [{ a: 'a0', b: 'b0' }, { a: 'a1', b: 'b1' }];
+      // Both functions have the same source text: only the captured key differs.
+      const accessor = key => (row, value) => {
+        if (value === undefined) {
+          return row[key];
+        }
+        row[key] = value;
+
+        return undefined;
+      };
+      const plugin = createGrid({ data: rows, columns: [{ data: accessor('a') }, { data: accessor('b') }] });
+
+      hot.setDataAtCell(0, 0, 'X');
+      hot.setDataAtCell(0, 1, 'Y');
+      hot.selectCell(0, 0, 0, 1);
+
+      expect(getMenuItem(REVERT_KEY).name.call(hot)).toBe('Revert changes');
+
+      getMenuItem(REVERT_KEY).callback.call(hot);
+
+      expect(hot.getData()).toEqual([['a0', 'b0'], ['a1', 'b1']]);
+      expect(plugin.hasChanges()).toBe(false);
+    });
+
     it('reads a whole-column selection through the pending cells, not the rows', () => {
       const plugin = createGrid({ data: Array.from({ length: 1000 }, (_, row) => [row, `r${row}`]) });
 

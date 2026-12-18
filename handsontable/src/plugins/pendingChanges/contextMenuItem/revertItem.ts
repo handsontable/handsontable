@@ -103,7 +103,9 @@ function walkSelection(
 
           if (physicalColumn !== null && !hot.columnIndexMapper.isHidden(physicalColumn) &&
               source.isChanged(physicalRow, prop)) {
-            found.set(`${physicalRow}:${typeof prop}:${String(prop)}`, { physicalRow, prop });
+            // Keyed by the column, not by the property: two accessor functions of one factory have the same
+            // source text, so a key made of the property would take them for one cell.
+            found.set(`${physicalRow}:${physicalColumn}`, { physicalRow, prop });
           }
         }
       }
