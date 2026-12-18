@@ -31,9 +31,10 @@
       border-radius: var(--ht-input-border-radius);
     }
 
+    // As far from the control's inline start as the arrow of a select is from its inline end.
     .ht-field__icon {
       position: absolute;
-      inset-inline-start: var(--ht-input-horizontal-padding);
+      inset-inline-start: calc(var(--ht-input-horizontal-padding) - var(--ht-icon-size) / 4);
       color: var(--ht-input-foreground-color);
       // The press goes to the control under the icon.
       pointer-events: none;
