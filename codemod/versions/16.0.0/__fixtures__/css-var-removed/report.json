@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.0.0/css-checkbox-checked-focus-ring-color",
+      "severity": "manual",
+      "line": 2
+    }
+  ]
+}

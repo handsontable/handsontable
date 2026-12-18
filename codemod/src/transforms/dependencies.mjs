@@ -2,7 +2,9 @@ import { attributeName, findOf, propertyName } from '../lib/ast.mjs';
 import {
   judgeScopes, queriesOfPackage, queriesOfRc, scopesOfPackage, scopesOfRc,
 } from '../lib/browserslist.mjs';
-import { isRemoteSource, parseCatalogSpec, planRange, rangeAdmits } from '../lib/dependency-range.mjs';
+import {
+  aliasRange, isRemoteSource, isSourceSpec, parseCatalogSpec, planRange, rangeAdmits,
+} from '../lib/dependency-range.mjs';
 import { addFact, dirOf, factSite, hasFactFor } from '../lib/facts.mjs';
 import { memberPosition, scanJson } from '../lib/json-edit.mjs';
 import { redact } from '../lib/redact.mjs';
@@ -279,6 +281,23 @@ function compatible(declared, wanted) {
   return (lowestWanted !== null && rangeAdmits(declared, lowestWanted) === true)
     || (lowestDeclared !== null && rangeAdmits(declared, lowestDeclared) === true
       && rangeAdmits(wanted, lowestDeclared) === true);
+}
+
+/**
+ * Whether every section that declares a package gives it a range that can resolve to a wanted one. A spec that names no
+ * version (`catalog:`, `workspace:*`, a git URL) does not fit, because the tool cannot see what it installs.
+ *
+ * @param {object} manifest The parsed `package.json`.
+ * @param {string} name Package name.
+ * @param {string} wanted The wanted range.
+ * @returns {boolean} `true` when no declared range falls short.
+ */
+function everyRangeFits(manifest, name, wanted) {
+  return SECTIONS.filter(section => name in sectionOf(manifest, section)).every((section) => {
+    const spec = String(sectionOf(manifest, section)[name]);
+
+    return !isSourceSpec(spec) && compatible(aliasRange(spec) ?? spec, wanted);
+  });
 }
 
 /**
@@ -844,13 +863,14 @@ function addPackages(ctx, rule) {
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
  * @param {import('../types.mjs').Rule} rule A rule with a `reportPresent` list of
- * `{ name, message, whenFact?, onlyIfDependsOn? }`.
+ * `{ name, message, unlessRange?, whenFact?, onlyIfDependsOn? }`.
  * @returns {void}
  */
 function reportPresent(ctx, rule) {
   for (const item of Array.isArray(rule.reportPresent) ? rule.reportPresent : []) {
     if (!declares(ctx.root, item.name) || !dependsOnAny(ctx.root, item.onlyIfDependsOn)
-      || (item.whenFact && !hasFactFor(ctx, item.whenFact))) {
+      || (item.whenFact && !hasFactFor(ctx, item.whenFact))
+      || (item.unlessRange && everyRangeFits(ctx.root, item.name, item.unlessRange))) {
       continue;
     }
 
@@ -1025,6 +1045,11 @@ function assertItems(rule) {
         if (typeof item?.[field] !== 'string' || item[field] === '') {
           throw new Error(`Rule ${rule.id}: "${list}[${index}].${field}" must be a string.`);
         }
+      }
+
+      if (item.unlessRange !== undefined
+        && (list !== 'reportPresent' || typeof item.unlessRange !== 'string' || item.unlessRange === '')) {
+        throw new Error(`Rule ${rule.id}: "${list}[${index}].unlessRange" must be a range in a reportPresent item.`);
       }
 
       // An `add` item picks the section of the package it adds to from the packages it depends on, so without

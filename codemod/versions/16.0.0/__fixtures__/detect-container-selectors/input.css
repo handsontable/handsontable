@@ -1,0 +1,19 @@
+#grid.handsontable td {
+  color: #333;
+}
+
+#grid > .ht_master .wtHolder {
+  overflow: hidden;
+}
+
+#grid.wide.ht-wrapper {
+  margin: 0;
+}
+
+.grid-host > .handsontable {
+  margin: 0;
+}
+
+body > .htContextMenu {
+  z-index: 10;
+}

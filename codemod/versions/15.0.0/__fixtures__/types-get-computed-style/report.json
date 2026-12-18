@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "15.0.0/ns-dom-get-computed-style",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "15.0.0/ns-dom-get-computed-style",
+      "severity": "manual",
+      "line": 5
+    }
+  ]
+}

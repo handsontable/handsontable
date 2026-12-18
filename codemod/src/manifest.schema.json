@@ -384,7 +384,7 @@
               },
               "reportPresent": {
                 "type": "array",
-                "description": "Packages to report when the package.json declares them and, with whenFact, phase 1 found that fact. Each item: name, message, optional whenFact and onlyIfDependsOn.",
+                "description": "Packages to report when the package.json declares them and, with whenFact, phase 1 found that fact. Each item: name, message, optional unlessRange (no report when every declared range can resolve to this range), whenFact, and onlyIfDependsOn.",
                 "items": { "type": "object", "required": ["name", "message"] }
               },
               "facts": {

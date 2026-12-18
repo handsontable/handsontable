@@ -1,0 +1,17 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "16.0.0/dependencies",
+      "severity": "changed"
+    },
+    {
+      "ruleId": "16.0.0/dependencies",
+      "severity": "changed"
+    },
+    {
+      "ruleId": "16.0.0/dependencies",
+      "severity": "manual"
+    }
+  ]
+}

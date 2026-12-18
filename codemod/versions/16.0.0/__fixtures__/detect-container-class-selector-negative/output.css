@@ -1,0 +1,16 @@
+.orders-grid .handsontable,
+.orders-grid .ht-wrapper.handsontable,
+.handsontable.ht-wrapper,
+.handsontable.htRowHeaders.htColumnHeaders,
+.handsontable.mobile,
+.handsontable.listbox,
+.handsontable.autocompleteEditor,
+.handsontable.innerBorderTop,
+.handsontable.on-moving--rows.show-ui,
+.ht_master.handsontable,
+.handsontableInputHolder.handsontable,
+#grid.orders-grid.handsontable,
+.orders-grid.handsontable.ht-theme-main,
+.orders-grid.handsontable-host {
+  margin: 0;
+}

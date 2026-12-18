@@ -1,0 +1,17 @@
+.orders-grid.handsontable td {
+  color: #333;
+}
+
+.handsontable.orders-grid {
+  margin: 0;
+}
+
+div.orders-grid.ht-wrapper {
+  margin: 0;
+}
+
+.prices-grid {
+  &.handsontable {
+    margin: 0;
+  }
+}

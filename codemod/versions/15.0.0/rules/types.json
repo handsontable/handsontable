@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {
+      "id": "15.0.0/ns-dom-get-computed-style",
+      "kind": "namespaceType",
+      "inGuide": false,
+      "safe": false,
+      "from": "Handsontable.dom.getComputedStyle",
+      "removed": true,
+      "positions": "any",
+      "advice": "Call window.getComputedStyle(element) instead, because 15.0 removed Handsontable.dom.getComputedStyle(). For a grid in an iframe, call it on the window of that frame."
+    }
+  ]
+}

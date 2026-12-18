@@ -1,0 +1,61 @@
+{
+  "rules": [
+    {
+      "id": "16.0.0/css-icon-button-active-border-color",
+      "kind": "cssVariable",
+      "safe": true,
+      "guide": "renamed-css-variables",
+      "from": "--ht-icon-active-button-border-color",
+      "to": "--ht-icon-button-active-border-color"
+    },
+    {
+      "id": "16.0.0/css-icon-button-active-background-color",
+      "kind": "cssVariable",
+      "safe": true,
+      "guide": "renamed-css-variables",
+      "from": "--ht-icon-active-button-background-color",
+      "to": "--ht-icon-button-active-background-color"
+    },
+    {
+      "id": "16.0.0/css-icon-button-active-icon-color",
+      "kind": "cssVariable",
+      "safe": true,
+      "guide": "renamed-css-variables",
+      "from": "--ht-icon-active-button-icon-color",
+      "to": "--ht-icon-button-active-icon-color"
+    },
+    {
+      "id": "16.0.0/css-icon-button-active-hover-border-color",
+      "kind": "cssVariable",
+      "safe": true,
+      "guide": "renamed-css-variables",
+      "from": "--ht-icon-active-button-hover-border-color",
+      "to": "--ht-icon-button-active-hover-border-color"
+    },
+    {
+      "id": "16.0.0/css-icon-button-active-hover-background-color",
+      "kind": "cssVariable",
+      "safe": true,
+      "guide": "renamed-css-variables",
+      "from": "--ht-icon-active-button-hover-background-color",
+      "to": "--ht-icon-button-active-hover-background-color"
+    },
+    {
+      "id": "16.0.0/css-icon-button-active-hover-icon-color",
+      "kind": "cssVariable",
+      "safe": true,
+      "guide": "renamed-css-variables",
+      "from": "--ht-icon-active-button-hover-icon-color",
+      "to": "--ht-icon-button-active-hover-icon-color"
+    },
+    {
+      "id": "16.0.0/css-checkbox-checked-focus-ring-color",
+      "kind": "cssVariable",
+      "safe": false,
+      "inGuide": false,
+      "from": "--ht-checkbox-checked-focus-ring-color",
+      "removed": true,
+      "advice": "Set --ht-checkbox-focus-ring-color instead, because from 16.0 on it colors the focus ring of every checkbox, checked or not. The old variable has no effect."
+    }
+  ]
+}

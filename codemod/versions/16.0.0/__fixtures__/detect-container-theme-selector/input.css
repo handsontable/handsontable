@@ -1,0 +1,7 @@
+#grid.ht-theme-main {
+  margin: 0;
+}
+
+div.ht-theme-horizon-dark#grid td {
+  color: #333;
+}

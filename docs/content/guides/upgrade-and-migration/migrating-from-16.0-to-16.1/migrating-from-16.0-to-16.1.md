@@ -17,6 +17,10 @@ category: Upgrade and migration
 ---
 Migrate from Handsontable 16.0 to Handsontable 16.1, released on September 15, 2025.
 
+The migration codemod automates part of this migration. It raises the version ranges in `package.json` and reports the other changes. To run it, see:
+
+- [How to run the migration codemod](@/guides/upgrade-and-migration/migration-codemod/migration-codemod.md)
+
 More information about this release can be found in the [`16.1.0` release blog post](https://handsontable.com/blog/handsontable-16.1-row-pagination-loading-plugin-and-long-term-support-policy).<br/>
 For a detailed list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md#_16-1-0).
 

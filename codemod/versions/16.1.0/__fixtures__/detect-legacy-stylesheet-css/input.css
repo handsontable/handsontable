@@ -1,0 +1,5 @@
+@import '~handsontable/dist/handsontable.full.css';
+
+.handsontable td {
+  color: #333;
+}

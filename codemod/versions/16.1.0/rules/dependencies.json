@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "id": "16.1.0/dependencies",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": true,
+      "bump": {
+        "handsontable": "16.1.0",
+        "@handsontable/react-wrapper": "16.1.0",
+        "@handsontable/angular-wrapper": "16.1.0",
+        "@handsontable/vue3": "16.1.0",
+        "@handsontable/react": "16.1.0",
+        "@handsontable/angular": "16.1.0",
+        "@handsontable/vue": "16.1.0"
+      },
+      "replaced": {
+        "@handsontable/vue": "is deprecated since 16.1, and 17.0 removed it. It is the Vue 2 wrapper. For Vue 3, use @handsontable/vue3."
+      }
+    }
+  ]
+}

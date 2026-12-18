@@ -1,0 +1,19 @@
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+.grid-host > .ht_master {
+  margin: 0;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+.card:first-child > div.handsontable {
+  margin: 0;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+.page #grid.wide > .ht_clone_top {
+  margin: 0;
+}
+
+/* TODO(handsontable-codemod 16.0.0/container-selectors): Change this selector, because it matches nothing from 16.0 on, unless you set the class yourself. See https://handsontable.com/docs/javascript-data-grid/migration-from-15.3-to-16.0#introducing-the-new-dom-structure */
+body > .htCommentsContainer {
+  z-index: 10;
+}

@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "15.0.0/react-renderer-editor-props",
+      "severity": "manual",
+      "line": 10
+    },
+    {
+      "ruleId": "15.0.0/react-renderer-editor-props",
+      "severity": "manual",
+      "line": 13
+    }
+  ]
+}
