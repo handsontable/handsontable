@@ -6,11 +6,11 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T17:10:44.189Z"
+    "at": "2026-12-18T10:57:16.622Z"
   },
   "steps": {
     "arrow-left-row-checkbox": "select row 1 row header selected row 2 column 2",
-    "space-select-row": "row 1 selected select row 1 row header selected row 2 column 2",
+    "space-select-row": "select row 1 row header selected row 2 column 2 row 1 selected",
     "arrow-up-corner": "select all rows 1 of 5 selected selected row 1 column 2",
     "space-select-all": "select all rows 5 of 5 selected selected row 1 column 2 5 of 5 rows selected",
     "space-clear-all": "select all rows 0 of 5 selected selected row 1 column 2 0 of 5 rows selected",

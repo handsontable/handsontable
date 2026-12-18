@@ -32,7 +32,7 @@ describe('Root element-related a11y configuration', () => {
           rowHeaders: true,
         });
 
-        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('-1'); // temp value (#10607)
+        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('100');
         expect(hot.rootElement.getAttribute('aria-colcount')).toEqual('51'); // Include row headers.
       });
 
@@ -43,24 +43,24 @@ describe('Root element-related a11y configuration', () => {
           rowHeaders: true
         });
 
-        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('-1'); // temp value (#10607)
+        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('100');
         expect(hot.rootElement.getAttribute('aria-colcount')).toEqual('51'); // Include row headers.
 
         await updateSettings({
           data: createSpreadsheetData(50, 100),
         });
 
-        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('-1'); // temp value (#10607)
+        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('50');
         expect(hot.rootElement.getAttribute('aria-colcount')).toEqual('101'); // Include row headers.
 
         await loadData(createSpreadsheetData(12, 21));
 
-        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('-1'); // temp value (#10607)
+        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('12');
         expect(hot.rootElement.getAttribute('aria-colcount')).toEqual('22'); // Include row headers.
 
         await updateData(createSpreadsheetData(32, 23));
 
-        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('-1'); // temp value (#10607)
+        expect(hot.rootElement.getAttribute('aria-rowcount')).toEqual('32');
         expect(hot.rootElement.getAttribute('aria-colcount')).toEqual('24'); // Include row headers.
       });
     });

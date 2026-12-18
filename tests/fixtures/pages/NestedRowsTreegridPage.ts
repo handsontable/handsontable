@@ -95,19 +95,22 @@ export class NestedRowsTreegridPage extends NestedRowsPage {
   /**
    * The treegrid attributes of every grid row, in grid order, each read from the one copy of the row that
    * carries the `row` role, wherever it is drawn: the master for the rows between the freeze lines, the top or
-   * bottom clone for a frozen row. Also counts the copies that carry a tree attribute
+   * bottom clone for a frozen row. The expanded state is read from the row header the row owns. Also counts the copies that carry a tree attribute
    * without being that row, which must be none. Read in one evaluation.
    */
   gridRowAttributes(): Promise<{ rows: TreegridRowAttributes[], strayCopies: number }> {
     return this.page.evaluate(() => {
       const grid = document.querySelector('[data-testid="grid"]')!;
+      const ownedHeader = (TR: Element) => (TR.getAttribute('aria-owns') ?? '').split(' ')
+        .map(id => (id === '' ? null : document.getElementById(id)))
+        .find(cell => cell?.tagName === 'TH') ?? null;
       const rows = Array.from(grid.querySelectorAll('tbody tr[role="row"]'))
         .sort((a, b) => Number(a.getAttribute('aria-rowindex')) - Number(b.getAttribute('aria-rowindex')))
         .map(TR => ({
           level: TR.getAttribute('aria-level'),
           posinset: TR.getAttribute('aria-posinset'),
           setsize: TR.getAttribute('aria-setsize'),
-          expanded: TR.querySelector('th')?.getAttribute('aria-expanded') ?? null,
+          expanded: ownedHeader(TR)?.getAttribute('aria-expanded') ?? null,
         }));
       const strayCopies = grid.querySelectorAll(
         'tbody tr:not([role="row"]):is([aria-level], [aria-posinset], [aria-setsize])'

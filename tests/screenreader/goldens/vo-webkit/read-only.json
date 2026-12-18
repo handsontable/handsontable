@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T11:12:22.560Z"
+    "at": "2026-12-18T11:44:07.770Z"
   },
   "steps": {
     "arrow-right-read-only": "b read only b1",

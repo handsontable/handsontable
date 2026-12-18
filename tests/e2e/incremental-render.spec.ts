@@ -177,6 +177,7 @@ test.describe('renderMode: onChange', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => 
     await expect(grid.cell(3, 3)).not.toHaveAttribute('rowspan');
     await grid.expectEqualToFullRepaint();
 
+    await grid.blurFocusedCell();
     await grid.run('hot.scrollViewportTo({ row: 50, col: 6 }); hot.render();');
     await grid.expectEqualToFullRepaint();
   });

@@ -6,13 +6,13 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T10:50:57.426Z"
+    "at": "2026-12-18T11:19:36.796Z"
   },
   "steps": {
     "open-menu": "insert column left menu item group 1 of 6 menu column menu 6 items",
     "end-to-alignment": "alignment collapsed menu item group 6 of 6",
     "open-submenu": "alignment expanded menu item group 6 of 6",
     "close-submenu": "alignment collapsed menu item group 6 of 6",
-    "close-menu": "longer header text b1 table 5 columns"
+    "close-menu": "longer header text b1 table 5 columns 6 rows"
   }
 }

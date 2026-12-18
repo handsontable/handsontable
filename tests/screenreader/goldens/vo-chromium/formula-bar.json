@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T12:21:23.553Z"
+    "at": "2026-12-18T12:55:26.558Z"
   },
   "steps": {
     "arrow-to-formula-cell": "c formula a1 b1 3 column 4 row 1 1 2 3 formula a1 b1",

@@ -95,6 +95,13 @@ The following table provides more details about these two scenarios:
 | Navigation                | Use the arrow keys navigate across the grid. Use simple shortcuts such as <kbd>**Enter**</kbd> or <kbd>**Space**</kbd> to open menus or interact with headers, cells, or cell editors. <br><br>You can't use the <kbd>**Tab**</kbd> key for navigation. | Use <kbd>**Tab**</kbd> / <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to navigate across the grid.<br>This behavior is similar to Excel or Google Sheets. <br><br>To open menus, use more complex shortcuts. |
 | Focus behavior            | One tab stop. The grid is included in the page tab sequence only once.                                                                                                                                                                                  | Multiple tab stops. All tabbable elements of the grid, such as cells, are included in the page tab sequence.                                                                                            |
 
+### Move the focus into the grid
+
+The grid's root element is the tab stop above the rows. While the focus is outside the grid, the root element has `tabindex="0"`.
+
+- A <kbd>**Tab**</kbd> key press that brings the focus to the grid selects a cell.
+- A focus that arrives another way stays on the root element and selects no cell. Assistive technology can move the focus this way, and so can a script that calls `focus()` on the root element. The root element shows a focus ring while it holds the focus. Press <kbd>**Tab**</kbd>, <kbd>**Enter**</kbd>, or an arrow key to select a cell. Press <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to leave the grid.
+
 ## Navigation shortcuts
 
 Handsontable provides a wide range of [keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md), but some of them are particularly important for users who navigate the grid with the keyboard only. For example, actions triggered while navigating across headers involve simple key combinations, making them intuitive and useful. For more complex scenarios, you can [customize the shortcuts keys](@/guides/navigation/custom-shortcuts/custom-shortcuts.md) through the API.
@@ -311,6 +318,26 @@ Check out the interactive demo below to see how various Handsontable settings im
 :::
 
 :::
+
+## Screen readers and row virtualization
+
+With [row virtualization](@/guides/rows/row-virtualization/row-virtualization.md), the DOM holds only the rows near the viewport. This section describes what a screen reader gets when it reads past them.
+
+### Row count
+
+The grid's root element holds the number of rows the grid can show in the `aria-rowcount` attribute: the column header rows plus the data rows.
+
+- Hidden, trimmed, filtered-out, and collapsed rows do not count.
+- [`maxRows`](@/api/options.md#maxrows) caps the number.
+- The value updates when the grid renders. It is `-1` only before the first render.
+- With [pagination](@/guides/rows/rows-pagination/rows-pagination.md) or a [server-side data provider](@/guides/getting-started/server-side-data/server-side-data.md), the attribute counts the rows of the current page.
+- With [`ariaTags`](@/api/options.md#ariatags) set to `false`, the grid does not write the attribute.
+
+### The row of the focused cell
+
+The grid does not reuse the row that holds the cell with the browser focus. That row stays in the DOM after it scrolls out of the viewport, at a size of 1 px by 1 px. The grid removes it when the focus leaves it and the rows redraw.
+
+A screen reader in reading mode reads only the rows that are in the DOM. To put every row in the DOM, turn off virtualization, as described in the next section.
 
 ## Disabling DOM virtualization for improved accessibility
 

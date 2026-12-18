@@ -60,6 +60,7 @@ const REVIEW = [
   '20.0.0/dropdown-menu-entry-render',
   '20.0.0/editor-shortcut-context',
   '20.0.0/first-overlay-element-lookup',
+  '20.0.0/focus-catcher-tabindex-selector',
   '20.0.0/list-editor-textarea-selector',
   '20.0.0/master-row-aria-selector',
   '20.0.0/menu-item-predefined-key',

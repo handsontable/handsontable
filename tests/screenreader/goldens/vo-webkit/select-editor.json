@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T10:57:25.302Z"
+    "at": "2026-12-18T11:28:50.648Z"
   },
   "steps": {
     "open-editor": "d row 1 collapsed pop up button",

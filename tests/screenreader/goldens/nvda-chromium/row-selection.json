@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "chromium 151.0.7922.34",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T17:11:18.835Z"
+    "at": "2026-12-18T10:58:02.414Z"
   },
   "steps": {
     "arrow-up-unchecked": "unchecked 1 row 2 select all rows 1 of 5 selected done column 3",

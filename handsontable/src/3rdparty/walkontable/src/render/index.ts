@@ -3,6 +3,7 @@ import { ColumnHeaderRowsRenderer } from './columnHeaderRows';
 import { ColumnHeadersRenderer } from './columnHeaders';
 import { ColGroupRenderer } from './colGroup';
 import { RowsRenderer } from './rows';
+import type { PersistedRow } from './rows';
 import { CellsRenderer } from './cells';
 import { TableRenderer } from './tableRenderer';
 import type { ShouldPaintCell } from './tableRenderer';
@@ -185,6 +186,61 @@ class Renderer {
     this.renderer.setAriaTreeLayout(layout);
 
     return this;
+  }
+
+  /**
+   * Returns the row that is kept in the TBODY outside the rendered band because it holds the focus
+   * (see `RowsRenderer#getPersistedRow`).
+   *
+   * @returns {PersistedRow | null}
+   */
+  getPersistedRow(): PersistedRow | null {
+    return this.renderer.rows?.getPersistedRow() ?? null;
+  }
+
+  /**
+   * Tells whether a row element keeps its cells outside the rendered band because it holds the focus
+   * (see `RowsRenderer#isRowKeptOutsideBand`).
+   *
+   * @param {Node | null} TR The row element.
+   * @returns {boolean}
+   */
+  isRowKeptOutsideBand(TR: Node | null): boolean {
+    return this.renderer.rows?.isRowKeptOutsideBand(TR) ?? false;
+  }
+
+  /**
+   * Returns the rows of the TBODY that hold cells while it holds more than the rendered band
+   * (see `RowsRenderer#getTreeRows`).
+   *
+   * @returns {Array<{ row: HTMLElement, gridRow: number }> | null}
+   */
+  getTreeRows(): Array<{ row: HTMLElement, gridRow: number }> | null {
+    return this.renderer.rows?.getTreeRows() ?? null;
+  }
+
+  /**
+   * Sets how the rows renderer treats the row of the browser focus (see
+   * `TableRenderer#setFocusedRowKeeping`).
+   *
+   * @param {boolean} keepsFocusedRow Whether the row that holds the focus is kept out of row reuse.
+   * @param {number} partnerFocusedRow The source row that holds the focus in the partner table.
+   * @returns {Renderer}
+   */
+  setFocusedRowKeeping(keepsFocusedRow: boolean, partnerFocusedRow: number) {
+    this.renderer.setFocusedRowKeeping(keepsFocusedRow, partnerFocusedRow);
+
+    return this;
+  }
+
+  /**
+   * Returns the source row of the row of this table that holds the browser focus
+   * (see `RowsRenderer#getFocusedSourceRow`).
+   *
+   * @returns {number}
+   */
+  getFocusedSourceRow(): number {
+    return this.renderer.getFocusedSourceRow();
   }
 
   /**

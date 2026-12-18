@@ -6,12 +6,12 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T17:11:59.892Z"
+    "at": "2026-12-18T10:58:19.029Z"
   },
   "steps": {
     "tab-to-sales": "sales at handsontable dot com link",
-    "read-notice": "the license key for handsontable does not include these features filters they are turned off to",
-    "read-back-to-link": "add them contact link sales at handsontable dot com dot",
+    "read-notice": "the license key for handsontable data grid does not include these features filters they are turned",
+    "read-back-to-link": "off to add them contact link sales at handsontable dot com dot",
     "shift-tab-to-grid": "table 10 row 2 value column 3"
   }
 }

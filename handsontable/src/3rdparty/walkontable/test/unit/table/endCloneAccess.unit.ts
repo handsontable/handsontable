@@ -182,6 +182,7 @@ describe('Table#getCoords for the end clones', () => {
         visibleRowHeadedColumnToSourceColumn: (col: number) => col + 200,
       },
       wot: { createCellCoords: (row: number, col: number) => ({ row, col }) },
+      getPersistedRowOf: () => null,
     };
 
     return { self, tbody, thead };
@@ -251,6 +252,7 @@ describe('row headers of the end clones', () => {
       getRowHeadersCount: () => (isEndClone ? stickyColumnsEnd : stickyColumnsStart).getRowHeadersCount.call(table),
       THEAD: document.createElement('thead'),
       TBODY: document.createElement('tbody'),
+      getBandRow: (renderedRow: number) => (table.TBODY as HTMLTableSectionElement).childNodes[renderedRow],
       rowFilter: { sourceToRendered: (row: number) => row, sourceRowToVisibleColHeadedRow: (row: number) => row },
       isColumnHeaderRendered: (column: number) => call(viewportPredicates, 'isColumnHeaderRendered', table, column),
     };

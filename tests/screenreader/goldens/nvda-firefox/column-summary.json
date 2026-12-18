@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T17:11:13.212Z"
+    "at": "2026-12-18T10:56:59.793Z"
   },
   "steps": {
     "arrow-down-data-row": "4 row 5 a column 2",
@@ -16,7 +16,7 @@
     "arrow-up-source-cell": "40 row 5 b column 3",
     "open-editor": "b row 4 edit multi line 40",
     "select-all": "40 selected",
-    "type-new-value": "selection removed",
+    "type-new-value": "50 unselected",
     "commit-to-summary": "110 row 6 b column 3"
   }
 }

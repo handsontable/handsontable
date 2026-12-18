@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T17:10:47.119Z"
+    "at": "2026-12-18T10:57:22.789Z"
   },
   "steps": {
     "open-editor": "datetime row 1 date edit multi line month spin button 06",

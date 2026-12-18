@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T11:36:15.281Z"
+    "at": "2026-12-18T12:01:52.444Z"
   },
   "steps": {
     "up-to-header": "age menu pop up column 3 row name age city",

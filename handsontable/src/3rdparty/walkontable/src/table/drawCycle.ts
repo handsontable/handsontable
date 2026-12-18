@@ -20,6 +20,7 @@ import {
 } from '../axisSizing/oversizedRows';
 import { measureHolderInlineStartMargin } from './holderInlineStartMargin';
 import { readAriaTreeLayout, reconcileAriaTree } from '../overlay/ariaCells';
+import { isSafari } from '../../../../helpers/browser';
 import type Table from './baseTable';
 import type { default as Overlays } from '../overlay/overlays';
 import type Viewport from '../viewport/viewport';
@@ -329,6 +330,10 @@ function runMasterDrawCycle(table: Table, ctx: DrawContext): void {
 
   placeFixedOverlays(table);
 
+  if (wtOverlays.takeMovedClones() && isSafari()) {
+    reconcileAriaTree(wtSettings, wtOverlays.getTables(), wtOverlays.ariaTreeLayout);
+  }
+
   // No reconciliation draw. Both `innerBorder*` classes used to trade a gridline between the header
   // and the first body row, which shifted the layout by 1px AFTER the overlay positions had been
   // computed, so the master and every clone were re-drawn (`wtOverlays.refreshAll()`, a nested
@@ -566,6 +571,16 @@ function renderCellBand(
   table.tableRenderer.setAriaTreeLayout(table.isMaster
     ? table.deps.getWtOverlays().ariaTreeLayout
     : table.deps.getCloneSource().wtOverlays.ariaTreeLayout);
+
+  if (table.isMaster) {
+    const startClone = table.deps.getWtOverlays().inlineStartOverlay?.clone?.wtTable;
+
+    table.tableRenderer.setFocusedRowKeeping(true, startClone?.tableRenderer.getFocusedSourceRow() ?? -1);
+
+  } else if (table.is(CLONE_INLINE_START)) {
+    table.tableRenderer.setFocusedRowKeeping(
+      true, table.deps.getCloneSource().wtTable.tableRenderer.getFocusedSourceRow());
+  }
 
   if (table.is(CLONE_BOTTOM) ||
       table.is(CLONE_BOTTOM_INLINE_START_CORNER) ||

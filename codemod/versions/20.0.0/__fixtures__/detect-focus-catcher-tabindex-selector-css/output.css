@@ -1,0 +1,9 @@
+/* TODO(handsontable-codemod 20.0.0/focus-catcher-tabindex-selector): Check whether this selector is meant for the tab stop above the rows, and if it is, select... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-grid-root-is-the-tab-stop-above-the-rows */
+.htFocusCatcher[tabindex="0"] {
+  outline: 0;
+}
+
+/* TODO(handsontable-codemod 20.0.0/focus-catcher-tabindex-selector): Check whether this selector is meant for the tab stop above the rows, and if it is, select... See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-grid-root-is-the-tab-stop-above-the-rows */
+.handsontable .htFocusCatcher[tabindex=0]:focus {
+  opacity: 0;
+}

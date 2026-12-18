@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-15T17:11:11.795Z"
+    "at": "2026-12-18T10:58:14.429Z"
   },
   "steps": {
     "f6-to-first-bar": "frozen columns at the start separator 2",

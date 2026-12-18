@@ -15,6 +15,7 @@ interface SelectionsContainer {
   [Symbol.iterator](): Iterator<Selection>;
 }
 import { isHTMLElement } from '../../../../helpers/dom/element';
+import { PERSISTED_ROW_CLASSNAME } from '../render/persistedRow';
 import { SelectionScanner } from './scanner';
 import type { CellScanResult } from './scanner';
 import {
@@ -465,9 +466,17 @@ export class SelectionManager {
     });
 
     previous.forEach((element) => {
-      if (!next.has(element)) {
-        removeAppliedSelection(element);
+      if (next.has(element)) {
+        return;
       }
+
+      if (wot.wtTable.isRowKeptOutsideBand(element.parentNode)) {
+        next.add(element);
+
+        return;
+      }
+
+      removeAppliedSelection(element);
     });
 
     this.#appliedElements.set(wot, next);
@@ -555,7 +564,8 @@ export class SelectionManager {
 
     const previousRow = row.previousElementSibling;
 
-    if (previousRow === null || previousRow.nodeName !== 'TR') {
+    if (previousRow === null || previousRow.nodeName !== 'TR' ||
+        previousRow.classList.contains(PERSISTED_ROW_CLASSNAME)) {
       return;
     }
 

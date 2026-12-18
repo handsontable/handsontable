@@ -160,6 +160,17 @@ export class IncrementalRenderPage {
   }
 
   /**
+   * Takes the browser focus off the cell that holds it. A cell keeps the focus after `deselectCell()`,
+   * and the grid keeps the row of a focused cell in the table when a scroll takes it out of the drawn
+   * rows. A full repaint cannot tell that the row mapping is the same, so it makes that row a drawn row
+   * again; a comparison of a scrolled grid with its full repaint therefore starts with no cell focused.
+   */
+  async blurFocusedCell(): Promise<void> {
+    await this.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect.poll(() => this.page.evaluate(() => document.activeElement?.tagName)).toBe('BODY');
+  }
+
+  /**
    * Returns the canonical serialization of the rendered tables.
    */
   async snapshot(): Promise<string> {

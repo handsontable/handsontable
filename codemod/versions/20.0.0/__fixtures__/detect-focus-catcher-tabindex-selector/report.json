@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/focus-catcher-tabindex-selector",
+      "severity": "review",
+      "line": 1
+    },
+    {
+      "ruleId": "20.0.0/focus-catcher-tabindex-selector",
+      "severity": "review",
+      "line": 2
+    },
+    {
+      "ruleId": "20.0.0/focus-catcher-tabindex-selector",
+      "severity": "review",
+      "line": 3
+    },
+    {
+      "ruleId": "20.0.0/focus-catcher-tabindex-selector",
+      "severity": "review",
+      "line": 5
+    }
+  ]
+}

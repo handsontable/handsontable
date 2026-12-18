@@ -5,8 +5,6 @@ import { toUpperCaseFirst } from '../helpers/string';
 import { isFunction } from '../helpers/function';
 import DataMap from './dataMap';
 import { deepClone } from '../helpers/object';
-import { setAttribute } from '../helpers/dom/element';
-import { A11Y_ROWCOUNT } from '../helpers/a11y';
 import { runSourceDataValidators } from './sourceDataValidator';
 import { throwWithCause } from '../helpers/errors';
 import { isDefined } from '../helpers/mixed';
@@ -250,12 +248,6 @@ function replaceData(
     // and that step cannot run before the load's pass closes, which is after this render.
     beforeRender();
     hotInstance.render();
-  }
-
-  if (hotInstance.getSettings().ariaTags) {
-    setAttribute(hotInstance.rootElement, [
-      A11Y_ROWCOUNT(-1),
-    ]);
   }
 }
 

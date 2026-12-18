@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T11:25:54.818Z"
+    "at": "2026-12-18T11:54:00.941Z"
   },
   "steps": {
     "open-editor": "a1 b1 formula editor list box pop up collapsed combo box",

@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T12:01:43.590Z"
+    "at": "2026-12-18T12:36:20.996Z"
   },
   "steps": {
     "move-to-invalid": "qty error qty must be 1 to 100 500 invalid data column 2 row 1 500 x note 0 yes 1",

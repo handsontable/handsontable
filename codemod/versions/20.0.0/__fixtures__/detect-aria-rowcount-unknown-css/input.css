@@ -1,0 +1,7 @@
+[aria-rowcount="-1"] {
+  outline: 1px solid #1a42e8;
+}
+
+.handsontable[aria-rowcount=-1] .htCore {
+  margin: 0;
+}

@@ -26,8 +26,15 @@ $z-indexes: (
   "ht_editor_visible": 200,
 );
 
+// Layers that are no class of their own: `output` writes no rule for them, and the element that draws
+// one takes its value with `apply-z-index`. The root's focus ring is a pseudo-element of the grid's root,
+// above the top corners (180) and below an open editor (200).
+$unclassed-z-indexes: (
+  "ht_root_focus_ring": 190,
+);
+
 @mixin apply-z-index($class) {
-  z-index: map.get($z-indexes, $class);
+  z-index: map.get(map.merge($z-indexes, $unclassed-z-indexes), $class);
 }
 
 @mixin output {

@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T10:52:17.957Z"
+    "at": "2026-12-18T11:23:07.414Z"
   },
   "steps": {
     "open-editor": "search options for a row 1 search search text field select options for a row 1 group",
@@ -15,6 +15,6 @@
     "space-on-blocked": "dimmed unchecked alfa checkbox",
     "arrow-up-checked": "alpha checked checkbox select options for a row 1 group",
     "space-uncheck": "unchecked alpha checkbox",
-    "space-check-limit": "checked alpha checkbox selection limit of 1 reached uncheck an option to select another"
+    "space-check-limit": "selection limit of 1 reached uncheck an option to select another"
   }
 }

@@ -6,12 +6,12 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T10:46:44.936Z"
+    "at": "2026-12-15T17:54:36.883Z"
   },
   "steps": {
     "open-menu": "clear column menu item group 4 of 9 menu column menu 9 items",
     "tab-to-condition": "n filter by condition list box pop up collapsed combo box",
-    "open-conditions": "",
+    "open-conditions": "none selected 1 of 10",
     "arrow-down-is-empty": "is empty 2 of 10",
     "arrow-down-is-not-empty": "is not empty 3 of 10",
     "arrow-down-is-equal-to": "is equal to 4 of 10",
@@ -21,6 +21,6 @@
     "shift-tab-to-menu": "clear column menu item group 4 of 11",
     "shift-tab-to-cancel": "cancel button",
     "shift-tab-to-ok": "ok button",
-    "apply-filter": "price 1890 table 5 columns"
+    "apply-filter": "1890 table 5 columns 2 rows"
   }
 }

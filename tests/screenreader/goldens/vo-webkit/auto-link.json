@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-18T10:38:07.864Z"
+    "at": "2026-12-18T11:07:19.420Z"
   },
   "steps": {
     "arrow-up-plain-url": "b https example com optout",
