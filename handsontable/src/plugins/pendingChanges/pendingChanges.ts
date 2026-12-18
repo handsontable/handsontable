@@ -1274,7 +1274,10 @@ export class PendingChanges extends BasePlugin {
   }
 
   /**
-   * Writes every pending change to the data source, then fires `afterChange` once with all of them.
+   * Writes every pending change to the data source, then fires `afterChange` once with the changes in the rows
+   * the grid shows after the commit, and `afterCommitChanges` with all of them. `afterChange` names rows by
+   * their visual index, so a change in a row that a filter hides, also one that the commit's own filtering
+   * hides, is written but is not in that call: save from `afterCommitChanges`.
    * The session ends; with `autoStart: true` a new one opens right away. An open editor is saved first, as
    * Enter saves it. A cell with a validator then waits for its answer, so `commit()` returns `false` and the
    * value is pending; {@link PendingChanges#commitAsync} waits for it.
@@ -2370,7 +2373,8 @@ export class PendingChanges extends BasePlugin {
    * Turns the cells a commit wrote into `afterChange` tuples `[visualRow, prop, oldValue, newValue]`, one per
    * cell, with the prop a plain `setDataAtCell()` reports. Called after the commit's removals and re-apply:
    * each cell's physical row and numeric prop is followed through the removals first, so the tuple names the
-   * row and column the cell has now. A cell whose record has no visual row (trimmed) is left out.
+   * row and column the cell has now. A cell whose record has no visual row is left out: one trimmed before
+   * the commit, and one the commit's own re-filter hides (`afterCommitChanges` lists both).
    *
    * @param {object[]} cells The stored cells.
    * @returns {Array}

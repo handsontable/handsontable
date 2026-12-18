@@ -62,7 +62,11 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
 - **`commit()` builds `afterChange` from the store, not from the held calls.** One tuple per cell, from
   its committed value to its last pending value, with the visual row and the prop a plain `setDataAtCell()`
   reports (the property, or the physical column index for array data). A cell whose record has no visual
-  row (trimmed) is written but left out of the call.
+  row (trimmed) is written but left out of the call. That includes a cell the commit's own re-filter hides
+  (an edit that makes its row fail an applied condition): the tuples are built after the re-apply, and a
+  visual row from before it would name another record by the time a listener reads it. `afterCommitChanges`
+  lists every cell by physical row, and the guide and the `commit()` JSDoc send an application that saves
+  there (`committedViews`, the hidden-row case).
 - **`afterChange` is held, the other change hooks are not.** `beforeChange` and the validators run per
   edit, so an app can still reject a single edit. `afterSetDataAtCell` and `afterSetSourceDataAtCell` still
   fire per write; only `afterChange` is the "data changed" signal apps save on.

@@ -323,6 +323,41 @@ describe('PendingChanges and the views that read committed values', () => {
     });
   });
 
+  it('leaves a cell the commit\'s own re-filter hides out of afterChange, and lists it in afterCommitChanges', () => {
+    const data = [['t1', 'open'], ['t2', 'open'], ['t3', 'closed']];
+    const changes = [];
+    let committedSet;
+
+    hot = new Handsontable(container, {
+      data,
+      filters: true,
+      pendingChanges: true,
+      licenseKey: TEST_LICENSE_KEY,
+      afterChange(tuples, source) {
+        if (source === 'pendingChanges.commit') {
+          changes.push(...tuples);
+        }
+      },
+      afterCommitChanges(changeSet) {
+        committedSet = changeSet;
+      },
+    });
+
+    const filters = hot.getPlugin('filters');
+
+    filters.addCondition(1, 'eq', ['open']);
+    filters.filter();
+    hot.setDataAtCell(0, 1, 'closed');
+    hot.setDataAtCell(1, 0, 't2x');
+
+    expect(hot.getPlugin('pendingChanges').commit()).toBe(true);
+    expect(data).toEqual([['t1', 'closed'], ['t2x', 'open'], ['t3', 'closed']]);
+    // `t1` has no visual row once the commit filtered again, and `afterChange` names rows by visual index.
+    expect(changes).toEqual([[0, 0, 't2', 't2x']]);
+    expect(committedSet.cells.map(({ physicalRow, prop, newValue }) => [physicalRow, prop, newValue]))
+      .toEqual([[0, 1, 'closed'], [1, 0, 't2x']]);
+  });
+
   it('filters nothing on commit when no condition is set', () => {
     const beforeFilter = jest.fn();
 
