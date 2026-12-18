@@ -103,6 +103,12 @@ After you've enabled the plugin, the [Context Menu](@/guides/accessories-and-men
 - Delete comment
 - Read-only comment
 
+## Show comments from the keyboard
+
+When you move to a cell with a comment with the keyboard, the comment opens next to the cell at once, read only. A click on the cell opens it after the same delay as a hover ([`displayDelay`](@/api/options.md#comments)), and selecting the cell with [`selectCell()`](@/api/core.md#selectcell) opens no comment. When you scroll the page, the comment moves with its cell. It closes when you select another cell, and hides while you edit the cell's value. Press <kbd>**Escape**</kbd> to hide it until you select another cell. To edit the comment, press <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> or select **Edit comment** in the context menu.
+
+When a cell has both a validation error message and a comment, the comment shows under the error message, and the two open and close together. The two never overlap: in a short window the comment gets smaller first, down to two lines, and its text scrolls; only then does the error message get smaller, down to its title and two lines, and its message scrolls under the title. In a window too short for even that, both keep their smallest size, and the window cuts off the bottom of the comment. When you scroll, a comment opened from the keyboard scrolls with its cell and slides under the headers and frozen rows or columns, as the cell does. When the cell leaves the grid's view, the popups hide, and they come back with the cell while it stays selected, whatever the mouse pointer does. When you hide the cell's row or column, the error message closes and the comment moves to the nearest visible cell before it, or to the first visible cell when none is before it; when the cell shows again, both come back while the cell stays selected. A click on another cell closes both, and both hide while you edit the cell's value. While a comment is shown, a screen reader reads it together with its cell, after the cell's error message.
+
 ## Set up pre-set comments
 
 You can also pre-define comments for your table. Comments are stored in the table's/column's/cell's metadata object and you can declare as any value of the respective type. For example:
@@ -299,7 +305,7 @@ Users can also resize a comment box without dragging its corner:
 
 ## Set a delay for displaying comments
 
-To display comments after a pre-configured time delay, use the [`displayDelay`](@/api/options.md#comments) parameter.
+To display comments after a pre-configured time delay, use the [`displayDelay`](@/api/options.md#comments) parameter. On a cell that also has a validation error message, the error message waits for the same delay, so both open together.
 
 ::: only-for javascript
 
@@ -450,7 +456,7 @@ Cells with comments display a small indicator in the corner. Users can view, edi
 | <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**M**</kbd> | <kbd>⌃</kbd>+<kbd>⌥</kbd>+<kbd>**M**</kbd> | Add or edit a comment                   | &cross; | &check; |
 | <kbd>**Ctrl**</kbd>+<kbd>**Alt**</kbd>+<kbd>**R**</kbd> | <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>**R**</kbd> | Resize the comment box with the arrow keys | &cross; | &cross; |
 | <kbd>**Ctrl**</kbd>+<kbd>**Enter**</kbd>                | <kbd>⌘</kbd>+<kbd>**Enter**</kbd>                    | Save and exit the current comment, and return the focus to the cell | &cross; | &check; |
-| <kbd>**Escape**</kbd>                                   | <kbd>**Escape**</kbd>                                      | Exit the current comment without saving and return the focus to the cell. Also hides a comment shown on hover, wherever the focus is. The page still receives the key | &cross; | &cross; |
+| <kbd>**Escape**</kbd>                                   | <kbd>**Escape**</kbd>                                      | Exit the current comment without saving and return the focus to the cell. Also hides a comment shown on hover, wherever the focus is, and a comment the cell selection opened. The page still receives the key | &cross; | &cross; |
 
 ## Related API reference
 

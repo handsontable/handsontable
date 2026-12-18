@@ -315,6 +315,7 @@ export const EDITOR_MULTISELECT_LIMIT_REACHED = `${EDITOR_NAMESPACE}announcement
 export const COMMENTS_NAMESPACE = 'Comments:';
 export const COMMENTS_EDITOR_LABEL = `${COMMENTS_NAMESPACE}labels.editor`;
 export const COMMENTS_EDITOR_LABEL_ROW_HEADER = `${COMMENTS_NAMESPACE}labels.editorWithRowHeader`;
+export const COMMENTS_DESCRIPTION_TITLE = `${COMMENTS_NAMESPACE}labels.description`;
 
 export const EDITABLE_HEADERS_NAMESPACE = 'EditableHeaders:';
 export const EDITABLE_HEADERS_INPUT_LABEL = `${EDITABLE_HEADERS_NAMESPACE}inputLabel`;

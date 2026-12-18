@@ -298,6 +298,7 @@ const dictionary = {
     'Selectielimiet van [count] bereikt. Schakel een optie uit om een andere te ' +
     'selecteren.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Opmerking bij [column], [row]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Opmerking',
 };
 
 export default dictionary;

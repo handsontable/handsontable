@@ -10,16 +10,24 @@ export type PopupStyles = {
   title: Record<string, string>;
   message: Record<string, string>;
   titleToMessage: number;
+  insets: { title: TextInsets, message: TextInsets };
 };
+
+/**
+ * Where a text block's content starts and ends, in pixels from the popup's inner border edges: `left` from the
+ * inside of the popup's left border to the text's left content edge, `right` from the text's right content edge
+ * to the inside of the popup's right border. The padding can sit on the popup or on the text block; the text
+ * lands in the same place either way. Read from the boxes, so a scrollbar is not taken into account: nothing
+ * scrolls in this fixture.
+ */
+export type TextInsets = { left: number, right: number };
 
 /**
  * The properties of the popup box that the two popups must share.
  */
 const BOX_PROPERTIES = [
   'padding-top',
-  'padding-right',
   'padding-bottom',
-  'padding-left',
   'border-top-width',
   'border-right-width',
   'border-bottom-width',
@@ -104,7 +112,8 @@ export class ValidationPopupMatchPage extends FormulaBuilderPage {
 
   /**
    * Reads the box, title, and message styles of the first visible popup that matches the box selector,
-   * and the distance from the bottom of the title to the top of the message.
+   * the distance from the bottom of the title to the top of the message, and the text insets of the title
+   * and the message (`TextInsets`).
    *
    * @param {string} boxSelector The popup box.
    * @param {string} titleSelector The title inside the box.
@@ -122,12 +131,26 @@ export class ValidationPopupMatchPage extends FormulaBuilderPage {
 
         return Object.fromEntries(properties.map(property => [property, style.getPropertyValue(property)]));
       };
+      const boxRect = box.getBoundingClientRect();
+      const boxStyle = getComputedStyle(box);
+      const innerLeft = boxRect.left + parseFloat(boxStyle.borderLeftWidth);
+      const innerRight = boxRect.right - parseFloat(boxStyle.borderRightWidth);
+      const insets = (element: HTMLElement) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const contentLeft = rect.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+        const contentRight = rect.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+        const round = (value: number) => Math.round(value * 100) / 100;
+
+        return { left: round(contentLeft - innerLeft), right: round(innerRight - contentRight) };
+      };
 
       return {
         box: read(box, boxProperties),
         title: read(title, textProperties),
         message: read(message, textProperties),
         titleToMessage: message.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
+        insets: { title: insets(title), message: insets(message) },
       };
     }, [[boxSelector, titleSelector, messageSelector], BOX_PROPERTIES, TEXT_PROPERTIES] as const);
   }

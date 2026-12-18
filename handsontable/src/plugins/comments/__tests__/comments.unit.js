@@ -1,7 +1,6 @@
 import Handsontable from '../../../base';
 import { registerPlugin } from '../../registry';
 import { Comments, META_COMMENT_VALUE, META_READONLY } from '../comments';
-import DisplaySwitch from '../displaySwitch';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 describe('Comments plugin lifecycle', () => {
@@ -107,12 +106,11 @@ describe('Comments plugin lifecycle', () => {
     expect(manager.getActiveContextName()).toBe('grid');
   });
 
-  it('registers the display switch listeners once, however many times it is enabled', () => {
-    const addLocalHook = jest.spyOn(DisplaySwitch.prototype, 'addLocalHook');
-
+  it('keeps one comment popup however many times it is enabled', () => {
     hot = new Handsontable(container, {
       data: [['a']],
       comments: true,
+      cell: [{ row: 0, col: 0, comment: { value: 'Foo' } }],
       licenseKey: TEST_LICENSE_KEY,
     });
 
@@ -121,29 +119,33 @@ describe('Comments plugin lifecycle', () => {
     hot.updateSettings({ comments: false });
     hot.updateSettings({ comments: true });
 
-    const keys = addLocalHook.mock.calls.map(([key]) => key);
+    const plugin = hot.getPlugin('comments');
 
-    expect(keys.filter(key => key === 'hide')).toHaveLength(1);
-    expect(keys.filter(key => key === 'show')).toHaveLength(1);
+    expect(plugin.showAtCell(0, 0)).toBe(true);
+    expect(document.querySelectorAll('.htCommentsContainer .htComments')).toHaveLength(1);
 
-    addLocalHook.mockRestore();
+    plugin.hide();
+
+    expect(plugin.getEditorInputElement().closest('.htComments').style.display).toBe('none');
   });
 
   it('keeps hiding the editor on theme changes after a disable/enable round trip', () => {
     hot = new Handsontable(container, {
       data: [['a']],
       comments: true,
+      cell: [{ row: 0, col: 0, comment: { value: 'Foo' } }],
       licenseKey: TEST_LICENSE_KEY,
     });
 
     hot.updateSettings({ comments: false });
     hot.updateSettings({ comments: true });
 
-    const hide = jest.spyOn(hot.getPlugin('comments'), 'hide');
+    const plugin = hot.getPlugin('comments');
 
+    plugin.showAtCell(0, 0);
     hot.runHooks('afterSetTheme', 'ht-theme-main', false);
 
-    expect(hide).toHaveBeenCalledTimes(1);
+    expect(plugin.getEditorInputElement().closest('.htComments').style.display).toBe('none');
   });
 
   describe('reading comments at header coordinates', () => {

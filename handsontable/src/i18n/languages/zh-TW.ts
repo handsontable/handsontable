@@ -274,6 +274,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: '未找到結果',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: '已達到選取上限 [count] 項。取消選取一個選項以選取其他選項。',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: '[column]，[row] 的評論',
+  [C.COMMENTS_DESCRIPTION_TITLE]: '評論',
 };
 
 export default dictionary;

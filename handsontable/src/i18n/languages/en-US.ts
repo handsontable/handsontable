@@ -284,6 +284,7 @@ const dictionary = {
   [C.EDITOR_MULTISELECT_NO_RESULTS]: 'No results found',
   [C.EDITOR_MULTISELECT_LIMIT_REACHED]: 'Selection limit of [count] reached. Uncheck an option to select another.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Comment for [column], [row]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Comment',
 };
 
 export default dictionary;

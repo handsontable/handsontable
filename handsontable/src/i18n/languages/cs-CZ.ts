@@ -291,6 +291,7 @@ const dictionary = {
     'Bylo dosaženo limitu výběru ([count]). Chcete-li vybrat jinou možnost, zrušte výběr některé z ' +
     'vybraných.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentář k [column], [row]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Komentář',
 };
 
 export default dictionary;
