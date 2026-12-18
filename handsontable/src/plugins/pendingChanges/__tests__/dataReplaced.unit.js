@@ -5,6 +5,7 @@ import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 registerPlugin(PendingChanges);
 
 describe('PendingChanges when the data is replaced', () => {
+  const grids = [];
   let container;
   let warn;
 
@@ -15,16 +16,22 @@ describe('PendingChanges when the data is replaced', () => {
   });
 
   afterEach(() => {
+    grids.forEach(grid => !grid.isDestroyed && grid.destroy());
+    grids.length = 0;
     warn.mockRestore();
     container.remove();
   });
 
   function createGrid(settings = {}) {
-    return new Handsontable(container, {
+    const grid = new Handsontable(container, {
       pendingChanges: true,
       licenseKey: TEST_LICENSE_KEY,
       ...settings,
     });
+
+    grids.push(grid);
+
+    return grid;
   }
 
   function makeChanges(hot) {
@@ -188,6 +195,48 @@ describe('PendingChanges when the data is replaced', () => {
     expect(plugin.hasChanges()).toBe(true);
     expect(hot.getDataAtCell(0, 1)).toBe('A');
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('ends the session when rows were spliced off ahead of a pending cell and as many were appended', () => {
+    const data = [['r0', 'x'], ['r1', 'x'], ['r2', 'x']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(1, 1, 'EDIT-r1');
+    data.splice(0, 1);
+    data.push(['r3', 'x']);
+    hot.updateData(data);
+
+    expect(plugin.hasChanges()).toBe(false);
+    expect(hot.getData()).toEqual([['r1', 'x'], ['r2', 'x'], ['r3', 'x']]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('replaced the data'));
+  });
+
+  it('ends the session when the same array comes back reversed', () => {
+    const data = [['r0', 'x'], ['r1', 'x'], ['r2', 'x'], ['r3', 'x']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(1, 1, 'EDIT-r1');
+    data.reverse();
+    hot.updateData(data);
+
+    expect(plugin.hasChanges()).toBe(false);
+    expect(hot.getData()).toEqual([['r3', 'x'], ['r2', 'x'], ['r1', 'x'], ['r0', 'x']]);
+  });
+
+  it('keeps the session when the same rows come back and a modifyRowData listener hands out copies', () => {
+    const data = [['r0', 'x'], ['r1', 'x'], ['r2', 'x']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    // A listener that returns a new object on every call: the records cannot be told apart by identity.
+    hot.addHook('modifyRowData', row => [...data[row]]);
+    hot.setDataAtCell(1, 1, 'EDIT-r1');
+    hot.updateData(data);
+
+    expect(plugin.hasChanges()).toBe(true);
+    expect(hot.getDataAtCell(1, 1)).toBe('EDIT-r1');
   });
 
   it('ends the session when the same array comes back with another number of columns', () => {

@@ -5156,18 +5156,26 @@ export class PendingChanges extends BasePlugin {
   };
 
   /**
-   * Tells whether the same array came back from a data update with its records moved: it has another number of
-   * rows, and a row that holds a pending cell or carries a flag holds another row object than when it joined the
-   * session (rows were spliced off ahead of it in place). Rows spliced off the end move no record, and the index
-   * maps drop their flags and records and the store their cells, so the session goes on. Compared by identity,
-   * so a session with marks only is checked too, and an equal value on another record is not taken for the
-   * same record.
+   * Tells whether the same array came back from a data update with its records moved: a row that holds a
+   * pending cell or carries a flag holds another row object than when it joined the session (rows were spliced
+   * off ahead of it in place, or the array was reordered). Rows spliced off the end move no record, and the
+   * index maps drop their flags and records and the store their cells, so the session goes on. Compared by
+   * identity, so a session with marks only is checked too, and an equal value on another record is not taken
+   * for the same record. The row count does not decide it: rows spliced off and as many appended, or a
+   * `reverse()`, keep the count and move every record.
+   *
+   * With the row count kept, a `modifyRowData` listener turns the check off: it may hand out a new object on
+   * every call, and a wrapper that sends the same array on every render would then end the session each time.
    *
    * @param {number|null} rowCountBefore The number of physical rows before the update.
    * @returns {boolean}
    */
   #hasShiftedRecords(rowCountBefore: number | null): boolean {
-    if (rowCountBefore === null || rowCountBefore === this.hot.rowIndexMapper.getNumberOfIndexes()) {
+    if (rowCountBefore === null) {
+      return false;
+    }
+
+    if (rowCountBefore === this.hot.rowIndexMapper.getNumberOfIndexes() && this.hot.hasHook('modifyRowData')) {
       return false;
     }
 

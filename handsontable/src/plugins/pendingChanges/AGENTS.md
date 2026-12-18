@@ -128,9 +128,13 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   scans `colToProp()` instead of casting.
 - **The same array sent again keeps the session, unless its records moved.** The structure keeps a row map
   of records (`pendingChanges.records`, the row object each held or flagged row had when it joined, shifted
-  by the mapper like the flags; `#noteRecords()`). `#onAfterUpdateData` ends the session when the row count
-  changed and a noted row holds another object (`#hasShiftedRecords()`): rows were spliced off ahead of it in
-  place. Identity, not values: a session with marks only is checked too, and an equal value on another
+  by the mapper like the flags; `#noteRecords()`). `#onAfterUpdateData` ends the session when a noted row
+  holds another object (`#hasShiftedRecords()`): rows were spliced off ahead of it in place, or the array was
+  reordered. The row count does not decide it: a splice with as many rows appended, and a `reverse()`, keep the
+  count. So an application that replaces a row object in place (`data[1] = { ...data[1] }`) under a pending
+  cell ends the session too; it cannot be told from a record that slid there. With the count kept, a
+  `modifyRowData` listener turns the check off (it may return a new object per call, and a wrapper re-sends
+  the array on every render). Identity, not values: a session with marks only is checked too, and an equal value on another
   record is not taken for the same one. Rows spliced off the end keep it (`suppressedShifts`).
 - **Marked rows do not count against `maxRows`.** `CellValueOverlay#countRowsPendingRemoval()` (read from
   `Structure#markedRowCount`, no list built: `DataMap#getLength()` asks it on every `countRows()`) lowers the

@@ -687,7 +687,7 @@ A value the [AsyncValues](@/api/asyncValues.md) plugin resolves during a session
 
 - The plugin does not work with [`nestedRows`](@/api/options.md#nestedrows). It stays disabled, with a warning, while that option is on.
 - The plugin does not work with [`dataProvider`](@/api/options.md#dataprovider). It stays disabled, with a warning, while that option is set, and setting `dataProvider` later turns it off and drops the pending changes.
-- Replacing the `data` array ends the session: [`updateData()`](@/api/core.md#updatedata) or `updateSettings({ data })` with a different array drops the pending changes, with a warning, and [`loadData()`](@/api/core.md#loaddata) drops them too. The same array passed again keeps them. If your app keeps its state immutable (for example, with Redux), keep one `data` array for the grid while changes are pending, and write the committed changes to your store in `afterCommitChanges`.
+- Replacing the `data` array ends the session: [`updateData()`](@/api/core.md#updatedata) or `updateSettings({ data })` with a different array drops the pending changes, with a warning, and [`loadData()`](@/api/core.md#loaddata) drops them too. The same array passed again keeps them, unless its rows moved: if you splice rows off ahead of a changed row, reorder the array, or replace the row object of a changed row in place, the pending changes are dropped too, because they would land on other records. If your app keeps its state immutable (for example, with Redux), keep one `data` array for the grid while changes are pending, and write the committed changes to your store in `afterCommitChanges`.
 
 ## Known limitations
 
