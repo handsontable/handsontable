@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the comments: a comment now opens at once, read only, when the user moves to its cell with the keyboard. On a cell with a validation error, the comment sits under the error popup instead of covering it, and both follow the cell when the grid or the page scrolls.",
+  "type": "changed",
+  "issueOrPR": 14646,
+  "breaking": false,
+  "framework": "none"
+}

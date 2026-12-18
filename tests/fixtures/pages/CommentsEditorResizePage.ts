@@ -242,7 +242,7 @@ export class CommentsEditorResizePage {
    * Whether the editor's textarea currently holds the focus.
    *
    * This decides which half of the plugin is keeping the editor open: a focused editor is held by
-   * the `isFocused()` short circuit in `#onMouseOver` and needs no flag.
+   * the `isEditing()` input of the cell popup controller and needs no flag.
    *
    * @returns {Promise<boolean>}
    */

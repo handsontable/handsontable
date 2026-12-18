@@ -301,6 +301,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['変更を元に戻す', '変更を元に戻す'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 件の変更を元に戻しました',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] 件の変更を元に戻しました',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'コメント',
 };
 
 export default dictionary;

@@ -292,6 +292,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['還原該變更', '還原多項變更'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '已還原 1 項變更',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '已還原 [count] 項變更',
+  [C.COMMENTS_DESCRIPTION_TITLE]: '評論',
 };
 
 export default dictionary;

@@ -309,6 +309,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Vrátit změnu', 'Vrátit změny'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 změna vrácena',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Vrácené změny: [count]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Komentář',
 };
 
 export default dictionary;

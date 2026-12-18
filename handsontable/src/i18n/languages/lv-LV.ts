@@ -310,6 +310,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Atsaukt izmaiņu', 'Atsaukt izmaiņas'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 izmaiņa atsaukta',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Atsauktās izmaiņas: [count]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Komentārs',
 };
 
 export default dictionary;

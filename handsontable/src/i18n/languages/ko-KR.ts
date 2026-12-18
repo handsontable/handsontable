@@ -298,6 +298,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['변경 되돌리기', '여러 변경 되돌리기'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '변경 1개를 되돌렸습니다',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '변경 [count]개를 되돌렸습니다',
+  [C.COMMENTS_DESCRIPTION_TITLE]: '댓글',
 };
 
 export default dictionary;

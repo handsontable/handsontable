@@ -309,6 +309,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Cofnij zmianę', 'Cofnij zmiany'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: 'Cofnięto 1 zmianę',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Cofnięte zmiany: [count]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Komentarz',
 };
 
 export default dictionary;

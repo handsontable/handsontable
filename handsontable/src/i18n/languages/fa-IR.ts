@@ -304,6 +304,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['بازگرداندن تغییر', 'بازگرداندن تغییرات'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '۱ تغییر بازگردانده شد',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'تعداد تغییرات بازگردانده‌شده: [count]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'کامنت',
 };
 
 export default dictionary;

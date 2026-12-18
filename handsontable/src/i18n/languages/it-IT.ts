@@ -311,6 +311,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Annulla modifica', 'Annulla modifiche'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 modifica annullata',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] modifiche annullate',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Commento',
 };
 
 export default dictionary;

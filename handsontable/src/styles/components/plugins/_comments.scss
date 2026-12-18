@@ -4,6 +4,10 @@
 
 @mixin output {
   .handsontable {
+    .htCommentText {
+      display: none;
+    }
+
     .htCommentCell {
       position: relative;
 

@@ -1,5 +1,4 @@
 import Handsontable from '../../../index';
-import DisplaySwitch from '../displaySwitch';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 const LICENSE_KEY = TEST_LICENSE_KEY;
@@ -11,6 +10,17 @@ const LICENSE_KEY = TEST_LICENSE_KEY;
  */
 function hover(element) {
   element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: 5, clientY: 5 }));
+}
+
+/**
+ * Checks whether the comment editor is on screen.
+ *
+ * @returns {boolean}
+ */
+function isCommentShown() {
+  const editor = document.querySelector('.htCommentsContainer .htComments');
+
+  return !!editor && editor.style.display === 'block';
 }
 
 describe('Comments hover armed before the plugin is turned off', () => {
@@ -45,7 +55,6 @@ describe('Comments hover armed before the plugin is turned off', () => {
       licenseKey: LICENSE_KEY,
     });
     const plugin = hot.getPlugin('comments');
-    const showAtCell = jest.spyOn(plugin, 'showAtCell');
 
     jest.useFakeTimers();
     hover(hot.getCell(0, 0));
@@ -55,7 +64,7 @@ describe('Comments hover armed before the plugin is turned off', () => {
     jest.advanceTimersByTime(600);
 
     expect(plugin.enabled).toBe(false);
-    expect(showAtCell).not.toHaveBeenCalled();
+    expect(isCommentShown()).toBe(false);
   });
 
   it('still opens the comment editor after the delay while the plugin stays on', () => {
@@ -65,13 +74,12 @@ describe('Comments hover armed before the plugin is turned off', () => {
       cell: [{ row: 0, col: 0, comment: { value: 'Hello' } }],
       licenseKey: LICENSE_KEY,
     });
-    const showAtCell = jest.spyOn(hot.getPlugin('comments'), 'showAtCell');
 
     jest.useFakeTimers();
     hover(hot.getCell(0, 0));
     jest.advanceTimersByTime(600);
 
-    expect(showAtCell).toHaveBeenCalledWith(0, 0);
+    expect(isCommentShown()).toBe(true);
   });
 
   it('does not open the comment editor on a sheet with the plugin off reached during the delay', () => {
@@ -89,7 +97,6 @@ describe('Comments hover armed before the plugin is turned off', () => {
       licenseKey: LICENSE_KEY,
     });
     const plugin = hot.getPlugin('comments');
-    const showAtCell = jest.spyOn(plugin, 'showAtCell');
 
     jest.useFakeTimers();
     hover(hot.getCell(0, 0));
@@ -99,65 +106,7 @@ describe('Comments hover armed before the plugin is turned off', () => {
     jest.advanceTimersByTime(600);
 
     expect(plugin.enabled).toBe(false);
-    expect(showAtCell).not.toHaveBeenCalled();
-  });
-});
-
-describe('DisplaySwitch#cancel', () => {
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  it('drops a pending show', () => {
-    const displaySwitch = new DisplaySwitch(300);
-    const onShow = jest.fn();
-
-    jest.useFakeTimers();
-    displaySwitch.addLocalHook('show', onShow);
-    displaySwitch.show({ from: { row: 0, col: 0 } });
-    displaySwitch.cancel();
-    jest.advanceTimersByTime(600);
-
-    expect(onShow).not.toHaveBeenCalled();
-  });
-
-  it('drops a pending hide', () => {
-    const displaySwitch = new DisplaySwitch(300);
-    const onHide = jest.fn();
-
-    jest.useFakeTimers();
-    displaySwitch.addLocalHook('hide', onHide);
-    displaySwitch.hide();
-    displaySwitch.cancel();
-    jest.advanceTimersByTime(600);
-
-    expect(onHide).not.toHaveBeenCalled();
-    expect(displaySwitch.hidingTimer).toBeNull();
-  });
-
-  it('does not carry a canceled show over to a rebuild with another delay', () => {
-    const displaySwitch = new DisplaySwitch(300);
-    const onShow = jest.fn();
-
-    jest.useFakeTimers();
-    displaySwitch.addLocalHook('show', onShow);
-    displaySwitch.show({ from: { row: 0, col: 0 } });
-    displaySwitch.cancel();
-    displaySwitch.updateDelay(100);
-    jest.advanceTimersByTime(600);
-
-    expect(onShow).not.toHaveBeenCalled();
-  });
-
-  it('drops a pending show on destroy', () => {
-    const displaySwitch = new DisplaySwitch(300);
-
-    jest.useFakeTimers();
-    displaySwitch.show({ from: { row: 0, col: 0 } });
-    displaySwitch.hide();
-    displaySwitch.destroy();
-
-    expect(jest.getTimerCount()).toBe(0);
+    expect(isCommentShown()).toBe(false);
   });
 });
 
@@ -204,8 +153,8 @@ describe('Comments hover armed before the grid\'s data changes', () => {
 
   it('still shows the comment when a wrapper sends the same data again during the delay', () => {
     const data = [['a', 'b'], ['c', 'd']];
-    const plugin = build(data);
-    const showAtCell = jest.spyOn(plugin, 'showAtCell');
+
+    build(data);
 
     jest.useFakeTimers();
     hover(hot.getCell(0, 0));
@@ -213,12 +162,11 @@ describe('Comments hover armed before the grid\'s data changes', () => {
     hot.updateSettings({ data });
     jest.advanceTimersByTime(600);
 
-    expect(showAtCell).toHaveBeenCalledWith(0, 0);
+    expect(isCommentShown()).toBe(true);
   });
 
   it('still shows the comment when `updateData()` replaces the rows during the delay', () => {
-    const plugin = build([['a', 'b'], ['c', 'd']]);
-    const showAtCell = jest.spyOn(plugin, 'showAtCell');
+    build([['a', 'b'], ['c', 'd']]);
 
     jest.useFakeTimers();
     hover(hot.getCell(0, 0));
@@ -226,7 +174,7 @@ describe('Comments hover armed before the grid\'s data changes', () => {
     hot.updateData([['e', 'f'], ['g', 'h']]);
     jest.advanceTimersByTime(600);
 
-    expect(showAtCell).toHaveBeenCalledWith(0, 0);
+    expect(isCommentShown()).toBe(true);
   });
 
   it('still hides the open comment when a wrapper sends the same data again during the hide delay', () => {
@@ -254,7 +202,6 @@ describe('Comments hover armed before the grid\'s data changes', () => {
     });
 
     const plugin = hot.getPlugin('comments');
-    const showAtCell = jest.spyOn(plugin, 'showAtCell');
 
     plugin.setCommentAtCell(0, 0, 'Hello');
 
@@ -265,7 +212,7 @@ describe('Comments hover armed before the grid\'s data changes', () => {
     jest.advanceTimersByTime(600);
 
     expect(plugin.getCommentAtCell(0, 0)).toBeUndefined();
-    expect(showAtCell).not.toHaveBeenCalled();
+    expect(isCommentShown()).toBe(false);
   });
 
   it('still shows the comment when `loadData()` keeps a comment on the hovered cell', () => {
@@ -278,16 +225,13 @@ describe('Comments hover armed before the grid\'s data changes', () => {
       licenseKey: LICENSE_KEY,
     });
 
-    const plugin = hot.getPlugin('comments');
-    const showAtCell = jest.spyOn(plugin, 'showAtCell');
-
     jest.useFakeTimers();
     hover(hot.getCell(0, 0));
     jest.advanceTimersByTime(50);
     hot.loadData(data);
     jest.advanceTimersByTime(600);
 
-    expect(showAtCell).toHaveBeenCalledWith(0, 0);
+    expect(isCommentShown()).toBe(true);
   });
 
   it('still hides the open comment when `loadData()` runs during the hide delay', () => {

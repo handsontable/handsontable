@@ -304,6 +304,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['التراجع عن التغيير', 'التراجع عن التغييرات'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: 'تم التراجع عن تغيير واحد',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'عدد التغييرات التي تم التراجع عنها: [count]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'تعليق',
 };
 
 export default dictionary;

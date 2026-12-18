@@ -323,6 +323,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Annuler la modification', 'Annuler les modifications'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 modification annulée',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] modifications annulées',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Commentaire',
 };
 
 export default dictionary;

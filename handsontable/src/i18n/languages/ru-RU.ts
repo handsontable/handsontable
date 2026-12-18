@@ -311,6 +311,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Отменить изменение', 'Отменить изменения'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: 'Отменено 1 изменение',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Отменено изменений: [count]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Комментарий',
 };
 
 export default dictionary;

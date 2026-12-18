@@ -316,6 +316,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Wijziging terugdraaien', 'Wijzigingen terugdraaien'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 wijziging teruggedraaid',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] wijzigingen teruggedraaid',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Opmerking',
 };
 
 export default dictionary;

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture, the comment popup next to the error popup</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+    window.htDirection = ({ ltr: 'ltr', rtl: 'rtl' })[htParams.get('direction') ?? 'ltr'];
+    if (!window.htDirection) {
+      throw new Error('Unknown ?direction= value: ' + JSON.stringify(htParams.get('direction')));
+    }
+    window.htMessages = ({ on: true, off: false })[htParams.get('messages') ?? 'on'];
+    if (window.htMessages === undefined) {
+      throw new Error('Unknown ?messages= value: ' + JSON.stringify(htParams.get('messages')));
+    }
+    window.htFrozen = ({ on: true, off: false })[htParams.get('frozen') ?? 'off'];
+    if (window.htFrozen === undefined) {
+      throw new Error('Unknown ?frozen= value: ' + JSON.stringify(htParams.get('frozen')));
+    }
+    window.htStack = ({ normal: 'normal', long: 'long' })[htParams.get('stack') ?? 'normal'];
+    if (!window.htStack) {
+      throw new Error('Unknown ?stack= value: ' + JSON.stringify(htParams.get('stack')));
+    }
+    window.htScroller = ({ on: true, off: false })[htParams.get('scroller') ?? 'off'];
+    if (window.htScroller === undefined) {
+      throw new Error('Unknown ?scroller= value: ' + JSON.stringify(htParams.get('scroller')));
+    }
+    window.htOutsideClickDeselects = ({ on: true, off: false })[htParams.get('outsideClickDeselects') ?? 'on'];
+    if (window.htOutsideClickDeselects === undefined) {
+      throw new Error('Unknown ?outsideClickDeselects= value: ' + JSON.stringify(htParams.get('outsideClickDeselects')));
+    }
+    window.htMount = ({ page: 'page', shadow: 'shadow', iframe: 'iframe' })[htParams.get('mount') ?? 'page'];
+    if (!window.htMount) {
+      throw new Error('Unknown ?mount= value: ' + JSON.stringify(htParams.get('mount')));
+    }
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    A grid of 40 rows and 5 columns, 520 by 220 pixels, with comments on and `validationMessages` on
+    (`?messages=off` turns the error popup off, `?outsideClickDeselects=off` keeps the selection on a press
+    outside the grid, `?frozen=on` freezes the first row and the first column, makes every column 150px wide so the
+    grid scrolls sideways, and adds the Note cell below). Validated on load:
+    - Qty (column 0): a number from 1 to 100; the validator passes 'Qty must be 1 to 100'. Row 0 holds 500.
+    - Comments: (0, 0) 'Check the quantity with the warehouse.' on the invalid cell, (2, 1) 'A plain note.'
+      and (3, 1) 'Another note.' on valid cells. No other cell has one.
+    - With `?frozen=on` only: Note (column 2) must not be 'bad'; the validator passes 'Note must not be bad'.
+      Row 1 holds 'bad', and (1, 2) has the comment 'Rewrite this note.'.
+    - With `?stack=long` only: the grid is 120px tall, the Qty message and the comment of (0, 0) are long, and
+      (1, 0) is selected on load, so ArrowUp opens the error popup and the comment of (0, 0) as one stack. In a
+      window about 300px tall the stack runs out of room: the comment shrinks first, then the error popup is
+      capped. Answer (column 3) must be 'yes' or 'no'; the validator passes the one-line message 'Answer yes or
+      no'. Row 2 holds 'maybe', and (2, 3) has a long comment, so ArrowDown and three ArrowRight presses from
+      (1, 0) open a short error popup with a long comment under it.
+    - With `?scroller=on` only: the grid and the block under it sit in an element that fills the window and
+      scrolls (`data-testid="scroller"`), so the element scrolls and the window does not.
+    - With `?mount=shadow` the grid renders in an open shadow root of the grid host, with the stylesheets linked
+      inside it. With `?mount=iframe` the page builds no grid: it loads itself with `mount=page` in an iframe
+      (`data-testid="frame"`) and sets `window.hot` to the grid of the frame once its cells are validated.
+    The page records every `keydown` that reaches its document in `window.htPageKeys`, and the 600px block
+    under the grid lets the window scroll.
+  -->
+  <div data-testid="scroller">
+    <div data-testid="grid-host"></div>
+    <input data-testid="outside-field" aria-label="Outside field">
+    <div data-testid="outside" style="height: 1200px;"></div>
+  </div>
+  <script>
+    if (window.htScroller) {
+      document.querySelector('[data-testid="scroller"]').style.cssText = 'position: fixed; inset: 0; overflow: auto;';
+    }
+  </script>
+
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    window.htPageKeys = [];
+    document.addEventListener('keydown', (event) => {
+      window.htPageKeys.push({ key: event.key, defaultPrevented: event.defaultPrevented });
+    });
+
+    const container = document.createElement('div');
+    const gridHost = document.querySelector('[data-testid="grid-host"]');
+
+    container.setAttribute('data-testid', 'grid');
+    container.className = `ht-theme-${window.htTheme}`;
+
+    if (window.htMount === 'shadow') {
+      const shadowRoot = gridHost.attachShadow({ mode: 'open' });
+
+      ['/handsontable/styles/handsontable.min.css', `/handsontable/styles/ht-theme-${window.htTheme}.min.css`]
+        .forEach((href) => {
+          const link = document.createElement('link');
+
+          link.rel = 'stylesheet';
+          link.href = href;
+          shadowRoot.appendChild(link);
+        });
+      shadowRoot.appendChild(container);
+    } else if (window.htMount === 'page') {
+      gridHost.appendChild(container);
+    }
+
+    const qty = (value, callback) => {
+      const number = Number(value);
+
+      callback(number >= 1 && number <= 100, window.htStack === 'long' ?
+        'Qty must be a whole number from 1 to 100. The warehouse ships at most 100 units in one order, so a ' +
+        'larger quantity has to be split into several orders, each with its own delivery date. Check the ' +
+        'stock level, the open orders for this product, and the delivery address of the customer before you ' +
+        'change the value, and add a note for the warehouse when the order has to be split. A quantity ' +
+        'of 0 or less is not an order at all: remove the row instead. Partial units are not allowed, because ' +
+        'the warehouse counts whole boxes only, and a value with a decimal part is rounded by nobody.' :
+        'Qty must be 1 to 100');
+    };
+    const data = Array.from({ length: 40 }, (_, row) => [row + 1, 'abc', `Note ${row}`, 'yes', row + 1]);
+
+    data[0][0] = 500;
+
+    const note = (value, callback) => {
+      callback(value !== 'bad', 'Note must not be bad');
+    };
+    const answer = (value, callback) => {
+      callback(value === 'yes' || value === 'no', 'Answer yes or no');
+    };
+    const cell = [
+      { row: 0, col: 0, comment: { value: window.htStack === 'long' ?
+        'Check the quantity with the warehouse. The customer asked for 500 units, but the last three orders ' +
+        'were for 50 units each, so this may be a typo. Call the customer before you split the order, and ' +
+        'write down who you talked to and what they confirmed.' :
+        'Check the quantity with the warehouse.' } },
+      { row: 2, col: 1, comment: { value: 'A plain note.' } },
+      { row: 3, col: 1, comment: { value: 'Another note.' } },
+    ];
+
+    if (window.htStack === 'long') {
+      data[2][3] = 'maybe';
+      cell.push({ row: 2, col: 3, comment: { value:
+        'Ask the customer to confirm the delivery window. The driver arrives between 8 and 12, and the dock ' +
+        'closes at noon, so a later answer moves the delivery to the next working day. Write down the name ' +
+        'of the person who answered.' } });
+    }
+
+    if (window.htFrozen) {
+      data[1][2] = 'bad';
+      cell.push({ row: 1, col: 2, comment: { value: 'Rewrite this note.' } });
+    }
+
+    if (window.htMount === 'iframe') {
+      const frame = document.createElement('iframe');
+      const frameParams = new URLSearchParams(location.search);
+
+      frameParams.set('mount', 'page');
+      frame.setAttribute('data-testid', 'frame');
+      frame.setAttribute('title', 'Grid frame');
+      frame.style.cssText = 'width: 700px; height: 500px; border: 0;';
+      frame.src = `${location.pathname}?${frameParams}`;
+      gridHost.appendChild(frame);
+
+      const waitForFrameGrid = () => {
+        const frameWindow = frame.contentWindow;
+
+        if (frameWindow && frameWindow.htBuildError) {
+          window.htBuildError = frameWindow.htBuildError;
+        } else if (frameWindow && frameWindow.htValidated) {
+          window.htValidated = true;
+          window.hot = frameWindow.hot;
+        } else {
+          setTimeout(waitForFrameGrid, 20);
+        }
+      };
+
+      waitForFrameGrid();
+    } else {
+      try {
+        window.hot = new Handsontable(container, {
+          data,
+          rowHeaders: true,
+          colHeaders: ['Qty', 'Code', 'Note', 'Answer', 'Last'],
+          width: 520,
+          height: window.htStack === 'long' ? 120 : 220,
+          colWidths: window.htFrozen ? 150 : 90,
+          fixedColumnsStart: window.htFrozen ? 1 : 0,
+          fixedRowsTop: window.htFrozen ? 1 : 0,
+          layoutDirection: window.htDirection,
+          comments: true,
+          validationMessages: window.htMessages,
+          outsideClickDeselects: window.htOutsideClickDeselects,
+          columns: [
+            { validator: qty },
+            {},
+            window.htFrozen ? { validator: note } : {},
+            window.htStack === 'long' ? { validator: answer } : {},
+            {},
+          ],
+          cell,
+          afterRenderer: (td, row, col) => {
+            td.setAttribute('data-testid', `cell-${row}-${col}`);
+          },
+          licenseKey: window.htTestLicenseKey,
+        });
+
+        window.hot.validateCells(() => {
+          if (window.htStack === 'long') {
+            window.hot.selectCell(1, 0);
+          }
+
+          window.htValidated = true;
+        });
+      } catch (error) {
+        window.htBuildError = String((error && error.stack) || error);
+        throw error;
+      }
+    }
+  </script>
+</body>
+</html>

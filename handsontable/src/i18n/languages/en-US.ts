@@ -302,6 +302,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Revert change', 'Revert changes'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 change reverted',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '[count] changes reverted',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Comment',
 };
 
 export default dictionary;

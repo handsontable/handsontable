@@ -292,6 +292,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['撤销该更改', '撤销多项更改'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '已撤销 1 项更改',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: '已撤销 [count] 项更改',
+  [C.COMMENTS_DESCRIPTION_TITLE]: '批注',
 };
 
 export default dictionary;

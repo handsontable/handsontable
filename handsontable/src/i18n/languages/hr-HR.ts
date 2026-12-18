@@ -315,6 +315,7 @@ const dictionary = {
   [C.PENDING_CHANGES_CONTEXTMENU_REVERT_CELL]: ['Poništi promjenu', 'Poništi promjene'],
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_ONE]: '1 promjena poništena',
   [C.PENDING_CHANGES_ANNOUNCE_REVERTED_MANY]: 'Poništene promjene: [count]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Komentar',
 };
 
 export default dictionary;
