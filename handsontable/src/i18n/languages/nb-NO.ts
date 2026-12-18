@@ -294,6 +294,7 @@ const dictionary = {
     'Valggrensen på [count] er nådd. Fjern merket for et alternativ for å velge et ' +
     'annet.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Kommentar for [column], [row]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Kommentar',
 };
 
 export default dictionary;

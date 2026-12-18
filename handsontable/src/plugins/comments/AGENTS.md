@@ -151,6 +151,15 @@ for editing. When a hover ends, the controller shows the selection's stack again
   error popup of a rejected edit) and the controller adds one finish listener per editor; once the editor closed
   (saved or canceled), `#sync()` shows the highlighted cell's popups again, read only. While an editor is open the
   sync shows nothing. An editor that reopens on a rejected value keeps the comment hidden.
+- **The cell names its shown comment, as it names the error popup.** While the comment is shown, whatever opened
+  it, `#linkDescription()` writes "Comment." and the comment's text into a hidden copy in the grid root
+  (`<guid>-comment`, `.htCommentText`) and adds its id at the end of the cell's `aria-describedby`, through the
+  helpers the error popup uses (`utils/ui/popup/describedBy.ts`). It runs in `#writeEditor()`, so the link is
+  written again after each repaint, before the focus reaches the cell, and after the error popup's (the controller
+  writes the stack from the lowest rank): a cell with both reads the error, then the comment. `#closeEditor()`
+  removes it, and a disable or `destroy()` removes the copy. An editor opened empty to add a comment, a hidden
+  cell, and `ariaTags: false` get no link. The phrase is `COMMENTS_DESCRIPTION_TITLE`. Pinned by the "accessible
+  description" cases of `tests/e2e/comment-popup.spec.ts`.
 - **A hidden cell moves the comment to the nearest visible cell before it** (`onHiddenCell: 'anchor'`, read by
   `resolvePopupAnchorCell()` in `utils/ui/popup/cellInView.ts`), as on develop. A hidden first row or column has no
   visible cell before it: the comment stands at the grid's first visible one, as `#measureEditor()` anchors

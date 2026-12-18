@@ -137,6 +137,40 @@ test.describe('Comment popup', { tag: THEMES_TAG }, () => {
     });
   });
 
+  test.describe('the cell\'s accessible description', () => {
+    test('names the comment of the cell the selection opened it on, and drops it when the selection leaves', async({ page }) => {
+      await grid.selectCell(2, 0);
+      await page.keyboard.press('ArrowRight');
+
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.cell(...COMMENT_ONLY)).toHaveAccessibleDescription(/Comment\. A plain note\.$/);
+
+      await page.keyboard.press('ArrowDown');
+
+      await expect(grid.cell(3, 1)).toHaveAccessibleDescription(/Comment\. Another note\.$/);
+      await expect(grid.cell(...COMMENT_ONLY)).not.toHaveAccessibleDescription(/A plain note/);
+
+      await page.keyboard.press('ArrowRight');
+
+      await expect(grid.comment()).toBeHidden();
+      await expect(grid.cell(3, 1)).not.toHaveAccessibleDescription(/Another note/);
+    });
+
+    test('names the error first and the comment after it on a cell with both', async({ page }) => {
+      await grid.selectCellWithKey(...ERROR_AND_COMMENT);
+
+      await expect(grid.errorPopup()).toBeVisible();
+      await expect(grid.comment()).toBeVisible();
+      await expect(grid.cell(...ERROR_AND_COMMENT)).toHaveAccessibleDescription(
+        /Qty must be 1 to 100 Comment\. Check the quantity with the warehouse\.$/);
+
+      await page.keyboard.press('ArrowDown');
+
+      await expect(grid.comment()).toBeHidden();
+      await expect(grid.cell(...ERROR_AND_COMMENT)).not.toHaveAccessibleDescription(/Check the quantity/);
+    });
+  });
+
   test.describe('what opens the comment', () => {
     test('a key opens the comment at once, and an API selection of a cell with a comment opens nothing', async({ page }) => {
       await pauseClock(page);

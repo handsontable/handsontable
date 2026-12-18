@@ -1,13 +1,13 @@
 import EventManager from '../../eventManager';
 import type { HotInstance } from '../types';
 import type { HookCallback } from '../hooks/bucket';
-import {
-  removeAttribute,
-  setAttribute,
-} from '../../helpers/dom/element';
-import { A11Y_DESCRIBED_BY } from '../../helpers/a11y';
 import { isSamePopupCell, type PopupCell } from '../../utils/ui/popup/cellSources';
 import { getRenderedPopupCell } from '../../utils/ui/popup/cellInView';
+import {
+  linkPopupDescription,
+  unlinkPopupDescription,
+  writePopupDescription,
+} from '../../utils/ui/popup/describedBy';
 import {
   CELL_POPUP_RANK,
   addCellPopup,
@@ -32,60 +32,12 @@ const DESCRIPTION_CLASS_NAME = 'htValidationMessageText';
  * The lines of the message a popup capped to a short window keeps, under its title.
  */
 const MIN_MESSAGE_LINES = 2;
-const DESCRIBED_BY_ATTRIBUTE = 'aria-describedby';
 
 /**
  * An edit an `allowInvalid: false` validator rejected, while its editor stays open: the cell and its message.
  */
 interface RejectedEdit extends PopupCell {
   reason: InvalidReason;
-}
-
-/**
- * Reads the tokens of an element's `aria-describedby`.
- *
- * @param {HTMLElement} element The element.
- * @returns {string[]}
- */
-function readDescribedBy(element: HTMLElement): string[] {
-  return (element.getAttribute(DESCRIBED_BY_ATTRIBUTE) ?? '').split(' ').filter(token => token !== '');
-}
-
-/**
- * Points an element at the copy of the popup's text: the copy's id at the end of its `aria-describedby`,
- * keeping every other token.
- *
- * @param {HTMLElement} element The element.
- * @param {string} id The id of the copy.
- */
-function linkElement(element: HTMLElement, id: string): void {
-  const describedBy = readDescribedBy(element);
-
-  if (describedBy[describedBy.length - 1] !== id) {
-    setAttribute(element, [A11Y_DESCRIBED_BY([...describedBy.filter(token => token !== id), id].join(' '))]);
-  }
-}
-
-/**
- * Removes an element's link to the copy of the popup's text: the copy's id in `aria-describedby`, keeping every
- * other token.
- *
- * @param {HTMLElement} element The element.
- * @param {string} id The id of the copy.
- */
-function unlinkElement(element: HTMLElement, id: string): void {
-  const describedBy = readDescribedBy(element);
-  const otherDescriptions = describedBy.filter(token => token !== id);
-
-  if (otherDescriptions.length === describedBy.length) {
-    return;
-  }
-
-  if (otherDescriptions.length === 0) {
-    removeAttribute(element, DESCRIBED_BY_ATTRIBUTE);
-  } else {
-    setAttribute(element, [A11Y_DESCRIBED_BY(otherDescriptions.join(' '))]);
-  }
 }
 
 /**
@@ -489,12 +441,12 @@ export class ValidationMessages {
       this.hot.getActiveEditor()?.getInvalidStateElement() ?? null : null;
 
     if (this.#linkedCell && this.#linkedCell !== TD) {
-      unlinkElement(this.#linkedCell, this.#descriptionId());
+      unlinkPopupDescription(this.#linkedCell, this.#descriptionId());
       this.#linkedCell = null;
     }
 
     if (this.#linkedField && this.#linkedField !== field) {
-      unlinkElement(this.#linkedField, this.#descriptionId());
+      unlinkPopupDescription(this.#linkedField, this.#descriptionId());
       this.#linkedField = null;
     }
 
@@ -505,12 +457,12 @@ export class ValidationMessages {
     const id = this.#writeDescription();
 
     if (TD) {
-      linkElement(TD, id);
+      linkPopupDescription(TD, id);
       this.#linkedCell = TD;
     }
 
     if (field) {
-      linkElement(field, id);
+      linkPopupDescription(field, id);
       this.#linkedField = field;
     }
   }
@@ -532,22 +484,13 @@ export class ValidationMessages {
    * @returns {string}
    */
   #writeDescription(): string {
-    const { rootElement, rootDocument } = this.hot;
     const id = this.#descriptionId();
 
-    if (this.#description === null || this.#description.parentNode !== rootElement) {
-      this.#description = rootDocument.createElement('span');
-      this.#description.id = id;
-      this.#description.className = DESCRIPTION_CLASS_NAME;
-      this.#description.hidden = true;
-      rootElement.appendChild(this.#description);
-    }
-
-    const text = formatReaderText(this.#popupTitle!.textContent ?? '', this.#popupMessage!.textContent ?? '');
-
-    if (this.#description.textContent !== text) {
-      this.#description.textContent = text;
-    }
+    this.#description = writePopupDescription(this.hot.rootElement, this.#description, {
+      id,
+      className: DESCRIPTION_CLASS_NAME,
+      text: formatReaderText(this.#popupTitle!.textContent ?? '', this.#popupMessage!.textContent ?? ''),
+    });
 
     return id;
   }

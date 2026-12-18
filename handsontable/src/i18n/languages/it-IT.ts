@@ -293,6 +293,7 @@ const dictionary = {
     'Limite di selezione di [count] raggiunto. Deseleziona un\'opzione per selezionarne ' +
     'un\'altra.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Commento per [column], [row]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Commento',
 };
 
 export default dictionary;

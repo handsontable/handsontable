@@ -293,6 +293,7 @@ const dictionary = {
     'Достигнут лимит выбора: [count]. Снимите отметку с одного из вариантов, чтобы выбрать ' +
     'другой.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Комментарий к [column], [row]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Комментарий',
 };
 
 export default dictionary;

@@ -32,6 +32,13 @@ import {
   type CellPopupWrite,
 } from '../../utils/ui/popup/cellPopupController';
 import { isSamePopupCell, type PopupCell } from '../../utils/ui/popup/cellSources';
+import {
+  linkPopupDescription,
+  unlinkPopupDescription,
+  writePopupDescription,
+} from '../../utils/ui/popup/describedBy';
+import { formatReaderText } from '../../core/validationMessages/message';
+import { COMMENTS_DESCRIPTION_TITLE } from '../../i18n/constants';
 import addEditCommentItem from './contextMenuItem/addEditComment';
 import removeCommentItem from './contextMenuItem/removeComment';
 import readOnlyCommentItem from './contextMenuItem/readOnlyComment';
@@ -41,6 +48,11 @@ import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/
 import { LICENSE } from './feature.generated';
 import { COMMENT_EDITOR_PHRASES, getCellInputName } from '../../utils/cellInputName';
 import { createControlId } from '../../utils/ui/controls/ids';
+
+/**
+ * The class name of the hidden copy of the shown comment's text that the cell's `aria-describedby` points at.
+ */
+const DESCRIPTION_CLASS_NAME = 'htCommentText';
 
 export const PLUGIN_KEY = 'comments';
 export const PLUGIN_PRIORITY = 60;
@@ -278,6 +290,18 @@ export class Comments extends BasePlugin {
    * @type {{width: number, height: number}}
    */
   #measuredSize = { width: 0, height: 0 };
+  /**
+   * The hidden element in the grid's root element that holds the shown comment's text for the cell's ARIA link.
+   *
+   * @type {HTMLElement|null}
+   */
+  #description: HTMLElement | null = null;
+  /**
+   * The cell element the ARIA link was written on, while it holds it.
+   *
+   * @type {HTMLTableCellElement|null}
+   */
+  #linkedCell: HTMLTableCellElement | null = null;
 
   /**
    * The ways to resize the editor without dragging its grip: the arrow keys, and "click, then click".
@@ -392,6 +416,7 @@ export class Comments extends BasePlugin {
 
     this.#handle?.remove();
     this.#handle = null;
+    this.#removeDescription();
 
     // The hold flag outlives a disable, because it is an instance field and `enablePlugin()` never
     // touches it. A disable that lands between the editor's own "mousedown" and the document's
@@ -752,6 +777,7 @@ export class Comments extends BasePlugin {
    * Hides the editor, as the cell popup controller asks.
    */
   #closeEditor(): void {
+    this.#linkDescription(null);
     this.#resize?.cancel();
     this.#editor?.hide();
   }
@@ -915,6 +941,60 @@ export class Comments extends BasePlugin {
     editor.setPosition(place.left, place.top);
     editor.setReadOnlyState(this.getCommentMeta(row, col, META_READONLY) ?? false);
     editor.observeSize();
+    this.#linkDescription({ row, col });
+  }
+
+  /**
+   * Adds or removes the link from the shown comment's cell to a hidden copy of the comment's text ("Comment." and
+   * the text): the copy's id at the end of the cell's `aria-describedby`, after the column header, the cell
+   * description and the error popup's copy, as the error popup links its own (`describedBy.ts`). So a screen
+   * reader reads the comment with the cell, whatever opened it. The controller writes the popups of a cell from
+   * the lowest rank, and calls this before the focus manager moves the focus to the cell. The link goes on the
+   * cell element drawn on top, the one the focus moves to. A repaint clears the cell's ARIA attributes, so it is
+   * written on each placement, and it is removed when the comment closes. A cell with no comment text (an empty
+   * editor opened to add one) and a hidden cell get no link. Nothing is written while `ariaTags` is off.
+   *
+   * @param {PopupCell|null} cell The comment's cell, or `null` to remove the link.
+   */
+  #linkDescription(cell: PopupCell | null): void {
+    const text = cell && this.hot.getSettings().ariaTags ? this.getCommentAtCell(cell.row, cell.col) : undefined;
+    const TD = cell && text ? this.hot.getCell(cell.row, cell.col, true) : null;
+    const id = this.#descriptionId();
+
+    if (this.#linkedCell && this.#linkedCell !== TD) {
+      unlinkPopupDescription(this.#linkedCell, id);
+      this.#linkedCell = null;
+    }
+
+    if (!TD || !text) {
+      return;
+    }
+
+    this.#description = writePopupDescription(this.hot.rootElement, this.#description, {
+      id,
+      className: DESCRIPTION_CLASS_NAME,
+      text: formatReaderText(this.hot.getTranslatedPhrase(COMMENTS_DESCRIPTION_TITLE) ?? '', text),
+    });
+    linkPopupDescription(TD, id);
+    this.#linkedCell = TD;
+  }
+
+  /**
+   * Returns the id of the hidden copy of the shown comment's text.
+   *
+   * @returns {string}
+   */
+  #descriptionId(): string {
+    return `${this.hot.guid}-comment`;
+  }
+
+  /**
+   * Removes the cell's link to the comment's copy, and the copy.
+   */
+  #removeDescription(): void {
+    this.#linkDescription(null);
+    this.#description?.remove();
+    this.#description = null;
   }
 
   /**
@@ -1344,6 +1424,7 @@ export class Comments extends BasePlugin {
   destroy(): void {
     this.#handle?.remove();
     this.#handle = null;
+    this.#removeDescription();
     this.#resize?.cancel();
     this.#editor?.destroy();
 

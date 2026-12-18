@@ -287,6 +287,7 @@ const dictionary = {
     'Dostignuto je ograničenje izbora od [count]. Poništite izbor jedne opcije da biste izabrali ' +
     'drugu.',
   [C.COMMENTS_EDITOR_LABEL_ROW_HEADER]: 'Komentar za [column], [row]',
+  [C.COMMENTS_DESCRIPTION_TITLE]: 'Komentar',
 };
 
 export default dictionary;
