@@ -92,16 +92,21 @@ describe('MultipleSelectionHandles', () => {
 
     await contextMenu();
 
-    getPlugin('contextMenu').menu.hotMenu.selectCell(0, 0);
+    getPlugin('contextMenu').menu.getNavigator().toFirstItem();
+
+    const menuItems = $('.htContextMenu').eq(0).find('.ht-menu__list > li');
+
+    expect(menuItems.size()).toBeGreaterThan(0);
+    expect($('.htContextMenu').eq(0).find('.ht_master').size()).toBe(0);
 
     const topSelectionHandle = $('.htContextMenu').eq(0)
-      .find('.ht_master .htBorders div:first-child .topSelectionHandle');
+      .find('.topSelectionHandle');
     const topSelectionHandleHitArea = $('.htContextMenu').eq(0)
-      .find('.ht_master .htBorders div:first-child .topSelectionHandle-HitArea');
+      .find('.topSelectionHandle-HitArea');
     const bottomSelectionHandle = $('.htContextMenu').eq(0)
-      .find('.ht_master .htBorders div:first-child .bottomSelectionHandle');
+      .find('.bottomSelectionHandle');
     const bottomSelectionHandleHitArea = $('.htContextMenu').eq(0)
-      .find('.ht_master .htBorders div:first-child .bottomSelectionHandle-HitArea');
+      .find('.bottomSelectionHandle-HitArea');
 
     expect(topSelectionHandle.size()).toBe(0);
     expect(topSelectionHandleHitArea.size()).toBe(0);
@@ -120,14 +125,19 @@ describe('MultipleSelectionHandles', () => {
 
     await waitForNextAnimationFrames(2);
 
+    const menuItems = $('.htDropdownMenu').eq(0).find('.ht-menu__list > li');
+
+    expect(menuItems.size()).toBeGreaterThan(0);
+    expect($('.htDropdownMenu').eq(0).find('.ht_master').size()).toBe(0);
+
     const topSelectionHandle = $('.htDropdownMenu').eq(0)
-      .find('.ht_master .htBorders div:first-child .topSelectionHandle');
+      .find('.topSelectionHandle');
     const topSelectionHandleHitArea = $('.htDropdownMenu').eq(0)
-      .find('.ht_master .htBorders div:first-child .topSelectionHandle-HitArea');
+      .find('.topSelectionHandle-HitArea');
     const bottomSelectionHandle = $('.htDropdownMenu').eq(0)
-      .find('.ht_master .htBorders div:first-child .bottomSelectionHandle');
+      .find('.bottomSelectionHandle');
     const bottomSelectionHandleHitArea = $('.htDropdownMenu').eq(0)
-      .find('.ht_master .htBorders div:first-child .bottomSelectionHandle-HitArea');
+      .find('.bottomSelectionHandle-HitArea');
 
     expect(topSelectionHandle.size()).toBe(0);
     expect(topSelectionHandleHitArea.size()).toBe(0);

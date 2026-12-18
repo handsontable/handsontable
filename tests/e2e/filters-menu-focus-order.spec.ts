@@ -11,11 +11,11 @@ import { FiltersMenuKeyboardPage } from '../fixtures/pages/FiltersMenuKeyboardPa
  * it. Every hop here is a `toBeFocused()` assertion, so the golden-set consolidation can retire those
  * captures without losing the guard.
  *
- * The focus controller (`handsontable/src/plugins/filters/menu/focusController.ts`) walks a list of
- * elements: a stand-in for the menu itself, then every component's elements in menu order. The
- * controller skips elements that are not visible, so the "And" / "Or" radios and the second condition
- * join the order only after you choose the first condition, and ArrowDown from the search input, not
- * Tab, enters the value list.
+ * The filter panel is a section of the column menu, and the menu moves the focus on Tab: from the items
+ * through the panel's controls in document order, and back to the item it left. A control that is not
+ * shown is no stop, so the "And" / "Or" radios (one stop) and the second condition join the order only
+ * after you choose the first condition, and ArrowDown from the search input, not Tab, enters the value
+ * list.
  */
 test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () => {
   let grid: FiltersMenuKeyboardPage;
@@ -26,9 +26,9 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await grid.goto();
   });
 
-  test('Tab walks every component in order, and the loop restores the menu item it left', async({ page }) => {
+  test('Tab walks every component in order and leaves the menu after the last one', async({ page }) => {
     await grid.openMenuWithKeyboard(0, 0);
-    // A non-first item, so the restore at the end of the loop is told apart from "back to the top".
+    // A non-first item, so the restore on the way back is told apart from "back to the top".
     await grid.highlightItem('Clear column');
 
     // Entering the components clears the menu highlight: the arrow keys now belong to the component.
@@ -41,10 +41,10 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await grid.chooseConditionWithKeyboard('Contains');
     await expect(grid.conditionInput(0)).toBeFocused();
 
+    // The And/Or choice is one Tab stop, on its checked button, as a group of radio buttons is in the browser;
+    // the arrow keys move inside it.
     await page.keyboard.press('Tab');
     await expect(grid.operatorRadio('And')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(grid.operatorRadio('Or')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(grid.conditionSelect(1)).toBeFocused();
 
@@ -52,18 +52,34 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await grid.chooseConditionWithKeyboard('Contains');
     await expect(grid.conditionInput(1)).toBeFocused();
 
-    const rest = [grid.searchInput, grid.selectAllLink, grid.clearLink, grid.okButton, grid.cancelButton];
+    // The list of values is one stop, on the first value it shows.
+    const rest = [
+      grid.searchInput, grid.selectAllLink, grid.clearLink, grid.listItem('Alice'), grid.okButton, grid.cancelButton,
+    ];
 
     for (const stop of rest) {
       await page.keyboard.press('Tab');
       await expect(stop).toBeFocused();
     }
 
-    // Past "Cancel" the focus returns to the menu itself, with the item the loop started from
-    // highlighted again (#10603)...
+    // Past "Cancel" the Tab leaves the menu: it closes, and the selection moves as Tab moves it in the grid.
+    // Tab can leave every surface it can enter.
     await page.keyboard.press('Tab');
+    await expect(grid.menu).toBeHidden();
+    expect(await grid.selectedCell()).toEqual([0, 1]);
+  });
+
+  test('Shift+Tab before the first component restores the menu item the keyboard left', async({ page }) => {
+    await grid.openMenuWithKeyboard(0, 0);
+    await grid.highlightItem('Clear column');
+    await grid.pressTab(2);
+    await expect(grid.searchInput).toBeFocused();
+
+    // Back before the first component the focus returns to the menu itself, with the item the keyboard left
+    // highlighted again (#10603)...
+    await grid.pressTab(2, true);
     await expect(grid.highlightedItem).toHaveText('Clear column');
-    await expect(grid.cancelButton).not.toBeFocused();
+    await expect(grid.conditionSelect(0)).not.toBeFocused();
 
     // ...and the arrow keys are the menu's again. The highlight is one half of the restore and the
     // shortcut context the other, and only a key press tells the two apart.
@@ -72,10 +88,44 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await page.keyboard.press('ArrowUp');
     await expect(grid.highlightedItem).toHaveText('Clear column');
 
-    // And the order starts over.
-    await page.keyboard.press('Tab');
-    await expect(grid.conditionSelect(0)).toBeFocused();
+    // Shift+Tab on an item enters the components from their end.
+    await page.keyboard.press('Shift+Tab');
+    await expect(grid.cancelButton).toBeFocused();
     await expect(grid.highlightedItem).toHaveCount(0);
+  });
+
+  test('Enter and Space on "Select none" and "Select all" act on the values', async({ page }) => {
+    // The two links are native buttons, so the browser presses them on Enter and on Space. The menu must not
+    // take either key from them.
+    const checked = grid.menu.locator('.ht-filters-value-list input[type="checkbox"]:checked');
+    const values = grid.menu.locator('.ht-filters-value-list input[type="checkbox"]');
+
+    await grid.openMenuWithKeyboard(0, 0);
+
+    const drawn = await values.count();
+
+    expect(drawn).toBeGreaterThan(0);
+    await expect(checked).toHaveCount(drawn);
+
+    // The condition select, the search input, "Select all", then "Select none".
+    await grid.pressTab(4);
+    await expect(grid.clearLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(checked).toHaveCount(0);
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(grid.selectAllLink).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(checked).toHaveCount(drawn);
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await expect(checked).toHaveCount(0);
+
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Space');
+    await expect(checked).toHaveCount(drawn);
+    await expect(grid.menu).toBeVisible();
   });
 
   test('a condition with two inputs makes both of them Tab stops', async({ page, theme, bundle }) => {
@@ -110,6 +160,7 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     const backwards = [
       grid.cancelButton,
       grid.okButton,
+      grid.listItem('Alice'),
       grid.clearLink,
       grid.selectAllLink,
       grid.searchInput,
@@ -132,8 +183,8 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
   test('while a component is focused, the arrow keys are its own and move no menu highlight', async({ page }) => {
     await grid.openMenuWithKeyboard(0, 0);
 
-    // The select, the search input, "Select all", "Select none", then "OK".
-    await grid.pressTab(5);
+    // The select, the search input, "Select all", "Select none", the list, then "OK".
+    await grid.pressTab(6);
     await expect(grid.okButton).toBeFocused();
     await expect(grid.highlightedItem).toHaveCount(0);
 
@@ -150,9 +201,9 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     // started from.
     const columnSelection = [[-1, 0, 4, 0]];
 
-    // The six stops of a menu with no condition chosen: the select, the search input, the two links,
-    // and the two buttons.
-    for (let stops = 1; stops <= 6; stops++) {
+    // The seven stops of a menu with no condition chosen: the select, the search input, the two links, the
+    // list of values, and the two buttons.
+    for (let stops = 1; stops <= 7; stops++) {
       await grid.openMenuWithKeyboard(0, 0);
       await grid.pressTab(stops);
       await expect(grid.highlightedItem).toHaveCount(0);
@@ -173,9 +224,10 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.menu).toBeHidden();
     expect(await grid.selectedRanges(), 'after Escape from the value list').toEqual(columnSelection);
 
-    // And once the loop has handed the focus back to the menu, Escape is the menu's own shortcut.
+    // And once Shift+Tab has handed the focus back to the menu, Escape is the menu's own shortcut.
     await grid.openMenuWithKeyboard(0, 0);
-    await grid.pressTab(7);
+    await grid.pressTab(1);
+    await grid.pressTab(1, true);
     await expect(grid.highlightedItem).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(grid.menu).toBeHidden();
@@ -199,10 +251,6 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.menu).toBeVisible();
 
     // Enter is left to the radio itself, and a radio ignores it: "And" stays checked.
-    await page.keyboard.press('Tab');
-    await expect(grid.operatorRadio('Or')).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(grid.menu).toBeVisible();
     await expect(grid.operatorRadio('And')).toBeChecked();
 
     // The second select, then the search input.
@@ -211,8 +259,8 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await page.keyboard.press('Enter');
     await expect(grid.menu).toBeVisible();
 
-    // "Select all", "Select none", then "OK".
-    await grid.pressTab(3);
+    // "Select all", "Select none", the list, then "OK".
+    await grid.pressTab(4);
     await expect(grid.okButton).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(grid.menu).toBeHidden();
@@ -234,7 +282,8 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.conditionInput(0)).toBeFocused();
     await page.keyboard.type('li');
 
-    // "And", "Or", the second select, the search input, "Select all", "Select none", then "OK".
+    // The And/Or choice (one stop), the second select, the search input, "Select all", "Select none", the list,
+    // then "OK".
     await grid.pressTab(7);
     await expect(grid.okButton).toBeFocused();
     await page.keyboard.press('Enter');
@@ -249,7 +298,7 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await grid.pressTab(2);
     await expect(grid.searchInput).toBeFocused();
 
-    // The list is not a Tab stop of its own; ArrowDown from the search input is the way in.
+    // ArrowDown from the search input enters the list too, besides Tab from "Select none".
     await page.keyboard.press('ArrowDown');
     await expect(grid.listItem('Alice')).toBeFocused();
     await expect(grid.focusedListItems()).toHaveCount(1);
@@ -267,15 +316,20 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.okButton).toBeFocused();
     await expect(grid.focusedListItems()).toHaveCount(0);
 
-    // Back in through the search input ("Select none", "Select all", then the input); Shift+Tab leaves the
-    // list backwards, to "Select none".
-    await grid.pressTab(3, true);
+    // Back in through the search input (the list, "Select none", "Select all", then the input); Shift+Tab
+    // leaves the list backwards, to "Select none".
+    await grid.pressTab(4, true);
     await expect(grid.searchInput).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(grid.listItem('Alice')).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(grid.clearLink).toBeFocused();
     await expect(grid.focusedListItems()).toHaveCount(0);
+
+    // The list is one Tab stop: Tab from "Select none" enters it on the first value it shows.
+    await page.keyboard.press('Tab');
+    await expect(grid.listItem('Alice')).toBeFocused();
+    await expect(grid.focusedListItems()).toHaveCount(1);
   });
 
   test('a value the list shows only in part scrolls fully into view when the focus reaches it', async({ page }) => {
@@ -327,8 +381,8 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     // (`beforeOnCellMouseOver` in `handsontable/src/utils/menu/menu/menu.ts`); it never moves
     // the highlight, which follows the keyboard only (a mouseover selects a cell only while the button
     // is down). So the focused component and the next Tab stop stay where they were. The cursor shows
-    // once: the next Tab records it as the item the loop restores (#10603), so the loop ends on the
-    // hovered row instead of the first item, and the control below pins that difference.
+    // once: the next Tab records it as the item a Shift+Tab before the first component restores (#10603), so
+    // the way back ends on the hovered row instead of the first item, and the control below pins that difference.
     //
     // A hover used to select the row, which reset the Tab order to the first component: #11669 (June
     // 2025) stopped that for the themes and #11950 (February 2026) for the classic delivery path. The
@@ -336,9 +390,10 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     // name after its goldens were re-approved on the new behavior, and was retired by #13647.
     await grid.openMenu('Name');
 
-    // A menu opened with the pointer highlights nothing, so without a hover the loop ends on the
+    // A menu opened with the pointer highlights nothing, so without a hover the way back ends on the
     // first item.
-    await grid.pressTab(7);
+    await grid.pressTab(1);
+    await grid.pressTab(1, true);
     await expect(grid.highlightedItem).toHaveText('Insert column left');
     await grid.escapeMenu();
 
@@ -354,21 +409,45 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.clearLink).toBeFocused();
     await expect(grid.highlightedItem).toHaveCount(0);
 
-    // "OK", "Cancel", then the menu: the loop returns to the hovered row.
-    await grid.pressTab(3);
+    // Back through "Select all", the search input and the select, then the menu: the hovered row.
+    await grid.pressTab(4, true);
     await expect(grid.highlightedItem).toHaveText('Clear column');
   });
 
-  test('hovering a submenu row opens the submenu, which takes the focus', async() => {
-    // The submenu opens on the hover timer and, like any menu, focuses itself when it opens, so a
-    // pointer resting on "Alignment" does move the focus. `toBeVisible()` waits the timer out.
+  test('an unselectable item hovered while the keyboard is in the panel hands the way back to the first item', async({
+    page,
+  }) => {
+    // The keyboard cannot stop on a separator or an item that sets `disableSelection`, so the Shift+Tab before the
+    // first control could not restore one: the focus stayed on the menu with no item highlighted, and the arrow
+    // keys had nothing to start from. (A disabled item is a keyboard stop, so it is restored like any other.)
+    await grid.updateSettings(
+      '{ dropdownMenu: ["col_left", "col_right", { key: "off", name: "Unavailable", disableSelection: true }, ' +
+      '"filters"] }');
+    await grid.openMenu('Name');
+    await grid.pressTab(1);
+    await expect(grid.conditionSelect(0)).toBeFocused();
+
+    await grid.menuItem('Unavailable').hover();
+    await expect(grid.conditionSelect(0)).toBeFocused();
+
+    await grid.pressTab(1, true);
+    await expect(grid.highlightedItem).toHaveText('Insert column left');
+
+    await page.keyboard.press('ArrowDown');
+    await expect(grid.highlightedItem).toHaveText('Insert column right');
+  });
+
+  test('hovering a submenu row opens the submenu and leaves the focus where it was', async() => {
+    // The submenu opens on the hover timer, but a hover is not the keyboard: the focus stays on the control the
+    // keyboard reached. A screen reader that moves the mouse pointer after its cursor would otherwise be pulled
+    // into the submenu. `toBeVisible()` waits the timer out.
     await grid.openMenu('Name');
     await grid.pressTab(3);
     await expect(grid.selectAllLink).toBeFocused();
 
     await grid.menuItem('Alignment').hover();
     await expect(grid.alignmentSubmenu).toBeVisible();
-    await expect(grid.alignmentSubmenu).toBeFocused();
-    await expect(grid.selectAllLink).not.toBeFocused();
+    await expect(grid.selectAllLink).toBeFocused();
+    await expect(grid.alignmentSubmenu).not.toBeFocused();
   });
 });

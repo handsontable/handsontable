@@ -5,8 +5,10 @@
 
 @mixin output {
   .handsontable {
-    .htFiltersMenuCondition .htUIInput input,
-    .htFiltersMenuValue .htUIMultipleSelectSearch input {
+    // The 20.0 class name and the 19.x one (a legacy name, kept), for markup an application builds with them. The
+    // panel builds its fields with the shared text and search inputs (`ht-input`), which draw themselves.
+    :is(.htFiltersMenuCondition, .ht-filters-panel__condition) :is(.htUIInput, .ht-filters-panel__input) input:not(.ht-input),
+    :is(.htFiltersMenuValue, .ht-filters-panel__values) :is(.htUIMultipleSelectSearch, .ht-filters-panel__search) input:not(.ht-input) {
       width: 100%;
       padding: var(--ht-input-vertical-padding)
         var(--ht-input-horizontal-padding);
@@ -36,15 +38,15 @@
       }
     }
 
-    // Input
-    .htUIInput {
+    // Input. The panel's OK and Cancel are shared buttons without `htUIInput`, so this rule leaves them alone.
+    :is(.htUIInput, .ht-filters-panel__input) {
       position: relative;
       padding: 0;
       outline: none !important;
       text-align: center;
     }
 
-    .htUIInputIcon {
+    :is(.htUIInputIcon, .ht-filters-panel__input-icon) {
       position: absolute;
     }
   }

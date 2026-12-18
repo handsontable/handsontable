@@ -11,8 +11,8 @@
       },
       {
         "region": "portal",
-        "role": "listbox",
-        "name": ""
+        "role": "combobox",
+        "name": "Filter by condition"
       },
       {
         "region": "portal",
@@ -31,6 +31,11 @@
       },
       {
         "region": "portal",
+        "role": "checkbox",
+        "name": "9"
+      },
+      {
+        "region": "portal",
         "role": "button",
         "name": "OK"
       },
@@ -40,9 +45,16 @@
         "name": "Cancel"
       },
       {
-        "region": "portal",
-        "role": "menuitem",
-        "name": "Clear column"
+        "region": "grid",
+        "role": "gridcell",
+        "name": "120",
+        "cell": [
+          0,
+          3
+        ]
+      },
+      {
+        "region": "end"
       }
     ]
   }

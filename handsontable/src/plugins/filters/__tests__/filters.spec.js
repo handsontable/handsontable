@@ -32,7 +32,7 @@ describe('Filters', () => {
 
     await keyUp('c');
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
 
     expect(getData().length).toEqual(4);
   });

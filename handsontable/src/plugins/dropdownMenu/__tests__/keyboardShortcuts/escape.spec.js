@@ -36,7 +36,8 @@ describe('DropdownMenu keyboard shortcut', () => {
 
       await openDropdownSubmenuOption('Alignment');
       await sleep(300);
-      await keyDownUp('arrowdown');
+      // A hover leaves the keys with the parent menu; ArrowRight takes them into the submenu it opened.
+      await keyDownUp('arrowright');
 
       expect($('.htDropdownMenuSub_Alignment').is(':visible')).toBe(true);
 

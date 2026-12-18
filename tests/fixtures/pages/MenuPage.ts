@@ -60,10 +60,11 @@ const MENU_CLASS: Record<MenuKind, string> = {
 };
 
 /**
- * The path from a menu container to its own item cells. It is written out to the cell, so the cells
- * of a grid nested in an item (the Filters value list in the column menu) never match.
+ * The path from a menu container to its own items: the `li` children of the menu's own `ul.ht-menu__list`.
+ * It is written out from the container, so a list a section or an item holds (the Filters value list in
+ * the column menu) never matches.
  */
-const OWN_ITEM_CELLS = ':scope > .ht_master > .wtHolder > .wtHider > .wtSpreader > table.htCore > tbody > tr > td';
+const OWN_ITEMS = ':scope > ul.ht-menu__list > li';
 
 /**
  * The check mark and the mixed mark a checkable item draws before its label, as text.
@@ -94,10 +95,11 @@ export function escapeLabel(label: string): string {
 }
 
 /**
- * The labels of a menu container's own items that the user can see: separators, rows hidden with a
- * zero height, and the Filters panel rows in the column menu are left out. The check mark, the mixed
- * mark and the submenu arrow are not part of a label. An item drawn by a custom `renderer` puts its
- * element beside the item wrapper, so its label is the text of the whole cell.
+ * The labels of a menu container's own items that the user can see: separators and items with no
+ * box are left out (a hidden item is not drawn at all), and so is anything outside the menu's own
+ * list, such as the Filters section of the column menu. The check mark, the mixed mark and the
+ * submenu arrow are not part of a label. An item drawn by a custom `renderer` puts its element beside
+ * the item wrapper, so its label is the text of the whole item.
  *
  * @param {Locator} root The menu container.
  * @returns {Promise<string[]>} The labels, top to bottom.
@@ -117,16 +119,16 @@ export async function readMenuLabels(root: Locator): Promise<string[]> {
         return (wrapper.textContent ?? '').trim();
       })
       .filter(label => label.length > 0);
-  }, OWN_ITEM_CELLS);
+  }, OWN_ITEMS);
 }
 
 /**
  * Page object for a Handsontable menu: the context menu, the column menu, the sheets bar menu, and
  * their submenus.
  *
- * Today a menu is a nested Handsontable grid: each item is a `<td>` of the menu's own table, a submenu
- * is a second container, and the highlighted item carries `current`. This class hides that DOM from
- * the specs. When the menus are rebuilt as semantic DOM, only this file changes.
+ * A menu is a container with a `ul.ht-menu__list` list: each drawn item is an `li` of that list, a
+ * submenu is a second container, and the highlighted item carries `current`. This class hides that DOM
+ * from the specs.
  *
  * Every grid keeps its own menu containers, hidden while closed, so the root is the visible one: with
  * several grids in one scope it reads whichever menu of that kind is open.
@@ -159,7 +161,7 @@ export class MenuPage {
       ? scope.locator(menuRootSelector(kind))
       : scope.locator(`.${menuClass}.${menuClass}Sub_${submenuName.replace(/[^A-Za-z0-9]/g, '_')}`))
       .filter({ visible: true });
-    this.#items = this.#root.locator(`${OWN_ITEM_CELLS}:not(.htSeparator)`);
+    this.#items = this.#root.locator(`${OWN_ITEMS}:not(.htSeparator)`);
   }
 
   /**
@@ -267,7 +269,7 @@ export class MenuPage {
    * @returns {Promise<string|null>} The label.
    */
   async highlightedItem(): Promise<string | null> {
-    const highlighted = this.#root.locator(`${OWN_ITEM_CELLS}.current`);
+    const highlighted = this.#root.locator(`${OWN_ITEMS}.current`);
 
     if (await highlighted.count() === 0) {
       return null;
@@ -282,12 +284,12 @@ export class MenuPage {
    * @returns {Promise<number>} The count.
    */
   async separatorCount(): Promise<number> {
-    return this.#root.locator(`${OWN_ITEM_CELLS}.htSeparator`).count();
+    return this.#root.locator(`${OWN_ITEMS}.htSeparator`).count();
   }
 
   /**
    * How many elements of the menu were built by a document other than the one the menu is in. Such
-   * an element keeps the other document's realm after it is appended, so the menu grid cannot match
+   * an element keeps the other document's realm after it is appended, so the menu cannot match
    * it as one of its own elements, and a press on it runs nothing.
    *
    * @returns {Promise<number>} The count, 0 when every element belongs to the menu's document.
@@ -351,7 +353,7 @@ export class MenuPage {
    * @returns {Promise<MenuSeparatorState[]>} One entry per separator.
    */
   async separatorStates(): Promise<MenuSeparatorState[]> {
-    return this.#root.locator(`${OWN_ITEM_CELLS}.htSeparator`).evaluateAll(cells => cells.map(cell => ({
+    return this.#root.locator(`${OWN_ITEMS}.htSeparator`).evaluateAll(cells => cells.map(cell => ({
       role: cell.getAttribute('role'),
       ariaLabel: cell.getAttribute('aria-label'),
       focusable: cell.hasAttribute('tabindex'),
@@ -365,9 +367,12 @@ export class MenuPage {
    * @returns {Promise<number>} The width.
    */
   async listWidth(): Promise<number> {
-    return this.#root.evaluate(menu => (
-      menu.querySelector(':scope > .ht_master > .wtHolder > .wtHider')?.getBoundingClientRect().width ?? 0
-    ));
+    // An item is a block that fills the list's content box, so its width is the list's width without the
+    // padding and the borders the menu draws around it. Read from an item rather than from the list's
+    // computed padding: a computed style here would tie every spec that imports this page to the theme axis.
+    return this.#root.evaluate((menu, itemSelector) => (
+      menu.querySelector(itemSelector)?.getBoundingClientRect().width ?? 0
+    ), OWN_ITEMS);
   }
 
   /**

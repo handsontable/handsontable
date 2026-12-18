@@ -39,7 +39,7 @@ describe('ContextMenu keyboard shortcut', () => {
       // container's top padding which is theme-dependent, so assert that the
       // first item is within the viewport instead of hardcoding a pixel.
       const firstItemRect = $('.htContextMenu:visible')
-        .find('.ht_master .htCore tbody td').not('.htSeparator')[0]
+        .find('.ht-menu__list > li').not('.htSeparator')[0]
         .getBoundingClientRect();
 
       expect(window.scrollY).toBeLessThan(1000); // scrolled from initial 1000
@@ -47,7 +47,7 @@ describe('ContextMenu keyboard shortcut', () => {
       expect(firstItemRect.top).toBeLessThan(firstItemRect.height);
     });
 
-    it('should move the menu item selection to the next item (skipping `disabled` items)', async() => {
+    it('should move the menu item selection to the next item (stopping on `disabled` items, which stay reachable)', async() => {
       handsontable({
         contextMenu: generateRandomContextMenuItems(5, (i, item) => {
           if (i % 2) {
@@ -65,15 +65,15 @@ describe('ContextMenu keyboard shortcut', () => {
 
       await keyDownUp('arrowdown');
 
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 2');
+
+      await keyDownUp('arrowdown');
+
       expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 3');
 
       await keyDownUp('arrowdown');
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 5');
-
-      await keyDownUp('arrowdown');
-
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 1');
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 4');
     });
 
     it('should move the menu item selection to the next item (skipping `disableSelection` items)', async() => {
@@ -163,7 +163,7 @@ describe('ContextMenu keyboard shortcut', () => {
       expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 1');
     });
 
-    it('should not move the selection when there is only one active menu item', async() => {
+    it('should move through the disabled items when only one item is active', async() => {
       handsontable({
         contextMenu: generateRandomContextMenuItems(200, (i, item) => {
           if (i !== 100) {
@@ -177,14 +177,14 @@ describe('ContextMenu keyboard shortcut', () => {
       await contextMenu();
       await keyDownUp('arrowdown');
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 101');
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 1');
 
       await keyDownUp('arrowdown');
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 101');
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 2');
     });
 
-    it('should not select the menu when all items are disabled', async() => {
+    it('should select a disabled item, announced as disabled, when all items are disabled', async() => {
       handsontable({
         contextMenu: generateRandomContextMenuItems(5, (i, item) => {
           item.disabled = true;
@@ -196,7 +196,10 @@ describe('ContextMenu keyboard shortcut', () => {
       await contextMenu();
       await keyDownUp('arrowdown');
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem()).toBe(null);
+      const menu = getPlugin('contextMenu').menu;
+
+      expect(menu.getSelectedItem().name).toBe('Test item 1');
+      expect(menu.getItemElement(0).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('should select the first item in the menu, even when external input is focused (#6550)', async() => {
@@ -210,14 +213,14 @@ describe('ContextMenu keyboard shortcut', () => {
       document.body.appendChild(input);
       await contextMenu();
 
-      const menuHot = getPlugin('contextMenu').menu.hotMenu;
+      const menu = getPlugin('contextMenu').menu;
 
-      expect(menuHot.getSelected()).toBeUndefined();
+      expect(menu.getSelectedIndex()).toBe(-1);
 
       input.focus();
       await keyDownUp('arrowdown');
 
-      expect(menuHot.getSelected()).toEqual([[0, 0, 0, 0]]);
+      expect(menu.getSelectedIndex()).toBe(0);
 
       document.body.removeChild(input);
     });

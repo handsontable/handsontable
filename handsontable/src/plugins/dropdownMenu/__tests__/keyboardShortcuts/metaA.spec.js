@@ -25,7 +25,7 @@ describe('DropdownMenu keyboard shortcut', () => {
 
       expect(getPlugin('dropdownMenu').menu.isOpened()).toBe(true);
       expect(getSelectedRange()).toEqual(initialSelectionState);
-      expect(isListening()).toBe(false);
+      expect(isListening()).toBe(true); // The menu runs its keys in the grid's shortcut manager.
 
       await openDropdownSubmenuOption('Alignment');
 
@@ -36,7 +36,7 @@ describe('DropdownMenu keyboard shortcut', () => {
       expect(getPlugin('dropdownMenu').menu.hotSubMenus.alignment.isOpened()).toBe(true);
       expect(getPlugin('dropdownMenu').menu.isOpened()).toBe(true);
       expect(getSelectedRange()).toEqual(initialSelectionState);
-      expect(isListening()).toBe(false);
+      expect(isListening()).toBe(true); // The menu runs its keys in the grid's shortcut manager.
     });
   });
 });

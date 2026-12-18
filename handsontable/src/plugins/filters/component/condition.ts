@@ -1,3 +1,11 @@
+import {
+  LEGACY_CONDITION_BORDERED_CLASS,
+  LEGACY_CONDITION_CLASS,
+  LEGACY_LABEL_CLASS,
+  PANEL_CONDITION_BORDERED_MODIFIER,
+  PANEL_CONDITION_CLASS,
+  PANEL_LABEL_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { addClass, isHTMLElement, setAttribute } from '../../../helpers/dom/element';
 import { stopImmediatePropagation } from '../../../helpers/dom/event';
@@ -195,57 +203,37 @@ export class ConditionComponent extends BaseComponent {
   }
 
   /**
-   * Get menu object descriptor.
+   * Draws the component into its element of the Filters panel.
    *
-   * @returns {object}
+   * @param {HTMLElement} element The component's element.
    */
-  getMenuItemDescriptor() {
-    return {
-      key: this.id,
-      name: this.name,
-      isCommand: false,
-      disableSelection: true,
-      hidden: () => this.isHiddenInMenu(),
-      renderer: (
-        hot: HotInstance, wrapper: HTMLTableCellElement, row: number, col: number, prop: string | number, value: string
-      ) => {
-        if (isHTMLElement(wrapper.parentNode)) {
-          addClass(wrapper.parentNode, 'htFiltersMenuCondition');
+  renderInto(element: HTMLElement) {
+    addClass(element, [PANEL_CONDITION_CLASS, LEGACY_CONDITION_CLASS]);
 
-          if (this.addSeparator) {
-            addClass(wrapper.parentNode, 'border');
-          }
-        }
+    if (this.addSeparator) {
+      addClass(element, [PANEL_CONDITION_BORDERED_MODIFIER, LEGACY_CONDITION_BORDERED_CLASS]);
+    }
 
-        const label = this.hot?.rootDocument.createElement('div') ?? wrapper.ownerDocument.createElement('div');
+    const label = element.ownerDocument.createElement('div');
 
-        addClass(label, 'htFiltersMenuLabel');
+    addClass(label, [PANEL_LABEL_CLASS, LEGACY_LABEL_CLASS]);
+    label.textContent = typeof this.name === 'function' ? this.name() : this.name;
 
-        label.textContent = value;
+    // The select carries this text as its own name (a `label` hidden from the eye), so a screen
+    // reader that reads the panel would hear the phrase twice. The visible text is for the eye.
+    if (this.hot?.getSettings().ariaTags) {
+      setAttribute(label, [A11Y_HIDDEN()]);
+    }
 
-        // The select carries this text as its own name (a `label` hidden from the eye), so a screen
-        // reader that reads the row would hear the phrase twice. The visible text is for the eye.
-        if (this.hot?.getSettings().ariaTags) {
-          setAttribute(label, [A11Y_HIDDEN()]);
-        }
+    element.appendChild(label);
 
-        wrapper.appendChild(label);
+    arrayEach(this.elements, (ui) => {
+      const el = ui.element;
 
-        // The SelectUI should not extend the menu width (it should adjust to the menu item width only).
-        // That's why it's skipped from rendering when the GhostTable tries to render it.
-        if (!wrapper.parentElement?.hasAttribute('ghost-table')) {
-          arrayEach(this.elements, (ui) => {
-            const el = ui.element;
-
-            if (el) {
-              wrapper.appendChild(el);
-            }
-          });
-        }
-
-        return wrapper;
+      if (el) {
+        element.appendChild(el);
       }
-    };
+    });
   }
 
   /**

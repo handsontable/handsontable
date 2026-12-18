@@ -12,6 +12,11 @@ import 'handsontable/styles/ht-theme-main.min.css';
 
 import { supabase } from './supabase';
 import { applyFilters } from './filterAdapter';
+import type { FiltersSettings } from 'handsontable/plugins/filters';
+
+// Declared outside the component, so the same object is passed on every render: a new `filters` object
+// would reset the filters that are applied.
+const filtersSettings: FiltersSettings = { panel: ['byCondition', 'buttons'], conditions: 1 };
 
 registerAllModules();
 
@@ -114,8 +119,8 @@ const ExampleComponent = () => {
       fixedColumnsStart={2}
       pagination={{ pageSize: 10 }}
       columnSorting={true}
-      filters={true}
-      dropdownMenu={['filter_by_condition', 'filter_action_bar']}
+      filters={filtersSettings}
+      dropdownMenu={['filters']}
       notification={true}
       emptyDataState={true}
       contextMenu={true}

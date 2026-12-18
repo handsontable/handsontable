@@ -98,7 +98,7 @@ export class NumericGridPage {
     const valueInput = this.dropdownMenu.locator('.htFiltersMenuCondition input[type="text"]').first();
 
     await valueInput.fill(value);
-    await this.dropdownMenu.locator('.htUIButtonOK input').click();
+    await this.dropdownMenu.locator('.htUIButtonOK').click();
     await expect(this.dropdownMenu).toBeHidden();
   }
 }

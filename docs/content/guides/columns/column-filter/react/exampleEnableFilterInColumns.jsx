@@ -1,6 +1,10 @@
 import { HotTable } from '@handsontable/react-wrapper';
 import { registerAllModules } from 'handsontable/registry';
 
+// Declared outside the component, so the same values are passed on every render.
+const filtersSettings = { panel: ['byValue', 'buttons'] };
+const getColumnMenuList = ({ column }) => (column === 0 ? ['filters'] : ['clear_column']);
+
 // register Handsontable's modules
 registerAllModules();
 
@@ -111,31 +115,11 @@ const ExampleComponent = () => {
         },
       ]}
       // enable filtering for all columns
-      filters={true}
-      // enable the column menu for all columns
-      // but display only the 'Filter by value' list and the 'OK' and 'Cancel' buttons
-      dropdownMenu={{
-        items: {
-          filter_by_value: {
-            // hide the 'Filter by value' list from all columns but the first one
-            hidden() {
-              return this.getSelectedRangeLast().to.col > 0;
-            },
-          },
-          filter_action_bar: {
-            // hide the 'OK' and 'Cancel' buttons from all columns but the first one
-            hidden() {
-              return this.getSelectedRangeLast().to.col > 0;
-            },
-          },
-          clear_column: {
-            // hide the 'Clear column' menu item from the first column
-            hidden() {
-              return this.getSelectedRangeLast().to.col < 1;
-            },
-          },
-        },
-      }}
+      // and display only the 'Filter by value' list and the 'OK' and 'Cancel' buttons
+      filters={filtersSettings}
+      // enable the column menu for all columns:
+      // the first column's menu shows the filter, and the other menus the 'Clear column' item
+      dropdownMenu={getColumnMenuList}
       // `afterGetColHeader()` is a Handsontable hook
       // it's fired after Handsontable appends information about a column header to the table header
       afterGetColHeader={removeColumnMenuButton}

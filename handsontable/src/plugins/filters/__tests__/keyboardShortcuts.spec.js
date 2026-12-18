@@ -147,7 +147,7 @@ describe('Filters keyboard shortcut', () => {
       await dropdownMenu(1);
       const initialSelectionState = getSelectedRange();
 
-      $(dropdownMenuRootElement().querySelector('.htUISelect button')).simulate('click');
+      $(dropdownMenuRootElement().querySelector('.htUISelect .ht-select')).simulate('click');
 
       await waitForNextAnimationFrames(1);
 
@@ -155,57 +155,9 @@ describe('Filters keyboard shortcut', () => {
 
       expect(getPlugin('dropdownMenu').menu.isOpened()).toBe(true);
       expect(getPlugin('filters').components.get('filter_by_condition').elements[0].element
-        .querySelector('button').getAttribute('aria-expanded')).toBe('true');
+        .querySelector('.ht-select').getAttribute('aria-expanded')).toBe('true');
       expect(getSelectedRange()).toEqual(initialSelectionState);
-      expect(isListening()).toBe(false);
-    });
-  });
-
-  describe('LinkUI buttons', () => {
-    it('should react to both `Enter` and `Space`', async() => {
-      const countCheckedCheckboxes = () => {
-        return Array.from(
-          document.querySelectorAll('.ht-filters-value-list input[type=checkbox]')
-        ).filter(el => el.checked).length;
-      };
-
-      handsontable({
-        data: getDataForFilters().splice(0, 10),
-        rowHeaders: true,
-        colHeaders: true,
-        filters: true,
-        dropdownMenu: true,
-        navigableHeaders: true,
-      });
-
-      await dropdownMenu(1);
-
-      // The list draws all ten values: they are fewer than the rows it keeps around its viewport.
-      expect(countCheckedCheckboxes()).toEqual(10);
-
-      document.querySelector('.htUIClearAll button').focus();
-
-      await keyDownUp('enter');
-      await waitForNextAnimationFrames(1);
-      expect(countCheckedCheckboxes()).toEqual(0);
-
-      document.querySelector('.htUISelectAll button').focus();
-
-      await keyDownUp('enter');
-      await waitForNextAnimationFrames(1);
-      expect(countCheckedCheckboxes()).toEqual(10);
-
-      document.querySelector('.htUIClearAll button').focus();
-
-      await keyDownUp('space');
-      await waitForNextAnimationFrames(1);
-      expect(countCheckedCheckboxes()).toEqual(0);
-
-      document.querySelector('.htUISelectAll button').focus();
-
-      await keyDownUp('space');
-      await waitForNextAnimationFrames(1);
-      expect(countCheckedCheckboxes()).toEqual(10);
+      expect(isListening()).toBe(true); // The menu runs its keys in the grid's shortcut manager.
     });
   });
 });

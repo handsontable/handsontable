@@ -11,7 +11,7 @@
     {
       "id": "open-menu",
       "action": {"press": "Shift+Alt+ArrowDown"},
-      "after": {"visible": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"visible": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["insert column left"], ["menu"]],
       "note": "Shift+Alt+ArrowDown on B2 of the right-to-left grid opens its column's menu with the first item highlighted. Required: the item and the menu role. Finding: NVDA with Chromium reads the item and its position (`1 of 6`) without the word menu, as in grid-core; VoiceOver with Chromium says nothing when the menu opens, as in the dropdown-menu scenario, and nothing on any later step of this one. The items carry `aria-posinset` and `aria-setsize`, so the readers that name a position agree, as grid-core records: `1 of 6` with NVDA on both browsers and with VoiceOver and WebKit."
     },
@@ -36,7 +36,7 @@
     {
       "id": "close-menu",
       "action": {"press": "Escape"},
-      "after": {"hidden": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"hidden": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["b1", "b 1"]],
       "note": "Escape closes the menu and the focus returns to the grid. Opening the menu from the keyboard selects the whole column and clamps the focus cell to row 0, so the cell is B1; NVDA spells the reference apart (`B 1`), the synonym. NVDA and VoiceOver with WebKit say the cell. Finding: VoiceOver with Chromium says nothing (the open step)."
     }

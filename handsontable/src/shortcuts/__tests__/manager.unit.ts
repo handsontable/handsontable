@@ -299,6 +299,68 @@ describe('Shortcut Manager', () => {
     });
   });
 
+  describe('global scope shortcuts from an active context that passes unanswered keys on', () => {
+    /**
+     * Builds a manager whose active context is a table-scoped surface with a global context beside it.
+     *
+     * @param {boolean} passThrough Whether the surface passes unanswered keys on.
+     * @returns {{ manager: object, surface: object, globalSpy: jasmine.Spy, gridSpy: jasmine.Spy }}
+     */
+    function createSurface(passThrough: boolean) {
+      const globalSpy = jasmine.createSpy('globalF6');
+      const gridSpy = jasmine.createSpy('gridF6');
+      const manager = createTestManager();
+      const surface = manager.addContext('surface');
+
+      manager.addContext('testGlobal', 'global').addShortcut({
+        keys: [['f6']],
+        callback: globalSpy,
+        group: 'testGlobalGroup',
+      });
+      manager.getContext('grid').addShortcut({
+        keys: [['f6']],
+        callback: gridSpy,
+        group: 'gridGroup',
+      });
+      surface.setGlobalShortcutsPassThrough(passThrough);
+      manager.setActiveContextName('surface');
+
+      return { manager, surface, globalSpy, gridSpy };
+    }
+
+    it('should run a global context\'s shortcut for a key the active context does not answer', () => {
+      const { globalSpy, gridSpy } = createSurface(true);
+
+      pressKey('F6');
+
+      expect(globalSpy).toHaveBeenCalledTimes(1);
+      expect(gridSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not run a global context\'s shortcut for a key the active context answers', () => {
+      const { surface, globalSpy } = createSurface(true);
+      const surfaceSpy = jasmine.createSpy('surfaceF6');
+
+      surface.addShortcut({
+        keys: [['f6']],
+        callback: surfaceSpy,
+        group: 'surfaceGroup',
+      });
+      pressKey('F6');
+
+      expect(surfaceSpy).toHaveBeenCalledTimes(1);
+      expect(globalSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not run a global context\'s shortcut when the active context does not pass keys on', () => {
+      const { globalSpy } = createSurface(false);
+
+      pressKey('F6');
+
+      expect(globalSpy).not.toHaveBeenCalled();
+    });
+  });
+
   describe('destroyed from a shortcut callback', () => {
     it('should not run the later shortcuts registered for the same keys', () => {
       const laterSpy = jasmine.createSpy('later');

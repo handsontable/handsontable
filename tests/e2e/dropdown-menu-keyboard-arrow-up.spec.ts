@@ -43,7 +43,6 @@ test.describe('column menu: ArrowUp', () => {
   });
 
   for (const [kind, map] of [
-    ['disabled', (index: number, item: TestItem) => (index % 2 ? { ...item, disabled: true } : item)],
     ['disableSelection', (index: number, item: TestItem) => (index % 2 ? { ...item, disableSelection: true } : item)],
     ['separator', (index: number, item: TestItem) => (index % 2 ? { name: SEPARATOR } : item)],
   ] as const) {
@@ -58,6 +57,24 @@ test.describe('column menu: ArrowUp', () => {
       }
     });
   }
+
+  test('stops on disabled items, which it announces as disabled, and wraps to the last item', async({ page }) => {
+    await grid.buildGrid({
+      colHeaders: true,
+      dropdownMenu: testItems(5, (index, item) => (index % 2 ? { ...item, disabled: true } : item)),
+    });
+
+    const menu = await openColumnMenuWithoutPointer(grid, 0);
+
+    // A disabled item is a keyboard stop, as in a native menu: only a separator and an item that sets
+    // `disableSelection` are skipped.
+    for (const expected of ['Test item 5', 'Test item 4', 'Test item 3', 'Test item 2', 'Test item 1', 'Test item 5']) {
+      await page.keyboard.press('ArrowUp');
+      await expect.poll(() => menu.highlightedItem()).toBe(expected);
+    }
+
+    expect(await menu.itemState('Test item 2')).toMatchObject({ disabled: true });
+  });
 
   test('skips hidden items and wraps to the last item', async({ page }) => {
     await grid.buildGridWith(async(count) => {
@@ -80,10 +97,12 @@ test.describe('column menu: ArrowUp', () => {
     }
   });
 
-  test('keeps the highlight on the only enabled item', async({ page }) => {
+  test('keeps the highlight on the only item that can be selected', async({ page }) => {
+    // A disabled item is a keyboard stop since the menus became lists, so the items that the keys must
+    // pass over are the ones that set `disableSelection`.
     await grid.buildGrid({
       colHeaders: true,
-      dropdownMenu: testItems(200, (index, item) => (index === 100 ? item : { ...item, disabled: true })),
+      dropdownMenu: testItems(200, (index, item) => (index === 100 ? item : { ...item, disableSelection: true })),
     });
 
     const menu = await openColumnMenuWithoutPointer(grid, 0);
@@ -95,10 +114,10 @@ test.describe('column menu: ArrowUp', () => {
     await expect.poll(() => menu.highlightedItem()).toBe('Test item 101');
   });
 
-  test('highlights nothing when every item is disabled', async({ page }) => {
+  test('highlights nothing when no item can be selected', async({ page }) => {
     await grid.buildGrid({
       colHeaders: true,
-      dropdownMenu: testItems(5, (_, item) => ({ ...item, disabled: true })),
+      dropdownMenu: testItems(5, (_, item) => ({ ...item, disableSelection: true })),
     });
 
     const menu = await openColumnMenuWithoutPointer(grid, 0);

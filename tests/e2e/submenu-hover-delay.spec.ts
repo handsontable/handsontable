@@ -39,6 +39,15 @@ test.describe('context menu submenu hover delay', { tag: THEMES_TAG }, () => {
     await menu.goto();
   });
 
+  test('enters the submenu a hover opened on ArrowRight when the pointer opened the menu', async () => {
+    await menu.openMenu();
+    await menu.openAlignmentSubmenu();
+
+    await menu.page.keyboard.press('ArrowRight');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+  });
+
   test('keeps the submenu open while the pointer travels diagonally to any of its items', async () => {
     await menu.openMenu();
     await menu.openAlignmentSubmenu();
@@ -221,5 +230,125 @@ test.describe('context menu submenu hover delay', { tag: THEMES_TAG }, () => {
     await page.keyboard.press('ArrowRight');
 
     await expect(menu.alignmentSubmenu).toBeVisible();
+  });
+});
+
+test.describe('a submenu a hover opens leaves the keyboard on its parent', { tag: THEMES_TAG }, () => {
+  let menu: SubmenuHoverDelayPage;
+
+  test.beforeEach(async ({ page, theme, bundle }) => {
+    menu = new SubmenuHoverDelayPage(page, theme, bundle);
+
+    await menu.goto();
+    await menu.openMenu();
+    await menu.parkPointerAwayFromMenu();
+    await menu.selectItemWithKeyboard('alignment');
+  });
+
+  // A screen reader can move the mouse pointer after its cursor (VoiceOver does), so the pointer lands on every
+  // item the keyboard reaches. A submenu its hover opened took the focus, and the keyboard user was pulled into it.
+  test('keeps the focus on the item the keyboard reached, and enters the submenu on ArrowRight', async () => {
+    await menu.openAlignmentSubmenu();
+
+    await expect.poll(() => menu.alignmentExpanded()).toBe('true');
+    expect(await menu.focusedItemName()).toBe('Alignment');
+
+    await menu.markSubmenu();
+    await menu.page.keyboard.press('ArrowRight');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    // The keyboard enters the submenu the hover opened, not a new one: a screen reader follows the focus there.
+    expect(await menu.submenuMark()).toBe('original');
+
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Center');
+  });
+
+  // The submenu a hover opened does not take the focus, so the item that keeps it is the only one that can show
+  // where the keys are, also once the pointer is in the submenu.
+  test('keeps the focus mark on the item the keyboard reached while the pointer is in the submenu', async () => {
+    await menu.openAlignmentSubmenu();
+
+    const left = await menu.submenuItemPoint('Left');
+
+    await menu.travelTo(left.x, left.y);
+    await menu.settlePastHoverDelay();
+
+    await expect(menu.alignmentSubmenu).toBeVisible();
+    expect(await menu.focusedItemName()).toBe('Alignment');
+    expect(await menu.focusedItemMark()).not.toBe('none');
+  });
+
+  // The submenu takes the keys at once and the DOM focus 150 ms later, so for that wait the parent's item still has
+  // the focus. It must not keep its mark then, or the parent's item and the submenu's first item are both marked.
+  test('marks one item while a submenu the keyboard opened waits to take the focus', async () => {
+    expect(await menu.markedItemsRightAfterKey('ArrowRight', 39)).toEqual(['Left']);
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    expect(await menu.markedItems()).toEqual(['Left']);
+  });
+
+  test('closes the submenu a hover opened when the keys move to another item', async () => {
+    await menu.openAlignmentSubmenu();
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).not.toBe('Alignment');
+    await expect(menu.alignmentSubmenu).toBeHidden();
+    await expect.poll(() => menu.alignmentExpanded()).toBe('false');
+  });
+
+  // A hover leaves the keys with the parent menu; a click is an activation, as Enter is, and gives them to the
+  // submenu. Without that the arrow keys after the click moved through the parent while the submenu stayed open.
+  test('gives the submenu the keys when its item is clicked', async () => {
+    await menu.clickItem('Alignment');
+
+    await expect(menu.alignmentSubmenu).toBeVisible();
+    await expect.poll(() => menu.alignmentExpanded()).toBe('true');
+
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    expect(await menu.keyboardSelection()).toBe('alignment');
+
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Center');
+  });
+
+  test('gives the keys to the submenu a hover opened when its item is clicked, without building it again', async () => {
+    await menu.openAlignmentSubmenu();
+    await menu.markSubmenu();
+    await menu.clickItem('Alignment');
+
+    await menu.page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    expect(await menu.submenuMark()).toBe('original');
+  });
+
+  test('closes the hover submenu first on Escape, then the menu', async () => {
+    await menu.openAlignmentSubmenu();
+    await menu.page.keyboard.press('Escape');
+
+    await expect(menu.alignmentSubmenu).toBeHidden();
+    await expect(menu.page.locator('.htContextMenu').first()).toBeVisible();
+    expect(await menu.focusedItemName()).toBe('Alignment');
+
+    await menu.parkPointerAwayFromMenu();
+    await menu.page.keyboard.press('Escape');
+
+    await expect(menu.page.locator('.htContextMenu').first()).toBeHidden();
+  });
+
+  test('closes the menu with one Escape after the keyboard left a submenu', async () => {
+    await menu.page.keyboard.press('ArrowRight');
+    await expect.poll(() => menu.focusedItemName()).toBe('Left');
+    await menu.page.keyboard.press('ArrowLeft');
+    await expect.poll(() => menu.focusedItemName()).toBe('Alignment');
+
+    await menu.page.keyboard.press('Escape');
+
+    await expect(menu.page.locator('.htContextMenu').first()).toBeHidden();
   });
 });

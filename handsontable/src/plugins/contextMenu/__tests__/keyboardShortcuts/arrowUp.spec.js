@@ -65,7 +65,7 @@ describe('ContextMenu keyboard shortcut', () => {
       expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 5');
     });
 
-    it('should move the menu item selection to the previous item (skipping `disabled` items)', async() => {
+    it('should move the menu item selection to the previous item (stopping on `disabled` items, which stay reachable)', async() => {
       handsontable({
         contextMenu: generateRandomContextMenuItems(5, (i, item) => {
           if (i % 2) {
@@ -83,15 +83,15 @@ describe('ContextMenu keyboard shortcut', () => {
 
       await keyDownUp('arrowup');
 
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 4');
+
+      await keyDownUp('arrowup');
+
       expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 3');
 
       await keyDownUp('arrowup');
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 1');
-
-      await keyDownUp('arrowup');
-
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 5');
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 2');
     });
 
     it('should move the menu item selection to the next item (skipping separators)', async() => {
@@ -152,7 +152,7 @@ describe('ContextMenu keyboard shortcut', () => {
       expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 5');
     });
 
-    it('should not move the selection when there is only one active menu item', async() => {
+    it('should move through the disabled items when only one item is active', async() => {
       handsontable({
         contextMenu: generateRandomContextMenuItems(200, (i, item) => {
           if (i !== 100) {
@@ -166,14 +166,14 @@ describe('ContextMenu keyboard shortcut', () => {
       await contextMenu();
       await keyDownUp('arrowup');
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 101');
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 200');
 
       await keyDownUp('arrowup');
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 101');
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 199');
     });
 
-    it('should not select the menu when all items are disabled', async() => {
+    it('should select a disabled item, announced as disabled, when all items are disabled', async() => {
       handsontable({
         contextMenu: generateRandomContextMenuItems(5, (i, item) => {
           item.disabled = true;
@@ -185,7 +185,10 @@ describe('ContextMenu keyboard shortcut', () => {
       await contextMenu();
       await keyDownUp('arrowup');
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem()).toBe(null);
+      const menu = getPlugin('contextMenu').menu;
+
+      expect(menu.getSelectedItem().name).toBe('Test item 5');
+      expect(menu.getItemElement(4).getAttribute('aria-disabled')).toBe('true');
     });
 
     it('should select the last item in the menu, even when external input is focused (#6550)', async() => {
@@ -199,14 +202,14 @@ describe('ContextMenu keyboard shortcut', () => {
       document.body.appendChild(input);
       await contextMenu();
 
-      const menuHot = getPlugin('contextMenu').menu.hotMenu;
+      const menu = getPlugin('contextMenu').menu;
 
-      expect(menuHot.getSelected()).toBeUndefined();
+      expect(menu.getSelectedIndex()).toBe(-1);
 
       input.focus();
       await keyDownUp('arrowup');
 
-      expect(menuHot.getSelected()).toEqual([[17, 0, 17, 0]]);
+      expect(menu.getSelectedIndex()).toBe(17);
 
       document.body.removeChild(input);
     });

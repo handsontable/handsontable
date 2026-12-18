@@ -1,5 +1,17 @@
+import {
+  LEGACY_SEARCH_CLASS,
+  LEGACY_SELECT_ALL_CLASS,
+  LEGACY_SELECT_NONE_CLASS,
+  LEGACY_SELECTION_CLASS,
+  LEGACY_VALUE_FILTER_CLASS,
+  PANEL_SEARCH_CLASS,
+  PANEL_SELECT_ALL_CLASS,
+  PANEL_SELECT_NONE_CLASS,
+  PANEL_SELECTION_CLASS,
+  PANEL_VALUE_FILTER_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
-import { eventTargetEl } from '../../../helpers/dom/element';
+import { addClass, eventTargetEl } from '../../../helpers/dom/element';
 import { clone, extend } from '../../../helpers/object';
 import { isKey } from '../../../helpers/unicode';
 import * as C from '../../../i18n/constants';
@@ -10,7 +22,7 @@ import { createUiContext } from '../../../utils/ui/context';
 import type { BaseUIOptions } from './_base';
 import { BaseUI } from './_base';
 import { InputUI } from './input';
-import { LinkUI } from './link';
+import { ButtonUI } from './button';
 import { createValueList } from './valueList';
 import type { ValueList, ValueListItem } from './valueList';
 import { createArrayAssertion } from '../utils';
@@ -32,7 +44,7 @@ export class MultipleSelectUI extends BaseUI {
    */
   static get DEFAULTS(): BaseUIOptions {
     return clone({
-      className: 'htUIMultipleSelect',
+      className: `${PANEL_VALUE_FILTER_CLASS} ${LEGACY_VALUE_FILTER_CLASS}`,
       value: [],
     }) as BaseUIOptions;
   }
@@ -68,11 +80,11 @@ export class MultipleSelectUI extends BaseUI {
   /**
    * Link component for selecting all available filter values at once.
    */
-  #selectAllUI: LinkUI | null = null;
+  #selectAllUI: ButtonUI | null = null;
   /**
    * Link component for clearing all selected filter values at once.
    */
-  #clearAllUI: LinkUI | null = null;
+  #clearAllUI: ButtonUI | null = null;
   /**
    * Selected values missing from the item list, cached against `#items`. Rebuilt on the first read
    * after the list or the selection changes — `getState()` asks for it four times per confirmation,
@@ -93,17 +105,22 @@ export class MultipleSelectUI extends BaseUI {
     ) as Record<string, unknown>);
 
     this.#searchInput = new InputUI(hotInstance, {
+      label: C.FILTERS_DIVS_FILTER_BY_VALUE,
       placeholder: C.FILTERS_BUTTONS_PLACEHOLDER_SEARCH,
-      className: 'htUIMultipleSelectSearch',
+      search: true,
+      className: `${PANEL_SEARCH_CLASS} ${LEGACY_SEARCH_CLASS}`,
       labelledBy: this.options.searchLabelledBy,
     });
-    this.#selectAllUI = new LinkUI(hotInstance, {
-      textContent: C.FILTERS_BUTTONS_SELECT_ALL,
-      className: 'htUISelectAll',
+    // Link buttons of the shared UI layer: text actions under the search field.
+    this.#selectAllUI = new ButtonUI(hotInstance, {
+      label: C.FILTERS_BUTTONS_SELECT_ALL,
+      variant: 'link',
+      className: `${PANEL_SELECT_ALL_CLASS} ${LEGACY_SELECT_ALL_CLASS}`,
     });
-    this.#clearAllUI = new LinkUI(hotInstance, {
-      textContent: C.FILTERS_BUTTONS_CLEAR,
-      className: 'htUIClearAll',
+    this.#clearAllUI = new ButtonUI(hotInstance, {
+      label: C.FILTERS_BUTTONS_CLEAR,
+      variant: 'link',
+      className: `${PANEL_SELECT_NONE_CLASS} ${LEGACY_SELECT_NONE_CLASS}`,
     });
 
     this.registerHooks();
@@ -272,7 +289,7 @@ export class MultipleSelectUI extends BaseUI {
   /**
    * Gets the instance of the "select all" link element.
    *
-   * @returns {LinkUI}
+   * @returns {ButtonUI}
    */
   getSelectAllElement() {
     return this.#selectAllUI;
@@ -281,7 +298,7 @@ export class MultipleSelectUI extends BaseUI {
   /**
    * Gets the instance of the "clear" link element.
    *
-   * @returns {LinkUI}
+   * @returns {ButtonUI}
    */
   getClearAllElement() {
     return this.#clearAllUI;
@@ -317,17 +334,20 @@ export class MultipleSelectUI extends BaseUI {
    * Build DOM structure.
    */
   build() {
-    super.build();
-
     if (!this.hot || !this._element || !this.eventManager) {
       return;
     }
 
     const hot = this.hot;
     const rootElement = this._element;
+
+    // The base class's build is not run: with nothing to wrap it would add an empty `div` and listeners no one reads.
+    rootElement.dataset.hotInput = 'true';
+    addClass(rootElement, String(this.options.className ?? ''));
+
     const selectionControl = new BaseUI(hot, {
-      className: 'htUISelectionControls',
-      children: [this.#selectAllUI, this.#clearAllUI].filter((x): x is LinkUI => x !== null),
+      className: `${PANEL_SELECTION_CLASS} ${LEGACY_SELECTION_CLASS}`,
+      children: [this.#selectAllUI, this.#clearAllUI].filter((x): x is ButtonUI => x !== null),
     });
 
     const searchEl = this.#searchInput?.element;
@@ -358,11 +378,12 @@ export class MultipleSelectUI extends BaseUI {
         this.#searchInput?.focus();
       },
       onEscape: event => this.runLocalHooks('keydown', event, this),
+      // The column menu moves the focus on Tab, from the value the keyboard is on to the control after the list.
+      // The current value stays until the focus has moved (the list's `focusin` listener drops it then): dropped
+      // here, it redraws a list scrolled away from that value, the value's element leaves the document, and the
+      // menu finds the focus on the body.
       onTab: (event) => {
-        this.#list?.clearActive();
-
         this.runLocalHooks('keydown', event, this);
-        this.runLocalHooks('listTabKeydown', event, this);
       },
     });
     rootElement.appendChild(this.#list.element);

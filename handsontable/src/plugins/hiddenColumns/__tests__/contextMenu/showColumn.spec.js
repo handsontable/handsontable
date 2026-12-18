@@ -1,7 +1,7 @@
 describe('ContextMenu', () => {
   const id = 'testContainer';
   const SHOW_COLUMNS_CM_ID = 'hidden_columns_show';
-  const getShowColumnCMElement = () => $('.htContextMenu tbody td').not('.htSeparator').filter(
+  const getShowColumnCMElement = () => $('.htContextMenu .ht-menu__list > li').not('.htSeparator').filter(
     (i, item) => {
       return $(item).text().toLowerCase().includes('show column');
     }
@@ -83,7 +83,7 @@ describe('ContextMenu', () => {
 
       await contextMenu(getCell(-1, 0));
 
-      expect($('.htContextMenu tbody td').text()).toBe(expectedText);
+      expect($('.htContextMenu .ht-menu__list > li').text()).toBe(expectedText);
     });
 
     it('should show the entry for "Show column" if all columns are hidden', async() => {
@@ -102,7 +102,7 @@ describe('ContextMenu', () => {
 
       await contextMenu(getCell(-1, -1));
 
-      expect($('.htContextMenu tbody td').text()).toBe(expectedText);
+      expect($('.htContextMenu .ht-menu__list > li').text()).toBe(expectedText);
     });
   });
 });

@@ -26,7 +26,9 @@ const VIEWPORT_HEIGHT = 390;
 // A vertical scrollbar: `innerWidth` counts it, `clientWidth` does not. The positioner fits and
 // clamps against `clientWidth`, so an engine that read `innerWidth` gives other pixels.
 const VERTICAL_SCROLLBAR = 17;
-const INSETS: ParentMenuInsets = { paddingTop: 4, borderTop: 1, borderLeft: 2, borderRight: 3 };
+// The parent menu's inline insets were the borders of its grid's table, which had none: the list that holds a
+// menu's items gives the block insets only, and the positioner passes zero for the inline ones.
+const INSETS: ParentMenuInsets = { paddingTop: 4, borderTop: 1, borderLeft: 0, borderRight: 0 };
 const ANCHOR = { width: 40, height: 20 };
 const NO_OFFSETS: PlacementOffsets = { above: 0, below: 0, left: 0, right: 0 };
 const SOME_OFFSETS: PlacementOffsets = { above: -20, below: 3, left: 30, right: 5 };
@@ -82,22 +84,21 @@ function viewportBox(left: number, top: number, width: number, height: number): 
 }
 
 /**
- * Builds a parent menu container with the two elements the positioner reads the insets from.
+ * Builds a parent menu container with the list of items the positioner reads the insets from.
  *
  * @returns {HTMLElement}
  */
 function createParentMenu(): HTMLElement {
   const parent = document.createElement('div');
-  const master = document.createElement('div');
-  const core = document.createElement('table');
+  const list = document.createElement('ul');
 
-  master.className = 'ht_master';
-  master.style.paddingTop = `${INSETS.paddingTop}px`;
-  master.style.borderTop = `${INSETS.borderTop}px solid`;
-  core.className = 'htCore';
-  core.style.borderLeftWidth = `${INSETS.borderLeft}px`;
-  core.style.borderRightWidth = `${INSETS.borderRight}px`;
-  parent.append(master, core);
+  list.className = 'ht-menu__list';
+  list.style.paddingTop = `${INSETS.paddingTop}px`;
+  list.style.borderTop = `${INSETS.borderTop}px solid`;
+  // A border on the list's sides does not reach the submenu's inline place.
+  list.style.borderLeftWidth = '2px';
+  list.style.borderRightWidth = '3px';
+  parent.append(list);
   document.body.appendChild(parent);
 
   return parent;
@@ -271,14 +272,13 @@ describe('computeMenuPosition against the menu library\'s Positioner', () => {
 
   it('reads the parent menu\'s insets the way this test declares them', () => {
     // The comparison below is only as good as the insets jsdom hands the positioner.
-    const master = window.getComputedStyle(parentMenu.querySelector('.ht_master') as Element);
-    const core = window.getComputedStyle(parentMenu.querySelector('.htCore') as Element);
+    const list = window.getComputedStyle(parentMenu.querySelector('.ht-menu__list') as Element);
 
     expect({
-      paddingTop: Number.parseInt(master.paddingTop, 10),
-      borderTop: Number.parseInt(master.borderTop, 10),
-      borderLeft: Number.parseInt(core.borderLeftWidth, 10),
-      borderRight: Number.parseInt(core.borderRightWidth, 10),
+      paddingTop: Number.parseInt(list.paddingTop, 10),
+      borderTop: Number.parseInt(list.borderTop, 10),
+      borderLeft: 0,
+      borderRight: 0,
     }).toEqual(INSETS);
   });
 

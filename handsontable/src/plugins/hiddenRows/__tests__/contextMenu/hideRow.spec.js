@@ -1,6 +1,6 @@
 describe('ContextMenu', () => {
   const id = 'testContainer';
-  const getHideRowCMElement = () => $('.htContextMenu tbody td').not('.htSeparator').filter(
+  const getHideRowCMElement = () => $('.htContextMenu .ht-menu__list > li').not('.htSeparator').filter(
     (i, item) => {
       return $(item).text().toLowerCase().includes('hide row');
     }

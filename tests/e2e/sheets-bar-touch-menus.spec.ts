@@ -68,7 +68,7 @@ test.describe('menus and the sheets bar on a touch screen', { tag: THEMES_TAG },
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
     await expect(fixture.openMenu).toBeVisible();
-    await expect(page.locator('.htSheetsBarMenu td.current')).toHaveCount(0);
+    await expect(page.locator('.htSheetsBarMenu > .ht-menu__list > li.current')).toHaveCount(0);
     await expect(fixture.tab(0)).not.toHaveClass(/ht-sheets-bar__tab--lifted/);
   });
 
@@ -167,7 +167,7 @@ test.describe('menus and the sheets bar on a touch screen', { tag: THEMES_TAG },
       hot.selectCell(1, 1);
       hot.getPlugin('contextMenu').open({ top: cell.bottom, left: cell.left });
     });
-    await page.locator('.htContextMenu td', { hasText: 'Insert row above' }).tap();
+    await page.locator('.htContextMenu > .ht-menu__list > li', { hasText: 'Insert row above' }).tap();
 
     await expect.poll(() => page.evaluate(() => (window as any).hot.countRows())).toBe(before + 1);
     await expect(page.locator('.htContextMenu:visible')).toHaveCount(0);
@@ -194,7 +194,7 @@ test.describe('menus and the sheets bar on a touch screen', { tag: THEMES_TAG },
     await checkbox.tap();
     await expect(checkbox).not.toBeChecked();
 
-    await page.locator('.htUIButtonOK input').first().tap();
+    await page.locator('.htUIButtonOK').first().tap();
 
     await expect.poll(countRows).toBeLessThan(before);
   });
@@ -214,7 +214,7 @@ test.describe('menus and the sheets bar on a touch screen', { tag: THEMES_TAG },
       hot.selectCell(1, 1);
       hot.getPlugin('contextMenu').open({ top: cell.bottom, left: cell.left });
     });
-    await page.locator('.htContextMenu:not([class*="htContextMenuSub_"]) td', { hasText: 'Alignment' }).tap();
+    await page.locator('.htContextMenu:not([class*="htContextMenuSub_"]) > .ht-menu__list > li', { hasText: 'Alignment' }).tap();
 
     await expect.poll(() => page.evaluate(() => (window as any).touchEndsCanceled)).toEqual([false]);
   });
@@ -263,7 +263,7 @@ test.describe('menus and the sheets bar on a touch screen', { tag: THEMES_TAG },
     const before = await page.evaluate(() => (window as any).hot.countCols());
 
     await page.locator('.ht_clone_top .changeType').first().tap();
-    await page.locator('.htDropdownMenu td', { hasText: 'Insert column left' }).tap();
+    await page.locator('.htDropdownMenu > .ht-menu__list > li', { hasText: 'Insert column left' }).tap();
 
     await expect.poll(() => page.evaluate(() => (window as any).hot.countCols())).toBe(before + 1);
   });

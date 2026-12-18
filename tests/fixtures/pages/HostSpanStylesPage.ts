@@ -263,7 +263,7 @@ export class HostSpanStylesPage {
     this.rowHeaderSpan = this.rowHeaderCell.locator('span.rowHeader');
     this.firstDataCell = page.locator('.ht_master tbody tr').first().locator('td').first();
 
-    this.dropdownMenu = page.locator('.htDropdownMenu[role="menu"]');
+    this.dropdownMenu = page.locator('.htDropdownMenu[role="menu"], .htDropdownMenu[role="group"]');
     this.checkMark = this.dropdownMenu.locator('.htItemWrapper > span.selected');
     this.checkMarkIcon = this.checkMark.locator('.ht-icon');
     this.mixedMark = this.dropdownMenu.locator('.htItemWrapper > span.htMixed');
@@ -277,8 +277,8 @@ export class HostSpanStylesPage {
     this.valueCheckboxText = this.valueCheckboxLabel.locator('.ht-checkbox__label');
     this.valueCheckboxBox = this.valueCheckboxLabel.locator('.ht-icon');
     this.valueCheckboxInput = this.valueCheckboxLabel.locator('.ht-checkbox__input');
-    this.okButton = this.dropdownMenu.locator('.htUIButtonOK input');
-    this.cancelButton = this.dropdownMenu.locator('.htUIButtonCancel input');
+    this.okButton = this.dropdownMenu.locator('.htUIButtonOK');
+    this.cancelButton = this.dropdownMenu.locator('.htUIButtonCancel');
 
     this.activeTab = page.locator('.ht-sheets-bar__tab--active');
     this.tabLabel = this.activeTab.locator('.ht-sheets-bar__tab-label');

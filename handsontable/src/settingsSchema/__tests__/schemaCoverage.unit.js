@@ -110,12 +110,12 @@ describe('settingsSchema coverage', () => {
       });
     });
 
-    it('should close the column-level filters on the one key the plugin reads per column', () => {
+    it('should close the column-level filters on the keys the plugin reads per column', () => {
       const branches = settingsSchema.$defs.columnSettings.properties.filters.anyOf;
       const object = branches.find(branch => branch.type === 'object');
 
       expect(object.additionalProperties).toBe(false);
-      expect(Object.keys(object.properties)).toEqual(['availableConditions']);
+      expect(Object.keys(object.properties)).toEqual(['availableConditions', 'conditions', 'panel']);
     });
   });
 

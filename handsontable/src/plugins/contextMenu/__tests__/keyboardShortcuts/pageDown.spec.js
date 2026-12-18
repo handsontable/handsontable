@@ -10,6 +10,18 @@ describe('ContextMenu keyboard shortcut', () => {
     }
   });
 
+  /**
+   * Tells whether a menu item is drawn whole inside the window's viewport.
+   *
+   * @param {number} index The index of the item.
+   * @returns {boolean}
+   */
+  function isItemFullyInViewport(index) {
+    const rect = getPlugin('contextMenu').menu.getItemElement(index).getBoundingClientRect();
+
+    return rect.top >= -0.5 && rect.bottom <= document.documentElement.clientHeight + 0.5;
+  }
+
   describe('"PageDown"', () => {
     it('should move the menu item selection to the last item that is visible in the browser viewport ' +
        'when there is no initial selection', async() => {
@@ -36,9 +48,7 @@ describe('ContextMenu keyboard shortcut', () => {
       getPlugin('contextMenu').menu.getNavigator().toFirstItem();
       await keyDownUp('pagedown');
 
-      const hotMenu = getPlugin('contextMenu').menu.hotMenu;
-
-      expect(hotMenu.getSelected()).toEqual([[9, 0, 9, 0]]);
+      expect(getPlugin('contextMenu').menu.getSelectedIndex()).toBe(9);
       expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 10');
     });
 
@@ -51,51 +61,21 @@ describe('ContextMenu keyboard shortcut', () => {
       getPlugin('contextMenu').menu.getNavigator().toFirstItem();
       await keyDownUp('pagedown');
 
-      const menuView = getPlugin('contextMenu').menu.hotMenu.view;
-      let firstVisibleRow = 0;
+      const menu = getPlugin('contextMenu').menu;
+      let previousIndex = 0;
 
-      {
-        const startRow = menuView.getFirstPartiallyVisibleRow();
-        const endRow = menuView.getLastPartiallyVisibleRow();
+      for (let page = 0; page < 4; page++) {
+        const index = menu.getSelectedIndex();
 
-        expect(startRow).toBe(firstVisibleRow);
-        expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe(`Test item ${endRow}`);
+        // The current item lands on the bottom edge of the window, and the window
+        // scrolls to it when it was out of view.
+        expect(isItemFullyInViewport(index)).toBe(true);
+        expect(isItemFullyInViewport(index + 1)).toBe(false);
+        expect(Math.abs(index - previousIndex)).toBeGreaterThan(1);
+        expect(menu.getSelectedItem().name).toBe(`Test item ${index + 1}`);
 
-        firstVisibleRow = (endRow - 1);
-      }
-
-      await keyDownUp('pagedown');
-
-      {
-        const startRow = menuView.getFirstPartiallyVisibleRow();
-        const endRow = menuView.getLastPartiallyVisibleRow();
-
-        expect(startRow).toBe(firstVisibleRow);
-        expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe(`Test item ${endRow}`);
-
-        firstVisibleRow = (endRow - 1);
-      }
-
-      await keyDownUp('pagedown');
-
-      {
-        const startRow = menuView.getFirstPartiallyVisibleRow();
-        const endRow = menuView.getLastPartiallyVisibleRow();
-
-        expect(startRow).toBe(firstVisibleRow);
-        expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe(`Test item ${endRow}`);
-
-        firstVisibleRow = (endRow - 1);
-      }
-
-      await keyDownUp('pagedown');
-
-      {
-        const startRow = menuView.getFirstPartiallyVisibleRow();
-        const endRow = menuView.getLastPartiallyVisibleRow();
-
-        expect(startRow).toBe(firstVisibleRow);
-        expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe(`Test item ${endRow}`);
+        previousIndex = index;
+        await keyDownUp('pagedown');
       }
     });
   });

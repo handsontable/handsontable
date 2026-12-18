@@ -1,3 +1,7 @@
+import {
+  MENU_SECTIONS_CLASS, MENU_SECTION_CLASS, MENU_SECTION_TITLE_CLASS, MENU_SECTION_TITLE_HIDDEN_MODIFIER,
+} from './classNames';
+
 /**
  * A section of a menu: a group of controls drawn beside the menu's items, in the same popup, and never inside
  * `role="menu"`. The owner resolves the sections for one open (which to show, their titles), so `Menu` gets plain
@@ -16,11 +20,21 @@ export interface MenuSection {
    * Draws the section's content into its element. A function it returns runs when the menu closes.
    */
   render: (element: HTMLElement) => void | (() => void);
+  /**
+   * Hides the title from the eye and keeps it as the group's name, for a section whose content labels its own
+   * parts. Only a section a plugin adds sets it.
+   */
+  isTitleHidden?: boolean;
+  /**
+   * A class name for the section's element. Only a section a plugin adds sets it.
+   */
+  className?: string;
 }
 
-export const SECTIONS_CLASS_NAME = 'ht-menu-sections';
-export const SECTION_CLASS_NAME = 'ht-menu-section';
-export const SECTION_TITLE_CLASS_NAME = 'ht-menu-section__title';
+export const SECTIONS_CLASS_NAME = MENU_SECTIONS_CLASS;
+export const SECTION_CLASS_NAME = MENU_SECTION_CLASS;
+export const SECTION_TITLE_CLASS_NAME = MENU_SECTION_TITLE_CLASS;
+export const SECTION_TITLE_HIDDEN_CLASS_NAME = MENU_SECTION_TITLE_HIDDEN_MODIFIER;
 
 /**
  * The elements a keyboard can reach. Read in document order, so the first and the last are the two ends of the
@@ -61,13 +75,14 @@ export function mountMenuSections(parent: HTMLElement, sections: MenuSection[], 
   mounted.element.className = SECTIONS_CLASS_NAME;
   parent.appendChild(mounted.element);
 
-  sections.forEach(({ key, title, render }) => {
+  sections.forEach(({ key, title, render, isTitleHidden, className }) => {
     const fieldset = doc.createElement('fieldset');
     const legend = doc.createElement('legend');
 
-    fieldset.className = SECTION_CLASS_NAME;
+    fieldset.className = className ? `${SECTION_CLASS_NAME} ${className}` : SECTION_CLASS_NAME;
     fieldset.dataset.key = key;
-    legend.className = SECTION_TITLE_CLASS_NAME;
+    legend.className = isTitleHidden
+      ? `${SECTION_TITLE_CLASS_NAME} ${SECTION_TITLE_HIDDEN_CLASS_NAME}` : SECTION_TITLE_CLASS_NAME;
     legend.textContent = title;
     fieldset.appendChild(legend);
     mounted.element.appendChild(fieldset);
