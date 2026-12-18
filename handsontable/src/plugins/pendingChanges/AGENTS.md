@@ -125,7 +125,11 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   `PendingStore#replaceProps()`). Only when the columns kept their number and the new prop is a function too:
   a column added or removed ahead of it shifts the physical indexes, and the cell is dropped with a warning
   instead of landing on a neighbour. The public `propToCol()` type takes no function, so `#accessorToColumn()`
-  scans `colToProp()` instead of casting.
+  scans `colToProp()` instead of casting. **A reorder with new instances is not detected** (`columns: [a, b]`
+  to `[b2, a2]`): the count is kept and both props are functions, so the cell follows its physical position
+  and the commit writes through the function that took the place. Nothing in a new function says which old
+  one it stands for, so the guide's known limitations tell the application to commit or discard first, or to
+  keep the instances.
 - **A lookup by `colToProp()` goes through `#toStoreProp()`.** Core normalises a prop before it asks the
   overlay (`toOverlayProp()`: `columns: [{ data: '1' }]` on array rows is stored under the index `1`), and
   `colToProp()` still answers `'1'`. `#toAddress()`, the "Revert change" item's `isChanged()` and
@@ -927,6 +931,10 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   and the value overlay turns off the bulk read paths the size samplers use.
 - A sort with 1,000 inserted rows costs about 25 ms more than with none (one pass that puts them back).
 - An application that builds a new data array on every render loses its pending changes on each render.
+- A value typed into a `minSpareRows` / `minRows` filler row is reported in `cells` (old value `null`, `rowId`
+  `null`), not in `insertedRows`: the filler is never flagged (see "Inserts"), and flagging it on the first
+  held write would make a discard remove a row the option then adds back. The guide says how a server tells
+  such an entry from an update.
 - With `navigableHeaders`, a focused header of a marked or new row or column announces nothing.
 - `RowSelection#removeSelectedRows()` returns `true` when the rows were only marked.
 - `setCellMeta(…, 'readOnly', …)` on a cell while it is marked is overwritten when the mark goes.
@@ -1438,8 +1446,8 @@ The rules:
   `PENDING_CHANGES_ANNOUNCE_REVERTED_ONE` ("1 change reverted") and `_MANY` ("[count] changes reverted"),
   machine-translated in the 21 non-English packs: they need a native review too. The impact adds three cell phrases, `PENDING_CHANGES_CELL_AFFECTED` ("affected by unsaved
   changes"), `PENDING_CHANGES_CELL_INCREASED_BY` and `PENDING_CHANGES_CELL_DECREASED_BY` ("increased by [value]",
-  "decreased by [value]"), lowercase, machine-translated in the 21 non-English packs. The nine phrases in the 21 non-English language files are machine translations and
-  need a native review. The restore adds the two context menu items,
+  "decreased by [value]"), lowercase, machine-translated in the 21 non-English packs. Every phrase of the plugin in the 21 non-English language files is a machine
+  translation and needs a native review. The restore adds the two context menu items,
   `PENDING_CHANGES_CONTEXTMENU_RESTORE_ROW` (`['Restore row', 'Restore rows']`) and
   `PENDING_CHANGES_CONTEXTMENU_RESTORE_COLUMN` (`['Restore column', 'Restore columns']`), with as many forms as
   each pack's `CONTEXTMENU_ITEMS_SHOW_ROW`. The commit gate adds two, `PENDING_CHANGES_ANNOUNCE_BLOCKED_INVALID_ONE` ("Changes not

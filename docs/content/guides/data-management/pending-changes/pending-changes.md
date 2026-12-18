@@ -252,6 +252,8 @@ To read what is pending, use these methods:
 
 `cells` means "update an existing record", and `insertedRows` with `insertedCells` means "create a record". A cell that the user types back to its saved value drops out of `cells`.
 
+The spare rows that [`minSpareRows`](@/api/options.md#minsparerows) and [`minRows`](@/api/options.md#minrows) add are not inserted rows: the grid creates them itself, and they are already in your data array. A value typed into one is listed in `cells`, with an `oldValue` of `null` and, with the `rowId` option, a `rowId` of `null`. If your server creates a record per row, treat a `cells` entry whose row has no id yet as "create a record".
+
 ### Name the rows by their ids
 
 A physical row index names a row in your data array. To name a record on a server, set the [`rowId`](@/api/options.md#rowid) option. Every entry of `cells` and `insertedCells` then has a `rowId`, and `removedRowIds` and `insertedRowIds` list the ids of the removed and the inserted rows. Without the option, the change set has none of these keys.
@@ -688,6 +690,7 @@ A value the [AsyncValues](@/api/asyncValues.md) plugin resolves during a session
 - The plugin does not work with [`nestedRows`](@/api/options.md#nestedrows). It stays disabled, with a warning, while that option is on.
 - The plugin does not work with [`dataProvider`](@/api/options.md#dataprovider). It stays disabled, with a warning, while that option is set, and setting `dataProvider` later turns it off and drops the pending changes.
 - Replacing the `data` array ends the session: [`updateData()`](@/api/core.md#updatedata) or `updateSettings({ data })` with a different array drops the pending changes, with a warning, and [`loadData()`](@/api/core.md#loaddata) drops them too. The same array passed again keeps them, unless its rows moved: if you splice rows off ahead of a changed row, reorder the array, or replace the row object of a changed row in place, the pending changes are dropped too, because they would land on other records. If your app keeps its state immutable (for example, with Redux), keep one `data` array for the grid while changes are pending, and write the committed changes to your store in `afterCommitChanges`.
+- A [`columns[].data`](@/api/options.md#data) function names its column by identity. If you pass `columns` again with new functions in the same order (a framework wrapper does on every render), the pending changes follow their columns. If the new functions come in another order, or a column is added or removed ahead of them, Handsontable cannot tell which function replaced which: reordered columns move a pending change to the column that took its place, with no warning. Commit or discard before you reorder such columns, or keep the same function instances.
 
 ## Known limitations
 
