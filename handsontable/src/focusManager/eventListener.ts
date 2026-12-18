@@ -1,4 +1,4 @@
-import { getDeepActiveElement, getParentWindow } from '../helpers/dom/element';
+import { getComposedEventTargetEl, getDeepActiveElement, getParentWindow } from '../helpers/dom/element';
 
 /**
  * An event listener, used for tracking focus-related and click events necessary for focus management.
@@ -44,12 +44,15 @@ export function useEventListener(ownerWindow: Window, hooks: {
   let focusedAtWindowBlur: Element | null = null;
 
   /**
-   * A callback function for focusin events.
+   * A callback function for focusin events. The focused element is read through the event's composed
+   * path: at this listener the target of a focus inside a shadow root is the shadow host, while the
+   * element remembered at the window `blur` is the one inside the shadow tree.
    *
    * @param {Event} event The event object.
    */
   function handleFocus(event: Event) {
-    const isKeyboardEntry = isTabKeyDown || (wasWindowBlurred && event.target !== focusedAtWindowBlur);
+    const isKeyboardEntry = isTabKeyDown ||
+      (wasWindowBlurred && getComposedEventTargetEl(event) !== focusedAtWindowBlur);
 
     wasWindowBlurred = false;
     focusedAtWindowBlur = null;

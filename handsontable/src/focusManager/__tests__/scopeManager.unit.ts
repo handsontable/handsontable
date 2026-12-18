@@ -1015,6 +1015,36 @@ describe('FocusScopeManager with the grid root as the Tab entry from above', () 
     expect(onActivate).not.toHaveBeenCalledWith('tab_from_above');
   });
 
+  describe('inside a shadow root', () => {
+    beforeEach(() => {
+      const host = document.body.appendChild(document.createElement('div'));
+
+      host.attachShadow({ mode: 'open' }).appendChild(container.parentElement!);
+    });
+
+    it('should read the first focus on the armed root after the window was without the focus as a Tab entry', () => {
+      leaveGrid();
+
+      window.dispatchEvent(new FocusEvent('blur'));
+      root.focus();
+
+      expect(onActivate).toHaveBeenCalledTimes(1);
+      expect(onActivate).toHaveBeenCalledWith('tab_from_above');
+    });
+
+    it('should not read the focus the browser gives back to the root, when the window is active again, as ' +
+      'a Tab entry', () => {
+      leaveGrid();
+      root.focus();
+      onActivate.mockClear();
+
+      window.dispatchEvent(new FocusEvent('blur'));
+      root.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+
+      expect(onActivate).not.toHaveBeenCalledWith('tab_from_above');
+    });
+  });
+
   it('should not read a blur of an element as the window losing the focus', () => {
     leaveGrid();
 
