@@ -414,14 +414,15 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.highlightedItem).toHaveText('Clear column');
   });
 
-  test('a disabled item hovered while the keyboard is in the panel hands the way back to the first item', async({
+  test('an unselectable item hovered while the keyboard is in the panel hands the way back to the first item', async({
     page,
   }) => {
-    // The keyboard cannot stop on a disabled item or a separator, so the Shift+Tab before the first control could
-    // not restore one: the focus stayed on the menu with no item highlighted, and the arrow keys had nothing to
-    // start from.
+    // The keyboard cannot stop on a separator or an item that sets `disableSelection`, so the Shift+Tab before the
+    // first control could not restore one: the focus stayed on the menu with no item highlighted, and the arrow
+    // keys had nothing to start from. (A disabled item is a keyboard stop, so it is restored like any other.)
     await grid.updateSettings(
-      '{ dropdownMenu: ["col_left", "col_right", { key: "off", name: "Unavailable", disabled: true }, "filters"] }');
+      '{ dropdownMenu: ["col_left", "col_right", { key: "off", name: "Unavailable", disableSelection: true }, ' +
+      '"filters"] }');
     await grid.openMenu('Name');
     await grid.pressTab(1);
     await expect(grid.conditionSelect(0)).toBeFocused();
@@ -436,16 +437,17 @@ test.describe('filters menu — keyboard focus order', { tag: THEMES_TAG }, () =
     await expect(grid.highlightedItem).toHaveText('Insert column right');
   });
 
-  test('hovering a submenu row opens the submenu, which takes the focus', async() => {
-    // The submenu opens on the hover timer and, like any menu, focuses itself when it opens, so a
-    // pointer resting on "Alignment" does move the focus. `toBeVisible()` waits the timer out.
+  test('hovering a submenu row opens the submenu and leaves the focus where it was', async() => {
+    // The submenu opens on the hover timer, but a hover is not the keyboard: the focus stays on the control the
+    // keyboard reached. A screen reader that moves the mouse pointer after its cursor would otherwise be pulled
+    // into the submenu. `toBeVisible()` waits the timer out.
     await grid.openMenu('Name');
     await grid.pressTab(3);
     await expect(grid.selectAllLink).toBeFocused();
 
     await grid.menuItem('Alignment').hover();
     await expect(grid.alignmentSubmenu).toBeVisible();
-    await expect(grid.alignmentSubmenu).toBeFocused();
-    await expect(grid.selectAllLink).not.toBeFocused();
+    await expect(grid.selectAllLink).toBeFocused();
+    await expect(grid.alignmentSubmenu).not.toBeFocused();
   });
 });

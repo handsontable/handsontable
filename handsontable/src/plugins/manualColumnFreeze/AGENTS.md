@@ -86,6 +86,14 @@ column selection, a cell selection keeps its rows, and both keep the focus where
 `navigableHeaders`, the row inside a range): `selectColumns()` and `selectCells()` reset it to the first cell. The plugin API (`freezeColumn()`, `unfreezeColumn()`) does
 not touch the selection: the caller owns it there.
 
+`followColumn()` renders between the action and the selection. Since 20.0 the grid keeps listening while its menu
+is open (the menu is a list and runs its keys in the grid's shortcut manager), so the selection's listeners run
+during the command: the focus manager and CopyPaste's Safari workaround read the selected cell with `getCell()`,
+and before a draw the table still holds the old columns, so the read threw `TD or TH was expected to be rendered
+but is not`. The command stopped there and the menu stayed open, in WebKit only (the workaround is Safari's).
+Until 20.0 the menu's own grid listened, and both listeners returned early. Pinned by the freeze case of
+`tests/e2e/undo-gestures.spec.ts` on the WebKit engine leg.
+
 ## `fixedColumnsEnd`: the end band is not ours to move
 
 Freezing moves a column with `columnIndexMapper.moveIndexes()` directly, so it never reaches the end-band guard of

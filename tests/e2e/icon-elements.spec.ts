@@ -20,8 +20,8 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
     const menu = page.locator('.htContextMenu');
 
     await expect(menu).toBeVisible();
-    await expect(grid.icon('arrow-right', menu.locator('td.htSubmenu'))).toHaveCount(1);
-    await expect(grid.icon('arrow-right', menu.locator('td.htSubmenu'))).toHaveClass(/ht-icon--flip-rtl/);
+    await expect(grid.icon('arrow-right', menu.locator('.ht-menu__list > li.htSubmenu'))).toHaveCount(1);
+    await expect(grid.icon('arrow-right', menu.locator('.ht-menu__list > li.htSubmenu'))).toHaveClass(/ht-icon--flip-rtl/);
   });
 
   // 18.1 pinned the RTL submenu arrow and check marks at `4 * gap` from the menu's left edge, NOT
@@ -38,7 +38,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
     await expect(menu).toBeVisible();
 
-    const icon = grid.icon('arrow-right', menu.locator('td.htSubmenu'));
+    const icon = grid.icon('arrow-right', menu.locator('.ht-menu__list > li.htSubmenu'));
 
     await expect(icon).toHaveCount(1);
 

@@ -43,7 +43,7 @@ describe('SelectUI: the Filters condition select over the list select', () => {
     select.setItems(ITEMS.map(item => ({ ...item })));
     document.body.appendChild(select.element!);
 
-    const button = select.element!.querySelector('button')!;
+    const button = select.element!.querySelector<HTMLElement>('.ht-select')!;
     const shown = () => button.querySelector('.ht-select__value')!.textContent;
     const readOptions = () => Array.from(document.querySelectorAll('.htFiltersConditionsMenu li'));
     const press = (key: string) => button.dispatchEvent(new KeyboardEvent('keydown', {

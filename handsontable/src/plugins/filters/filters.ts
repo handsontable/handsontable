@@ -1,3 +1,6 @@
+import {
+  PANEL_CLASS,
+} from './classNames';
 import type { HotInstance } from '../../core/types';
 import type { default as MetaManager } from '../../dataMap/metaManager';
 import type { IndexesChangeSource } from '../../translations/indexMapper';
@@ -2908,7 +2911,7 @@ export class Filters extends BasePlugin {
       hidden: () => this.#getPanelComponents().length === 0,
       title: () => this.hot.getTranslatedPhrase(constants.FILTERS_LABELS_PANEL),
       isTitleHidden: true,
-      className: 'htFiltersMenuSection',
+      className: PANEL_CLASS,
       render: (element: HTMLElement) => this.#renderPanel(element),
     });
   };

@@ -1,3 +1,6 @@
+import {
+  LEGACY_RADIO_CLASS, LEGACY_RADIO_ICON_CLASS, PANEL_OPERATOR_ICON_CLASS, PANEL_OPERATOR_OPTION_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { addClass } from '../../../helpers/dom/element';
 import { createControlId } from '../../../utils/ui/controls/ids';
@@ -6,12 +9,6 @@ import type { RadioGroupHandle } from '../../../utils/ui/controls/types';
 import { createUiContext } from '../../../utils/ui/context';
 import { syncIcon } from '../../../themes/engine/icons';
 import { BaseUI } from './_base';
-
-/**
- * The 19.x class names of one radio and of its dot. They stay on the shared radio as legacy names.
- */
-const LEGACY_RADIO_CLASS = 'htUIRadio';
-const LEGACY_RADIO_ICON_CLASS = 'htUIRadioIcon';
 
 export interface RadioGroupUIOptions {
   /**
@@ -81,9 +78,11 @@ export class RadioGroupUI extends BaseUI {
     group.element.querySelectorAll<HTMLElement>('label, input').forEach((element) => {
       element.dataset.hotInput = 'true';
     });
-    group.element.querySelectorAll('.ht-radio').forEach(radio => addClass(radio as HTMLElement, LEGACY_RADIO_CLASS));
+    // The 19.x names of a radio and of its dot stay on the shared radio as legacy names, beside the panel's own.
+    group.element.querySelectorAll('.ht-radio')
+      .forEach(radio => addClass(radio as HTMLElement, [PANEL_OPERATOR_OPTION_CLASS, LEGACY_RADIO_CLASS]));
     group.element.querySelectorAll('.ht-radio .ht-icon')
-      .forEach(icon => addClass(icon as HTMLElement, LEGACY_RADIO_ICON_CLASS));
+      .forEach(icon => addClass(icon as HTMLElement, [PANEL_OPERATOR_ICON_CLASS, LEGACY_RADIO_ICON_CLASS]));
 
     this.eventManager.addEventListener(group.element, 'change', (event: Event) => {
       this.options.value = group.getValue();
@@ -160,7 +159,7 @@ export class RadioGroupUI extends BaseUI {
     }
 
     this.#group.element.querySelectorAll<HTMLElement>('.ht-radio').forEach((radio) => {
-      syncIcon(hot, radio, LEGACY_RADIO_ICON_CLASS, 'radio');
+      syncIcon(hot, radio, LEGACY_RADIO_ICON_CLASS, 'radio', { className: PANEL_OPERATOR_ICON_CLASS });
     });
   }
 

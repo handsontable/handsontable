@@ -1,3 +1,6 @@
+import {
+  LEGACY_OPERATORS_CLASS, PANEL_OPERATORS_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { addClass, eventTargetEl, isHTMLElement } from '../../../helpers/dom/element';
 import { throwWithCause } from '../../../helpers/errors';
@@ -49,7 +52,7 @@ export class OperatorsComponent extends BaseComponent {
    * @param {HTMLElement} element The component's element.
    */
   renderInto(element: HTMLElement) {
-    addClass(element, 'htFiltersMenuOperators');
+    addClass(element, [PANEL_OPERATORS_CLASS, LEGACY_OPERATORS_CLASS]);
 
     arrayEach(this.elements as BaseUI[], (ui: BaseUI) => {
       const el = ui.element;

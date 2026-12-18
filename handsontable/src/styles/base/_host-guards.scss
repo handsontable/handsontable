@@ -27,11 +27,13 @@
     ul:where(.ht-listbox),
     li:where(.ht-listbox__option),
     strong:where(.ht-listbox__match),
-    :where(.htUIInput) > input:where([type="text"], [type="date"], [type="datetime-local"], [type="time"]),
-    :where(.htUIRadio) > input:where([type="radio"]),
-    :where(.htItemWrapper) > span:where(.selected, .htMixed),
-    fieldset:where(.ht-menu-section),
-    legend:where(.ht-menu-section__title) {
+    :where(.htUIInput, .ht-filters-panel__input) > input:where([type="text"], [type="date"], [type="datetime-local"], [type="time"]),
+    :where(.htUIRadio, .ht-filters-panel__operator-option) > input:where([type="radio"]),
+    ul:where(.ht-menu__list),
+    :where(.ht-menu__list) > li,
+    :where(.ht-menu__label) > span:where(.ht-menu__mark--checked, .ht-menu__mark--mixed),
+    fieldset:where(.ht-menu__section),
+    legend:where(.ht-menu__section-title) {
       @include mixins.revert-host-element;
     }
   }

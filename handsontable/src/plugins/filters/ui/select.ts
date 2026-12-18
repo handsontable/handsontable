@@ -1,3 +1,6 @@
+import {
+  CONDITION_LIST_CLASS, LEGACY_CONDITION_LIST_CLASSES, LEGACY_SELECT_CLASS, PANEL_SELECT_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { clone, extend } from '../../../helpers/object';
 import { arrayEach } from '../../../helpers/array';
@@ -18,7 +21,7 @@ import type { BaseUIOptions } from './_base';
  *
  * @type {string}
  */
-const POPUP_LEGACY_CLASS_NAME = 'htSelectUI htFiltersConditionsMenu';
+const POPUP_LEGACY_CLASS_NAME = `${CONDITION_LIST_CLASS} ${LEGACY_CONDITION_LIST_CLASSES}`;
 /**
  * How far the list starts before the select's inline-start edge, in a left-to-right and in a
  * right-to-left grid, and above its top edge. The 19.x list opened there.
@@ -50,7 +53,7 @@ export class SelectUI extends BaseUI {
    */
   static get DEFAULTS(): BaseUIOptions {
     return clone({
-      className: 'htUISelect',
+      className: `${PANEL_SELECT_CLASS} ${LEGACY_SELECT_CLASS}`,
       wrapIt: false,
     }) as BaseUIOptions;
   }

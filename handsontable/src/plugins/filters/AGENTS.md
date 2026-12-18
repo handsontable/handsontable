@@ -4,6 +4,7 @@ This subsystem mixes physical and visual column indexes across an API boundary. 
 
 ## Index-coordinate contract (the core trap)
 
+- **The panel's class names are one BEM block, `ht-filters-panel`, beside the legacy 19.x names, and `classNames.ts` is their one source.** The section is `fieldset.ht-menu__section.ht-filters-panel`, its parts are `__condition` (`--bordered`), `__operators`, `__values` and `__actions`, and the controls are `__label`, `__select`, `__input`, `__input-icon`, `__operator-option`, `__operator-icon`, `__value-filter`, `__search`, `__selection`, `__select-all`, `__select-none`, `__button` (with `--ok` and `--cancel`). The list of conditions is `ht-filters-condition-list`. Every element keeps its 19.x name too (`LEGACY_*`: `htFiltersMenuCondition`, `htUISelect`, `htUIInput`, `htUIRadio`, `htUIButton`, `htFiltersConditionsMenu`, ...): legacy names, kept for good with no warning (no removal date). A button's wrapper is `__button` and carries the 19.x `htUIInput` only, never `__input`. **The form-control styles read both names** (`:is(.htUIRadio, .ht-filters-panel__operator-option)` in `form-elements/_radio.scss`, and the same in `_input.scss`, `_button.scss`, `_select.scss`, `_filters.scss` and the host guard): the 19.x names also style markup an application builds with them, and a stylesheet that read the new names only left that markup unstyled. The layout rules of the panel's parts (`_filters.scss`: label, condition, values, operators, selection, select all and none, actions) read both names the same way, for the same reason. A new part or control adds both names in `classNames.ts`. The table of names is in the 20.0 migration guide. Pinned by the class-name case of `__tests__/panelSection.unit.js` and `tests/e2e/legacy-control-classes.spec.ts`.
 - **Public `Filters` methods take VISUAL column indexes.** `addCondition()`, `removeConditions()`, `clearConditions()`, and `getSelectedColumn()` accept visual indexes and convert internally with `this.hot.toPhysicalColumn()` before touching state. Keep that conversion — do not pass a visual index straight through.
 - **`conditionCollection` stores PHYSICAL column indexes.** `filteringStates` (a `LinkedPhysicalIndexToValueMap`) is keyed by physical column. Every `conditionCollection` method (`addCondition`, `getConditions`, `removeConditions`, `hasConditions`, `getFilteredColumns`) expects a **physical** index. Never call it with a visual index — under active `manualColumnMove` the two diverge and the filter attaches to the wrong column with no error.
 - **`getDataMapAtColumn(physicalColumn)` takes PHYSICAL, then converts back to visual** (`toVisualColumn`) for source-data access. Honor the parameter's stated space; do not feed it a visual index.
@@ -416,16 +417,17 @@ variant, the search field and the two condition values are `InputUI` over `creat
 `createTextInput()`, each named by a hidden `label` (the placeholder is never the name), and the And/Or
 operators are one `RadioGroupUI` over `createRadioGroup()`, a `fieldset` named by a hidden legend
 (`Filters:labels.operator`, "Combine conditions") with one Tab stop and the arrow keys between And and Or.
-No element is wrapped around a control: each adapter makes the shared control its `element` and puts the 19.x
+No element is wrapped around a control: each adapter makes the shared control its `element` and puts its `ht-filters-panel__*` name and its 19.x
 class names on it (legacy names): `button.htUIButton.htUIButtonOK` (never `htUIInput`, which would pull the
 19.x text field rules onto a button), `button.htUISelectAll` / `.htUIClearAll`, `div.ht-field.htUIInput` (so
 `.htUIInput input` still matches), `div.ht-field.htUISelect`, the search field `div.ht-field.htUIInput
 .htUIMultipleSelectSearch` with the `search` role, and the radio group `fieldset` directly in the operators part, its
-radios and dots keeping `htUIRadio` and `htUIRadioIcon`. `SelectUI` and `MultipleSelectUI` do not run
+radios and dots keeping `ht-filters-panel__operator-option` / `ht-filters-panel__operator-icon` and `htUIRadio` /
+`htUIRadioIcon`. `SelectUI` and `MultipleSelectUI` do not run
 `BaseUI#build()`: with `wrapIt` it built an empty `div` and listeners on it that no one read, and `MultipleSelectUI`
 must not listen on its root (its `keydown` hook is the list's Escape and Tab, which a root listener would fire twice).
 An adapter that replaces `_element` does it in `build()`, before the element reaches the document. The look is the shared controls' own: the 19.x look
-rules in `_filters.scss`, `_dropdown-menu.scss` and `form-elements/` are scoped with `:not(.ht-button)`,
+rules in `_filters.scss` and `form-elements/` (which read both names) are scoped with `:not(.ht-button)`,
 `:not(.ht-input)` and `:not(.ht-radio)`, so they reach markup an application builds with the 19.x names and never
 a shared control. Do not draw a control's look in this plugin's stylesheet: a missing look is a variant of the
 shared control. `refreshIcons()` re-applies the theme's icon mapping to the radio dots and the search icon on
@@ -440,7 +442,7 @@ as a working legacy export because 19.0 shipped it with a declaration file.
 
 ## The panel is a section of the column menu, not rows of it
 
-Until 20.0 the five components were five menu items (`filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, `filter_action_bar`), each drawn in a cell of the menu grid, so form controls sat inside `role="menu"`. They are one panel now: a section of the column menu (`fieldset.ht-menu-section.htFiltersMenuSection`, key `filters`), drawn below the items.
+Until 20.0 the five components were five menu items (`filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, `filter_action_bar`), each drawn in a cell of the menu grid, so form controls sat inside `role="menu"`. They are one panel now: a section of the column menu (`fieldset.ht-menu__section.ht-filters-panel`, key `filters`), drawn below the items.
 
 - **The plugin adds the section in `afterDropdownMenuDefaultOptions`**, as an entry with a `render` function and no `name`, `callback` or `renderer` (`../dropdownMenu/AGENTS.md`, "A plugin adds a section through the default-options hook"). It always pushes the entry and answers `hidden()` for a column with nothing to show (`filters: false`, an empty `panel`, every part hidden). Never skip the push: the menu would then report the `'filters'` key of the user's list as one that names nothing.
 - **`#getPanelComponents()` decides what is drawn**, for the column the menu is built for: the parts of `panel` in order, `byCondition` as the first condition alone or with the operators and the second condition (`conditions`), each component left out while `isHiddenInMenu()` answers `true`. Both settings are read per column first (`#getPanelSetting()`), then from the grid level. The components themselves always exist, with their state maps, whatever the panel shows.

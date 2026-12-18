@@ -24,10 +24,10 @@ registerPlugin(Filters);
  */
 describe('Filters: the panel as a section of the column menu', () => {
   const PARTS = {
-    condition: 'htFiltersMenuCondition',
-    operators: 'htFiltersMenuOperators',
-    value: 'htFiltersMenuValue',
-    buttons: 'htFiltersMenuActionBar',
+    condition: 'ht-filters-panel__condition',
+    operators: 'ht-filters-panel__operators',
+    value: 'ht-filters-panel__values',
+    buttons: 'ht-filters-panel__actions',
   };
 
   let container;
@@ -92,7 +92,7 @@ describe('Filters: the panel as a section of the column menu', () => {
    * @returns {string[]}
    */
   function drawnParts(menu) {
-    const section = menu.querySelector('.htFiltersMenuSection');
+    const section = menu.querySelector('.ht-filters-panel');
 
     if (!section) {
       return [];
@@ -116,7 +116,7 @@ describe('Filters: the panel as a section of the column menu', () => {
     buildGrid();
 
     const menu = openMenu();
-    const section = menu.querySelector('fieldset.ht-menu-section.htFiltersMenuSection');
+    const section = menu.querySelector('fieldset.ht-menu__section.ht-filters-panel');
 
     expect(section).not.toBeNull();
     expect(section.dataset.key).toBe('filters');
@@ -126,6 +126,46 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(menu.querySelectorAll('[role="menu"] input, [role="menu"] button, [role="menu"] select').length)
       .toBe(0);
     expect(section.closest('[role="menu"]')).toBeNull();
+  });
+
+  it('should give every part its BEM name and keep the 19.x name beside it', () => {
+    // The 19.x names are legacy names, kept for good: a stylesheet that reads them keeps working.
+    buildGrid({ filters: { conditions: 2 } });
+
+    const menu = openMenu();
+    const pairs = [
+      ['ht-filters-panel__condition', 'htFiltersMenuCondition'],
+      ['ht-filters-panel__label', 'htFiltersMenuLabel'],
+      ['ht-filters-panel__select', 'htUISelect'],
+      ['ht-filters-panel__input', 'htUIInput'],
+      ['ht-filters-panel__input-icon', 'htUIInputIcon'],
+      ['ht-filters-panel__values', 'htFiltersMenuValue'],
+      ['ht-filters-panel__value-filter', 'htUIMultipleSelect'],
+      ['ht-filters-panel__search', 'htUIMultipleSelectSearch'],
+      ['ht-filters-panel__selection', 'htUISelectionControls'],
+      ['ht-filters-panel__select-all', 'htUISelectAll'],
+      ['ht-filters-panel__select-none', 'htUIClearAll'],
+      ['ht-filters-panel__actions', 'htFiltersMenuActionBar'],
+      ['ht-filters-panel__button', 'htUIButton'],
+      ['ht-filters-panel__button--ok', 'htUIButtonOK'],
+      ['ht-filters-panel__button--cancel', 'htUIButtonCancel'],
+    ];
+
+    // A button is the shared button itself: it carries no `__input` name and not the 19.x `htUIInput`, whose text
+    // field rules would reach it.
+    expect(menu.querySelectorAll('.ht-filters-panel__button.ht-filters-panel__input').length).toBe(0);
+    expect(menu.querySelectorAll('.ht-filters-panel__button.htUIInput').length).toBe(0);
+    expect(menu.querySelectorAll('.ht-filters-panel__button').length).toBe(2);
+    expect([...menu.querySelectorAll('.ht-filters-panel__button')].every(button => button.tagName === 'BUTTON'))
+      .toBe(true);
+
+    pairs.forEach(([name, legacy]) => {
+      const elements = [...menu.querySelectorAll(`.${name}`)];
+
+      expect({ name, drawn: elements.length > 0 }).toEqual({ name, drawn: true });
+      expect({ name, legacy: elements.every(element => element.classList.contains(legacy)) })
+        .toEqual({ name, legacy: true });
+    });
   });
 
   it('should add no Filters item to the items of the menu', () => {
@@ -178,8 +218,8 @@ describe('Filters: the panel as a section of the column menu', () => {
 
     const menu = openMenu(0);
 
-    expect(menu.querySelector('.htFiltersMenuSection')).toBeNull();
-    expect(menu.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.querySelector('.ht-filters-panel')).toBeNull();
+    expect(menu.querySelector('.ht-menu__sections')).toBeNull();
     expect(hot.getPlugin('dropdownMenu').menu.menuItems.length).toBeGreaterThan(0);
   });
 
@@ -203,7 +243,7 @@ describe('Filters: the panel as a section of the column menu', () => {
 
     const menu = openMenu();
 
-    expect(Array.from(menu.querySelectorAll('.ht-menu-section')).map(section => section.dataset.key))
+    expect(Array.from(menu.querySelectorAll('.ht-menu__section')).map(section => section.dataset.key))
       .toEqual(['note', 'filters']);
     expect(warnings()).toEqual([]);
   });
@@ -211,7 +251,7 @@ describe('Filters: the panel as a section of the column menu', () => {
   it('should show no panel when the `dropdownMenu` list leaves the `filters` key out', () => {
     buildGrid({ dropdownMenu: ['col_left', 'col_right'] });
 
-    expect(openMenu().querySelector('.htFiltersMenuSection')).toBeNull();
+    expect(openMenu().querySelector('.ht-filters-panel')).toBeNull();
   });
 
   it('should show the panel for the `filters` key of the object form of `items`', () => {
@@ -220,7 +260,7 @@ describe('Filters: the panel as a section of the column menu', () => {
     const menu = openMenu();
 
     expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toEqual(['col_left']);
-    expect(menu.querySelector('.htFiltersMenuSection')).not.toBeNull();
+    expect(menu.querySelector('.ht-filters-panel')).not.toBeNull();
   });
 
   it('should not report the `filters` key as unknown for a column that shows no panel', () => {
@@ -228,7 +268,7 @@ describe('Filters: the panel as a section of the column menu', () => {
 
     const menu = openMenu(0);
 
-    expect(menu.querySelector('.htFiltersMenuSection')).toBeNull();
+    expect(menu.querySelector('.ht-filters-panel')).toBeNull();
     expect(warnings()).toEqual([]);
   });
 
@@ -432,7 +472,7 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(warnings().filter(message => message.includes('is deprecated'))).toEqual([]);
     expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key))
       .toEqual(['col_left', 'filter_by_value']);
-    expect(menu.querySelector('.htFiltersMenuSection')).toBeNull();
+    expect(menu.querySelector('.ht-filters-panel')).toBeNull();
   });
 
   it('should report a deprecated key of a list given as a function as a key that names no item', () => {
@@ -487,9 +527,9 @@ describe('Filters: the panel as a section of the column menu', () => {
 
     const menu = openMenu();
 
-    expect(menu.querySelectorAll('.htFiltersMenuSection').length).toBe(1);
+    expect(menu.querySelectorAll('.ht-filters-panel').length).toBe(1);
     expect(drawnParts(menu)).toEqual(['condition', 'value', 'buttons']);
-    expect(menu.querySelector('.htFiltersMenuSection legend').textContent).toBe('Filters');
+    expect(menu.querySelector('.ht-filters-panel legend').textContent).toBe('Filters');
   });
 
   it('should warn when an item of the object form of `items` is stored under the `filters` key', () => {
@@ -577,9 +617,9 @@ describe('Filters: the panel as a section of the column menu', () => {
   it('should leave the controls of the panel in the Tab order', () => {
     buildGrid();
 
-    const section = openMenu().querySelector('.htFiltersMenuSection');
+    const section = openMenu().querySelector('.ht-filters-panel');
     const controls = Array.from(
-      section.querySelectorAll('.htUISelect button, .htUIButton, .htUIClearAll'));
+      section.querySelectorAll('.htUISelect .ht-select, .htUIButton, .htUIClearAll'));
 
     expect(controls.length).toBeGreaterThan(0);
     expect(controls.every(control => control.tabIndex === 0)).toBe(true);

@@ -5,9 +5,10 @@
 
 @mixin output {
   .handsontable {
-    // The 19.x markup only: the panel builds the And/Or operators with the shared radio group, whose
-    // radios (`ht-radio`) keep `htUIRadio` as a legacy name and draw themselves.
-    .htUIRadio:not(.ht-radio) {
+    // The 20.0 class name and the 19.x one (a legacy name, kept), for a radio an application builds with them. The
+    // panel builds the And/Or operators with the shared radio group, whose radios (`ht-radio`) keep both names and
+    // draw themselves.
+    :is(.htUIRadio, .ht-filters-panel__operator-option):not(.ht-radio) {
       position: relative;
       display: inline-flex;
       margin: 0;
@@ -102,7 +103,7 @@
          * flex item, so the row's `gap` never applies to it: the dot stays on the ring whatever
          * gap the row uses, including the `gap: 8px` of a radio cell built from the 18.1 recipe.
          * A negative margin equal to the icon width plus the gap did the same
-         * only while the row's gap was `--ht-gap-size`. `.htUIRadio` is the containing block
+         * only while the row's gap was `--ht-gap-size`. `.ht-filters-panel__operator-option` is the containing block
          * (`position: relative` above), and the label keeps its original position.
          *
          * The icon paints on top of the input (and its `::before` ring) through its own

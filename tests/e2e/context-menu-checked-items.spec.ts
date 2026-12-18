@@ -252,8 +252,8 @@ test.describe('context menu items that draw a check mark', { tag: THEMES_TAG }, 
 
       const checked = await menu.markGlyph('Read only');
 
-      expect(mixed.className).toBe('htMixed');
-      expect(checked.className).toBe('selected');
+      expect(mixed.className).toBe('ht-menu__mark ht-menu__mark--mixed htMixed');
+      expect(checked.className).toBe('ht-menu__mark ht-menu__mark--checked selected');
       expect(mixed.maskImage).toContain('svg');
       expect(checked.maskImage).toContain('svg');
       expect(mixed.maskImage).not.toBe(checked.maskImage);

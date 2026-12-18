@@ -1,5 +1,6 @@
 import type { Shortcut } from '../../../shortcuts/context';
 import type { Menu } from './menu';
+import { isItemDisabled } from './utils';
 
 /**
  * Creates a keyboard shortcuts list with default keyboards binds.
@@ -9,7 +10,6 @@ import type { Menu } from './menu';
  */
 export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
   const hot = menu.hot;
-  const hotMenu = menu.hotMenu;
 
   const gridContext = hot.getShortcutManager().getContext('grid');
 
@@ -40,7 +40,19 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
     },
   }, {
     keys: [['Escape']],
-    callback: () => menu.close(),
+    callback: () => {
+      // A submenu a hover opened leaves the keys with this menu: Escape closes that submenu first, as it would
+      // from inside it, and the menu stays open.
+      // Asked of the submenus themselves: one closed from inside (Escape, ArrowLeft) keeps its entry until the next
+      // `openSubMenu()`.
+      if (Object.values(menu.subMenus).some(subMenu => subMenu.isOpened())) {
+        menu.closeAllSubMenus();
+
+        return;
+      }
+
+      menu.close();
+    },
   }, {
     keys: [['ArrowDown']],
     callback: () => menu.getNavigator()?.toNextItem(),
@@ -50,10 +62,14 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
   }, {
     keys: [[hot.isRtl() ? 'ArrowLeft' : 'ArrowRight']],
     callback: () => {
-      const selection = hotMenu?.getSelectedActive();
+      // With no item current (the menu was opened with the pointer), the key enters the submenu a hover opened.
+      const openSubMenuKey = Object.keys(menu.subMenus).find(key => menu.subMenus[key].isOpened());
+      const index = menu.getSelectedIndex() >= 0 || openSubMenuKey === undefined
+        ? menu.getSelectedIndex()
+        : menu.getItemPositionByKey(openSubMenuKey);
 
-      if (selection) {
-        const subMenu = menu.openSubMenu(selection[0]);
+      if (index >= 0) {
+        const subMenu = menu.openSubMenu(index, { deferFocus: true });
 
         if (subMenu) {
           subMenu.getNavigator()?.toFirstItem();
@@ -63,14 +79,8 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
   }, {
     keys: [[hot.isRtl() ? 'ArrowRight' : 'ArrowLeft']],
     callback: () => {
-      const selection = hotMenu?.getSelectedActive();
-
-      if (selection && menu.isSubMenu()) {
+      if (menu.getSelectedIndex() >= 0 && menu.isSubMenu()) {
         menu.close();
-
-        if (menu.isSubMenu()) {
-          menu.parentMenu?.hotMenu?.listen();
-        }
       }
     },
   }, {
@@ -82,44 +92,38 @@ export function createDefaultShortcutsList(menu: Menu): Shortcut[] {
   }, {
     keys: [['Enter'], ['Space']],
     callback: (event: Event) => {
-      const selection = hotMenu?.getSelectedActive();
+      // The menu runs its keys in the grid's shortcut manager, so the key reaches the grid's own keydown
+      // listeners after this callback, when the menu may be closed already: Space is a printable key that opens
+      // the cell editor there. The flag only: `stopImmediatePropagation()` also sets `cancelBubble`, which kept the
+      // key from the page's own `document` and `window` listeners.
+      (event as Event & { isImmediatePropagationEnabled: boolean }).isImmediatePropagationEnabled = false;
 
-      if (!selection) {
+      const index = menu.getSelectedIndex();
+      const item = menu.getSelectedItem();
+
+      if (index < 0 || !item) {
         return;
       }
 
-      if ((hotMenu?.getSourceDataAtRow(selection[0]) as Record<string, unknown>)?.submenu) {
-        const subMenu = menu.openSubMenu(selection[0]);
+      if (item.submenu) {
+        const subMenu = menu.openSubMenu(index, { deferFocus: true });
 
         if (subMenu) {
           subMenu.getNavigator()?.toFirstItem();
         }
-      } else {
+
+      // A disabled item is reachable, and says it is disabled: Enter and Space on it do nothing, and the menu
+      // stays open.
+      } else if (!isItemDisabled(item, hot)) {
         menu.executeCommand(event);
         menu.close(true);
       }
     }
   }, {
     keys: [['PageUp']],
-    callback: () => {
-      const selection = hotMenu?.getSelectedActive();
-
-      if (selection) {
-        hotMenu?.selection.transformStart(-hotMenu.countVisibleRows(), 0);
-      } else {
-        menu.getNavigator()?.toFirstItem();
-      }
-    },
+    callback: () => menu.getNavigator()?.toPreviousPage(menu.countVisibleItems(-1)),
   }, {
     keys: [['PageDown']],
-    callback: () => {
-      const selection = hotMenu?.getSelectedActive();
-
-      if (selection) {
-        hotMenu?.selection.transformStart(hotMenu.countVisibleRows(), 0);
-      } else {
-        menu.getNavigator()?.toLastItem();
-      }
-    },
+    callback: () => menu.getNavigator()?.toNextPage(menu.countVisibleItems()),
   }];
 }

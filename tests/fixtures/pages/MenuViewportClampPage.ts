@@ -31,6 +31,8 @@ export interface MenuScroll {
   scrollTop: number;
   overflowY: string;
   overscrollBehavior: string;
+  // The computed `scrollbar-color`: the theme's scrollbar colors, `auto` when the scroller has none.
+  scrollbarColor: string;
 }
 
 // A submenu container carries its parent menu's class as well, and the grid keeps a ghost table of
@@ -163,13 +165,13 @@ export class MenuViewportClampPage {
 
   /**
    * Reads how much of the menu's content its own scroll container shows, and where it is scrolled to.
-   * The container is the menu grid's holder, the element that scrolls once the menu is capped to the
-   * viewport.
+   * The container is the menu's list of items (`ul.ht-menu__list`), the element that scrolls once the menu is
+   * capped to the viewport.
    *
    * @param {MenuKind} kind The menu.
    * @returns {Promise<MenuScroll>} The holder's client height, content height, scroll offset, and the `overflow-y`
-   * written on it inline, which stays what Walkontable wrote (`visible`) until the menu is capped (the computed
-   * value is `auto` on some menus whatever the cap does), and the inline `overscroll-behavior`.
+   * written on it inline, reported as `visible` while the menu writes none (it is not capped) and `auto` once it is
+   * capped (the computed value says nothing about the cap), and the inline `overscroll-behavior`.
    */
   async scrollState(kind: MenuKind): Promise<MenuScroll> {
     return this.page.evaluate((selector) => {
@@ -185,13 +187,14 @@ export class MenuViewportClampPage {
           scrollTop: list.scrollTop,
           overflowY: (list.parentElement?.style.maxHeight ?? '') === '' ? 'visible' : 'auto',
           overscrollBehavior: list.style.overscrollBehavior,
+          scrollbarColor: getComputedStyle(list).scrollbarColor,
         };
       }
 
       // A menu with sections (the Filters panel) is capped on its container, which then scrolls the items and
-      // the sections together; a menu of items only is capped on its holder.
+      // the sections together; a menu of items only is capped on its list of items.
       const container = document.querySelector<HTMLElement>(`${selector}[data-ht-sections]`);
-      const holder = container ?? document.querySelector<HTMLElement>(`${selector} .ht_master .wtHolder`);
+      const holder = container ?? document.querySelector<HTMLElement>(`${selector} > .ht-menu__list`);
 
       if (!holder) {
         throw new Error(`No menu holder matches ${selector}`);
@@ -201,8 +204,9 @@ export class MenuViewportClampPage {
         clientHeight: holder.clientHeight,
         scrollHeight: holder.scrollHeight,
         scrollTop: holder.scrollTop,
-        overflowY: holder.style.overflowY,
+        overflowY: holder.style.overflowY === '' ? 'visible' : holder.style.overflowY,
         overscrollBehavior: holder.style.overscrollBehavior,
+        scrollbarColor: getComputedStyle(holder).scrollbarColor,
       };
     }, MENU_SELECTOR[kind]);
   }
@@ -216,7 +220,7 @@ export class MenuViewportClampPage {
   async lastItemBox(kind: MenuKind): Promise<{ top: number; bottom: number }> {
     return this.page.evaluate((selector) => {
       const items = document.querySelectorAll(
-        `${selector} .ht_master tbody td[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
+        `${selector} > .ht-menu__list > li[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
       );
       const { top, bottom } = items[items.length - 1].getBoundingClientRect();
 
@@ -282,11 +286,9 @@ export class MenuViewportClampPage {
     await this.page.evaluate(() => {
       // `menu` is the plugin's own, not part of its public typings.
       const plugin = window.hot.getPlugin('contextMenu') as unknown as {
-        menu: { hotMenu: { countRows(): number; selectCell(row: number, column: number): boolean } };
+        menu: { getNavigator(): { toLastItem(): void } };
       };
-      const { hotMenu } = plugin.menu;
-
-      hotMenu.selectCell(hotMenu.countRows() - 1, 0);
+      plugin.menu.getNavigator().toLastItem();
     });
   }
 
@@ -299,7 +301,7 @@ export class MenuViewportClampPage {
   async lastItemText(kind: MenuKind): Promise<string> {
     return this.page.evaluate((selector) => {
       const items = document.querySelectorAll(
-        `${selector} .ht_master tbody td[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
+        `${selector} > .ht-menu__list > li[role="menuitem"], ${selector}[data-ht-open] .ht-listbox > li`
       );
 
       return items[items.length - 1].textContent ?? '';
@@ -351,9 +353,9 @@ export class MenuViewportClampPage {
     await this.page.evaluate((itemKey) => {
       // `menu` is the plugin's own, not part of its public typings.
       const { menu } = window.hot.getPlugin('contextMenu') as unknown as {
-        menu: { hotMenu: { getSourceData(): { key?: string }[] }; openSubMenu(row: number): void };
+        menu: { getDrawnItems(): { key?: string }[]; openSubMenu(index: number): void };
       };
-      const row = menu.hotMenu.getSourceData().findIndex(item => item.key === itemKey);
+      const row = menu.getDrawnItems().findIndex(item => item.key === itemKey);
 
       if (row === -1) {
         throw new Error(`The context menu has no ${itemKey} item`);
@@ -372,7 +374,7 @@ export class MenuViewportClampPage {
   async setMenuScrollTop(kind: MenuKind, scrollTop: number): Promise<void> {
     await this.page.evaluate(([selector, top]) => {
       const scroller = document.querySelector<HTMLElement>(`${selector}[data-ht-sections]`) ??
-        document.querySelector<HTMLElement>(`${selector} .ht_master .wtHolder`)!;
+        document.querySelector<HTMLElement>(`${selector} > .ht-menu__list`)!;
 
       scroller.scrollTop = top as number;
     }, [MENU_SELECTOR[kind], scrollTop] as const);

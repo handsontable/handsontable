@@ -11,7 +11,7 @@
     {
       "id": "open-menu",
       "action": {"press": "Shift+Alt+ArrowDown"},
-      "after": {"visible": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"visible": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["clear column"], ["menu"]],
       "note": "The menu of the Price column opens. In this fixture `columns` is set, so Insert column left and right and Remove column are disabled and the keyboard skips them: the first highlighted item is `Clear column` (tree golden of this page). Every reader that speaks names it (the recording). Finding: VoiceOver with Chromium says nothing when the column menu opens, as dropdown-menu records; NVDA with Chromium reads the item and its position without the word menu, as in grid-core. The items carry `aria-posinset` and `aria-setsize` over the six menu items, the three disabled ones counted (`4 of 6`). The Filters controls are a section beside the menu, not menu items, so the count stays `4 of 6` when Shift+Tab returns to the item after a condition was chosen."
     },
@@ -84,7 +84,7 @@
     {
       "id": "apply-filter",
       "action": {"press": "Enter"},
-      "after": {"hidden": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"hidden": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["1890"]],
       "note": "Enter on OK applies Is equal to 1890 (only Mountain Frame stays) and closes the menu; the focus returns to the grid's focus cell, row 0 of the Price column, now 1890. Every reader reads the cell (the recording): applying a filter keeps the focus in the grid, where Escape in dropdown-menu does not."
     }

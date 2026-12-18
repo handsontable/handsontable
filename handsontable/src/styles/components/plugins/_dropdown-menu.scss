@@ -112,46 +112,46 @@
     }
 
     // Menu
-    &.htDropdownMenu,
-    &.htContextMenu,
-    &.htSheetsBarMenu {
-      & > .ht_master {
-        @include mixins.menu-box-shadow;
+    &.ht-menu {
+      // The list of the items draws the menu box, as the menu grid's master overlay did.
+      display: none;
+      position: absolute;
+      /* needs to be higher than 1050 - z-index for Twitter Bootstrap modal (#1569) */
+      z-index: 1060;
 
-        border: var(--ht-menu-border-width, 1px) solid
-          var(--ht-menu-border-color, #e5e5e9);
-        border-radius: var(--ht-menu-border-radius);
-        overflow: hidden;
-        padding: var(--ht-menu-vertical-padding, 8px)
-          var(--ht-menu-horizontal-padding, 0);
-        background-color: var(--ht-background-color, #ffffff);
+      & > .ht-menu__list {
+        @include mixins.menu-box;
+        // A list capped in height scrolls itself (the sheets bar's list of every sheet, a menu kept in the
+        // viewport), as the menu grid's holder did.
+        @include mixins.scrollbar-styles;
+
+        display: block;
+        box-sizing: content-box;
+        width: max-content;
+        margin: 0;
+        list-style: none;
+        outline: 0;
+
+        // `display: block` above beats the browser's own `[hidden]` rule: a menu that shows its sections alone
+        // hides the list.
+        &[hidden] {
+          display: none;
+        }
       }
 
-      &:not(.htGhostTable) {
-        display: none;
-        position: absolute;
-        /* needs to be higher than 1050 - z-index for Twitter Bootstrap modal (#1569) */
-        z-index: 1060;
-      }
-
-      // A menu that shows sections (`Menu`'s `sections` option: the entries of the column menu's
-      // `dropdownMenu` list with a `render` function) draws its box on the container, around the items and the sections together, in place of the box
-      // above, which holds the items only.
+      // A menu that shows sections (`Menu`'s `sections` option: the entries of the column menu's `dropdownMenu`
+      // list with a `render` function) draws its box on the container, around the items and the sections
+      // together, in place of the box above, which holds the items only.
       &[data-ht-sections] {
-        @include mixins.menu-box-shadow;
+        @include mixins.menu-box;
+        // A capped menu with sections scrolls on the container, around the items and the sections.
+        @include mixins.scrollbar-styles;
 
-        border: var(--ht-menu-border-width, 1px) solid
-          var(--ht-menu-border-color, #e5e5e9);
-        border-radius: var(--ht-menu-border-radius);
-        overflow: hidden;
-        padding: var(--ht-menu-vertical-padding, 8px)
-          var(--ht-menu-horizontal-padding, 0);
-        background-color: var(--ht-background-color, #ffffff);
         white-space: normal;
 
-        // The box of the items takes the focus the grid's root took without sections, so it draws no outline
+        // The list of the items takes the focus the container takes without sections, so it draws no outline
         // either: the highlighted item marks the focus.
-        & > .ht_master {
+        & > .ht-menu__list {
           box-shadow: none;
           border: 0;
           border-radius: 0;
@@ -159,17 +159,17 @@
           outline: 0;
         }
 
-        .ht-menu-sections {
+        .ht-menu__sections {
           box-sizing: border-box;
         }
 
         // The sections start under a separator, as the item rows of a menu do.
-        & > .ht_master:not([hidden]) ~ .ht-menu-sections {
+        & > .ht-menu__list:not([hidden]) ~ .ht-menu__sections {
           border-top: 1px solid var(--ht-border-color);
         }
 
         // Each section has the metrics of a menu item row: its padding and the inset of the item's text.
-        .ht-menu-section {
+        .ht-menu__section {
           box-sizing: border-box;
           min-inline-size: 0;
           margin: 0;
@@ -181,7 +181,7 @@
           padding-inline: calc(var(--ht-menu-item-horizontal-padding, 8px) + 2 * var(--ht-gap-size, 4px));
         }
 
-        .ht-menu-section__title {
+        .ht-menu__section-title {
           padding: calc(var(--ht-gap-size, 2px) * 3) 0 0;
           margin-bottom: calc(var(--ht-gap-size, 2px) * 2);
           font-size: var(--ht-font-size-small);
@@ -192,7 +192,7 @@
 
         // A title that only names the group: the section's content labels its own parts. It stays in the
         // accessibility tree.
-        .ht-menu-section__title--hidden {
+        .ht-menu__section-title--hidden {
           position: absolute;
           inline-size: 1px;
           block-size: 1px;
@@ -204,45 +204,29 @@
         }
       }
 
-      .ht_clone_top,
-      .ht_clone_bottom,
-      .ht_clone_inline_start,
-      .ht_clone_inline_end,
-      .ht_clone_top_inline_start_corner,
-      .ht_clone_top_inline_end_corner,
-      .ht_clone_bottom_inline_start_corner,
-      .ht_clone_bottom_inline_end_corner {
-        display: none;
-      }
-
-      table.htCore {
-        overflow: hidden;
-      }
-
-      .htCustomMenuRenderer .table.htCore {
-        box-shadow: none;
-      }
-
       &.handsontable:focus {
         outline: none;
       }
 
-      .wtBorder {
-        visibility: hidden;
-      }
-
-      // Fix for the first cell size in the menu
-      tbody tr:first-of-type td:first-child, tbody tr:first-of-type th:first-child {
-        height: calc(
-          var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px
-        );
-      }
-
-      table tbody tr td {
+      // An item has the box of the menu grid's cell it replaces: the height of a grid row, the menu item padding,
+      // and the grid's text metrics.
+      .ht-menu__list > .ht-menu__item {
         position: relative;
+        display: block;
+        box-sizing: border-box;
+        // A minimum, as the cell's height was: an item with a taller custom renderer, or a theme with a larger item
+        // padding, grows instead of being clipped.
+        min-height: calc(var(--ht-cell-vertical-padding) * 2 + var(--ht-line-height) + 1px);
+        margin: 0;
         padding: var(--ht-menu-item-vertical-padding, 4px)
           var(--ht-menu-item-horizontal-padding, 8px);
         border-width: 0;
+        border-style: solid;
+        font-size: var(--ht-font-size);
+        line-height: var(--ht-line-height);
+        color: var(--ht-foreground-color);
+        text-align: start;
+        outline: 0;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
@@ -250,44 +234,42 @@
         cursor: pointer;
         transition: var(--ht-table-transition) background ease-in-out;
 
-        &:first-child {
-          border-top-width: 0;
-          border-inline-end-width: 0;
-          border-bottom-width: 0;
-          border-inline-start-width: 0;
-        }
-
-        &.htCustomMenuRenderer {
+        &.ht-menu__item--custom {
           cursor: auto;
-        }
 
-        &.htDimmed {
-          font-style: normal;
-          color: inherit !important;
-          background-color: inherit !important;
-        }
-
-        &:not(&.htCustomMenuRenderer, &.htDisabled) {
-          &:hover {
-            background: color-mix(in srgb, var(--ht-menu-item-hover-color) var(--ht-menu-item-hover-color-opacity, 100%), transparent) !important;
-            cursor: pointer;
-          }
-
-          &.current:not([aria-expanded="true"]) {
+          &[data-ht-active]:not([aria-expanded="true"]),
+          &[data-ht-active][aria-expanded="true"]:focus:not([data-ht-submenu-focus-pending]) {
             box-shadow: inset 0 0 0 1px var(--ht-accent-color);
-          }
 
-          // In forced colors the two marks above become one outline: the hover background and the
-          // inset shadow are both dropped there. An item whose submenu is open is left unmarked, as
-          // outside forced colors.
-          &:hover,
-          &.current:not([aria-expanded="true"]) {
             @include mixins.forced-colors-item-mark;
           }
         }
 
-        &.htSubmenu {
-          .htItemWrapper {
+        &:not(&.ht-menu__item--custom, &.ht-menu__item--disabled) {
+          &:hover {
+            background: color-mix(in srgb, var(--ht-menu-item-hover-color) var(--ht-menu-item-hover-color-opacity, 100%), transparent);
+          }
+
+          // An item whose submenu is open is left unmarked once the submenu holds the focus. While the item keeps the
+          // focus (a hover opened the submenu), it stays marked, or no item in either menu shows where the keys are.
+          // A submenu the keyboard opened takes the keys at once and the focus 150 ms later; for that wait the item
+          // carries `data-ht-submenu-focus-pending` and stays unmarked, as the submenu's first item is marked.
+          &[data-ht-active]:not([aria-expanded="true"]),
+          &[data-ht-active]:focus:not([data-ht-submenu-focus-pending]) {
+            box-shadow: inset 0 0 0 1px var(--ht-accent-color);
+          }
+
+          // In forced colors the two marks above become one outline: the hover background and the
+          // inset shadow are both dropped there.
+          &:hover,
+          &[data-ht-active]:not([aria-expanded="true"]),
+          &[data-ht-active]:focus:not([data-ht-submenu-focus-pending]) {
+            @include mixins.forced-colors-item-mark;
+          }
+        }
+
+        &.ht-menu__item--submenu {
+          .ht-menu__label {
             margin-inline-end: calc(
               2 * var(--ht-gap-size, 4px) + var(--ht-icon-size)
             );
@@ -299,7 +281,7 @@
             // only one could win, while `translate` and `transform` compose. Not a negative
             // `margin-top` either: a margin is snapped to the layout grid, a translate is not,
             // so on a HiDPI Firefox the margin form lands 1 device px off the 18.1 position.
-            .htSubmenuIcon {
+            .ht-menu__submenu-icon {
               position: absolute;
               top: 50%;
               inset-inline-end: calc(
@@ -310,14 +292,20 @@
           }
         }
 
-        &.htSeparator {
+        &.ht-menu__item--separator {
           border-top: 1px solid var(--ht-border-color);
+          min-height: 0;
           height: 0;
           padding: 0;
           cursor: default;
         }
 
-        &.htDisabled {
+        // The menu's own selector reaches an item only, never a control a custom item renders.
+        &:focus {
+          outline: 0;
+        }
+
+        &.ht-menu__item--disabled {
           color: var(--ht-disabled-color);
           cursor: default;
 
@@ -325,31 +313,30 @@
             background: var(--ht-background-color);
             color: var(--ht-disabled-color);
           }
+
+          // A disabled item is a keyboard stop since 20.0, so the keyboard's place must show on it too.
+          &[data-ht-active] {
+            box-shadow: inset 0 0 0 1px var(--ht-accent-color);
+
+            @include mixins.forced-colors-item-mark;
+          }
         }
 
-        &.htHidden {
-          display: none;
-        }
-
-        // stylelint-disable-next-line handsontable/no-has-selector -- selected state inside the open dropdown menu; the menu does not re-render on grid scroll, so the :has() invalidation cost is not on any hot path.
-        &:has(.htItemWrapper .selected) {
+        // An item that draws the check mark: the renderer sets the modifier, so no `:has()` is needed.
+        &.ht-menu__item--checked {
           background-color: color-mix(in srgb, var(--ht-menu-item-active-color) var(--ht-menu-item-active-color-opacity, 100%), transparent);
         }
 
-        .htItemWrapper {
+        .ht-menu__label {
           margin-inline: calc(2 * var(--ht-gap-size, 4px));
 
-          &::before {
-            vertical-align: text-bottom;
-            margin-right: 12px;
-          }
-
-          // `htMixed` is the third state of a checkable item – drawn where the check mark is
+          // `ht-menu__mark--mixed` is the third state of a checkable item – drawn where the check mark is
           // drawn, in the same color, but with the dash glyph the icons stylesheet maps to it.
-          span.selected,
-          span.htMixed {
-            font-size: 0;
+          span.ht-menu__mark--checked,
+          span.ht-menu__mark--mixed {
+            position: absolute;
             inset: 0;
+            font-size: 0;
 
             .ht-icon {
               position: absolute;
@@ -363,19 +350,7 @@
           }
         }
 
-        div span.selected,
-        div span.htMixed {
-          position: absolute;
-          inset-inline-end: 0;
-        }
       }
-    }
-
-    // Filter
-    .htUIClearAll button:not(.ht-button),
-    .htUISelectAll button:not(.ht-button) {
-      padding: var(--ht-gap-size);
-      display: inline-block;
     }
   }
 
@@ -387,13 +362,11 @@
   // own mirror comes from `.ht-icon--flip-rtl` (`src/styles/components/core/_icon.scss`), applied
   // because the icon is created with `flipInRtl: true`.
   [dir="rtl"].handsontable {
-    &.htDropdownMenu,
-    &.htContextMenu,
-    &.htSheetsBarMenu {
-      table tbody tr td {
-        &.htSubmenu .htItemWrapper .htSubmenuIcon,
-        .htItemWrapper span.selected .ht-icon,
-        .htItemWrapper span.htMixed .ht-icon {
+    &.ht-menu {
+      .ht-menu__list > .ht-menu__item {
+        &.ht-menu__item--submenu .ht-menu__label .ht-menu__submenu-icon,
+        .ht-menu__label span.ht-menu__mark--checked .ht-icon,
+        .ht-menu__label span.ht-menu__mark--mixed .ht-icon {
           inset-inline-end: calc(4 * var(--ht-gap-size));
         }
       }
@@ -406,7 +379,7 @@
   // other script is the name's start. An inline-block span with its own overflow ellipsizes the
   // name at its own end, as the wrapper did while it carried `dir="auto"` itself. `vertical-align: top` keeps
   // the overflow-clipped inline-block from sitting on its bottom edge and growing the row.
-  .handsontable.htSheetsBarMenu table tbody tr td .htItemWrapper .ht-sheets-bar__menu-item-name {
+  .handsontable.ht-menu--sheets .ht-menu__list > .ht-menu__item .ht-menu__label .ht-sheets-bar__menu-item-name {
     display: inline-block;
     max-width: 100%;
     overflow: hidden;
@@ -420,7 +393,7 @@
     border: 0;
   }
 
-  .handsontable.htSheetsBarMenu table tbody tr td .htItemWrapper span.selected {
+  .handsontable.ht-menu--sheets .ht-menu__list > .ht-menu__item .ht-menu__label span.ht-menu__mark--checked {
     margin: 0;
     padding: 0;
     border: 0;

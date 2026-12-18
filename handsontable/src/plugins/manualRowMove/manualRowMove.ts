@@ -159,6 +159,8 @@ export class ManualRowMove extends BasePlugin {
     this.addHook('afterSelection', this.#mover.onSelectionChange);
     this.addHook('afterDeselect', this.#mover.onGridLeft);
     this.addHook('afterUnlisten', this.#mover.onGridLeft);
+    this.addHook('beforeContextMenuShow', this.#mover.onGridLeft);
+    this.addHook('beforeDropdownMenuShow', this.#mover.onGridLeft);
     this.addHook('beforeKeyDown', this.#mover.onBeforeKeyDown);
 
     registerMenuEntries(this, () => createRowMoveItems(this.#mover), { contextMenu: {} });

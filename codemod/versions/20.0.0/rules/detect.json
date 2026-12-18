@@ -225,7 +225,7 @@
       "files": ["css", "js", "template"],
       "requires": "none",
       "precheck": "htUISelectCaption|htUISelectDropdown|htFiltersConditionsMenu",
-      "guide": "the-filter-by-condition-select-is-a-button-with-a-list",
+      "guide": "the-filter-by-condition-select-is-a-combobox-with-a-list",
       "example": {
         "before": "document.querySelectorAll('.htFiltersConditionsMenu tbody td');",
         "after": "document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');"
@@ -233,7 +233,7 @@
       "match": {
         "selector": "\\.htUISelectCaption(?:Label)?(?![\\w-])|\\.htUISelectDropdown(?![\\w-])|\\.htMenu\\.htFiltersConditionsMenu(?![\\w-])|\\.htFiltersConditionsMenu\\.htMenu(?![\\w-])|\\.htFiltersConditionsMenu(?![\\w-])[^,{}'\\\"`]*?(?:(?<![\\w.#-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|htItemWrapper)(?![\\w-]))"
       },
-      "message": "Select the Filter by condition select and its list by the new markup. Handsontable 20.0 renders the select as a button.ht-select whose span.ht-select__value shows the chosen condition, and its list as a ul.ht-listbox with one li.ht-listbox__option per condition inside div.ht-popup.htFiltersConditionsMenu. The .htUISelectCaption, .htUISelectCaptionLabel, and .htUISelectDropdown elements are gone, the list is no menu (.htMenu) and holds no table, so this selector matches nothing. A selector by .htUISelect or .htFiltersConditionsMenu alone still matches, but the .htUISelect wrapper no longer takes the click, the tabindex, or the listbox role: the button inside it does. The migration guide has the new markup."
+      "message": "Select the Filter by condition select and its list by the new markup. Handsontable 20.0 renders the select as a div.ht-select with the combobox role (a button.ht-select with ariaTags off) whose span.ht-select__value shows the chosen condition, and its list as a ul.ht-listbox with one li.ht-listbox__option per condition inside div.ht-popup.htFiltersConditionsMenu. The .htUISelectCaption, .htUISelectCaptionLabel, and .htUISelectDropdown elements are gone, the list is no menu (.htMenu) and holds no table, so this selector matches nothing. A selector by .htUISelect or .htFiltersConditionsMenu alone still matches, but the .htUISelect wrapper no longer takes the click, the tabindex, or the listbox role: the .ht-select inside it does. The migration guide has the new markup."
     },
     {
       "id": "20.0.0/broad-ht-button-selector",
@@ -454,6 +454,78 @@
         ]
       },
       "message": "Replace the Filters keys of the column menu with the 'filters' key. Handsontable 20.0 draws the filter controls as one panel, a section below the menu items. The filter_by_condition, filter_operators, filter_by_condition2, filter_by_value, and filter_action_bar keys are deprecated: until 21.0, a list that names them still places the panel and logs a warning, and 21.0 removes them. List 'filters' in dropdownMenu to place the panel, and pick its parts with filters.panel ('byCondition', 'byValue', 'buttons') and filters.conditions (1 or 2), also per column. A hidden() function or a menu hook that looked for one of these items has nothing to act on, and a part of the panel is a div, no longer a td cell, so a selector that starts with td.htFiltersMenu matches nothing. The panel's buttons, fields, and And/Or radios are the shared controls (button.ht-button, input.ht-input, label.ht-radio), with the 19.x class names on them, so a selector that reaches a button through its 19.x inner input (.htUIButtonOK input), or a field's input as a direct child (.htUIInput > input), matches nothing either. The migration guide has the mapping."
+    },
+    {
+      "id": "20.0.0/menu-list-markup",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["css", "js", "template"],
+      "requires": "none",
+      "precheck": "htContextMenu|htDropdownMenu|htMenu|htSheetsBarMenu",
+      "guide": "menus-are-lists-and-hotmenu-is-removed",
+      "example": {
+        "before": ".handsontable.htContextMenu table tbody tr td.current { font-weight: bold; }",
+        "after": ".handsontable.ht-menu--context .ht-menu__item[data-ht-active] { font-weight: bold; }"
+      },
+      "match": {
+        "selector": "(?:\\.(?:htContextMenu|htDropdownMenu)(?:Sub_[\\w-]*)?|\\.(?:htMenu|htSheetsBarMenu))(?![\\w-])[^,{}'\"`;]*?(?:(?<![\\w.#$-])(?:table|tbody|tr|td)(?![\\w-])|\\.(?:htCore|ht_master|wtHolder|wtHider|wtSpreader)(?![\\w-]))"
+      },
+      "message": "Update this selector for the new markup of the menus. Handsontable 20.0 draws the items of the context menu, the column menu, their submenus, and the sheets bar menus as a ul.ht-menu__list with one li per item, inside the same container, so a table, tbody, tr, td, .htCore, .ht_master, .wtHolder, .wtHider, or .wtSpreader inside a menu matches nothing. Select an item as .ht-menu__item, and the current item with the data-ht-active attribute. The migration guide has the new markup and the new class names."
+    },
+    {
+      "id": "20.0.0/menu-legacy-class-names",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["css", "js", "template"],
+      "requires": "none",
+      "precheck": "htMenu|htContextMenu|htDropdownMenu|htSheetsBarMenu|htItemWrapper|htSubmenuIcon|htCustomMenuRenderer|htSelectionDisabled|htFiltersMenu|htFiltersConditionsMenu|htSelectUI|htUI",
+      "guide": "menus-are-lists-and-hotmenu-is-removed",
+      "example": {
+        "before": ".htDropdownMenu .htFiltersMenuCondition .htUISelect { min-width: 120px; }",
+        "after": ".ht-menu--column .ht-filters-panel__condition .ht-filters-panel__select { min-width: 120px; }"
+      },
+      "match": {
+        "selector": "\\.(?:htMenu|htContextMenu(?:Sub_[\\w-]*)?|htDropdownMenu(?:Sub_[\\w-]*)?|htSheetsBarMenu|htItemWrapper|htSubmenuIcon|htCustomMenuRenderer|htSelectionDisabled|htFiltersMenu(?:Condition|Operators|Value|ActionBar|Label)|htFiltersConditionsMenu|htSelectUI|htUI(?:Select|Input|InputIcon|Radio|RadioIcon|MultipleSelect|MultipleSelectSearch|SelectionControls|SelectAll|ClearAll|Button|ButtonOK|ButtonCancel))(?![\\w-])"
+      },
+      "message": "Move this selector to the new class name when you next change it. Handsontable 20.0 gives the menus and the filter panel of the column menu class names in one style (ht-menu, ht-menu__item, ht-filters-panel__condition, and others). The 19.x class names, such as htMenu, htDropdownMenu, htItemWrapper, htFiltersMenuCondition, and htUISelect, are legacy names: the elements keep them, so this selector keeps working, and the theme still styles the 19.x names of the filter panel, also on markup you build with them yourself. The migration guide has the table of class names."
+    },
+    {
+      "id": "20.0.0/menu-hot-menu",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "menus-are-lists-and-hotmenu-is-removed",
+      "example": {
+        "before": "const [row] = menu.hotMenu.getSelectedLast();\nconst cell = menu.hotMenu.getCell(row, 0);",
+        "after": "const index = menu.getSelectedIndex();\nconst item = menu.getItemElement(index);"
+      },
+      "match": {
+        "regex": "\\.\\s*hotMenu(?![\\w$])|\\[\\s*['\"]hotMenu['\"]\\s*\\]|\\{[^{}]*\\bhotMenu\\b[^{}]*\\}\\s*=\\s*[A-Za-z_$]",
+        "code": true
+      },
+      "message": "Replace this read of hotMenu. Handsontable 20.0 draws a menu as a list, with no Handsontable instance of its own, so hotMenu is undefined. Read the menu through its own methods: getSelectedItem() returns the highlighted item, getSelectedIndex() its index, getItemElement() the li of an item, and getNavigator() moves the highlight. A custom item renderer gets the grid the menu belongs to as its first argument. The migration guide has the details."
+    },
+    {
+      "id": "20.0.0/menu-table-border-width",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js"],
+      "requires": "hot-file",
+      "guide": "menus-are-lists-and-hotmenu-is-removed",
+      "example": {
+        "before": "const width = menu.tableBorderWidth;",
+        "after": "const width = parseInt(getComputedStyle(menu.container.querySelector('.ht-menu__list')).borderWidth, 10);"
+      },
+      "match": {
+        "regex": "\\.\\s*tableBorderWidth(?![\\w$])|\\[\\s*['\"]tableBorderWidth['\"]\\s*\\]|\\{[^{}]*\\btableBorderWidth\\b[^{}]*\\}\\s*=\\s*[A-Za-z_$]",
+        "code": true
+      },
+      "message": "Replace this read of tableBorderWidth. Handsontable 20.0 draws a menu as a list, with no table, so the getter is removed. The theme draws the menu box on ul.ht-menu__list: read the border width from the computed style of that element. The migration guide has the details."
     }
   ]
 }

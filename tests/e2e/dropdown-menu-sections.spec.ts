@@ -182,8 +182,17 @@ test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, 
 
     await expect(grid.noteField).toBeFocused();
 
-    // "Alignment" opens its submenu on a press and keeps the menu open.
+    // A press on "Alignment" opens its submenu and gives it the keys, as Enter does, and keeps the menu open. The
+    // keys are the items' again, not the section's: ArrowDown moves in the submenu, ArrowLeft returns to the item.
     await grid.item('Alignment').click();
+    await page.keyboard.press('ArrowDown');
+
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Left');
+
+    await page.keyboard.press('ArrowLeft');
+
+    await expect.poll(() => grid.highlightedItem()).toBe('Alignment');
+
     await page.keyboard.press('ArrowDown');
 
     await expect.poll(() => grid.highlightedItem()).toBe('Clear column');
@@ -222,6 +231,18 @@ test.describe('column menu sections', { tag: [THEMES_TAG, CROSS_BROWSER_TAG] }, 
 
     await expect(grid.popup).toBeHidden();
     await expect(grid.cell(0, 1)).toBeFocused();
+  });
+
+  // The list of the items is `hidden`, and the menu stylesheet's `display: block` must not draw it back (an empty
+  // box with the list's padding above the section).
+  test('draws no list of items in a menu that lists no item', async() => {
+    await grid.goto({ noItems: true });
+    await grid.openWithKeyboard(1);
+
+    const list = grid.popup.locator(':scope > .ht-menu__list');
+
+    await expect(list).toHaveAttribute('hidden', '');
+    expect(await list.evaluate(element => getComputedStyle(element).display)).toBe('none');
   });
 
   test('Tab past the last control closes a menu that lists no item', async({ page }) => {

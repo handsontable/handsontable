@@ -79,14 +79,14 @@ test.describe('filter panel as a section of the column menu', { tag: CROSS_BROWS
     await grid.openMenuOnly(0, 0);
 
     await expect(grid.menuRows).toHaveCount(1);
-    await expect(grid.menu.locator('.htFiltersMenuSection')).toBeVisible();
+    await expect(grid.menu.locator('.ht-filters-panel')).toBeVisible();
 
     await grid.escapeMenu();
     await grid.updateSettings('{ dropdownMenu: ["col_left", "col_right"] }');
     await grid.openMenuOnly(0, 0);
 
     await expect(grid.menuRows).toHaveCount(2);
-    await expect(grid.menu.locator('.htFiltersMenuSection')).toHaveCount(0);
+    await expect(grid.menu.locator('.ht-filters-panel')).toHaveCount(0);
   });
 
   test('keeps a 19.x list of the deprecated keys working, and warns once that they are deprecated', async({ page }) => {
@@ -103,8 +103,8 @@ test.describe('filter panel as a section of the column menu', { tag: CROSS_BROWS
 
     // The keys place the panel and pick its parts: one condition and the buttons, as in 19.x.
     await expect(grid.menuRows).toHaveCount(1);
-    await expect(grid.menu.locator('.htFiltersMenuSection')).toBeVisible();
-    await expect(grid.menu.locator('.htFiltersMenuSection > div')).toHaveClass([
+    await expect(grid.menu.locator('.ht-filters-panel')).toBeVisible();
+    await expect(grid.menu.locator('.ht-filters-panel > div')).toHaveClass([
       /htFiltersMenuCondition/,
       /htFiltersMenuActionBar/,
     ]);

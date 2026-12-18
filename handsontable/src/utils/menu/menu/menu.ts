@@ -3,31 +3,36 @@ import type { GridSettings } from '../../../core/settings';
 import type { MenuItemConfig } from '../types';
 import { Positioner } from './positioner';
 import { createMenuNavigator } from './navigator';
-import { refreshFocusCatchers } from '../../../focusManager/scopeManager';
+import type { MenuNavigator } from './navigator';
+import { refreshFocusCatchers, isFocusScopeEnabled } from '../../../focusManager/scopeManager';
 import { createKeyboardShortcutsCtrl } from './shortcuts';
-import { linkKeyDownSource } from '../../../shortcuts/keyDownState';
 import { SEPARATOR, NO_ITEMS, predefinedItems } from './../predefinedItems';
 import {
+  countMenuItemPositions,
   filterSeparators,
-  hasSubMenu,
   isItemHidden,
   normalizeSelection,
   isItemSubMenu,
   isItemDisabled,
   isItemSeparator,
+  isItemSelectionDisabled,
   returnFocusToGrid,
 } from './utils';
+import type { MenuItemLike } from './utils';
 import { getRectInViewportOf } from '../utils';
 import EventManager from '../../../eventManager';
+import { injectCoreStyles } from '../../stylesHandler';
+import { isRootInstance } from '../../rootInstance';
 import { createPopupFollower } from '../../ui/popup/follower';
 import type { PopupFollower } from '../../ui/popup/follower';
 import { isInsidePopupAnchoredIn } from '../../ui/popup/marker';
-import { arrayEach, arrayFilter, arrayReduce } from '../../../helpers/array';
+import { arrayFilter } from '../../../helpers/array';
 import { isWindowsOS, isMobileOrIpadOS } from '../../../helpers/browser';
 import {
   addClass,
   empty,
   eventTargetEl,
+  getComposedEventTargetEl,
   getDeepActiveElement,
   isChildOf,
   isHTMLElement,
@@ -35,7 +40,6 @@ import {
   getParentWindow,
   hasClass,
   setAttribute,
-  outerHeight,
   removeClass,
 } from '../../../helpers/dom/element';
 import { hasTouchList, isRightClick } from '../../../helpers/dom/event';
@@ -44,13 +48,19 @@ import { isDefined } from '../../../helpers/mixed';
 import { mixin } from '../../../helpers/object';
 import localHooks from '../../../mixins/localHooks';
 import { createMenuItemRenderer } from './menuItemRenderer';
+import { createListView } from '../../ui/list/listView';
+import type { ListItem, ListView } from '../../ui/list/types';
 import { getTabbableSectionElements, mountMenuSections } from './sections';
 import type { MenuSection, MountedMenuSections } from './sections';
-import { markOwnTablesAsPresentational, removeOwnHoldersTabIndex } from '../../a11yNestedGrid';
+import {
+  MENU_CLASS, LEGACY_MENU_CLASS, MENU_LIST_CLASS, MENU_ITEM_ACTIVE_ATTRIBUTE, LEGACY_CURRENT_CLASS,
+  MENU_SUBMENU_MODIFIER,
+} from './classNames';
 import {
   A11Y_EXPANDED,
   A11Y_LABEL,
   A11Y_MENU,
+  A11Y_PRESENTATION,
   A11Y_TABINDEX,
 } from '../../../helpers/a11y';
 
@@ -62,6 +72,12 @@ const MIN_WIDTH = 215;
  * would kill the sub-menu mid-move (DEV-66).
  */
 const SUB_MENU_HOVER_DELAY = 300;
+// How long a submenu the keyboard opened waits before it takes the DOM focus, in milliseconds. Its keys and its current
+// item are its own at once. Measured with VoiceOver in WebKit: at 0 and 50 ms it announced the parent item's expanded
+// state and not the submenu's first item, at 150 ms the first item, on every try.
+const SUB_MENU_FOCUS_DELAY = 150;
+// Set on a parent's item while its submenu holds the keys and waits out `SUB_MENU_FOCUS_DELAY`; read by the stylesheet.
+const SUB_MENU_FOCUS_PENDING_ATTRIBUTE = 'data-ht-submenu-focus-pending';
 /**
  * The elements a custom item renderer can put in a row that act on a tap's `click`, so the menu
  * leaves that tap's mouse events to the browser.
@@ -75,6 +91,41 @@ const SECTIONS_SHORTCUTS_CONTEXT = 'sections';
  * Marks the container of a menu that shows sections, for the stylesheet.
  */
 const SECTIONS_ATTRIBUTE = 'data-ht-sections';
+/**
+ * The class of the list that holds a menu's items.
+ */
+const ITEMS_LIST_CLASS_NAME = MENU_LIST_CLASS;
+
+let menuIdCounter = 0;
+/**
+ * The ids of the destroyed top-level menus. The grid's shortcut manager keeps a context for the grid's life, so a
+ * new menu takes a free id, and with it the context a destroyed menu left, instead of adding one more.
+ */
+const freeMenuIds: number[] = [];
+
+/**
+ * Returns an id for a top-level menu, for the names of its shortcuts context and focus scope.
+ *
+ * @returns {number}
+ */
+function nextMenuId() {
+  const freeId = freeMenuIds.shift();
+
+  if (freeId !== undefined) {
+    return freeId;
+  }
+
+  menuIdCounter += 1;
+
+  return menuIdCounter;
+}
+
+/**
+ * One drawn item of a menu, as the list view keys it.
+ */
+interface MenuListItem extends ListItem {
+  item: MenuItemLike;
+}
 
 /**
  * Type guard that checks whether the provided value has a readable `name` property.
@@ -116,6 +167,11 @@ interface MenuOptions {
   name: string | null;
   ariaLabel: string | (() => string) | null;
   className: string;
+  /**
+   * The kind of the menu, written as the `ht-menu--<variant>` modifier of the container (`context`, `column`,
+   * `sheets`). A submenu takes its parent's.
+   */
+  variant: string | null;
   keepInViewport: boolean;
   scrollInViewport: boolean;
   standalone: boolean;
@@ -146,8 +202,8 @@ interface MenuOptions {
  * @property {number} [minWidth=MIN_WIDTH] The minimum width.
  * @property {HTMLElement} [container] The container.
  * @property {Function} [sections=null] Returns the sections to draw beside the items for one open (`MenuSection` in
- * `sections.ts`). Called on each open, after the items are filtered. While a section shows, the menu grid is built
- * in an element of its own inside the container, the container is a `group` named by `ariaLabel`, and the items'
+ * `sections.ts`). Called on each open, after the items are filtered. While a section shows, the list of the items
+ * is the `menu`, the container is a `group` named by `ariaLabel`, and the items'
  * `menu` is named by `itemsAriaLabel`.
  * @property {string|Function} [itemsAriaLabel=null] The accessible name of the items while a section shows, or a
  * function that returns it.
@@ -190,17 +246,30 @@ export class Menu {
    */
   declare positioner: Positioner;
   /**
-   * The instance of the Handsontable that is used as a menu.
+   * The name of the menu's shortcuts context in the host grid's shortcut manager, and of its focus scope.
+   * A top-level menu has one of its own; a submenu takes its parent's name with `:sub`, so the contexts
+   * of the submenus a menu opens over its life are one per depth, not one per submenu.
    *
-   * @type {Core}
+   * @type {string}
    */
-  hotMenu: HotInstance | null = null;
+  declare shortcutsContextName: string;
   /**
-   * The collection of the Handsontable instances that are used as sub-menus.
+   * The collection of the menus that are used as sub-menus, by the key of the item that opens them.
    *
    * @type {object}
    */
-  hotSubMenus: Record<string, Menu> = {};
+  subMenus: Record<string, Menu> = {};
+
+  /**
+   * The same collection under its name from before 20.0, when every menu was a Handsontable grid. Kept as a
+   * legacy alias: it returns the object `subMenus` holds.
+   *
+   * @type {object}
+   */
+  get hotSubMenus(): Record<string, Menu> {
+    return this.subMenus;
+  }
+
   /**
    * If the menu acts as the sub-menu then this property contains the reference to the parent menu.
    *
@@ -234,7 +303,44 @@ export class Menu {
    *
    * @type {Paginator}
    */
-  #navigator: ReturnType<typeof createMenuNavigator> | null = null;
+  #navigator: MenuNavigator | null = null;
+  /**
+   * The list the open menu draws its items in: `ul` with one `li` per item.
+   */
+  #list: ListView | null = null;
+  /**
+   * The items the open menu draws, in order: the menu's items with the hidden ones and the extra separators
+   * taken out.
+   */
+  #items: MenuItemLike[] = [];
+  /**
+   * The index of the current (highlighted) item, or `-1`.
+   */
+  #currentIndex = -1;
+  /**
+   * Whether the menu's focus scope is registered with the host grid.
+   */
+  #hasFocusScope = false;
+  /**
+   * Whether the pointer pressed an item of this menu and has not released it yet.
+   */
+  #isPressingItem = false;
+  /**
+   * Whether the last release on an item ran a command that closes the menu.
+   */
+  #shouldAutoCloseMenu = false;
+  /**
+   * Removes the listeners the open menu added to its list.
+   */
+  #listListenerRemovers: (() => void)[] = [];
+  /**
+   * The shortcuts context of the host grid when the menu opened (a root menu only).
+   */
+  #contextBeforeOpen: string | null = null;
+  /**
+   * The focus scope of the host grid that was active when the menu opened (a root menu only).
+   */
+  #scopeBeforeOpen: string | null = null;
   /**
    * The controller module that allows extending the keyboard shortcuts for the menu.
    *
@@ -243,17 +349,12 @@ export class Menu {
   #shortcutsCtrl: ReturnType<typeof createKeyboardShortcutsCtrl> | null = null;
   /**
    * Where the menu is in its open/close cycle. `isOpened()` and `isClosed()` read this and nothing
-   * else - never `hotMenu`, which is assigned partway through opening and cleared partway through
+   * else - never whether the list exists, which is assigned partway through opening and cleared partway through
    * closing, so it said "open" about a menu that could not be driven yet (DEV-41).
    *
    * @type {string}
    */
   #lifecycle: MenuLifecycle = 'closed';
-  /**
-   * Removes the link that makes a key the menu's grid handles count as a key of the host grid
-   * (`linkKeyDownSource()`), set while the menu's grid exists.
-   */
-  #unlinkKeyDownSource: () => void = () => {};
   /**
    * Set by `destroy()`. A build already in flight stops instead of finishing into a menu that
    * nothing holds any more.
@@ -264,12 +365,6 @@ export class Menu {
    * built and destroyed on every hover, and each one adds its own.
    */
   #onAfterSetTheme: (themeName: string, firstRun: boolean) => void;
-  /**
-   * The border width of the table used in the menu.
-   *
-   * @type {number}
-   */
-  #tableBorderWidth: number | undefined;
   /**
    * Provides the current anchor rectangle for scroll-follow repositioning, or `null`
    * when the anchor is no longer rendered. Set through `setPosition()`.
@@ -333,6 +428,27 @@ export class Menu {
    *
    * @type {Function|null}
    */
+  /**
+   * Whether `open()` gives the menu the focus and the keys. A submenu a hover opens leaves both with its parent.
+   */
+  #focusOnOpen = true;
+  /**
+   * The row of the parent's item that opened this submenu. `-1` for a top-level menu.
+   */
+  #anchorRow = -1;
+  /**
+   * The id in the names of a top-level menu's shortcuts context and focus scope. Freed by `destroy()`.
+   */
+  #menuId: number | null = null;
+  /**
+   * Whether the DOM focus waits `SUB_MENU_FOCUS_DELAY` before it enters this submenu, while its keys and its
+   * current item move at once (a submenu the keyboard opened). VoiceOver announced the parent item's expanded state
+   * and not the submenu's first item when the focus entered nodes built in the same task.
+   */
+  #deferFocus = false;
+  /**
+   *
+   */
   #delayedOpenSubMenu: (((...args: unknown[]) => unknown) & { cancel: () => void }) | null = null;
   /**
    * The sections resolved for the current open. Empty while the menu shows its items only.
@@ -357,7 +473,7 @@ export class Menu {
    */
   #hoveredRowInSections = -1;
   /**
-   * The row of the item the last `mouseover` named, or `-1` once the pointer is off that cell. It counts as
+   * The row of the item the last `mouseover` named, or `-1` once the pointer is off that item. It counts as
    * pointed at only once a `mousemove` follows.
    */
   #rowUnderPointer = -1;
@@ -366,6 +482,10 @@ export class Menu {
    * sections wrote none.
    */
   #containerAriaBeforeSections: { role: string | null; label: string | null } | null = null;
+  /**
+   * The role and the name the container had before the menu made it its `menu` (a menu with no section).
+   */
+  #containerAriaBeforeItems: { role: string | null; label: string | null } | null = null;
   /**
    * The item row that was highlighted when the focus went to the sections, so a Tab back to the items
    * highlights it again. `-1` for none.
@@ -392,21 +512,6 @@ export class Menu {
   #follower: PopupFollower;
 
   /**
-   * Getter for the table border width.
-   * This getter retrieves the border width of the table used in the menu.
-   *
-   * @returns {number} The border width of the table in pixels.
-   */
-  get tableBorderWidth() {
-    if (this.#tableBorderWidth === undefined && this.hotMenu) {
-      this.#tableBorderWidth = parseInt(this.hotMenu.rootWindow
-        .getComputedStyle(this.hotMenu.view._wt.wtTable.TABLE).borderWidth, 10);
-    }
-
-    return this.#tableBorderWidth;
-  }
-
-  /**
    * @param {Core} hotInstance Handsontable instance.
    * @param {MenuOptions} [options] Menu options.
    */
@@ -417,6 +522,7 @@ export class Menu {
       name: null,
       ariaLabel: null,
       className: '',
+      variant: null,
       keepInViewport: true,
       scrollInViewport: false,
       standalone: false,
@@ -430,6 +536,14 @@ export class Menu {
     this.container = this.createContainer(this.options.name);
     this.positioner = new Positioner(this.options.keepInViewport, this.options.scrollInViewport);
     this.parentMenu = this.options.parent || null;
+
+    if (!this.parentMenu) {
+      this.#menuId = nextMenuId();
+    }
+
+    this.shortcutsContextName = this.parentMenu
+      ? `${this.parentMenu.shortcutsContextName}:sub`
+      : `menu:${this.#menuId}`;
 
     this.eventManager = new EventManager(this);
     // No resize listener: a resize that leaves the grid where it was on the page leaves the menu where it opened. A
@@ -559,37 +673,123 @@ export class Menu {
       return null;
     }
 
-    const rowIndex = this.hotMenu!.getSelectedActive()![0];
-
-    return this.#getSourceDataAtRow<Record<string, unknown>>(rowIndex);
+    return this.#getItemAt(this.#currentIndex);
   }
 
   /**
-   * Returns the position (row index) of the menu item identified by the provided `key` within the
+   * Returns the index of the selected (highlighted) item among the items the open menu draws, or `-1`.
+   *
+   * @returns {number}
+   */
+  getSelectedIndex(): number {
+    return this.#currentIndex;
+  }
+
+  /**
+   * Returns the position (index) of the menu item identified by the provided `key` within the
    * currently rendered menu. Before rendering, `filterSeparators()` and the hidden-item filter run
    * over `menuItems`, so the rendered list can differ from the raw `menuItems` collection - callers
-   * that need an index matching the rendered rows must use this method instead of reading
+   * that need an index matching the rendered items must use this method instead of reading
    * `menuItems` directly. Falls back to `menuItems` when the menu has not been rendered yet.
    *
    * @param {string} key The menu item key to look up.
-   * @returns {number} The item row index, or `-1` when the item is not found.
+   * @returns {number} The item index, or `-1` when the item is not found.
    */
   getItemPositionByKey(key: string): number {
-    const items = (this.hotMenu?.getSourceData() ?? this.menuItems ?? []) as unknown as { key?: string }[];
+    const items = (this.#list ? this.#items : this.menuItems ?? []) as unknown as { key?: string }[];
 
     return items.findIndex(item => item.key === key);
   }
 
   /**
-   * Returns the source data at the provided row index typed as `T`.
+   * Returns the items the open menu draws, in order: the menu's items with the hidden ones and the extra
+   * separators taken out. Empty while the menu is closed.
    *
-   * @param {number} row Row index.
-   * @returns {T | null} The source data entry or `null` when the row is not available.
+   * @returns {object[]}
    */
-  #getSourceDataAtRow<T extends Record<string, unknown>>(row: number): T | null {
-    const data = this.hotMenu?.getSourceDataAtRow(row);
+  getDrawnItems(): Record<string, unknown>[] {
+    return this.#items.slice() as unknown as Record<string, unknown>[];
+  }
 
-    return data ? data as T : null;
+  /**
+   * Returns the element of a drawn item, or `null`.
+   *
+   * @param {number} index The index of the item among the drawn items.
+   * @returns {HTMLLIElement|null}
+   */
+  getItemElement(index: number): HTMLLIElement | null {
+    return this.#list?.getItemElement(index) ?? null;
+  }
+
+  /**
+   * Returns the number of items a Page Up or Page Down moves by: the drawn items, separators included, whose boxes
+   * fit in the menu's visible height, counted from the item the move starts at, in the direction of the move, at least one. The
+   * navigator steps by index and a separator is an index of its own, 1px tall, so a count made from the height of
+   * one item stopped a page short of the end in a menu with separators.
+   *
+   * @param {number} [direction=1] `1` for Page Down, `-1` for Page Up.
+   * @returns {number}
+   */
+  countVisibleItems(direction = 1): number {
+    const list = this.#list?.element;
+
+    if (!list || this.#items.length === 0) {
+      return 1;
+    }
+
+    const visibleHeight = Math.min(list.clientHeight, this.container.ownerDocument.documentElement.clientHeight);
+    const items = list.children;
+    let filled = 0;
+    let count = 0;
+
+    // The navigator's cursor, which a resting pointer moves without making the item current: the move starts there.
+    const start = Math.max(0, this.getNavigator()?.getCurrentPage() ?? -1);
+
+    for (let index = start; index >= 0 && index < items.length; index += direction) {
+      filled += (items[index] as HTMLElement).offsetHeight;
+
+      if (filled > visibleHeight) {
+        break;
+      }
+
+      count += 1;
+    }
+
+    return Math.max(1, count);
+  }
+
+  /**
+   * Scrolls the open menu so the item is in view, with the item at the top of the list when it can be.
+   *
+   * @param {number} index The index of the item among the drawn items.
+   */
+  revealItem(index: number) {
+    const element = this.getItemElement(index);
+    const list = this.#list?.element;
+
+    if (!element || !list) {
+      return;
+    }
+
+    // The item's place in the scrolled content, measured from the top of the list's content box, so the list's own
+    // padding is not counted as a distance to scroll.
+    const paddingTop = Number.parseFloat(list.ownerDocument.defaultView!.getComputedStyle(list).paddingTop) || 0;
+    const itemTop = element.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop +
+      list.scrollTop - paddingTop;
+
+    list.scrollTop = Math.max(0, itemTop);
+  }
+
+  /**
+   * Returns the drawn item at an index.
+   *
+   * @param {number} index The index of the item among the drawn items.
+   * @returns {object|null}
+   */
+  #getItemAt<T extends Record<string, unknown>>(index: number): T | null {
+    const item = index >= 0 ? this.#items[index] : undefined;
+
+    return item ? item as unknown as T : null;
   }
 
   /**
@@ -598,7 +798,7 @@ export class Menu {
    * @returns {boolean}
    */
   hasSelectedItem() {
-    return Array.isArray(this.hotMenu!.getSelectedActive());
+    return this.#currentIndex >= 0 && this.#currentIndex < this.#items.length;
   }
 
   /**
@@ -631,7 +831,7 @@ export class Menu {
       this.#open();
     } finally {
       // `#open()` sets `opened` in one place only, once the menu can be driven. Every other exit -
-      // the empty-items return, a throw from an item callback or from the menu grid, or anything
+      // the empty-items return, a throw from an item callback or from drawing the list, or anything
       // added later - arrives here still `opening`, so the menu cannot be left claiming to be open.
       if (this.#lifecycle === 'opening') {
         this.#lifecycle = 'closed';
@@ -646,10 +846,9 @@ export class Menu {
     this.runLocalHooks('beforeOpen');
 
     this.#delayedOpenSubMenu = debounce(
-      (...args: unknown[]) => this.openSubMenu(args[0] as number),
+      (...args: unknown[]) => this.openSubMenu(args[0] as number, { focus: false }),
       SUB_MENU_HOVER_DELAY,
     );
-    const minWidthOfMenu = (Number(this.options.minWidth) || MIN_WIDTH);
     let noItemsDefined = false;
 
     let filteredItems = arrayFilter<Record<string, unknown>>(this.menuItems!, (item) => {
@@ -681,163 +880,11 @@ export class Menu {
     filteredItems = filterSeparators(filteredItems);
     this.#sections = sections;
 
-    let shouldAutoCloseMenu = false;
-
-    const settings = {
-      data: filteredItems,
-      colHeaders: false,
-      autoColumnSize: true,
-      autoWrapRow: false,
-      modifyColWidth(width: number) {
-        if (isDefined(width) && width < minWidthOfMenu) {
-          return minWidthOfMenu;
-        }
-
-        return width;
-      },
-      autoRowSize: false,
-      readOnly: true,
-      editor: false,
-      copyPaste: false,
-      hiddenRows: true,
-      maxCols: 1,
-      columns: [{
-        data: 'name',
-        renderer: createMenuItemRenderer(this.hot),
-      }],
-      renderAllRows: true,
-      fragmentSelection: false,
-      outsideClickDeselects: false,
-      disableVisualSelection: 'area',
-      layoutDirection: this.hot.isRtl() ? 'rtl' : 'ltr',
-      ariaTags: false,
-      themeName: this.hot.getCurrentThemeName(),
-      // A `uiContainer` can put the menu in another document; inject there exactly when the host injected.
-      injectCoreCss: this.hot.stylesHandler.isCoreCssInjectionEnabled(),
-      modifyRowHeight: (rowHeight: number, visualRowIndex: number) => {
-        const item = this.#getSourceDataAtRow<MenuItemConfig>(visualRowIndex);
-
-        return item && item.name === SEPARATOR ? 1 : rowHeight;
-      },
-      beforeRefreshDimensions: () => false,
-      beforeOnCellMouseOver: (event: MouseEvent, coords: { row: number; col: number }) => {
-        // See the matching guard in `afterOnCellMouseOver` below — keeps the keyboard
-        // (PageUp/PageDown) page-cursor base row from silently drifting to whatever row
-        // the spurious hover lands on.
-        if (this.#suppressHoverSubMenuToggle) {
-          return;
-        }
-
-        this.#navigator!.setPageCursorAt(coords.row);
-
-        this.#rowUnderPointer = coords.row;
-      },
-      beforeOnCellMouseOut: () => {
-        this.#rowUnderPointer = -1;
-      },
-      afterOnCellMouseOver: (event: MouseEvent, coords: { row: number; col: number }) => {
-        // Dropped, not deferred: a genuine hover that lands on a new row while this
-        // window is armed gets no submenu toggle at all — the user has to cross another
-        // row boundary (a fresh `mouseover`) for the hover to register. Rare in practice
-        // (the window is 2 frames) and preferable to replaying a possibly-stale coords.row
-        // once the window closes.
-        if (this.#suppressHoverSubMenuToggle) {
-          return;
-        }
-
-        if (this.isAllSubMenusClosed()) {
-          // The two timers are alternatives, never both in flight: a switch left armed by an
-          // earlier hover would fire after this open and replace the sub-menu the pointer is
-          // resting on.
-          this.#clearSubMenuSwitchTimer();
-          this.#delayedOpenSubMenu!(coords.row);
-
-          return;
-        }
-
-        // Back on the row whose sub-menu is open — drop any pending switch. Without this the
-        // hover would close and immediately recreate the sub-menu the pointer is already heading
-        // for, which reads as a flash.
-        // Asked of the sub-menu itself rather than of a remembered row index: `hotSubMenus` keeps
-        // its entry after Escape or ArrowLeft (those call `close()` on the sub-menu, not
-        // `closeSubMenu()` here), so a remembered index would still name this row and the early
-        // return would leave the anchor permanently unresponsive to the mouse. `isOpened()` is
-        // false there, so the hover falls through to the switch below, which reopens it.
-        if (this.#isSubMenuOpenAtRow(coords.row)) {
-          this.#clearSubMenuSwitchTimer();
-
-          return;
-        }
-
-        this.#scheduleSubMenuSwitch(coords.row);
-      },
-      afterOnCellContextMenu: (event: MouseEvent) => {
-        event.preventDefault();
-
-        // On the Windows platform, the "contextmenu" is triggered after the "mouseup" so that's
-        // why the closing menu is here. (#6507#issuecomment-582392301).
-        if (isWindowsOS() && shouldAutoCloseMenu && this.hasSelectedItem()) {
-          this.close(true);
-        }
-      },
-      afterSelection: (
-        row: number, column: number, row2: number, column2: number, preventScrolling: { value: boolean }
-      ) => {
-        // do not scroll the viewport when mouse clicks on partially visible menu item
-        if (this.hotMenu!.view.isMouseDown()) {
-          preventScrolling.value = true;
-        }
-
-        // A press on an item while the keyboard was in the sections: the items answer the keys again.
-        if (this.#keyboardInSections) {
-          this.#keyboardInSections = false;
-          this.#shortcutsCtrl?.listen();
-        }
-
-        this.runLocalHooks('afterSelectionChange', this.getSelectedItem());
-      },
-      beforeOnCellMouseUp: (event: MouseEvent) => {
-        shouldAutoCloseMenu = false;
-
-        if (this.hasSelectedItem() && !this.#isPressOnFocusedControl(event)) {
-          shouldAutoCloseMenu = !this.isCommandPassive(this.getSelectedItem()!);
-
-          if (shouldAutoCloseMenu) {
-            this.#endTapBeforeCommand(event);
-          }
-
-          this.executeCommand(event);
-        }
-      },
-      afterOnCellMouseUp: (event: MouseEvent) => {
-        // If the code runs on the other platform than Windows, the "mouseup" is triggered
-        // after the "contextmenu". So then "mouseup" closes the menu. Otherwise, the closing
-        // menu responsibility is forwarded to "afterOnCellContextMenu" callback (#6507#issuecomment-582392301).
-        if ((!isWindowsOS() || !isRightClick(event)) && shouldAutoCloseMenu && this.hasSelectedItem()) {
-          // The timeout is necessary only for mobile devices. For desktop, the click event that is fired
-          // right after the mouseup event gets the event element target the same as the mouseup event.
-          // For mobile devices, the click event is triggered with native delay (~300ms), so when the mouseup
-          // event hides the tapped element, the click event grabs the element below. As a result, the filter
-          // by condition menu is closed and immediately open on tapping the "None" item.
-          if (isMobileOrIpadOS()) {
-            this.hot._registerTimeout(() => this.close(true), 325);
-          } else {
-            this.close(true);
-          }
-        }
-      },
-      afterUnlisten: () => {
-        // Restore menu focus, fix for `this.instance.unlisten();` call in the tableView.js@260 file.
-        // This prevents losing table responsiveness for keyboard events when filter select menu is closed (#6497).
-        if (!this.hasSelectedItem() && this.isOpened()) {
-          this.hotMenu!.listen();
-        }
-      },
-    };
+    this.#items = filteredItems as MenuItemLike[];
 
     // Everything this menu takes hold of is acquired from here on, and `#rollbackFailedOpen()`
     // releases all of it on a throw: the HOST grid's `outsideClickDeselects`, the visible container,
-    // the document scroll listeners and the menu grid. Acquiring anything above this line leaks it
+    // the document scroll listeners and the list of the items. Acquiring anything above this line leaks it
     // instead, because `close()` bails unless the menu is open. Painting the items runs application
     // code again - `name()`, `disabled()`, `checked()` and `ariaLabel()` - and the menu still cannot
     // be stranded "open" (DEV-41): that is set only at the commit point below.
@@ -848,7 +895,7 @@ export class Menu {
       // Shown only once the item list is settled. Above this line the menu can still bail - the
       // empty-items return, or a throw from an item's own `hidden()` callback inside the filter -
       // and either used to leave an empty, themed box sitting over the page. It still has to happen
-      // before `hotMenu.init()` below, because `updateMenuDimensions()` measures the rendered rows
+      // before the list is built below, because `updateMenuDimensions()` measures the rendered items
       // and a `display: none` container measures as zero.
       this.container.removeAttribute('style');
       this.container.style.display = 'block';
@@ -866,22 +913,30 @@ export class Menu {
         OPEN_MENUS_ANCHORED_IN_MENUS.get(this.hot)!.add(this);
       }
 
-      this.hotMenu = new (
-        this.hot.constructor as new (element: HTMLElement, settings: object) => HotInstance
-      )(this.container, settings);
-      // The highlighted item holds the DOM focus, and `aria-selected` is not supported on a menu item
-      // role, so the menu grid writes no attribute on its selected cells. Set before `init()`, so the
-      // first draw already reads the empty list.
-      this.hotMenu.selection.highlight.setCellAttributes([]);
-      this.hotMenu.addHook('afterInit', () => this.onAfterInit());
-      this.hotMenu.init();
-      this.#unlinkKeyDownSource = linkKeyDownSource(
-        this.hot.getShortcutManager(), this.hotMenu.getShortcutManager(),
-      );
+      // A menu in a `uiContainer` of another document (an iframe's parent page) gets the core styles there too:
+      // the host's own injection reaches its own document only. The nested grid of 19.x injected them itself.
+      const { ownerDocument } = this.container;
 
-      this.#navigator = createMenuNavigator(this.hotMenu as unknown as Record<string, Function>);
+      if (ownerDocument !== this.hot.rootDocument && this.hot.stylesHandler.isCoreCssInjectionEnabled()) {
+        injectCoreStyles(ownerDocument);
+      }
+
+      this.#buildList();
+      this.#navigator = this.#createNavigator();
       this.#shortcutsCtrl = createKeyboardShortcutsCtrl(this);
-      this.#shortcutsCtrl.listen();
+
+      if (!this.isSubMenu() && isRootInstance(this.hot)) {
+        this.#contextBeforeOpen = this.hot.getShortcutManager().getActiveContextName();
+        this.#scopeBeforeOpen = this.hot.getFocusScopeManager().getActiveScopeId();
+      }
+
+      this.#registerFocusScope();
+      this.#listenForFocusOutsideTheGrid();
+
+      // A submenu a hover opened leaves the keys with its parent until it takes the focus (`#focusOnOpen`).
+      if (this.#focusOnOpen) {
+        this.#shortcutsCtrl.listen();
+      }
       this.#mountSections();
     } catch (error) {
       this.#rollbackFailedOpen();
@@ -899,17 +954,529 @@ export class Menu {
       return;
     }
 
-    // The commit point. From here the menu grid, the navigator and the keyboard controller all
+    // The commit point. From here the list of the items, the navigator and the keyboard controller all
     // exist - exactly what `isOpened()` promises its callers.
     this.#lifecycle = 'opened';
 
-    this.focus();
+    // A submenu a hover opened leaves the focus and the keys on its parent's item: the pointer is not the
+    // keyboard, and a screen reader that moves the mouse pointer after its cursor (VoiceOver can) would otherwise
+    // have the focus pulled into the submenu each time it reached an item that opens one.
+    if (this.#focusOnOpen && this.#deferFocus) {
+      this.listen();
+      // The parent's item keeps the DOM focus for the delay while this submenu's first item already shows where the
+      // keys are, so the parent's item drops its focus mark until the focus follows.
+      this.#markAnchorFocusPending(true);
+      this.hot._registerTimeout(() => {
+        this.#deferFocus = false;
+        this.#markAnchorFocusPending(false);
+
+        if (this.isOpened()) {
+          this.focus();
+        }
+      }, SUB_MENU_FOCUS_DELAY);
+
+    } else if (this.#focusOnOpen) {
+      this.focus();
+    }
 
     if (this.isSubMenu()) {
       this.addLocalHook('afterOpen', () => this.parentMenu!.runLocalHooks('afterSubmenuOpen', this));
     }
 
     this.runLocalHooks('afterOpen', this);
+  }
+
+  /**
+   * Draws the items of the open menu: a `ul` with one `li` per item, in the container. With `ariaTags` on and
+   * no section, the container is the `menu` and the list is presentational, as the menu grid's table was; with a
+   * section, the list is the `menu` (`#mountSections()`).
+   */
+  #buildList() {
+    const minWidth = Number(this.options.minWidth) || MIN_WIDTH;
+    const renderItem = createMenuItemRenderer(this.hot);
+    const { positions, setSize } = countMenuItemPositions(this.#items);
+    const listItems: MenuListItem[] = this.#items.map((item, index) => ({
+      key: String(index),
+      kind: isItemSeparator(item) ? 'separator' : 'item',
+      item,
+    }));
+
+    this.#currentIndex = -1;
+    // The menu takes the grid's direction, as the menu grid did (`layoutDirection`): the positioner and the
+    // right-to-left styles read it from the container.
+    this.container.setAttribute('dir', this.hot.isRtl() ? 'rtl' : 'ltr');
+    this.#list = createListView<MenuListItem>({
+      rootDocument: this.container.ownerDocument,
+      eventManager: this.eventManager,
+      // The list writes no role (the menu decides where the `menu` role goes) and the position of each item.
+      ariaTags: !!this.hot.getSettings().ariaTags,
+      className: ITEMS_LIST_CLASS_NAME,
+      getItems: () => listItems,
+      getSetSize: () => setSize,
+      getPositionInSet: index => positions[index],
+      renderItem: (element, { item }, index) => {
+        renderItem(element, item, index, positions[index] ? { position: positions[index], setSize } : null);
+      },
+      onPointerEnter: (index, event) => this.#onItemPointerEnter(index, event),
+    });
+
+    const list = this.#list.element;
+
+    list.style.minWidth = `${minWidth}px`;
+    this.container.appendChild(list);
+    this.#list.render();
+
+    // Removed when the menu closes (`#resetToClosed()`), with the list: the event manager lives as long as the
+    // menu, and a menu is opened many times.
+    this.#listListenerRemovers.push(
+      this.eventManager.addEventListener(list, 'mousedown', event => this.#onItemPress(event as MouseEvent)),
+      this.eventManager.addEventListener(list, 'touchstart', event => this.#onItemPress(event)),
+      this.eventManager.addEventListener(list, 'mouseup', event => this.#onItemRelease(event as MouseEvent)),
+      this.eventManager.addEventListener(list, 'mouseout', (event) => {
+        const { relatedTarget } = event as MouseEvent;
+
+        if (
+          (relatedTarget as Partial<Node> | null)?.nodeType !== 1
+          || this.#list!.getIndexOf(relatedTarget as Element) < 0
+        ) {
+          this.#rowUnderPointer = -1;
+        }
+      }),
+      this.eventManager.addEventListener(list, 'touchend', event => this.#onItemRelease(event)),
+      this.eventManager.addEventListener(list, 'contextmenu', (event) => {
+        event.preventDefault();
+
+        // On the Windows platform, the "contextmenu" is triggered after the "mouseup" so that's
+        // why the closing menu is here. (#6507#issuecomment-582392301).
+        if (isWindowsOS() && this.#shouldAutoCloseMenu && this.hasSelectedItem()) {
+          this.close(true);
+        }
+      }),
+      this.eventManager.addEventListener(list, 'scroll', () => {
+        // A capped menu scrolls its own items under an open submenu, which would stay where it was.
+        if (!this.isAllSubMenusClosed()) {
+          this.closeAllSubMenus();
+        }
+      }),
+    );
+
+    this.onAfterInit();
+  }
+
+  /**
+   * Creates the navigator of the open menu over its drawn items.
+   *
+   * @returns {MenuNavigator}
+   */
+  #createNavigator(): MenuNavigator {
+    return createMenuNavigator({
+      size: () => this.#items.length,
+      isReachable: (index) => {
+        const item = this.#items[index];
+
+        return !!item && !isItemSeparator(item) && !isItemSelectionDisabled(item);
+      },
+      onItemSelect: index => this.#setCurrentItem(index),
+      // Leaving no current item moves no focus: the keyboard is going elsewhere (into the sections, or away).
+      onClear: () => this.#setCurrentItem(-1, false),
+    });
+  }
+
+  /**
+   * Makes an item the current one: marks it, gives it the focus, and tells the listeners. `-1` leaves the menu
+   * with no current item, and the focus on the menu itself.
+   *
+   * @param {number} index The index of the item among the drawn items, or `-1`.
+   * @param {boolean} [focus=true] Whether to move the focus to the item.
+   */
+  #setCurrentItem(index: number, focus = true) {
+    const previous = this.getItemElement(this.#currentIndex);
+
+    if (previous) {
+      removeClass(previous, LEGACY_CURRENT_CLASS);
+      previous.removeAttribute(MENU_ITEM_ACTIVE_ATTRIBUTE);
+    }
+
+    this.#currentIndex = index;
+
+    // A submenu a hover opened stays open while the keys walk this menu. Once they make another item current, it
+    // belongs to an item that is no longer the one in use, so it closes, as a keyboard-opened one does when the
+    // keys leave it.
+    if (index >= 0 && Object.values(this.subMenus).some(subMenu => subMenu.isOpened()) &&
+        !this.#isSubMenuOpenAtRow(index)) {
+      this.closeAllSubMenus();
+    }
+
+    const element = this.getItemElement(index);
+
+    if (element) {
+      addClass(element, LEGACY_CURRENT_CLASS);
+      element.setAttribute(MENU_ITEM_ACTIVE_ATTRIBUTE, '');
+
+      if (focus && this.#deferFocus) {
+        // The keys and the mark move now; the DOM focus follows when the delay ends (`#deferFocus`).
+        this.#revealCurrentItem(element);
+
+      } else if (focus) {
+        element.focus({ preventScroll: true });
+        this.#revealCurrentItem(element);
+      }
+
+    } else if (focus && this.isOpened() && !this.#deferFocus) {
+      this.#getItemsElement().focus({ preventScroll: true });
+    }
+
+    // A selection made in the items while the keyboard was in the sections: the items answer the keys again.
+    if (index >= 0 && this.#keyboardInSections) {
+      this.#keyboardInSections = false;
+      this.#shortcutsCtrl?.listen();
+    }
+
+    this.runLocalHooks('afterSelectionChange', this.getSelectedItem());
+  }
+
+  /**
+   * Brings the current item into view: inside a capped list, and the window to it, as the grid's selection did.
+   * A press on an item scrolls nothing, so the item does not move from under the pointer.
+   *
+   * @param {HTMLElement} element The item's element.
+   */
+  #revealCurrentItem(element: HTMLElement) {
+    if (this.#isPressingItem) {
+      return;
+    }
+
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+    const isFirst = element.previousElementSibling === null;
+    const isLast = element.nextElementSibling === null;
+
+    if (isFirst || isLast) {
+      this.#revealMenuEdge(isFirst ? 'start' : 'end');
+    }
+  }
+
+  /**
+   * Brings the edge of the menu box into view when the first or the last item becomes current, so the menu's own
+   * padding and border show under the last item (and above the first one) instead of staying past the viewport.
+   *
+   * @param {'start'|'end'} edge Which edge of the menu.
+   */
+  #revealMenuEdge(edge: 'start' | 'end') {
+    const list = this.#list?.element;
+    const view = this.container.ownerDocument.defaultView;
+
+    if (list && list.scrollHeight > list.clientHeight) {
+      list.scrollTop = edge === 'start' ? 0 : list.scrollHeight;
+    }
+
+    if (!view) {
+      return;
+    }
+
+    const rect = this.container.getBoundingClientRect();
+    const viewportHeight = this.container.ownerDocument.documentElement.clientHeight;
+
+    if (edge === 'end' && rect.bottom > viewportHeight) {
+      view.scrollBy(0, rect.bottom - viewportHeight);
+
+    } else if (edge === 'start' && rect.top < 0) {
+      view.scrollBy(0, rect.top);
+    }
+  }
+
+  /**
+   * Registers the menu's focus scope with the host grid: while the focus is in the menu, the grid listens and the
+   * menu's shortcuts context is the active one. Without it the focus scope manager reads a focus in the menu
+   * (a focus owner, `FOCUS_OWNER_SELECTOR`) as a focus outside the grid and stops the grid listening.
+   */
+  #registerFocusScope() {
+    if (this.#hasFocusScope || !isRootInstance(this.hot)) {
+      return;
+    }
+
+    this.hot.getFocusScopeManager().registerScope(this.shortcutsContextName, this.container, {
+      shortcutsContextName: this.shortcutsContextName,
+      // A menu is entered through its opener, never by a Tab from the page, and catchers would be two extra
+      // children of the menu, read as items by a screen reader.
+      enableFocusCatchers: false,
+      // While the menu holds the keyboard, a typed key must not start an edit of the selected cell.
+      coversGridBody: true,
+      runOnlyIf: () => this.isOpened(),
+      onActivate: () => {
+        if (this.#keyboardInSections) {
+          this.#shortcutsCtrl?.listen(SECTIONS_SHORTCUTS_CONTEXT);
+        }
+      },
+    });
+    this.#hasFocusScope = true;
+  }
+
+  /**
+   * Keeps the keys with the open menu when a script moves the focus to an element of the page outside the grid
+   * (#6550): the focus scopes then stop the grid listening, and the menu, whose keys run in the grid's shortcut
+   * manager, would stop answering them while it stays open. Until 20.0 the menu's own grid kept listening. A
+   * click outside the menu closes it before the focus moves, so this sees only a focus moved without a press.
+   */
+  #listenForFocusOutsideTheGrid() {
+    if (!this.#hasFocusScope) {
+      return;
+    }
+
+    const documents = new Set([this.container.ownerDocument, this.hot.rootDocument]);
+
+    documents.forEach((doc) => {
+      this.#listListenerRemovers.push(
+        this.eventManager.addEventListener(doc, 'focusin', (event: Event) => this.#onFocusOutsideTheGrid(event)),
+        this.eventManager.addEventListener(doc, 'click', (event: Event) => this.#onClickWithoutPress(event)),
+      );
+    });
+  }
+
+  /**
+   * Gives the open menu the keys back after the focus moved outside the grid, its menus and its popups.
+   *
+   * @param {Event} event The `focusin` event.
+   */
+  #onFocusOutsideTheGrid(event: Event) {
+    // A listener on the document reads a target inside a shadow root as its host: read the composed one.
+    const target = getComposedEventTargetEl(event);
+
+    // A focus in another grid (its cells, its portal, its bars) belongs to that grid, which listens now.
+    if (!target || typeof target.closest !== 'function' ||
+        target.closest(`.${MENU_CLASS}, .ht-popup, .handsontable, .ht-root-wrapper, .ht-portal`) ||
+        this.hot.rootElement.contains(target) || !this.isAllSubMenusClosed()) {
+      return;
+    }
+
+    this.#takeKeysBack();
+  }
+
+  /**
+   * Gives the open menu the keys back after a `click` that no press on the page came before. A press outside the
+   * menu closes it (`onDocumentMouseDown`), so a `click` that finds it open came from a button released after a
+   * drag that started before the menu opened: Firefox then dispatches the `click` on the common ancestor of the
+   * two targets, which can be an element of the grid. The focus scopes answer it by giving the grid its own keys
+   * (or by stopping it listening), and the menu would stay open with no key reaching it.
+   *
+   * @param {Event} event The `click` event.
+   */
+  #onClickWithoutPress(event: Event) {
+    const target = getComposedEventTargetEl(event);
+
+    if (!target || typeof target.closest !== 'function' || target.closest(`.${MENU_CLASS}, .ht-popup`) ||
+        !this.isAllSubMenusClosed()) {
+      return;
+    }
+
+    // A click in another grid belongs to that grid, which listens now.
+    const otherGrid = target.closest('.ht-root-wrapper, .ht-portal, .handsontable');
+
+    if (otherGrid && !this.hot.rootWrapperElement?.contains(otherGrid) && !otherGrid.contains(this.hot.rootElement)) {
+      return;
+    }
+
+    this.#takeKeysBack();
+  }
+
+  /**
+   * Makes the host grid listen and the menu's scope the active one again, after the focus scopes answered the
+   * event that took them away.
+   */
+  #takeKeysBack() {
+    // The focus scopes answer the same event and unlisten the grid; the menu takes the keys back after them.
+    this.hot._registerMicrotask(() => {
+      if (!this.isOpened() || !this.#hasFocusScope || this.hot.isDestroyed) {
+        return;
+      }
+
+      this.hot.listen();
+      this.hot.getFocusScopeManager().activateScope(this.shortcutsContextName);
+      this.#shortcutsCtrl?.listen(this.#keyboardInSections ? SECTIONS_SHORTCUTS_CONTEXT : undefined);
+    });
+  }
+
+  /**
+   * Gives the host grid back the shortcuts context it had when the menu opened. The menu's own context and focus
+   * scope are gone, and the scope manager's rollback answers with the default context, while the menu may have
+   * been opened from a surface with a context of its own (a sheets bar tab), which keeps the focus after the
+   * menu closes. An owner that moves the focus on close (into a cell) switches the context again through its
+   * focus scope.
+   */
+  #restoreContextBeforeOpen() {
+    const contextName = this.#contextBeforeOpen;
+    const scopeId = this.#scopeBeforeOpen;
+
+    this.#contextBeforeOpen = null;
+    this.#scopeBeforeOpen = null;
+
+    if (contextName === null || this.hot.isDestroyed) {
+      return;
+    }
+
+    const manager = this.hot.getShortcutManager();
+    const scopeManager = this.hot.getFocusScopeManager();
+
+    // The scope the menu was opened from stood aside while the menu was open (the sheets bar's does) and is
+    // enabled again: it takes the keyboard back. A scope that is off now (an overlay a command hid) is left
+    // alone, and so is a scope that took the keyboard while the menu was open (an overlay a command showed).
+    if (scopeId !== null && scopeManager.getActiveScopeId() === null && isFocusScopeEnabled(this.hot, scopeId)) {
+      scopeManager.activateScope(scopeId);
+
+      return;
+    }
+
+    const activeContextName = manager.getActiveContextName();
+    // The menu's own context, or one under it (`menu:1:sub`), never another menu's (`menu:10`).
+    const isMenuContextActive = activeContextName === this.shortcutsContextName ||
+      activeContextName.startsWith(`${this.shortcutsContextName}:`);
+
+    if (isMenuContextActive && manager.getContext(contextName)) {
+      manager.setActiveContextName(contextName);
+    }
+  }
+
+  /**
+   * Takes the menu's focus scope off the host grid again.
+   */
+  #unregisterFocusScope() {
+    if (!this.#hasFocusScope) {
+      return;
+    }
+
+    this.#hasFocusScope = false;
+
+    if (!this.hot.isDestroyed) {
+      this.hot.getFocusScopeManager().unregisterScope(this.shortcutsContextName);
+    }
+  }
+
+  /**
+   * The pointer moved onto an item: the submenu timers, and the item the next arrow key moves from.
+   *
+   * @param {number} index The index of the item.
+   * @param {MouseEvent} event The event.
+   */
+  #onItemPointerEnter(index: number, event: MouseEvent) {
+    // A repositioned menu under a resting pointer (#12719) gets hover events with no real movement. Dropped, not
+    // deferred: a genuine hover that lands on a new item while the window is armed gets no submenu toggle at all,
+    // and the user has to cross another item boundary for the hover to register.
+    if (this.#suppressHoverSubMenuToggle) {
+      return;
+    }
+
+    this.#navigator?.setPageCursorAt(index);
+    this.#rowUnderPointer = index;
+
+    if (event.type !== 'mouseover' && event.type !== 'mouseenter') {
+      return;
+    }
+
+    if (this.isAllSubMenusClosed()) {
+      // The two timers are alternatives, never both in flight: a switch left armed by an earlier hover would fire
+      // after this open and replace the sub-menu the pointer is resting on.
+      this.#clearSubMenuSwitchTimer();
+      this.#delayedOpenSubMenu!(index);
+
+      return;
+    }
+
+    // Back on the item whose sub-menu is open - drop any pending switch, asked of the sub-menu itself (see
+    // `#isSubMenuOpenAtRow()`).
+    if (this.#isSubMenuOpenAtRow(index)) {
+      this.#clearSubMenuSwitchTimer();
+
+      return;
+    }
+
+    this.#scheduleSubMenuSwitch(index);
+  }
+
+  /**
+   * Finds the item a pointer event landed on.
+   *
+   * @param {Event} event The event.
+   * @returns {number} The index of the item, or `-1`.
+   */
+  #indexOfEvent(event: Event): number {
+    const target = eventTargetEl(event);
+
+    return target && this.#list ? this.#list.getIndexOf(target) : -1;
+  }
+
+  /**
+   * A press on an item makes it the current one, as a press on a cell selected it in the menu grid. The focus
+   * stays in the menu.
+   *
+   * @param {Event} event The press.
+   */
+  #onItemPress(event: Event) {
+    if (!this.isOpened()) {
+      return;
+    }
+
+    const index = this.#indexOfEvent(event);
+    const item = this.#items[index];
+
+    if (!item || isItemSeparator(item) || isItemSelectionDisabled(item) || this.#isPressOnFocusedControl(event)) {
+      return;
+    }
+
+    this.#isPressingItem = true;
+
+    try {
+      this.#navigator?.setCurrentPage(index);
+    } finally {
+      this.#isPressingItem = false;
+    }
+  }
+
+  /**
+   * The release of a press on an item runs its command and closes the menu, unless the item is passive.
+   *
+   * @param {Event} event The release.
+   */
+  #onItemRelease(event: Event) {
+    this.#shouldAutoCloseMenu = false;
+
+    if (!this.isOpened() || !this.hasSelectedItem() || this.#indexOfEvent(event) !== this.#currentIndex ||
+        this.#isPressOnFocusedControl(event)) {
+      return;
+    }
+
+    const item = this.getSelectedItem()!;
+
+    // A click on an item that opens a submenu opens it at once and gives it the keys, as Enter does. A hover opens
+    // it after a delay and leaves the keys with this menu (`#onItemPointerEnter()`), so without this the arrow keys
+    // after the click moved through this menu while the submenu stayed open beside it.
+    if (isItemSubMenu(item as MenuItemLike) && !isItemDisabled(item as MenuItemLike, this.hot)) {
+      this.openSubMenu(this.#currentIndex, { deferFocus: true });
+
+      return;
+    }
+
+    this.#shouldAutoCloseMenu = !this.isCommandPassive(item);
+
+    if (this.#shouldAutoCloseMenu) {
+      this.#endTapBeforeCommand(event);
+    }
+
+    this.executeCommand(event);
+
+    // If the code runs on the other platform than Windows, the "mouseup" is triggered after the "contextmenu". So
+    // then "mouseup" closes the menu. Otherwise, the closing menu responsibility is forwarded to the "contextmenu"
+    // listener (#6507#issuecomment-582392301).
+    if ((!isWindowsOS() || !isRightClick(event as MouseEvent)) && this.#shouldAutoCloseMenu && this.hasSelectedItem()) {
+      // The timeout is necessary only for mobile devices. For desktop, the click event that is fired right after
+      // the mouseup event gets the event element target the same as the mouseup event. For mobile devices, the
+      // click event is triggered with native delay (~300ms), so when the mouseup event hides the tapped element,
+      // the click event grabs the element below.
+      if (isMobileOrIpadOS()) {
+        this.hot._registerTimeout(() => this.close(true), 325);
+      } else {
+        this.close(true);
+      }
+    }
   }
 
   /**
@@ -930,7 +1497,7 @@ export class Menu {
    * exactly what a failed open needs. They find the menu closed, as they do after `close()`.
    */
   #rollbackFailedOpen() {
-    const menuGrid = this.hotMenu;
+    const list = this.#list;
     // Taken before the reset, which forgets them: the sections drawn before the open failed still have their
     // cleanups to run, and the panel has its listeners to remove.
     const mountedSections = this.#mountedSections;
@@ -943,10 +1510,13 @@ export class Menu {
       try {
         this.#unmountSections(mountedSections);
       } finally {
-        menuGrid?.destroy();
+        list?.destroy();
       }
 
       this.runLocalHooks('afterClose');
+      // `open()` switched the host grid to the menu's context before it failed: the grid gets its own back, or
+      // its keys stay dead.
+      this.#restoreContextBeforeOpen();
     } catch {
       // Dropped on purpose. `open()` rethrows the error that started this rollback, and that one is
       // the application's own bug. A second failure here - a grid that cannot tear down after a
@@ -983,13 +1553,13 @@ export class Menu {
         try {
           this.#unmountSections();
         } catch (error) {
-          // A cleanup that throws must not leave the menu grid and its document listeners behind, nor skip
+          // A cleanup that throws must not leave the list and its listeners behind, nor skip
           // what follows the teardown: `afterClose` hands the keyboard back to the grid and runs the owner's
           // hide hook. The error is thrown again once all of it has run.
           sectionsCleanupError = { error };
         }
 
-        this.hotMenu!.destroy();
+        this.#list?.destroy();
       } finally {
         // The menu's own state returns to `closed` whatever happened above, so it can never be
         // stranded mid-transition - that is the DEV-41 fix. Every line in the `try` runs
@@ -1000,6 +1570,8 @@ export class Menu {
       }
 
       this.runLocalHooks('afterClose');
+      // After the owner's own close work (it may move the focus, or turn its own scope back on).
+      this.#restoreContextBeforeOpen();
       this.#returnToParentMenu();
 
       if (!this.hot.isDestroyed) {
@@ -1017,13 +1589,17 @@ export class Menu {
    * the end even when the teardown before it threw.
    */
   #resetToClosed() {
-    this.#unlinkKeyDownSource();
-    this.#unlinkKeyDownSource = () => {};
-    this.hotMenu = null;
+    this.#listListenerRemovers.splice(0).forEach(remove => remove());
+    this.#list = null;
+    this.#items = [];
+    this.#currentIndex = -1;
+    this.#navigator = null;
+    this.#shortcutsCtrl?.clear([SECTIONS_SHORTCUTS_CONTEXT]);
+    this.#unregisterFocusScope();
     this.#lifecycle = 'closed';
     this.container.style.display = 'none';
-    // Emptied rather than assumed empty. A teardown that threw before `hotMenu.destroy()` leaves
-    // the old grid's DOM behind, and the next open would build a second grid on top of it.
+    // Emptied rather than assumed empty. A teardown that threw before the list was destroyed leaves
+    // the old list behind, and the next open would build a second list on top of it.
     empty(this.container);
     this.#anchorRectProvider = null;
     this.#lastPosition = null;
@@ -1037,6 +1613,15 @@ export class Menu {
     this.#hoveredRowInSections = -1;
 
     this.container.removeAttribute(SECTIONS_ATTRIBUTE);
+    this.container.removeAttribute('tabindex');
+
+    if (this.#containerAriaBeforeItems) {
+      const { role, label } = this.#containerAriaBeforeItems;
+
+      this.#containerAriaBeforeItems = null;
+      this.#restoreContainerAttribute('role', role);
+      this.#restoreContainerAttribute('aria-label', label);
+    }
 
     // The group role and its name are the sections' own: the container gets back what it had before they were
     // written. A container the sections wrote nothing on (`ariaTags` off) is left alone, so a role or a name its
@@ -1058,7 +1643,7 @@ export class Menu {
     }
 
     this.#suppressHoverSubMenuToggle = false;
-    // A timer that outlives the menu would call `openSubMenu` on a destroyed `hotMenu`.
+    // A timer that outlives the menu would call `openSubMenu` on a menu with no list.
     this.#clearHoverSubMenuTimers();
 
     // Skipped once the host is gone: its methods throw by then, and there is no setting left to
@@ -1071,6 +1656,21 @@ export class Menu {
   }
 
   /**
+   * Marks the parent's item that opened this submenu while the submenu holds the keys and the DOM focus has not
+   * followed yet (`SUB_MENU_FOCUS_DELAY`). The stylesheet draws no focus mark on such an item, or the parent's item
+   * and the submenu's current item would both show one. Does nothing for a top-level menu.
+   *
+   * @param {boolean} pending `true` while the focus is pending.
+   */
+  #markAnchorFocusPending(pending: boolean) {
+    if (!this.isSubMenu()) {
+      return;
+    }
+
+    this.parentMenu!.getItemElement(this.#anchorRow)?.toggleAttribute(SUB_MENU_FOCUS_PENDING_ATTRIBUTE, pending);
+  }
+
+  /**
    * After a sub-menu closes, marks its anchor row collapsed and hands the keyboard and the browser
    * focus back to the parent menu. Does nothing for a top-level menu.
    */
@@ -1079,25 +1679,36 @@ export class Menu {
       return;
     }
 
-    if (this.hot.getSettings().ariaTags) {
-      const selection = this.parentMenu!.hotMenu!.getSelectedActive();
+    this.#markAnchorFocusPending(false);
 
-      if (selection) {
-        const cell = this.parentMenu!.hotMenu!.getCell(selection[0], 0);
+    const parent = this.parentMenu!;
+    // The item that opened this submenu. The parent's current item is another one when a hover opened it.
+    const anchor = parent.getItemElement(this.#anchorRow);
 
-        if (cell) {
-          setAttribute(cell, [
-            A11Y_EXPANDED(false),
-          ]);
-        }
-      }
+    if (anchor && this.hot.getSettings().ariaTags) {
+      setAttribute(anchor, [
+        A11Y_EXPANDED(false),
+      ]);
     }
 
-    const parentGrid = this.parentMenu!.hotMenu!;
+    if (!parent.isOpened()) {
+      return;
+    }
 
-    parentGrid.listen();
-    // The sub-menu's grid took the focused cell with it; the anchor row's cell gets it back.
-    returnFocusToGrid(parentGrid, this.container);
+    parent.listen();
+
+    // The sub-menu took the focused item with it; the anchor item becomes current and gets it back, unless a
+    // command moved the focus to a real element. A bare focus left the item with no mark when a hover had opened
+    // the sub-menu with no item current.
+    const focused = getDeepActiveElement(this.container.ownerDocument);
+
+    if (anchor && (!focused || focused === this.container.ownerDocument.body || this.container.contains(focused))) {
+      parent.getNavigator()?.setCurrentPage(this.#anchorRow);
+
+      if (parent.getSelectedIndex() !== this.#anchorRow) {
+        anchor.focus({ preventScroll: true });
+      }
+    }
   }
 
   /**
@@ -1118,14 +1729,14 @@ export class Menu {
     // no-ops) trades that for more state and a callback that still runs.
     this.#subMenuSwitchTimer = this.hot._registerTimeout(() => {
       this.#subMenuSwitchTimer = null;
-      this.openSubMenu(row);
+      this.openSubMenu(row, { focus: false });
     }, SUB_MENU_HOVER_DELAY) as ReturnType<typeof setTimeout>;
   }
 
   /**
    * Whether the row's own sub-menu is currently open on screen.
    *
-   * Read from the sub-menu rather than from a remembered row index, because `hotSubMenus` holds
+   * Read from the sub-menu rather than from a remembered row index, because `subMenus` holds
    * an entry until something destroys it and the Escape and ArrowLeft shortcuts close a sub-menu
    * without going through `closeSubMenu()`. A remembered index would go on naming a row whose
    * sub-menu is already gone.
@@ -1134,9 +1745,9 @@ export class Menu {
    * @returns {boolean}
    */
   #isSubMenuOpenAtRow(row: number) {
-    const key = this.#getSourceDataAtRow<MenuItemConfig>(row)?.key;
+    const key = this.#getItemAt<MenuItemConfig>(row)?.key;
 
-    return !!key && !!this.hotSubMenus[key]?.isOpened();
+    return !!key && !!this.subMenus[key]?.isOpened();
   }
 
   /**
@@ -1163,10 +1774,17 @@ export class Menu {
    * Open sub menu at the provided row index.
    *
    * @param {number} row Row index.
+   * @param {object} [options] Options.
+   * @param {boolean} [options.focus=true] Whether the submenu takes the focus and the keys. A hover passes `false`.
+   * @param {boolean} [options.deferFocus=false] Whether the DOM focus enters the submenu `SUB_MENU_FOCUS_DELAY` later,
+   * while its keys and its current item move at once. The menu's own keys pass `true`.
    * @returns {Menu|boolean} Returns created menu or `false` if no one menu was created.
    */
-  openSubMenu(row: number) {
-    if (!this.hotMenu) {
+  openSubMenu(
+    row: number,
+    { focus = true, deferFocus = false }: { focus?: boolean; deferFocus?: boolean } = {},
+  ) {
+    if (!this.#list) {
       return false;
     }
 
@@ -1177,15 +1795,29 @@ export class Menu {
     // sub-menu. Left armed, that switch fires 300ms later and tears down what the key just opened.
     this.#clearHoverSubMenuTimers();
 
-    const cell = this.hotMenu.getCell(row, 0);
+    const cell = this.getItemElement(row);
+    const openItem = this.#getItemAt<MenuItemConfig>(row);
+    const openSubMenu = openItem?.key ? this.subMenus[openItem.key] : undefined;
+
+    // The submenu a hover opened is shown already: the keyboard enters it instead of building it again. A screen
+    // reader then follows the focus into the submenu; built again, the focus moved to a node it had not seen yet,
+    // and VoiceOver announced the parent item instead of the submenu's first item.
+    if (focus && openSubMenu?.isOpened()) {
+      openSubMenu.#focusOnOpen = true;
+      openSubMenu.focus();
+
+      return openSubMenu;
+    }
 
     this.closeAllSubMenus();
 
-    if (!cell || !hasSubMenu(cell)) {
+    const dataItem = this.#getItemAt<MenuItemConfig>(row);
+
+    if (!cell || !dataItem || !isItemSubMenu(dataItem as MenuItemLike) ||
+        isItemDisabled(dataItem as MenuItemLike, this.hot) || isItemSelectionDisabled(dataItem as MenuItemLike)) {
       return false;
     }
 
-    const dataItem = this.#getSourceDataAtRow<MenuItemConfig>(row)!;
     const itemName = typeof dataItem.name === 'function' ? dataItem.name.call(this.hot) : dataItem.name;
     const subMenu = new Menu(this.hot, {
       parent: this,
@@ -1194,11 +1826,15 @@ export class Menu {
       // name may hold markup.
       ariaLabel: cell.textContent?.trim() || itemName,
       className: this.options.className,
+      variant: this.options.variant,
       keepInViewport: true,
       container: this.options.container,
     });
 
     subMenu.setMenuItems(dataItem.submenu!.items);
+    subMenu.#anchorRow = row;
+    subMenu.#focusOnOpen = focus;
+    subMenu.#deferFocus = focus && deferFocus;
 
     try {
       subMenu.open();
@@ -1207,7 +1843,7 @@ export class Menu {
         () => (cell.isConnected ? cell.getBoundingClientRect() : null),
       );
     } catch (error) {
-      // `hotSubMenus` is only assigned below, so a sub-menu that throws while opening is
+      // `subMenus` is only assigned below, so a sub-menu that throws while opening is
       // unreachable from `closeAllSubMenus()` and from `destroy()` - nothing would ever tear it
       // down, and its `document` listeners and portal container would outlive the grid. Every
       // hover that reaches the row tries again, so each attempt would leak another set.
@@ -1220,7 +1856,7 @@ export class Menu {
       throw error;
     }
 
-    this.hotSubMenus[dataItem.key!] = subMenu;
+    this.subMenus[dataItem.key!] = subMenu;
 
     // Update the accessibility tags on the cell being the base for the submenu.
     if (this.hot.getSettings().ariaTags) {
@@ -1238,15 +1874,15 @@ export class Menu {
    * @param {number} row Row index.
    */
   closeSubMenu(row: number) {
-    const dataItem = this.#getSourceDataAtRow<MenuItemConfig>(row)!;
-    const menus = this.hotSubMenus[dataItem.key!];
+    const dataItem = this.#getItemAt<MenuItemConfig>(row);
+    const menus = dataItem ? this.subMenus[dataItem.key!] : undefined;
 
     if (menus) {
       // The parent's own bookkeeping comes first: the sub-menu's teardown runs grid hooks and can
       // throw, and it must not leave a destroyed menu registered here.
-      delete this.hotSubMenus[dataItem.key!];
+      delete this.subMenus[dataItem!.key!];
 
-      const cell = this.hotMenu!.getCell(row, 0);
+      const cell = this.getItemElement(row);
 
       // Update the accessibility tags on the cell being the base for the submenu.
       if (cell && this.hot.getSettings().ariaTags) {
@@ -1266,18 +1902,19 @@ export class Menu {
    */
   closeAllSubMenus() {
     this.#clearHoverSubMenuTimers();
-    arrayEach(this.hotMenu!.getData(), (value: unknown, row: number) => {
+    this.#items.forEach((item, row) => {
       this.closeSubMenu(row);
     });
   }
 
   /**
-   * Checks if all created and opened sub menus are closed.
+   * Checks if all created and opened sub menus are closed. Asked of each sub-menu, because one that Escape or
+   * ArrowLeft closed from inside keeps its entry in `subMenus` until the next `openSubMenu()`.
    *
    * @returns {boolean}
    */
   isAllSubMenusClosed() {
-    return Object.keys(this.hotSubMenus).length === 0;
+    return Object.values(this.subMenus).every(subMenu => !subMenu.isOpened());
   }
 
   /**
@@ -1296,21 +1933,41 @@ export class Menu {
     }
 
     this.#keyboardInSections = false;
-    itemsElement.focus({
+    (this.getItemElement(this.#currentIndex) ?? itemsElement).focus({
       preventScroll: true,
     });
 
-    // With `ariaTags` off the items element has no `tabindex`, so it cannot take the focus. A control of the
-    // sections must not keep it while the items answer the keys: Enter would then look like a press on that control.
-    // The deep one: with the menu in a shadow root, the document reports the shadow host.
+    // A control of the sections must not keep the focus while the items answer the keys: Enter would then look
+    // like a press on that control. The deep one: with the menu in a shadow root, the document reports the host.
     const focused = getDeepActiveElement(this.container.ownerDocument);
 
     if (focused && this.#mountedSections?.element.contains(focused)) {
       (focused as HTMLElement).blur();
     }
 
-    this.getKeyboardShortcutsCtrl()!.listen();
-    this.hotMenu!.listen();
+    this.listen();
+  }
+
+  /**
+   * Makes the menu's keys the ones the host grid answers: the grid listens, and the menu's shortcuts context
+   * (or its sections' one, while the keyboard is there) is the active one.
+   */
+  listen() {
+    if (!this.isOpened()) {
+      return;
+    }
+
+    this.#shortcutsCtrl!.listen(this.#keyboardInSections ? SECTIONS_SHORTCUTS_CONTEXT : undefined);
+    this.hot.listen();
+  }
+
+  /**
+   * Stops the host grid listening, while the menu stays open (a plugin that takes the keyboard for a moment).
+   */
+  unlisten() {
+    if (this.isOpened()) {
+      this.hot.unlisten();
+    }
   }
 
   /**
@@ -1342,6 +1999,12 @@ export class Menu {
       this.parentMenu = null;
       this.eventManager.destroy();
 
+      // Its contexts hold no shortcut once the menu is closed: the next menu built takes them over.
+      if (this.#menuId !== null) {
+        freeMenuIds.push(this.#menuId);
+        this.#menuId = null;
+      }
+
       if (menuContainerParentElement) {
         menuContainerParentElement.removeChild(this.container);
       }
@@ -1362,7 +2025,7 @@ export class Menu {
   }
 
   /**
-   * Checks if the menu is closed, with no menu grid in play.
+   * Checks if the menu is closed, with no list of items in play.
    *
    * Not the opposite of {@link Menu#isOpened}: while the menu is opening or closing, both are
    * `false`. Ask this before starting another `open()`; ask `isOpened()` before driving the menu.
@@ -1533,37 +2196,23 @@ export class Menu {
    * once the menu is open, when its content grows or shrinks, so a change of the cap places the menu again.
    */
   updateMenuDimensions() {
-    const { wtTable } = this.hotMenu!.view._wt;
-    const data = this.hotMenu!.getSettings().data;
-    const hiderStyle = wtTable.hider.style;
-    const holderStyle = wtTable.holder.style;
-    const currentHiderWidth = parseInt(hiderStyle.width, 10);
+    const list = this.#list?.element;
 
-    const realHeight = arrayReduce<unknown[] | object, number>(data ?? [],
-      (accumulator, value, index) => {
-        const itemCell = this.hotMenu!.getCell(index, 0);
-        const currentRowHeight = itemCell ? outerHeight(itemCell) : 0;
-        const isSeparator = hasName(value) && value.name === SEPARATOR;
+    if (!list) {
+      return;
+    }
 
-        return accumulator + (isSeparator ? 1 : currentRowHeight);
-      }, 0);
-
-    holderStyle.width = `${currentHiderWidth}px`;
-    holderStyle.height = `${realHeight}px`;
-
-    // A cap from an earlier call is dropped here, so a menu that fits again carries no overflow style. Only a
-    // capped menu is touched: Walkontable writes `overflow: visible` on the holder of an uncapped one, and
-    // clearing it would hand the holder to the stylesheet's `overflow: auto` (scrollbars on a desktop menu).
+    // A cap from an earlier call is dropped here, so a menu that fits again carries no cap style.
     if (this.#cappedHolderHeight !== null) {
-      holderStyle.overflowX = 'visible';
-      holderStyle.overflowY = 'visible';
-      holderStyle.overscrollBehavior = '';
+      list.style.maxHeight = '';
+      list.style.overflowX = '';
+      list.style.overflowY = '';
+      list.style.overscrollBehavior = '';
+      list.style.width = '';
       this.#releaseContainerCap();
     }
 
-    hiderStyle.height = holderStyle.height;
-
-    const cappedHeight = this.#capHeightToViewport(realHeight);
+    const cappedHeight = this.#capHeightToViewport(list.scrollHeight);
     const capChanged = cappedHeight !== this.#cappedHolderHeight;
 
     this.#cappedHolderHeight = cappedHeight;
@@ -1651,35 +2300,38 @@ export class Menu {
       return this.#capContainerToViewport();
     }
 
-    const { holder } = this.hotMenu!.view._wt.wtTable;
-    const holderStyle = holder.style;
+    const list = this.#list!.element;
     const viewportHeight = this.container.ownerDocument.documentElement.clientHeight;
-    // The border and the vertical padding of the menu box around the holder are measured, so that every theme's
-    // tokens count. The holder's own height is subtracted, not the content's: a stylesheet can cap a holder below its content
-    // (the sheets bar menu has a `max-height`), and the content height would then read as negative chrome. It is
-    // the holder's USED `height` (what `style.height` takes), not its `offsetHeight`: the sheets bar menu gives
-    // the content-box holder block padding, which sits outside `style.height` and so belongs to the chrome.
-    const holderHeight = Number.parseFloat(this.container.ownerDocument.defaultView!.getComputedStyle(holder).height);
-    const chromeHeight = this.container.offsetHeight - holderHeight;
-    const maxHolderHeight = viewportHeight - chromeHeight;
+    // The list draws the menu box itself (a content-box element), so its own border and vertical padding sit
+    // outside the `max-height` it gets, and so does anything the container adds around it. Both are measured, so
+    // that every theme's tokens count.
+    const listStyle = list.ownerDocument.defaultView!.getComputedStyle(list);
+    const listPadding = (Number.parseFloat(listStyle.paddingTop) || 0) +
+      (Number.parseFloat(listStyle.paddingBottom) || 0);
+    const listBox = listPadding +
+      (Number.parseFloat(listStyle.borderTopWidth) || 0) + (Number.parseFloat(listStyle.borderBottomWidth) || 0);
+    const chromeHeight = (this.container.offsetHeight - list.offsetHeight) + listBox;
+    const maxListHeight = viewportHeight - chromeHeight;
 
-    // A viewport that reports no height (a hidden frame) has no room to measure against, and a holder with no
-    // used height (`auto` while it is not rendered) has no chrome to measure.
-    if (viewportHeight <= 0 || !Number.isFinite(maxHolderHeight) || maxHolderHeight <= 0 ||
-        contentHeight <= maxHolderHeight) {
+    // A viewport that reports no height (a hidden frame) has no room to measure against. `scrollHeight` counts
+    // the list's padding, which the content box does not hold.
+    if (viewportHeight <= 0 || !Number.isFinite(maxListHeight) || maxListHeight <= 0 ||
+        contentHeight - listPadding <= maxListHeight) {
       return null;
     }
 
-    holderStyle.height = `${maxHolderHeight}px`;
-    holderStyle.overflowY = 'auto';
-    holderStyle.overflowX = 'hidden';
+    const width = list.offsetWidth;
+
+    list.style.maxHeight = `${maxListHeight}px`;
+    list.style.overflowY = 'auto';
+    list.style.overflowX = 'hidden';
     // The end of the menu's scroll range must not hand the swipe on to the page, which would move the
     // open menu away from its anchor.
-    holderStyle.overscrollBehavior = 'contain';
-    // A scrollbar that takes room from the content must not clip the items' right edge.
-    holderStyle.width = `${parseInt(holderStyle.width, 10) + (holder.offsetWidth - holder.clientWidth)}px`;
+    list.style.overscrollBehavior = 'contain';
+    // A scrollbar that takes room from the content must not clip the items' end edge.
+    list.style.width = `${width + (list.offsetWidth - list.clientWidth)}px`;
 
-    return maxHolderHeight;
+    return maxListHeight;
   }
 
   /**
@@ -1753,10 +2405,14 @@ export class Menu {
     if (!container) {
       container = doc.createElement('div');
 
-      addClass(container, `htMenu handsontable ${this.options.className}`);
+      addClass(container, `${MENU_CLASS} ${LEGACY_MENU_CLASS} handsontable ${this.options.className}`);
+
+      if (this.options.variant) {
+        addClass(container, `${MENU_CLASS}--${this.options.variant}`);
+      }
 
       if (className) {
-        addClass(container, className);
+        addClass(container, [className, MENU_SUBMENU_MODIFIER]);
       }
 
       menuContainer.appendChild(container);
@@ -1776,14 +2432,27 @@ export class Menu {
     // Replace the default accessibility tags with the context menu's
     const itemsElement = this.#getItemsElement();
 
+    // The element that holds the focus while no item is current. It takes it with `ariaTags` off too.
+    itemsElement.tabIndex = -1;
+
     // A menu that shows its sections alone has no items: the items' box stays out of the page and the tree.
-    if (this.#sections.length > 0 && this.hotMenu!.countRows() === 0) {
+    if (this.#sections.length > 0 && this.#items.length === 0) {
       itemsElement.hidden = true;
 
       return;
     }
 
     if (this.hot.getSettings().ariaTags) {
+      if (itemsElement === this.container) {
+        // The container is the `menu` and the list between it and the items is presentational, as the menu
+        // grid's table was. The container gets back what it had once the menu closes.
+        this.#containerAriaBeforeItems ??= {
+          role: this.container.getAttribute('role'),
+          label: this.container.getAttribute('aria-label'),
+        };
+        setAttribute(this.#list!.element, [A11Y_PRESENTATION()]);
+      }
+
       // While a section shows, the container is the group named by `ariaLabel` (`#mountSections()`), and the
       // `menu` role moves to the box of the items, with a name of its own, so the sections sit beside it.
       const ariaLabel = this.#sections.length > 0
@@ -1796,8 +2465,6 @@ export class Menu {
         // Written only when the menu was given a name: a caller may label the container itself.
         ...(ariaLabel ? [A11Y_LABEL(ariaLabel)] : []),
       ]);
-
-      this.#markOwnTablesAsPresentational();
     }
   }
 
@@ -1837,24 +2504,22 @@ export class Menu {
   }
 
   /**
-   * Returns the element that holds the menu's items: the grid's root, as it always was, or, while a section shows,
-   * the master table's box inside it, so the sections drawn next to that box sit beside the `menu` role and not
-   * inside it. The overlay clones of a menu grid hold no cells.
+   * Returns the element that carries the menu's `menu` role and takes the focus while no item is current: the
+   * container, or, while a section shows, the list of the items, so the sections drawn next to the list sit
+   * beside the `menu` role and not inside it.
    *
    * @returns {HTMLElement}
    */
   #getItemsElement(): HTMLElement {
-    const root = this.hotMenu!.rootElement;
-
-    if (this.#sections.length === 0) {
-      return root;
+    if (this.#sections.length === 0 || !this.#list) {
+      return this.container;
     }
 
-    return root.querySelector<HTMLElement>(':scope > .ht_master') ?? root;
+    return this.#list.element;
   }
 
   /**
-   * Draws the sections resolved for this open after the menu grid, names the container as a group, and wires the
+   * Draws the sections resolved for this open after the list of the items, names the container as a group, and wires the
    * keyboard, the focus and the pointer of the sections. Runs inside `#open()`'s guard, so a `render()` that throws
    * rolls the open back.
    */
@@ -1906,10 +2571,10 @@ export class Menu {
     mountMenuSections(this.container, this.#sections, mounted);
 
     // The sections take the width of the items, so a control never makes the menu wider than its items do.
-    const gridWidth = Number.parseInt(this.hotMenu!.view._wt.wtTable.hider.style.width, 10);
+    const listWidth = this.#list!.element.offsetWidth;
     const minWidth = Number(this.options.minWidth) || MIN_WIDTH;
 
-    mounted.element.style.width = `${Number.isFinite(gridWidth) && gridWidth > 0 ? gridWidth : minWidth}px`;
+    mounted.element.style.width = `${listWidth > 0 ? listWidth : minWidth}px`;
 
     // Measured again with the sections in place: the cap of a touch device counts them.
     this.updateMenuDimensions();
@@ -2014,7 +2679,7 @@ export class Menu {
     this.#hoveredRowInSections = -1;
     this.#keyboardInSections = true;
     this.#shortcutsCtrl!.listen(SECTIONS_SHORTCUTS_CONTEXT);
-    this.hotMenu!.listen();
+    this.hot.listen();
     this.#focusSectionControl(controls[backward ? controls.length - 1 : 0]);
 
     return true;
@@ -2053,10 +2718,8 @@ export class Menu {
    * Remembers the highlighted item and takes the highlight off, as the keyboard leaves the items.
    */
   #rememberHighlightedItem() {
-    const active = this.hotMenu!.getSelectedActive();
-
-    if (active) {
-      this.#lastItemRow = active[0];
+    if (this.#currentIndex >= 0) {
+      this.#lastItemRow = this.#currentIndex;
     }
 
     this.#navigator!.clear();
@@ -2140,9 +2803,9 @@ export class Menu {
       this.#navigator!.setCurrentPage(row);
     }
 
-    // A row the keyboard cannot stop on (a separator or a disabled item the pointer moved over) selects nothing:
-    // the first item takes the highlight, so the keys still have an item to start from.
-    if (!this.hotMenu!.getSelectedActive()) {
+    // A row the keyboard cannot stop on (a separator, or an item that sets `disableSelection`, the pointer moved
+    // over) selects nothing: the first item takes the highlight, so the keys still have an item to start from.
+    if (this.#currentIndex < 0) {
       this.#navigator!.toFirstItem();
     }
   }
@@ -2162,7 +2825,7 @@ export class Menu {
     this.#hoveredRowInSections = -1;
     this.#keyboardInSections = true;
     this.#shortcutsCtrl!.listen(SECTIONS_SHORTCUTS_CONTEXT);
-    this.hotMenu!.listen();
+    this.hot.listen();
   }
 
   /**
@@ -2187,19 +2850,6 @@ export class Menu {
   }
 
   /**
-   * Takes the table markup of the menu grid out of the accessibility tree, so the items are the
-   * children of the `menu` role: `role="presentation"` on the `table`, `thead` and `tbody` of the
-   * master table and of every overlay clone, and no `tabindex` on their holders (a focusable element
-   * between a menu and its items is not an allowed child). The elements come from the menu grid's
-   * own Walkontable tables, never from a descendant query, which would also reach a grid nested in
-   * a menu cell (the Filters value list).
-   */
-  #markOwnTablesAsPresentational() {
-    markOwnTablesAsPresentational(this.hotMenu!);
-    removeOwnHoldersTabIndex(this.hotMenu!);
-  }
-
-  /**
    * Document mouse down listener.
    *
    * @private
@@ -2211,7 +2861,7 @@ export class Menu {
     }
 
     // Close menu when clicked element is not belongs to menu itself
-    if (this.options.standalone && this.hotMenu && !isChildOf(eventTargetEl(event)!, this.hotMenu.rootElement)) {
+    if (this.options.standalone && !isChildOf(eventTargetEl(event)!, this.container)) {
       this.close(true);
 
       // Automatically close menu when clicked element is not belongs to menu or submenu (not necessarily to itself)
@@ -2223,13 +2873,13 @@ export class Menu {
   /**
    * Tells whether an element belongs to a menu: it sits in one, or in a popup of the shared UI
    * layer that was opened from one (the list of a select in a menu row). Such a popup is appended
-   * to the portal, outside every `.htMenu`.
+   * to the portal, outside every `.ht-menu`.
    *
    * @param {HTMLElement} element The element to place.
    * @returns {boolean}
    */
   #isInsideAnyMenu(element: HTMLElement) {
-    return isChildOf(element, '.htMenu') || isInsidePopupAnchoredIn(element, '.htMenu');
+    return isChildOf(element, `.${MENU_CLASS}`) || isInsidePopupAnchoredIn(element, `.${MENU_CLASS}`);
   }
 
   /**
@@ -2254,12 +2904,7 @@ export class Menu {
       return;
     }
 
-    if (isChildOf(event.target, '.htMenu')) {
-      // A capped menu scrolls its own rows under an open submenu, which would stay where it was.
-      if (event.target === this.hotMenu?.view._wt.wtTable.holder && !this.isAllSubMenusClosed()) {
-        this.closeAllSubMenus();
-      }
-
+    if (isChildOf(event.target, `.${MENU_CLASS}`)) {
       return;
     }
 
@@ -2298,7 +2943,7 @@ export class Menu {
     // The anchor of a submenu is a row of this menu, which was moved just now, and the submenu does not watch
     // the grid on its own. Neither does a menu anchored in this one (the Filters condition list).
     if (this.isOpened()) {
-      Object.values(this.hotSubMenus).forEach(subMenu => subMenu.onAnchorMoved());
+      Object.values(this.subMenus).forEach(subMenu => subMenu.onAnchorMoved());
 
       if (!this.isSubMenu() && !this.options.anchoredInMenu) {
         Array.from(OPEN_MENUS_ANCHORED_IN_MENUS.get(this.hot) ?? []).forEach(menu => menu.onAnchorMoved());
@@ -2389,7 +3034,9 @@ export class Menu {
       return;
     }
 
-    if (hasClass(eventTargetEl(event)!, 'htCore') && isChildOf(eventTargetEl(event)!, this.hotMenu!.rootElement)) {
+    const target = eventTargetEl(event);
+
+    if (target && this.#list?.element.contains(target)) {
       event.preventDefault();
     }
   }

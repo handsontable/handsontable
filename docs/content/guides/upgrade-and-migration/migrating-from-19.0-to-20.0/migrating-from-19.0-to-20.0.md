@@ -45,13 +45,14 @@ These changes apply only if you use the feature, option, or API the change names
 | [The multi-select search field and options are shared controls](#the-multi-select-editors-search-field-and-options-are-shared-controls) | CSS, code, or tests that reach a `multiselect` option through its `div` or its `label[for]`, that read the search field's `aria-label`, that find the field by the `textbox` role or by the name "Search options", or that reach it as a child of its wrapper | Select options by `.ht-checkbox__input` and `.ht-checkbox__label`; read the field's accessible name, which now names the cell; find it by the `searchbox` role, with a descendant selector |
 | [The comment textarea sits in a field](#the-comment-editors-textarea-sits-in-a-field-named-by-a-hidden-label) | CSS, code, or tests that reach the comment textarea through a child combinator from `.htComments`, that use the textarea's `parentNode`, or that read its `aria-label` | Use descendant selectors and `closest('.htComments')`; read the textarea's accessible name |
 | [The toast and license popover close buttons are shared buttons](#the-toast-and-license-popover-close-buttons-are-shared-buttons) | CSS that styles `.ht-notification__close` or `.ht-license-popover__close`, its `::before` or `::after`; visual tests of the trial license popover | Style the toast close through `.handsontable .ht-button.ht-notification__close`; style the license close's `.ht-icon` instead of its pseudo-elements; update the baseline screenshots |
-| [The **Filter by condition** select is a button with a list](#the-filter-by-condition-select-is-a-button-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the button, its value, and the list's `li` options by the new markup |
+| [The **Filter by condition** select is a combobox with a list](#the-filter-by-condition-select-is-a-combobox-with-a-list) | CSS, code, or tests that reach into the condition select of the column menu: `.htUISelectCaption`, `.htUISelectDropdown`, or the `table`, `tr`, and `td` elements of `.htFiltersConditionsMenu` | Select the combobox, its value, and the list's `li` options by the new markup |
 | [The pagination and sheets bar buttons are shared buttons](#the-pagination-and-sheets-bar-buttons-are-shared-buttons) | CSS that styles `.ht-button` across the grid; a page-wide focus outline on buttons; CSS that sets the font of these buttons through one 19.0 class; code that counts `.ht-button` elements | Scope rules and queries on `.ht-button` to the surface they mean; restore a focus outline with `.handsontable .ht-button.ht-button--ghost.ht-button--icon-only:focus-visible` and `!important` |
 | [The `autocomplete` and `dropdown` lists are a listbox](#the-autocomplete-and-dropdown-lists-are-a-listbox) | CSS, code, or tests that reach into the list of an `autocomplete` or `dropdown` editor: `.autocompleteEditor`, or `.handsontable.listbox` and table cells of these two lists (the `handsontable` cell type keeps them); custom editors that extend `AutocompleteEditor` or `DropdownEditor` and use `htEditor`, `htContainer`, or `htOptions`; cells that set the `handsontable` option; CSS on `.handsontableEditor` for the `multiselect` editor | Target `.ht-editor__list` and `.ht-listbox__option`; read choices from the editor, not from a nested grid |
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
 | [A `dropdownMenu` entry with a `render` function is a section](#a-dropdownmenu-entry-with-a-render-function-is-a-section) | `dropdownMenu` arrays that hold an object with a `render` function | Rename a `render` property that is your own. To draw an item, use `renderer` |
 | [Moving columns and rows adds menu items and a keyboard shortcut](#moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut) | Grids with `contextMenu: true` and `manualColumnMove` or `manualRowMove`; apps that use <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> themselves | Nothing, unless you want the 19.x context menu: remove the move keys in an `afterContextMenuDefaultOptions` listener added with `addHook()` and order index `2`, or list the items you want |
 | [The filter panel is a section of the column menu](#the-filter-panel-is-a-section-of-the-column-menu) | `dropdownMenu` settings that list `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, or `filter_action_bar`; menu hooks that look for those keys; CSS, code, or tests that reach the filter controls as `td` cells of the menu, or through their 19.x inner `input` elements; keyboard tests of the menu | Nothing for the five keys until 21.0, where they are removed: list `'filters'` and pick the parts with `filters.panel` and `filters.conditions`; select the parts by their class names without `td` |
+| [Menus are lists, and `hotMenu` is removed](#menus-are-lists-and-hotmenu-is-removed) | CSS, code, or tests that reach into a context menu, column menu, submenu, or sheets bar menu through `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, or `.wtHolder`; CSS that uses the 19.x class names of the menus or the filter panel (legacy, kept); code that reads `menu.hotMenu`; custom item renderers that use their first argument; keyboard tests that expect the arrow keys to skip disabled items; code that listens to the grid's keyboard hooks while a menu is open | Select items as `.ht-menu__item`; move to the `ht-menu` and `ht-filters-panel` class names when you can; read the menu through `getSelectedItem()`, `getSelectedIndex()`, and `getItemElement()`; read the grid instance from the renderer's first argument |
 
 ### 1. The list editors edit in a single-line input
 
@@ -717,16 +718,16 @@ After:
 }
 ```
 
-### 17. The Filter by condition select is a button with a list
+### 17. The Filter by condition select is a combobox with a list
 
 In 19.0, the **Filter by condition** select of the [column filter](@/guides/columns/column-filter/column-filter.md)
 menu was a `div.htUISelect` with a caption (`.htUISelectCaption`), and its list of conditions was a Handsontable
 instance of its own: a menu, `.htFiltersConditionsMenu.htMenu`, with one table row per condition. In 20.0, the
-`div.htUISelect` holds a `button.ht-select` whose `span.ht-select__value` shows the chosen condition, and the list
+`div.htUISelect` holds a `div.ht-select` with `role="combobox"` (a `button.ht-select` when `ariaTags` is `false`) whose `span.ht-select__value` shows the chosen condition, and the list
 is a `ul.ht-listbox` with one `li.ht-listbox__option` per condition, inside `div.ht-popup.htFiltersConditionsMenu`.
 The list keeps the `htSelectUI` and `htFiltersConditionsMenu` class names, its place under the select, and its look.
 
-With [`ariaTags`](@/api/options.md#ariatags) on, the button is a `combobox` named "Filter by condition", the second
+With [`ariaTags`](@/api/options.md#ariatags) on, the select is a `combobox` named "Filter by condition", the second
 select is named "Second condition", and the list is a `listbox` of `option` elements. In 19.0, the select was a
 `listbox` and each condition a `menuitem`.
 
@@ -735,7 +736,7 @@ select is named "Second condition", and the list is a `listbox` of `option` elem
 selector now matches nothing. Code that reads the text of `.htUISelect` gets the select's name before the chosen
 condition, because the element holds a visually hidden `label`.
 
-**Do:** Select the button, its value, and the options by the new markup.
+**Do:** Select the combobox, its value, and the options by the new markup.
 
 Before:
 
@@ -763,13 +764,13 @@ const chosen = document.querySelector('.htFiltersMenuCondition .ht-select__value
 const options = document.querySelectorAll('.htFiltersConditionsMenu .ht-listbox__option');
 ```
 
-::: details Details: The Filter by condition select is a button with a list
+::: details Details: The Filter by condition select is a combobox with a list
 - <kbd>**Enter**</kbd> and <kbd>**Space**</kbd> open the list and choose a condition, and <kbd>**Escape**</kbd>
   closes the list and leaves the menu open, as before. <kbd>**↓**</kbd> and <kbd>**↑**</kbd> on the closed select now
   open the list. In 19.0, they did nothing there.
 - The list opens with the chosen condition highlighted. In 19.0, it opened with the first condition highlighted.
-- The `div.htUISelect` wrapper is no control any more: a click on it outside the button does not open the list, and it
-  carries no `tabindex` and, with [`ariaTags`](@/api/options.md#ariatags) on, no `role="listbox"`. The button
+- The `div.htUISelect` wrapper is no control any more: a click on it outside the combobox does not open the list, and it
+  carries no `tabindex` and, with [`ariaTags`](@/api/options.md#ariatags) on, no `role="listbox"`. The combobox
   inside it takes the click, `tabindex="-1"`, and the `combobox` role.
 - A typed character moves to the next condition that starts with it.
 - Both lists stay in the document while closed, hidden, and an open list carries the `data-ht-open` attribute. In
@@ -1055,7 +1056,7 @@ another key.
 
 ### 23. The filter panel is a section of the column menu
 
-In 19.x, the [column filter](@/guides/columns/column-filter/column-filter.md) controls were five items of the column menu, each drawn in a menu row: `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, and `filter_action_bar`. In 20.0, they are one panel, drawn below the menu items as a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a `fieldset.ht-menu-section.htFiltersMenuSection` outside the element with the `menu` role. A form control inside a menu is invalid markup, and assistive technology did not announce these controls.
+In 19.x, the [column filter](@/guides/columns/column-filter/column-filter.md) controls were five items of the column menu, each drawn in a menu row: `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, and `filter_action_bar`. In 20.0, they are one panel, drawn below the menu items as a [section](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu): a `fieldset.ht-menu__section.ht-filters-panel` outside the element with the `menu` role. A form control inside a menu is invalid markup, and assistive technology did not announce these controls.
 
 The five keys are deprecated and will be removed in 21.0. The [`dropdownMenu`](@/api/options.md#dropdownmenu) option places the panel with the `filters` key, and the [`filters`](@/api/options.md#filters) option picks its parts:
 
@@ -1087,12 +1088,92 @@ What else changed:
 
 - **Order.** The panel is always drawn below the menu items. A `filters` key listed before an item logs a console warning.
 - **Hooks and `hidden()`.** [`afterDropdownMenuDefaultOptions`](@/api/hooks.md#afterdropdownmenudefaultoptions) and [`beforeDropdownMenuSetItems`](@/api/hooks.md#beforedropdownmenusetitems) no longer receive the five items, and a `hidden()` function set on one of them has nothing to act on. `afterDropdownMenuDefaultOptions` receives the panel itself, as an entry with the `filters` key and a `render` function. To show different parts in different columns, set `filters` in `columns`, or pass `dropdownMenu` as a function that returns the list for a column.
-- **Markup.** The parts keep their class names (`htFiltersMenuCondition`, `htFiltersMenuOperators`, `htFiltersMenuValue`, `htFiltersMenuActionBar`), on `div` elements. They are no longer `td` cells.
-- **Controls.** The panel's controls are the shared controls of Handsontable DataGrid's other surfaces, with their markup and their look, and their 19.x class names sit on the controls themselves, with no element wrapped around them. **OK** and **Cancel** are `button.ht-button.htUIButton.htUIButtonOK` and `button.ht-button.htUIButton.htUIButtonCancel` (`ht-button--primary`, `ht-button--secondary`), no longer an `input type="button"` inside a `div.htUIInput.htUIButton`. **Select all** and **Select none** are `button.ht-button.ht-button--link.htUISelectAll` and `.htUIClearAll`. The search field and the two condition values are `div.ht-field.htUIInput` (the search field also `htUIMultipleSelectSearch`, with the `search` role) holding a visually hidden `label` and an `input.ht-input`, so `.htUIInput input` still matches and `.htUIInput > input` does not; the search field shows a search icon. The condition select is `div.ht-field.htUISelect`. The **And** and **Or** operators are one `fieldset.ht-radio-group` with a hidden legend, "Combine conditions", and a `label.ht-radio.htUIRadio` per choice that holds its `input`. The controls look slightly different: the search field shows a search icon, and the two links and the radios take the shared controls' spacing.
+- **Markup.** The parts are `div` elements, no longer `td` cells. They take the `ht-filters-panel__*` class names and keep their 19.x names (`htFiltersMenuCondition`, `htFiltersMenuOperators`, `htFiltersMenuValue`, `htFiltersMenuActionBar`) as legacy names; the [menu step](#menus-are-lists-and-hotmenu-is-removed) lists every name.
+- **Controls.** The panel's controls are the shared controls of Handsontable DataGrid's other surfaces, with their markup and their look, and their 19.x class names sit on the controls themselves, with no element wrapped around them. **OK** and **Cancel** are `button.ht-button.ht-filters-panel__button--ok.htUIButtonOK` and `button.ht-button.ht-filters-panel__button--cancel.htUIButtonCancel` (with `ht-filters-panel__button` and `htUIButton`) (`ht-button--primary`, `ht-button--secondary`), no longer an `input type="button"` inside a `div.htUIInput.htUIButton`. **Select all** and **Select none** are `button.ht-button.ht-button--link.htUISelectAll` and `.htUIClearAll`. The search field and the two condition values are `div.ht-field.ht-filters-panel__input.htUIInput` (the search field also `htUIMultipleSelectSearch`, with the `search` role) holding a visually hidden `label` and an `input.ht-input`, so `.htUIInput input` still matches and `.htUIInput > input` does not; the search field shows a search icon. The condition select is `div.ht-field.ht-filters-panel__select.htUISelect`. The **And** and **Or** operators are one `fieldset.ht-radio-group` with a hidden legend, "Combine conditions", and a `label.ht-radio.ht-filters-panel__operator-option.htUIRadio` per choice that holds its `input`. The controls look slightly different: the search field shows a search icon, and the two links and the radios take the shared controls' spacing.
 - **Keyboard.** <kbd>Tab</kbd> moves from the menu items through the panel's controls. The **Filter by value** list is one stop, as in 19.x. On the last control, <kbd>Tab</kbd> closes the menu and moves to the next cell; in 19.x, it returned to the menu items. <kbd>Shift</kbd>+<kbd>Tab</kbd> on the first control returns to the item you left. The **And** and **Or** operators are one <kbd>Tab</kbd> stop, and the arrow keys move between them. In the menu of a column with `filters: false`, <kbd>Tab</kbd> closes the menu and moves to the next cell, as in a grid without filtering.
 - **TypeScript.** The `PredefinedMenuItemKey` type still includes the five keys, marked deprecated, until 21.0.
 
-**Do this:** before 21.0, replace the deprecated keys with `'filters'`, and move the choice of parts to `filters.panel` and `filters.conditions`. Update selectors that start with `td.htFiltersMenu` to match the class alone, and selectors that reach a control through a 19.x element that is gone (`.htUIButtonOK input` is now `.htUIButtonOK`, the button itself; `.htUIInput > input` is now `.htUIInput input`).
+**Do this:** before 21.0, replace the deprecated keys with `'filters'`, and move the choice of parts to `filters.panel` and `filters.conditions`. Update selectors that start with `td.htFiltersMenu` to the `ht-filters-panel__*` class names, and selectors that reach a control through a 19.x element that is gone (`.htUIButtonOK input` is now `.htUIButtonOK`, the button itself; `.htUIInput > input` is now `.htUIInput input`).
+
+
+### 24. Menus are lists, and `hotMenu` is removed
+
+In 19.x, each menu was a Handsontable instance of its own: the [context menu](@/guides/accessories-and-menus/context-menu/context-menu.md), the [column menu](@/guides/accessories-and-menus/column-menu/column-menu.md), their submenus, and the sheets bar menus drew one table row per item. In 20.0, a menu draws its items as a `ul.ht-menu__list` with one `li.ht-menu__item` per item, inside a `div.ht-menu` container. The menus open in the same place, with the same size and the same look. The theme draws the menu box on `ul.ht-menu__list`, and a menu taller than the viewport scrolls inside that element.
+
+The menus and the filter panel of the column menu take class names in one style, the block `ht-menu` and the block `ht-filters-panel`. Every element still carries its 19.x class name beside the new one. The 19.x names are legacy names: they stay, with no warning and no removal planned, so a selector that reads them keeps working. The theme stylesheets style the menus through the new names. For the filter panel (its parts, and form controls such as `htUIInput`, `htUIButton`, `htUIRadio`, and `htUISelect`), the theme styles both names, so markup you build with the 19.x names keeps its look. Use the new names in new code.
+
+| 19.x class name (legacy) | 20.0 class name |
+| --- | --- |
+| `htMenu` | `ht-menu` |
+| `htContextMenu`, `htDropdownMenu`, `htSheetsBarMenu` | `ht-menu--context`, `ht-menu--column`, `ht-menu--sheets` |
+| `htContextMenuSub_<name>`, `htDropdownMenuSub_<name>` | `ht-menu--submenu` |
+| `td` of the menu's table | `li.ht-menu__item`, in `ul.ht-menu__list` |
+| `htSeparator`, `htDisabled`, `htSubmenu`, `htCustomMenuRenderer`, `htSelectionDisabled` | `ht-menu__item--separator`, `ht-menu__item--disabled`, `ht-menu__item--submenu`, `ht-menu__item--custom`, `ht-menu__item--unselectable` |
+| – (an item that draws the check mark) | `ht-menu__item--checked` |
+| `current` (the highlighted item) | the `data-ht-active` attribute |
+| `htItemWrapper` | `ht-menu__label` (a separator item holds none) |
+| `span.selected`, `span.htMixed` | `ht-menu__mark--checked`, `ht-menu__mark--mixed` (each with `ht-menu__mark`) |
+| `htSubmenuIcon` | `ht-menu__submenu-icon` |
+| `htFiltersMenuCondition`, `htFiltersMenuOperators`, `htFiltersMenuValue`, `htFiltersMenuActionBar`, `htFiltersMenuLabel` | `ht-filters-panel__condition`, `ht-filters-panel__operators`, `ht-filters-panel__values`, `ht-filters-panel__actions`, `ht-filters-panel__label` |
+| `htUISelect`, `htUIInput`, `htUIInputIcon`, `htUIRadio`, `htUIRadioIcon` | `ht-filters-panel__select`, `ht-filters-panel__input`, `ht-filters-panel__input-icon`, `ht-filters-panel__operator-option`, `ht-filters-panel__operator-icon` |
+| `htUIMultipleSelect`, `htUIMultipleSelectSearch`, `htUISelectionControls`, `htUISelectAll`, `htUIClearAll` | `ht-filters-panel__value-filter`, `ht-filters-panel__search`, `ht-filters-panel__selection`, `ht-filters-panel__select-all`, `ht-filters-panel__select-none` |
+| `htUIButton`, `htUIButtonOK`, `htUIButtonCancel` (each with `htUIInput`) | `ht-filters-panel__button`, `ht-filters-panel__button--ok`, `ht-filters-panel__button--cancel` |
+| `border` (on a condition that draws a line) | `ht-filters-panel__condition--bordered` |
+| `htFiltersConditionsMenu`, `htSelectUI` (the list of conditions) | `ht-filters-condition-list` |
+
+The filter panel itself is `fieldset.ht-menu__section.ht-filters-panel`.
+
+What else changed:
+
+- **`hotMenu` is removed.** A menu has no nested grid, so `getPlugin('contextMenu').menu.hotMenu` and `getPlugin('dropdownMenu').menu.hotMenu` are `undefined`. Read the menu through its own methods: `getSelectedItem()` returns the highlighted item, `getSelectedIndex()` its index (`-1` for none), `getItemElement(index)` the `li` of an item, and `getNavigator()` moves the highlight.
+- **`Menu#tableBorderWidth` is removed.** The getter read the border width of the menu's table, which a list menu does not have, and it was not in the typings or the API reference. The theme draws the menu box on `ul.ht-menu__list`: to get the width, read `borderWidth` from the computed style of that element.
+- **A custom item `renderer` gets the grid.** Its first argument was the menu's own grid. It is now the Handsontable instance the menu belongs to. The other arguments are unchanged.
+- **Internal menu helpers.** `createMenuNavigator()` took the menu's grid (`hotMenu`) in 19.x and now takes an options object (`size`, `isReachable`, `onItemSelect`, `onClear`). The renderer that `createMenuItemRenderer()` returns takes the item's `li` element and index instead of a grid cell. Both are internal modules of the menu: if you import them from `handsontable/plugins/contextMenu/menu/*`, build on `Menu` and its methods instead.
+- **Disabled items are reachable.** The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, and <kbd>Page Down</kbd> stop on a disabled item, and assistive technology announces it as disabled. <kbd>Enter</kbd> and <kbd>Space</kbd> on a disabled item do nothing. In 19.x, the keys skipped disabled items. Separators, and items that set `disableSelection`, are still skipped.
+- **Keyboard shortcuts.** A menu's keys run in the grid's own shortcut manager, in a context named after the menu. A top-level menu has the context `menu:<n>`, where `<n>` is a number the menu takes when it opens, and its submenu has `menu:<n>:sub`. Read the name from `menu.shortcutsContextName`, as the number can change between menus. In 19.x, the context was named `menu`. A menu has no shortcut manager of its own. So, while a menu is open:
+  - The grid's [`beforeKeyDown`](@/api/hooks.md#beforekeydown) and [`afterDocumentKeyDown`](@/api/hooks.md#afterdocumentkeydown) hooks run for the menu's keys, and a `beforeKeyDown` listener that returns `false` stops the menu's key.
+  - [`isListening()`](@/api/core.md#islistening) returns `true`.
+  - [`afterListen`](@/api/hooks.md#afterlisten) and [`afterUnlisten`](@/api/hooks.md#afterunlisten) no longer run when the menu opens and closes over a grid that already had the keyboard.
+  - Global hooks added with `Handsontable.hooks.add()` no longer run for a menu, because a menu is no longer a grid instance.
+- **A submenu opened by hover does not take the keyboard.** The focus and the arrow keys stay on the item under the pointer. <kbd>Arrow Right</kbd> (<kbd>Arrow Left</kbd> in a right-to-left grid) or <kbd>Enter</kbd> moves them into the submenu. In 19.x, a submenu took the focus as soon as it opened, which pulled a screen reader user into it when the pointer followed the reader's cursor.
+- **A click on an item with a submenu opens the submenu and gives it the keys.** The click does what <kbd>Enter</kbd> does: the submenu opens at once, and the arrow keys move in it. A hover opens the submenu after a short delay and leaves the keys in the parent menu.
+- **<kbd>Escape</kbd> closes an open submenu first.** With a submenu open and the focus on its parent item, the first <kbd>Escape</kbd> closes the submenu and the second one closes the menu.
+- **The focus enters a submenu 150 ms after the key.** After <kbd>Arrow Right</kbd> or <kbd>Enter</kbd> on an item with a submenu, the submenu answers the keys at once, and its first item takes the browser focus 150 ms later, so screen readers announce it. A test that reads `document.activeElement` right after the key must wait for the focus.
+- **The menu container loses the nested grid's classes and `id`.** The `div.ht-menu` container no longer carries `htVerticallyScrollableByWindow`, `htHorizontallyScrollableByWindow`, `htScrollbarHidden`, or an `ht_…` `id` of its own. A selector such as `.htContextMenu.htScrollbarHidden` matches nothing.
+- **A sheets bar menu is as wide as its longest name, up to 32 characters.** A menu sizes itself to its content, and the sheets bar menus cut a sheet name with an ellipsis at `32ch`. In 19.x, those menus stayed about 217 px wide and cut a name at about 20 characters. With a long sheet name, the all-sheets menu is now up to about 344 px wide in the main theme. The context menu and the column menu measure as before.
+- **ARIA.** An item that opens a submenu carries `aria-haspopup="menu"` beside `aria-expanded`. The `div.ht-menu__label` inside an item is `role="presentation"`. An item's `aria-label` is the text the item shows, without the markup its `name` may hold. A test that snapshots the menu's ARIA tree needs an update.
+
+**Affects:** stylesheets, scripts, and tests that select a menu item through `table`, `tbody`, `tr`, `td`, `.htCore`, `.ht_master`, `.wtHolder`, or `.wtHider` inside a menu; stylesheets and selectors that use a 19.x class name from the table (they keep working); code that reads `hotMenu` or `tableBorderWidth`; custom item renderers that call methods on their first argument; code that listens to the grid's keyboard hooks or `afterListen` and `afterUnlisten` while a menu is open; keyboard tests that expect a click on an item with a submenu to open nothing, the arrow keys to skip a disabled item, a hovered submenu to take the focus, or the focus to move into a submenu in the same task as the key.
+
+Before:
+
+```css
+.handsontable.htContextMenu table tbody tr td.current {
+  font-weight: bold;
+}
+```
+
+```js
+const menu = hot.getPlugin('contextMenu').menu;
+const [row] = menu.hotMenu.getSelectedLast();
+const cell = menu.hotMenu.getCell(row, 0);
+```
+
+After:
+
+```css
+.handsontable.ht-menu--context .ht-menu__item[data-ht-active] {
+  font-weight: bold;
+}
+```
+
+```js
+const menu = hot.getPlugin('contextMenu').menu;
+const index = menu.getSelectedIndex();
+const item = menu.getItemElement(index);
+```
+
+**Do this:** select menu items as `.ht-menu__item`, move selectors from the 19.x class names to the names in the table when you next change them, read the menu through its own methods, and use the first argument of a custom item `renderer` as the grid instance.
 
 ## TypeScript-only changes
 

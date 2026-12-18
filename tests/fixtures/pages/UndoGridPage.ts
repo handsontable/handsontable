@@ -522,7 +522,7 @@ export class UndoGridPage {
     await menuItem(this.page, CONTEXT_MENU, parentLabel).hover();
     // The menu and its submenu.
     await expect(menus).toHaveCount(2);
-    await menus.last().locator('td').filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) }).click();
+    await menus.last().locator('.ht-menu__list > li').filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) }).click();
     await expect(openMenu(this.page, CONTEXT_MENU)).toBeHidden();
   }
 
@@ -622,7 +622,7 @@ export class UndoGridPage {
 
     await this.grid.locator('.ht_clone_inline_start tbody tr').nth(visualRow).locator('th').click({ button: 'right' });
     await expect(menu).toBeVisible();
-    await menu.locator('td').filter({ hasText: /^\s*Merge cells\s*$/ }).click();
+    await menu.locator('.ht-menu__list > li').filter({ hasText: /^\s*Merge cells\s*$/ }).click();
     await expect(menu).toBeHidden();
   }
 

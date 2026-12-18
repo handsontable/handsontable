@@ -30,7 +30,7 @@ describe('ContextMenu keyboard shortcut', () => {
       // is theme-dependent, so assert that the first item is within the
       // viewport instead of hardcoding a pixel value.
       const firstItemRect = $('.htContextMenu:visible')
-        .find('.ht_master .htCore tbody td').not('.htSeparator')[0]
+        .find('.ht-menu__list > li').not('.htSeparator')[0]
         .getBoundingClientRect();
 
       expect(window.scrollY).toBeLessThan(1000);
@@ -38,7 +38,7 @@ describe('ContextMenu keyboard shortcut', () => {
       expect(firstItemRect.top).toBeLessThan(firstItemRect.height);
     });
 
-    it('should move the menu item selection to the first active item', async() => {
+    it('should move the menu item selection to the first item, also when it is disabled', async() => {
       handsontable({
         contextMenu: generateRandomContextMenuItems(200, (i, item) => {
           if (i !== 100 && i !== 101 && i !== 102) {
@@ -52,14 +52,14 @@ describe('ContextMenu keyboard shortcut', () => {
       await contextMenu();
       await keyDownUp(keyboardShortcut);
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 101');
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 1');
 
       await keyDownUp(keyboardShortcut);
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 101');
+      expect(getPlugin('contextMenu').menu.getSelectedItem().name).toBe('Test item 1');
     });
 
-    it('should not select the menu when all items are disabled', async() => {
+    it('should select a disabled item, announced as disabled, when all items are disabled', async() => {
       handsontable({
         contextMenu: generateRandomContextMenuItems(200, (i, item) => {
           item.disabled = true;
@@ -71,7 +71,10 @@ describe('ContextMenu keyboard shortcut', () => {
       await contextMenu();
       await keyDownUp(keyboardShortcut);
 
-      expect(getPlugin('contextMenu').menu.getSelectedItem()).toBe(null);
+      const menu = getPlugin('contextMenu').menu;
+
+      expect(menu.getSelectedItem().name).toBe('Test item 1');
+      expect(menu.getItemElement(0).getAttribute('aria-disabled')).toBe('true');
     });
   });
 

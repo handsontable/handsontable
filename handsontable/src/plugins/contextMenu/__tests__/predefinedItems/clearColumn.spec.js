@@ -30,7 +30,7 @@ describe('ContextMenu', () => {
       );
       const contextMenuPlugin = getPlugin('contextMenu');
       const getClearColumnItem = () => {
-        return $('.htContextMenu tbody tr td').filter(function() {
+        return $('.htContextMenu .ht-menu__list > li').filter(function() {
           return this.textContent === clearColumnTitle;
         });
       };

@@ -74,7 +74,7 @@ export class MenuUnresolvedKeyPage {
     });
 
     const items = await this.visibleItems('.htDropdownMenu');
-    const panelLabels = await this.page.locator('.htDropdownMenu .htFiltersMenuSection .htFiltersMenuLabel')
+    const panelLabels = await this.page.locator('.htDropdownMenu .ht-filters-panel .htFiltersMenuLabel')
       .allTextContents();
 
     return [...items, ...panelLabels.map(label => label.trim())];
@@ -95,8 +95,8 @@ export class MenuUnresolvedKeyPage {
   /**
    * The labels of the menu's own rows.
    *
-   * The child chain stops at the menu's own table: the Filters value list is a nested grid inside one
-   * of these cells, and a descendant selector would return its rows as menu entries.
+   * The child chain stops at the menu's own list: the Filters value list is a list in the menu's
+   * Filters section, and a descendant selector would return its rows as menu entries.
    */
   private async visibleItems(menuSelector: string): Promise<string[]> {
     await expect(menuItems.openMenu(this.page, menuSelector)).toBeVisible();

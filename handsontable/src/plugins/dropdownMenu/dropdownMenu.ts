@@ -348,6 +348,7 @@ export class DropdownMenu extends BasePlugin {
       }
       this.menu = new Menu(this.hot, {
         className: 'htDropdownMenu',
+        variant: 'column',
         // Resolved on each open, so the name follows a language changed after the plugin was enabled.
         ariaLabel: () => this.hot.getTranslatedPhrase(DROPDOWNMENU_LABEL),
         itemsAriaLabel: () => this.hot.getTranslatedPhrase(DROPDOWNMENU_ITEMS_LABEL),
@@ -1148,14 +1149,10 @@ export class DropdownMenu extends BasePlugin {
    * @param {boolean} listen Turn on listening when value is set to true, otherwise turn it off.
    */
   setListening(listen = true) {
-    if (this.menu?.isOpened()) {
-      const hotMenu = this.menu!.hotMenu as { listen(): void; unlisten(): void };
-
-      if (listen) {
-        hotMenu.listen();
-      } else {
-        hotMenu.unlisten();
-      }
+    if (listen) {
+      this.menu?.listen();
+    } else {
+      this.menu?.unlisten();
     }
   }
 

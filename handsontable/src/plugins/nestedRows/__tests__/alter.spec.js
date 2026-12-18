@@ -67,8 +67,7 @@ describe('NestedRows', () => {
         await selectCell(0, 0);
         await contextMenu();
 
-        $('.htContextMenu .ht_master .htCore')
-          .find('tbody td')
+        $('.htContextMenu .ht-menu__list').find('> li')
           .not('.htSeparator')
           .eq(2) // Insert row above
           .simulate('mousedown')
@@ -79,8 +78,7 @@ describe('NestedRows', () => {
         await selectCell(0, 0);
         await contextMenu();
 
-        $('.htContextMenu .ht_master .htCore')
-          .find('tbody td')
+        $('.htContextMenu .ht-menu__list').find('> li')
           .not('.htSeparator')
           .eq(2) // Insert row above
           .simulate('mousedown')

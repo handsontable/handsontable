@@ -11,7 +11,7 @@
     {
       "id": "open-menu",
       "action": {"press": "Shift+Alt+ArrowDown"},
-      "after": {"visible": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"visible": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["insert column left"], ["menu"]],
       "note": "The menu of the Color column opens with its first item highlighted. The value list of this column holds Blue, Green and Red, sorted by label. Finding: VoiceOver says nothing when the column menu opens, on both browsers, as dropdown-menu records; NVDA with Chromium reads the item and its position without the word menu, as in grid-core. The items carry `aria-posinset` and `aria-setsize` over the six menu items (`1 of 6`); the Filters controls are a section beside the menu, not menu items."
     },
@@ -61,7 +61,7 @@
     {
       "id": "apply-filter",
       "action": {"press": "Enter"},
-      "after": {"hidden": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"hidden": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["green"]],
       "note": "Enter on OK applies the filter (Red rows hidden, Blue and Green kept) and closes the menu; the focus returns to the grid's focus cell, row 0 of the Color column, which is now Bob's `Green` (filters-menu-focus-order.spec.ts: the focus is back on the grid's focus cell). Every reader reads the cell (the recording): applying a filter keeps the focus in the grid, where Escape in dropdown-menu does not."
     },

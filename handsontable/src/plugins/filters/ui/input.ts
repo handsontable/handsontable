@@ -1,3 +1,6 @@
+import {
+  LEGACY_INPUT_CLASS, LEGACY_INPUT_ICON_CLASS, PANEL_INPUT_CLASS, PANEL_INPUT_ICON_CLASS,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { addClass, eventTargetEl, setAttribute } from '../../../helpers/dom/element';
 import { A11Y_LABELED_BY } from '../../../helpers/a11y';
@@ -10,11 +13,6 @@ import { syncIcon } from '../../../themes/engine/icons';
 import { BaseUI } from './_base';
 
 const EVENTS_TO_REGISTER = ['click', 'input', 'keydown', 'keypress', 'keyup', 'focus', 'blur', 'change'];
-/**
- * The 19.x class of the element that held the search icon. It stays on the shared field's icon as a
- * legacy name.
- */
-const LEGACY_ICON_CLASS = 'htUIInputIcon';
 
 /**
  * A text field of the Filters panel: a thin adapter that keeps the `BaseUI` API the components use (the
@@ -92,13 +90,14 @@ export class InputUI extends BaseUI {
     // Prevents `hot.unlisten()` when the field is pressed (see `BaseUI#build()`).
     this._element.dataset.hotInput = 'true';
     input.dataset.hotInput = 'true';
-    addClass(this._element, 'htUIInput');
+    addClass(this._element, [PANEL_INPUT_CLASS, LEGACY_INPUT_CLASS]);
 
     if (typeof options.className === 'string' && options.className) {
       addClass(this._element, options.className);
     }
 
-    field.controlBox.querySelector('.ht-field__icon')?.classList.add(LEGACY_ICON_CLASS);
+    // The 19.x class of the element that held the search icon stays on the shared field's icon as a legacy name.
+    field.controlBox.querySelector('.ht-field__icon')?.classList.add(PANEL_INPUT_ICON_CLASS, LEGACY_INPUT_ICON_CLASS);
 
     arrayEach(EVENTS_TO_REGISTER, (eventName: string) => {
       eventManager.addEventListener(input, eventName, event => this.runLocalHooks(eventName, event, this));
@@ -150,7 +149,9 @@ export class InputUI extends BaseUI {
    */
   refreshIcons() {
     if (this.hot && this.#field && this.options.search === true) {
-      syncIcon(this.hot, this.#field.controlBox, LEGACY_ICON_CLASS, 'search', { className: 'ht-field__icon' });
+      syncIcon(this.hot, this.#field.controlBox, LEGACY_INPUT_ICON_CLASS, 'search', {
+        className: `ht-field__icon ${PANEL_INPUT_ICON_CLASS}`,
+      });
     }
   }
 

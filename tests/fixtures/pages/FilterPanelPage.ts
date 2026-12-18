@@ -79,7 +79,7 @@ export class FilterPanelPage {
    * @returns {Locator} The button.
    */
   #conditionButton(n: ConditionIndex): Locator {
-    return this.#conditionRow(n).locator('.htUISelect button');
+    return this.#conditionRow(n).locator('.htUISelect .ht-select');
   }
 
   /**
@@ -101,7 +101,7 @@ export class FilterPanelPage {
    */
   async #isConditionListOpen(n: ConditionIndex): Promise<boolean> {
     // A count, not an attribute read: the second select is not drawn until the first has a condition.
-    return (await this.#conditionRow(n).locator('.htUISelect button[data-ht-open]').count()) > 0;
+    return (await this.#conditionRow(n).locator('.htUISelect .ht-select[data-ht-open]').count()) > 0;
   }
 
   /**

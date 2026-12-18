@@ -1,44 +1,40 @@
 import { test, expect, THEMES_TAG } from '../fixtures/test';
-import { MenuRolesPage, type MenuOverlayAria } from '../fixtures/pages/MenuRolesPage';
+import { MenuRolesPage, type MenuListAria } from '../fixtures/pages/MenuRolesPage';
 import { CONTEXT_MENU, DROPDOWN_MENU, ALIGNMENT_SUBMENU } from '../fixtures/pages/MenuSeparatorRolePage';
 import { FiltersConditionListViewportPage } from '../fixtures/pages/FiltersConditionListViewportPage';
 import { MENU_SELECTOR } from '../fixtures/pages/MenuViewportClampPage';
 
 /**
- * The context menu, the column menu, and their submenus are menus to assistive technology. A menu is
- * drawn as a Handsontable grid, so its items used to sit under a table row, a focusable scroll
- * container sat between the menu and its items, and the highlighted item carried `aria-selected`,
- * which a menu item does not support. With `ariaTags` on, the menu's own table markup is now
- * presentational, its scroll containers carry no `tabindex`, the menu has an accessible name, and the
- * highlighted item is the focused element and nothing more. Every menu is opened and walked with the
- * keyboard only.
+ * The context menu, the column menu, and their submenus are menus to assistive technology. A menu used
+ * to be drawn as a Handsontable grid, so its items sat under a table row, a focusable scroll container
+ * sat between the menu and its items, and the highlighted item carried `aria-selected`, which a menu
+ * item does not support. A menu is now a list: with `ariaTags` on, the container is the named `menu`,
+ * the list between it and the items is presentational and takes no focus, no table markup is left, and
+ * the highlighted item is the focused element and nothing more. Every menu is opened and walked with
+ * the keyboard only.
  */
 test.describe('menu roles', { tag: THEMES_TAG }, () => {
   let menu: MenuRolesPage;
 
   /**
-   * Assert that the menu's own table markup is out of the accessibility tree: every overlay's table,
-   * head, and body are presentational, every row is, and no scroll container carries a `tabindex`.
+   * Assert that the menu's items are its children in the accessibility tree: the container is the
+   * `menu`, the list between it and the items is presentational and no tab stop, every item is a menu
+   * item or a separator, and no table markup or scroll holder of the old menu grid is left.
    *
-   * @param {MenuOverlayAria[]} overlays The overlays of one menu.
+   * @param {MenuListAria} aria The markup of one menu.
    */
-  function expectPresentationalTable(overlays: MenuOverlayAria[]): void {
-    const master = overlays.filter(overlay => overlay.overlay === 'ht_master');
-
-    expect(master).toHaveLength(1);
-    expect(master[0].rows.length).toBeGreaterThan(0);
-    expect(overlays.length).toBeGreaterThan(1);
-
-    for (const overlay of overlays) {
-      expect(overlay).toEqual({
-        overlay: overlay.overlay,
-        holderTabindex: null,
-        table: 'presentation',
-        thead: 'presentation',
-        tbody: 'presentation',
-        rows: overlay.rows.map(() => 'presentation'),
-      });
-    }
+  function expectItemsHeldByMenu(aria: MenuListAria): void {
+    expect(aria.itemRoles.length).toBeGreaterThan(0);
+    expect(aria).toEqual({
+      containerRole: 'menu',
+      containerTabindex: '-1',
+      listRole: 'presentation',
+      listTabindex: null,
+      itemRoles: aria.itemRoles.map(role => (
+        ['menuitem', 'menuitemcheckbox', 'separator'].includes(role ?? '') ? role : `unexpected: ${role}`
+      )),
+      gridNodes: 0,
+    });
   }
 
   test.beforeEach(async({ page, theme, bundle }) => {
@@ -60,10 +56,14 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
         - menuitem "Insert row above"
         - menuitem "Insert row below"
     `);
+    // A separator draws its line on the item and holds no element (no empty label `div`).
+    await expect(contextMenu.getByRole('separator').first()).toBeAttached();
+    expect(await contextMenu.getByRole('separator').evaluateAll(items => items.every(item => item.childElementCount === 0)))
+      .toBe(true);
     await expect(contextMenu.getByRole('table')).toHaveCount(0);
     await expect(contextMenu.getByRole('rowgroup')).toHaveCount(0);
     await expect(contextMenu.getByRole('row')).toHaveCount(0);
-    expectPresentationalTable(await menu.ownTableAria(CONTEXT_MENU));
+    expectItemsHeldByMenu(await menu.ownListAria(CONTEXT_MENU));
   });
 
   test('keeps the focus on the highlighted item, which carries no `aria-selected`', async() => {
@@ -104,9 +104,14 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
     await expect(submenu.getByRole('row')).toHaveCount(0);
     await expect(menu.highlightedItem(ALIGNMENT_SUBMENU)).toBeFocused();
     await expect(submenu.locator('[aria-selected]')).toHaveCount(0);
-    expectPresentationalTable(await menu.ownTableAria(ALIGNMENT_SUBMENU));
+    expectItemsHeldByMenu(await menu.ownListAria(ALIGNMENT_SUBMENU));
     // The parent stays a menu of its own while the submenu is open.
     await expect(menu.menuNamed('Context menu')).toBeVisible();
+    // The item that opened it says it opens a menu, and that the menu is open.
+    const opener = menu.menuNamed('Context menu').getByRole('menuitem', { name: 'Alignment', exact: true });
+
+    await expect(opener).toHaveAttribute('aria-haspopup', 'menu');
+    await expect(opener).toHaveAttribute('aria-expanded', 'true');
   });
 
   test('exposes the column menu as a named menu that holds its items directly', async() => {
@@ -125,7 +130,7 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
     await expect(columnMenu.getByRole('row')).toHaveCount(0);
     await expect(menu.highlightedItem(DROPDOWN_MENU)).toBeFocused();
     await expect(columnMenu.locator('[aria-selected]')).toHaveCount(0);
-    expectPresentationalTable(await menu.ownTableAria(DROPDOWN_MENU));
+    expectItemsHeldByMenu(await menu.ownListAria(DROPDOWN_MENU));
   });
 
   test('moves the focus to the next cell on Tab from the context menu, never to a scroll container', async() => {
@@ -137,7 +142,7 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
     await menu.page.keyboard.press('Tab');
 
     await expect(menu.cell(1, 2)).toBeFocused();
-    await expect(menu.focused()).not.toHaveClass(/\bwtHolder\b/);
+    await expect(menu.focused()).not.toHaveClass(/\bht-menu__list\b/);
     await expect(menu.container(CONTEXT_MENU)).toBeHidden();
   });
 
@@ -150,7 +155,7 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
     await menu.page.keyboard.press('Shift+Tab');
 
     await expect(menu.cell(1, 0)).toBeFocused();
-    await expect(menu.focused()).not.toHaveClass(/\bwtHolder\b/);
+    await expect(menu.focused()).not.toHaveClass(/\bht-menu__list\b/);
     await expect(menu.container(CONTEXT_MENU)).toBeHidden();
   });
 
@@ -173,7 +178,7 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
 
     // The column menu selects its column, so Tab leaves from the column's first cell.
     await expect(menu.cell(0, 2)).toBeFocused();
-    await expect(menu.focused()).not.toHaveClass(/\bwtHolder\b/);
+    await expect(menu.focused()).not.toHaveClass(/\bht-menu__list\b/);
     await expect(menu.container(DROPDOWN_MENU)).toBeHidden();
   });
 
@@ -183,19 +188,21 @@ test.describe('menu roles', { tag: THEMES_TAG }, () => {
     await menu.page.keyboard.press('ArrowDown');
 
     const container = menu.container(CONTEXT_MENU);
-    const overlays = await menu.ownTableAria(CONTEXT_MENU);
+    const aria = await menu.ownListAria(CONTEXT_MENU);
 
     await expect(menu.highlightedItem(CONTEXT_MENU)).toHaveText('Insert row below');
     await expect(container).not.toHaveAttribute('role');
     await expect(container).not.toHaveAttribute('aria-label');
     await expect(container.locator('[aria-selected]')).toHaveCount(0);
-    expect(overlays.length).toBeGreaterThan(1);
-    expect(overlays.find(overlay => overlay.overlay === 'ht_master')?.rows.length).toBeGreaterThan(0);
-
-    for (const overlay of overlays) {
-      expect([overlay.table, overlay.thead, overlay.tbody, ...overlay.rows]).toEqual(
-        [null, null, null, ...overlay.rows.map(() => null)]);
-    }
+    expect(aria.itemRoles.length).toBeGreaterThan(0);
+    expect(aria).toEqual({
+      containerRole: null,
+      containerTabindex: aria.containerTabindex,
+      listRole: null,
+      listTabindex: aria.listTabindex,
+      itemRoles: aria.itemRoles.map(() => null),
+      gridNodes: 0,
+    });
   });
 });
 
@@ -255,7 +262,7 @@ test.describe('menu roles on a capped menu', { tag: THEMES_TAG }, () => {
     // "Is empty" takes no value, so the next control after the condition select is the OK button.
     await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonOK`))
       .toBeFocused();
-    await expect(grid.page.locator(':focus')).not.toHaveClass(/\bwtHolder\b/);
+    await expect(grid.page.locator(':focus')).not.toHaveClass(/\bht-menu__list\b/);
     // The list is closed. Its options stay in the DOM, hidden, until the select is destroyed.
     await expect(select()).toHaveAttribute('aria-expanded', 'false');
     await expect(grid.items().first()).toBeHidden();
@@ -270,7 +277,7 @@ test.describe('menu roles on a capped menu', { tag: THEMES_TAG }, () => {
     // The menu lists no item, so Shift+Tab on the panel's first control goes around to its last one.
     await expect(grid.page.locator(`${MENU_SELECTOR.dropdown} .htFiltersMenuActionBar .htUIButtonCancel`))
       .toBeFocused();
-    await expect(grid.page.locator(':focus')).not.toHaveClass(/\bwtHolder\b/);
+    await expect(grid.page.locator(':focus')).not.toHaveClass(/\bht-menu__list\b/);
     // The list is closed. Its options stay in the DOM, hidden, until the select is destroyed.
     await expect(select()).toHaveAttribute('aria-expanded', 'false');
     await expect(grid.items().first()).toBeHidden();

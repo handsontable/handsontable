@@ -399,7 +399,7 @@ Each configuration object in `items` can have these properties:
 | `checked` | Whether the item is marked with a check mark. Can be a `boolean`, the string `'mixed'`, or a function returning either. When a function, `this` refers to the Handsontable instance. Use `'mixed'` when the state applies to only part of the selection: the item shows a dash instead of a check mark, and assistive technology announces it as partly checked. Setting this option also makes the item a checkbox for assistive technology, so its state is announced as well as shown. An item that defines its own `renderer` draws its own content, so it gets the accessible state but no mark. |
 | `callback` | A function called when the item is clicked. Receives `key`, `selection`, and `clickEvent` as arguments. |
 | `submenu` | Defines a nested submenu. Takes an object with an `items` array. Each submenu item's `key` must follow the `parent_key:child_key` format. |
-| `renderer` | A custom function for rendering the item's HTML. Must return an `HTMLElement`. A `renderer` owns the item's content, so Handsontable draws no `checked` mark inside it. |
+| `renderer` | A custom function for rendering the item's HTML. Must return an `HTMLElement`. It receives the Handsontable instance the menu belongs to, the item's wrapper element, the item's index, `0`, `'name'`, and the item's `name`. A `renderer` owns the item's content, so Handsontable draws no `checked` mark inside it. |
 | `disableSelection` | When `true`, hovering over the item does not highlight it. |
 | `isCommand` | When `false`, clicking the item does not execute a command or close the menu. |
 
