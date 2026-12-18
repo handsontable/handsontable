@@ -427,6 +427,62 @@ describe('RowsRenderer focused row', () => {
     expect(renderer.getFocusedSourceRow()).toBe(offset + bandIndex);
   });
 
+  it.each([
+    ['before', 1, 20, 6, 0],
+    ['after', 28, 5, 6, 5],
+    ['before', 1, 20, 14, 0],
+    ['after', 28, 5, 14, 10],
+  ])('should not remove or move a row kept %s the band when the index-mapper state changed and the band ' +
+    'takes another size', (side, focusedSource, offset, nextSize, bandIndex) => {
+    const { draw, focusRow, renderer, state, rootNode, movedRows } = createFixture();
+
+    draw(focusedSource - 1, 10);
+
+    const focused = focusRow(focusedSource);
+
+    draw(offset, 10);
+    movedRows.clear();
+    state.renderEpoch = 1;
+    draw(offset, nextSize);
+
+    expect(movedRows.has(focused)).toBe(false);
+    expect(document.activeElement).toBe(focused.firstElementChild);
+    expect(renderer.getPersistedRow()).toBe(null);
+    expect(focused.classList.contains(PERSISTED_ROW_CLASSNAME)).toBe(false);
+    expect(rootNode.childElementCount).toBe(nextSize);
+    expect(renderer.getRenderedNode(bandIndex)).toBe(focused);
+  });
+
+  it('should not remove the focused row of the band when the index-mapper state changed and the band ' +
+    'ends before that row', () => {
+    const { draw, focusRow, renderer, state, rootNode, movedRows } = createFixture();
+
+    draw(0, 10);
+
+    const focused = focusRow(8);
+
+    movedRows.clear();
+    state.renderEpoch = 1;
+    draw(0, 4);
+
+    expect(movedRows.has(focused)).toBe(false);
+    expect(document.activeElement).toBe(focused.firstElementChild);
+    expect(rootNode.childElementCount).toBe(4);
+    expect(renderer.getRenderedNode(3)).toBe(focused);
+    expect(focused.textContent).toBe('row 3');
+  });
+
+  it('should remove the focused row when the index-mapper state changed and the draw renders no row', () => {
+    const { draw, focusRow, state, rootNode } = createFixture();
+
+    draw(0, 10);
+    focusRow(8);
+    state.renderEpoch = 1;
+    draw(0, 0);
+
+    expect(rootNode.childElementCount).toBe(0);
+  });
+
   it('should not hand a row kept in another index-mapper state to the table that draws the same rows', () => {
     const { draw, focusRow, renderer, state, rootNode } = createFixture();
     const input = document.body.appendChild(document.createElement('input'));

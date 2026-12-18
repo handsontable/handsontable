@@ -161,6 +161,121 @@ test.describe('The row of the focused cell is kept', { tag: [THEMES_TAG, CROSS_B
     expect(await grid.misplacedCoords()).toMatchObject({ rowHeaders: 0 });
   });
 
+  const REMAPS: { title: string; shift: number | null; run: (page: FocusedRowKeptPage) => Promise<void> }[] = [
+    { title: 'a row insert above it', shift: 3, run: page => page.callGrid('alter', 'insert_row_above', 0, 3) },
+    { title: 'a row removal above it', shift: -1, run: page => page.callGrid('alter', 'remove_row', 0, 1) },
+    { title: 'a settings update', shift: 0, run: page => page.callGrid('updateSettings', {}) },
+    { title: 'a sort', shift: null, run: page => page.sort(0, 'desc') },
+    {
+      title: 'a data load',
+      shift: 0,
+      run: page => page.callGrid('loadData', Array.from({ length: 300 },
+        (_, row) => Array.from({ length: 12 }, (__, column) => `r${row}c${column}`))),
+    },
+  ];
+  const SIDES: { side: 'first' | 'last'; title: string }[] = [
+    { side: 'first', title: 'before' },
+    { side: 'last', title: 'after' },
+  ];
+
+  for (const { side, title: sideTitle } of SIDES) {
+    for (const { title, shift, run } of REMAPS) {
+      test(`${title} leaves the focus on the cell element of the row kept ${sideTitle} the rendered rows`, async() => {
+        await grid.goto('row-headers');
+        await grid.enableSorting();
+
+        if (side === 'last') {
+          await grid.wheelToBottom();
+        }
+
+        const { first } = await grid.visibleRows();
+        const row = first + 2;
+
+        await grid.cell(row, 1).click();
+        await expect(grid.cell(row, 1)).toBeFocused();
+        await grid.markFocusedCell();
+        await grid.wheel(side === 'last' ? -5000 : 5000);
+        await expect.poll(() => grid.keptRowPlace()).toBe(side);
+
+        await run(grid);
+
+        await expect.poll(() => grid.focusState(), {
+          message: 'the focus to stay on the same cell element, in a rendered row',
+        }).toMatchObject({ sameElement: true, sameRow: true, persisted: false, persistedRows: 0 });
+        await expect.poll(async() => {
+          const focused = await grid.focusedCell();
+
+          return {
+            ownRowIndex: focused.coordsRow !== null && focused.ariaRowIndex === focused.coordsRow + 2,
+            ownText: focused.text === focused.gridValue,
+          };
+        }, { message: 'the focused cell to show the row its element stands for' })
+          .toEqual({ ownRowIndex: true, ownText: true });
+        expect(await grid.isListening()).toBe(true);
+        expect(await grid.highlight()).toEqual(shift === null ? expect.any(Array) : [row + shift, 1]);
+        expect(await grid.misplacedCoords()).toMatchObject({ rowHeaders: 0, cells: 0 });
+      });
+    }
+  }
+
+  for (const { side, title: sideTitle } of SIDES) {
+    for (const height of [200, 480]) {
+      test(`a viewport resized to ${height}px keeps the row kept ${sideTitle} the rendered rows`, async() => {
+        await grid.goto('row-headers');
+
+        if (side === 'last') {
+          await grid.wheelToBottom();
+        }
+
+        const { first } = await grid.visibleRows();
+        const row = first + 2;
+
+        await grid.cell(row, 1).click();
+        await grid.markFocusedCell();
+        await grid.wheel(side === 'last' ? -5000 : 5000);
+        await expect.poll(() => grid.keptRowPlace()).toBe(side);
+
+        const rowsBefore = await grid.bodyRowsCount();
+
+        await grid.resizeViewport(height);
+
+        await expect.poll(() => grid.bodyRowsCount(), { message: 'the resize to change the rendered rows' })
+          .not.toBe(rowsBefore);
+        expect(await grid.focusState()).toMatchObject({
+          focused: `cell-${row}-1`, sameElement: true, sameRow: true, persisted: true,
+        });
+        expect(await grid.keptRowPlace()).toBe(side);
+        expect(await grid.focusedCell()).toMatchObject({ text: `r${row}c1`, ariaRowIndex: row + 2, coordsRow: row });
+      });
+    }
+  }
+
+  test('a settings update that leaves fewer rendered rows keeps the focus on the same cell element', async() => {
+    await grid.goto('row-headers');
+    await grid.wheel(3000);
+
+    const { last } = await grid.visibleRows();
+
+    await grid.cell(last, 1).click();
+    await expect(grid.cell(last, 1)).toBeFocused();
+    await grid.markFocusedCell();
+
+    const rowsBefore = await grid.bodyRowsCount();
+
+    await grid.callGrid('updateSettings', { height: 150 });
+
+    await expect.poll(() => grid.bodyRowsCount(), { message: 'the update to leave fewer rendered rows' })
+      .toBeLessThan(rowsBefore);
+    expect(await grid.focusState()).toMatchObject({ sameElement: true, sameRow: true, persisted: false });
+
+    const focused = await grid.focusedCell();
+
+    expect(focused.coordsRow).not.toBeNull();
+    expect(focused.ariaRowIndex).toBe(focused.coordsRow! + 2);
+    expect(focused.text).toBe(focused.gridValue);
+    expect(await grid.isListening()).toBe(true);
+  });
+
   test('a script scroll keeps the focused row out of the rendered rows, with its cells', async() => {
     await grid.goto('row-headers');
     await grid.cell(2, 3).click();

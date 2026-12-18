@@ -2259,14 +2259,28 @@ is frozen at the start. The kept row keeps that model:
 - **A kept row does not outlive the index mapping.** Its source row is a renderable index of the epoch it
   was recorded in. On a draw with another `renderEpoch`, a row kept outside the band becomes a band
   element again, in the place it stands in (`RowsRenderer#absorbKeptRow`): it is not removed and not
-  moved, because it holds the focus, a band element at the other end of the TBODY leaves instead, and
-  the draw paints every row in place, as it does for a row kept inside the band. Keeping it gave the
+  moved, because it holds the focus, and the draw paints every row in place, as it does for a row kept
+  inside the band. Keeping it gave the
   focused cell an `aria-rowindex` and `getCoords()` of a row that moved (a row insert above it).
   `getFocusedSourceRow()` and the partner lookup answer nothing for a row kept in another epoch.
   The epoch is wider than the mapping: a data reload, a settings update and `markAllCellsChanged()`
   advance it too, and the renderer cannot tell them from a remap, so each of them ends the keeping. A
   comparison of a scrolled grid with its full repaint therefore starts with no cell focused
   (`IncrementalRenderPage.blurFocusedCell()`).
+- **The order view sizes the band from the end of the TBODY, so a draw that keeps no row takes the
+  surplus out itself, around the focused row** (`RowsRenderer#spareFocusedRow`). `OrderView#start()`
+  removes `lastChild` until the TBODY holds the band, whichever element that is. A draw that plans
+  around a kept row (`planKeptRow()`) leaves it nothing to remove. A draw in another `renderEpoch`, or
+  over a TBODY that does not hold the previous band, plans nothing, and the focused row can stand at
+  the end: a row kept after the band is the last child, and it was removed whenever the next band was
+  smaller (a full draw after a wheel scroll renders fewer rows than the scroll draws did), so a row
+  insert, a row removal, a sort, `loadData()` or `updateSettings({})` dropped the focus to `<body>`
+  with the grid still listening. A band that shrinks dropped a focused band row the same way. Before
+  the order view runs, the surplus now leaves from the end while the last element is not the focused
+  row, and from the start after that; the focused row is not removed and not moved, and a row of the
+  band is painted into it. The work runs only on a draw that found a focused row and could not keep
+  it, so a scroll pays nothing. Do not give the focus back after the draw instead: a reader announces
+  the cell again. A draw that renders no row still removes the focused row.
 
 Pinned by `test/unit/renderer/persistedRow.unit.ts`, `focusedRowKeeping.unit.ts` and
 `bandEdgeMarks.unit.ts`, the tree-rows cases of `test/unit/overlay/ariaCells.unit.ts`, and

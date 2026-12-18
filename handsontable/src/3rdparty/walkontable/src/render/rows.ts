@@ -125,6 +125,14 @@ export class RowsRenderer extends BaseRenderer {
   #persistedRow: PersistedRow | null = null;
 
   /**
+   * The row that holds the focus on the draw in progress while that draw could not keep it as a kept
+   * row, `null` otherwise. `#spareFocusedRow` takes it.
+   *
+   * @type {HTMLElement | null}
+   */
+  #unkeptFocusedRow: HTMLElement | null = null;
+
+  /**
    * The row that carries the first-row class since the last draw, `null` when none does.
    *
    * @type {HTMLElement | null}
@@ -326,6 +334,8 @@ export class RowsRenderer extends BaseRenderer {
       null : this.#recycleRows(nextOffset, nextSize);
     const persistsRow = this.#keptRow !== null && this.#keptOutOfBand;
 
+    this.#spareFocusedRow(nextSize);
+
     this.orderView
       .setReserved(persistsRow && this.#keptLeading ? 1 : 0, persistsRow && !this.#keptLeading ? 1 : 0)
       .setSize(nextSize)
@@ -457,7 +467,13 @@ export class RowsRenderer extends BaseRenderer {
       this.#releaseKeptRow();
     }
 
-    if (focusedRow === null || !this.#resolveKeptRow(focusedRow)) {
+    if (focusedRow === null) {
+      return false;
+    }
+
+    if (!this.#resolveKeptRow(focusedRow)) {
+      this.#unkeptFocusedRow = focusedRow;
+
       return false;
     }
 
@@ -520,28 +536,49 @@ export class RowsRenderer extends BaseRenderer {
    * Makes the row kept outside the band an element of the band again, in the place it stands in, after
    * the index mapping changed. The source row recorded for it belongs to the previous mapping, so the
    * row cannot be kept as that row: it would keep a row index and coordinates no row of the grid has.
-   * The element holds the focus, so it is not removed and not moved. A band element at the other end
-   * of the TBODY leaves in its place, the count of elements stays the count of the previous band, and
-   * the draw paints every row in place, the kept element included, as it does for a row kept inside
-   * the band.
+   * The element holds the focus, so it is not removed and not moved. The TBODY then holds one element
+   * more than the previous band, and `#spareFocusedRow` takes the elements this draw has no row for
+   * from around it. The draw paints every row in place, the kept element included, as it does for a
+   * row kept inside the band.
    */
   #absorbKeptRow() {
-    const rootNode = this.rootNode as HTMLElement;
     const keptRow = this.#keptRow;
-    const surplus = this.#keptLeading ? rootNode.lastElementChild : rootNode.firstElementChild;
 
     this.#keptRow = null;
     this.#keptOutOfBand = false;
     this.#persistedRow = null;
 
-    if (keptRow === null) {
+    if (keptRow !== null) {
+      removeClass(keptRow, PERSISTED_ROW_CLASSNAME);
+    }
+  }
+
+  /**
+   * Takes the row elements this draw has no row for out of the TBODY, on a draw that could not keep the
+   * row that holds the focus (the index mapping changed since the rows were rendered, or the TBODY does
+   * not hold the previous band). The order view sizes the band by removing elements from the end of the
+   * TBODY, whichever element stands there. The focused row can stand there: a row kept after the band
+   * is the last child, and a band that shrinks drops the row the focus is in. A removed element loses
+   * the focus, and the grid cannot take it back without a reader announcing the cell again. So the
+   * surplus leaves here first: from the end while the last element is not the focused row, from the
+   * start after that. The focused row stays where it is and the draw paints a row of the band into it.
+   * A draw with no rows spares nothing.
+   *
+   * @param {number} nextSize The number of rows this draw will render.
+   */
+  #spareFocusedRow(nextSize: number) {
+    const focusedRow = this.#unkeptFocusedRow;
+    const rootNode = this.rootNode as HTMLElement;
+
+    this.#unkeptFocusedRow = null;
+
+    if (focusedRow === null || nextSize === 0 || focusedRow.parentNode !== rootNode) {
       return;
     }
 
-    removeClass(keptRow, PERSISTED_ROW_CLASSNAME);
-
-    if (surplus !== null && surplus !== keptRow) {
-      rootNode.removeChild(surplus);
+    while (rootNode.childElementCount > nextSize) {
+      rootNode.removeChild(rootNode.lastElementChild === focusedRow ?
+        rootNode.firstElementChild! : rootNode.lastElementChild!);
     }
   }
 

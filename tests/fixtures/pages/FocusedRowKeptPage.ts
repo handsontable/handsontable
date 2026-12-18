@@ -243,6 +243,73 @@ export class FocusedRowKeptPage {
   }
 
   /**
+   * Turns the mouse wheel until the viewport is at the last row.
+   */
+  async wheelToBottom(): Promise<void> {
+    const end = await this.page.evaluate(() => {
+      const holder: HTMLElement = (window as unknown as GridWindow).hot.view._wt.wtTable.holder;
+
+      return holder.scrollHeight - holder.clientHeight;
+    });
+
+    await this.pointAtViewport();
+    await this.page.mouse.wheel(0, end);
+    await expect.poll(() => this.scrollPosition()).toBe(end);
+    await this.waitForFrames();
+  }
+
+  /**
+   * Sorts the grid by one column through the ColumnSorting plugin, which `enableSorting()` turned on, and
+   * waits for the draw.
+   *
+   * @param {number} column The column to sort by.
+   * @param {'asc' | 'desc'} sortOrder The order.
+   */
+  async sort(column: number, sortOrder: 'asc' | 'desc'): Promise<void> {
+    await this.page.evaluate((config) => {
+      (window as unknown as GridWindow).hot.getPlugin('columnSorting').sort(config);
+    }, { column, sortOrder });
+    await this.waitForFrames();
+  }
+
+  /**
+   * Turns the ColumnSorting plugin on.
+   */
+  async enableSorting(): Promise<void> {
+    await this.callGrid('updateSettings', { columnSorting: true });
+  }
+
+  /**
+   * Gives the grid's viewport another height with no settings update, as a resized container does, and
+   * waits for the draw.
+   *
+   * @param {number} height The height of the grid, in pixels.
+   */
+  async resizeViewport(height: number): Promise<void> {
+    await this.page.evaluate((nextHeight) => {
+      const hot = (window as unknown as GridWindow).hot;
+
+      hot.rootElement.style.height = `${nextHeight}px`;
+      hot.refreshDimensions();
+    }, height);
+    await this.waitForFrames();
+  }
+
+  /**
+   * How many row elements the master table's body holds.
+   */
+  async bodyRowsCount(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as GridWindow).hot.view._wt.wtTable.TBODY.childElementCount);
+  }
+
+  /**
+   * Whether the grid takes the keyboard.
+   */
+  async isListening(): Promise<boolean> {
+    return this.page.evaluate(() => (window as unknown as GridWindow).hot.isListening());
+  }
+
+  /**
    * The rows the viewport shows whole, first and last.
    */
   async visibleRows(): Promise<{ first: number; last: number }> {
@@ -318,20 +385,45 @@ export class FocusedRowKeptPage {
 
   /**
    * The cell the browser focus is on: its text, the row its row element gives in `aria-rowindex`, the
-   * row `getCoords()` gives it, and whether its row is kept outside the rendered rows.
+   * row `getCoords()` gives it, the value the grid holds for those coordinates, and whether its row is
+   * kept outside the rendered rows.
    */
-  async focusedCell(): Promise<{ text: string; ariaRowIndex: number; coordsRow: number | null; persisted: boolean }> {
+  async focusedCell(): Promise<{
+    text: string;
+    ariaRowIndex: number;
+    coordsRow: number | null;
+    gridValue: string | null;
+    persisted: boolean;
+  }> {
     return this.page.evaluate(() => {
       const hot = (window as unknown as GridWindow).hot;
       const focused = document.activeElement as HTMLElement;
       const row = focused.closest('tr');
+      const coords = hot.getCoords(focused);
 
       return {
         text: (focused.textContent ?? '').trim(),
         ariaRowIndex: Number(row?.getAttribute('aria-rowindex')),
-        coordsRow: hot.getCoords(focused)?.row ?? null,
+        coordsRow: coords?.row ?? null,
+        gridValue: coords ? String(hot.getDataAtCell(coords.row, coords.col) ?? '') : null,
         persisted: Boolean(row?.classList.contains('htPersistedRow')),
       };
+    });
+  }
+
+  /**
+   * Where the row kept outside the rendered rows stands in the master table's body: its first child,
+   * its last child, or `null` when the body keeps no such row at either end.
+   */
+  async keptRowPlace(): Promise<'first' | 'last' | null> {
+    return this.page.evaluate(() => {
+      const body: HTMLElement = (window as unknown as GridWindow).hot.view._wt.wtTable.TBODY;
+
+      if (body.firstElementChild?.classList.contains('htPersistedRow')) {
+        return 'first';
+      }
+
+      return body.lastElementChild?.classList.contains('htPersistedRow') ? 'last' : null;
     });
   }
 
