@@ -355,6 +355,7 @@ export interface HotInstance {
   _getRowsKeptInPlace(purpose: KeptInPlacePurpose): ReadonlySet<number> | null;
   _countRowsPendingRemoval(): number;
   _isTrailingFillerRow(physicalRow: number): boolean;
+  _removeSurplusFillers(): void;
   _isTrailingFillerColumn(physicalColumn: number): boolean;
   _batchExecutionWithoutHooks<T>(wrappedOperations: () => T, forceFlushChanges?: boolean): T;
   _isDataLoadPending(): boolean;

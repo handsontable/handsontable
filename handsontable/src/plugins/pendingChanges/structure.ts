@@ -40,6 +40,15 @@ const HIDING_MAP_NAME = 'pendingChanges.removed';
 const RECORD_MAP_NAME = 'pendingChanges.records';
 
 /**
+ * What the record map keeps for a row: the row object it held when it joined the session, and the id the
+ * `rowId` option read from it (`null` when the option reads none).
+ */
+interface NotedRecord {
+  record: unknown;
+  id: unknown;
+}
+
+/**
  * An axis of the grid.
  */
 export type StructureAxis = 'row' | 'column';
@@ -233,10 +242,17 @@ export class StructureState {
    *
    * @param {number} physicalRow The physical row index.
    * @param {*} record The row object the data source holds at that index.
+   * @param {*} [id] The id the `rowId` option reads from the record, `null` when it reads none.
    */
-  noteRecord(physicalRow: number, record: unknown) {
-    if (typeof record === 'object' && record !== null && this.#records.getValueAtIndex(physicalRow) !== record) {
-      this.#records.setValueAtIndex(physicalRow, record);
+  noteRecord(physicalRow: number, record: unknown, id: unknown = null) {
+    if (typeof record !== 'object' || record === null) {
+      return;
+    }
+
+    const noted = this.#records.getValueAtIndex(physicalRow) as NotedRecord | null;
+
+    if (noted?.record !== record || !Object.is(noted.id, id)) {
+      this.#records.setValueAtIndex(physicalRow, { record, id });
     }
   }
 
@@ -249,18 +265,24 @@ export class StructureState {
 
   /**
    * Tells whether a noted row holds another record than it did: the data source was changed in place (rows
-   * spliced off ahead of it) behind the grid's back.
+   * spliced off ahead of it, or the array reordered) behind the grid's back. The same row object is the same
+   * record. Another object is the same record only when the row had an id and has that id still: an
+   * application that replaces a row object in place (a server response) keeps its record there.
    *
    * @param {Function} readRecord Returns the row object the data source holds at a physical index now.
+   * @param {Function} readId Returns the id the `rowId` option reads from that row now, `null` for none.
    * @returns {boolean}
    */
-  hasMovedRecords(readRecord: (physicalRow: number) => unknown): boolean {
-    const records = this.#records.getValues();
+  hasMovedRecords(
+    readRecord: (physicalRow: number) => unknown, readId: (physicalRow: number) => unknown,
+  ): boolean {
+    const records = this.#records.getValues() as Array<NotedRecord | null | undefined>;
 
     for (let physicalRow = 0; physicalRow < records.length; physicalRow += 1) {
-      const record = records[physicalRow];
+      const noted = records[physicalRow];
 
-      if (record !== null && record !== undefined && readRecord(physicalRow) !== record) {
+      if (noted !== null && noted !== undefined && readRecord(physicalRow) !== noted.record &&
+          (noted.id === null || noted.id === undefined || !Object.is(readId(physicalRow), noted.id))) {
         return true;
       }
     }

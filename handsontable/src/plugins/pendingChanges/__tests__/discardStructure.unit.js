@@ -252,4 +252,33 @@ describe('PendingChanges discard of inserted and removed rows and columns', () =
     expect(hot.countRows()).toBe(3);
     expect(plugin.getChanges().insertedRows).toEqual([]);
   });
+  it('gives back the spare row a discarded value made the grid add', () => {
+    const data = [['a', 'b']];
+    const hot = createGrid({ data, minSpareRows: 1 });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    expect(hot.countSourceRows()).toBe(2);
+
+    // The value fills the spare row, so the grid appends another one.
+    hot.setDataAtCell(1, 0, 'typed');
+
+    expect(hot.countSourceRows()).toBe(3);
+    expect(plugin.discard()).toBe(true);
+    expect(data).toEqual([['a', 'b'], [null, null]]);
+    expect(hot.countRows()).toBe(2);
+  });
+
+  it('keeps the spare rows a committed value needs', () => {
+    const data = [['a', 'b']];
+    const hot = createGrid({ data, minSpareRows: 1 });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.setDataAtCell(1, 0, 'typed');
+    plugin.commit();
+    hot.setDataAtCell(0, 0, 'A');
+    plugin.discard();
+
+    expect(data).toEqual([['a', 'b'], ['typed', null], [null, null]]);
+  });
+
 });

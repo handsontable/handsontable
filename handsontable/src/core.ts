@@ -9783,6 +9783,20 @@ export default function Core(
   };
 
   /**
+   * Gives back the filler rows and columns at the end of the data that `minRows`, `minSpareRows`, `minCols` and
+   * `minSpareCols` no longer require, as a lowered option does (`grid.removeSurplusRowsAndCols()`), with the
+   * options as they are. For a caller that takes values out of the grid with no write: a filler appended
+   * because a row filled up stays behind otherwise (the PendingChanges plugin's discard).
+   *
+   * @private
+   */
+  this._removeSurplusFillers = function(): void {
+    grid.removeSurplusRowsAndCols({
+      minRows: Infinity, minSpareRows: Infinity, minCols: Infinity, minSpareCols: Infinity,
+    });
+  };
+
+  /**
    * The column counterpart of `_isTrailingFillerRow()` (`minCols` / `minSpareCols`).
    *
    * @private

@@ -1441,7 +1441,13 @@ export class PendingChanges extends BasePlugin {
       // Unrecorded, and not under an `auto` source: the session's steps go below, so nothing may record the
       // removal of the rows they inserted, and an unrecorded row change in the middle of the data made under
       // a blocked source would drop the whole history.
-      this.hot._getOperationScope().suppress(() => this.#discardSession());
+      this.hot._getOperationScope().suppress(() => {
+        this.#discardSession();
+        // A pending value that filled a `minSpareRows` row made the grid append another filler. The value is
+        // gone, so that filler is surplus: left there, every such discard grew the data by one empty row, and
+        // UndoRedo, which compares the row count with the one before the session, dropped the whole history.
+        this.hot._removeSurplusFillers();
+      });
       // After the rows are gone: UndoRedo compares the grid with the state before the session's first step.
       this.#dropStepGroup();
 
@@ -5159,9 +5165,35 @@ export class PendingChanges extends BasePlugin {
       return;
     }
 
-    const dataSource = this.hot._getDataSource();
+    physicalIndexes.forEach((physicalRow) => {
+      structure.noteRecord(physicalRow, this.#readRawRecord(physicalRow), this.#readKeyedRowId(physicalRow));
+    });
+  }
 
-    physicalIndexes.forEach(physicalRow => structure.noteRecord(physicalRow, dataSource.modifyRowData(physicalRow)));
+  /**
+   * Returns the row object the data array holds at a physical index. Read past the `modifyRowData` hook: a
+   * listener may hand out a new object on every call, which says nothing about whether the record moved.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @returns {*}
+   */
+  #readRawRecord(physicalRow: number): unknown {
+    const data = this.hot._getDataSource().data as unknown;
+
+    return Array.isArray(data) ? data[physicalRow] : undefined;
+  }
+
+  /**
+   * Reads the id the `rowId` option reads from a row's record: the option set to a property or a function.
+   * Generated ids (`rowId: true`) belong to the row index, not to the record, so they read as none.
+   *
+   * @param {number} physicalRow The physical row index.
+   * @returns {*} The id, or `null`.
+   */
+  #readKeyedRowId(physicalRow: number): unknown {
+    const { rowId } = this.hot.getSettings();
+
+    return typeof rowId === 'string' || typeof rowId === 'function' ? this.#readRowId(physicalRow) : null;
   }
 
   /**
@@ -5180,8 +5212,9 @@ export class PendingChanges extends BasePlugin {
    * for the same record. The row count does not decide it: rows spliced off and as many appended, or a
    * `reverse()`, keep the count and move every record.
    *
-   * With the row count kept, a `modifyRowData` listener turns the check off: it may hand out a new object on
-   * every call, and a wrapper that sends the same array on every render would then end the session each time.
+   * The rows are read from the data array itself, not through `modifyRowData`: a listener may hand out a new
+   * object on every call. A row whose object was replaced counts as the same record when the `rowId` option
+   * reads the same id from it (a property or a function; generated ids follow the row index).
    *
    * @param {number|null} rowCountBefore The number of physical rows before the update.
    * @returns {boolean}
@@ -5191,13 +5224,10 @@ export class PendingChanges extends BasePlugin {
       return false;
     }
 
-    if (rowCountBefore === this.hot.rowIndexMapper.getNumberOfIndexes() && this.hot.hasHook('modifyRowData')) {
-      return false;
-    }
-
-    const dataSource = this.hot._getDataSource();
-
-    return this.#structure?.hasMovedRecords(physicalRow => dataSource.modifyRowData(physicalRow)) === true;
+    return this.#structure?.hasMovedRecords(
+      physicalRow => this.#readRawRecord(physicalRow),
+      physicalRow => this.#readKeyedRowId(physicalRow),
+    ) === true;
   }
 
   /**

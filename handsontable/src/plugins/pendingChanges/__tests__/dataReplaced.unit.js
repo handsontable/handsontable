@@ -239,6 +239,64 @@ describe('PendingChanges when the data is replaced', () => {
     expect(hot.getDataAtCell(1, 1)).toBe('EDIT-r1');
   });
 
+  it('ends the session when the array comes back reversed under a modifyRowData listener that hands out copies', () => {
+    const data = [['r0', 'x'], ['r1', 'x'], ['r2', 'x']];
+    const hot = createGrid({ data });
+    const plugin = hot.getPlugin('pendingChanges');
+
+    hot.addHook('modifyRowData', row => [...data[row]]);
+    hot.setDataAtCell(0, 1, 'EDIT-r0');
+    data.reverse();
+    hot.updateData(data);
+
+    expect(plugin.hasChanges()).toBe(false);
+  });
+
+  describe('with a row id read from the record', () => {
+    const createRows = () => [{ id: 'k0', name: 'r0' }, { id: 'k1', name: 'r1' }, { id: 'k2', name: 'r2' }];
+
+    it('keeps the session when the row object of a pending cell is replaced by one with the same id', () => {
+      const data = createRows();
+      const hot = createGrid({ data, rowId: 'id', columns: [{ data: 'id' }, { data: 'name' }] });
+      const plugin = hot.getPlugin('pendingChanges');
+
+      hot.setDataAtCell(1, 1, 'EDIT-r1');
+      data[1] = { ...data[1], name: 'server' };
+      hot.updateData(data);
+
+      expect(plugin.hasChanges()).toBe(true);
+      expect(hot.getDataAtCell(1, 1)).toBe('EDIT-r1');
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('ends the session when a record with another id slid under the pending cell', () => {
+      const data = createRows();
+      const hot = createGrid({ data, rowId: 'id', columns: [{ data: 'id' }, { data: 'name' }] });
+      const plugin = hot.getPlugin('pendingChanges');
+
+      hot.setDataAtCell(1, 1, 'EDIT-r1');
+      data.splice(0, 1);
+      data.push({ id: 'k3', name: 'r3' });
+      hot.updateData(data);
+
+      expect(plugin.hasChanges()).toBe(false);
+      expect(hot.getDataAtCell(1, 1)).toBe('r2');
+    });
+
+    it('ends the session when the row object is replaced and the ids are generated', () => {
+      const data = createRows();
+      const hot = createGrid({ data, rowId: true, columns: [{ data: 'id' }, { data: 'name' }] });
+      const plugin = hot.getPlugin('pendingChanges');
+
+      hot.setDataAtCell(1, 1, 'EDIT-r1');
+      data[1] = { ...data[1] };
+      hot.updateData(data);
+
+      // A generated id belongs to the row index, so it cannot tell the record apart.
+      expect(plugin.hasChanges()).toBe(false);
+    });
+  });
+
   it('ends the session when the same array comes back with another number of columns', () => {
     const data = [['a', 'b'], ['c', 'd']];
     const hot = createGrid({ data });

@@ -140,10 +140,12 @@ registers (`../../dataMap/valueOverlay.ts`). Read this before touching any of th
   by the mapper like the flags; `#noteRecords()`). `#onAfterUpdateData` ends the session when a noted row
   holds another object (`#hasShiftedRecords()`): rows were spliced off ahead of it in place, or the array was
   reordered. The row count does not decide it: a splice with as many rows appended, and a `reverse()`, keep the
-  count. So an application that replaces a row object in place (`data[1] = { ...data[1] }`) under a pending
-  cell ends the session too; it cannot be told from a record that slid there. With the count kept, a
-  `modifyRowData` listener turns the check off (it may return a new object per call, and a wrapper re-sends
-  the array on every render). Identity, not values: a session with marks only is checked too, and an equal value on another
+  count. An application that replaces a row object in place (`data[1] = { ...data[1] }`) under a pending
+  cell keeps the session only when the `rowId` option reads the same id from the new object (a property or a
+  function: the id is noted with the record; a generated id follows the row index and proves nothing).
+  Without such an id the replacement cannot be told from a record that slid there, and the session ends. The
+  rows are read from the data array itself (`#readRawRecord()`), never through `modifyRowData`, whose
+  listener may return a new object per call. Identity, not values: a session with marks only is checked too, and an equal value on another
   record is not taken for the same one. Rows spliced off the end keep it (`suppressedShifts`).
 - **Marked rows do not count against `maxRows`.** `CellValueOverlay#countRowsPendingRemoval()` (read from
   `Structure#markedRowCount`, no list built: `DataMap#getLength()` asks it on every `countRows()`) lowers the
@@ -931,6 +933,11 @@ and flagged; a removed one stays in the data, marked, until `commit()`.
   and the value overlay turns off the bulk read paths the size samplers use.
 - A sort with 1,000 inserted rows costs about 25 ms more than with none (one pass that puts them back).
 - An application that builds a new data array on every render loses its pending changes on each render.
+- `discard()` gives back the filler row a pending value made the grid append (`Core#_removeSurplusFillers()`,
+  inside the discard's `suppress()`): the value filled a `minSpareRows` row, so core added another, and with the
+  value gone that one is surplus. Left there, each such discard grew the data by one empty row and changed
+  the row count UndoRedo compares after a discard. `discardCells()` does not: its revert is a recorded
+  operation, and a filler it leaves is given back by the next discard or lowered option.
 - A value typed into a `minSpareRows` / `minRows` filler row is reported in `cells` (old value `null`, `rowId`
   `null`), not in `insertedRows`: the filler is never flagged (see "Inserts"), and flagging it on the first
   held write would make a discard remove a row the option then adds back. The guide says how a server tells
