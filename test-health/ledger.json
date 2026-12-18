@@ -1,8 +1,29 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-18T18:36:32.888Z",
+  "updatedAt": "2026-12-18T18:39:26.321Z",
   "retentionDays": 90,
   "entries": [
+    {
+      "tier": "playwright",
+      "leg": "e2e-horizon",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 804,
+      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
+      "status": "flaky",
+      "attempts": 2,
+      "error": "Error: expect(received).toEqual(expected) // deep equality",
+      "isolation": null,
+      "quarantine": null,
+      "source": "ci",
+      "runId": "50352300196",
+      "runAttempt": 1,
+      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50352300196",
+      "workflow": "Tests",
+      "branch": "feature/DEV-4370_Pending-Changes",
+      "headSha": "ce1370d3434606a88c0846f36edc9c3e584947ed",
+      "event": "pull_request",
+      "seenAt": "2026-12-18T18:38:06Z"
+    },
     {
       "tier": "playwright",
       "leg": "e2e-classic",
