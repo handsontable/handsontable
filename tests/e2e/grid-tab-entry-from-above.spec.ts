@@ -384,6 +384,39 @@ test.describe('focus on the grid root that no Tab key press brought', { tag: CRO
     });
   }
 
+  const SCOPE_OFF_UPDATES: { title: string; settings: Record<string, unknown>; update: Record<string, unknown> }[] = [
+    {
+      title: 'navigable headers and no header left',
+      settings: { navigableHeaders: true },
+      update: { rowHeaders: false, colHeaders: false },
+    },
+    {
+      title: 'the empty data state over a grid of the corner alone',
+      settings: { navigableHeaders: true, emptyDataState: true },
+      update: { data: [], columns: [] },
+    },
+  ];
+
+  for (const { title, settings, update } of SCOPE_OFF_UPDATES) {
+    for (const key of ['Enter', 'ArrowDown']) {
+      test(`${key} on the focused root enters no grid whose scope is off (${title})`, async() => {
+        await grid.goto(settings);
+        await grid.beforeInput.focus();
+        await focusRootByScript();
+        await expect(root()).toBeFocused();
+        await grid.page.evaluate((nextSettings) => {
+          (window as unknown as { hot: { updateSettings(settings: unknown): void } }).hot.updateSettings(nextSettings);
+        }, update);
+        await expect(root()).toBeFocused();
+
+        await grid.press(key);
+
+        await expect(root()).toBeFocused();
+        expect(await grid.selected()).toBeUndefined();
+      });
+    }
+  }
+
   test('the first focus on the root after the window was without the focus is a Tab entry', async() => {
     await grid.goto({});
     await grid.beforeInput.focus();
