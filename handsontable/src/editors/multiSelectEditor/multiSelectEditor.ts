@@ -1,5 +1,5 @@
 import type { HotInstance } from '../../core/types';
-import type { CellProperties } from '../../settings';
+import type { CellChange, CellProperties } from '../../settings';
 import { BaseEditor, EDITOR_STATE } from '../baseEditor';
 import EventManager from '../../eventManager';
 import { DropdownController, type DropdownEntry } from './controllers/dropdownController';
@@ -289,6 +289,9 @@ export class MultiSelectEditor extends BaseEditor {
     this.addHook('afterDestroy', () => this.destroy());
     this.addHook('afterChange',
       (changes: unknown[][], source: string) => this.#onAfterChange(changes, source));
+    // A cell value layer (PendingChanges) holds `afterChange` back: the chip the renderer removed is still gone
+    // from the cell the grid shows.
+    this.hot._addHeldChangesListener(this.#onHeldChanges);
     this.addHook('postAfterValidate',
       (isValid: boolean, value: unknown, row: number, col: number | string, source?: string) =>
         this.#onPostAfterValidate(isValid, value, row, col, source));
@@ -507,6 +510,7 @@ export class MultiSelectEditor extends BaseEditor {
    * Closes the editor and resets the dropdown controller state, releasing DOM resources.
    */
   destroy(): void {
+    this.hot._removeHeldChangesListener(this.#onHeldChanges);
     this.close();
     this.#follower?.stop();
     this.dropdownController!.reset();
@@ -1076,6 +1080,13 @@ export class MultiSelectEditor extends BaseEditor {
 
     return latest.pending === 0;
   }
+
+  /**
+   * Hears the changes a cell value layer holds back from `afterChange`, as `#onAfterChange()` hears the rest.
+   */
+  #onHeldChanges = (changes: CellChange[], source: string): void => {
+    this.#onAfterChange(changes, source);
+  };
 
   /**
    * Handles the `afterChange` hook to re-sync the dropdown when the renderer removes a chip from the edited cell.

@@ -60,10 +60,11 @@ describe('configuration-option levels', () => {
 
   it('should let every option be set at the grid level, except the `columns`-only ones', () => {
     // Nothing but `title` is read from the raw `columns` setting, so every other option
-    // resolves through the cascade and therefore also works when set for the whole grid.
-    options
-      .filter(({ levels }) => !levels.includes('grid'))
-      .forEach(({ name }) => expect(name).toBe('title'));
+    // resolves through the cascade and therefore also works when set for the whole grid. `dependsOn`
+    // resolves through the cascade too, but it names the other columns of a column's row, so it is
+    // declared per column only.
+    expect(options.filter(({ levels }) => !levels.includes('grid')).map(({ name }) => name).sort())
+      .toEqual(['dependsOn', 'title']);
   });
 
   it('should never skip a level in the middle of the cascade', () => {

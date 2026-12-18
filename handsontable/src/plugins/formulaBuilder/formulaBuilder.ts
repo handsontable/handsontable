@@ -13,7 +13,7 @@ import { A11Y_INVALID } from '../../helpers/a11y';
 import { getDeepActiveElement, isShadowRoot, setAttribute } from '../../helpers/dom/element';
 import type { HotInstance } from '../../core/types';
 import type { PluginTypeMap } from '../types';
-import type { CellProperties } from '../../settings';
+import type { CellChange, CellProperties } from '../../settings';
 import { GRID_SCOPE } from '../../shortcuts/contexts/constants';
 import { isMacOS } from '../../helpers/browser';
 import { CellPickController } from './cellPickController';
@@ -1440,7 +1440,7 @@ export class FormulaBuilder extends BasePlugin {
    *
    * @param {Array | null} changes The changes, `[visualRow, prop, oldValue, newValue]` each.
    */
-  #onAfterChange = (changes: Array<[number, string | number, ...unknown[]]> | null): void => {
+  #onAfterChange = (changes: CellChange[] | null): void => {
     if (this.#builder === null || this.#isEditing()) {
       return;
     }
@@ -2219,6 +2219,8 @@ export class FormulaBuilder extends BasePlugin {
 
     this.addHook('afterRenderer', this.#onAfterRenderer);
     this.addHook('afterChange', this.#onAfterChange);
+    // A cell value layer (PendingChanges) holds `afterChange` back: the bar still shows the cell's content.
+    this.addHeldChangesListener(this.#onAfterChange);
     // Order 2: the Formulas plugin pushes the new value into the engine from its own
     // `afterSetSourceDataAtCell` listener, which moves to the end of the list when it re-enables.
     this.addHook('afterSetSourceDataAtCell', this.#resyncBarCell, 2);

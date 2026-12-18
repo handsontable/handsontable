@@ -462,6 +462,19 @@ export default {
         metaTitle: 'Pagination | Handsontable DataGrid for Angular',
       },
     },
+    'PendingChanges.md': {
+      id: 'p3c7h9k2',
+      metaTitle: 'PendingChanges | Handsontable DataGrid for JavaScript',
+      description: 'Options, members, and methods of Handsontable DataGrid\'s PendingChanges API.',
+      react: {
+        id: 'r6m2x8q4',
+        metaTitle: 'PendingChanges | Handsontable DataGrid for React',
+      },
+      angular: {
+        id: 'a4t9w5n7',
+        metaTitle: 'PendingChanges | Handsontable DataGrid for Angular',
+      },
+    },
     'Search.md': {
       id: '4r6t4j1z',
       metaTitle: 'Search | Handsontable DataGrid for JavaScript',

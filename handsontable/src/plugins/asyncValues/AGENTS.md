@@ -444,3 +444,14 @@ shows a pending and an error state per cell. Read this before touching `asyncVal
   page object `AsyncValuesPage`) and `e2e/async-values-batch.spec.ts` (fixture `async-values-batch.html`, a batch
   run with Classify and Stop buttons). They check the painted indicator and the error colors on every theme, so
   rebuild the full package first (see `tests/AGENTS.md`).
+
+## With PendingChanges
+
+During a PendingChanges session `afterChange` is held back until the commit, and this plugin learns from that
+hook that a value landed and that the user edited a cell. `#onAfterChange` is therefore also added through
+`addHeldChangesListener()` (order index -1, as the hook), and returns early while
+`hot._isReportingHeldChanges()` answers `true`: the commit reports the same changes again, and a request
+started since must not be canceled by it. A write the pending layer took is recorded for `undo: 'record'` with
+`CellDelta#overlay` (`PendingWrite#heldBefore` and the state read in `#finalizeRun`), so the undo goes back to
+the layer. Without it the undo replayed a write to the data source, which the session declines, and the
+pending values stayed. Pinned by `../pendingChanges/__tests__/asyncValues.unit.js`.

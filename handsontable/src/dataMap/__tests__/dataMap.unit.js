@@ -221,6 +221,8 @@ describe('DataMap.getAtColumnForRows', () => {
         toVisualRow: physicalRow => physicalRow,
         getSettings: () => ({ dataDotNotation }),
         hasHook: hookName => hooks.includes(hookName),
+        // No cell value overlay is registered (see `Core#_setValueOverlay()`).
+        _getValueOverlay: () => null,
       },
       metaManager: {
         getColumnMeta: () => columnMeta,

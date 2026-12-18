@@ -85,6 +85,8 @@ export type HotInstance = {
   countCols(): number;
   getSettings(): { width?: unknown };
   updateSettings(settings: Record<string, unknown>): void;
+  setDataAtCell(row: number, col: number, value: unknown): void;
+  alter(action: string, index: number, amount?: number): void;
   rootElement: HTMLElement;
   rootPortalElement: HTMLElement;
 };
@@ -415,6 +417,27 @@ export const STATES: Record<A11yState, (page: Page, entry: A11yPage, root: strin
     await selectCell(page, root, cell);
     await page.keyboard.press('F2');
     await expect(page.getByRole('textbox', { name: 'Header name' })).toBeFocused();
+  },
+  // PendingChanges holds a session open: an edit of the page's cell, a row inserted below row 0 with a value
+  // in it, and the last row marked for removal. A pending cell, a new row and a struck row, with their bars,
+  // their description parts and the read-only state of the marked row, are what the scan sees.
+  'pending-changes': async(page, _entry, root, [row, col]) => {
+    await page.evaluate(([selector, r, c]) => {
+      const hot = (document.querySelector(selector)?.querySelector('.ht-root-wrapper') as RootWrapper | null)
+        ?.__hotInstance;
+
+      if (!hot) {
+        throw new Error(`No grid in ${selector}`);
+      }
+
+      hot.setDataAtCell(r, c, 'Changed');
+      hot.alter('insert_row_below', 0, 1);
+      hot.setDataAtCell(1, 0, 'New');
+      hot.alter('remove_row', hot.countRows() - 1, 1);
+    }, [root, row, col] as const);
+    await expect(page.locator(`${root} .ht_master td.htPendingCell`).first()).toBeVisible();
+    await expect(page.locator(`${root} .ht_master td.htPendingRow`).first()).toBeVisible();
+    await expect(page.locator(`${root} .ht_master td.htPendingRemoved`).first()).toBeVisible();
   },
   // The fixture fills the cell from a promise it never settles, so the cell stays pending: the
   // indicator, the pending message and `aria-busy` are what the scan sees.

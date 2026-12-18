@@ -18,6 +18,8 @@ describe('DataSource', () => {
       getSettings() {
         return { dataDotNotation };
       },
+      // No cell value overlay is registered (see `Core#_setValueOverlay()`).
+      _getValueOverlay: () => null,
     };
   }
 
