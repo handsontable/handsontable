@@ -311,7 +311,7 @@ export class PageOffsetReverseSplitPage {
         topCorner: rect('.ht_clone_top_inline_start_corner'),
         inlineStartClone: rect('.ht_clone_inline_start'),
         markedAsWindowScrolled: !!document.querySelector('.htHorizontallyScrollableByWindow'),
-        holderBox: rect('.ht_master .wtHolder') ?? [],
+        holderBox: rect('.ht_master > .wtHolder') ?? [],
         holderClientWidth: hot.view._wt.wtTable.holder.clientWidth,
       };
     });

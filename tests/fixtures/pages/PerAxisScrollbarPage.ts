@@ -16,8 +16,8 @@ export type ScrollbarRule = 'global' | 'holder';
 const RULES: Record<ScrollbarRule, string> = {
   global: '::-webkit-scrollbar { width: 100px; height: 10px; }',
   holder: [
-    '.handsontable .ht_master .wtHolder { scrollbar-color: auto !important; }',
-    '.handsontable .ht_master .wtHolder::-webkit-scrollbar { width: 100px; height: 10px; }',
+    '.handsontable .ht_master > .wtHolder { scrollbar-color: auto !important; }',
+    '.handsontable .ht_master > .wtHolder::-webkit-scrollbar { width: 100px; height: 10px; }',
   ].join('\n'),
 };
 
@@ -120,7 +120,7 @@ export class PerAxisScrollbarPage extends SelectionFeaturesPage {
    */
   async fullyVisibleCellEdges(): Promise<{ lastRow: number, lastCol: number }> {
     return this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const holderRect = holder.getBoundingClientRect();
       const limitRight = holderRect.left + holder.clientLeft + holder.clientWidth;
       const limitBottom = holderRect.top + holder.clientTop + holder.clientHeight;

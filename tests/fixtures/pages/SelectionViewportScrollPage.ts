@@ -42,7 +42,7 @@ export class SelectionViewportScrollPage extends SelectionFeaturesPage {
     row: number, col: number, targetCol: number,
   ): Promise<{ before: number, afterSelection: number, afterScroll: number }> {
     return this.page.evaluate(([targetRow, column, scrollColumn]) => {
-      const holder = document.querySelector('.ht_master .wtHolder')!;
+      const holder = document.querySelector('.ht_master > .wtHolder')!;
       const before = holder.scrollLeft;
 
       window.hot.selectCell(targetRow, column);
@@ -59,7 +59,7 @@ export class SelectionViewportScrollPage extends SelectionFeaturesPage {
    * The master holder's `scrollLeft`.
    */
   async masterScrollLeft(): Promise<number> {
-    return this.page.evaluate(() => document.querySelector('.ht_master .wtHolder')!.scrollLeft);
+    return this.page.evaluate(() => document.querySelector('.ht_master > .wtHolder')!.scrollLeft);
   }
 
   /**
@@ -70,7 +70,7 @@ export class SelectionViewportScrollPage extends SelectionFeaturesPage {
    */
   async holderScrollLefts(): Promise<{ master: number, topOverlay: number }> {
     return this.page.evaluate(() => ({
-      master: document.querySelector('.ht_master .wtHolder')!.scrollLeft,
+      master: document.querySelector('.ht_master > .wtHolder')!.scrollLeft,
       topOverlay: document.querySelector('.ht_clone_top .wtHolder')!.scrollLeft,
     }));
   }

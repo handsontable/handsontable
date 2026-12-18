@@ -155,6 +155,39 @@ test.describe('Row header border ownership', { tag: THEMES_TAG }, () => {
     }
   });
 
+  test('stamps `emptyColumns` on the top clones, which stand before the master, and on nothing else', async () => {
+    // The clones of the top band stand before `.ht_master` in the DOM, where no sibling selector that
+    // starts at the master reaches them, so `TopOverlay#adjustHeaderBordersPosition` walks back from the
+    // master and stamps each of them. The corner draws the head row's copy of the seam.
+    expect(await grid.topClonesWithClass('empty', 'emptyColumns')).toEqual([
+      { clone: 'ht_clone_top_inline_start_corner', hasClass: true, inRail: false },
+      { clone: 'ht_clone_top', hasClass: true, inRail: false },
+    ]);
+    // The control: a grid with columns has the class on none of them.
+    expect((await grid.topClonesWithClass('row-headers', 'emptyColumns')).map(item => item.hasClass))
+      .toEqual([false, false]);
+
+    const corner = grid.cornerHeaderCell('empty');
+
+    expect(await grid.inlineEndBorderColor(corner)).toBe(await grid.inlineStartBorderColor(corner));
+
+    // The walk ends at the first element that is not a top clone: an application's own is never stamped.
+    expect(await grid.classOfElementPutBeforeTables('empty')).toBe('app-own');
+    expect((await grid.topClonesWithClass('empty', 'emptyColumns')).map(item => item.hasClass))
+      .toEqual([true, true]);
+  });
+
+  test('stamps `emptyColumns` on a top clone that stands in a rail (a grid the window scrolls)', async () => {
+    const testId = await grid.buildWindowScrolledEmptyGrid();
+
+    // A pinned clone is the only child of its rail, and the rail stands where the clone stood.
+    await expect.poll(() => grid.topClonesWithClass(testId, 'emptyColumns')).toEqual([
+      { clone: 'ht_clone_top_inline_start_corner', hasClass: true, inRail: true },
+      { clone: 'ht_clone_top', hasClass: true, inRail: true },
+    ]);
+    expect(await grid.masterHasClass(testId, 'emptyColumns')).toBe(true);
+  });
+
   test('lets the LAST row header own the seam when the grid has several', async () => {
     // `afterGetRowHeaderRenderers` is a documented hook and `autoRowHeaderSize` measures each row
     // header it appends, so more than one row header column is a supported shape. The seam to

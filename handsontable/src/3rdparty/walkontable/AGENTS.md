@@ -2234,15 +2234,158 @@ of the `scroll-down` performance scenario by about 13% (DEV-4105):
 - **A table section is a `rowgroup` only while it holds rows** (`giveRowGroupRole` and `dropRowGroupRole` in
   `render/ariaAttributes.ts`, called by `render/rows.ts` for the TBODY and `render/columnHeaderRows.ts` for
   the THEAD). Every clone has both sections and most leave one empty: the top clone's body without frozen top
-  rows, a top corner's body without frozen top rows, a bottom clone's head. A `rowgroup` with no `row` is an
-  invalid structure, read as an empty group and reported by axe as "needs review" (DEV-3652). The sections are
-  reused across draws, so the role is removed when a section is drawn with no rows, and only a `rowgroup` role
-  is removed: a role another module wrote on such a section stays. "Holds rows" means rows with a cell. A side
-  clone that is turned off (`rowHeaders: false`, `fixedColumnsStart` or `fixedColumnsEnd` back to 0) is drawn
-  one last time with the master's rows and none of its columns, and is never drawn again, so its rows stayed
-  in the tree as rows with nothing in them; both renderers therefore key the section's role and each row's
-  `row` role and `aria-rowindex` (`dropRowRole`) on `columnsToRender + rowHeadersCount > 0`. Pinned by
+  rows, a corner's body, a bottom clone's head. A `rowgroup` with no `row` is an invalid structure, read as an
+  empty group and reported by axe as "needs review" (DEV-3652). The sections are reused across draws, so the
+  role is removed when a section is drawn with no rows, and only a `rowgroup` role is removed: a role another
+  module wrote on such a section stays. "Holds rows" means rows with a cell that stand for grid rows: in a grid
+  that joins its tables into one tree, only the rows `isGridRowOfTable` names (see "The grid is one tree of
+  rows" below). With a column between the frozen ones that is the master's TBODY (with or without row headers),
+  and the inline-start clone's TBODY holds rows with cells and is still no `rowgroup`. A
+  side clone that is turned off (`rowHeaders: false`, `fixedColumnsStart` or `fixedColumnsEnd` back to 0) is
+  drawn one last time with the master's rows and none of its columns, and is never drawn again, so its rows
+  stayed in the tree as rows with nothing in them; both renderers therefore key the section's role and each
+  row's `row` role and `aria-rowindex` (`dropRowRole`) on `columnsToRender + rowHeadersCount > 0`. Pinned by
   `test/unit/renderer/rowGroupRole.unit.ts` and `tests/e2e/rowgroup-roles.spec.ts`.
+- **The clones of the top band stand before the master table in the DOM** (`Overlay#insertClone` in
+  `overlay/regions/_base.ts`, DEV-3652): start corner, top clone, end corner, master, then every other clone.
+  The accessibility tree follows the DOM order, so a screen reader meets the column headers and the frozen
+  top rows before the data. Nothing may reorder the tree from outside: an `aria-owns` on the grid's root that
+  lists the row groups makes WebKit 18.2 expose no rows at all, and a row group that owns rows loses them
+  there. Three rules. The paint order does not depend on the DOM order (each clone has its own `z-index`).
+  No selector may assume a clone follows the master: `_base.scss` reaches the top clones by their own class,
+  and they carry `emptyColumns` themselves (`TopOverlay#adjustHeaderBordersPosition`), also inside a rail.
+  And a clone pinned under a window scroll enters its rail at its own slot, so the rail keeps the order.
+  axe keeps reporting `aria-required-children` on the root: its reason is the holders' `tabindex`. Pinned by
+  `tests/e2e/grid-tree-reading-order.spec.ts`.
+- **The grid is one tree of rows for assistive technology** (`overlay/ariaCells.ts`, DEV-3652). A cell can be
+  drawn by up to four tables (the master and the clones over it), and a grid row is spread over up to three
+  (start clone, master, end clone). Two rules, both pure functions of the frozen layout:
+  - *One copy of each cell is exposed*: the one in the table `resolveOwningOverlay` names, which is the copy
+    the user sees and the one the focus manager focuses (`getCell(coords, true)` uses the same function, so
+    the two cannot disagree and the focused copy is never hidden). Every other copy gets `aria-hidden`.
+  - *One table row stands for each grid row* (`isGridRowOfTable`): the row of the table that draws the row's
+    band (top, middle, bottom) and belongs to the leading column segment (`getLeadingSegment`: the
+    master/top/bottom tables whenever a column lies between the frozen ones, else the start tables with row
+    headers or frozen start columns, else the end tables). The master leads because Firefox builds its table
+    model from the leading row's own children only: it ignores `aria-owns` on a row (any markup, tables or
+    divs) and does not count the cells a row owns, so only the leading table's cells get a row and a column
+    there, and the scrollable columns are the most of them. Do not drop `aria-owns` in Firefox: measured with
+    NVDA, it then loses the row header's row and reads the body out of order.
+    `render/rows.ts` and `render/columnHeaderRows.ts` give only that row the `row` role and its index, and
+    only a section that holds such a row is a `rowgroup`. That row takes the cells the other tables own
+    (`aria-owns`). A row that takes cells lists every exposed cell of the grid row in column order (the
+    `BAND_TABLES` order, so the start clone's cells come before the leading master row's own), its own cells
+    included: WebKit 18.2 drops the natural children of a row that owns others, and a list without them read 10
+    of 13 cells there. A row that takes none has no list, and its cells get no id.
+  Rules that come with it:
+  - **`reconcileAriaTree` is the only writer of `aria-hidden` and of a row's `aria-owns`, and it runs after
+    every table rendered** (`table/drawCycle.ts`, before `onDraw`), for every rendered row whatever the cell
+    renderers painted. Do not move the hiding into the cell renderers: under `renderMode: 'onChange'` a cell
+    keeps its paint while its owner changes (a row added under frozen bottom rows, a column frozen later).
+  - **The renderers keep what the pass wrote.** They clear every `aria-*` on a painted element, so
+    `isKeptForAriaTree` (`render/ariaAttributes.ts`) spares the pass's `aria-hidden`, and the column header
+    renderer spares an id the pass gave (`hasAriaTreeId`); without that each paint would remove and the pass
+    write again, on every draw. The pass records what it wrote in `WeakSet`/`WeakMap`s and writes only on a
+    change, so a redraw and a vertical scroll write nothing (`cell-aria-recycle.spec.ts` still proves it). An
+    `aria-hidden` a cell renderer writes itself is not kept and not removed by the pass.
+  - **A cell's id belongs to the element.** A cell another table's row lists gets `${guid}-cell-<n>` once and
+    keeps it while the element lives, so a recycled element reaches its renderer with that id and a new one
+    without: the one exception to "a new and a recycled element start equal". An id a renderer wrote is kept
+    and used only while it names that copy (`getElementById` on the copy's root returns it): a renderer paints
+    every copy of a cell, the copies share its id, and `aria-owns` would resolve it to the first in the
+    document, the master's hidden copy. A later copy gets the pass's own id instead. Row elements that rotate
+    together keep their pairing, so a vertical scroll rewrites no list.
+  - **WebKit keeps the order of a list that changed in place, so such a list is taken off for a frame.** A
+    cell added in front of the ones a row already owned (a row header column turned on at run time, as
+    `rowSelection` through `updateSettings()` does) went to the end of the row, and a cell whose accessibility
+    object was rebuilt (`rebuildAccessibilityObject`, the in-place announcement of a toggled row checkbox) did
+    too, so VoiceOver read "A1 column 1" for the first cell after two row headers (measured with VoiceOver in
+    WebKit 26.5). Writing the list again in the same task changes nothing: WebKit handles only its last value.
+    `rebuildOwnedElements` (`helpers/a11y.ts`) takes the list off in the next frame and writes it back in the
+    frame after; `writeOwned` asks for it when a list changed other than at its end (an appended column keeps
+    its order), `rebuildAccessibilityObject` for the row that owns the rebuilt element, and `dropOwned`
+    cancels it. A test that reads `aria-owns` right after such a change reads the new list; one that polls
+    across frames can see it missing for one frame.
+  - **A draw that changed nothing costs a compare per row.** Each row keeps the cells it was given and the ids
+    they were listed under (`ownedByRow`), so the pass compares elements and ids and builds a list only on a
+    mismatch; and a cell's `style` is read only when it has
+    a `style` attribute (reading `style` on a pooled cell creates a declaration that lives with it). The layout
+    (`readAriaTreeLayout`, which runs hooks and walks the index mappers in core) is read once per master draw
+    that renders cells, into `Overlays#ariaTreeLayout`, and the master's and the clones' row renderers and the
+    pass all read that copy (`TableRenderer#setAriaTreeLayout`). The host reads the same tables the pass joins
+    through `Overlays#getTables()`.
+  - **Merged cells**: a block that crosses a freeze line is drawn in slices, and a slice can be a plain 1 by 1
+    cell. The pass asks the host for the block (`onModifyGetCellCoords`, source `meta`) and judges every cell of
+    the block by its first cell, so the block is one cell in the row it starts in, as long as the table that
+    owns the first cell draws some part of the block. When it draws none (a block that starts in rows scrolled
+    out of the master and reaches into the frozen bottom rows), the slice on screen is the only copy, and it is
+    judged as a cell of its own. The host is asked
+    only when a body draws a spanning cell of its own (`:scope > tr > td[rowspan]`, and the same for `colspan`):
+    one question per cell per draw is a cost a grid without merged cells does not pay, and a table a renderer
+    drew inside a cell (a nested grid with merged cells) is no merged cell of this grid. Each cell is asked once
+    in a pass (`readBlock`, a map in the pass's context), because up to four tables draw a frozen cell and each
+    answer runs the host's index translations and the `modifyGetCellCoords` hook.
+  - **A header that spans columns across a freeze line** (a nested header) is drawn in parts too: each of the
+    three top tables draws the columns of it that the table renders, as a header cell of its own. One drawn
+    part stands for the header and every other part is a covered copy. The parts cannot be told from the DOM:
+    a part one column wide carries no `colspan`, and a part that starts where a table's columns start looks
+    like a header of its own. So `readHeaderSpans` asks the host where the header over each drawn head cell
+    starts, through the `hasColumnHeaderStarts` and `columnHeaderStart` settings. Handsontable answers them
+    from `TableView#setColumnHeaderStartResolver()`, which NestedHeaders registers in `onGridReady()`
+    (`findLeftMostColumnIndex`) and removes in `disablePlugin()`. The cells that share a start are one header.
+    Do not answer through a public hook: every listener of the hook would run with it, for every header cell
+    on every render (`__tests__/hooks/beforeHighlightingColumnHeader.spec.js` counts the calls). Five rules:
+    - **The widest part stands for the header, not the one whose table owns its first column.** Chromium
+      places a row's cells one after another, each over its own `colspan` (`tableCellColumnIndex` in
+      `chrome://accessibility`), and ignores `aria-colspan` on a native `th`. NestedHeaders clamps the frozen
+      start corner's part to the frozen columns, so exposing that part put every later header of the row on
+      the wrong column: with two columns frozen on each side, `NH7` over column H landed on column D. The top
+      table draws the same header as wide as it renders it. Ties go to the part whose table owns its first
+      column, then to the first in column order.
+    - **The focus goes to the exposed part.** NestedHeaders focuses the topmost copy of the header's first
+      column (`modifyFocusedElement`), which can be the hidden corner part, so `FocusGridManager` hands a `th`
+      to `getExposedCopy()` before it focuses it, and `#announceChangeInPlace()` compares through it too.
+      `getExposedCopy()` returns the element itself for every body cell, whose exposed copy is the topmost one.
+    - **Each header cell is asked once in a pass**, and only when the host has a resolver
+      (`hasColumnHeaderStarts`). A host that answers nothing (a Walkontable used on its own) gets the plain
+      ownership rule.
+    - **A scrolled-out part is not covered.** When the header's first columns are scrolled out under the
+      frozen start columns, no single part spans every rendered column of it, so the row can still be off by
+      the columns the other parts draw. Native `colspan` is the only lever, and changing it changes the layout.
+    - **Pinned by** the nested-header cases of `test/unit/overlay/ariaCells.unit.ts` and, in
+      `tests/e2e/grid-tree-rows.spec.ts`, `FrozenEdgesPage#misplacedCells()` (each cell's place counted the way
+      Chromium counts it, against its `aria-colindex`) and the focus case. A check of names alone passes on
+      the clamped part.
+  - **The performance suite runs with the browser's accessibility engine off, so it does not see what
+    `aria-owns` costs a screen reader user.** The cost is in the row rotation (`RowsRenderer#recycleRows`):
+    a moved `tr` that owns cells, or whose cells are owned, makes the browser resolve every owned id again,
+    and it grows with the ids a row lists. Measure with `--force-renderer-accessibility` before changing how
+    many ids a row lists or how rows move. Do not turn the rotation off for a joined grid: a page cannot tell
+    whether a screen reader runs, so every grid would pay for it.
+  - **Hidden by the stylesheet, not by the pass**: the master's head, the side clones' heads and the master's
+    own row headers (`visibility: hidden`) are left alone.
+  - **No instance id, no single tree**: `readAriaTreeLayout` answers `null` without `ariaTags` or without the
+    `guid` setting (a Walkontable used on its own), and every table then keeps its own rows as before.
+  - Read in the trees of Chromium 131, Firefox 132 and WebKit 18.2 (rows whole, headers first). WebKit's tree
+    API gives no cell names, so the order of the cells in a row there, and what VoiceOver says, is the screen
+    reader lanes' to judge.
+  - **A row that does not stand for a grid row is presentational** (`dropRowRole`, `role="presentation"`), not
+    role-less: Firefox 132 exposed a role-less `tr` whose cells another row owns as a row with nothing in it
+    (five on a grid with frozen rows on both edges). Never hide such a row or its section with `aria-hidden`
+    instead: WebKit 18.2 closes the page when a hidden row or row group holds cells another row owns. That is
+    also why axe's `aria-required-children` on the root stays in the baseline: axe does not follow `aria-owns`
+    out of a presentational row, so it counts those cells as children of the grid, and the one shape that
+    satisfies it (the rows kept as `row` inside a hidden `rowgroup`, plus no `tabindex` on the holders) is the
+    shape WebKit cannot take. Chromium, Firefox and WebKit build the rows correctly.
+  - **The focus never stays on a hidden copy.** A change of the frozen layout can hide the copy that holds the
+    focus. The host moves the focus to the copy the selection names (`FocusGridManager#refocusHiddenCopy` in
+    core, after each render). It resolves the cell from the focused element first, because
+    `modifyFocusedElement` can put the focus on a control inside the cell, and with no selection (the cell kept
+    the focus after `deselectCell()`) the focus leaves the cell.
+  Pinned by `test/unit/overlay/ariaCells.unit.ts`, `test/unit/renderer/ariaTreeHiddenKept.unit.ts` (the
+  renderers keep the pass's `aria-hidden` across a repaint and clear any other), `tests/e2e/grid-tree-rows.spec.ts`
+  (the tree read through CDP: every row whole, every cell once, no empty row, no cell outside a row, the
+  keyboard never on a hidden copy) and the legacy `src/__tests__/a11y/rows.spec.js`.
 
 **The strip had a side effect a screen reader depended on, and it is now asked for on purpose (DEV-4151).**
 Removing and re-adding a cell's `role` makes the browser build a new accessibility object for it. That is what
@@ -2349,6 +2492,18 @@ scroll and pooled-node reuse. The id-prefix builder, the ownership predicate, an
 test live together on `TableRenderer` (`getAriaColumnHeaderIdPrefix`, `ownsAriaColumnHeaderId`,
 `hasColumnHeaders`); the prefix is draw-constant and both renderers hoist it out of their per-element
 loop, appending the column index per element.
+
+**On Windows, in a grid that joins its tables into one tree, only a cell another table's row takes writes the
+reference** (DEV-3652). A cell of the table whose row is the grid row (`isGridRowOfTable`: the master's row, or the top
+or bottom clone's for a frozen row) is a natural child of that row, so the browser gives it its column header from the
+table model. The readers split on that: NVDA reads the header from the table and the reference again ("34 age row 2 age
+column 3", on Firefox and Chromium), while VoiceOver reads the header from the reference only (without it, about 185
+steps per VoiceOver lane lost the header, run 49603880967). NVDA and JAWS run on Windows and VoiceOver on macOS and iOS,
+so `isWindowsOS()` gates it; do not drop the gate to "fix" one reader, it breaks the other. A cell of a frozen column,
+which the grid row takes through `aria-owns`, keeps the reference on every platform: Firefox ignores `aria-owns` on a
+row and places such a cell in no column. A hidden copy of a cell may carry the reference too; it is `aria-hidden`, so
+nothing reads it. Pinned by the column header reference cases of `tests/e2e/grid-tree-rows.spec.ts` (default platform
+and `navigator.platform` set to `Win32`) and `src/__tests__/a11y/cells.spec.js`.
 
 A cell may also point at a description element (`utils/cellDescription/AGENTS.md`): the cell painter appends a reference that starts
 with `CELL_DESCRIPTION_ID_PREFIX` after this one, once the renderer ran. `prepareCellAriaAttributes` keeps such a value
@@ -2578,11 +2733,15 @@ the range `[total - N, total)`, queried through `table/rangeQuery/stickyColumnsE
   which element scrolls.
 - **Local test traps.** A CSS-only rebuild (`build:styles`) makes a negative control pass falsely:
   `handsontableStyles.ts` is bundled and injected, so rebuild `build:umd` after any SCSS change.
-- **The end clones are constructed AFTER the start ones, and `getOverlays()` follows that order.** Each overlay
-  constructor appends its clone to the wrapper, so `initOverlays()` builds top, bottom, inline-start, the two
-  start corners, and only then inline-end and the two end corners. The DOM position of the five clones every grid
-  had before `fixedColumnsEnd` stays where it was, and so do selectors and clone counts that depend on it. Do not
-  build an end overlay earlier, and keep `#overlays` in the construction order.
+- **The end clones are constructed AFTER the start ones, and `getOverlays()` follows that order, not the DOM
+  order.** `initOverlays()` builds top, bottom, inline-start, the two start corners, and only then inline-end and
+  the two end corners, and `#overlays` keeps that construction order. Each constructor places its clone through
+  `Overlay#insertClone`: the three clones of the top band go BEFORE `.ht_master` (start corner, top, end corner),
+  so the accessibility tree meets the column headers first (DEV-3652), and every other clone is appended after the
+  clones already there. So the DOM reads start corner, top, end corner, master, bottom, inline-start, bottom start
+  corner, inline-end, bottom end corner. The first `.wtHolder`, `.htCore`, `thead` and `.wtBorder` under the root
+  belong to a top clone, not to the master: look the master's up through `.ht_master` (`.ht_master > .wtHolder`).
+  Do not build an end overlay earlier, and keep `#overlays` in the construction order.
 - **`Overlays#getParentOverlay` skips clones that are not rendered.** It runs once per header cell of every draw,
   so it walks the stored overlay list (no list or closure per call) and tests only the overlays whose
   `needFullRender` is true. An idle clone (the three end clones with the option at 0) holds none of the cells being

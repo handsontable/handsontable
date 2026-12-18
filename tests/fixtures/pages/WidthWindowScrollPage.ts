@@ -100,7 +100,7 @@ export class WidthWindowScrollPage {
     windowScrollY: number,
   }> {
     return this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement | null;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement | null;
       const top = document.querySelector('.ht_clone_top') as HTMLElement | null;
 
       if (!holder || !top) {
@@ -159,7 +159,7 @@ export class WidthWindowScrollPage {
   /** Scrolls the master holder horizontally and waits two frames. */
   async scrollHolderBy(x: number): Promise<void> {
     await this.page.evaluate((dx) => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
 
       if (!holder) {
         throw new Error('holder is not rendered');
@@ -226,7 +226,7 @@ export class WidthWindowScrollPage {
   /** Scrolls the master holder to its horizontal end and waits two frames. */
   async scrollHolderToEnd(): Promise<void> {
     await this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
 
       if (!holder) {
         throw new Error('holder is not rendered');
@@ -272,7 +272,7 @@ export class WidthWindowScrollPage {
     windowScrollY: number,
   }> {
     return this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
 
       if (!holder) {
         throw new Error('holder is not rendered');
@@ -417,7 +417,7 @@ export class WidthWindowScrollPage {
         bottomInlineStartCornerOverlay: { coversScrollbarEdge(edge: 'bottom'): boolean },
         inlineStartOverlay: { coversScrollbarEdge(edge: 'bottom'): boolean },
       } } } } }).hot.view._wt;
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const clip = (selector: string) => getComputedStyle(document.querySelector(selector)!).clipPath;
       const twoFrames = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn));
 
@@ -447,7 +447,7 @@ export class WidthWindowScrollPage {
    */
   async holderSizing(): Promise<{ width: string, height: string, firstColumn: number }> {
     return this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement | null;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement | null;
       const firstCell = document.querySelector('.ht_master tbody tr:first-child td[data-testid]');
 
       if (!holder || !firstCell) {

@@ -910,7 +910,8 @@ export function handsontable(options, explicitOptions = false, container = spec(
  * @returns {jQuery} The reference to the original htCore.
  */
 export function getHtCore() {
-  return $(hot().rootElement).find('.htCore').first();
+  // The overlays of the top band stand before the main table in the DOM, so the first `.htCore` is a clone's.
+  return $(hot().rootElement).find('.ht_master .htCore').first();
 }
 
 /**

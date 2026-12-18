@@ -512,8 +512,9 @@ touching any of them, or the Formulas, NestedHeaders, or DragToScroll mouse path
   next paragraph). The axe scan measures these under `formula-builder-design-contrast`: the
   `formula-builder-tokens` page (the formula fixture's `design-colors` variant) shows an unknown function
   and a comment in the formula bar and the error popup's title, and `formula-builder-named-expression` a
-  named expression on the active suggestion row. Axe cannot measure the error text in a cell: the cell's
-  corner marker and a selected range's tint are pseudo-elements, so it reports the cell as incomplete.
+  named expression on the active suggestion row. Since every cell is exposed once (one copy in the tree,
+  the others `aria-hidden`), axe measures the error text in a cell too (3.35:1) instead of reporting the
+  cell as incomplete, so both pages baseline `td.hfe-cell--error` under the same issue.
   Pinned by "formulaBuilder design colors" in `tests/e2e/formula-builder-popups.spec.ts`. The reference palette is the design's, not the package's: the
   package's light values are darker, so the plugin restates `--hfe-ref-1` to `--hfe-ref-8` (light and dark
   from the design; an application can still override them on the theme class). The plugin does not

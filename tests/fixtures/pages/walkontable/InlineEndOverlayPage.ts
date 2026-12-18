@@ -170,7 +170,7 @@ export class InlineEndOverlayPage {
   async endEdgeDriftOverFrames({ left, scroller, frames }:
     { left: number, scroller: 'holder' | 'window', frames: number }): Promise<number> {
     return this.page.evaluate(async ({ left: target, scroller: which, frames: count }) => {
-      const holder = document.querySelector('[data-testid="grid"] .ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('[data-testid="grid"] .ht_master > .wtHolder') as HTMLElement;
       const overlay = document.querySelector('[data-testid="grid"] .ht_clone_inline_end') as HTMLElement;
       const isRtl = getComputedStyle(holder).direction === 'rtl';
       const signed = isRtl ? -target : target;

@@ -11,7 +11,7 @@
       "id": "arrow-up-plain-url",
       "action": {"press": "ArrowUp"},
       "expect": [["optout"]],
-      "note": "B1 holds a URL in a column that opts out of autoLink (`autoLink: false`): plain text, no link. A group cannot require an absence, so the goldens show whether a reader says `link` here (none does). The groups ask for one word of each URL (`optout`, `one`, `someone`), because NVDA spells the punctuation of a URL (`example dot com slash one`). Finding: VoiceOver says nothing on this first arrow key, on both browsers."
+      "note": "B1 holds a URL in a column that opts out of autoLink (`autoLink: false`): plain text, no link. A group cannot require an absence, so the goldens show whether a reader says `link` here (none does). The groups ask for one word of each URL (`optout`, `one`, `someone`), because NVDA spells the punctuation of a URL (`example dot com slash one`)."
     },
     {
       "id": "arrow-left-link",

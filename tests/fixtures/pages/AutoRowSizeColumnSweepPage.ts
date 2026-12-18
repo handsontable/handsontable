@@ -128,7 +128,7 @@ export class AutoRowSizeColumnSweepPage {
   async scrollHeights(): Promise<{ grid: number, reference: number }> {
     return this.page.evaluate(() => {
       const read = (testId: string) => {
-        const holder = document.querySelector(`[data-testid="${testId}"] .ht_master .wtHolder`);
+        const holder = document.querySelector(`[data-testid="${testId}"] .ht_master > .wtHolder`);
 
         if (!holder) {
           throw new Error(`The master holder of "${testId}" is not rendered.`);

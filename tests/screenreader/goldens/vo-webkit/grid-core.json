@@ -3,10 +3,10 @@
   "scenario": "grid-core",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-25T11:20:49.274Z"
+    "at": "2026-12-18T10:32:38.957Z"
   },
   "steps": {
     "arrow-right": "age 34",

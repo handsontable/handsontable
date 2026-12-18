@@ -11,7 +11,7 @@
       "id": "arrow-up-unchecked",
       "action": {"press": "ArrowUp"},
       "expect": [["unchecked", "not checked"], ["done"]],
-      "note": "The Done column is the selection (checkboxLocation: { column: 'done' }); Task 1's row starts selected. ArrowUp reads Task 0's cell, unchecked. Finding: VoiceOver says nothing on this first arrow key, on both browsers, as on every scenario of this page (checkbox-cell too)."
+      "note": "The Done column is the selection (checkboxLocation: { column: 'done' }); Task 1's row starts selected. ArrowUp reads Task 0's cell, unchecked."
     },
     {
       "id": "space-select-row",

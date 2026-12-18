@@ -869,7 +869,7 @@ describe('MergeCells', () => {
         ]
       });
 
-      const $table = spec().$container.find('table.htCore');
+      const $table = spec().$container.find('.ht_master table.htCore');
       const $td = $table.find('tr:eq(0) td:eq(0)');
 
       expect($td.attr('rowspan')).toEqual('1');
@@ -901,7 +901,7 @@ describe('MergeCells', () => {
         ]
       });
 
-      const $table = spec().$container.find('table.htCore');
+      const $table = spec().$container.find('.ht_master table.htCore');
       const $td = $table.find('tr:eq(1) td:eq(1)');
 
       expect($td.attr('rowspan')).toEqual('2');
@@ -1885,15 +1885,15 @@ describe('MergeCells', () => {
       simulateFillHandleDrag(getCell(2, 0));
 
       // First merged cell.
-      expect(spec().$container.find('tr:eq(0) td:eq(0)')[0].offsetWidth).toBe(100);
-      expect(spec().$container.find('tr:eq(0) td:eq(0)')[0].offsetHeight).toBe(
+      expect(spec().$container.find('.ht_master tr:eq(0) td:eq(0)')[0].offsetWidth).toBe(100);
+      expect(spec().$container.find('.ht_master tr:eq(0) td:eq(0)')[0].offsetHeight).toBe(
         ((2 * getThemeLayout().defaultDataRowHeight) + getThemeLayout().cellBorderWidth),
       );
       expect(getCell(0, 1).innerText).toBe('A1');
       expect(getDataAtCell(0, 0)).toBe('A1');
       // Already populated merged cell.
-      expect(spec().$container.find('tr:eq(2) td:eq(0)')[0].offsetWidth).toBe(100);
-      expect(spec().$container.find('tr:eq(2) td:eq(0)')[0].offsetHeight).toBe(
+      expect(spec().$container.find('.ht_master tr:eq(2) td:eq(0)')[0].offsetWidth).toBe(100);
+      expect(spec().$container.find('.ht_master tr:eq(2) td:eq(0)')[0].offsetHeight).toBe(
         (2 * getThemeLayout().defaultDataRowHeight),
       );
       expect(getCell(2, 1).innerText).toBe('A1');
@@ -1905,22 +1905,22 @@ describe('MergeCells', () => {
       simulateFillHandleDrag(getCell(0, 2));
 
       // First merged cell.
-      expect(spec().$container.find('tr:eq(0) td:eq(0)')[0].offsetWidth).toBe(100);
-      expect(spec().$container.find('tr:eq(0) td:eq(0)')[0].offsetHeight).toBe(
+      expect(spec().$container.find('.ht_master tr:eq(0) td:eq(0)')[0].offsetWidth).toBe(100);
+      expect(spec().$container.find('.ht_master tr:eq(0) td:eq(0)')[0].offsetHeight).toBe(
         ((2 * getThemeLayout().defaultDataRowHeight) + getThemeLayout().cellBorderWidth),
       );
       expect(getCell(0, 1).innerText).toBe('A1');
       expect(getDataAtCell(0, 0)).toBe('A1');
       // Previously populated merged cell.
-      expect(spec().$container.find('tr:eq(2) td:eq(0)')[0].offsetWidth).toBe(100);
-      expect(spec().$container.find('tr:eq(2) td:eq(0)')[0].offsetHeight).toBe(
+      expect(spec().$container.find('.ht_master tr:eq(2) td:eq(0)')[0].offsetWidth).toBe(100);
+      expect(spec().$container.find('.ht_master tr:eq(2) td:eq(0)')[0].offsetHeight).toBe(
         (2 * getThemeLayout().defaultDataRowHeight),
       );
       expect(getCell(2, 1).innerText).toBe('A1');
       expect(getDataAtCell(2, 0)).toBe('A1');
       // Already populated merged cell.
-      expect(spec().$container.find('tr:eq(0) td:eq(2)')[0].offsetWidth).toBe(100);
-      expect(spec().$container.find('tr:eq(0) td:eq(2)')[0].offsetHeight).toBe(
+      expect(spec().$container.find('.ht_master tr:eq(0) td:eq(2)')[0].offsetWidth).toBe(100);
+      expect(spec().$container.find('.ht_master tr:eq(0) td:eq(2)')[0].offsetHeight).toBe(
         ((2 * getThemeLayout().defaultDataRowHeight) + getThemeLayout().cellBorderWidth),
       );
       expect(getCell(0, 3).innerText).toBe('A1');
@@ -2199,7 +2199,7 @@ describe('MergeCells', () => {
       });
 
       // Click on the first visible cell (merged area).
-      await simulateClick(spec().$container.find('tr:eq(1) td:eq(0)'));
+      await simulateClick(spec().$container.find('.ht_master tr:eq(1) td:eq(0)'));
 
       expect(rowOnCellMouseDown).toEqual(0);
       expect(columnOnCellMouseDown).toEqual(0);
@@ -2224,7 +2224,7 @@ describe('MergeCells', () => {
       });
 
       // Click on the first visible cell (merged area).
-      await simulateClick(spec().$container.find('tr:eq(1) td:eq(0)'));
+      await simulateClick(spec().$container.find('.ht_master tr:eq(1) td:eq(0)'));
 
       expect(rowOnCellMouseDown).toEqual(0);
       expect(columnOnCellMouseDown).toEqual(0);

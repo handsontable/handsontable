@@ -154,7 +154,7 @@ export class AutoRowSizeMergedHiddenOriginPage {
   async scrollToEnd(lastRow: number): Promise<void> {
     await this.page.evaluate(() => {
       const holder = (window as unknown as FixtureWindow).hot.rootElement
-        .querySelector<HTMLElement>('.ht_master .wtHolder');
+        .querySelector<HTMLElement>('.ht_master > .wtHolder');
 
       if (holder) {
         holder.scrollTop = holder.scrollHeight;

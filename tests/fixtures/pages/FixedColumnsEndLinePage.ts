@@ -98,7 +98,7 @@ export class FixedColumnsEndLinePage {
    */
   async maxScroll(): Promise<number> {
     return this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
       return holder.scrollWidth - holder.clientWidth;
     });
@@ -115,7 +115,7 @@ export class FixedColumnsEndLinePage {
    */
   async scrollTo(offset: number, renderedColumn: number, rtl: boolean): Promise<void> {
     await this.page.evaluate(([x, sign]) => {
-      (document.querySelector('.ht_master .wtHolder') as HTMLElement).scrollLeft = x * sign;
+      (document.querySelector('.ht_master > .wtHolder') as HTMLElement).scrollLeft = x * sign;
     }, [offset, rtl ? -1 : 1]);
     await expect(this.master.locator(`td[data-testid="cell-1-${renderedColumn}"]`)).toBeAttached();
     await this.page.evaluate(() => new Promise<void>((resolve) => {
@@ -241,7 +241,7 @@ export class FixedColumnsEndLinePage {
    */
   async arrowToBandEdge(row: number, column: number, rtl: boolean): Promise<number> {
     const scrollLeft = () => this.page.evaluate(() => (
-      document.querySelector('.ht_master .wtHolder') as HTMLElement).scrollLeft);
+      document.querySelector('.ht_master > .wtHolder') as HTMLElement).scrollLeft);
 
     await this.page.evaluate(([r, c]) => {
       (window as unknown as { hot: { selectCell(row: number, col: number): void } }).hot.selectCell(r, c);
@@ -399,7 +399,7 @@ export class FixedColumnsEndLinePage {
    */
   async scrollFurtherBy(pixels: number): Promise<void> {
     await this.page.evaluate(async(by) => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const rtl = getComputedStyle(holder).direction === 'rtl';
 
       holder.scrollLeft += rtl ? -by : by;

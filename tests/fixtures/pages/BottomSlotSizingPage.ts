@@ -135,7 +135,7 @@ export class BottomSlotSizingPage {
       };
       const hot = window.hot;
       const shell = document.getElementById('shell');
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
       const bar = document.querySelector('.ht-slot-bottom .ht-pagination, .ht-slot-bottom .ht-sheets-bar');
       const rows = Array.from(document.querySelectorAll('.ht_master tbody tr'));
 

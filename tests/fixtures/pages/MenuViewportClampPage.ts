@@ -188,7 +188,7 @@ export class MenuViewportClampPage {
         };
       }
 
-      const holder = document.querySelector<HTMLElement>(`${selector} .ht_master .wtHolder`);
+      const holder = document.querySelector<HTMLElement>(`${selector} .ht_master > .wtHolder`);
 
       if (!holder) {
         throw new Error(`No menu holder matches ${selector}`);
@@ -368,7 +368,7 @@ export class MenuViewportClampPage {
    */
   async setMenuScrollTop(kind: MenuKind, scrollTop: number): Promise<void> {
     await this.page.evaluate(([selector, top]) => {
-      document.querySelector<HTMLElement>(`${selector} .ht_master .wtHolder`)!.scrollTop = top as number;
+      document.querySelector<HTMLElement>(`${selector} .ht_master > .wtHolder`)!.scrollTop = top as number;
     }, [MENU_SELECTOR[kind], scrollTop] as const);
   }
 

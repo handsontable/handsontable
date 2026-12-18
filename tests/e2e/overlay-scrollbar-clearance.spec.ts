@@ -74,7 +74,7 @@ test.describe('overlay scrollbar clearance', { tag: THEMES_TAG }, () => {
     const snapshot = await page.evaluate(() => new Promise<{
       gutterX: number, gutterY: number, bands: number, clips: string[],
     }>((resolve) => {
-      const holder = document.querySelector('#clearance-grid .ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('#clearance-grid .ht_master > .wtHolder') as HTMLElement;
 
       holder.addEventListener('scroll', () => {
         // Two frames after the event: the band is created while handling it, and this leaves the
@@ -173,7 +173,7 @@ test.describe('overlay scrollbar clearance', { tag: THEMES_TAG }, () => {
       bandCoversRight: boolean, bandCoversHeaderStrip: boolean,
     }>((resolve) => {
       const root = document.querySelector('#headers-only-grid')!;
-      const holder = root.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = root.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
       holder.addEventListener('scroll', () => {
         requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -245,7 +245,7 @@ test.describe('overlay scrollbar clearance', { tag: THEMES_TAG }, () => {
 
     // Scroll, which is what puts the track up, and read the point to press while it is still there.
     const point = await page.evaluate(() => new Promise<{ x: number, y: number, bands: number }>((resolve) => {
-      const holder = document.querySelector('#clearance-grid .ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('#clearance-grid .ht_master > .wtHolder') as HTMLElement;
 
       holder.addEventListener('scroll', () => {
         requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -327,7 +327,7 @@ test.describe('overlay scrollbar clearance', { tag: THEMES_TAG }, () => {
       gutterX: number, gutterY: number, edges: string[], clipped: string[], bandCoversTopOfBar: boolean,
     }>((resolve) => {
       const root = document.querySelector('#frozen-cols-grid')!;
-      const holder = root.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = root.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
       holder.addEventListener('scroll', () => {
         requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -404,7 +404,7 @@ test.describe('overlay scrollbar clearance', { tag: THEMES_TAG }, () => {
       edges: string[], clipped: string[],
     }>((resolve) => {
       const root = document.querySelector('#reverse-split-grid')!;
-      const holder = root.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = root.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const hot = (window as unknown as {
         reverseSplitHot: { view: { _wt: { wtOverlays: { inlineStartOverlay: { trimmingContainer: unknown } } } } },
       }).reverseSplitHot;

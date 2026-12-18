@@ -20,7 +20,7 @@ export class FormulasGridPage {
     this.theme = theme;
     this.bundle = bundle;
     this.grid = page.getByTestId('grid');
-    this.holder = this.grid.locator('.ht_master .wtHolder');
+    this.holder = this.grid.locator('.ht_master > .wtHolder');
     // The fill handle of a RANGE selection (single-cell selections expose
     // `.current.corner` instead).
     this.areaCorner = page.locator('.ht_master .wtBorder.area.corner');

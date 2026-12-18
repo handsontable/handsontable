@@ -180,7 +180,7 @@ export class FrozenSeamEdgeEndCornersPage {
   async scrollHolderToEnd(): Promise<void> {
     await this.page.evaluate(() => {
       const { hot } = window as unknown as HotWindow;
-      const holder = document.querySelector('[data-testid="grid"] .ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('[data-testid="grid"] .ht_master > .wtHolder') as HTMLElement;
 
       holder.scrollTop = holder.scrollHeight;
       holder.scrollLeft = hot.isRtl() ? -holder.scrollWidth : holder.scrollWidth;
@@ -223,7 +223,7 @@ export class FrozenSeamEdgeEndCornersPage {
    */
   async scrollHolderBy(deltaX: number, deltaY: number): Promise<void> {
     await this.scrollAndAwaitDraw(() => this.page.evaluate(([dx, dy]) => {
-      const holder = document.querySelector('[data-testid="grid"] .ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('[data-testid="grid"] .ht_master > .wtHolder') as HTMLElement;
 
       holder.scrollLeft += dx;
       holder.scrollTop += dy;

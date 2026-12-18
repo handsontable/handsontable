@@ -44,7 +44,7 @@ test.describe('frozen bottom rows over a space-taking scrollbar', { tag: THEMES_
     // measured: the clone kept the offset from before the restyle and the spec failed by the 4px the
     // two scrollbars differ by.
     await page.addStyleTag({
-      content: '#gutter-grid .ht_master .wtHolder { scrollbar-width: thin !important; }',
+      content: '#gutter-grid .ht_master > .wtHolder { scrollbar-width: thin !important; }',
     });
 
     // Scrolls on both axes with rows frozen at the bottom: the one configuration where an overlay is
@@ -77,7 +77,7 @@ test.describe('frozen bottom rows over a space-taking scrollbar', { tag: THEMES_
 
     const geometry = await page.evaluate(() => {
       const root = document.querySelector('#gutter-grid')!;
-      const holder = root.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = root.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const holderRect = holder.getBoundingClientRect();
       const edge = (selector: string) => {
         const el = root.querySelector(selector);
