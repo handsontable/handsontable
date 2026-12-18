@@ -1,4 +1,5 @@
 import type { JournalOp } from '../dataMap/dataJournal';
+import { error as logError } from '../helpers/console';
 
 /**
  * One user action, from the first mutating call to the moment it settles. Every operation that runs
@@ -541,7 +542,8 @@ export class OperationScope {
 
   /**
    * Registers a listener called once a transaction settled and every settle listener ran, whenever it was
-   * added. A listener that throws does not keep the others from running; the first error is thrown after them.
+   * added. A listener that throws does not keep the others from running; the first error is thrown after them,
+   * or reported to the console when the transaction was aborted by an error of its own, which is thrown.
    *
    * @param {Function} listener The listener.
    */
@@ -668,7 +670,8 @@ export class OperationScope {
 
   /**
    * Hands a settled transaction to the after-settle listeners. Each one runs even when one before it threw, and
-   * the first error is thrown once all of them ran.
+   * the first error is thrown once all of them ran. Not for a transaction an operation's own error aborted:
+   * that error is on its way to the caller, so the listener's error is reported to the console instead.
    *
    * @param {OperationTransaction} transaction The transaction.
    */
@@ -683,8 +686,20 @@ export class OperationScope {
       }
     });
 
-    if (firstError !== null) {
-      throw (firstError as { error: unknown }).error;
+    if (firstError === null) {
+      return;
     }
+
+    const { error } = firstError as { error: unknown };
+
+    // The transaction settles inside a `finally` block. Thrown from there, the listener's error would take
+    // the place of the error that aborted the operation, and the caller would never see what failed first.
+    if (transaction.aborted) {
+      logError(error);
+
+      return;
+    }
+
+    throw error;
   }
 }

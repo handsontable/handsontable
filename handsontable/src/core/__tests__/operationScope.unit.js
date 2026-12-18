@@ -593,6 +593,31 @@ describe('OperationScope', () => {
       expect(scope.isOpen()).toBe(false);
     });
 
+    it('should let the error of the operation through when an after-settle listener throws too', () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const second = jest.fn();
+      const listenerError = new Error('listener boom');
+
+      scope.addAfterSettleListener(() => {
+        throw listenerError;
+      });
+      scope.addAfterSettleListener(second);
+
+      try {
+        expect(() => scope.run('change', undefined, () => {
+          throw new Error('operation boom');
+        })).toThrow('operation boom');
+        expect(second).toHaveBeenCalledTimes(1);
+        expect(settled.length).toBe(1);
+        expect(settled[0].aborted).toBe(true);
+        expect(scope.isOpen()).toBe(false);
+        // The listener's error is not lost: it is reported, since only one error can be thrown.
+        expect(consoleError).toHaveBeenCalledWith(listenerError);
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
+
     it('should run after the settle listeners of a held transaction, when its last hold is released', () => {
       const after = jest.fn(() => expect(settled.length).toBe(1));
       let hold;
