@@ -138,6 +138,29 @@ test.describe('The row of the focused cell is kept', { tag: [THEMES_TAG, CROSS_B
     });
   }
 
+  test('a row insert above the kept row leaves the focused cell with the row the grid gives it', async() => {
+    await grid.goto('row-headers');
+    await grid.cell(2, 3).click();
+    await grid.markFocusedCell();
+    await grid.wheel(3000);
+    await expect.poll(async() => (await grid.focusState()).persisted).toBe(true);
+
+    await grid.callGrid('alter', 'insert_row_above', 0, 3);
+
+    await expect.poll(() => grid.highlight()).toEqual([5, 3]);
+    await expect.poll(async() => {
+      const focused = await grid.focusedCell();
+
+      return {
+        persisted: focused.persisted,
+        ownRowIndex: focused.coordsRow !== null && focused.ariaRowIndex === focused.coordsRow + 2,
+        ownText: focused.text === `r${focused.coordsRow! - 3}c3`,
+      };
+    }, { message: 'the focused cell to show the row its element stands for' })
+      .toEqual({ persisted: false, ownRowIndex: true, ownText: true });
+    expect(await grid.misplacedCoords()).toMatchObject({ rowHeaders: 0 });
+  });
+
   test('a script scroll keeps the focused row out of the rendered rows, with its cells', async() => {
     await grid.goto('row-headers');
     await grid.cell(2, 3).click();

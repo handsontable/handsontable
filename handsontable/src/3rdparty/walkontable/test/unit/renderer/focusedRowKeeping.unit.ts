@@ -395,6 +395,55 @@ describe('RowsRenderer focused row', () => {
     expect(rootNode.childElementCount).toBe(10);
   });
 
+  it.each([
+    ['before', 1, 20, 0],
+    ['after', 28, 5, 9],
+  ])('should make a row kept %s the band a row of the band again, in its place, after the index-mapper ' +
+    'state changed', (side, focusedSource, offset, bandIndex) => {
+    const { draw, focusRow, renderer, state, rootNode, movedRows } = createFixture();
+
+    draw(focusedSource - 1, 10);
+
+    const focused = focusRow(focusedSource);
+
+    draw(offset, 10);
+
+    expect(renderer.getPersistedRow()?.sourceRow).toBe(focusedSource);
+    movedRows.clear();
+    state.renderEpoch = 1;
+
+    expect(renderer.getFocusedSourceRow()).toBe(-1);
+
+    draw(offset, 10);
+
+    expect(renderer.getPersistedRow()).toBe(null);
+    expect(renderer.getTreeRows()).toBe(null);
+    expect(focused.classList.contains(PERSISTED_ROW_CLASSNAME)).toBe(false);
+    expect(movedRows.has(focused)).toBe(false);
+    expect(document.activeElement).toBe(focused.firstElementChild);
+    expect(rootNode.childElementCount).toBe(10);
+    expect(renderer.getRenderedNode(bandIndex)).toBe(focused);
+    expect(focused.textContent).toBe(`row ${offset + bandIndex}`);
+    expect(renderer.getFocusedSourceRow()).toBe(offset + bandIndex);
+  });
+
+  it('should not hand a row kept in another index-mapper state to the table that draws the same rows', () => {
+    const { draw, focusRow, renderer, state, rootNode } = createFixture();
+    const input = document.body.appendChild(document.createElement('input'));
+
+    draw(0, 10);
+    focusRow(1);
+    draw(20, 10);
+    input.focus();
+    state.partnerFocusedRow = 1;
+    state.renderEpoch = 1;
+    draw(20, 10);
+
+    expect(renderer.getPersistedRow()).toBe(null);
+    expect(rootNode.childElementCount).toBe(10);
+    input.remove();
+  });
+
   it('should not keep a row of a table that does not keep its focused row', () => {
     const { draw, focusRow, renderer, state, rootNode } = createFixture();
 

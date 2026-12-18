@@ -493,7 +493,13 @@ export class RowsRenderer extends BaseRenderer {
     const rootNode = this.rootNode as HTMLElement;
 
     if (this.#keptRow === focusedRow && this.#keptOutOfBand) {
-      return true;
+      if (this.table.renderEpoch === this.#lastEpoch) {
+        return true;
+      }
+
+      this.#absorbKeptRow();
+
+      return false;
     }
 
     if (!this.#holdsLastBand(rootNode.childElementCount)) {
@@ -508,6 +514,35 @@ export class RowsRenderer extends BaseRenderer {
     }
 
     return true;
+  }
+
+  /**
+   * Makes the row kept outside the band an element of the band again, in the place it stands in, after
+   * the index mapping changed. The source row recorded for it belongs to the previous mapping, so the
+   * row cannot be kept as that row: it would keep a row index and coordinates no row of the grid has.
+   * The element holds the focus, so it is not removed and not moved. A band element at the other end
+   * of the TBODY leaves in its place, the count of elements stays the count of the previous band, and
+   * the draw paints every row in place, the kept element included, as it does for a row kept inside
+   * the band.
+   */
+  #absorbKeptRow() {
+    const rootNode = this.rootNode as HTMLElement;
+    const keptRow = this.#keptRow;
+    const surplus = this.#keptLeading ? rootNode.lastElementChild : rootNode.firstElementChild;
+
+    this.#keptRow = null;
+    this.#keptOutOfBand = false;
+    this.#persistedRow = null;
+
+    if (keptRow === null) {
+      return;
+    }
+
+    removeClass(keptRow, PERSISTED_ROW_CLASSNAME);
+
+    if (surplus !== null && surplus !== keptRow) {
+      rootNode.removeChild(surplus);
+    }
   }
 
   /**
@@ -620,7 +655,7 @@ export class RowsRenderer extends BaseRenderer {
       return null;
     }
 
-    if (this.#keptRow !== null && this.#keptSourceRow === sourceRow) {
+    if (this.#keptRow !== null && this.#keptSourceRow === sourceRow && this.table.renderEpoch === this.#lastEpoch) {
       return this.#keptRow;
     }
 
@@ -649,7 +684,7 @@ export class RowsRenderer extends BaseRenderer {
       return -1;
     }
 
-    if (focusedRow === this.#keptRow) {
+    if (focusedRow === this.#keptRow && this.table.renderEpoch === this.#lastEpoch) {
       return this.#keptSourceRow;
     }
 

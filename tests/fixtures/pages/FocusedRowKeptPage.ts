@@ -317,6 +317,25 @@ export class FocusedRowKeptPage {
   }
 
   /**
+   * The cell the browser focus is on: its text, the row its row element gives in `aria-rowindex`, the
+   * row `getCoords()` gives it, and whether its row is kept outside the rendered rows.
+   */
+  async focusedCell(): Promise<{ text: string; ariaRowIndex: number; coordsRow: number | null; persisted: boolean }> {
+    return this.page.evaluate(() => {
+      const hot = (window as unknown as GridWindow).hot;
+      const focused = document.activeElement as HTMLElement;
+      const row = focused.closest('tr');
+
+      return {
+        text: (focused.textContent ?? '').trim(),
+        ariaRowIndex: Number(row?.getAttribute('aria-rowindex')),
+        coordsRow: hot.getCoords(focused)?.row ?? null,
+        persisted: Boolean(row?.classList.contains('htPersistedRow')),
+      };
+    });
+  }
+
+  /**
    * Stamps the element the browser focus is on, and the row element it sits in, so a later read can
    * tell whether either was replaced.
    */
