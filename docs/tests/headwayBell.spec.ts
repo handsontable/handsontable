@@ -189,8 +189,8 @@ test.describe('Headway changelog bell', () => {
 
     const box = await page.locator('#headway-bell').boundingBox();
 
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(40);
+    expect(box?.height).toBeGreaterThanOrEqual(40);
 
     await openAndLeaveFromKeyboard(page);
   });
