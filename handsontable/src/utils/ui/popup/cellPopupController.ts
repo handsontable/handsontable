@@ -767,7 +767,8 @@ class CellPopupController {
 
   /**
    * The pointer moved onto a cell a member has content for: the stack opens there after the hover delay, unless
-   * Escape hid it there or every member with content is shown there already.
+   * Escape hid it there, or every member with content is shown there already and no popup of another cell would
+   * close (`#closesOnHover()`).
    *
    * @param {PopupCell} cell The cell.
    */
@@ -789,7 +790,8 @@ class CellPopupController {
 
     const members = this.#sorted().filter(entry => this.#hasContent(entry, cell));
 
-    if (members.every(entry => isSamePopupCell(entry.cell, cell))) {
+    if (members.every(entry => isSamePopupCell(entry.cell, cell)) &&
+        !this.#sorted().some(entry => this.#closesOnHover(entry, cell))) {
       cancelCellPopupHover(this.hot, 'open', STACK_RANK);
 
       return;
@@ -843,12 +845,25 @@ class CellPopupController {
         if (!(isSamePopupCell(entry.cell, cell) && entry.shownBy !== 'api') && entry.shownBy !== 'edit') {
           toShow.push(entry);
         }
-      } else if (entry.shownBy !== null && entry.shownBy !== 'edit' && !this.#isEditing(entry)) {
+      } else if (this.#closesOnHover(entry, cell)) {
         this.#close(entry);
       }
     });
 
     this.#showEntries(toShow, cell, 'hover');
+  }
+
+  /**
+   * Checks whether the open step of the hover at a cell closes a member's popup: one shown, without content at the
+   * cell, and neither shown by an edit nor edited.
+   *
+   * @param {Entry} entry The member.
+   * @param {PopupCell} cell The hovered cell.
+   * @returns {boolean}
+   */
+  #closesOnHover(entry: Entry, cell: PopupCell): boolean {
+    return entry.shownBy !== null && entry.shownBy !== 'edit' && !this.#isEditing(entry) &&
+      !this.#hasContent(entry, cell);
   }
 
   /**

@@ -273,6 +273,23 @@ describe('addCellPopup', () => {
       ]);
     });
 
+    it('closes a key-opened popup of another cell when the pointer rests on a cell whose stack the API showed', () => {
+      buildGrid();
+      add(CELL_POPUP_RANK.validationError, createMember('error', log, { cells: ['0,0'] }));
+
+      const comment = add(CELL_POPUP_RANK.comment, createMember('comment', log, { cells: ['0,0', '1,1'] }));
+
+      moveByKey([1, 0], 'ArrowUp');
+      comment.show({ row: 1, col: 1 }, 'api');
+      log.length = 0;
+
+      pointAt(hot!.getCell(1, 1)!);
+      jest.advanceTimersByTime(CELL_POPUP_HOVER_DELAY);
+
+      expect(log).toEqual(['error close', 'comment open 1,1 hover']);
+      expect(comment.getCell()).toEqual({ row: 1, col: 1 });
+    });
+
     it('shows the key-opened stack again once the pointer left the cell that took it over', () => {
       buildGrid();
       add(CELL_POPUP_RANK.validationError, createMember('error', log, { cells: ['0,0'] }));
