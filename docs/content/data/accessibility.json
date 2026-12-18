@@ -188,6 +188,24 @@
       "reportRef": null
     },
     {
+      "id": "frozen-column-position",
+      "text": "In Firefox, NVDA reads a cell of a frozen column without its row and column position.",
+      "criteria": [],
+      "reportRef": null
+    },
+    {
+      "id": "firefox-cell-move",
+      "text": "In Firefox, NVDA does not say \"selected\" when you move to another cell, and in browse mode it stops on a blank line after each row of a grid that renders only part of its rows.",
+      "criteria": [],
+      "reportRef": null
+    },
+    {
+      "id": "header-read-twice",
+      "text": "When you read the grid cell by cell with the VoiceOver cursor, VoiceOver says the column header twice.",
+      "criteria": [],
+      "reportRef": null
+    },
+    {
       "id": "dynamic-aria-omitted",
       "text": "Screen readers sometimes omit ARIA attributes that change dynamically.",
       "criteria": [],

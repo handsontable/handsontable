@@ -1326,6 +1326,27 @@ export class SelectionFeaturesPage {
   }
 
   /**
+   * How a screen reader gets the overlay's copy of `row`/`col`: whether the copy or an ancestor carries
+   * `aria-hidden="true"`, and the `role` of the row that holds it. `null` when the overlay holds no such cell.
+   */
+  async overlayCellExposure(overlay: OverlayName, row: number, col: number): Promise<{
+    hidden: boolean, rowRole: string | null,
+  } | null> {
+    return this.page.evaluate(([name, targetRow, targetCol]) => {
+      const cell = document.querySelector(`.${name} [data-testid="cell-${targetRow}-${targetCol}"]`);
+
+      if (!cell) {
+        return null;
+      }
+
+      return {
+        hidden: cell.closest('[aria-hidden="true"]') !== null,
+        rowRole: cell.parentElement?.getAttribute('role') ?? null,
+      };
+    }, [overlayClass(overlay), row, col] as const);
+  }
+
+  /**
    * The height (in px) of the `<tr>` that holds `cell-<row>-<col>` in the given overlay, or `null` while
    * that overlay renders no such row.
    */
