@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-18T17:11:49.425Z",
+  "generatedAt": "2026-12-18T18:09:45.521Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 274,
+    "tests": 275,
     "needsTicket": 52,
     "quarantined": 1,
-    "entries": 1818
+    "entries": 1820
   },
   "rows": [
     {
@@ -2254,6 +2254,40 @@
         "leg": "e2e-classic",
         "status": "failed",
         "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "tier": "playwright",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 804,
+      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "count7": 2,
+      "count30": 2,
+      "countAll": 2,
+      "runs30": 1,
+      "flakyRuns30": 1,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-classic",
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-18T18:08:47Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50346543711",
+        "branch": "feature/DEV-4275_SD-B08-Filters-section",
+        "leg": "e2e-classic",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": false
