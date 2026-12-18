@@ -165,4 +165,65 @@ test.describe('filter panel – the controls are the shared controls', { tag: TH
       expect(focused.width).toBeGreaterThanOrEqual(24);
     });
   }
+
+  for (const key of ['Enter', 'Space'] as const) {
+    test(`"Select none" and "Select all" answer ${key}`, async({ page, theme, bundle }) => {
+      const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
+
+      await grid.goto();
+      await grid.openMenuWithKeyboard(0, 0);
+
+      const { menu } = grid;
+      const checked = menu.locator('.htUIMultipleSelect').getByRole('checkbox', { checked: true });
+      const all = await menu.locator('.htUIMultipleSelect').getByRole('checkbox').count();
+
+      expect(all).toBeGreaterThan(0);
+      await expect(checked).toHaveCount(all);
+
+      await menu.getByRole('button', { name: 'Select none', exact: true }).focus();
+      await page.keyboard.press(key);
+      await expect(checked).toHaveCount(0);
+
+      await menu.getByRole('button', { name: 'Select all', exact: true }).focus();
+      await page.keyboard.press(key);
+      await expect(checked).toHaveCount(all);
+    });
+  }
+
+  // An application can still build the 19.x button markup itself; the Filters styles draw it, so a rule of the
+  // host page for a bare `input` must not reach it.
+  test('a host rule for `input` does not reach a 19.x button an application builds', async({ page, theme, bundle }) => {
+    const grid = new FiltersMenuKeyboardPage(page, theme, bundle);
+
+    await grid.goto();
+    await page.addStyleTag({ content: 'input { border: 7px solid rgb(255, 0, 0); padding: 23px; }' });
+    await grid.openMenuWithKeyboard(0, 0);
+
+    const legacy = await grid.menu.evaluate((menuElement) => {
+      const wrapper = document.createElement('div');
+      const input = document.createElement('input');
+      const outside = document.createElement('input');
+
+      wrapper.className = 'htUIInput htUIButton';
+      input.type = 'button';
+      input.value = 'Legacy';
+      outside.type = 'button';
+      wrapper.append(input);
+      menuElement.querySelector('.ht-filters-panel')!.append(wrapper);
+      document.body.append(outside);
+
+      const read = (element: HTMLElement) => {
+        const style = getComputedStyle(element);
+
+        return { border: style.borderTopWidth, padding: style.paddingTop };
+      };
+
+      return { guarded: read(input), host: read(outside) };
+    });
+
+    // The control outside the grid proves the host rule is live.
+    expect(legacy.host).toEqual({ border: '7px', padding: '23px' });
+    expect(legacy.guarded.border).not.toBe('7px');
+    expect(legacy.guarded.padding).not.toBe('23px');
+  });
 });

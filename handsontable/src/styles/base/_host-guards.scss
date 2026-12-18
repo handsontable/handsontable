@@ -28,6 +28,8 @@
     li:where(.ht-listbox__option),
     strong:where(.ht-listbox__match),
     :where(.htUIInput, .ht-filters-panel__input) > input:where([type="text"], [type="date"], [type="datetime-local"], [type="time"]),
+    // The 19.x button markup an application builds itself, which the Filters styles still draw.
+    :where(.htUIInput) > input:where([type="button"]),
     :where(.htUIRadio, .ht-filters-panel__operator-option) > input:where([type="radio"]),
     ul:where(.ht-menu__list),
     :where(.ht-menu__list) > li,

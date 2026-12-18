@@ -785,6 +785,23 @@ describe('createListSelect', () => {
     expect(button.hasAttribute('data-ht-open')).toBe(false);
   });
 
+  it('sets the native disabled state on the button with ariaTags off, and clears it again', async() => {
+    const { select, button } = setup({ ariaTags: false });
+
+    select.setDisabled(true);
+
+    // No ARIA state is written then, so the native property is what a screen reader hears.
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+    expect(button.hasAttribute('data-ht-disabled')).toBe(true);
+
+    select.setDisabled(false);
+
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(button.hasAttribute('data-ht-disabled')).toBe(false);
+    expect(button.tabIndex).toBe(0);
+  });
+
   it('tells the surface that the list closed, once per close, and before a change is reported', async() => {
     const calls: string[] = [];
     const { select, press } = setup({ value: 'eq', onClose: () => calls.push('close') });

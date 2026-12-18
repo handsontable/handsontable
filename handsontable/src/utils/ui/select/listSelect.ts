@@ -98,7 +98,8 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
 
   /**
    * Turns the select off or on: the state in `data-ht-disabled` (and `aria-disabled`), and out of the Tab order
-   * while off, as a disabled native control is.
+   * while off, as a disabled native control is. With `ariaTags` off the control is a native `button` and no ARIA
+   * state is written, so the native `disabled` property carries the state to assistive technology there.
    *
    * @param {boolean} state Whether the select is disabled.
    */
@@ -106,6 +107,10 @@ export function createListSelect(options: ListSelectOptions): ListSelectHandle {
     button.toggleAttribute(FOCUSABLE_DISABLED_ATTRIBUTE, state);
     setAria('aria-disabled', state ? 'true' : null);
     button.tabIndex = state ? -1 : 0;
+
+    if (!ariaTags) {
+      (button as HTMLButtonElement).disabled = state;
+    }
   };
 
   /**

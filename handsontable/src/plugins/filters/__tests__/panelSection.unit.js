@@ -263,6 +263,38 @@ describe('Filters: the panel as a section of the column menu', () => {
     expect(menu.querySelector('.ht-filters-panel')).not.toBeNull();
   });
 
+  it('should warn once when a section key of the object form stores the name of another item', () => {
+    buildGrid({ dropdownMenu: { items: { filters: 'col_left', filter_by_value: 'col_right', col_left: 'filters' } } });
+
+    openMenu();
+    openMenu();
+
+    const dropped = warnSpy.mock.calls.map(([message]) => String(message))
+      .filter(message => message.includes('is not drawn'));
+
+    expect(dropped.length).toBe(2);
+    expect(dropped[0]).toContain('"filters" key');
+    expect(dropped[0]).toContain('"col_left" item');
+    expect(dropped[1]).toContain('"filter_by_value" key');
+    expect(dropped[1]).toContain('"col_right" item');
+  });
+
+  it('should reject an operator index outside the two operators and keep the checked one', () => {
+    buildGrid();
+
+    openMenu();
+
+    const operators = hot.getPlugin('filters').components.get('filter_operators');
+
+    operators.setChecked(1);
+
+    const before = operators.getActiveOperationId();
+
+    expect(() => operators.setChecked(-1)).toThrow('Radio button with index -1 doesn\'t exist.');
+    expect(() => operators.setChecked(2)).toThrow('Radio button with index 2 doesn\'t exist.');
+    expect(operators.getActiveOperationId()).toBe(before);
+  });
+
   it('should not report the `filters` key as unknown for a column that shows no panel', () => {
     buildGrid({ dropdownMenu: ['col_left', 'filters'], columns: [{ filters: false }, {}, {}] });
 

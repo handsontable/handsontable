@@ -999,7 +999,20 @@ export class DropdownMenu extends BasePlugin {
     keyedItems: Record<string, unknown>, pluginSections: Map<string, DropdownMenuSection>,
     retiredKeys: Map<string, DropdownMenuSection>,
   ) {
+    const isTakenKey = (name: string) => pluginSections.has(name) || retiredKeys.has(name);
+
     Object.entries(keyedItems).forEach(([key, value]) => {
+      // A string value names another item. Under a key that places a section, that item is dropped with the key.
+      if (typeof value === 'string') {
+        if (isTakenKey(key) && value !== key && !isTakenKey(value)) {
+          warnOnce(this.hot, `dropdownMenu.section-key-taken:${key}`,
+            `The "${key}" key of the \`dropdownMenu\` items places a section, so the "${value}" item stored ` +
+            'under it is not drawn. Store the item under another key.');
+        }
+
+        return;
+      }
+
       if (typeof value !== 'object' || value === null || Object.keys(value).length === 0) {
         return;
       }

@@ -97,7 +97,7 @@ export class OperatorsComponent extends BaseComponent {
   setChecked(searchedIndex: number) {
     const operationKeys = [OPERATION_AND, OPERATION_OR];
 
-    if (searchedIndex >= operationKeys.length) {
+    if (searchedIndex < 0 || searchedIndex >= operationKeys.length) {
       throwWithCause(toSingleLine`Radio button with index ${searchedIndex} doesn't exist.`);
     }
 

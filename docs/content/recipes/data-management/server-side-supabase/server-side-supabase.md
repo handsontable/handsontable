@@ -289,7 +289,7 @@ The steps above cover the happy path. For production workloads, add the followin
 
 ## Filtering by a Set of Values
 
-The built-in **Filter by value** checkbox list is unavailable in server mode: the list could only be built from the loaded page, so `dataProvider` omits the menu item and ignores `by_value` conditions. The condition-based filters from Step 4 cover most cases, but you can rebuild value-style filtering with your own control.
+The built-in **Filter by value** checkbox list is unavailable in server mode: the list could only be built from the loaded page, so `dataProvider` omits that part of the filter panel and ignores `by_value` conditions. The condition-based filters from Step 4 cover most cases, but you can rebuild value-style filtering with your own control.
 
 1. Populate a multi-select with the column's distinct values from the server, for example `select distinct warehouse from inventory order by warehouse`. Put this behind a cached view or an RPC so it stays cheap on large tables.
 2. Hold the selection in your own state and apply it as an `.in()` filter inside `fetchRows`:
