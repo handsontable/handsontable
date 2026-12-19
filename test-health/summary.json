@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-18T18:39:26.321Z",
+  "generatedAt": "2026-12-19T04:13:50.567Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 276,
-    "needsTicket": 52,
+    "tests": 278,
+    "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1821
+    "entries": 1827
   },
   "rows": [
     {
@@ -1812,6 +1812,42 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "tier": "playwright",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 804,
+      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "count7": 4,
+      "count30": 4,
+      "countAll": 4,
+      "runs30": 2,
+      "flakyRuns30": 2,
+      "branches30": 2,
+      "nightlyRuns30": 0,
+      "openBranches30": 2,
+      "legs": [
+        "e2e-classic",
+        "e2e-classic-min",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-19T04:13:00Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50438506947",
+        "branch": "develop",
+        "leg": "e2e-classic-min",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "visual|visual-tests/tests/js-only/complex-demo/rtl/open-dropdown-menu.spec.ts|js-only/complex-demo/rtl/open-dropdown-menu-1",
       "tier": "visual",
       "file": "visual-tests/tests/js-only/complex-demo/rtl/open-dropdown-menu.spec.ts",
@@ -2259,35 +2295,73 @@
       "needsTicket": false
     },
     {
-      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "tier": "playwright",
-      "file": "e2e/comment-popup.spec.ts",
-      "line": 804,
-      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "key": "jasmine|handsontable/src/plugins/comments/__tests__/comments.spec.js|Comments Styling using configuration object: `{\"htmlDir\":\"ltr\",\"layoutDirection\":\"inherit\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
+      "line": null,
+      "title": "Comments Styling using configuration object: `{\"htmlDir\":\"ltr\",\"layoutDirection\":\"inherit\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
       "count7": 2,
       "count30": 2,
       "countAll": 2,
       "runs30": 1,
-      "flakyRuns30": 1,
+      "flakyRuns30": 0,
       "branches30": 1,
       "nightlyRuns30": 0,
       "openBranches30": 1,
       "legs": [
-        "e2e-classic",
-        "e2e-main"
+        "UMD (theme: horizon)",
+        "UMD.min (theme: horizon)"
       ],
       "statuses": [
-        "flaky"
+        "failed"
       ],
-      "isolation": [],
+      "isolation": [
+        "fails alone (2 failed)"
+      ],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-18T18:08:47Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50346543711",
-        "branch": "feature/DEV-4275_SD-B08-Filters-section",
-        "leg": "e2e-classic",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "seenAt": "2026-12-19T04:13:00Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50438506947",
+        "branch": "develop",
+        "leg": "UMD (theme: horizon)",
+        "status": "failed",
+        "error": "Expected 630 to be close to 629, 0.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/comments/__tests__/comments.spec.js|Comments Styling using configuration object: `{\"htmlDir\":\"rtl\",\"layoutDirection\":\"ltr\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
+      "line": null,
+      "title": "Comments Styling using configuration object: `{\"htmlDir\":\"rtl\",\"layoutDirection\":\"ltr\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
+      "count7": 2,
+      "count30": 2,
+      "countAll": 2,
+      "runs30": 1,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: horizon)",
+        "UMD.min (theme: horizon)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (2 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-19T04:13:00Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50438506947",
+        "branch": "develop",
+        "leg": "UMD (theme: horizon)",
+        "status": "failed",
+        "error": "Expected 630 to be close to 629, 0.",
         "source": "ci"
       },
       "needsTicket": false
@@ -4199,13 +4273,13 @@
       "line": null,
       "title": "columns-filter-1",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 5,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 1,
-      "openBranches30": 1,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
       "legs": [
         "cross-browser/chromium",
         "cross-browser/firefox",
