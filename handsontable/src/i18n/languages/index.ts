@@ -1,4 +1,5 @@
 import arAR from './ar-AR';
+import bnBD from './bn-BD';
 import csCZ from './cs-CZ';
 import deCH from './de-CH';
 import deDE from './de-DE';
@@ -23,6 +24,7 @@ import zhTW from './zh-TW';
 
 export {
   arAR,
+  bnBD,
   csCZ,
   deCH,
   deDE,
