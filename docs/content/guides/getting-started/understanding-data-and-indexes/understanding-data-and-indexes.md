@@ -29,7 +29,7 @@ Handsontable DataGrid keeps two views of your data -- the source data you provid
 When you pass a dataset to Handsontable, the grid doesn't just display it -- it keeps two related views of it:
 
 - The **source data** is the dataset you provided, in the order you provided it. It's what you get back from `getSourceData()` and related methods, and it's what you should persist.
-- The **visual dataset** is what the user currently sees, after any sorting, moving, hiding, or trimming has been applied. It's what you get back from `getData()` and related methods.
+- The **visual dataset** is what the user currently sees, after any sorting, moving, or trimming has been applied. It's what you get back from `getData()` and related methods, and it still includes hidden rows and columns.
 
 Most of the time, these two views show the same rows in the same order, so the distinction doesn't matter. It starts to matter as soon as a feature reorders or removes rows or columns for display purposes only, because at that point `getData()` and `getSourceData()` start to disagree.
 
