@@ -62,7 +62,7 @@ Use `getSourceData()` when you need the dataset as you provided it. Use `getData
 Handsontable addresses these two views with two different kinds of row/column index:
 
 - A **physical** index is a position in the source data array. It doesn't change when you sort, move, hide, or trim -- only when you insert or remove a row or column.
-- A **visual** index is a position in what the user sees. It changes whenever sorting, moving, hiding, or trimming changes the display order.
+- A **visual** index is a position in what the user sees. It changes whenever sorting, moving, or trimming changes the display order. Hiding doesn't change it: a hidden row or column keeps its visual index.
 
 | | Takes | Use for |
 |---|---|---|
@@ -98,6 +98,8 @@ Different features remove or reorder rows and columns at different points betwee
 | Rendered in the DOM | No | No |
 
 Hiding removes a row or column only from rendering -- it stays in the visual dataset and keeps its visual index. Trimming removes it from the visual dataset entirely, so every row or column after it shifts to a lower visual index. See [Row hiding](@/guides/rows/row-hiding/row-hiding.md) and [Row trimming](@/guides/rows/row-trimming/row-trimming.md) for the plugin-level details.
+
+For example, in a grid with columns a, b, c, and d, `hideColumn(2)` hides column c, because indexes start at 0. The grid shows a, b, and d, and `showColumn(2)` brings c back.
 
 Every accepted data change -- even a single cell -- makes Handsontable re-render all visible cells. When you apply many changes at once, wrap them in [`batch()`](@/guides/optimization/batch-operations/batch-operations.md) so the grid renders only once.
 
