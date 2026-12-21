@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-19T04:13:50.567Z",
+  "generatedAt": "2026-12-21T01:40:01.803Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 278,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1827
+    "entries": 1823
   },
   "rows": [
     {
@@ -1310,39 +1310,6 @@
       "needsTicket": true
     },
     {
-      "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "tier": "playwright",
-      "file": "e2e/side-layout-slots.spec.ts",
-      "line": 493,
-      "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 0,
-      "count30": 20,
-      "countAll": 21,
-      "runs30": 15,
-      "flakyRuns30": 15,
-      "branches30": 13,
-      "nightlyRuns30": 0,
-      "openBranches30": 13,
-      "legs": [
-        "e2e-webkit"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-10T07:25:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48487763790",
-        "branch": "feature/DEV-4267_SD-A14-Handoff-package",
-        "leg": "e2e-webkit",
-        "status": "flaky",
-        "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
       "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-1",
       "tier": "visual",
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
@@ -1710,6 +1677,39 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
+      "tier": "playwright",
+      "file": "e2e/side-layout-slots.spec.ts",
+      "line": 493,
+      "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
+      "count7": 0,
+      "count30": 17,
+      "countAll": 21,
+      "runs30": 13,
+      "flakyRuns30": 13,
+      "branches30": 12,
+      "nightlyRuns30": 0,
+      "openBranches30": 12,
+      "legs": [
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-10T07:25:04Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48487763790",
+        "branch": "feature/DEV-4267_SD-A14-Handoff-package",
+        "leg": "e2e-webkit",
+        "status": "flaky",
+        "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "playwright|e2e/walkontable/rows-past-max-element-height-scrollbar.spec.ts|rows past the maximum element height, over a horizontal scrollbar › a row removed elsewhere leaves the last row whole above the scrollbar",
       "tier": "playwright",
       "file": "e2e/walkontable/rows-past-max-element-height-scrollbar.spec.ts",
@@ -1953,13 +1953,13 @@
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
       "count7": 0,
-      "count30": 51,
+      "count30": 43,
       "countAll": 55,
-      "runs30": 44,
-      "flakyRuns30": 44,
-      "branches30": 31,
+      "runs30": 40,
+      "flakyRuns30": 40,
+      "branches30": 28,
       "nightlyRuns30": 0,
-      "openBranches30": 31,
+      "openBranches30": 28,
       "legs": [
         "e2e-webkit"
       ],
@@ -2115,181 +2115,6 @@
         "leg": "e2e-firefox",
         "status": "failed",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › measures a row below the fold again after loadData() once the columns are measured",
-      "tier": "playwright",
-      "file": "e2e/auto-row-size-column-sweep.spec.ts",
-      "line": 93,
-      "title": "AutoRowSize after the AutoColumnSize idle sweep › measures a row below the fold again after loadData() once the columns are measured",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-20T15:01:46Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
-        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBeGreaterThan(expected)",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › measures a row below the fold again once the columns are measured",
-      "tier": "playwright",
-      "file": "e2e/auto-row-size-column-sweep.spec.ts",
-      "line": 47,
-      "title": "AutoRowSize after the AutoColumnSize idle sweep › measures a row below the fold again once the columns are measured",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-20T15:01:46Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
-        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBeGreaterThan(expected)",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › measures the last row again when it starts a chunk of the row sweep",
-      "tier": "playwright",
-      "file": "e2e/auto-row-size-column-sweep.spec.ts",
-      "line": 104,
-      "title": "AutoRowSize after the AutoColumnSize idle sweep › measures the last row again when it starts a chunk of the row sweep",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-20T15:01:46Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
-        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBeGreaterThan(expected)",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › measures the rows again once shown when the grid is hidden during the owed row measure",
-      "tier": "playwright",
-      "file": "e2e/auto-row-size-column-sweep.spec.ts",
-      "line": 77,
-      "title": "AutoRowSize after the AutoColumnSize idle sweep › measures the rows again once shown when the grid is hidden during the owed row measure",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-20T15:01:46Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
-        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBeGreaterThan(expected)",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › sizes the scroll range from the heights measured after the columns are measured",
-      "tier": "playwright",
-      "file": "e2e/auto-row-size-column-sweep.spec.ts",
-      "line": 65,
-      "title": "AutoRowSize after the AutoColumnSize idle sweep › sizes the scroll range from the heights measured after the columns are measured",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 3,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-classic",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-20T15:01:46Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
-        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
-        "leg": "e2e-classic",
-        "status": "failed",
-        "error": "Error: expect(received).toBeGreaterThan(expected)",
         "source": "ci"
       },
       "needsTicket": false
@@ -2563,39 +2388,6 @@
         "leg": "e2e-main",
         "status": "failed",
         "error": "Error: expect(locator).toHaveAttribute(expected) failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › the `width` option sizes the whole component, side panels included › hugs the start edge with an end panel only under RTL",
-      "tier": "playwright",
-      "file": "e2e/side-layout-slots.spec.ts",
-      "line": 263,
-      "title": "side layout slots › the `width` option sizes the whole component, side panels included › hugs the start edge with an end panel only under RTL",
-      "count7": 0,
-      "count30": 2,
-      "countAll": 2,
-      "runs30": 1,
-      "flakyRuns30": 1,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "e2e-webkit"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-11-20T10:12:39Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44709514134/attempts/2",
-        "branch": "feature/DEV-4130_License-tests-on-built-bundles",
-        "leg": "e2e-webkit",
-        "status": "flaky",
-        "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
         "source": "ci"
       },
       "needsTicket": false
@@ -3954,19 +3746,194 @@
       "needsTicket": false
     },
     {
+      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › measures a row below the fold again after loadData() once the columns are measured",
+      "tier": "playwright",
+      "file": "e2e/auto-row-size-column-sweep.spec.ts",
+      "line": 93,
+      "title": "AutoRowSize after the AutoColumnSize idle sweep › measures a row below the fold again after loadData() once the columns are measured",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-20T15:01:46Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
+        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › measures a row below the fold again once the columns are measured",
+      "tier": "playwright",
+      "file": "e2e/auto-row-size-column-sweep.spec.ts",
+      "line": 47,
+      "title": "AutoRowSize after the AutoColumnSize idle sweep › measures a row below the fold again once the columns are measured",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-20T15:01:46Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
+        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › measures the last row again when it starts a chunk of the row sweep",
+      "tier": "playwright",
+      "file": "e2e/auto-row-size-column-sweep.spec.ts",
+      "line": 104,
+      "title": "AutoRowSize after the AutoColumnSize idle sweep › measures the last row again when it starts a chunk of the row sweep",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-20T15:01:46Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
+        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › measures the rows again once shown when the grid is hidden during the owed row measure",
+      "tier": "playwright",
+      "file": "e2e/auto-row-size-column-sweep.spec.ts",
+      "line": 77,
+      "title": "AutoRowSize after the AutoColumnSize idle sweep › measures the rows again once shown when the grid is hidden during the owed row measure",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-20T15:01:46Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
+        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/auto-row-size-column-sweep.spec.ts|AutoRowSize after the AutoColumnSize idle sweep › sizes the scroll range from the heights measured after the columns are measured",
+      "tier": "playwright",
+      "file": "e2e/auto-row-size-column-sweep.spec.ts",
+      "line": 65,
+      "title": "AutoRowSize after the AutoColumnSize idle sweep › sizes the scroll range from the heights measured after the columns are measured",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 3,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-classic",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-20T15:01:46Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44753091761",
+        "branch": "feature/DEV-4134_AutoRowSize-remeasure-after-column-sweep",
+        "leg": "e2e-classic",
+        "status": "failed",
+        "error": "Error: expect(received).toBeGreaterThan(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
       "key": "jasmine|handsontable/src/editors/handsontableEditor/__tests__/themes/themes.spec.js|Handsontable editor theme handling should have the same theme as the parent Handsontable instance (if originally passed as a container class)",
       "tier": "jasmine",
       "file": "handsontable/src/editors/handsontableEditor/__tests__/themes/themes.spec.js",
       "line": null,
       "title": "Handsontable editor theme handling should have the same theme as the parent Handsontable instance (if originally passed as a container class)",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -3989,19 +3956,52 @@
       "needsTicket": false
     },
     {
+      "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › the `width` option sizes the whole component, side panels included › hugs the start edge with an end panel only under RTL",
+      "tier": "playwright",
+      "file": "e2e/side-layout-slots.spec.ts",
+      "line": 263,
+      "title": "side layout slots › the `width` option sizes the whole component, side panels included › hugs the start edge with an end panel only under RTL",
+      "count7": 0,
+      "count30": 0,
+      "countAll": 2,
+      "runs30": 0,
+      "flakyRuns30": 0,
+      "branches30": 0,
+      "nightlyRuns30": 0,
+      "openBranches30": 0,
+      "legs": [
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-11-20T10:12:39Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/44709514134/attempts/2",
+        "branch": "feature/DEV-4130_License-tests-on-built-bundles",
+        "leg": "e2e-webkit",
+        "status": "flaky",
+        "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
       "key": "jasmine|handsontable/src/__tests__/core/getCellMeta.spec.js|Core.getCellMeta \"this\" in cells should point to cellProperties",
       "tier": "jasmine",
       "file": "handsontable/src/__tests__/core/getCellMeta.spec.js",
       "line": null,
       "title": "Core.getCellMeta \"this\" in cells should point to cellProperties",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -4030,13 +4030,13 @@
       "line": null,
       "title": "Core.loadData should not invoke the cells callback multiple times with the same row/col (with overlays, separate `loadData` call)",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -4065,13 +4065,13 @@
       "line": null,
       "title": "Core.loadData should not invoke the cells callback multiple times with the same row/col (with overlays)",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -4100,13 +4100,13 @@
       "line": null,
       "title": "Core.loadData should not invoke the cells callback multiple times with the same row/col (without overlays)",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -4135,13 +4135,13 @@
       "line": null,
       "title": "Core.loadData should not invoke the cells callback multiple times with the same row/col (without overlays) - separate `loadData` call",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -4170,13 +4170,13 @@
       "line": null,
       "title": "Core.updateData should not invoke the cells callback multiple times with the same row/col (with overlays)",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -4205,13 +4205,13 @@
       "line": null,
       "title": "Core.updateData should not invoke the cells callback multiple times with the same row/col (without overlays)",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -4240,13 +4240,13 @@
       "line": 47,
       "title": "the sort read path keeps every `valueGetter` on it › keeps a `valueGetter` a `cells()` function puts on the rendered rows",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "e2e-main"
       ],
@@ -6823,7 +6823,7 @@
       "title": "cross-realm width-only grid: the engine must agree with itself about the owner › keeps the top clone aligned while an arrow key scrolls the holder",
       "count7": 0,
       "count30": 0,
-      "countAll": 11,
+      "countAll": 8,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -9661,15 +9661,14 @@
       "title": "AutocompleteEditor choices should not sort the choices list, when the `sortByRelevance` option is set to `true`",
       "count7": 0,
       "count30": 0,
-      "countAll": 3,
+      "countAll": 2,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
       "nightlyRuns30": 0,
       "openBranches30": 0,
       "legs": [
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)"
+        "UMD.min (theme: classic)"
       ],
       "statuses": [
         "failed"
