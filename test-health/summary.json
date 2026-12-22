@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-22T00:21:19.358Z",
+  "generatedAt": "2026-12-22T04:15:59.076Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 277,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1814
+    "entries": 1820
   },
   "rows": [
     {
@@ -1779,6 +1779,42 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "tier": "playwright",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 804,
+      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "count7": 6,
+      "count30": 6,
+      "countAll": 6,
+      "runs30": 3,
+      "flakyRuns30": 3,
+      "branches30": 2,
+      "nightlyRuns30": 0,
+      "openBranches30": 2,
+      "legs": [
+        "e2e-classic",
+        "e2e-classic-min",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-22T04:14:51Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50964510367",
+        "branch": "develop",
+        "leg": "e2e-classic-min",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "playwright|e2e/editor-rejection-a11y.spec.ts|Announcements of a rejected value, counted › a rejected confirm taken back before it is announced is not announced",
       "tier": "playwright",
       "file": "e2e/editor-rejection-a11y.spec.ts",
@@ -1807,42 +1843,6 @@
         "leg": "e2e-main",
         "status": "failed",
         "error": "Error: clock.pauseAt: Error: Cannot fast-forward to the past",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "tier": "playwright",
-      "file": "e2e/comment-popup.spec.ts",
-      "line": 804,
-      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 4,
-      "count30": 4,
-      "countAll": 4,
-      "runs30": 2,
-      "flakyRuns30": 2,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "e2e-classic",
-        "e2e-classic-min",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-19T04:13:00Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50438506947",
-        "branch": "develop",
-        "leg": "e2e-classic-min",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": true
@@ -1975,6 +1975,78 @@
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeGreaterThanOrEqual(expected)",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/comments/__tests__/comments.spec.js|Comments Styling using configuration object: `{\"htmlDir\":\"ltr\",\"layoutDirection\":\"inherit\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
+      "line": null,
+      "title": "Comments Styling using configuration object: `{\"htmlDir\":\"ltr\",\"layoutDirection\":\"inherit\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
+      "count7": 4,
+      "count30": 4,
+      "countAll": 4,
+      "runs30": 2,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: horizon)",
+        "UMD.min (theme: horizon)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (2 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-22T04:14:51Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50964510367",
+        "branch": "develop",
+        "leg": "UMD (theme: horizon)",
+        "status": "failed",
+        "error": "Expected 630 to be close to 629, 0.",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "jasmine|handsontable/src/plugins/comments/__tests__/comments.spec.js|Comments Styling using configuration object: `{\"htmlDir\":\"rtl\",\"layoutDirection\":\"ltr\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
+      "tier": "jasmine",
+      "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
+      "line": null,
+      "title": "Comments Styling using configuration object: `{\"htmlDir\":\"rtl\",\"layoutDirection\":\"ltr\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
+      "count7": 4,
+      "count30": 4,
+      "countAll": 4,
+      "runs30": 2,
+      "flakyRuns30": 0,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "UMD (theme: horizon)",
+        "UMD.min (theme: horizon)"
+      ],
+      "statuses": [
+        "failed"
+      ],
+      "isolation": [
+        "fails alone (2 failed)"
+      ],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-22T04:14:51Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50964510367",
+        "branch": "develop",
+        "leg": "UMD (theme: horizon)",
+        "status": "failed",
+        "error": "Expected 630 to be close to 629, 0.",
         "source": "ci"
       },
       "needsTicket": false
@@ -2115,78 +2187,6 @@
         "leg": "e2e-firefox",
         "status": "failed",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/plugins/comments/__tests__/comments.spec.js|Comments Styling using configuration object: `{\"htmlDir\":\"ltr\",\"layoutDirection\":\"inherit\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
-      "tier": "jasmine",
-      "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
-      "line": null,
-      "title": "Comments Styling using configuration object: `{\"htmlDir\":\"ltr\",\"layoutDirection\":\"inherit\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
-      "count7": 2,
-      "count30": 2,
-      "countAll": 2,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "UMD (theme: horizon)",
-        "UMD.min (theme: horizon)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (2 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-19T04:13:00Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50438506947",
-        "branch": "develop",
-        "leg": "UMD (theme: horizon)",
-        "status": "failed",
-        "error": "Expected 630 to be close to 629, 0.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/plugins/comments/__tests__/comments.spec.js|Comments Styling using configuration object: `{\"htmlDir\":\"rtl\",\"layoutDirection\":\"ltr\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
-      "tier": "jasmine",
-      "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
-      "line": null,
-      "title": "Comments Styling using configuration object: `{\"htmlDir\":\"rtl\",\"layoutDirection\":\"ltr\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
-      "count7": 2,
-      "count30": 2,
-      "countAll": 2,
-      "runs30": 1,
-      "flakyRuns30": 0,
-      "branches30": 1,
-      "nightlyRuns30": 0,
-      "openBranches30": 1,
-      "legs": [
-        "UMD (theme: horizon)",
-        "UMD.min (theme: horizon)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (2 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-19T04:13:00Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50438506947",
-        "branch": "develop",
-        "leg": "UMD (theme: horizon)",
-        "status": "failed",
-        "error": "Expected 630 to be close to 629, 0.",
         "source": "ci"
       },
       "needsTicket": false
