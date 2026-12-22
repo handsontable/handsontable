@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T01:40:01.803Z",
+  "generatedAt": "2026-12-22T00:21:19.358Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 278,
+    "tests": 277,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1823
+    "entries": 1814
   },
   "rows": [
     {
@@ -1310,12 +1310,46 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "tier": "playwright",
+      "file": "e2e/date-editor-incomplete-input.spec.ts",
+      "line": 505,
+      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "count7": 6,
+      "count30": 18,
+      "countAll": 18,
+      "runs30": 12,
+      "flakyRuns30": 12,
+      "branches30": 10,
+      "nightlyRuns30": 0,
+      "openBranches30": 10,
+      "legs": [
+        "e2e-classic",
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-22T00:20:20Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50924712675",
+        "branch": "dependabot/npm_and_yarn/security-844b2014b1",
+        "leg": "e2e-main",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-1",
       "tier": "visual",
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
       "line": null,
       "title": "js-only/filters/tab-navigation-through-action-buttons-1",
-      "count7": 17,
+      "count7": 15,
       "count30": 17,
       "countAll": 27,
       "runs30": 4,
@@ -1352,7 +1386,7 @@
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
       "line": null,
       "title": "js-only/filters/tab-navigation-through-action-buttons-2",
-      "count7": 17,
+      "count7": 15,
       "count30": 17,
       "countAll": 27,
       "runs30": 4,
@@ -1389,7 +1423,7 @@
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
       "line": null,
       "title": "js-only/filters/tab-navigation-through-action-buttons-3",
-      "count7": 17,
+      "count7": 15,
       "count30": 17,
       "countAll": 27,
       "runs30": 4,
@@ -1426,7 +1460,7 @@
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
       "line": null,
       "title": "js-only/filters/tab-navigation-through-action-buttons-4",
-      "count7": 17,
+      "count7": 15,
       "count30": 17,
       "countAll": 27,
       "runs30": 4,
@@ -1463,7 +1497,7 @@
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
       "line": null,
       "title": "js-only/filters/tab-navigation-through-condition-components-1",
-      "count7": 17,
+      "count7": 15,
       "count30": 17,
       "countAll": 27,
       "runs30": 4,
@@ -1500,7 +1534,7 @@
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
       "line": null,
       "title": "js-only/filters/tab-navigation-through-condition-components-2",
-      "count7": 17,
+      "count7": 15,
       "count30": 17,
       "countAll": 32,
       "runs30": 4,
@@ -1537,7 +1571,7 @@
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
       "line": null,
       "title": "js-only/filters/tab-navigation-through-condition-components-3",
-      "count7": 17,
+      "count7": 15,
       "count30": 17,
       "countAll": 32,
       "runs30": 4,
@@ -1574,7 +1608,7 @@
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-condition-components.spec.ts",
       "line": null,
       "title": "js-only/filters/tab-navigation-through-condition-components-4",
-      "count7": 17,
+      "count7": 15,
       "count30": 17,
       "countAll": 32,
       "runs30": 4,
@@ -1611,7 +1645,7 @@
       "file": "visual-tests/tests/js-only/filters/value-list-focused-cell.spec.ts",
       "line": null,
       "title": "js-only/filters/value-list-focused-cell-1",
-      "count7": 17,
+      "count7": 15,
       "count30": 17,
       "countAll": 27,
       "runs30": 4,
@@ -1638,40 +1672,6 @@
         "leg": "js/chromium-theme-horizon-dark",
         "status": "failed",
         "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 1f356ca14c39",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "tier": "playwright",
-      "file": "e2e/date-editor-incomplete-input.spec.ts",
-      "line": 505,
-      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 5,
-      "count30": 17,
-      "countAll": 17,
-      "runs30": 11,
-      "flakyRuns30": 11,
-      "branches30": 9,
-      "nightlyRuns30": 0,
-      "openBranches30": 9,
-      "legs": [
-        "e2e-classic",
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-15T17:02:03Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/49581787125/attempts/2",
-        "branch": "feature/PRO-1443_Validator-error-popup",
-        "leg": "e2e-main",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": true
@@ -1853,7 +1853,7 @@
       "file": "visual-tests/tests/js-only/complex-demo/rtl/open-dropdown-menu.spec.ts",
       "line": null,
       "title": "js-only/complex-demo/rtl/open-dropdown-menu-1",
-      "count7": 4,
+      "count7": 3,
       "count30": 4,
       "countAll": 5,
       "runs30": 4,
@@ -2666,7 +2666,7 @@
       "file": "e2e/drag-cancel.spec.ts",
       "line": 390,
       "title": "a drag cancelled by the context menu › sheet tab reorder keeps the tab order and the active tab",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -2699,7 +2699,7 @@
       "file": "e2e/undo-gestures.spec.ts",
       "line": 57,
       "title": "undo of a gesture › freezing a column through the context menu is one step that an undo reverts, the column order included",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -2732,7 +2732,7 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 397,
       "title": "Comment popup › the popups of one cell open and close together › after the comments' displayDelay, which a cell with a comment only keeps too",
-      "count7": 1,
+      "count7": 0,
       "count30": 1,
       "countAll": 1,
       "runs30": 1,
@@ -6960,7 +6960,7 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the detached container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 14,
+      "countAll": 12,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -8682,7 +8682,7 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the unslotted container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 6,
+      "countAll": 4,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -9719,46 +9719,6 @@
         "leg": "UMD (theme: main)",
         "status": "failed",
         "error": "Expected 27 to equal 3.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/__tests__/core/getCellMetaTransient.spec.js|Core.getCellMetaTransient should return the effective cell configuration, including `cells` and hook-driven properties",
-      "tier": "jasmine",
-      "file": "handsontable/src/__tests__/core/getCellMetaTransient.spec.js",
-      "line": null,
-      "title": "Core.getCellMetaTransient should return the effective cell configuration, including `cells` and hook-driven properties",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (1 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-22T14:01:46Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35734812543",
-        "branch": "feature/DEV-135_Numeric-cell-type-class-on-non-numeric-value",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected 'fromHook htRight htNumeric' to be 'fromHook'.",
         "source": "ci"
       },
       "needsTicket": false
