@@ -735,8 +735,9 @@ is a cell object with high confidence, like a return of `cells()`.
 `updateSettings()` is also a method of other libraries, so the receiver decides. A receiver the file does not show
 (a parameter, a global, the result of a call) gives medium confidence: the options are reported, and rewritten only
 under `--aggressive`. A receiver the file shows to be something else (a local object, an imported form library, a
-plugin from `getPlugin()`, `this`) is left alone and not reported: no rule reports an option in the object it takes, at
-any depth, and the same goes for `setCellMeta()` and `setCellMetaObject()` on such a receiver.
+plugin from `getPlugin()`, a `this` outside hooks and menu functions) is left alone and not reported: no rule reports an
+option in the object it takes, at any depth, and the same goes for `setCellMeta()` and `setCellMetaObject()` on such a
+receiver.
 
 A `cells` function can also be passed by name, in a settings object or as a prop: `cells={plainCells}`, `cells: fmtCells`,
 or `cells={cells}` where `cells` holds `useCallback(() => ({ ... }), [])`. The tool follows the name one hop inside
@@ -776,6 +777,27 @@ can hold qualifies: the initializer and every later assignment, in any scope. A 
 else, set by a destructuring or a `for` head, or declared as a parameter is not rewritten on. A call on it is reported
 when it may still be the grid or the plugin. In a class, `this` must be the instance: a `this` inside a function or an
 object method is not.
+
+Handsontable calls your hooks and menu functions with the grid as `this`, and the tool follows that:
+
+- It treats `this` as the grid in a hook, and in the `callback`, `disabled`, `hidden`, and `name` functions of a
+  `contextMenu` or `dropdownMenu` item, when the file hands them to a grid: the options of `new Handsontable()` and of
+  `updateSettings()` on a grid, the props of `<HotTable>`, an object typed `GridSettings` or `Events`, `hot.addHook()`,
+  `hot.addHookOnce()`, `Handsontable.hooks.add()`, and `Handsontable.hooks.once()`. The same holds for a function with a
+  `this: Handsontable` parameter, for an arrow function or a `function() { ... }.bind(this)` inside such a function, and
+  for a name set from `this`.
+- It reports a call on `this`, and does not rewrite it, when the file does not prove that a grid gets the function: a hook
+  in a settings object that you export, return from `data()`, set again, or also hand to other code (`settings.afterChange`
+  passed on or called counts), a function that you pass by its name (`onChange`, `handlers.onChange`) or through a call
+  (`debounce(function() { ... })`), and `addHook()` or `updateSettings()` on a receiver the file does not show.
+- It ignores `this` everywhere else: in `cells`, a renderer, or a validator, in a nested function, in a class method, in a
+  function bound to something else, and in the `methods`, `computed`, and `watch` of a Vue component.
+
+The tool does not see, and does not report, some calls where `this` is the grid: a hook that you assign to a settings
+object later (`settings.afterChange = function() { ... }`), a class method that you pass as a hook (`this.onChange`), a
+callback that gets `this` as an argument (`rows.forEach(function() { ... }, this)`), a menu that you export on its own,
+and `this` in the `checked` function of a menu item, and in `isEmptyRow`, `isEmptyCol`, `getValue`, `valueGetter`, and
+`valueSetter`. Search your code for these before you upgrade.
 
 A `this` member is judged by every write of its name in the file, on any object: `wrapper.hot = mock`, a
 `wrapper['hot'] = mock`, a key `hot:` of an object literal (so `Object.assign(wrapper, { hot: mock })` too), a field,

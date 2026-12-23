@@ -22,6 +22,7 @@ import {
   unwrapNode,
   unwrapPath,
 } from './ast.mjs';
+import { createGridThis, functionOfThis, thisParameterType } from './grid-this.mjs';
 import { declarationsOf, invalidateScope, lookup, moduleBindings, referenceSpace } from './scope.mjs';
 
 /**
@@ -53,7 +54,12 @@ function registryName(key) {
  * `new <namespace>(...)`, and `ref.current` or `ref.value` of a `useRef`, `createRef`, or `ref` holder typed as
  * one of those. A name that is not annotated counts only when every value it can hold is an instance (the
  * initializer and every assignment, in any scope), and `this.x` only when `this` is the instance of the class and
- * every assignment to the member in the class is one. An unrelated `.undo()` receiver gives `false`.
+ * every assignment to the member in the class is one. A bare `this` counts in a function that a grid of the file calls
+ * with itself (a hook or a function of a menu item, see `lib/grid-this.mjs`) and in one with a `this` parameter of such a
+ * type. An unrelated `.undo()` receiver gives `false`.
+ * @property {(path: object) => boolean} isPossibleGrid Whether an expression is a `this` that may be the grid, or a
+ * name set from one: a hook in a settings object that no grid of the file takes, or a function a name hands over. A rule
+ * reports a call on it.
  * @property {(path: object, keys: string[]) => boolean} isPluginReceiver Whether an expression NodePath is a
  * plugin of one of the keys: a direct `<x>.getPlugin('<key>')` call (optional chaining included), or a variable
  * or `this` member that the file sets from such a call. One hop, and every value the name is set from must be a
@@ -232,9 +238,10 @@ function isLocalValue(value, bindings) {
 /**
  * Whether a receiver is unresolved: the file shows neither what it is nor that it is something else. A `this` or
  * `super` receiver, a member chain rooted at one, a local object, class, function, or import, and a plugin
- * looked up by key are resolved. A global, a parameter, and the result of another call are not. A variable is
- * resolved only when every value it can hold is a local value: with `bindings`, an assignment anywhere counts, and
- * one that is not a local value (or one the file does not show) leaves the variable unresolved.
+ * looked up by key are resolved, except a bare `this` that may be the grid (`isPossibleGrid()`). A global, a parameter,
+ * and the result of another call are not. A variable is resolved only when every value it can hold is a local value:
+ * with `bindings`, an assignment anywhere counts, and one that is not a local value (or one the file does not show)
+ * leaves the variable unresolved.
  *
  * @param {object} path The receiver NodePath.
  * @param {HotBindings} [bindings] The bindings of the file, which know every assignment of a variable.
@@ -248,6 +255,10 @@ export function isUnresolvedReceiver(path, bindings) {
   }
 
   const { node } = current;
+
+  if (node.type === 'ThisExpression' && node === unwrapNode(path.node) && bindings?.isPossibleGrid(current)) {
+    return true;
+  }
 
   if (node.type === 'ThisExpression' || node.type === 'Super' || pluginKeyOf(node) !== null) {
     return false;
@@ -282,10 +293,10 @@ export function isUnresolvedReceiver(path, bindings) {
  *
  * - `instance`: `isInstance()` confirms it.
  * - `other`: the file shows it is something else. A plugin (a `getPlugin()` call, or a name set only from such
- *   calls), `this` and `super` themselves, a `this` member whose every value is a local object, class, or literal,
- *   a local object, class, function, or import.
+ *   calls), `this` where nothing says that it may be the grid, `super`, a `this` member whose every value is a local
+ *   object, class, or literal, a local object, class, function, or import.
  * - `unknown`: nothing shows it. A global, a parameter, the result of a call, a name with a value the file does not
- *   show, a `this` member the class never sets, and a longer chain below `this`.
+ *   show, a `this` that may be the grid, a `this` member the class never sets, and a longer chain below `this`.
  *
  * @param {object} path The receiver NodePath.
  * @param {HotBindings} bindings The bindings of the file.
@@ -1080,6 +1091,7 @@ export function collectHotBindings(j, root) {
   const noteOpaque = path => targetsOf(path).forEach(target => noteWrite(target, null));
 
   let isHolder;
+  let gridThis;
 
   /**
    * Whether an initializer expression creates a ref holder typed as a grid instance, such as
@@ -1162,6 +1174,16 @@ export function collectHotBindings(j, root) {
 
         return seededIds.has(binding.idNode) || seededIds.has(canonical.idNode)
           || Boolean(bindingHistories.get(canonical.idNode)?.qualified);
+      }
+      case 'ThisExpression': {
+        const owner = functionOfThis(target);
+        const annotation = owner ? thisParameterType(owner) : null;
+
+        if (isForeignType(annotation)) {
+          return false;
+        }
+
+        return Boolean(owner) && (isHotType(annotation) || gridThis.isGrid(owner));
       }
       case 'AssignmentExpression':
         return node.operator === '=' && classify(target.get('right'), depth + 1);
@@ -1377,13 +1399,97 @@ export function collectHotBindings(j, root) {
     }
   });
 
+  const getComponent = (path) => {
+    let target = path;
+
+    if (target.node.type === 'JSXElement') {
+      target = target.get('openingElement', 'name');
+    } else if (target.node.type === 'JSXOpeningElement') {
+      target = target.get('name');
+    }
+
+    if (target.node.type !== 'JSXIdentifier') {
+      return null;
+    }
+
+    const binding = lookup(target, target.node.name, 'value');
+
+    return binding ? componentIds.get(binding.idNode) ?? null : null;
+  };
+
+  /**
+   * Everything the file sets a member of a class from: its initializer, the writes through `this` in the class, and
+   * every write of a member of that name elsewhere (`wrapper.hot = mock` is a value of `this.hot` too).
+   *
+   * @param {object} classNode The class node.
+   * @param {string} key The member key (`static ` prefix for a static one).
+   * @returns {{values: object[], own: object[], opaque: boolean, variable: boolean}|null} The history (`own` holds
+   * the values written in the class itself), or `null` when the file never sets the member.
+   */
+  const memberValues = (classNode, key) => {
+    const history = memberHistories.get(classNode)?.get(key);
+
+    if (!history) {
+      return null;
+    }
+
+    const entry = history.member ? nameWrites.get(history.member) : null;
+    const outside = entry ? entry.values.filter(value => !history.values.some(own => own.node === value.node)) : [];
+
+    return {
+      values: outside.length > 0 ? [...history.values, ...outside] : history.values,
+      own: history.values,
+      opaque: history.opaque || unreadableClasses.has(classNode) || Boolean(entry?.opaque),
+      variable: true,
+    };
+  };
+
+  /**
+   * Everything the file sets a name or a `this` member from.
+   *
+   * @param {object} path NodePath of an `Identifier`, or of a member expression on `this`.
+   * @returns {{values: object[], opaque: boolean, variable: boolean}|null} The history, or `null` for a global
+   * and for an expression that is neither.
+   */
+  const valuesOf = (path) => {
+    const target = unwrapPath(path);
+
+    if (target.node.type === 'Identifier') {
+      const binding = lookup(target, target.node.name, 'value');
+
+      if (!binding) {
+        return null;
+      }
+
+      const history = bindingHistories.get(canonicalOf(binding).canonical.idNode);
+
+      return history ? { values: history.values, opaque: history.opaque, variable: history.variable }
+        : { values: [], opaque: false, variable: VARIABLE_KINDS.has(binding.kind) };
+    }
+
+    const member = memberOf(target);
+
+    return member ? memberValues(member.classNode, member.key) : null;
+  };
+
+  gridThis = createGridThis(j, root, {
+    getComponent,
+    resolveNamespaceMember,
+    typeNameOf: (annotation) => {
+      const type = annotation.type === 'TSTypeAnnotation' ? annotation.typeAnnotation : annotation;
+
+      return type.type === 'TSTypeReference' ? resolveTypeNode(type.typeName) : null;
+    },
+    valuesOf,
+  });
+
   /**
    * Mark every history whose values are all grid instances. A name that is set from another name counts once the
    * other one does, and a cycle never does.
    */
   const settle = () => {
     for (let changed = true; changed;) {
-      changed = false;
+      changed = gridThis.settle(classify);
 
       for (const history of histories) {
         if (!history.qualified && history.variable && !history.opaque && !history.foreign
@@ -1430,6 +1536,7 @@ export function collectHotBindings(j, root) {
       histories.forEach((history) => {
         history.qualified = false;
       });
+      gridThis.reset();
       settle();
 
       let grew = false;
@@ -1641,61 +1748,6 @@ export function collectHotBindings(j, root) {
   };
 
   /**
-   * Everything the file sets a member of a class from: its initializer, the writes through `this` in the class, and
-   * every write of a member of that name elsewhere (`wrapper.hot = mock` is a value of `this.hot` too).
-   *
-   * @param {object} classNode The class node.
-   * @param {string} key The member key (`static ` prefix for a static one).
-   * @returns {{values: object[], own: object[], opaque: boolean, variable: boolean}|null} The history (`own` holds
-   * the values written in the class itself), or `null` when the file never sets the member.
-   */
-  const memberValues = (classNode, key) => {
-    const history = memberHistories.get(classNode)?.get(key);
-
-    if (!history) {
-      return null;
-    }
-
-    const entry = history.member ? nameWrites.get(history.member) : null;
-    const outside = entry ? entry.values.filter(value => !history.values.some(own => own.node === value.node)) : [];
-
-    return {
-      values: outside.length > 0 ? [...history.values, ...outside] : history.values,
-      own: history.values,
-      opaque: history.opaque || unreadableClasses.has(classNode) || Boolean(entry?.opaque),
-      variable: true,
-    };
-  };
-
-  /**
-   * Everything the file sets a name or a `this` member from.
-   *
-   * @param {object} path NodePath of an `Identifier`, or of a member expression on `this`.
-   * @returns {{values: object[], opaque: boolean, variable: boolean}|null} The history, or `null` for a global
-   * and for an expression that is neither.
-   */
-  const valuesOf = (path) => {
-    const target = unwrapPath(path);
-
-    if (target.node.type === 'Identifier') {
-      const binding = lookup(target, target.node.name, 'value');
-
-      if (!binding) {
-        return null;
-      }
-
-      const history = bindingHistories.get(canonicalOf(binding).canonical.idNode);
-
-      return history ? { values: history.values, opaque: history.opaque, variable: history.variable }
-        : { values: [], opaque: false, variable: VARIABLE_KINDS.has(binding.kind) };
-    }
-
-    const member = memberOf(target);
-
-    return member ? memberValues(member.classNode, member.key) : null;
-  };
-
-  /**
    * Whether an expression is, or can be by a branch, a `getPlugin()` call of a listed key. It reads the syntax only: the
    * host of the call is not checked.
    *
@@ -1788,22 +1840,36 @@ export function collectHotBindings(j, root) {
     return Boolean(history?.variable) && history.values.some(lists);
   };
 
-  const getComponent = (path) => {
-    let target = path;
+  let possibleFunctions = null;
 
-    if (target.node.type === 'JSXElement') {
-      target = target.get('openingElement', 'name');
-    } else if (target.node.type === 'JSXOpeningElement') {
-      target = target.get('name');
+  /**
+   * Whether an expression is a `this` that Handsontable may set to the grid, or a name set from one, without a proof
+   * in the file: a hook in a settings object that no grid of the file takes, or a function that a name hands over.
+   *
+   * @param {object} path Expression NodePath.
+   * @returns {boolean} `true` when a rule should report a call on it.
+   */
+  const isPossibleGrid = (path) => {
+    const target = unwrapPath(path);
+
+    if (target.node.type !== 'ThisExpression') {
+      return Boolean(valuesOf(target)?.values
+        .some(value => unwrapNode(value.node).type === 'ThisExpression' && isPossibleGrid(value)));
     }
 
-    if (target.node.type !== 'JSXIdentifier') {
-      return null;
+    const owner = functionOfThis(target);
+
+    if (!owner || isForeignType(thisParameterType(owner))) {
+      return false;
     }
 
-    const binding = lookup(target, target.node.name, 'value');
+    if (possibleFunctions === null) {
+      // Assigned before it is filled: `receiverOfGrid()` asks this question again for a receiver that is a `this`.
+      possibleFunctions = new Set();
+      gridThis.collectPossible(possibleFunctions, receiver => receiverOfGrid(receiver, api));
+    }
 
-    return binding ? componentIds.get(binding.idNode) ?? null : null;
+    return possibleFunctions.has(owner);
   };
 
   const namespace = [...new Set([...namespaceIds].map(node => node.name))];
@@ -1831,6 +1897,7 @@ export function collectHotBindings(j, root) {
     isPluginReceiver,
     isPlugin,
     isPartlyPlugin,
+    isPossibleGrid,
     pluginCallOf,
     valuesOf,
     memberValues,
