@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/collapsible-section-argument",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "8.0.0/collapsible-section-argument",
+      "severity": "manual",
+      "line": 8
+    }
+  ]
+}

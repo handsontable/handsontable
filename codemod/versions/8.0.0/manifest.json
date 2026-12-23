@@ -1,0 +1,60 @@
+{
+  "version": "8.0.0",
+  "from": "7",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-7.4-to-8.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-7.4-to-8.0/migrating-from-7.4-to-8.0.md"
+  },
+  "inlineScriptChecks": [
+    "hooks that 8.0 removed or changed",
+    "moveRows() and moveColumns() calls"
+  ],
+  "include": [
+    "rules/dependencies.json",
+    "rules/types.json",
+    "rules/detect.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "index-related-handsontable-hooks-were-removed",
+      "heading": "Index-related Handsontable hooks were removed",
+      "kind": "behavior",
+      "reason": "The rules report the removed hooks. They do not see code that relies on the old order of the index translations, or on a cache of its own."
+    },
+    {
+      "guide": "removing-redundant-render-from-handsontables-after-hooks",
+      "heading": "Removing redundant render() from Handsontable's after* hooks",
+      "kind": "behavior",
+      "reason": "8.0 calls the after hooks before it renders, so a render() call in them is no longer needed. It still works, and no pattern shows that the call has no other purpose."
+    },
+    {
+      "guide": "plugins-no-longer-enable-other-plugins",
+      "heading": "Plugins no longer enable other plugins",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules report a getPlugin() call for trimRows or manualColumnMove in a file that sets the option that used to turn it on. They do not see a user who relies on the menu items or the mouse actions of such a plugin, or options in another file. Sorting no longer turns on observeChanges, and 9.0 removes that plugin, so do not set it."
+    },
+    {
+      "guide": "data-reference-and-the-observechanges-plugin",
+      "heading": "Data reference and the ObserveChanges plugin",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules report a write into the direct result of a getSourceData() method. They do not see a change to the array you passed as data that a render() call follows, or a write through a variable. Use the API methods for both. getSourceData() with a range of cells returns only the columns that the grid shows now, and no rule reports it."
+    },
+    {
+      "guide": "cell-selection",
+      "heading": "Cell selection",
+      "kind": "behavior",
+      "reason": "A click on the top left corner now selects all cells, and before it selected the first one. No pattern in your code shows that your users rely on it."
+    },
+    {
+      "guide": "using-the-minsparerows-option-with-the-trimrows-plugin",
+      "heading": "Using the minSpareRows option with the TrimRows plugin",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rule reads the options in your scripts. It does not see the two options set as attributes in a Vue or Angular template."
+    }
+  ]
+}

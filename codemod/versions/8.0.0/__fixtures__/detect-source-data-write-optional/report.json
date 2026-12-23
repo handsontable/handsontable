@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/source-data-write",
+      "severity": "review",
+      "line": 5
+    }
+  ]
+}

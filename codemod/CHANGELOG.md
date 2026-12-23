@@ -35,8 +35,15 @@ How versions are chosen:
   twin with `twinText: "earliest"`.
 - Groundwork for migrations below 17.0: a rule can repeat several rules of earlier migrations (`twins`), and a run that
   holds them merges their entries for the same spot, also when a rule lists more than five matches as one entry.
-- Four migrations below 14.0, so a project on 10.0 or later runs through to 19.0. The oldest version the tool migrates
-  from is 10.0.
+- Three migrations below 10.0, so a project on 7.0 or later runs through to 19.0. The oldest version the tool migrates
+  from is 7.0. They rewrite only the package ranges.
+  - 7.x to 8.0 (`versions/8.0.0/`): 34 rules. It reports the removed index hooks, `RecordTranslator`, the Gantt Chart, the
+    changed move methods, hooks with other parameters, and code that relied on the data by reference.
+  - 8.x to 9.0 (`versions/9.0.0/`): 16 rules. It reports `formulas` without a HyperFormula engine, the removed methods of
+    the plugin, formula strings that HyperFormula does not accept, and the two removed plugins.
+  - 9.x to 10.0 (`versions/10.0.0/`): 5 rules. It reports `beforeRender` and `afterRender`, the renamed `cells` property,
+    and a HyperFormula range below 1.0.
+- Four migrations below 14.0, from 10.0 on.
   - 10.x to 11.0 (`versions/11.0.0/`): 24 rules, 1 that rewrites (the package ranges). It reports a wrapper with no module
     registration, code that reads the `spliceRow` and `spliceCol` sources, and the types that left the namespace.
   - 11.x to 12.0 (`versions/12.0.0/`): 8 rules, 1 that rewrites (the package ranges). It reports `updateSettings()` with `data`,
@@ -271,6 +278,11 @@ How versions are chosen:
 
 ### Fixed
 
+- A run from below 11.0 no longer slows down with the square of the file size. The check for `registerAllModules()` read the
+  imports of a file again for every call in it.
+- A range such as `@handsontable/react: ^3.1.3` is no longer called "below --from" in a run from below 10.0. The wrappers had
+  version numbers of their own before 8.4.0.
+- The HyperFormula texts of 12.0 and 15.0 also link the guide from HyperFormula 0.6 to 1.0.
 - A call on `this` in a hook or a menu function is no longer skipped without a word. Handsontable calls these functions with
   the grid as `this`, so `this.undo()`, `this.getPlugin('manualColumnResize').saveManualColumnWidths()`, and
   `this.updateSettings({ ... })` are now rewritten like the same call on `hot`, and `this.spliceCol()` is reported. A spot

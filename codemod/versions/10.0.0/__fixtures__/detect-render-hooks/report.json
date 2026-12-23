@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "10.0.0/render-hooks",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "10.0.0/render-hooks",
+      "severity": "review",
+      "line": 10
+    }
+  ]
+}

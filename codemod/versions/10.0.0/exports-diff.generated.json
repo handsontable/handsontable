@@ -1,0 +1,36 @@
+{
+  "generatedBy": "codemod/tools/derive-type-map.mjs (typescript 6.0.3)",
+  "old": {
+    "name": "handsontable",
+    "version": "9.0.2",
+    "entryPointCount": 2,
+    "typesFromSiblingFile": [
+      "handsontable/base"
+    ]
+  },
+  "new": {
+    "name": "handsontable",
+    "version": "10.0.0",
+    "entryPointCount": 2,
+    "typesFromSiblingFile": [
+      "handsontable/base"
+    ]
+  },
+  "entryPoints": {
+    "removed": [],
+    "added": [],
+    "changed": {}
+  },
+  "namespace": {
+    "removed": [],
+    "added": [
+      {
+        "path": "Handsontable.SelectOptionsObject",
+        "kind": "type",
+        "space": "type"
+      }
+    ],
+    "spaceChanged": []
+  },
+  "candidates": []
+}

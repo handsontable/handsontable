@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/skip-length-cache",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "8.0.0/skip-length-cache",
+      "severity": "manual",
+      "line": 10
+    }
+  ]
+}

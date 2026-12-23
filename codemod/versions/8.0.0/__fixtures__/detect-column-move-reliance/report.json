@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/column-move-reliance",
+      "severity": "review",
+      "line": 5
+    }
+  ]
+}

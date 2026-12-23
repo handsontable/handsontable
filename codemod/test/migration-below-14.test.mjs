@@ -163,15 +163,6 @@ describe('a project below 14.0 runs through to the current release', () => {
     }
   });
 
-  it('refuses a project on 9.0 and names only the guide of the step with no manifest', async() => {
-    await withProject(PLAIN, async(dir) => {
-      const { exitCode, error } = await run({ cwd: dir, from: '9.0', allowDirty: true });
-
-      assert.equal(exitCode, 2);
-      assert.deepEqual(error.match(/migration-from-[\d.]+-to-[\d.]+\d/g), ['migration-from-9.0-to-10.0']);
-    });
-  });
-
   it('migrates a React project on 10.0', async() => {
     await migrateTwice(REACT, '10.0', async(first, read) => {
       assert.deepEqual(below14(first, 'src/Grid.tsx'), [

@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/selection-negative-indexes-template",
+      "severity": "review",
+      "line": 2
+    },
+    {
+      "ruleId": "8.0.0/selection-negative-indexes-template",
+      "severity": "review",
+      "line": 3
+    }
+  ]
+}
