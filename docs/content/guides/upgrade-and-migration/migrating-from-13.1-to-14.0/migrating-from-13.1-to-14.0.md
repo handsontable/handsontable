@@ -70,16 +70,20 @@ To make the table more accessible, this release changes the color of the invalid
 
 ## Update `ContextMenu.open()` and `DropdownMenu.open()` calls
 
-Handsontable 14.0 changes the accepted `position` argument for `ContextMenu.open()` and `DropdownMenu.open()`. When you open the menu programmatically with a literal position, use an object with `top` and `left` properties instead of `pageX` and `pageY`. Passing a native browser `Event` instance still works the same as before.
+Handsontable 14.0 changes the `position` argument of `ContextMenu.open()`. When you open the context menu with a position object, pass `top` and `left` instead of `pageX` and `pageY`. The new values are relative to the browser viewport, not to the page, so subtract the page scroll from the old values.
+
+`DropdownMenu.open()` already read `top` and `left` in 13.1, so calls that pass only these two need no change. It ignored `pageX` and `pageY` in a position object. If you pass those, replace them in the same way. If your position object also has a `width`, for example because it comes from `getBoundingClientRect()`, pass the width in the new second argument: `menu.open({ top, left }, { left: width })`.
+
+You can still pass a native browser `Event` instance to either method.
 
 ```javascript
 const menu = hot.getPlugin('contextMenu');
 
-// Before (13.x): menu.open({ pageX: 200, pageY: 300 });
-// After (14.0+): use { top, left }:
-menu.open({ top: 300, left: 200 });
+// Before (13.x), relative to the page: menu.open({ pageX: 200, pageY: 300 });
+// After (14.0+), relative to the viewport:
+menu.open({ top: 300 - window.scrollY, left: 200 - window.scrollX });
 
-// Native event -- works unchanged:
+// Native event -- still accepted:
 element.addEventListener('contextmenu', (event) => {
   menu.open(event);
 });

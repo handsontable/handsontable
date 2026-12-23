@@ -57,8 +57,10 @@ don't pass these arguments to [`populateFromArray()`](@/api/core.md#populatefrom
 ## Change from `getFirstNotHiddenIndex()` to `getNearestNotHiddenIndex()`
 
 Handsontable 13.0 removes the [`getFirstNotHiddenIndex()`](https://handsontable.com/docs/12.4/javascript-data-grid/api/index-mapper/#getfirstnothiddenindex) method,
-which was deprecated since Handsontable [12.1.0](@/guides/upgrade-and-migration/changelog/changelog.md#deprecated-2). Instead , use the new
+which was deprecated since Handsontable [12.1.0](@/guides/upgrade-and-migration/changelog/changelog.md#deprecated-2). Instead, use the new
 [`getNearestNotHiddenIndex()`](@/api/indexMapper.md#getnearestnothiddenindex) method.
+
+Call the method on an index mapper: `rowIndexMapper` for rows, or `columnIndexMapper` for columns.
 
 For more details, see the API reference:
 
@@ -68,13 +70,13 @@ For more details, see the API reference:
 ### Before
 
 ```js
-handsontableInstance.getFirstNotHiddenIndex(0, 1, true, 1);
+handsontableInstance.rowIndexMapper.getFirstNotHiddenIndex(0, 1, true, 1);
 ```
 
 ### After
 
 ```js
-handsontableInstance.getNearestNotHiddenIndex(0, 1, true);
+handsontableInstance.rowIndexMapper.getNearestNotHiddenIndex(0, 1, true);
 ```
 
 ## Replace `'insert_row'` and `'insert_col'` in your `alter()` calls
