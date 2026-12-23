@@ -1,6 +1,7 @@
 import {
   registerLanguageDictionary,
   arAR,
+  bnBD,
   csCZ,
   deCH,
   deDE,
@@ -25,6 +26,7 @@ import {
 } from 'handsontable/i18n';
 
 const arARCode: string = arAR.languageCode;
+const bnBDCode: string = bnBD.languageCode;
 const csCZCode: string = csCZ.languageCode;
 const deCHCode: string = deCH.languageCode;
 const deDECode: string = deDE.languageCode;
@@ -48,6 +50,7 @@ const zhCNCode: string = zhCN.languageCode;
 const zhTWCode: string = zhTW.languageCode;
 
 registerLanguageDictionary(arAR);
+registerLanguageDictionary(bnBD);
 registerLanguageDictionary(csCZ);
 registerLanguageDictionary(deCH);
 registerLanguageDictionary(deDE);
