@@ -300,6 +300,7 @@ By default, Handsontable uses the **English - United States** language-country s
 | Language file | Language | Code | Note |
 | --- | --- | --- | --- |
 | `ar-AR.js` | Arabic - Global | `ar-AR` | Set the [layout direction](@/guides/internationalization/language/language.md) to RTL |
+| `bn-BD.js` | Bangla - Bangladesh | `bn-BD` | |
 | `cs-CZ.js` | Czech - Czechia | `cs-CZ` | |
 | `de-CH.js` | German - Switzerland | `de-CH` | |
 | `de-DE.js` | German - Germany | `de-DE` | |
