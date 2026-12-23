@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "14.0.0/type-custom-borders-range",
+      "severity": "manual",
+      "line": 1
+    },
+    {
+      "ruleId": "14.0.0/type-filters-condition-name",
+      "severity": "manual",
+      "line": 2
+    }
+  ]
+}

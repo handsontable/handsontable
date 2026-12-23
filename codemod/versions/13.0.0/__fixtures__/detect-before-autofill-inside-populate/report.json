@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "13.0.0/before-autofill-inside-populate",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "13.0.0/before-autofill-inside-populate",
+      "severity": "manual",
+      "line": 7
+    }
+  ]
+}

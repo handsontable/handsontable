@@ -1,0 +1,127 @@
+{
+  "rules": [
+    {
+      "id": "13.0.0/alter-insert-actions",
+      "kind": "custom",
+      "safe": true,
+      "module": "custom/removed-arguments.mjs",
+      "mode": "alter",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "replace-insert_row-and-insert_col-in-your-alter-calls",
+      "match": {
+        "call": "alter",
+        "receiver": "grid",
+        "argMatches": "^insert_(?:row|col)$"
+      },
+      "message": "Replace the 'insert_row' or 'insert_col' action, which 13.0 removed. When the call always has an index, use 'insert_row_above' or 'insert_col_start'. When the index can be null or undefined, use 'insert_row_below' or 'insert_col_end' for that case: the old actions then added at the end of the table, and 'insert_row_above' and 'insert_col_start' add at the start."
+    },
+    {
+      "id": "13.0.0/get-first-not-hidden-index",
+      "kind": "custom",
+      "safe": true,
+      "module": "custom/removed-arguments.mjs",
+      "mode": "hidden-index",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "change-from-getfirstnothiddenindex-to-getnearestnothiddenindex",
+      "match": {
+        "call": "getFirstNotHiddenIndex"
+      },
+      "message": "Replace this call with getNearestNotHiddenIndex(), because 13.0 removed getFirstNotHiddenIndex(). The new method takes the start index, a direction of 1 or -1, and whether to search the other way too. It has no fourth argument: the search the other way always starts next to the first index, so check the result when you pass another start."
+    },
+    {
+      "id": "13.0.0/populate-from-array-arguments",
+      "kind": "custom",
+      "safe": true,
+      "module": "custom/removed-arguments.mjs",
+      "mode": "populate",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "remove-direction-and-deltas-from-your-populatefromarray-calls",
+      "match": {
+        "call": "populateFromArray",
+        "receiver": "grid",
+        "minArgs": 8
+      },
+      "message": "Pass at most seven arguments to populateFromArray(), because 13.0 removed direction and deltas, the eighth and the ninth. Only the removed beforeAutofillInsidePopulate hook read them."
+    },
+    {
+      "id": "13.0.0/before-autofill-inside-populate",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "stop-using-the-beforeautofillinsidepopulate-hook",
+      "match": {
+        "anyOf": [
+          {
+            "property": "beforeAutofillInsidePopulate"
+          },
+          {
+            "regex": "^beforeAutofillInsidePopulate$",
+            "in": "strings",
+            "code": true
+          }
+        ]
+      },
+      "message": "Remove the beforeAutofillInsidePopulate hook, because 13.0 never calls it. To change the values that autofill writes, use beforeAutofill, which can return the data to fill with."
+    },
+    {
+      "id": "13.0.0/before-autofill-inside-populate-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "template"
+      ],
+      "guide": "stop-using-the-beforeautofillinsidepopulate-hook",
+      "match": {
+        "anyOf": [
+          {
+            "property": "beforeAutofillInsidePopulate"
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:before-autofill-inside-populate|beforeAutofillInsidePopulate)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Remove the beforeAutofillInsidePopulate hook, because 13.0 never calls it. To change the values that autofill writes, use beforeAutofill, which can return the data to fill with."
+    },
+    {
+      "id": "13.0.0/set-data-hook-order",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "the-beforechange-hook-is-now-fired-before-the-aftersetdataatcell-and-aftersetdataatrowprop-hooks",
+      "match": {
+        "allOf": [
+          {
+            "hook": [
+              "afterSetDataAtCell",
+              "afterSetDataAtRowProp"
+            ]
+          },
+          {
+            "hook": "beforeChange"
+          }
+        ]
+      },
+      "message": "Check whether this hook relies on running before beforeChange. From 13.0 on, beforeChange runs first, so afterSetDataAtCell and afterSetDataAtRowProp get the changes after beforeChange modified or canceled them."
+    }
+  ]
+}

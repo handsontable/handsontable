@@ -1,0 +1,96 @@
+{
+  "rules": [
+    {
+      "id": "12.0.0/update-settings-data",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "verify-your-updatesettings-calls",
+      "match": {
+        "call": "updateSettings",
+        "receiver": "grid",
+        "argSetsKey": "data"
+      },
+      "message": "Check whether this call must also reset the state of the grid. From 12.0 on, updateSettings() with data keeps the order of rows and columns, hidden and trimmed indexes, and the configuration options, and it runs the hooks of updateData() instead of the hooks of loadData(). To reset them as before, pass the data to loadData().",
+      "example": {
+        "before": "hot.updateSettings({ data: newDataset });",
+        "after": "hot.loadData(newDataset);"
+      }
+    },
+    {
+      "id": "12.0.0/custom-plugin-setting-keys",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "adjust-to-the-updateplugin-changes",
+      "unlessFileMatches": "\\bSETTING_KEYS\\b",
+      "match": {
+        "allOf": [
+          {
+            "regex": "\\bupdatePlugin\\s*\\(\\s*\\)\\s*(?::\\s*void\\s*)?\\{",
+            "code": true
+          },
+          {
+            "regex": "\\bextends\\s+(?:[\\w$]+\\s*\\.\\s*)*BasePlugin\\b",
+            "code": true
+          }
+        ]
+      },
+      "message": "Check which options this plugin reads, and list them in a static SETTING_KEYS getter. From 12.0 on, updateSettings() calls updatePlugin() only when the settings hold the PLUGIN_KEY of the plugin or one of its SETTING_KEYS. Return true to run it on every call, as before.",
+      "example": {
+        "after": "static get SETTING_KEYS() {\n  return ['myPlugin', 'colHeaders'];\n}"
+      }
+    },
+    {
+      "id": "12.0.0/after-document-key-down",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "adjust-to-the-afterdocumentkeydown-changes",
+      "match": {
+        "hook": "afterDocumentKeyDown"
+      },
+      "message": "Check whether this hook must see the keys pressed in a menu. From 12.0 on, afterDocumentKeyDown may not run while the user moves through the context menu or the dropdown menu with the keyboard, and it runs after beforeKeyDown."
+    },
+    {
+      "id": "12.0.0/view-wt",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "avoid-referring-to-_wt",
+      "match": {
+        "anyOf": [
+          {
+            "regex": "\\bview\\s*!?\\s*(?:\\?\\s*)?\\.\\s*wt\\b",
+            "code": true
+          },
+          {
+            "regex": "\\{[^{}]*\\bwt\\b[^{}]*\\}\\s*=\\s*[^;\\n]*\\.\\s*view\\b",
+            "code": true
+          }
+        ]
+      },
+      "message": "Rename view.wt to view._wt, or stop using it. 12.0 renamed the property, because the rendering engine behind it is private and can change in any release. A custom editor can read the position of its cell with getEditedCellRect() instead.",
+      "example": {
+        "before": "hot.view.wt.wtTable.getCell(coords);",
+        "after": "hot.getCell(coords.row, coords.col);"
+      }
+    }
+  ]
+}

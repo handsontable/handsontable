@@ -182,11 +182,11 @@ describe('a run that starts below 17.0, with a manifest for each of those migrat
 
   it('refuses a project below the first of them and names only the guides of the steps with no manifest', async() => {
     await withFiles({ 'grid.js': GRID }, async(dir) => {
-      const options = { cwd: dir, from: '13.1', versionsDir: await created, allowDirty: true };
+      const options = { cwd: dir, from: '9.0', versionsDir: await created, allowDirty: true };
       const { exitCode, error } = await run(options);
 
       assert.equal(exitCode, 2);
-      assert.deepEqual(error.match(/migration-from-[\d.]+-to-[\d.]+\d/g), ['migration-from-13.1-to-14.0']);
+      assert.deepEqual(error.match(/migration-from-[\d.]+-to-[\d.]+\d/g), ['migration-from-9.0-to-10.0']);
       assert.equal(await readFile(join(dir, 'grid.js'), 'utf8'), GRID);
     });
   });

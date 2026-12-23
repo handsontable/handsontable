@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "12.0.0/ns-removed-helpers",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "12.0.0/ns-removed-helpers",
+      "severity": "manual",
+      "line": 4
+    }
+  ]
+}

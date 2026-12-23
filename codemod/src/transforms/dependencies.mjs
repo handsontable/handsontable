@@ -12,6 +12,7 @@ import { rewrites } from '../lib/safety.mjs';
 import { problemsOf } from '../lib/validate.mjs';
 import { BELOW_FROM_RULE_ID, SKIPPED_RULE_ID } from '../report.mjs';
 import { lineBelowFrom, minimumOfRange } from '../versions.mjs';
+import { registersAllModules } from './detect.mjs';
 
 /**
  * The `package.json` sections that declare dependencies.
@@ -205,6 +206,7 @@ export function findWhen(j, root, when, find = undefined) {
 /**
  * Phase 1: evaluate the `facts` of every rule against one js part and record the ones that match. A `property`
  * condition counts only in a file that names Handsontable, because `formulas` and `engine` are common words.
+ * `{ "registersAllModules": true }` needs the bindings of the file, so it is answered here and not by `findWhen()`.
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of a js part.
  * @param {import('../types.mjs').Rule[]} rules The module's rules for one version.
@@ -220,6 +222,14 @@ function collectFacts(ctx, rules) {
       const needsMention = typeof fact.when?.property === 'string';
 
       if (ctx.facts.has(`${fact.name}@${dir}`) || (needsMention && !mentionsHandsontable)) {
+        continue;
+      }
+
+      if (fact.when?.registersAllModules === true) {
+        if (registersAllModules(ctx)) {
+          addFact(ctx, fact.name);
+        }
+
         continue;
       }
 
@@ -859,22 +869,30 @@ function addPackages(ctx, rule) {
 
 /**
  * Report packages the `package.json` does declare, for a rule that says a declared package needs a decision (a
- * deprecated package, say). With `whenFact`, only when phase 1 found that fact for this project. Nothing is edited.
+ * deprecated package, say). With `whenFact`, only when phase 1 found that fact for this project, and with `unlessFact`,
+ * only when it did not. Two migrations that give an item the same `mergeKey` report it once, with the text of the later
+ * one: an entry about a `package.json` has no line, so `twins` cannot pair the two. Nothing is edited.
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
  * @param {import('../types.mjs').Rule} rule A rule with a `reportPresent` list of
- * `{ name, message, unlessRange?, whenFact?, onlyIfDependsOn? }`.
+ * `{ name, message, unlessRange?, whenFact?, unlessFact?, mergeKey?, onlyIfDependsOn? }`.
  * @returns {void}
  */
 function reportPresent(ctx, rule) {
   for (const item of Array.isArray(rule.reportPresent) ? rule.reportPresent : []) {
     if (!declares(ctx.root, item.name) || !dependsOnAny(ctx.root, item.onlyIfDependsOn)
       || (item.whenFact && !hasFactFor(ctx, item.whenFact))
+      || (item.unlessFact && hasFactFor(ctx, item.unlessFact))
       || (item.unlessRange && everyRangeFits(ctx.root, item.name, item.unlessRange))) {
       continue;
     }
 
-    ctx.report({ ruleId: rule.id, severity: 'manual', message: item.message });
+    ctx.report({
+      ruleId: rule.id,
+      severity: 'manual',
+      message: item.message,
+      ...(item.mergeKey ? { mergeKey: item.mergeKey } : {}),
+    });
   }
 }
 
@@ -1030,7 +1048,7 @@ function reportBrowserslist(ctx, rule) {
 }
 
 /**
- * Check the items of a rule's `add`, `reportMissing`, and `reportPresent` lists.
+ * Check the items of a rule's `add`, `reportMissing`, `reportPresent`, and `facts` lists.
  *
  * @param {import('../types.mjs').Rule} rule A `dependency` rule.
  * @returns {void}
@@ -1052,6 +1070,13 @@ function assertItems(rule) {
         throw new Error(`Rule ${rule.id}: "${list}[${index}].unlessRange" must be a range in a reportPresent item.`);
       }
 
+      for (const field of ['unlessFact', 'mergeKey']) {
+        if (item[field] !== undefined
+          && (list !== 'reportPresent' || typeof item[field] !== 'string' || item[field] === '')) {
+          throw new Error(`Rule ${rule.id}: "${list}[${index}].${field}" must be a name in a reportPresent item.`);
+        }
+      }
+
       // An `add` item picks the section of the package it adds to from the packages it depends on, so without
       // `onlyIfDependsOn` it would claim the project lists Handsontable as a peer dependency only.
       const hosts = item.onlyIfDependsOn;
@@ -1064,6 +1089,12 @@ function assertItems(rule) {
       }
     });
   }
+
+  (Array.isArray(rule.facts) ? rule.facts : []).forEach((fact, index) => {
+    if (fact.when?.registersAllModules !== undefined && fact.when.registersAllModules !== true) {
+      throw new Error(`Rule ${rule.id}: "facts[${index}].when.registersAllModules" must be true.`);
+    }
+  });
 
   if ('reportOnly' in rule) {
     throw new Error(`Rule ${rule.id}: "reportOnly" is now "reportMissing".`);

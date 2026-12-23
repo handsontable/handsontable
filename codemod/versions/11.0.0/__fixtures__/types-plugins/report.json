@@ -1,0 +1,30 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "11.0.0/ns-base-plugin",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "11.0.0/ns-dropdown-menu-plugin",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "11.0.0/ns-filters-plugin-types",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "11.0.0/ns-plugin-internals",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "11.0.0/ns-plugin-internals",
+      "severity": "manual",
+      "line": 7
+    }
+  ]
+}

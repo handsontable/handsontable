@@ -1,0 +1,42 @@
+{
+  "version": "14.0.0",
+  "from": "13",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-13.1-to-14.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-13.1-to-14.0/migrating-from-13.1-to-14.0.md"
+  },
+  "include": [
+    "rules/dependencies.json",
+    "rules/types.json",
+    "rules/detect.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "changes-to-ime",
+      "heading": "Changes to IME",
+      "kind": "behavior",
+      "reason": "14.0 moves the browser focus to the cell element, so typing with an input method editor no longer starts editing at once. No pattern in your code shows whether your users need it: set imeFastEdit to true if they do."
+    },
+    {
+      "guide": "adjust-your-application-to-the-modified-keyboard-shortcuts",
+      "heading": "Adjust your application to the modified keyboard shortcuts",
+      "kind": "behavior",
+      "reason": "Ctrl/Cmd+A no longer selects the headers, and Tab moves through the items of the filtering menu. No pattern in your code shows that your users or tests rely on the old keys."
+    },
+    {
+      "guide": "check-if-your-template-looks-fine-with-the-updated-colors",
+      "heading": "Check if your template looks fine with the updated colors",
+      "kind": "default",
+      "reason": "The color of invalid cells and of the autocomplete arrow changed. Only a look at your page shows whether the new colors fit it."
+    },
+    {
+      "guide": "update-contextmenuopen-and-dropdownmenuopen-calls",
+      "heading": "Update ContextMenu.open() and DropdownMenu.open() calls",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules read a position written in the call, or in a constant of the same file. They do not see one that comes from a parameter, another file, or a function, or a plugin that the file does not get with getPlugin()."
+    }
+  ]
+}

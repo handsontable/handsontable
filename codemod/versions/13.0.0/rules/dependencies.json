@@ -1,0 +1,32 @@
+{
+  "rules": [
+    {
+      "id": "13.0.0/dependencies",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": true,
+      "bump": {
+        "handsontable": "13.0.0",
+        "@handsontable/react": "13.0.0",
+        "@handsontable/angular": "13.0.0",
+        "@handsontable/vue": "13.0.0",
+        "@handsontable/vue3": "13.0.0"
+      }
+    },
+    {
+      "id": "13.0.0/dependency-angular",
+      "kind": "dependency",
+      "guide": "update-to-angular-12-or-higher",
+      "safe": false,
+      "severity": "manual",
+      "reportPresent": [
+        {
+          "name": "@angular/core",
+          "unlessRange": ">=12.0.0",
+          "onlyIfDependsOn": "@handsontable/angular",
+          "message": "Update Angular to version 12 or later. Handsontable 13.0 does not work with Angular 11 and lower, and officially supports Angular 14 to 16."
+        }
+      ]
+    }
+  ]
+}

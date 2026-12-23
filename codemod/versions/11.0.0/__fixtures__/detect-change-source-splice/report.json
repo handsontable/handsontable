@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "11.0.0/change-source-splice",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "11.0.0/change-source-splice",
+      "severity": "review",
+      "line": 9
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "13.0.0/ns-browser-support-helpers",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "13.0.0/ns-browser-support-helpers",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "13.0.0/ns-browser-support-helpers",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "13.0.0/ns-browser-support-helpers",
+      "severity": "manual",
+      "line": 6
+    }
+  ]
+}

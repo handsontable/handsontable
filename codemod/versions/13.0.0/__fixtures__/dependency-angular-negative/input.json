@@ -1,0 +1,8 @@
+{
+  "name": "app",
+  "dependencies": {
+    "@angular/core": "^14.0.0",
+    "@handsontable/angular": "^12.4.0",
+    "handsontable": "^12.4.0"
+  }
+}

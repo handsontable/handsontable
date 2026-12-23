@@ -1,0 +1,69 @@
+{
+  "rules": [
+    {
+      "id": "14.0.0/menu-open-position",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "update-contextmenuopen-and-dropdownmenuopen-calls",
+      "match": {
+        "call": "open",
+        "receiver": {
+          "plugin": [
+            "contextMenu",
+            "dropdownMenu"
+          ]
+        },
+        "argSetsKey": [
+          "pageX",
+          "pageY"
+        ]
+      },
+      "message": "Pass { top, left } to open(), because 14.0 no longer reads pageX and pageY from a position object. The new values count from the top left corner of the window, not of the page, so subtract the scroll position. A browser event works as before.",
+      "example": {
+        "before": "menu.open({ pageX, pageY });",
+        "after": "menu.open({ top: pageY - window.scrollY, left: pageX - window.scrollX });"
+      }
+    },
+    {
+      "id": "14.0.0/dropdown-menu-open-offset",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "update-contextmenuopen-and-dropdownmenuopen-calls",
+      "match": {
+        "anyOf": [
+          {
+            "call": "open",
+            "receiver": {
+              "plugin": "dropdownMenu"
+            },
+            "maxArgs": 1,
+            "argSetsKey": "width"
+          },
+          {
+            "call": "open",
+            "receiver": {
+              "plugin": "dropdownMenu"
+            },
+            "maxArgs": 1,
+            "argIsCall": "getBoundingClientRect"
+          }
+        ]
+      },
+      "message": "Pass the width as the left offset in a second argument of open(). Up to 13.1, the dropdown menu moved right by the width of the position object, and 14.0 ignores that width, so the menu opens too far to the left.",
+      "example": {
+        "before": "const { top, left, width } = button.getBoundingClientRect();\n\nhot.getPlugin('dropdownMenu').open({ top, left, width });",
+        "after": "const { top, left, width } = button.getBoundingClientRect();\n\nhot.getPlugin('dropdownMenu').open({ top, left }, { left: width });"
+      }
+    }
+  ]
+}

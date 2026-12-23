@@ -101,9 +101,9 @@ a source is not a version: `file:`, `link:`, `workspace:`, `portal:`, a git or `
 
 ### Which versions it covers
 
-The tool migrates a project that is on Handsontable 14.0 or later (see "Supported migrations"). A project on an
+The tool migrates a project that is on Handsontable 10.0 or later (see "Supported migrations"). A project on an
 older version stops with exit code 2 and a message that names the earlier migration guides, for example
-`migration-from-13.1-to-14.0`. Follow those guides first. To run the covered migrations anyway, pass
+`migration-from-9.0-to-10.0`. Follow those guides first. To run the covered migrations anyway, pass
 `--allow-uncovered`: the report then starts with the guides of the steps the tool does not cover.
 
 `--to` above the newest migration the tool knows (`--to 21`, `--to 19.2`) is not an error when a migration is left to
@@ -410,6 +410,10 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 
 | Migration | Rules | Rewrite | Report |
 |---|---|---|---|
+| 10.x to 11.0 | 24 | 1 | 23 |
+| 11.x to 12.0 | 7 | 1 | 6 |
+| 12.x to 13.0 | 9 | 4 | 5 |
+| 13.x to 14.0 | 6 | 1 | 5 |
 | 14.x to 15.0 | 11 | 1 | 10 |
 | 15.x to 16.0 | 17 | 7 | 10 |
 | 16.0 to 16.1 | 5 | 1 | 4 |
@@ -425,8 +429,8 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 |---|---|---|---|
 | `importSource` | 3 | 0 | Named imports that moved to another entry point, such as `handsontable/common`. |
 | `exportRename` | 15 | 0 | Type names that changed. A rename to a type of another shape is applied, and its rule reports one note that says what changed in the shape. |
-| `namespaceType` | 15 | 15 | `Handsontable.X` types that became named imports, and the ones that were removed. |
-| `exportRemoved` | 0 | 37 | Names that an entry point no longer exports. The import stays and gets a TODO. |
+| `namespaceType` | 15 | 37 | `Handsontable.X` types that became named imports, and the ones that were removed. |
+| `exportRemoved` | 0 | 39 | Names that an entry point no longer exports. The import stays and gets a TODO. |
 | `optionRename` | 2 | 0 | An option that changed its name. |
 | `optionMove` | 1 | 0 | An option that moved, such as `numericFormat.culture` to `locale`. |
 | `optionRemove` | 2 | 0 | An option that Handsontable ignores. The tool deletes it and leaves a TODO. |
@@ -436,9 +440,9 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 7 | 48 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 73 | Code that needs a decision. It only reports. |
-| `dependency` | 8 | 7 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
-| `custom` | 1 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` rewrites where the change is certain and reports the rest. The two sanitizer rules of 18.1 only report. |
+| `detect` | 0 | 85 | Code that needs a decision. It only reports. |
+| `dependency` | 12 | 10 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
+| `custom` | 4 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` and the three rules of 13.0 rewrite where the change is certain and report the rest. The two sanitizer rules of 18.1 only report. |
 
 ### Draft migrations
 
@@ -471,6 +475,50 @@ handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run
 A run that includes a draft whose packages are not on npm yet, and that rewrites a `package.json`, prints a note under its
 "Next:" lines: a range without a prerelease tag never matches a release candidate, so install the candidate with
 `npm install handsontable@rc` until the release.
+
+### 10.x to 11.0
+
+The migration follows the guide `migration-from-10.0-to-11.0`. The tool raises the version ranges in `package.json` to
+11.0. `@handsontable/vue3` is not among them, because its first release is 11.1. It reports:
+
+- A `package.json` with a wrapper when no file of that package calls `registerAllModules()` or loads the full
+  `handsontable` package. From 11.0 on, a wrapper loads the grid without plugins, editors, renderers, and validators. The
+  tool cannot tell whether you register every module you use one by one, or in another package, so ignore the entry then.
+- To review: a `populateFromArray()` call with `shift_down` or `shift_right`, and a file that uses `beforeChange` or
+  `afterChange` and names the source `spliceRow` or `spliceCol`. The method now makes one change with its own name as the source.
+- The types that left the `Handsontable` namespace, such as `Handsontable.comments.Settings`. The advice names types that
+  exist in every version from 11.1 to 19.0, or says from which version a name changed.
+
+### 11.x to 12.0
+
+The migration follows the guide `migration-from-11.1-to-12.0`. The tool raises the version ranges in `package.json` to
+12.0. It reports:
+
+- To review: an `updateSettings()` call that sets `data`, which no longer resets the state of the grid, a custom plugin with
+  `updatePlugin()` and no `SETTING_KEYS`, an `afterDocumentKeyDown` hook, and a `hyperformula` range that admits only
+  versions below 2.0. A run that goes on to 15.0 lists the HyperFormula range once, with the text of 15.0.
+- Reads of `view.wt`, which is `view._wt` now, and two removed helpers.
+
+### 12.x to 13.0
+
+The migration follows the guide `migration-from-12.4-to-13.0`. Besides the version ranges, it rewrites three calls on a
+grid the tool can confirm:
+
+- `alter('insert_row')` and `alter('insert_col')`. Without an index they add at the end, so they become
+  `insert_row_below` and `insert_col_end`. With an index that is certain to be set they become `insert_row_above` and
+  `insert_col_start`. An index in a plain variable is reported: if it can be empty, the row would move to the top.
+- `getFirstNotHiddenIndex()` on an index mapper becomes `getNearestNotHiddenIndex()`. The fourth argument is dropped only
+  where that cannot change the result, and the call is reported otherwise.
+- The last two arguments of `populateFromArray()`, which nothing reads, are removed.
+
+It reports the `beforeAutofillInsidePopulate` hook, a project on Angular below 12, removed helper types, and, to review,
+`afterSetDataAtCell` or `afterSetDataAtRowProp` next to `beforeChange`, because their order changed.
+
+### 13.x to 14.0
+
+The migration follows the guide `migration-from-13.1-to-14.0`. The tool raises the version ranges in `package.json` to
+14.0. It reports `open()` of the context menu and the dropdown menu when it passes `pageX` and `pageY`, `open()` of the
+dropdown menu when it relies on the width of the position, import paths that end in `.d.ts`, and two removed types.
 
 ### 14.x to 15.0
 

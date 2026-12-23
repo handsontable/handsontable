@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "11.0.0/ns-editor-types",
+      "severity": "manual",
+      "line": 3
+    }
+  ]
+}

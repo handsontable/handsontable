@@ -1,0 +1,31 @@
+{
+  "version": "11.0.0",
+  "from": "10",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-10.0-to-11.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-10.0-to-11.0/migrating-from-10.0-to-11.0.md"
+  },
+  "include": [
+    "rules/dependencies.json",
+    "rules/types.json",
+    "rules/detect.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "adapt-to-the-populatefromarray-methods-changes",
+      "heading": "Adapt to the populateFromArray() method's changes",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules report a call that names shift_down or shift_right, and a file that compares the source of a change with spliceRow or spliceCol. They do not see a method name or a source that comes from a variable or another file."
+    },
+    {
+      "guide": "adapt-to-the-type-definition-changes",
+      "heading": "Adapt to the type definition changes",
+      "kind": "compiler",
+      "partial": true,
+      "reason": "The rules report the types that left the Handsontable namespace. They do not see a type that kept its name and changed its shape. The TypeScript compiler reports it."
+    }
+  ]
+}

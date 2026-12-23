@@ -1,0 +1,1 @@
+{ "only": ["11.0.0/ns-base-plugin", "11.0.0/ns-dropdown-menu-plugin", "11.0.0/ns-filters-plugin-types", "11.0.0/ns-plugin-internals"] }

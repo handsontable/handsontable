@@ -1,0 +1,31 @@
+{
+  "version": "13.0.0",
+  "from": "12",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-12.4-to-13.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-12.4-to-13.0/migrating-from-12.4-to-13.0.md"
+  },
+  "include": [
+    "rules/dependencies.json",
+    "rules/types.json",
+    "rules/detect.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "replace-insert_row-and-insert_col-in-your-alter-calls",
+      "heading": "Replace 'insert_row' and 'insert_col' in your alter() calls",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rule reads the action where the alter() call names it. It does not see an action that comes from a variable, a function, or another file."
+    },
+    {
+      "guide": "the-beforechange-hook-is-now-fired-before-the-aftersetdataatcell-and-aftersetdataatrowprop-hooks",
+      "heading": "The beforeChange hook is now fired before the afterSetDataAtCell and afterSetDataAtRowProp hooks",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rule reports a file that uses beforeChange and one of the other two hooks. It does not see hooks that are set in different files."
+    }
+  ]
+}

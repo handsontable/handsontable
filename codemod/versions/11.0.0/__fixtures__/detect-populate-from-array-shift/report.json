@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "11.0.0/populate-from-array-shift",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "11.0.0/populate-from-array-shift",
+      "severity": "review",
+      "line": 6
+    }
+  ]
+}

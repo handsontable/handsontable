@@ -17,6 +17,10 @@ category: Upgrade and migration
 ---
 Migrate from Handsontable 12.4 to Handsontable 13.0, released on June 22, 2023.
 
+The migration codemod automates part of this migration. It raises the version ranges in `package.json`, updates the `alter()`, `getFirstNotHiddenIndex()`, and `populateFromArray()` calls it is sure about, and reports the other changes. To run it, see:
+
+- [How to run the migration codemod](@/guides/upgrade-and-migration/migration-codemod/migration-codemod.md)
+
 More information about this release can be found in the [`13.0.0` release blog post](https://handsontable.com/blog/handsontable-13-0-0-support-for-angular-16-and-new-frameworks-support-policy).<br/>
 For a detailed list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md#_13-0-0).
 

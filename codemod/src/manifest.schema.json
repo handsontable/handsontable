@@ -384,12 +384,12 @@
               },
               "reportPresent": {
                 "type": "array",
-                "description": "Packages to report when the package.json declares them and, with whenFact, phase 1 found that fact. Each item: name, message, optional unlessRange (no report when every declared range can resolve to this range), whenFact, and onlyIfDependsOn.",
+                "description": "Packages to report when the package.json declares them and, with whenFact, phase 1 found that fact. Each item: name, message, optional unlessRange (no report when every declared range can resolve to this range), whenFact, unlessFact (no report when phase 1 found that fact), mergeKey (items of several migrations with one key are reported once, with the text of the latest), and onlyIfDependsOn.",
                 "items": { "type": "object", "required": ["name", "message"] }
               },
               "facts": {
                 "type": "array",
-                "description": "Facts to collect from js parts in phase 1. Each item: name and when, one of { import }, { property, withKey? }.",
+                "description": "Facts to collect from js parts in phase 1. Each item: name and when, one of { import }, { property, withKey? }, { registersAllModules: true }.",
                 "items": { "type": "object", "required": ["name", "when"] }
               },
               "browserslist": {
