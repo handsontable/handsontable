@@ -356,8 +356,15 @@ describe('GhostCells', () => {
     await nextMicrotasks();
     filler.calls = [];
     hot.render();
+
+    const registerTimeout = jest.spyOn(hot, '_registerTimeout');
+
     hot.runHooks('beforeColumnResize', 50, 0, false);
-    await new Promise(resolve => setTimeout(resolve, 10));
+
+    const [recalculateRows] = registerTimeout.mock.calls[0] as [() => void];
+
+    recalculateRows();
+    await nextMicrotasks();
 
     expect(filler.calls).not.toContain('invalidate');
 
