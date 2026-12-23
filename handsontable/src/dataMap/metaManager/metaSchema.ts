@@ -5405,7 +5405,7 @@ export default (): Record<string, unknown> => {
      * | Setting                                                                                                 | Description                                                                                       |
      * | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
      * | A string with your [commercial license key](@/guides/getting-started/license-key/license-key.md#commercial-license) | For [commercial use](@/guides/technical-specification/software-license/software-license.md#commercial-use)         |
-     * | A string with your [entitlement license key](@/guides/getting-started/license-key/license-key.md#entitlement-license-keys) (plain-English text ending with a `[...]` block) | For trial, subscription, or perpetual use |
+     * | A string with your [license key](@/guides/getting-started/license-key/license-key.md#license-key-format) (plain-English text ending with a `[...]` block) | For trial, subscription, or perpetual use |
      *
      * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` key is not a valid key: it locks the
      * grid, as any invalid key does.
