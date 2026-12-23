@@ -300,8 +300,8 @@ importers:
         specifier: ^2.5.0
         version: 2.5.0
       papaparse:
-        specifier: ^5.7.0
-        version: 5.7.0
+        specifier: ^5.7.2
+        version: 5.7.2
       pikaday:
         specifier: ^1.8.2
         version: 1.8.2
@@ -491,7 +491,7 @@ importers:
         version: 2.5.0
       papaparse:
         specifier: latest
-        version: 5.7.0
+        version: 5.7.2
       pikaday:
         specifier: ^1.8.2
         version: 1.8.2
@@ -11610,8 +11610,8 @@ packages:
   pako@2.1.0:
     resolution: {integrity: sha512-w+eufiZ1WuJYgPXbV/PO3NCMEc3xqylkKHzp8bxp1uW4qaSNQUkwmLLEc3kKsfz8lpV1F8Ht3U1Cm+9Srog2ug==}
 
-  papaparse@5.7.0:
-    resolution: {integrity: sha512-qBGxg/7Q3Kl9Wfhrz2Z74UnvnHTXLNG6jmKJFeBvP2+y4lV7So+7SR62+Zd47JvdrCkX+nDcnr0ObPzek/+6RA==}
+  papaparse@5.7.2:
+    resolution: {integrity: sha512-yRPSoKeuvndaxIyK7YYBQ0ZA9OvF7DkDIH4PYB5Ro7lUi3nB8hQhqELHlJ1DwyrTa25jORyhyiG0OsN1RbBdhA==}
 
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
@@ -27732,7 +27732,7 @@ snapshots:
 
   pako@2.1.0: {}
 
-  papaparse@5.7.0: {}
+  papaparse@5.7.2: {}
 
   parent-module@1.0.1:
     dependencies:
