@@ -3,7 +3,8 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * Docs theme contrast and forced-colors cues:
  * - WCAG 1.4.3: code block line numbers stand 4.5:1 from the code background.
- * - WCAG 1.4.11: the example text fields have an edge that stands 3:1 from the page.
+ * - WCAG 1.4.11: the example text fields and the docs assistant input have an edge that
+ *   stands 3:1 from the page.
  * - WCAG 1.4.1: in forced colors, the current breadcrumb and the current table of
  *   contents entry differ from the other links by more than color.
  */
@@ -124,6 +125,23 @@ for (const theme of THEMES) {
     await expect(page.locator('.expressive-code .ln').filter({ visible: true }).first()).toBeVisible();
 
     expect(await contrastOf(page, '.expressive-code .ln', 'color', 'pre')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test(`the docs assistant input has an edge that stands 3:1 from the panel in the ${theme} theme`, async({ page, baseURL }) => {
+    await openIn(page, baseURL, CODE_PAGE, theme);
+    await page.waitForLoadState('load');
+    await page.evaluate(() => window.docsAssistantEnsureMounted?.());
+    await page.locator('#header-assistant-btn').click();
+
+    const input = page.locator('.da-input');
+
+    // Opening the panel focuses the input. The resting edge is the one under test, so leave it.
+    await expect(input).toBeFocused();
+    await input.blur();
+    await expect(page.locator('.da-input-wrap')).toHaveCSS('box-shadow', 'none');
+
+    expect(await contrastOf(page, '.da-input-wrap', 'borderTopColor', '.da-input-wrap'))
+      .toBeGreaterThanOrEqual(3);
   });
 
   for (const path of FIELD_PAGES) {

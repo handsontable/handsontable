@@ -562,7 +562,8 @@
 .da-input-wrap {
   position: relative;
   display: flex;
-  border: 1px solid var(--sl-color-gray-4);
+  /* gray-3 keeps the edge at 3:1 or more from the panel in both themes (WCAG 1.4.11). */
+  border: 1px solid var(--sl-color-gray-3);
   border-radius: 0;
   background: var(--sl-color-bg);
   width: 100%;
@@ -570,7 +571,7 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .da-input-wrap:hover {
-  border-color: var(--sl-color-gray-3);
+  border-color: var(--sl-color-gray-2);
 }
 .da-input-wrap:focus-within {
   border-color: var(--sl-color-focus-ring);

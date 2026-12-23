@@ -118,7 +118,7 @@ test('puts the focus frame around the strip and the input together', async ({ pa
   await expect(page.locator('.da-input')).toBeFocused();
 
   // The frame is drawn by the wrapper while the strip is shown, and the input draws none.
-  await expect(page.locator('.da-input-wrap')).toHaveCSS('box-shadow', /inset/);
+  await expect(page.locator('.da-input-wrap')).toHaveCSS('box-shadow', /0px 0px 0px 1px$/);
   await expect(page.locator('.da-input')).toHaveCSS('box-shadow', 'none');
 });
 
