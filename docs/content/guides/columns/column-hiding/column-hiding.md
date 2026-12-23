@@ -26,6 +26,20 @@ Hide individual columns to reduce screen clutter and improve the grid's performa
 
 ## Overview
 
+With the [context menu items](#step-3-set-up-context-menu-items) on, users hide a column by right-clicking its header and choosing **Hide column**. To show it again, they right-click the header of a column next to it and choose **Show column**. With [UI indicators](#step-2-show-ui-indicators) on, arrows in the headers mark where a column is hidden.
+
+<span class="img-light">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A cursor right-clicks a column header and chooses Hide column. It then right-clicks the header next to the hidden column and chooses Show column, and the column comes back." src="/docs/img/pages/column-hiding/hide-show-column-light.mp4" width="100%"></video>
+
+</span>
+
+<span class="img-dark">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A cursor right-clicks a column header and chooses Hide column. It then right-clicks the header next to the hidden column and chooses Show column, and the column comes back." src="/docs/img/pages/column-hiding/hide-show-column-dark.mp4" width="100%"></video>
+
+</span>
+
 "Hiding a column" means that the hidden column doesn't get rendered as a DOM element.
 
 When you're hiding a column:
