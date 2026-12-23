@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T09:23:36.947Z",
+  "generatedAt": "2026-12-23T11:05:15.303Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -1987,13 +1987,13 @@
       "line": 521,
       "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
       "count7": 0,
-      "count30": 43,
+      "count30": 42,
       "countAll": 55,
-      "runs30": 40,
-      "flakyRuns30": 40,
-      "branches30": 28,
+      "runs30": 39,
+      "flakyRuns30": 39,
+      "branches30": 27,
       "nightlyRuns30": 0,
-      "openBranches30": 28,
+      "openBranches30": 27,
       "legs": [
         "e2e-webkit"
       ],
