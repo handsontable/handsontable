@@ -514,9 +514,6 @@ grid the tool can confirm:
 It reports the `beforeAutofillInsidePopulate` hook, a project on Angular below 12, removed helper types, and, to review,
 `afterSetDataAtCell` or `afterSetDataAtRowProp` next to `beforeChange`, because their order changed.
 
-A call on `this` inside a hook or a callback, such as `this.alter('insert_row')`, is not rewritten and not reported in any
-migration. Search for these calls yourself.
-
 ### 13.x to 14.0
 
 The migration follows the guide `migration-from-13.1-to-14.0`. The tool raises the version ranges in `package.json` to
@@ -827,6 +824,11 @@ can hold qualifies: the initializer and every later assignment, in any scope. A 
 else, set by a destructuring or a `for` head, or declared as a parameter is not rewritten on. A call on it is reported
 when it may still be the grid or the plugin. In a class, `this` must be the instance: a `this` inside a function or an
 object method is not.
+
+Handsontable calls your hooks and menu callbacks with the grid as `this`, and the tool does not follow that. A rule that
+needs a grid or a plugin does not rewrite or report such a call: `this.alter('insert_row')`, `this.undo()`, or
+`this.getPlugin('contextMenu').open()`. Search for these calls yourself. A rule that reads only a name still reports it:
+`this.view.wt`.
 
 A `this` member is judged by every write of its name in the file, on any object: `wrapper.hot = mock`, a
 `wrapper['hot'] = mock`, a key `hot:` of an object literal (so `Object.assign(wrapper, { hot: mock })` too), a field,

@@ -45,9 +45,8 @@ How versions are chosen:
     `getFirstNotHiddenIndex()`, and the removed arguments of `populateFromArray()`).
   - 13.x to 14.0 (`versions/14.0.0/`): 6 rules, 1 that rewrites (the package ranges). It reports menu positions, `.d.ts` import
     paths, and two removed types.
-- The `call` matcher of `detect` reads the first argument (`argSetsKey`, `argIsCall`), tests
-  one argument with `argMatches` (`argIndex`), and the number of arguments
-  (`minArgs`, `maxArgs`). A `reportPresent` item of a `dependency` rule can say `unlessFact` and `mergeKey`, and a fact can
+- The `call` matcher of `detect` reads the first argument (`argSetsKey`, `argIsCall`) and the number of
+  arguments (`minArgs`, `maxArgs`), and can limit `argMatches` to one argument (`argIndex`). A `reportPresent` item of a `dependency` rule can say `unlessFact` and `mergeKey`, and a fact can
   be `{ registersAllModules: true }`.
 - Three migrations between 14.0 and 17.0:
   - 14.x to 15.0 (`versions/15.0.0/`): 11 rules, 1 that rewrites (the package ranges). It reports the old React wrapper and

@@ -39,7 +39,7 @@
       "heading": "Update ContextMenu.open() and DropdownMenu.open() calls",
       "kind": "behavior",
       "partial": true,
-      "reason": "The rules read a position written in the call, or in a constant of the same file. They do not see one that comes from a parameter, another file, or a function, or a plugin that the file does not get with getPlugin(). A React event passed to open() is not reported either: pass event.nativeEvent, because 14.0 reads the page position of native events only."
+      "reason": "The rules read a position written in the call, or in a constant of the same file. They do not see one that comes from a parameter, another file, or a function, or a plugin that the file does not get with getPlugin(). A React event passed to open() is not reported either: pass event.nativeEvent, because 14.0 reads the page position of native events only. The rules also do not see this.getPlugin() inside a hook."
     }
   ]
 }
