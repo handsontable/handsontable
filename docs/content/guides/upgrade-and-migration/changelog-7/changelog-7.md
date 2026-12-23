@@ -364,4 +364,5 @@ The changelogs from older versions of Handsontable are
 
 ## Related
 
+- [Migrating from 6.2 to 7.0](@/guides/upgrade-and-migration/migrating-from-6.2-to-7.0/migrating-from-6.2-to-7.0.md)
 - [Migrating from 7.4 to 8.0](@/guides/upgrade-and-migration/migrating-from-7.4-to-8.0/migrating-from-7.4-to-8.0.md)
