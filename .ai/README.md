@@ -33,6 +33,7 @@ Monorepo-wide orientation, not core internals.
 | [`CI.md`](CI.md) | CI, release, and dependency traps: workflow orchestration, fork and Dependabot token guards, `postbuild` packaging, lockfile float gates, the minified-CSS BOM strip, Dependabot remediation, bot pull requests. |
 | [`RELEASES.md`](RELEASES.md) | The route of a release by version: majors, minors, patches of the newest line, and LTS patches, with the commands for each. |
 | [`WORKTREES.md`](WORKTREES.md) | Working in a linked git worktree: what a fresh worktree is missing, the bootstrap command, and the port and `node_modules` traps. |
+| [`adr/`](adr/README.md) | Architecture decision records: one record per decision from the first commit (2011) on – what was decided, why, what else was weighed, and what is still open – with the template and the rules for a new record. |
 
 ### Core scope — `handsontable/.ai/`
 
