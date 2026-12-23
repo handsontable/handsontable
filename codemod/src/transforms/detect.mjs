@@ -60,7 +60,7 @@ const MODIFIERS = {
   property: ['withKey', 'siblingKey', 'siblingValueIsNot', 'withoutSiblingKey', 'valueMatches', 'viaReference',
     'valueIs', 'in', 'above', 'flags'],
   annotatedObject: ['recordEntries', 'withKey', 'flags'],
-  call: ['argMatches', 'argHasKey', 'argSetsKey', 'argIsCall', 'minArgs', 'maxArgs', 'receiver', 'flags'],
+  call: ['argMatches', 'argIndex', 'argHasKey', 'argSetsKey', 'argIsCall', 'minArgs', 'maxArgs', 'receiver', 'flags'],
   hook: [],
   namespaceMember: [],
   pluginRegistration: ['withoutPlugin'],
@@ -219,6 +219,11 @@ function validateMatch(spec, files, where) {
 
   if (spec.argIsCall !== undefined && (key !== 'call' || !isNameList(spec.argIsCall))) {
     problems.push(`${where}.argIsCall must be a function name or a list of them, and goes with call`);
+  }
+
+  if (spec.argIndex !== undefined && (key !== 'call' || spec.argMatches === undefined
+    || !Number.isInteger(spec.argIndex) || spec.argIndex < 0)) {
+    problems.push(`${where}.argIndex must be a whole number from 0, and goes with argMatches`);
   }
 
   for (const field of ['minArgs', 'maxArgs']) {
@@ -2320,6 +2325,24 @@ function argumentMayHaveKey(callPath, keys) {
 }
 
 /**
+ * The arguments that `argMatches` tests: the one at `argIndex`, or all of them without it. A spread at or before that
+ * place can move the argument, so every argument is tested then.
+ *
+ * @param {object} call The call node.
+ * @param {number} [index] The `argIndex` of the matcher.
+ * @returns {object[]} The argument nodes.
+ */
+function testedArguments(call, index) {
+  const { arguments: passed } = call;
+
+  if (index === undefined || passed.slice(0, index + 1).some(argument => argument.type === 'SpreadElement')) {
+    return passed;
+  }
+
+  return passed.slice(index, index + 1);
+}
+
+/**
  * The value of the first argument of a call: the argument itself, or what a `const` of the same file holds for a name
  * (one hop).
  *
@@ -2422,7 +2445,8 @@ function matchCall(env, node) {
       }
     }
 
-    if (re.arg && !path.node.arguments.some(argument => stringsIn(argument).some(text => re.arg.test(text)))) {
+    if (re.arg && !testedArguments(path.node, spec.argIndex)
+      .some(argument => stringsIn(argument).some(text => re.arg.test(text)))) {
       return;
     }
 
@@ -4111,6 +4135,7 @@ export function reportMatches(ctx, rule, { severity = 'manual' } = {}) {
  *   as `fireEvent`.
  *   `argHasKey` keeps only a call whose first argument may set one of the keys: an object literal that names a key,
  *   or any argument that is not an object literal with plain keys (a name is not followed).
+ *   `argIndex` limits `argMatches` to the argument at that place, counted from 0.
  *   `argSetsKey` is the strict form: the first argument is an object literal that names one of the keys, or a name that
  *   a `const` of the file sets to one. `argIsCall` keeps a call whose first argument is the result of a call of that
  *   function (`getBoundingClientRect`), directly or through a `const`. `maxArgs` keeps a call that certainly passes no

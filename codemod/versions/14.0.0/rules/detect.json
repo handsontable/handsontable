@@ -23,7 +23,7 @@
           "pageY"
         ]
       },
-      "message": "Pass { top, left } to open(), because 14.0 no longer reads pageX and pageY from a position object. The new values count from the top left corner of the window, not of the page, so subtract the scroll position. A browser event works as before.",
+      "message": "Pass { top, left } to open(), because it does not read pageX and pageY from a position object. Up to 13.1 the context menu did, and the dropdown menu already ignored them. The new values count from the top left corner of the window, not of the page, so subtract the scroll position. A native browser event works as before. For a React event, pass event.nativeEvent.",
       "example": {
         "before": "menu.open({ pageX, pageY });",
         "after": "menu.open({ top: pageY - window.scrollY, left: pageX - window.scrollX });"
@@ -33,7 +33,7 @@
       "id": "14.0.0/dropdown-menu-open-offset",
       "kind": "detect",
       "safe": false,
-      "severity": "manual",
+      "severity": "review",
       "files": [
         "js"
       ],
@@ -59,7 +59,7 @@
           }
         ]
       },
-      "message": "Pass the width as the left offset in a second argument of open(). Up to 13.1, the dropdown menu moved right by the width of the position object, and 14.0 ignores that width, so the menu opens too far to the left.",
+      "message": "Check where this menu opens when it has no room on the right, or in a right-to-left grid. Up to 13.1, the dropdown menu then moved right by the width of the position object, and 14.0 ignores that width. To keep the place, pass the width as the left offset in a second argument.",
       "example": {
         "before": "const { top, left, width } = button.getBoundingClientRect();\n\nhot.getPlugin('dropdownMenu').open({ top, left, width });",
         "after": "const { top, left, width } = button.getBoundingClientRect();\n\nhot.getPlugin('dropdownMenu').open({ top, left }, { left: width });"

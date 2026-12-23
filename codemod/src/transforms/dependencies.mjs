@@ -15,6 +15,12 @@ import { lineBelowFrom, minimumOfRange } from '../versions.mjs';
 import { registersAllModules } from './detect.mjs';
 
 /**
+ * A path that names a test, a mock, or a story.
+ */
+const TEST_FILE = new RegExp('(?:^|/)(?:__tests__|__mocks__|tests?|specs?|e2e|cypress|stories)/'
+  + '|\\.(?:test|spec|cy|e2e|stories)\\.[^/]+$', 'i');
+
+/**
  * The `package.json` sections that declare dependencies.
  */
 const SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
@@ -206,7 +212,8 @@ export function findWhen(j, root, when, find = undefined) {
 /**
  * Phase 1: evaluate the `facts` of every rule against one js part and record the ones that match. A `property`
  * condition counts only in a file that names Handsontable, because `formulas` and `engine` are common words.
- * `{ "registersAllModules": true }` needs the bindings of the file, so it is answered here and not by `findWhen()`.
+ * `{ "registersAllModules": true }` needs the bindings of the file, so it is answered here and not by `findWhen()`. A test
+ * or a story does not count, because the application never loads it.
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of a js part.
  * @param {import('../types.mjs').Rule[]} rules The module's rules for one version.
@@ -226,7 +233,7 @@ function collectFacts(ctx, rules) {
       }
 
       if (fact.when?.registersAllModules === true) {
-        if (registersAllModules(ctx)) {
+        if (!TEST_FILE.test(ctx.filePath) && registersAllModules(ctx)) {
           addFact(ctx, fact.name);
         }
 

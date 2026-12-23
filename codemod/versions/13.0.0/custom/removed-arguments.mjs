@@ -319,6 +319,17 @@ function isStartNeutral(call, step) {
 }
 
 /**
+ * Whether both methods read the third argument the same way. The old one searched the other way only for `true`, and
+ * the new one does for every truthy value, so anything but a boolean literal can change the result.
+ *
+ * @param {object} [bothWays] The argument node.
+ * @returns {boolean} `true` for no argument, `true`, and `false`.
+ */
+function isBooleanOrMissing(bothWays) {
+  return bothWays === undefined || typeof unwrapNode(bothWays).value === 'boolean';
+}
+
+/**
  * Move a `getFirstNotHiddenIndex()` call to `getNearestNotHiddenIndex()`.
  *
  * @param {Part} part The part.
@@ -336,7 +347,7 @@ function rewriteHiddenIndex(part, path) {
 
   const step = numberOf(passed[1]);
 
-  if (Math.abs(step) !== 1 || (passed.length === 4 && (!isStartNeutral(node, step)
+  if (Math.abs(step) !== 1 || !isBooleanOrMissing(passed[2]) || (passed.length === 4 && (!isStartNeutral(node, step)
     || hasCommentFrom(node, 3, part.ctx)))) {
     return;
   }

@@ -683,6 +683,20 @@ hot.update();
       /argHasKey must be a key name or a list of them, and goes with call/);
   });
 
+  it('tests only the argument at argIndex, and every argument after a spread', async() => {
+    const matcher = rule({ match: { call: 'alter', argMatches: '^insert_row$', argIndex: 0 } });
+    const source = `${HOT}const hot = new Handsontable(el, {});
+hot.alter('insert_row', 1);
+hot.alter('remove_row', 1, 1, 'insert_row');
+hot.alter(...args, 'insert_row');
+`;
+
+    assert.deepEqual((await run(matcher, source)).lines, [3, 5]);
+    assert.deepEqual(validateDetectRule(matcher), []);
+    assert.match(validateDetectRule(rule({ match: { call: 'alter', argIndex: 0 } }))[0],
+      /argIndex must be a whole number from 0, and goes with argMatches/);
+  });
+
   it('keeps a call with argSetsKey only when its first argument certainly sets one of the keys', async() => {
     const matcher = rule({ match: { call: 'open', argSetsKey: ['pageX', 'pageY'] } });
     const source = `${HOT}const hot = new Handsontable(el, {});

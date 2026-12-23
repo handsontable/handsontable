@@ -334,9 +334,8 @@ describe('type rules of 18.0.0', () => {
 });
 
 /**
- * Whether a removed entry point is the path of a declaration file (`handsontable/plugins/filters/index.d.ts`) that a
- * `detect` rule on such import paths reports. The same path without the file part must not be removed too, because that
- * is what the rule tells the user to write.
+ * Whether a removed entry point is the path of a declaration file (`handsontable/plugins/filters/index.d.ts`) that the
+ * `type-definition-paths` rule of the manifest matches, and whose path without the file part is still an entry point.
  *
  * @param {object} item The manifest.
  * @param {object} versionDiff Its exports diff.
@@ -344,14 +343,15 @@ describe('type rules of 18.0.0', () => {
  * @returns {boolean} `true` when the rule covers it.
  */
 function isDeclarationPath(item, versionDiff, specifier) {
-  if (!specifier.endsWith('.d.ts') || !item.rules.some(rule => rule.id.endsWith('/type-definition-paths'))) {
+  const rule = item.rules.find(({ id }) => id.endsWith('/type-definition-paths'));
+
+  if (!specifier.endsWith('.d.ts') || !rule || !new RegExp(rule.match.regex).test(specifier)) {
     return false;
   }
 
-  const removed = new Set(versionDiff.entryPoints.removed.map(entry => entry.specifier));
-  const shorter = [specifier.replace(/(?:\/index)?\.d\.ts$/, ''), specifier.replace(/\/[^/]+\.d\.ts$/, '')];
+  const folder = specifier.replace(/\/index\.d\.ts$/, '').replace(/\.d\.ts$/, '');
 
-  return shorter.some(path => !removed.has(path));
+  return !versionDiff.entryPoints.removed.some(entry => entry.specifier === folder);
 }
 
 describe('every migration covers what its exports diff removed', () => {

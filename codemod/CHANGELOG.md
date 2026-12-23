@@ -39,13 +39,14 @@ How versions are chosen:
   from is 10.0.
   - 10.x to 11.0 (`versions/11.0.0/`): 24 rules, 1 that rewrites (the package ranges). It reports a wrapper with no module
     registration, code that reads the `spliceRow` and `spliceCol` sources, and the types that left the namespace.
-  - 11.x to 12.0 (`versions/12.0.0/`): 7 rules, 1 that rewrites (the package ranges). It reports `updateSettings()` with `data`,
+  - 11.x to 12.0 (`versions/12.0.0/`): 8 rules, 1 that rewrites (the package ranges). It reports `updateSettings()` with `data`,
     `view.wt`, a custom plugin without `SETTING_KEYS`, `afterDocumentKeyDown`, and a HyperFormula range below 2.0.
-  - 12.x to 13.0 (`versions/13.0.0/`): 9 rules, 4 that rewrite (the package ranges, the insert actions of `alter()`,
+  - 12.x to 13.0 (`versions/13.0.0/`): 10 rules, 4 that rewrite (the package ranges, the insert actions of `alter()`,
     `getFirstNotHiddenIndex()`, and the removed arguments of `populateFromArray()`).
   - 13.x to 14.0 (`versions/14.0.0/`): 6 rules, 1 that rewrites (the package ranges). It reports menu positions, `.d.ts` import
     paths, and two removed types.
-- The `call` matcher of `detect` reads the first argument (`argSetsKey`, `argIsCall`) and the number of arguments
+- The `call` matcher of `detect` reads the first argument (`argSetsKey`, `argIsCall`), tests
+  one argument with `argMatches` (`argIndex`), and the number of arguments
   (`minArgs`, `maxArgs`). A `reportPresent` item of a `dependency` rule can say `unlessFact` and `mergeKey`, and a fact can
   be `{ registersAllModules: true }`.
 - Three migrations between 14.0 and 17.0:

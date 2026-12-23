@@ -35,7 +35,7 @@
       "match": {
         "allOf": [
           {
-            "regex": "\\bupdatePlugin\\s*\\(\\s*\\)\\s*(?::\\s*void\\s*)?\\{",
+            "regex": "\\bupdatePlugin\\s*(?:=\\s*)?\\([^()]*\\)\\s*(?::\\s*void\\s*)?(?:=>\\s*)?\\{",
             "code": true
           },
           {
@@ -83,6 +83,10 @@
           {
             "regex": "\\{[^{}]*\\bwt\\b[^{}]*\\}\\s*=\\s*[^;\\n]*\\.\\s*view\\b",
             "code": true
+          },
+          {
+            "regex": "\\bview\\s*!?\\s*(?:\\?\\.\\s*)?\\[\\s*['\"]wt['\"]\\s*\\]",
+            "code": true
           }
         ]
       },
@@ -91,6 +95,28 @@
         "before": "hot.view.wt.wtTable.getCell(coords);",
         "after": "hot.getCell(coords.row, coords.col);"
       }
+    },
+    {
+      "id": "12.0.0/after-document-key-down-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "template"
+      ],
+      "guide": "adjust-to-the-afterdocumentkeydown-changes",
+      "match": {
+        "anyOf": [
+          {
+            "property": "afterDocumentKeyDown"
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:after-document-key-down|afterDocumentKeyDown)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Check whether this hook must see the keys pressed in a menu. From 12.0 on, afterDocumentKeyDown may not run while the user moves through the context menu or the dropdown menu with the keyboard, and it runs after beforeKeyDown."
     }
   ]
 }

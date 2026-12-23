@@ -10,5 +10,5 @@ export let a2: Handsontable.CellSettings;
 export let a3: Handsontable.Helper;
 // TODO(handsontable-codemod 11.0.0/ns-core-internals): Declare the part you need in your own code. See https://handsontable.com/docs/javascript-data-grid/migration-from-10.0-to-11.0#adapt-to-the-type-definition-changes
 export let a4: Handsontable.SelectionController;
-// TODO(handsontable-codemod 11.0.0/ns-walkontable-types): Use Handsontable.CellCoords or Handsontable.CellRange, which 12.4 has. See https://handsontable.com/docs/javascript-data-grid/migration-from-10.0-to-11.0#adapt-to-the-type-definition-changes
+// TODO(handsontable-codemod 11.0.0/ns-walkontable-types): Import CellCoords or CellRange from 'handsontable', which exports them in 12.4 and later. See https://handsontable.com/docs/javascript-data-grid/migration-from-10.0-to-11.0#adapt-to-the-type-definition-changes
 export let a5: Handsontable.wot.CellCoords;

@@ -6,6 +6,9 @@
     "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-13.1-to-14.0",
     "source": "docs/content/guides/upgrade-and-migration/migrating-from-13.1-to-14.0/migrating-from-13.1-to-14.0.md"
   },
+  "inlineScriptChecks": [
+    "positions passed to open() of a menu"
+  ],
   "include": [
     "rules/dependencies.json",
     "rules/types.json",
@@ -36,7 +39,7 @@
       "heading": "Update ContextMenu.open() and DropdownMenu.open() calls",
       "kind": "behavior",
       "partial": true,
-      "reason": "The rules read a position written in the call, or in a constant of the same file. They do not see one that comes from a parameter, another file, or a function, or a plugin that the file does not get with getPlugin()."
+      "reason": "The rules read a position written in the call, or in a constant of the same file. They do not see one that comes from a parameter, another file, or a function, or a plugin that the file does not get with getPlugin(). A React event passed to open() is not reported either: pass event.nativeEvent, because 14.0 reads the page position of native events only."
     }
   ]
 }

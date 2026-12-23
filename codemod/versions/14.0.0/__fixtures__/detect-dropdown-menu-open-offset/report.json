@@ -3,17 +3,17 @@
   "entries": [
     {
       "ruleId": "14.0.0/dropdown-menu-open-offset",
-      "severity": "manual",
+      "severity": "review",
       "line": 8
     },
     {
       "ruleId": "14.0.0/dropdown-menu-open-offset",
-      "severity": "manual",
+      "severity": "review",
       "line": 9
     },
     {
       "ruleId": "14.0.0/dropdown-menu-open-offset",
-      "severity": "manual",
+      "severity": "review",
       "line": 10
     }
   ]

@@ -13,7 +13,8 @@
       "match": {
         "call": "populateFromArray",
         "receiver": "grid",
-        "argMatches": "^shift_(?:down|right)$"
+        "argMatches": "^shift_(?:down|right)$",
+        "argIndex": 6
       },
       "message": "Check the code that reacts to this call. From 11.0 on, populateFromArray() with shift_down or shift_right makes one change: beforeChange and afterChange run once, with every cell, and their source is populateFromArray and not spliceRow or spliceCol."
     },
@@ -45,7 +46,7 @@
       "message": "Check whether this comparison must also handle 'populateFromArray'. From 11.0 on, populateFromArray() with shift_down or shift_right no longer reports its changes with the source spliceRow or spliceCol. It reports them once, with every cell, and with its own name as the source.",
       "example": {
         "before": "if (source === 'spliceRow' || source === 'spliceCol') {\n  handleChange(changes[0]);\n}",
-        "after": "if (source === 'populateFromArray') {\n  changes.forEach(change => handleChange(change));\n}"
+        "after": "if (['spliceRow', 'spliceCol', 'populateFromArray'].includes(source)) {\n  changes.forEach(change => handleChange(change));\n}"
       }
     }
   ]

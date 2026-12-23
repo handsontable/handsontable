@@ -411,8 +411,8 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 | Migration | Rules | Rewrite | Report |
 |---|---|---|---|
 | 10.x to 11.0 | 24 | 1 | 23 |
-| 11.x to 12.0 | 7 | 1 | 6 |
-| 12.x to 13.0 | 9 | 4 | 5 |
+| 11.x to 12.0 | 8 | 1 | 7 |
+| 12.x to 13.0 | 10 | 4 | 6 |
 | 13.x to 14.0 | 6 | 1 | 5 |
 | 14.x to 15.0 | 11 | 1 | 10 |
 | 15.x to 16.0 | 17 | 7 | 10 |
@@ -440,7 +440,7 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 7 | 48 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 85 | Code that needs a decision. It only reports. |
+| `detect` | 0 | 87 | Code that needs a decision. It only reports. |
 | `dependency` | 12 | 10 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
 | `custom` | 4 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` and the three rules of 13.0 rewrite where the change is certain and report the rest. The two sanitizer rules of 18.1 only report. |
 
@@ -514,11 +514,14 @@ grid the tool can confirm:
 It reports the `beforeAutofillInsidePopulate` hook, a project on Angular below 12, removed helper types, and, to review,
 `afterSetDataAtCell` or `afterSetDataAtRowProp` next to `beforeChange`, because their order changed.
 
+A call on `this` inside a hook or a callback, such as `this.alter('insert_row')`, is not rewritten and not reported in any
+migration. Search for these calls yourself.
+
 ### 13.x to 14.0
 
 The migration follows the guide `migration-from-13.1-to-14.0`. The tool raises the version ranges in `package.json` to
 14.0. It reports `open()` of the context menu and the dropdown menu when it passes `pageX` and `pageY`, `open()` of the
-dropdown menu when it relies on the width of the position, import paths that end in `.d.ts`, and two removed types.
+dropdown menu that passes a width (to review), import paths that end in `.d.ts`, and two removed types.
 
 ### 14.x to 15.0
 

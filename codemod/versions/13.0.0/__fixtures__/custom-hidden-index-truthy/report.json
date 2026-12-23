@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "13.0.0/get-first-not-hidden-index",
+      "severity": "changed",
+      "line": 6
+    },
+    {
+      "ruleId": "13.0.0/get-first-not-hidden-index",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "13.0.0/get-first-not-hidden-index",
+      "severity": "manual",
+      "line": 8
+    }
+  ]
+}

@@ -572,7 +572,7 @@ that can resolve to this one; a spec with no version in it is still reported), `
 `mergeKey` (items of several versions with the same key report once, and the latest text wins), `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
 project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `{ import: "<module>" }` or
 `{ property: "<key>", withKey?: "<key>" }` or `{ registersAllModules: true }` (a `registerAllModules()` call or a value
-load of the full `handsontable` package; no other `register*` call counts), and phase 1 adds the fact when a js part matches. `browserslist` is one object, not a list: `minimums*` (Browserslist name of a browser to its lowest version), `release*` (the name a message uses, `Handsontable 19.0`), `onlyIfDependsOn*` (a package name or a list: a `package.json` that declares none of them is not checked), `names` (display name per browser), and `aliases` (other Browserslist names of a browser in `minimums`: `ios`, `ff`, `fx`). `assertBrowserslist()` checks it when the manifest loads. The rule that holds it is `safe: false` and never edits.
+load of the full `handsontable` package; no other `register*` call counts, and neither does a test or a story), and phase 1 adds the fact when a js part matches. `browserslist` is one object, not a list: `minimums*` (Browserslist name of a browser to its lowest version), `release*` (the name a message uses, `Handsontable 19.0`), `onlyIfDependsOn*` (a package name or a list: a `package.json` that declares none of them is not checked), `names` (display name per browser), and `aliases` (other Browserslist names of a browser in `minimums`: `ios`, `ff`, `fx`). `assertBrowserslist()` checks it when the manifest loads. The rule that holds it is `safe: false` and never edits.
 
 ## How to add a version
 
@@ -1238,8 +1238,10 @@ exports diffs end at the last release each covers (11.1.0, 12.4.0, 13.1.0, 14.6.
   the top. `custom/removed-arguments.mjs` of 13.0.0 picks the name by the index and reports an index it cannot prove (a
   plain variable). Do not turn that into a rename.
 - **The fourth argument of `getFirstNotHiddenIndex()` moved the start of the reverse search**, so dropping it is not neutral.
-  The module drops it only where both versions agree (no `true` in third place, `from - step`, or from 0 with step 1).
-- The rewrites of 13.0 were run on the published 12.4.0 (before) and 13.1.0 (after): the data and the hook calls were the same.
+  The module drops it only where both versions agree (`false` in third place, `from - step`, or from 0 with step 1).
+  The third argument must be missing or a boolean literal: 12.4 compared it with `true`, and 13.0 takes any truthy value.
+- The calls in the 13.0 fixtures were run on the published 12.4.0 (before) and 13.1.0 (after): the data and the hook calls
+  were the same. A new shape that the module rewrites needs the same check.
 - **11.0 missing registration** needs the whole project, so it is a `dependency` rule with `unlessFact`. Only
   `registerAllModules()` or the full package silences it: 10.0 already had `registerPlugin()` and
   `registerLanguageDictionary()`, so a project with one of them would lose the report.
@@ -2002,7 +2004,7 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
 - **`detect` matchers** (js only unless noted): `import` (module or `module/...`, import, re-export, `require`,
   `import()`), `property` (dotted path; `withKey`, `valueMatches` on literal strings only, `valueIs` for the other
   values: `true`, `false`, `null`, `"array"`, `"function"`, `"object"`, `in: "option-object"`),
-  `call` (`argMatches` reads every string inside the arguments, `argSetsKey` wants a first argument that is an object literal
+  `call` (`argMatches` reads every string inside the arguments, or inside the one at `argIndex`, `argSetsKey` wants a first argument that is an object literal
   with one of the keys, `argIsCall` one that is the result of the named function (both also through a `const` of the file),
   `minArgs` and `maxArgs` count the arguments, and a spread counts as any number, `receiver` is `"instance"`, `"grid"` (a confirmed instance or
   a receiver the file does not show, never one it shows to be another object), `{ plugin: key }` (`x.getPlugin('<key>')`, or

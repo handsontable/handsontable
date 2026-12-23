@@ -1263,6 +1263,17 @@ describe('the registersAllModules fact', () => {
     return facts.has('registers-all');
   };
 
+  it('is not set by a test or a story, because the application never loads it', async() => {
+    const source = 'import Handsontable from \'handsontable\';\n\nconsole.log(Handsontable.version);\n';
+
+    assert.equal(await found(source, 'src/latest.ts'), true);
+
+    for (const file of ['src/Grid.test.js', 'src/grid.spec.ts', 'src/__tests__/grid.js', 'tests/grid.js',
+      'cypress/grid.js', 'src/Grid.stories.tsx']) {
+      assert.equal(await found(source, file), false, file);
+    }
+  });
+
   it('is set by registerAllModules() of Handsontable and by a load of the full package', async() => {
     for (const source of [
       'import { registerAllModules } from \'handsontable/registry\';\nregisterAllModules();\n',
