@@ -1,4 +1,5 @@
 import { eventTargetEl } from '../../../helpers/dom/element';
+import { isEvent } from '../../../helpers/dom/event';
 
 interface CursorSourceLiteral {
   top: string | number;
@@ -119,7 +120,7 @@ export class Cursor {
   getSourceType(object: CursorSourceLiteral | Event) {
     let type = 'literal';
 
-    if (object instanceof Event) {
+    if (isEvent(object)) {
       type = 'event';
     }
 

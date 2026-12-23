@@ -1,7 +1,7 @@
 import { BasePlugin } from '../base';
 import { Hooks } from '../../core/hooks';
 import { arrayReduce } from '../../helpers/array';
-import { addClass, removeClass, offset, outerWidth } from '../../helpers/dom/element';
+import { addClass, removeClass, offset, outerWidth, isWindow } from '../../helpers/dom/element';
 import {
   isImmediatePropagationStopped,
   offsetRelativeTo,
@@ -617,7 +617,7 @@ export class ManualColumnMove extends BasePlugin {
 
     const wtTable = this.hot.view._wt.wtTable;
     const scrollableElement = this.hot.view._wt.wtOverlays.scrollableElement;
-    const scrollStart = scrollableElement instanceof Window ?
+    const scrollStart = isWindow(scrollableElement) ?
       scrollableElement.scrollX : (scrollableElement as HTMLElement).scrollLeft;
     let tdOffsetStart = this.hot.view.THEAD.offsetLeft + this.getColumnsWidth(0, hoveredColumn - 1);
     const hiderWidth = wtTable.hider.offsetWidth;
@@ -669,7 +669,7 @@ export class ManualColumnMove extends BasePlugin {
       // guideline has got `margin-left: -1px` as default
       guidelineStart = 1;
 
-    } else if (scrollableElement instanceof Window && hoveredColumn < fixedColumnsStart) {
+    } else if (isWindow(scrollableElement) && hoveredColumn < fixedColumnsStart) {
       guidelineStart -= ((rootElementOffset <= scrollableElement.scrollX) ? rootElementOffset : 0);
     }
 
@@ -784,11 +784,11 @@ export class ManualColumnMove extends BasePlugin {
       const gridMostRightPos = rootWindow.innerWidth - rootElementOffset - containerWidth;
 
       return rootWindow.innerWidth - this.#target.eventPageX - gridMostRightPos -
-        (!(scrollableElement instanceof Window) ? scrollStart : 0);
+        (!isWindow(scrollableElement) ? scrollStart : 0);
     }
 
     return this.#target.eventPageX -
-      (rootElementOffset - (!(scrollableElement instanceof Window) ? scrollStart : 0));
+      (rootElementOffset - (!isWindow(scrollableElement) ? scrollStart : 0));
   }
 
   /**

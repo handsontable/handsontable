@@ -30,6 +30,15 @@ import {
   isHTMLElement,
   isHTMLInputElement,
   isHTMLTableCellElement,
+  isElementNode,
+  isWindow,
+  isChildOf,
+  matchesCSSRules,
+  innerWidth,
+  innerHeight,
+  getStyle,
+  hasVerticalScrollbar,
+  hasHorizontalScrollbar,
   isShadowRoot,
   getComposedEventTargetEl,
   standsBehindRowHeader,
@@ -45,6 +54,17 @@ import {
   setCaretPosition,
 } from 'handsontable/helpers/dom/element';
 import { setPlatformMeta } from 'handsontable/helpers/browser';
+
+/**
+ * Appends an empty iframe, whose window has DOM constructors of its own.
+ */
+function createFrame() {
+  const frame = document.createElement('iframe');
+
+  document.body.appendChild(frame);
+
+  return { frame, frameDocument: frame.contentDocument!, frameWindow: frame.contentWindow! };
+}
 
 describe('DomElement helper', () => {
   //
@@ -1511,6 +1531,168 @@ describe('DomElement helper', () => {
 
     it('should return `true` for a TH element', () => {
       expect(isHTMLTableCellElement(document.createElement('th'))).toBe(true);
+    });
+  });
+
+  //
+  // Handsontable.dom.isElementNode
+  //
+  describe('isElementNode', () => {
+    it('should return `true` for an element of the page and for one of an iframe', () => {
+      const { frame, frameDocument } = createFrame();
+
+      expect(isElementNode(document.createElement('div'))).toBe(true);
+      expect(isElementNode(frameDocument.createElement('div'))).toBe(true);
+
+      frame.remove();
+    });
+
+    it('should return `true` for an element of the page that an iframe holds, which `isHTMLElement()` rejects', () => {
+      const { frame, frameDocument } = createFrame();
+      const element = document.createElement('div');
+
+      frameDocument.body.appendChild(element);
+
+      expect(isHTMLElement(element)).toBe(false);
+      expect(isElementNode(element)).toBe(true);
+
+      frame.remove();
+    });
+
+    it('should be the reading of `closest()` and of `isHTMLTableCellElement()`, for a grid moved into an iframe', () => {
+      const { frame, frameDocument } = createFrame();
+      const table = document.createElement('table');
+      const cell = table.insertRow().insertCell();
+
+      frameDocument.body.appendChild(table);
+
+      expect(isHTMLTableCellElement(cell)).toBe(true);
+      expect(closest(cell, ['TABLE'])).toBe(table);
+
+      frame.remove();
+    });
+
+    it('should return `false` for other nodes and for values that are no node', () => {
+      expect(isElementNode(document)).toBe(false);
+      expect(isElementNode(document.createTextNode('text'))).toBe(false);
+      expect(isElementNode(document.createDocumentFragment())).toBe(false);
+      expect(isElementNode(window)).toBe(false);
+      expect(isElementNode({})).toBe(false);
+      expect(isElementNode('div')).toBe(false);
+      expect(isElementNode(null)).toBe(false);
+      expect(isElementNode(undefined)).toBe(false);
+    });
+  });
+
+  //
+  // Handsontable.dom.isWindow
+  //
+  describe('isWindow', () => {
+    it('should return `true` for the window of the page and for one of an iframe', () => {
+      const { frame, frameWindow } = createFrame();
+
+      expect(frameWindow instanceof Window).toBe(false);
+      expect(isWindow(frameWindow)).toBe(true);
+      expect(isWindow(window)).toBe(true);
+
+      frame.remove();
+    });
+
+    it('should return `false` for anything else', () => {
+      expect(isWindow(document)).toBe(false);
+      expect(isWindow(document.createElement('div'))).toBe(false);
+      expect(isWindow({ window })).toBe(false);
+      expect(isWindow(null)).toBe(false);
+      expect(isWindow(undefined)).toBe(false);
+    });
+  });
+
+  //
+  // The helpers below branch on the kind of the value they get
+  //
+  describe('helpers that get an object of an iframe', () => {
+    it('should read the size of the window of an iframe', () => {
+      const { frame, frameWindow } = createFrame();
+
+      frameWindow.innerWidth = 321;
+      frameWindow.innerHeight = 123;
+
+      expect(innerWidth(frameWindow)).toBe(321);
+      expect(innerHeight(frameWindow)).toBe(123);
+      expect(getStyle(frameWindow, 'width')).toBe('321px');
+      expect(getStyle(frameWindow, 'height')).toBe('123px');
+
+      frame.remove();
+    });
+
+    it('should tell whether the window of an iframe has scrollbars', () => {
+      const { frame, frameDocument, frameWindow } = createFrame();
+
+      frameWindow.innerWidth = 100;
+      frameWindow.innerHeight = 100;
+
+      expect([hasVerticalScrollbar(frameWindow), hasHorizontalScrollbar(frameWindow)]).toEqual([false, false]);
+
+      Object.defineProperty(frameDocument.body, 'scrollHeight', { value: 200 });
+      Object.defineProperty(frameDocument.body, 'scrollWidth', { value: 200 });
+
+      expect([hasVerticalScrollbar(frameWindow), hasHorizontalScrollbar(frameWindow)]).toEqual([true, true]);
+
+      frame.remove();
+    });
+
+    it('should find a parent by a selector for an element and for the document of an iframe', () => {
+      const { frame, frameDocument } = createFrame();
+      const child = frameDocument.createElement('span');
+
+      frameDocument.body.appendChild(child);
+
+      expect(isChildOf(child, 'body')).toBe(true);
+      expect(isChildOf(child, 'table')).toBe(false);
+      expect(isChildOf(frameDocument, 'body')).toBe(false);
+
+      frame.remove();
+    });
+
+    it('should tell a style rule by its type, which holds for a rule of an iframe', () => {
+      const { frame, frameDocument } = createFrame();
+      const style = frameDocument.createElement('style');
+      const element = frameDocument.createElement('div');
+
+      style.textContent = '.match { color: red; } @media print { .match { color: blue; } }';
+      frameDocument.head.appendChild(style);
+      element.className = 'match';
+      frameDocument.body.appendChild(element);
+
+      const [styleRule, mediaRule] = Array.from(style.sheet!.cssRules);
+
+      expect(matchesCSSRules(element, styleRule)).toBe(true);
+      expect(matchesCSSRules(element, mediaRule)).toBe(false);
+      // jsdom shares one `CSSStyleRule` between the frames, so plain objects stand for the rules of another realm.
+      expect(matchesCSSRules(element, { type: 1, selectorText: '.match' } as unknown as CSSRule)).toBe(true);
+      // A `@page` rule has a `selectorText` as well.
+      expect(matchesCSSRules(element, { type: 6, selectorText: '.match' } as unknown as CSSRule)).toBe(false);
+
+      frame.remove();
+    });
+
+    it('should select the text of an input and of a textarea of an iframe', () => {
+      const { frame, frameDocument } = createFrame();
+
+      ['input', 'textarea'].forEach((tagName) => {
+        const element = frameDocument.createElement(tagName) as HTMLInputElement | HTMLTextAreaElement;
+
+        element.value = 'text';
+        element.setAttribute('data-hot-input', '');
+        frameDocument.body.appendChild(element);
+        element.focus();
+        element.setSelectionRange(0, 0);
+        selectElementIfAllowed(element);
+
+        expect([element.selectionStart, element.selectionEnd]).toEqual([0, 4]);
+      });
+
+      frame.remove();
     });
   });
 

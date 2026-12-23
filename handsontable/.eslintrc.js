@@ -40,6 +40,14 @@ const RESTRICTED_SYNTAX = [
     selector: 'TaggedTemplateExpression > TemplateLiteral > TemplateElement[value.raw=/[^\\x00-\\x7F]/]',
     message: 'A tagged template must not contain a raw non-ASCII character: the minifier cannot escape it, so pages that are not UTF-8 decode it wrongly. For a tag that reads the cooked strings (toSingleLine), write it as a \\u escape; String.raw keeps an escape as literal text, so keep its text ASCII.',
   },
+  // Every frame has its own DOM constructors. The parent page can build a grid in a same-origin iframe,
+  // and a bare `instanceof` is then false for each node, event and window of that grid.
+  // `x instanceof hot.rootWindow.MouseEvent` names the realm, so it is allowed. The events are listed by
+  // name because core has classes of its own that end in `Event`.
+  {
+    selector: "BinaryExpression[operator='instanceof'][right.type='Identifier'][right.name=/^((HTML|SVG)\\w*Element|Element|Node|NodeList|Text|Document|DocumentFragment|ShadowRoot|Window|EventTarget|Range|DataTransfer|CSSRule|CSSStyleRule|(UI|Mouse|Pointer|Wheel|Drag|Keyboard|Touch|Focus|Input|Composition|Clipboard|Transition|Animation|Custom)?Event)$/]",
+    message: 'A bare `instanceof` on a DOM constructor is false for an object of a grid in an iframe. Use isElementNode(), isWindow(), isDocumentFragment(), isShadowRoot() from helpers/dom/element, or isEvent(), isMouseEvent(), hasTouchList() from helpers/dom/event.',
+  },
   {
     selector: 'Identifier[name=/[^\\x00-\\x7F]/]',
     message: 'A non-ASCII identifier (or unquoted object key) makes the non-minified bundles fail to parse on pages that are not UTF-8. Use an ASCII name, or a quoted key written with a \\u escape.',

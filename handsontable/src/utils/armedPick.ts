@@ -1,3 +1,5 @@
+import { isElementNode } from '../helpers/dom/element';
+
 /**
  * The single-pointer alternative to a drag: "click, then click". A click on a grab handle arms the gesture, the
  * next click on the grid picks the target, and Escape cancels. The helper owns the listening; the caller owns what the
@@ -68,7 +70,7 @@ export function armPick(options: ArmedPickOptions): ArmedPick {
   const isInsideRoot = (event: Event) => {
     const origin = getOriginTarget(event);
 
-    return event.composedPath?.().includes(root) || (origin instanceof Node && root.contains(origin));
+    return event.composedPath?.().includes(root) || (isElementNode(origin) && root.contains(origin));
   };
   const end = (reason: ArmedPickEnd) => {
     if (ended) {
