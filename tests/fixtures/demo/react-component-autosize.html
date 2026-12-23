@@ -57,7 +57,7 @@
     const LabelContext = React.createContext('');
     const badgeStyle = { display: 'inline-block', padding: '4px 12px', whiteSpace: 'nowrap' };
 
-    window.htStats = { mounted: 0 };
+    window.htStats = { mounted: 0, appRenders: 0 };
 
     /**
      * A one-line pill, wider than its text.
@@ -151,6 +151,17 @@
       return h('div', { className: 'badge', style: badgeStyle }, `${value} ${count}`);
     }
 
+    /**
+     * Shows an object, and tells its parent about each mount.
+     */
+    function ObjectBadge({ value }) {
+      const { onMount } = useContext(CountContext);
+
+      useEffect(() => onMount(), []);
+
+      return h('div', { className: 'badge', style: badgeStyle }, value.text);
+    }
+
     const SCENARIOS = {
       badge: { Renderer: Badge },
       strict: { Renderer: Badge },
@@ -161,6 +172,10 @@
       focusing: { Renderer: FocusingBadge },
       radio: { Renderer: RadioBadge },
       counting: { Renderer: CountingBadge },
+      // Objects are sampled by their number of keys, so the default ratio would miss the longest text.
+      objects: { Renderer: ObjectBadge, props: { autoColumnSize: { samplingRatio: 10 } } },
+      provider: { Renderer: Badge },
+      off: { Renderer: Badge, props: { autoColumnSize: false, autoRowSize: false } },
       fixed: { Renderer: Badge, props: { fixedColumnsStart: 1 } },
       merged: {
         Renderer: Badge,
@@ -177,6 +192,19 @@
       row === 0 && firstText ? firstText : 'x'.repeat(textLength + (row % 5)), row, 'plain',
     ]);
 
+    /**
+     * Holds the label itself, so a new label renders the cells that read it and not the grid.
+     */
+    function LabelProvider({ children }) {
+      const [label, setLabel] = useState('');
+
+      useEffect(() => {
+        window.setLabel = setLabel;
+      }, []);
+
+      return h(LabelContext.Provider, { value: label }, children);
+    }
+
     function App() {
       const table = useRef(null);
       const [data, setData] = useState(() => window.buildData(12));
@@ -186,15 +214,18 @@
       useEffect(() => {
         window.hot = table.current.hotInstance;
         window.setGridData = setData;
-        window.setLabel = setLabel;
+        window.setLabel ??= setLabel;
       }, []);
 
+      window.htStats.appRenders += 1;
+
       return h(CountContext.Provider, { value: { count, onMount: () => setCount(previous => previous + 1) } },
-        h(LabelContext.Provider, { value: label },
+        h(scenario === 'provider' ? React.Fragment : LabelContext.Provider, scenario === 'provider' ? null : { value: label },
           h(HotTable, {
             ref: table,
             className: `ht-theme-${window.htTheme}`,
-            data,
+            // A new object for each cell on every render, as an app that builds its rows inline does.
+            data: scenario === 'objects' ? data.map(([text, ...rest]) => [{ text }, ...rest]) : data,
             width: 700,
             height: 400,
             rowHeaders: true,
@@ -213,7 +244,10 @@
     const app = h(App);
 
     window.reactRoot = ReactDOM.createRoot(document.getElementById('root'));
-    window.reactRoot.render(scenario === 'strict' ? h(React.StrictMode, null, app) : app);
+    window.reactRoot.render({
+      strict: h(React.StrictMode, null, app),
+      provider: h(LabelProvider, null, app),
+    }[scenario] ?? app);
   </script>
 </body>
 </html>

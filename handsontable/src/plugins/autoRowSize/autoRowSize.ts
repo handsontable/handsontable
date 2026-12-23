@@ -1630,6 +1630,15 @@ export class AutoRowSize extends BasePlugin {
    * heights of the rows past `syncLimit` then apply together, when the last row is measured.
    */
   recalculateAllRowsHeight(): void {
+    this.hot._getGhostCells().invalidate();
+    this.#recalculateAllRowsAfterHandOver();
+  }
+
+  /**
+   * Measures every row again, after the heights of a sweep in flight apply. It keeps the content a framework wrapper
+   * rendered for the measured cells.
+   */
+  #recalculateAllRowsAfterHandOver(): void {
     if (this.hot.view.isVisible() && this.#storeHeightsOfInterruptedSweep()) {
       this.#recalculateAllRows();
     }
@@ -2006,7 +2015,7 @@ export class AutoRowSize extends BasePlugin {
 
     this.hot._registerTimeout(() => {
       this.#columnResizeRecalcScheduled = false;
-      this.recalculateAllRowsHeight();
+      this.#recalculateAllRowsAfterHandOver();
     }, 0);
   };
 

@@ -22,6 +22,10 @@ class FakeFiller {
    * Runs inside `commit()`, as an effect of the content would.
    */
   onCommit = () => {};
+  /**
+   * `false` when the framework renders nothing, as React does while it runs an effect.
+   */
+  canRender = true;
 
   renderer = (instance: unknown, TD: HTMLElement, row: number, col: number, prop: unknown, value: unknown) => {
     TD.textContent = '';
@@ -35,13 +39,24 @@ class FakeFiller {
     return this.requests.length > 0;
   }
 
+  invalidate() {
+    this.calls.push('invalidate');
+  }
+
   commit() {
     this.calls.push('commit');
+
+    if (!this.canRender) {
+      return false;
+    }
+
     this.requests.forEach(({ TD, content }) => {
       TD.textContent = content;
     });
     this.requests = [];
     this.onCommit();
+
+    return true;
   }
 
   discard() {
@@ -220,7 +235,7 @@ describe('GhostCells', () => {
     await nextMicrotasks();
     await nextMicrotasks();
 
-    expect(filler.calls.slice(0, 2)).toEqual(['commit', 'discard']);
+    expect(filler.calls.filter(call => call !== 'invalidate').slice(0, 2)).toEqual(['commit', 'discard']);
     expect(filler.calls).toContain('commit');
     expect(hot._getGhostCells().hasDeferredColumns()).toBe(false);
     expect(hot.getPlugin('autoColumnSize').columnWidthsMap.getValueAtIndex(0)).toBeGreaterThanOrEqual(100);
@@ -238,7 +253,121 @@ describe('GhostCells', () => {
     expect(filler.calls.filter(call => call === 'commit')).toHaveLength(1);
   });
 
-  it('should keep the work while the grid is hidden', async() => {
+  it('should stop when the content destroys the grid while the rows are measured', async() => {
+    const filler = new FakeFiller();
+
+    hot = buildGrid({ autoColumnSize: false, autoRowSize: true }, filler);
+
+    const errors: unknown[] = [];
+    const queueMicrotask = window.queueMicrotask;
+
+    await nextMicrotasks();
+    jest.spyOn(window, 'queueMicrotask').mockImplementation(callback => queueMicrotask(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    filler.onCommit = () => hot.destroy();
+    hot.setDataAtCell(0, 0, 'changed');
+    await nextMicrotasks();
+
+    expect(hot.isDestroyed).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  it('should defer again when the framework renders nothing', async() => {
+    const filler = new FakeFiller();
+
+    hot = buildGrid({ autoColumnSize: true }, filler);
+    await nextMicrotasks();
+
+    const { columnWidthsMap } = hot.getPlugin('autoColumnSize');
+    const width = columnWidthsMap.getValueAtIndex<number>(0);
+
+    filler.canRender = false;
+    hot.setDataAtCell(0, 0, 'aa');
+    await Promise.resolve();
+
+    expect(hot._getGhostCells().hasDeferredColumns()).toBe(true);
+    expect(columnWidthsMap.getValueAtIndex(0)).toBe(width);
+
+    filler.canRender = true;
+    await nextMicrotasks();
+
+    expect(hot._getGhostCells().hasDeferredColumns()).toBe(false);
+    expect(columnWidthsMap.getValueAtIndex(0)).toBeLessThan(width);
+  });
+
+  it('should measure everything again on request', async() => {
+    const filler = new FakeFiller();
+
+    hot = buildGrid({ autoColumnSize: true, autoRowSize: true }, filler);
+    await nextMicrotasks();
+
+    const columns = jest.spyOn(hot.getPlugin('autoColumnSize'), 'remeasureContent');
+    const rows = jest.spyOn(hot.getPlugin('autoRowSize'), 'remeasureContent');
+
+    hot._getGhostCells().remeasureAll();
+    hot._getGhostCells().remeasureAll();
+    await nextMicrotasks();
+
+    expect(columns).toHaveBeenCalledTimes(1);
+    expect(rows).toHaveBeenCalledTimes(1);
+    expect(columns.mock.invocationCallOrder[0]).toBeLessThan(rows.mock.invocationCallOrder[0]);
+  });
+
+  it('should slow down passes that each cause the next one, and still run the last', async() => {
+    const filler = new FakeFiller();
+
+    hot = buildGrid({ autoColumnSize: true }, filler);
+    await nextMicrotasks();
+
+    const remeasure = jest.spyOn(hot.getPlugin('autoColumnSize'), 'remeasureContent')
+      .mockImplementation(() => hot._getGhostCells().remeasureAll());
+    const registerTimeout = jest.spyOn(hot, '_registerTimeout').mockImplementation(() => 0);
+
+    hot._getGhostCells().remeasureAll();
+
+    for (let i = 0; i < 50; i++) {
+      await Promise.resolve();
+    }
+
+    const immediatePasses = remeasure.mock.calls.length;
+
+    expect(immediatePasses).toBeGreaterThan(1);
+    expect(immediatePasses).toBeLessThanOrEqual(10);
+    expect(registerTimeout).toHaveBeenCalledTimes(1);
+
+    const [runLastPass, delay] = registerTimeout.mock.calls[0] as [() => void, number];
+
+    remeasure.mockImplementation(() => {});
+    runLastPass();
+
+    expect(delay).toBe(1000);
+    expect(remeasure).toHaveBeenCalledTimes(immediatePasses + 1);
+  });
+
+  it('should drop the kept content for a recalculation, and keep it for a render and a column resize', async() => {
+    const filler = new FakeFiller();
+
+    hot = buildGrid({ autoColumnSize: true, autoRowSize: true }, filler);
+    await nextMicrotasks();
+    filler.calls = [];
+    hot.render();
+    hot.runHooks('beforeColumnResize', 50, 0, false);
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    expect(filler.calls).not.toContain('invalidate');
+
+    hot.getPlugin('autoColumnSize').recalculateAllColumnsWidth();
+    hot.getPlugin('autoRowSize').recalculateAllRowsHeight();
+
+    expect(filler.calls.filter(call => call === 'invalidate')).toHaveLength(2);
+  });
+
+  it('should keep the work while the grid is hidden, and do it when the grid is shown at the same size', async() => {
     const filler = new FakeFiller();
 
     hot = buildGrid({ autoColumnSize: true }, filler);
@@ -247,5 +376,12 @@ describe('GhostCells', () => {
 
     expect(filler.calls).not.toContain('commit');
     expect(hot._getGhostCells().hasDeferredColumns()).toBe(true);
+
+    (hot.view.isVisible as jest.Mock).mockReturnValue(true);
+    hot._getGhostCells().resume();
+    await nextMicrotasks();
+
+    expect(filler.calls).toContain('commit');
+    expect(hot._getGhostCells().hasDeferredColumns()).toBe(false);
   });
 });

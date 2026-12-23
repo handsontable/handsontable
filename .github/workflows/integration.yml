@@ -79,6 +79,7 @@ jobs:
   # and runs none of those legs. Pinned by .github/scripts/__tests__/playwright-wrappers.test.mjs.
   react-browser:
     name: React in the browser
+    # The whole matrix: `needs` cannot name one leg, so a red Vue or Angular leg skips this job too.
     needs: [ wrapper ]
     runs-on: ubuntu-26.04
     container:

@@ -123,6 +123,28 @@ describe('Component renderers in the cells the auto-size plugins measure', () =>
     expect(measured.mounted).toEqual(['1-0']);
   });
 
+  it('should mount nothing again for an equal object, and mount again for an object changed in place', async() => {
+    const ObjectBadge = (props: HotRendererProps) => <Badge {...props} value={props.value?.text}/>;
+    const data = [[{ text: 'a' }], [{ text: 'b' }]];
+    const hot = await mountGrid({ data, renderer: ObjectBadge });
+
+    measured.mounted = [];
+    await act(async() => {
+      hot.updateData([[{ text: 'a' }], [{ text: 'b' }]]);
+      await sleep();
+    });
+
+    expect(measured.mounted).toEqual([]);
+
+    await act(async() => {
+      (hot.getSourceDataAtCell(1, 0) as { text: string }).text = 'changed';
+      hot.getPlugin('autoColumnSize').recalculateAllColumnsWidth();
+      await sleep();
+    });
+
+    expect(measured.mounted).toContain('1-0');
+  });
+
   it('should not leave a second element with the id of a cell on screen', async() => {
     const hot = await mountGrid();
 
@@ -165,7 +187,7 @@ describe('Component renderers in the cells the auto-size plugins measure', () =>
     expect(console.error).not.toHaveBeenCalled();
   });
 
-  it('should stop measuring content that changes after each measurement', async() => {
+  it('should slow down for content that changes after each measurement', async() => {
     let mounts = 0;
     const CountContext = React.createContext({ count: 0, onMount() {} });
 

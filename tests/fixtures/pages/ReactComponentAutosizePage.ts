@@ -4,14 +4,16 @@ import { awaitBundle } from '../bundle';
 type GridWindow = {
   hot: {
     getColWidth(column: number): number,
+    getRowHeight(row: number): number | undefined,
     getFirstFullyVisibleRow(): number,
-    getPlugin(name: 'autoColumnSize' | 'autoRowSize'): { inProgress: boolean },
+    getPlugin(name: 'autoColumnSize' | 'autoRowSize'): {
+      inProgress: boolean, recalculateAllColumnsWidth(): void, recalculateAllRowsHeight(): void,
+    },
     setDataAtCell(row: number, column: number, value: unknown): void,
     scrollViewportTo(options: { row: number, verticalSnap: 'top' }): void,
-    refreshDimensions(): void,
     render(): void,
   },
-  htStats: { mounted: number },
+  htStats: { mounted: number, appRenders: number },
   buildData(textLength: number): unknown[][],
   setGridData(data: unknown[][]): void,
   setLabel(label: string): void,
@@ -153,17 +155,26 @@ export class ReactComponentAutosizePage {
     await this.page.evaluate(() => (window as unknown as GridWindow).hot.render());
   }
 
-  async setHidden(isHidden: boolean): Promise<void> {
-    await this.root.evaluate((root, hidden) => {
+  /**
+   * Measures the grid again through the public methods of both plugins.
+   */
+  async recalculate(): Promise<void> {
+    await this.page.evaluate(() => {
       const { hot } = window as unknown as GridWindow;
 
-      root.style.display = hidden ? 'none' : '';
+      hot.getPlugin('autoColumnSize').recalculateAllColumnsWidth();
+      hot.getPlugin('autoRowSize').recalculateAllRowsHeight();
+    });
+  }
 
-      if (!hidden) {
-        hot.refreshDimensions();
-        hot.render();
-      }
+  async setHidden(isHidden: boolean): Promise<void> {
+    await this.root.evaluate((root, hidden) => {
+      root.style.display = hidden ? 'none' : '';
     }, isHidden);
+  }
+
+  async appRendersCount(): Promise<number> {
+    return this.page.evaluate(() => (window as unknown as GridWindow).htStats.appRenders);
   }
 
   async mountedCount(): Promise<number> {
@@ -188,5 +199,20 @@ export class ReactComponentAutosizePage {
   async autofitColumn(column: number): Promise<void> {
     await this.root.locator('.ht_clone_top thead th').nth(column + 1).hover();
     await this.root.locator('.manualColumnResizer').dblclick();
+  }
+
+  /**
+   * Double-clicks the resize handle of a row.
+   */
+  async autofitRow(row: number): Promise<void> {
+    await this.root.locator('.ht_clone_inline_start tbody th').nth(row).hover();
+    await this.root.locator('.manualRowResizer').dblclick();
+  }
+
+  /**
+   * The height the grid keeps for a row, 0 when it keeps none. A row on screen is never lower than its content.
+   */
+  async rowHeight(row: number): Promise<number> {
+    return this.page.evaluate(target => (window as unknown as GridWindow).hot.getRowHeight(target) ?? 0, row);
   }
 }

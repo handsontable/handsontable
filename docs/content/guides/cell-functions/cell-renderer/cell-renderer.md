@@ -84,14 +84,14 @@ Handsontable's React wrapper lets you create custom cell renderers using React c
 
 To use your component as a Handsontable renderer, pass it in the `renderer` prop if either `HotTable` or `HotColumn` components, as you would with any other config option.
 
-[`autoColumnSize`](@/api/options.md#autocolumnsize), which is on by default, and [`autoRowSize`](@/api/options.md#autorowsize) measure what your component renders. To do this, Handsontable renders extra copies of the component outside of the visible grid and unmounts them right after, so the component's effects run for these copies too.
+[`autoColumnSize`](@/api/options.md#autocolumnsize), which is on by default, and [`autoRowSize`](@/api/options.md#autorowsize) measure what your component renders. To do this, Handsontable renders extra copies of the component outside of the visible grid and unmounts them right after, so the component's effects run for these copies too. If the component puts content elsewhere on the page, for example a toast or a tooltip in `document.body`, open it from a user action and not on mount, or the copies open it too.
 
 ::: tip
 
 - Define the renderer component outside of the component that renders `HotTable`. An inline `renderer={(props) => ...}` is a new component on every render, so its cells mount and are measured again each time.
 - After a cell changes, [`getColWidth()`](@/api/core.md#getcolwidth) and [`getRowHeight()`](@/api/core.md#getrowheight) can return an estimated size until the current task ends.
 - Content that the component loads after it mounts, such as an image or a response from a server, is not measured again. Give it a fixed size.
-- After you change an object in the data in place, or a React context that only cells outside of the viewport read, the sizes don't update. Call [`recalculateAllColumnsWidth()`](@/api/autoColumnSize.md#recalculateallcolumnswidth) or [`recalculateAllRowsHeight()`](@/api/autoRowSize.md#recalculateallrowsheight).
+- When a component shows something other than its cell's `value`, such as a React context, a store, or another field of the row, the sizes can stay the same after that content changes. They also don't update after you change an object in the data in place. In these cases, call [`recalculateAllColumnsWidth()`](@/api/autoColumnSize.md#recalculateallcolumnswidth) or [`recalculateAllRowsHeight()`](@/api/autoRowSize.md#recalculateallrowsheight).
 - Handsontable measures a sample of the cells. If your cell values are objects, a wide cell can be missed. To measure more cells, raise `samplingRatio`, for example `autoColumnSize={{ samplingRatio: 12 }}`.
 
 :::

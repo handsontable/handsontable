@@ -267,6 +267,7 @@ class GhostTable {
     }
 
     const { container, rows, columns, samples, table } = this;
+    let hasFailed = true;
 
     this.container = null;
     this.injected = false;
@@ -277,6 +278,7 @@ class GhostTable {
 
     try {
       ghostCells.fill(columns.map(({ col }) => col as number), rows.map(({ row }) => row as number));
+      hasFailed = false;
     } finally {
       this.container = container;
       this.injected = true;
@@ -284,6 +286,10 @@ class GhostTable {
       this.columns = columns;
       this.samples = samples;
       this.table = table;
+
+      if (hasFailed) {
+        this.clean();
+      }
     }
 
     if (this.hot!.isDestroyed) {

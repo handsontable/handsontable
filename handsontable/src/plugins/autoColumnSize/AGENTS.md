@@ -94,6 +94,10 @@ Without a filler (JavaScript, Angular, Vue) it does nothing.
   a grid scrolled to its end would lose its scroll position.
 - **`#runCommittable()` marks code that runs outside of the framework's work**: idle chunks and the double-click on the
   resize handle. The double-click needs it because its size is stored as a manual one, which nothing corrects later.
+- **`recalculateAllColumnsWidth()` calls `invalidate()`**, which drops the content the filler kept: a component can show
+  more than its cell's value, and the application calls the method when that content changed. `loadData()` goes through it too.
+- **A pass that waited for a hidden grid runs from `refreshDimensions()`** (`resume()`), because a grid shown again at the
+  size it had renders nothing.
 - **A new measuring entry point follows the same rules**, or a component cell is measured empty.
 
 Pinned by `src/core/__tests__/ghostCells.unit.ts` and `tests/e2e/wrappers/react/component-autosize.spec.ts`.

@@ -6485,6 +6485,8 @@ export default function Core(
     // when the root keeps its size (a pixel `width` and `height`), so it renders on its own.
     const isZoomChanged = view.refreshZoomDependentSizes();
 
+    ghostCells.resume();
+
     if (isZoomChanged || isSizeChanged || view._wt.wtOverlays.scrollableElement === instance.rootWindow) {
       view.setLastSize(width, height);
       instance.render();

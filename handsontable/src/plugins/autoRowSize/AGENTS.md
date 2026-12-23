@@ -341,7 +341,7 @@ sweep showed rows far above the ones the user was on after the next draw. The ru
   the outer call that a listener started the same sweep, so the rows within `syncLimit` are not measured twice. A
   listener that measured a part of the grid only does not stop it.
 - **A column resize hands over too; `loadData()` and the fonts do not.** The resize restarts the sweep from a timeout,
-  where a render is safe, so it calls the public method. The other restarts call `#recalculateAllRows()`, which drops
+  where a render is safe, so it calls `#recalculateAllRowsAfterHandOver()`, the body of the public method. The other restarts call `#recalculateAllRows()`, which drops
   the heights: they belong to the old data or fonts, and a render in the middle of `loadData()` or `afterFontsLoad`
   comes before the core is ready for it.
 - **A measurement that ends inside `syncLimit` settles what an interrupted sweep left.** `calculateAllRowsHeight()`
@@ -426,7 +426,7 @@ the column re-measure ends" in `tests/e2e/web-font-load.spec.ts`.
 
 ## Cells a framework fills later (`GhostCells`)
 
-The rules in `../autoColumnSize/AGENTS.md`, under the same heading, apply here too. Three more:
+The rules in `../autoColumnSize/AGENTS.md`, under the same heading, apply here too. Four more:
 
 - **A provisional height never replaces a known one** (`#storeMeasuredHeight()`). Rows above the viewport would shrink
   and move the rows in view before the measurement with the content.
@@ -434,6 +434,8 @@ The rules in `../autoColumnSize/AGENTS.md`, under the same heading, apply here t
   provisional widths (`#hasMeasuredAtProvisionalWidths`).
 - **Hold the first row in view around `#recalculateAllRows()`, never around `recalculateAllRowsHeight()`.** The public
   method can render, and that render holds the row itself. Held twice, a grid at row 1500 moved to row 1833.
+- **The public `recalculateAllRowsHeight()` drops the content the filler kept** (`invalidate()`). The column resize calls
+  `#recalculateAllRowsAfterHandOver()`, which does the same work and keeps it.
 
 ## Listeners stay bound while disabled — deliberately
 

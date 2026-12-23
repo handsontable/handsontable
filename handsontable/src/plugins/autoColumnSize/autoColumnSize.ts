@@ -1941,6 +1941,8 @@ export class AutoColumnSize extends BasePlugin {
    * Recalculates all columns width (overwrite cache values).
    */
   recalculateAllColumnsWidth(): void {
+    this.hot._getGhostCells().invalidate();
+
     if (this.hot.view.isVisible()) {
       // Every queued width refinement is subsumed by the full overwrite sweep — entries
       // queued after this point (e.g. edits made while the asynchronous part is running)

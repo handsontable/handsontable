@@ -1062,8 +1062,9 @@ effects of the component run for these copies too.
 **Affects:** React grids that use a component in the `renderer` prop of `HotTable` or `HotColumn`, when the column has no
 width of its own, or when `autoRowSize` is on. JavaScript, Angular, and Vue grids don't change.
 
-**Do:** To keep the old column widths, set `autoColumnSize={false}`, or set the widths with `colWidths` or `width`. This also
-stops the extra copies, unless `autoRowSize` is on. If you turned the two options off only because of the component
+**Do:** To keep the old column widths, set `autoColumnSize={false}`, or set the widths with the `colWidths` prop of `HotTable`.
+Both also stop the extra copies, unless `autoRowSize` is on. A `width` on a `HotColumn` keeps the width of that column, but
+Handsontable still renders the copies. If you turned the two options off only because of the component
 renderers, you can turn them on again.
 
 ## TypeScript-only changes

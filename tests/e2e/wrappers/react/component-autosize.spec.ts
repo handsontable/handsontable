@@ -64,9 +64,10 @@ test.describe('React component renderers and the auto-size plugins', () => {
     await grid.goto('badge');
     await grid.expectSizesToFit();
     await grid.setHidden(true);
-    await grid.setCell(1, 0, 'x'.repeat(40));
+    await grid.changeLabel('a longer label ');
     await grid.setHidden(false);
 
+    // The grid is shown at the size it had, so nothing renders it.
     await grid.expectSizesToFit();
     expect(grid.errors).toEqual([]);
   });
@@ -90,21 +91,63 @@ test.describe('React component renderers and the auto-size plugins', () => {
     expect(grid.errors).toEqual([]);
   });
 
-  test('autofits a column to its components on a double-click', async() => {
+  test('autofits a column and a row to their components on a double-click with both plugins off', async() => {
+    await grid.goto('off');
+
+    // The positive control: nothing measured the components on mount.
+    expect(await grid.badgeOverflow()).toBeGreaterThan(1);
+
+    await grid.autofitColumn(0);
+    await expect.poll(() => grid.badgeOverflow()).toBeLessThanOrEqual(1);
+
+    // The third row holds a box of 80 pixels.
+    expect(await grid.rowHeight(2)).toBeLessThan(80);
+
+    await grid.autofitRow(2);
+    await expect.poll(() => grid.rowHeight(2)).toBeGreaterThanOrEqual(80);
+    expect(grid.errors).toEqual([]);
+  });
+
+  test('fits the last of many quick changes of a context', async() => {
     await grid.goto('badge');
     await grid.expectSizesToFit();
 
-    const width = await grid.columnWidth(0);
+    for (let length = 1; length <= 14; length += 1) {
+      await grid.changeLabel('w'.repeat(length * 2));
+    }
 
-    await grid.autofitColumn(0);
-
-    // A double-click on a column that fits already keeps its width.
-    await expect.poll(() => grid.columnWidth(0)).toBe(width);
     await grid.expectSizesToFit();
     expect(grid.errors).toEqual([]);
   });
 
-  test('stops measuring a component that updates its parent on each mount and shows it', async() => {
+  test('fits the cells of a provider that does not render the grid after a recalculation', async() => {
+    await grid.goto('provider');
+    await grid.expectSizesToFit();
+    await grid.changeLabel('a longer label ');
+    await expect(grid.badges.first()).toContainText('a longer label');
+    await grid.recalculate();
+
+    await grid.expectSizesToFit();
+    expect(grid.errors).toEqual([]);
+  });
+
+  test('settles when each mount renders the parent, which builds the cell objects again', async() => {
+    await grid.goto('objects');
+    await grid.expectSizesToFit();
+    await grid.waitForSweepsToEnd();
+
+    await expect.poll(async() => {
+      const before = await grid.appRendersCount();
+
+      await grid.render();
+
+      return (await grid.appRendersCount()) - before;
+    }).toBe(0);
+    expect(await grid.appRendersCount()).toBeLessThan(30);
+    expect(grid.errors).toEqual([]);
+  });
+
+  test('does not hold the page for a component that updates its parent on each mount and shows it', async() => {
     await grid.goto('counting');
     await grid.waitForSweepsToEnd();
 

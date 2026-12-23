@@ -2,29 +2,20 @@ import React, { Component, ComponentType, ReactNode, ReactPortal, Suspense } fro
 import { createPortal, flushSync } from 'react-dom';
 import Handsontable from 'handsontable/base';
 import { HotRendererProps } from './types';
+import { areEquivalentSettingsValue, copySettingsValue } from './helpers';
 import { RenderersPortalManagerRef } from './renderersPortalManager';
 
 /**
- * How many measured cells keep a copy of their content.
+ * How many measured cells keep a copy of their content. A grid that measures more cells than this in one render
+ * mounts the components over the limit again in the next one, so it is well above the cells a large screen shows.
  */
-const SNAPSHOTS_LIMIT = 2000;
-
-/**
- * How many times in a row a change of the content measures the whole grid again. Without a limit, a component
- * that updates its parent on mount, and shows what it updated, measures the grid forever.
- */
-const REMEASURES_LIMIT = 5;
-
-/**
- * The time without a change of the content after which the count above starts again, in milliseconds.
- */
-const REMEASURES_RESET_DELAY = 1000;
+const SNAPSHOTS_LIMIT = 10000;
 
 /**
  * The part of the core `GhostCells` object the wrapper uses.
  */
 interface CoreGhostCells {
-  setFiller(filler: { hasRequests(): boolean, commit(): void, discard(): void }): void;
+  setFiller(filler: { hasRequests(): boolean, commit(): boolean, discard(): void, invalidate(): void }): void;
   remeasureAll(): void;
 }
 
@@ -48,19 +39,24 @@ interface CommittedContent {
 }
 
 interface MeasuredContentProps {
+  onMount: () => void;
   onIncomplete: () => void;
   children: ReactNode;
 }
 
 /**
- * Keeps an error of a measured component away from the application. The cell on screen, if there is one, still
- * reports its own error.
+ * Reports that React rendered a measured component, and keeps its error away from the application. The cell on
+ * screen, if there is one, still reports its own error.
  */
 class MeasuredContent extends Component<MeasuredContentProps, { hasError: boolean }> {
   state = { hasError: false };
 
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+
+  componentDidMount() {
+    this.props.onMount();
   }
 
   componentDidCatch() {
@@ -97,8 +93,6 @@ export class GhostCells {
   private requests: GhostCellRequest[] = [];
   private committedContent = new WeakMap<HTMLElement, CommittedContent>();
   private nextPortalKey = 0;
-  private remeasuresCount = 0;
-  private lastRemeasureTime = 0;
 
   constructor(
     private hot: Handsontable,
@@ -125,7 +119,7 @@ export class GhostCells {
       TD.removeChild(TD.firstChild);
     }
 
-    if (snapshot && isSameRenderer && Object.is(snapshot.value, value)) {
+    if (snapshot && isSameRenderer && areEquivalentSettingsValue(snapshot.value, value)) {
       this.storeSnapshot(key, snapshot);
       TD.appendChild(snapshot.container.cloneNode(true));
 
@@ -164,26 +158,46 @@ export class GhostCells {
 
   /**
    * Renders the requested components into their cells, and keeps a copy of what they rendered. The components
-   * unmount in a microtask, after core has read the sizes.
+   * unmount in a microtask, after core has read the sizes and before the browser paints.
+   *
+   * @returns {boolean} `false` when React rendered nothing, which it does while it runs an effect.
    */
-  commit(): void {
+  commit(): boolean {
     const requests = this.requests;
     const provisionalContents = requests.map(({ container }) => Array.from(container.childNodes));
     const incomplete = new Set<GhostCellRequest>();
 
+    let isCommitted = false;
+
     this.requests = [];
 
     if (requests.length === 0) {
-      return;
+      return true;
     }
 
     const form = this.wrapInForm(requests[0].container);
+
+    // Scheduled first, so it also runs when another component of the application throws below.
+    Promise.resolve().then(() => {
+      flushSync(() => this.setPortals([]));
+      form?.remove();
+    });
 
     requests.forEach(({ container }) => {
       container.textContent = '';
     });
 
-    flushSync(() => this.setPortals(requests.map(request => this.createPortal(request, incomplete))));
+    flushSync(() => this.setPortals(requests.map(request => this.createPortal(request, incomplete, () => {
+      isCommitted = true;
+    }))));
+
+    if (!isCommitted) {
+      requests.forEach(({ container }, index) => {
+        provisionalContents[index].forEach(node => container.appendChild(node));
+      });
+
+      return false;
+    }
 
     requests.forEach((request, index) => {
       const { key, Renderer, props, container } = request;
@@ -195,14 +209,23 @@ export class GhostCells {
         provisionalContents[index].forEach(node => provisionalContent.appendChild(node));
         container.parentNode?.appendChild(provisionalContent);
       } else {
-        this.storeSnapshot(key, { Renderer, value: props.value, container: this.copyContent(container) });
+        this.storeSnapshot(key, {
+          Renderer,
+          // A copy, so an object the application changed in place is not taken for the same value.
+          value: copySettingsValue(props.value),
+          container: this.copyContent(container),
+        });
       }
     });
 
-    Promise.resolve().then(() => {
-      this.setPortals([]);
-      form?.remove();
-    });
+    return true;
+  }
+
+  /**
+   * Drops every copy, so that the next measurement renders the components again.
+   */
+  invalidate(): void {
+    this.snapshots.clear();
   }
 
   /**
@@ -240,24 +263,15 @@ export class GhostCells {
    * Drops every copy and measures the grid again.
    */
   remeasure(): void {
-    const now = Date.now();
-
-    if (now - this.lastRemeasureTime > REMEASURES_RESET_DELAY) {
-      this.remeasuresCount = 0;
-    }
-
-    this.lastRemeasureTime = now;
-
-    if (this.remeasuresCount === REMEASURES_LIMIT) {
-      return;
-    }
-
-    this.remeasuresCount += 1;
-    this.snapshots.clear();
+    this.invalidate();
     this.coreGhostCells.remeasureAll();
   }
 
-  private createPortal(request: GhostCellRequest, incomplete: Set<GhostCellRequest>): ReactPortal {
+  private createPortal(
+    request: GhostCellRequest,
+    incomplete: Set<GhostCellRequest>,
+    onMount: () => void
+  ): ReactPortal {
     const { Renderer, props, container } = request;
     const onIncomplete = () => {
       incomplete.add(request);
@@ -266,7 +280,7 @@ export class GhostCells {
     this.nextPortalKey += 1;
 
     return createPortal(
-      <MeasuredContent onIncomplete={onIncomplete}>
+      <MeasuredContent onMount={onMount} onIncomplete={onIncomplete}>
         <Suspense fallback={<IncompleteContent onIncomplete={onIncomplete}/>}>
           <Renderer {...props}/>
         </Suspense>
