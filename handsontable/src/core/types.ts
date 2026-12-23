@@ -25,6 +25,7 @@ import type { TrackedRecordHandle } from './waitingRecords';
 import type { default as EditorManagerInstance } from '../editorManager';
 import type { default as DataSourceInstance } from '../dataMap/dataSource';
 import type { default as MetaManagerInstance } from '../dataMap/metaManager';
+import type { GhostCells } from './ghostCells';
 import type { OperationScope } from './operationScope';
 import type { BaseEditor as BaseEditorInstance } from '../editors/baseEditor/baseEditor';
 import type { StylesHandler } from '../utils/stylesHandler';
@@ -355,6 +356,7 @@ export interface HotInstance {
   _replaceInitPassSettings(settings: Record<string, unknown>): Record<string, unknown> | null;
   _addSettingsFilter(filter: (settings: SettingsUpdate) => SettingsUpdate): void;
   _removeSettingsFilter(filter: (settings: SettingsUpdate) => SettingsUpdate): void;
+  _getGhostCells(): GhostCells;
   _requirePlugin(pluginKey: string, requirer: object): void;
   _releasePlugin(pluginKey: string, requirer: object): void;
   _isPluginRequired(pluginKey: string): boolean;

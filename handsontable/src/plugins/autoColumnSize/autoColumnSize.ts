@@ -483,6 +483,19 @@ export class AutoColumnSize extends BasePlugin {
    */
   #refreshQueueSequence = 0;
   /**
+   * The samples of the columns measured from provisional content (see `GhostCells`), keyed by physical column, so
+   * the measurement that follows does not walk the rows again. A data change drops them.
+   */
+  #deferredSamples = new Map<number, ColumnSamples>();
+  /**
+   * The samples given to the ghost table since it was last emptied, keyed by visual column.
+   */
+  #ghostTableSamples = new Map<number, ColumnSamples>();
+  /**
+   * Counts the sweeps. The content of a measured cell can start another sweep, and the one it interrupted stops then.
+   */
+  #sweepId = 0;
+  /**
    * `true` while an idle chunk of the asynchronous sweep runs. Its width writes then leave the merged
    * cells fit pending, and the sweep fits once when it ends instead of after every chunk.
    *
@@ -971,6 +984,10 @@ export class AutoColumnSize extends BasePlugin {
     let columnStartSequence = 0;
 
     this.#cancelSweep();
+    this.#sweepId += 1;
+
+    const sweepId = this.#sweepId;
+
     this.inProgress = true;
     this.#sweepPendingColumns = reuseSamples ? new Set(columnQueue) : null;
     this.#sweepStaleColumns.clear();
@@ -1159,11 +1176,15 @@ export class AutoColumnSize extends BasePlugin {
         this.#deferMergedCellsFit = false;
       }
 
+      if (!this.hot || this.#sweepId !== sweepId) {
+        return;
+      }
+
       if (isDone) {
         this.#finishSweep();
         this.#fitMergedCells();
       } else {
-        this.#sweepTask = requestIdleTask(() => loop(true));
+        this.#sweepTask = requestIdleTask(() => this.#runCommittable(() => loop(true)));
       }
 
       // A width written from an idle task reaches the screen only through a draw: the width map's observer
@@ -1284,13 +1305,18 @@ export class AutoColumnSize extends BasePlugin {
       processChunk(syncColumns, Infinity);
       flushGhostTable();
     }
+
+    if (!this.hot || this.#sweepId !== sweepId) {
+      return;
+    }
+
     // async
     if (queueIndex >= columnQueue.length) {
       this.#finishSweep();
     } else if (syncViewport) {
       // No chunk runs now: on a grid this tall one chunk is about one column over every row.
       this.#viewportSweepPending = true;
-      this.#sweepTask = requestIdleTask(() => loop(true));
+      this.#sweepTask = requestIdleTask(() => this.#runCommittable(() => loop(true)));
     } else {
       loop(false);
     }
@@ -1410,6 +1436,8 @@ export class AutoColumnSize extends BasePlugin {
     if (this.#columnWidthsToRefresh.size === 0) {
       return;
     }
+
+    this.#deferredSamples.clear();
 
     let queue = this.#columnWidthsToRefresh;
     const pendingColumns = this.#sweepPendingColumns;
@@ -1632,12 +1660,18 @@ export class AutoColumnSize extends BasePlugin {
       measurableItems.forEach(({ visualColumn, samples }) => {
         this.#addGhostTableColumn(visualColumn, samples);
       });
+
+      if (!this.ghostTable.fillCells()) {
+        return widths;
+      }
+
       this.ghostTable.getWidths((visualColumn: number, width: number) => {
         widths.set(visualColumn, width);
       });
     } finally {
       // A throwing custom renderer must not leave the ghost table with headers disabled (or
       // with the probe's columns still attached) for every later full-scan measurement.
+      this.#ghostTableSamples.clear();
       this.ghostTable.clean();
       this.ghostTable.setSetting('useHeaders', useHeaders);
     }
@@ -1702,6 +1736,7 @@ export class AutoColumnSize extends BasePlugin {
    * @param {Map} samples The samples map to measure.
    */
   #addGhostTableColumn(visualColumn: number, samples: ColumnSamples) {
+    this.#ghostTableSamples.set(visualColumn, samples);
     this.ghostTable.addColumn(visualColumn, new Map(samples));
   }
 
@@ -1716,12 +1751,32 @@ export class AutoColumnSize extends BasePlugin {
   #updateColumnWidthsMapBasedOnGhostTable(rescannedColumns: ReadonlySet<number> = new Set()): number[] {
     let stylesChanged = false;
     const changedColumns: number[] = [];
+    const samples = new Map(this.#ghostTableSamples);
+
+    this.#ghostTableSamples.clear();
+
+    if (!this.ghostTable.fillCells()) {
+      return changedColumns;
+    }
+
+    if (this.hot._getGhostCells().hasDeferredColumns()) {
+      samples.forEach((columnSamples, visualColumn) => {
+        this.#deferredSamples.set(this.#toPhysicalColumn(visualColumn), columnSamples);
+      });
+    }
 
     this.hot._batchExecutionWithoutHooks(() => {
       this.ghostTable.getWidths((visualColumn: number, width: number) => {
         const physicalColumn = this.hot.toPhysicalColumn(visualColumn);
+        const knownWidth = this.columnWidthsMap.getValueAtIndex<number>(physicalColumn) ?? null;
 
-        if (this.columnWidthsMap.getValueAtIndex(physicalColumn) !== width) {
+        // A width from provisional content never narrows a column: with less to scroll, the browser would move a
+        // grid scrolled to its end, and the measurement that follows would not move it back.
+        if (knownWidth !== null && width < knownWidth && this.hot._getGhostCells().isColumnDeferred(physicalColumn)) {
+          return;
+        }
+
+        if (knownWidth !== width) {
           changedColumns.push(visualColumn);
           this.#mergedCellsWidths.markWidthsChanged();
           stylesChanged ||= this.#replayedColumns.has(visualColumn) ||
@@ -1785,6 +1840,71 @@ export class AutoColumnSize extends BasePlugin {
     if (queuedAt !== undefined && queuedAt <= startSequence && this.#columnWidthsToRefresh.get(visualColumn) === null) {
       this.#columnWidthsToRefresh.delete(visualColumn);
       this.#mergeRescanQueuedAt.delete(visualColumn);
+    }
+  }
+
+  /**
+   * Runs a callback in which a framework wrapper may render the content of the measured cells (see `GhostCells`).
+   *
+   * @param {Function} callback The callback.
+   */
+  #runCommittable(callback: () => void): void {
+    // An idle task can outlive the grid.
+    if (this.hot) {
+      this.hot._getGhostCells().runCommittable(callback);
+    }
+  }
+
+  /**
+   * Measures again the columns whose width came from provisional content (see `GhostCells`).
+   *
+   * @private
+   * @param {number[]} visualColumns The visual columns.
+   * @returns {boolean} `true` when the grid has to be drawn again.
+   */
+  measureDeferredColumns(visualColumns: number[]): boolean {
+    if (!this.enabled || !this.hot.countRows()) {
+      return false;
+    }
+
+    const rowsRange = { from: 0, to: this.hot.countRows() - 1 };
+
+    visualColumns.forEach((visualColumn) => {
+      const physicalColumn = this.#toPhysicalColumn(visualColumn);
+      const samples = this.#columnWidthsToRefresh.has(visualColumn) ? undefined :
+        this.#columnSamplesCache.get(physicalColumn) ?? this.#deferredSamples.get(physicalColumn);
+
+      if (samples === undefined) {
+        this.#fillGhostTableWithSamples(visualColumn, rowsRange);
+      } else {
+        this.#addGhostTableColumn(visualColumn, samples);
+      }
+    });
+    this.#deferredSamples.clear();
+
+    if (!this.ghostTable.columns.length) {
+      return false;
+    }
+
+    const hasMerges = this.#getMergedAreas().length > 0;
+
+    // The text of a merge is measured the same way, and its width is kept.
+    if (hasMerges) {
+      this.#mergedCellsWidths.markStylesChanged();
+    }
+
+    return this.#updateColumnWidthsMapBasedOnGhostTable().length > 0 || hasMerges;
+  }
+
+  /**
+   * Measures every column again because the content of the cells changed without a data change. The columns on
+   * screen come first, as after a font load.
+   *
+   * @private
+   */
+  remeasureContent(): void {
+    if (this.enabled) {
+      this.#onAfterFontsLoad();
     }
   }
 
@@ -2401,6 +2521,7 @@ export class AutoColumnSize extends BasePlugin {
     // not visible and no sweep runs), so a pending entry that survived a suspended render
     // can never feed the width-determiner probe with stale coordinates.
     this.#columnWidthsToRefresh.clear();
+    this.#deferredSamples.clear();
     // An owed re-measure would sweep the new data from samples of the previous one.
     this.#reMeasureOwed = false;
     this.#mergeRescanQueuedAt.clear();
@@ -2646,7 +2767,9 @@ export class AutoColumnSize extends BasePlugin {
     let newSize = size;
 
     if (isDblClick) {
-      this.calculateColumnsWidth(column, undefined, true);
+      // A double-click is an event of its own, so the content can be committed. The size returned here becomes a
+      // manual one, which a later measurement would not correct.
+      this.#runCommittable(() => this.calculateColumnsWidth(column, undefined, true));
 
       newSize = this.getColumnWidth(column, undefined, false) ?? newSize;
     }

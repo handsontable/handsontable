@@ -80,6 +80,24 @@ Rules that hold this together:
   `render()` and `refreshDimensions()` both re-measure every column and hide the defect
   (`tests/e2e/auto-column-size-collapsed-root.spec.ts`).
 
+## Cells a framework fills later (`GhostCells`)
+
+A React component cannot render into a ghost cell while React runs an effect, and the wrapper calls `init()` and
+`updateSettings()` from one. `src/core/ghostCells.ts` (`hot._getGhostCells()`) handles it for this plugin and AutoRowSize.
+Without a filler (JavaScript, Angular, Vue) it does nothing.
+
+- **Call `ghostTable.fillCells()` before every read of the sizes**, outside of a batch, and stop when it returns
+  `false`: the content's own code ran and destroyed the grid. That code can also start another sweep, so a sweep
+  compares `#sweepId` after each measurement and stops when it is no longer the current one.
+- **Where the content cannot be committed, the columns are deferred** and measured again in one microtask
+  (`measureDeferredColumns()`), columns before rows. Until then the width is provisional, and it never narrows a column:
+  a grid scrolled to its end would lose its scroll position.
+- **`#runCommittable()` marks code that runs outside of the framework's work**: idle chunks and the double-click on the
+  resize handle. The double-click needs it because its size is stored as a manual one, which nothing corrects later.
+- **A new measuring entry point follows the same rules**, or a component cell is measured empty.
+
+Pinned by `src/core/__tests__/ghostCells.unit.ts` and `tests/e2e/wrappers/react/component-autosize.spec.ts`.
+
 ## Merged cells
 
 The content of a merge used to size no column at all: the sampler skipped every `spanned` cell, so a long

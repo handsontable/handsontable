@@ -146,9 +146,18 @@ jobs:
               # The Playwright tier drives the built dist, so a tests-only PR
               # must still produce the UMD artifact.
               - './tests/**'
+            # The browser specs of the React wrapper and what they load (`Integration / React in the browser`).
+            # Both lists that name it need it: the wrapper filter to run the job, and the ES + CJS filter because
+            # the wrapper is built from that artifact.
+            react-wrapper-e2e: &react-wrapper-e2e
+              - './tests/e2e/wrappers/react/**'
+              - './tests/fixtures/demo/react-*.html'
+              - './tests/fixtures/pages/React*.ts'
+              - './tests/playwright-wrappers.config.ts'
             build-handsontable-es-cjs:
               - *hot-shared
               - 'wrappers/**'
+              - *react-wrapper-e2e
               - './examples/next/visual-tests/**'
             # Everything the core Jest run loads beyond `*hot-shared`, which covers
             # `src/`, `scripts/`, and the build configuration, the root Babel config
@@ -201,6 +210,7 @@ jobs:
             test-react-wrapper:
               - *hot-shared
               - 'wrappers/react-wrapper/**'
+              - *react-wrapper-e2e
             test-vue3:
               - *hot-shared
               - 'wrappers/vue3/**'

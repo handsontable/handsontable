@@ -51,6 +51,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [A menu item object with a predefined key keeps that item's action](#a-menu-item-object-with-a-predefined-key-keeps-that-items-action) | `contextMenu` or `dropdownMenu` arrays that hold an object whose `key` is a predefined item key, such as `{ key: 'row_above', name: '...' }` | Nothing if you meant to change that item. Give an unrelated item a key of its own |
 | [A `dropdownMenu` entry with a `render` function is a section](#a-dropdownmenu-entry-with-a-render-function-is-a-section) | `dropdownMenu` arrays that hold an object with a `render` function | Rename a `render` property that is your own. To draw an item, use `renderer` |
 | [Moving columns and rows adds menu items and a keyboard shortcut](#moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut) | Grids with `contextMenu: true` and `manualColumnMove` or `manualRowMove`; apps that use <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>**G**</kbd> themselves | Nothing, unless you want the 19.x context menu: remove the move keys in an `afterContextMenuDefaultOptions` listener added with `addHook()` and order index `2`, or list the items you want |
+| [React component renderers set the column widths and row heights](#react-component-renderers-set-the-column-widths-and-row-heights) | React grids with a component in the `renderer` prop, and no `colWidths` | Nothing, or set `colWidths` or `autoColumnSize={false}` to keep the old widths |
 
 ### 1. The list editors edit in a single-line input
 
@@ -1047,6 +1048,23 @@ If your app uses <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+<kbd>**Alt**</kbd>+<kbd>
 the grid now takes the key while it has the focus, a move plugin is enabled, and a move can start: for columns, with a cell or a column selected;
 for rows, with whole rows or a row header selected. The key then no longer reaches your listener. Move your action to
 another key.
+
+### 23. React component renderers set the column widths and row heights
+
+In 19.x, [`autoColumnSize`](@/api/options.md#autocolumnsize) and [`autoRowSize`](@/api/options.md#autorowsize) did not
+measure a React component passed as `renderer`. Its column kept the default width or the width of its header, its row
+headers could sit next to the wrong rows, and the wrapper logged a warning. In 20.0, both options measure what the component renders.
+
+`autoColumnSize` is on by default, so the widths of these columns change also when you set neither option. To measure a
+component, Handsontable renders extra copies of it outside of the visible grid, and unmounts them right after. The
+effects of the component run for these copies too.
+
+**Affects:** React grids that use a component in the `renderer` prop of `HotTable` or `HotColumn`, when the column has no
+width of its own, or when `autoRowSize` is on. JavaScript, Angular, and Vue grids don't change.
+
+**Do:** To keep the old column widths, set `autoColumnSize={false}`, or set the widths with `colWidths` or `width`. This also
+stops the extra copies, unless `autoRowSize` is on. If you turned the two options off only because of the component
+renderers, you can turn them on again.
 
 ## TypeScript-only changes
 

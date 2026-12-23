@@ -248,6 +248,54 @@ class GhostTable {
   }
 
   /**
+   * Gives the content to the cells whose renderer could not (see `GhostCells`). Call it before the sizes are read,
+   * and outside of a batch: the content's own code can run then, and update the grid.
+   *
+   * Such an update can measure through this table too, so the table is empty meanwhile and gets its state back after.
+   *
+   * @returns {boolean} `false` when that code destroyed the grid, and there is nothing left to measure.
+   */
+  fillCells(): boolean {
+    const ghostCells = (this.hot as Partial<HotInstance>)._getGhostCells?.();
+
+    if (!ghostCells?.hasRequests()) {
+      return true;
+    }
+
+    if (!this.injected) {
+      this.injectTable();
+    }
+
+    const { container, rows, columns, samples, table } = this;
+
+    this.container = null;
+    this.injected = false;
+    this.rows = [];
+    this.columns = [];
+    this.samples = null;
+    this.table = null;
+
+    try {
+      ghostCells.fill(columns.map(({ col }) => col as number), rows.map(({ row }) => row as number));
+    } finally {
+      this.container = container;
+      this.injected = true;
+      this.rows = rows;
+      this.columns = columns;
+      this.samples = samples;
+      this.table = table;
+    }
+
+    if (this.hot!.isDestroyed) {
+      this.clean();
+
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
    * Get calculated heights.
    *
    * @param {Function} callback Callback which will be fired for each calculated row.

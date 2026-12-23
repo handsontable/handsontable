@@ -424,6 +424,17 @@ its next render), and a sweep AutoColumnSize restarts in the same render reads a
 the heights with a grid that measures every column before `init` returns, and by "measures the rows again once
 the column re-measure ends" in `tests/e2e/web-font-load.spec.ts`.
 
+## Cells a framework fills later (`GhostCells`)
+
+The rules in `../autoColumnSize/AGENTS.md`, under the same heading, apply here too. Three more:
+
+- **A provisional height never replaces a known one** (`#storeMeasuredHeight()`). Rows above the viewport would shrink
+  and move the rows in view before the measurement with the content.
+- **Every row is measured again when the deferred columns changed their width** and the last full measurement ran at the
+  provisional widths (`#hasMeasuredAtProvisionalWidths`).
+- **Hold the first row in view around `#recalculateAllRows()`, never around `recalculateAllRowsHeight()`.** The public
+  method can render, and that render holds the row itself. Held twice, a grid at row 1500 moved to row 1833.
+
 ## Listeners stay bound while disabled — deliberately
 
 `disablePlugin()` leaves the height-recalculation listener active, because ManualRowResize's

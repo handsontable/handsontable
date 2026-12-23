@@ -50,8 +50,6 @@ const ExampleComponent = () => {
       data={hotData}
       autoWrapRow={true}
       autoWrapCol={true}
-      autoRowSize={false}
-      autoColumnSize={false}
       height="auto"
     >
       <HotColumn width={250} renderer={RendererComponent} />

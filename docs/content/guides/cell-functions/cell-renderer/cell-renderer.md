@@ -84,11 +84,15 @@ Handsontable's React wrapper lets you create custom cell renderers using React c
 
 To use your component as a Handsontable renderer, pass it in the `renderer` prop if either `HotTable` or `HotColumn` components, as you would with any other config option.
 
+[`autoColumnSize`](@/api/options.md#autocolumnsize), which is on by default, and [`autoRowSize`](@/api/options.md#autorowsize) measure what your component renders. To do this, Handsontable renders extra copies of the component outside of the visible grid and unmounts them right after, so the component's effects run for these copies too.
+
 ::: tip
 
-Handsontable's [`autoRowSize`](@/api/options.md#autorowsize) and [`autoColumnSize`](@/api/options.md#autocolumnsize) options require calculating the widths/heights of some of the cells before rendering them into the table. For this reason, it's not currently possible to use them alongside component-based renderers, as they're created after the table's initialization.
-
-Be sure to turn those options off in your Handsontable configuration, as keeping them enabled may cause unexpected results. Please note that [`autoColumnSize`](@/api/options.md#autocolumnsize) is enabled by default.
+- Define the renderer component outside of the component that renders `HotTable`. An inline `renderer={(props) => ...}` is a new component on every render, so its cells mount and are measured again each time.
+- After a cell changes, [`getColWidth()`](@/api/core.md#getcolwidth) and [`getRowHeight()`](@/api/core.md#getrowheight) can return an estimated size until the current task ends.
+- Content that the component loads after it mounts, such as an image or a response from a server, is not measured again. Give it a fixed size.
+- After you change an object in the data in place, or a React context that only cells outside of the viewport read, the sizes don't update. Call [`recalculateAllColumnsWidth()`](@/api/autoColumnSize.md#recalculateallcolumnswidth) or [`recalculateAllRowsHeight()`](@/api/autoRowSize.md#recalculateallrowsheight).
+- Handsontable measures a sample of the cells. If your cell values are objects, a wide cell can be missed. To measure more cells, raise `samplingRatio`, for example `autoColumnSize={{ samplingRatio: 12 }}`.
 
 :::
 
@@ -136,14 +140,6 @@ The following example implements `@handsontable/react-wrapper` with a custom ren
 Handsontable's Angular wrapper lets you create custom cell renderers using Angular components. To do so, create a component that extends the base renderer class `HotCellRendererComponent`.
 
 In the Angular wrapper for Handsontable, a renderer can be provided either as an Angular component or as a function. To use your component as a Handsontable renderer, pass it in the `renderer` prop to the `HotTableComponent`, as you would with any other config option.
-
-::: tip
-
-Handsontable's [`autoRowSize`](@/api/options.md#autorowsize) and [`autoColumnSize`](@/api/options.md#autocolumnsize) options require calculating the widths/heights of some of the cells before rendering them into the table. For this reason, it's not currently possible to use them alongside component-based renderers, as they're created after the table's initialization.
-
-Be sure to turn those options off in your Handsontable configuration, as keeping them enabled may cause unexpected results. Please note that [`autoColumnSize`](@/api/options.md#autocolumnsize) is enabled by default.
-
-:::
 
 ::: example #example1 :angular --ts 1 --html 2
 
@@ -194,14 +190,6 @@ The following example implements `@handsontable/angular-wrapper` with a custom r
 Handsontable's Vue wrapper lets you create custom cell renderers using Vue components.
 
 To use a Vue component as a renderer, define the component with `defineComponent`, then write a renderer function that mounts it into the cell `td` element with Vue's `render` and `h` helpers. Mounting with `render(h(Component, props), td)` reuses the same component instance across re-renders -- Vue patches the existing tree instead of remounting it. To pass static props alongside the cell data, merge them into the second argument of `h()`.
-
-::: tip
-
-Handsontable's [`autoRowSize`](@/api/options.md#autorowsize) and [`autoColumnSize`](@/api/options.md#autocolumnsize) options require calculating the widths/heights of some of the cells before rendering them into the table. For this reason, it's not currently possible to use them alongside component-based renderers, as they're created after the table's initialization.
-
-Be sure to turn those options off in your Handsontable configuration, as keeping them enabled may cause unexpected results. Please note that [`autoColumnSize`](@/api/options.md#autocolumnsize) is enabled by default.
-
-:::
 
 ::: example #example1 :vue3
 

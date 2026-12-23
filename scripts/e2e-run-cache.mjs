@@ -124,6 +124,11 @@ export function envHash(root) {
   for (const f of listFiles(path.join(root, 'tests/placement-fixtures'))) {
     h.update(f).update(fileHash(f));
   }
+  // The wrapper builds the specs under `e2e/wrappers/` load, and the config that runs them. Not required, for the
+  // same reason as the settings schema files.
+  for (const file of ['wrappers/react-wrapper/dist/react-handsontable.js', 'tests/playwright-wrappers.config.ts']) {
+    h.update(fileHash(path.join(root, file)));
+  }
   h.update(fileHash(path.join(root, 'tests/playwright.config.ts')));
 
   return h.digest('hex');

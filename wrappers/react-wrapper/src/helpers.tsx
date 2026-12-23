@@ -15,13 +15,6 @@ import { HotRendererProps, HotTableProps } from './types';
 let bulkComponentContainer: DocumentFragment | null = null;
 
 /**
- * Warning message for the `autoRowSize`/`autoColumnSize` compatibility check.
- */
-export const AUTOSIZE_WARNING = 'Your `HotTable` configuration includes `autoRowSize`/`autoColumnSize` options, ' +
-  'which are not compatible with the component-based renderers. Disable `autoRowSize` and `autoColumnSize` to ' +
-  'prevent row and column misalignment.';
-
-/**
  * Warning message for the `hot-renderer` obsolete renderer passing method.
  */
 export const OBSOLETE_HOTRENDERER_WARNING = 'Providing a component-based renderer using `hot-renderer`-annotated ' +

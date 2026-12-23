@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>React component renderers and auto sizes e2e fixture</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the
+    // Playwright projects, mapped through fixed allowlists to LITERALS so a
+    // crafted param can never be reflected into the document — no XSS. An
+    // ABSENT param keeps the default (main / plain UMD) so the fixture stays
+    // browsable by hand; an unknown value THROWS instead of falling back.
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    A React grid whose cells are components, with AutoColumnSize and AutoRowSize measuring them. React,
+    React DOM, the core bundle, and the wrapper are all script-tag builds, so the page needs no bundler.
+    The development build of React is used on purpose: it reports misuse (an update during a render, a
+    commit inside an effect) as a console error, and the spec asserts there is none.
+
+    `?scenario=` picks the component and the props (see `SCENARIOS`), and `?rows=` the number of rows.
+  -->
+  <button data-testid="outside-button">Outside</button>
+  <div id="root" data-testid="react-root"></div>
+
+  <script>
+    // The closing tag is split so the HTML parser does not end THIS script block.
+    [
+      '/tests/node_modules/react/umd/react.development.js',
+      '/tests/node_modules/react-dom/umd/react-dom.development.js',
+      '/handsontable/dist/' + window.htBundle,
+      '/wrappers/react-wrapper/dist/react-handsontable.js',
+    ].forEach(src => document.write('<scr' + 'ipt src="' + src + '"></scr' + 'ipt>'));
+  </script>
+  <script>
+    const { createElement: h, useContext, useEffect, useId, useRef, useState } = React;
+    const { HotTable, HotColumn } = Handsontable.react;
+    const params = new URLSearchParams(location.search);
+    const scenario = params.get('scenario') ?? 'badge';
+    const rowCount = Number(params.get('rows') ?? 100);
+    const LabelContext = React.createContext('');
+    const badgeStyle = { display: 'inline-block', padding: '4px 12px', whiteSpace: 'nowrap' };
+
+    window.htStats = { mounted: 0 };
+
+    /**
+     * A one-line pill, wider than its text.
+     */
+    function Badge({ value }) {
+      const label = useContext(LabelContext);
+
+      useEffect(() => {
+        window.htStats.mounted += 1;
+      }, []);
+
+      return h('div', { className: 'badge', style: badgeStyle }, `${label}${value}`);
+    }
+
+    /**
+     * A box whose height follows the value.
+     */
+    function Box({ value }) {
+      const label = useContext(LabelContext);
+
+      return h('div', { className: 'box', style: { height: 40 + ((value % 3) * 20) + (label.length * 4) } }, value);
+    }
+
+    /**
+     * A pill with an id that React generates.
+     */
+    function BadgeWithId({ value }) {
+      return h('div', { id: useId(), className: 'badge', style: badgeStyle }, value);
+    }
+
+    /**
+     * A pill that fails for one row far below the viewport.
+     */
+    function ThrowingBadge({ value, row }) {
+      if (row === 60) {
+        throw new Error('This cell cannot be rendered');
+      }
+
+      return h(Badge, { value });
+    }
+
+    /**
+     * A pill whose content is not ready until `window.finishLoading()` runs.
+     */
+    let isLoaded = false;
+    const loading = new Promise((resolve) => {
+      window.finishLoading = () => {
+        isLoaded = true;
+        resolve();
+      };
+    });
+
+    function SuspendingBadge({ value }) {
+      if (!isLoaded) {
+        throw loading;
+      }
+
+      return h(Badge, { value });
+    }
+
+    /**
+     * A field that takes the focus on mount in one row that is not on screen.
+     */
+    function FocusingBadge({ value, row }) {
+      return h('div', { className: 'badge', style: badgeStyle }, value,
+        row === 60 ? h('input', { autoFocus: true }) : null);
+    }
+
+    /**
+     * A radio group per row.
+     */
+    function RadioBadge({ value, row }) {
+      return h('div', { className: 'badge', style: badgeStyle }, value,
+        h('input', { type: 'radio', name: `group-${row}`, defaultChecked: true }),
+        h('input', { type: 'radio', name: `group-${row}` }));
+    }
+
+    /**
+     * Tells its parent about each mount, and shows what the parent counted.
+     */
+    const CountContext = React.createContext({ count: 0, onMount() {} });
+
+    function CountingBadge({ value }) {
+      const { count, onMount } = useContext(CountContext);
+
+      useEffect(() => {
+        window.htStats.mounted += 1;
+        onMount();
+      }, []);
+
+      return h('div', { className: 'badge', style: badgeStyle }, `${value} ${count}`);
+    }
+
+    const SCENARIOS = {
+      badge: { Renderer: Badge },
+      strict: { Renderer: Badge },
+      inline: { Renderer: null },
+      id: { Renderer: BadgeWithId },
+      throwing: { Renderer: ThrowingBadge },
+      suspending: { Renderer: SuspendingBadge },
+      focusing: { Renderer: FocusingBadge },
+      radio: { Renderer: RadioBadge },
+      counting: { Renderer: CountingBadge },
+      fixed: { Renderer: Badge, props: { fixedColumnsStart: 1 } },
+      merged: {
+        Renderer: Badge,
+        props: { mergeCells: [{ row: 0, col: 0, rowspan: 1, colspan: 2 }] },
+        firstText: 'x'.repeat(80),
+      },
+    };
+    const { Renderer, props, firstText } = SCENARIOS[scenario];
+
+    /**
+     * Builds rows of a short text, a number that decides the height, and a plain value.
+     */
+    window.buildData = (textLength, rows = rowCount) => Array.from({ length: rows }, (_, row) => [
+      row === 0 && firstText ? firstText : 'x'.repeat(textLength + (row % 5)), row, 'plain',
+    ]);
+
+    function App() {
+      const table = useRef(null);
+      const [data, setData] = useState(() => window.buildData(12));
+      const [label, setLabel] = useState('');
+      const [count, setCount] = useState(0);
+
+      useEffect(() => {
+        window.hot = table.current.hotInstance;
+        window.setGridData = setData;
+        window.setLabel = setLabel;
+      }, []);
+
+      return h(CountContext.Provider, { value: { count, onMount: () => setCount(previous => previous + 1) } },
+        h(LabelContext.Provider, { value: label },
+          h(HotTable, {
+            ref: table,
+            className: `ht-theme-${window.htTheme}`,
+            data,
+            width: 700,
+            height: 400,
+            rowHeaders: true,
+            colHeaders: true,
+            autoRowSize: true,
+            manualColumnResize: true,
+            manualRowResize: true,
+            licenseKey: window.htTestLicenseKey,
+            ...props,
+          },
+          h(HotColumn, { data: 0, renderer: Renderer ?? (cell => h(Badge, cell)) }),
+          h(HotColumn, { data: 1, renderer: Box }),
+          h(HotColumn, { data: 2 }))));
+    }
+
+    const app = h(App);
+
+    window.reactRoot = ReactDOM.createRoot(document.getElementById('root'));
+    window.reactRoot.render(scenario === 'strict' ? h(React.StrictMode, null, app) : app);
+  </script>
+</body>
+</html>
