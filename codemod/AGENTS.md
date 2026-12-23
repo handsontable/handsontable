@@ -1270,7 +1270,7 @@ change one, because the guides are not always exact.
   `--from` is below 10.0 (`isBeforeSharedNumbers()`).
   `belowLineOf()` in `dependencies.mjs` asks the `handsontable` range of the same `package.json` (the section of the wrapper
   first, a peer range last), so the "Run the tool with --from" hint never names 3.1, in a run from any version. A wrapper
-  alone gets `OLDEST_WRAPPER_LINE`. No wrapper has an 8.0.0, so the 8.0 bump sets them to 8.4.0.
+  alone, or next to a grid that is not below `--from`, gets `OLDEST_WRAPPER_LINE`. No wrapper has an 8.0.0, so the 8.0 bump sets them to 8.4.0.
 - **The typings before 11.0 have no `exports` map.** `derive-type-map.mjs` reads them. Its `spaceChanged` list holds the
   one removal it does not call a removal: `Handsontable.DefaultSettings` stayed a value and lost its type
   (`8.0.0/ns-default-settings`).

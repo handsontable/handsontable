@@ -278,6 +278,8 @@ How versions are chosen:
 
 ### Fixed
 
+- A run from below 11.0 no longer slows down with the square of the file size. The check for `registerAllModules()` read the
+  imports of a file again for every call in it.
 - A range such as `@handsontable/react: ^3.1.3` is no longer called "below --from" in a run from below 10.0. The wrappers had
   version numbers of their own before 8.4.0.
 - The HyperFormula texts of 12.0 and 15.0 also link the guide from HyperFormula 0.6 to 1.0.

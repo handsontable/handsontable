@@ -2615,12 +2615,12 @@ function findPluginRegistrations(env, name) {
  * @param {Env} env Part state.
  * @param {object} path NodePath of a call.
  * @param {Set<string>} names The function names that count.
+ * @param {{imports: object[], required: object}} sources What the part imports and requires from Handsontable. The
+ * caller reads it once, because each read walks the whole tree.
  * @returns {boolean} `true` for a call of the Handsontable function.
  */
-function isRegisterAllCall(env, path, names) {
+function isRegisterAllCall(env, path, names, { imports, required }) {
   const callee = unwrapNode(path.node.callee);
-  const imports = getImportedBindings(env.j, env.root, isHandsontableModule).filter(item => item.kind === 'value');
-  const required = requireBindings(env, isHandsontableModule);
 
   if (callee.type === 'Identifier') {
     const bound = lookup(path.get('callee'), callee.name);
@@ -2677,7 +2677,13 @@ function registersThrough(ctx, names) {
   const calls = [j.CallExpression, j.OptionalCallExpression].filter(Boolean)
     .flatMap(type => env.find(type).paths());
 
-  if (calls.some(path => isRegisterAllCall(env, path, names)) || findRequires(j, root, 'handsontable').length > 0) {
+  const sources = {
+    imports: getImportedBindings(j, root, isHandsontableModule).filter(item => item.kind === 'value'),
+    required: requireBindings(env, isHandsontableModule),
+  };
+
+  if (calls.some(path => isRegisterAllCall(env, path, names, sources))
+    || findRequires(j, root, 'handsontable').length > 0) {
     return true;
   }
 

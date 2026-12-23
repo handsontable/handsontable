@@ -259,13 +259,17 @@ describe('a wrapper with a version number of its own, before 8.4.0', () => {
     ['the grid next to it', { handsontable: '^7.4.0', '@handsontable/react': '^3.0.0' }, '7.4'],
     ['the grid next to it, not the number of the wrapper',
       { handsontable: '^8.4.0', '@handsontable/angular': '^7.0.0' }, '8.4'],
+    ['the oldest version when the grid next to it is not below',
+      { handsontable: '^11.0.0', '@handsontable/react': '^3.1.3' }, '7.0'],
     ['the oldest version when it stands alone', { '@handsontable/react': '^3.0.0' }, '7.0'],
   ]) {
     it(`names ${title} in the advice of a run from 11.0`, async() => {
       await migrate({
         'package.json': pkg({ dependencies }),
       }, { from: '11.0', to: '12.0' }, async({ result, read }) => {
-        assert.deepEqual(JSON.parse(await read('package.json')).dependencies, dependencies);
+        const wrapper = Object.keys(dependencies).find(name => name !== 'handsontable');
+
+        assert.equal(JSON.parse(await read('package.json')).dependencies[wrapper], dependencies[wrapper]);
         assert.equal(belowOf(result).length, 1);
         assert.ok(belowOf(result)[0].message.endsWith(`--from ${line}.`), belowOf(result)[0].message);
       });

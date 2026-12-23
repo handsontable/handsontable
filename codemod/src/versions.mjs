@@ -160,7 +160,8 @@ export const EARLIER_GUIDES = [
 const WRAPPERS_WITH_OWN_NUMBERS = new Set(['@handsontable/react', '@handsontable/angular', '@handsontable/vue']);
 
 /**
- * The line to run the tool from for such a wrapper when no `handsontable` range stands next to it. It is the oldest one
+ * The line to run the tool from for such a wrapper when no `handsontable` range below `--from` stands
+ * next to it. It is the oldest one
  * the tool migrates from, because the number of the wrapper does not say which grid it ran with.
  */
 export const OLDEST_WRAPPER_LINE = '7.0';
