@@ -1023,7 +1023,8 @@ function isValueKind(property, value, expected) {
   }
 
   if (!node) {
-    return false;
+    // `<HotTable formulas />`: an attribute with no value is `true` in JSX.
+    return expected === true && property?.type === 'JSXAttribute';
   }
 
   switch (expected) {

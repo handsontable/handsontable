@@ -11,7 +11,9 @@ import { redact } from '../lib/redact.mjs';
 import { rewrites } from '../lib/safety.mjs';
 import { problemsOf } from '../lib/validate.mjs';
 import { BELOW_FROM_RULE_ID, SKIPPED_RULE_ID } from '../report.mjs';
-import { hasOwnWrapperNumbers, lineBelowFrom, minimumOfRange } from '../versions.mjs';
+import {
+  OLDEST_WRAPPER_LINE, hasOwnWrapperNumbers, isBeforeSharedNumbers, lineBelowFrom, minimumOfRange,
+} from '../versions.mjs';
 import { registersAllModules } from './detect.mjs';
 
 /**
@@ -392,23 +394,29 @@ const belowFrom = new WeakMap();
 
 /**
  * The line of a range that sits below `--from`, or `null` when it does not. The range of a wrapper with a numbering of
- * its own cannot be compared, so the `handsontable` range of the same `package.json` decides, and its line is the one
- * to run the tool from. With no such range, the wrapper counts as part of the project.
+ * its own does not name a line the tool can run from, so the `handsontable` range that it is installed with gives the
+ * line: the one of the same section first, and a peer range last. Below `--from 10.0` that range also decides whether the
+ * wrapper is below at all, because until then the wrapper can belong to the line of `--from`.
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {string} section The section that declares the package.
  * @param {string} name The package name.
  * @param {string} range Its range.
  * @returns {string|null} The line, or `null`.
  */
-function belowLineOf(ctx, name, range) {
-  if (!hasOwnWrapperNumbers(name, range, ctx.fromText)) {
-    return lineBelowFrom(range, ctx.fromText);
+function belowLineOf(ctx, section, name, range) {
+  const own = lineBelowFrom(range, ctx.fromText);
+
+  if (own === null || !hasOwnWrapperNumbers(name, range)) {
+    return own;
   }
 
-  return SECTIONS.map(section => sectionOf(ctx.root, section).handsontable)
-    .filter(core => typeof core === 'string')
-    .map(core => lineBelowFrom(core, ctx.fromText))
-    .find(line => line !== null) ?? null;
+  const core = [section, 'dependencies', 'devDependencies', ...SECTIONS]
+    .map(candidate => sectionOf(ctx.root, candidate).handsontable)
+    .find(candidate => typeof candidate === 'string');
+  const line = core === undefined ? null : lineBelowFrom(core, ctx.fromText);
+
+  return isBeforeSharedNumbers(ctx.fromText) ? line : line ?? OLDEST_WRAPPER_LINE;
 }
 
 /**
@@ -541,7 +549,8 @@ function bump(ctx, rule) {
       }
 
       const plan = planRange(current, target);
-      const line = plan.action === 'rewrite' || plan.action === 'manual' ? belowLineOf(ctx, name, current) : null;
+      const line = plan.action === 'rewrite' || plan.action === 'manual'
+        ? belowLineOf(ctx, section, name, current) : null;
 
       if (line) {
         reportBelowFrom(ctx, { name, range: current, line });
@@ -732,7 +741,8 @@ function reportCdnPins(ctx, rule) {
         ?? new RegExp(`/${escaped}/([0-9]+\\.[0-9]+\\.[0-9]+[^/?#]*)/`).exec(url);
 
       if (pinned && rangeAdmits(pinned[1], target) !== true) {
-        const below = !hasOwnWrapperNumbers(name, pinned[1], ctx.fromText) && lineBelowFrom(pinned[1], ctx.fromText)
+        const isOwnLine = isBeforeSharedNumbers(ctx.fromText) && hasOwnWrapperNumbers(name, pinned[1]);
+        const below = !isOwnLine && lineBelowFrom(pinned[1], ctx.fromText)
           ? ` This URL is below --from ${ctx.fromText}, so the earlier steps were not checked for this page. `
             + 'Follow the earlier migration guides for it.'
           : '';
@@ -1191,6 +1201,17 @@ function reportMissing(ctx, rule) {
   for (const item of Array.isArray(rule.reportMissing) ? rule.reportMissing : []) {
     if (declares(ctx.root, item.name) || !dependsOnAny(ctx.root, item.onlyIfDependsOn)
       || (item.whenFact && !hasFactFor(ctx, item.whenFact))) {
+      continue;
+    }
+
+    const above = item.aboveMessage ? declaredAbove(ctx, item.name) : null;
+
+    if (above) {
+      ctx.report({
+        ruleId: rule.id,
+        severity: 'manual',
+        message: item.aboveMessage.replace('{range}', () => redact(above.range)).replace('{file}', () => above.file),
+      });
       continue;
     }
 

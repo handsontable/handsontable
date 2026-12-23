@@ -37,7 +37,7 @@ How versions are chosen:
   holds them merges their entries for the same spot, also when a rule lists more than five matches as one entry.
 - Three migrations below 10.0, so a project on 7.0 or later runs through to 19.0. The oldest version the tool migrates
   from is 7.0. They rewrite only the package ranges.
-  - 7.x to 8.0 (`versions/8.0.0/`): 33 rules. It reports the removed index hooks, `RecordTranslator`, the Gantt Chart, the
+  - 7.x to 8.0 (`versions/8.0.0/`): 34 rules. It reports the removed index hooks, `RecordTranslator`, the Gantt Chart, the
     changed move methods, hooks with other parameters, and code that relied on the data by reference.
   - 8.x to 9.0 (`versions/9.0.0/`): 16 rules. It reports `formulas` without a HyperFormula engine, the removed methods of
     the plugin, formula strings that HyperFormula does not accept, and the two removed plugins.

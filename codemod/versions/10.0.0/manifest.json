@@ -6,6 +6,9 @@
     "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-9.0-to-10.0",
     "source": "docs/content/guides/upgrade-and-migration/migrating-from-9.0-to-10.0/migrating-from-9.0-to-10.0.md"
   },
+  "inlineScriptChecks": [
+    "beforeRender and afterRender"
+  ],
   "include": [
     "rules/dependencies.json",
     "rules/detect.json"
@@ -29,7 +32,7 @@
       "heading": "Adapt to the Handsontable hooks changes",
       "kind": "behavior",
       "partial": true,
-      "reason": "The rule reports the two hooks in a file that also uses a cells property. It does not see a listener that sets the property in another file."
+      "reason": "The rule reports the two hooks in a script that also sets a cells property. It does not see a listener that sets the property in another file, or a hook that only a template binds."
     }
   ]
 }

@@ -197,7 +197,7 @@ For the 7.x to 8.0 migration, the codemod reports:
 For the 8.x to 9.0 migration, the codemod reports:
 
 - A `formulas` option with no HyperFormula engine, a missing `hyperformula` package, and the methods that 9.0 removed from the `Formulas` plugin.
-- Formulas in strings that HyperFormula does not accept. The codemod never changes a formula, and it does not see the ones you load from a server or a database.
+- Formulas in strings that HyperFormula does not accept. The codemod never changes a formula, and it does not see the ones in a file that does not use Handsontable, or the ones you load from a server or a database.
 - The `headerTooltips` and `observeChanges` options, and the `afterChangesObserved` hook.
 - Places to review: the `beforeAutofill` and `afterAutofill` hooks, whose parameters changed.
 

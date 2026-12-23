@@ -569,7 +569,7 @@ manual text that names its replacement. `add` items take `name*`, `range*`, `onl
 name or a non-empty list; the item applies when the `package.json` declares one of them, and the section it adds to
 is the one that holds the first of them), `whenFact`. `reportMissing` items (the package
 is not declared) take `name*`, `range` (named in the message as a safe start), `shippedIn` (the release that shipped
-`range`, 17.1.0 when left out), `whenFact`, `onlyIfDependsOn`, `message`. `reportPresent` items (the package is
+`range`, 17.1.0 when left out), `whenFact`, `onlyIfDependsOn`, `message`, `aboveMessage` (the text when a `package.json` above declares the package). `reportPresent` items (the package is
 declared) take `name*`, `message*`, `unlessRange` (no report when every section that declares the package gives a range
 that can resolve to this one; a spec with no version in it is still reported), `whenFact`, `unlessFact` (no report when phase 1 found the fact),
 `mergeKey` (items of several versions with the same key report once, and the latest text wins), `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
@@ -1266,9 +1266,11 @@ names was run in a browser on the published 7.4.2, 8.0.0, 8.4.0, 9.0.2, 10.0.0, 
 change one, because the guides are not always exact.
 
 - **The wrappers had version numbers of their own before 8.4.0** (react 3 to 5, angular 3 to 7, vue 3 to 6), so
-  `hasOwnWrapperNumbers()` in `versions.mjs` keeps `lineBelowFrom()` away from such a range while `--from` is below 10.0.
-  `belowLineOf()` in `dependencies.mjs` then asks the `handsontable` range of the same `package.json`, so the "Run the tool
-  with --from" hint never names 3.1. No wrapper has an 8.0.0, so the 8.0 bump sets them to 8.4.0.
+  `hasOwnWrapperNumbers()` in `versions.mjs` marks such a range, and it does not count as below `--from` by itself while
+  `--from` is below 10.0 (`isBeforeSharedNumbers()`).
+  `belowLineOf()` in `dependencies.mjs` asks the `handsontable` range of the same `package.json` (the section of the wrapper
+  first, a peer range last), so the "Run the tool with --from" hint never names 3.1, in a run from any version. A wrapper
+  alone gets `OLDEST_WRAPPER_LINE`. No wrapper has an 8.0.0, so the 8.0 bump sets them to 8.4.0.
 - **The typings before 11.0 have no `exports` map.** `derive-type-map.mjs` reads them. Its `spaceChanged` list holds the
   one removal it does not call a removal: `Handsontable.DefaultSettings` stayed a value and lost its type
   (`8.0.0/ns-default-settings`).
@@ -1283,8 +1285,13 @@ change one, because the guides are not always exact.
   could not tell an old listener from a new one.
 - **`uses-legacy-formulas` is not `uses-formulas`.** `18.0.0/dependency-hyperformula` adds a package for the second one, and
   code with `formulas: true` needs an engine first. The detect rule sets the fact with `emitsFact`.
-- **`10.0.0/cell-mouse-hooks` needs a read or a write of `cells`**, not a parameter name. It skips the `cells` option,
-  `row.cells[0]` of the DOM, and an object literal that holds `cells`.
+- **`10.0.0/cell-mouse-hooks` needs a write to `cells`** (`controller.cells = `, `controller['cells'] = `), because setting it
+  is the only use that blocked a selection. A read or a destructured `cells` is mostly the `cells` option or a DOM row.
+- **The two formula rules skip quoted text and are linear**: each part of the pattern is `[^"]*(?:"[^"]*"[^"]*)*`, which has
+  one way to match. They run in a file that uses Handsontable only, and the `notAutomated` entry says so. `UNIQUE` and
+  `XIRR` stay out of the list, because HyperFormula 3.4 added them and the advice of a full run admits it.
+- **The removed index hooks and `formulas: true` need an option object** (`requires: "option-object"`), because `hiddenRow`
+  and `formulas` are common names of a project's own objects.
 - The HyperFormula rule of 10.0 shares the `mergeKey` of 12.0 and 15.0, whose texts name the 0.6 guide too, because a
   longer run shows only the last text.
 

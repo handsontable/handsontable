@@ -232,4 +232,18 @@ describe('a project below 10.0 runs through to the current release', () => {
       assert.match(formulas[0].message, /raise it to \^1\.1\.0/);
     });
   });
+
+  it('points at the range of the root when a workspace package needs HyperFormula', async() => {
+    await withProject({
+      'package.json': packageOf({ hyperformula: '^0.6.2' }),
+      'packages/a/package.json': packageOf({ handsontable: '^8.4.0' }),
+      'packages/a/grid.js': 'import Handsontable from \'handsontable\';\n\nnew Handsontable(el, { formulas: true });\n',
+    }, async(dir) => {
+      const { report } = await run({ cwd: dir, from: '8.4', to: '9.0', allowDirty: true });
+      const entries = report.entries.filter(entry => entry.ruleId === '9.0.0/dependency-hyperformula-missing');
+
+      assert.equal(entries.length, 1);
+      assert.match(entries[0].message, /^Check the hyperformula range \^0\.6\.2 in package\.json\./);
+    });
+  });
 });

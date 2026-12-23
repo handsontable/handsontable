@@ -160,6 +160,12 @@ export const EARLIER_GUIDES = [
 const WRAPPERS_WITH_OWN_NUMBERS = new Set(['@handsontable/react', '@handsontable/angular', '@handsontable/vue']);
 
 /**
+ * The line to run the tool from for such a wrapper when no `handsontable` range stands next to it. It is the oldest one
+ * the tool migrates from, because the number of the wrapper does not say which grid it ran with.
+ */
+export const OLDEST_WRAPPER_LINE = '7.0';
+
+/**
  * The oldest version the manifests cover: the lowest `from` of all of them, read as the start of its line.
  *
  * @param {Array<{from: string}>} manifests All loaded manifests.
@@ -295,21 +301,28 @@ export function lineBelowFrom(range, fromText) {
 }
 
 /**
- * Tell whether the range of a wrapper package is on the numbering the wrappers had before 8.4.0, when their versions
- * did not follow the grid: `@handsontable/react` 3 to 5, `@handsontable/angular` 3 to 7, and `@handsontable/vue` 3 to 6
- * ran with Handsontable 7 to 9. Such a range says nothing about the version of the grid, so `lineBelowFrom()` must not
- * compare it with `--from`. From 10.0 on, a project has wrappers that follow the grid.
+ * Whether a range of a wrapper package uses the version numbers it had before 8.4.0: `@handsontable/react` 3 to 5,
+ * `@handsontable/angular` 3 to 7, and `@handsontable/vue` 3 to 6 ran with Handsontable 7 and 8. Such a range says
+ * nothing about the version of the grid.
  *
  * @param {string} name A package name.
  * @param {string} range Its dependency range.
- * @param {string|undefined} fromText The `--from` text of the run.
- * @returns {boolean} `true` when the range cannot be compared with `--from`.
+ * @returns {boolean} `true` when the number is not a version of the grid.
  */
-export function hasOwnWrapperNumbers(name, range, fromText) {
+export function hasOwnWrapperNumbers(name, range) {
   const minimum = minimumOfRange(range);
 
-  return Boolean(minimum && fromText) && WRAPPERS_WITH_OWN_NUMBERS.has(name) && parseVersion(minimum).major < 8
-    && parseVersion(fromText).major < 10;
+  return minimum !== null && WRAPPERS_WITH_OWN_NUMBERS.has(name) && parseVersion(minimum).major < 8;
+}
+
+/**
+ * Whether a run starts on a line that a wrapper with a numbering of its own can belong to.
+ *
+ * @param {string|undefined} fromText The `--from` text of the run.
+ * @returns {boolean} `true` below 10.0.
+ */
+export function isBeforeSharedNumbers(fromText) {
+  return Boolean(fromText) && parseVersion(fromText).major < 10;
 }
 
 /**

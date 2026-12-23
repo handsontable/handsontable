@@ -6,6 +6,10 @@
     "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-7.4-to-8.0",
     "source": "docs/content/guides/upgrade-and-migration/migrating-from-7.4-to-8.0/migrating-from-7.4-to-8.0.md"
   },
+  "inlineScriptChecks": [
+    "hooks that 8.0 removed or changed",
+    "moveRows() and moveColumns() calls"
+  ],
   "include": [
     "rules/dependencies.json",
     "rules/types.json",
@@ -37,13 +41,20 @@
       "heading": "Data reference and the ObserveChanges plugin",
       "kind": "behavior",
       "partial": true,
-      "reason": "The rules report a write into the direct result of a getSourceData() method. They do not see a change to the array you passed as data that a render() call follows, or a write through a variable. Use the API methods for both."
+      "reason": "The rules report a write into the direct result of a getSourceData() method. They do not see a change to the array you passed as data that a render() call follows, or a write through a variable. Use the API methods for both. getSourceData() with a range of cells returns only the columns that the grid shows now, and no rule reports it."
     },
     {
       "guide": "cell-selection",
       "heading": "Cell selection",
       "kind": "behavior",
       "reason": "A click on the top left corner now selects all cells, and before it selected the first one. No pattern in your code shows that your users rely on it."
+    },
+    {
+      "guide": "using-the-minsparerows-option-with-the-trimrows-plugin",
+      "heading": "Using the minSpareRows option with the TrimRows plugin",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rule reads the options in your scripts. It does not see the two options set as attributes in a Vue or Angular template."
     }
   ]
 }

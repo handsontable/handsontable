@@ -410,7 +410,7 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 
 | Migration | Rules | Rewrite | Report |
 |---|---|---|---|
-| 7.x to 8.0 | 33 | 1 | 32 |
+| 7.x to 8.0 | 34 | 1 | 33 |
 | 8.x to 9.0 | 16 | 1 | 15 |
 | 9.x to 10.0 | 5 | 1 | 4 |
 | 10.x to 11.0 | 24 | 1 | 23 |
@@ -443,7 +443,7 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 7 | 48 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 130 | Code that needs a decision. It only reports. |
+| `detect` | 0 | 131 | Code that needs a decision. It only reports. |
 | `dependency` | 15 | 13 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
 | `custom` | 4 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` and the three rules of 13.0 rewrite where the change is certain and report the rest. The two sanitizer rules of 18.1 only report. |
 
@@ -510,8 +510,8 @@ The migration follows the guide `migration-from-8.4-to-9.0`. The tool raises the
   no `hyperformula` when the code uses one of them.
 - The seven methods that left the `formulas` plugin, with the replacement of each.
 - Formulas written as strings: a function that HyperFormula names in another way or does not have, a semicolon between
-  arguments, and `CEILING()` with one argument. The tool never changes a formula, and it does not see one that comes from
-  a server or a database.
+  arguments, and `CEILING()` with one argument. The tool never changes a formula, and it does not see one in a file that
+  does not use Handsontable, or one that comes from a server or a database.
 - The `headerTooltips` and `observeChanges` options, their plugins and types, and the `afterChangesObserved` hook.
 - `hot-formula-parser` imported by your code and not declared in `package.json`.
 - To review: `beforeAutofill` and `afterAutofill`, whose parameters changed.
@@ -524,7 +524,7 @@ The migration follows the guide `migration-from-9.0-to-10.0`. The tool raises th
 - To review: `beforeRender` and `afterRender`. The old hooks are `beforeViewRender` and `afterViewRender` now, and the old
   names have a new meaning, so the tool does not rename them. Also a `hyperformula` range that admits only versions below
   1.0. A run that goes on to 12.0 or 15.0 lists the range once, with the later text.
-- `beforeOnCellMouseDown` and `beforeOnCellMouseOver` in a file that uses the `cells` property, which is `cell` now.
+- `beforeOnCellMouseDown` and `beforeOnCellMouseOver` in a file that sets the `cells` property, which is `cell` now.
 
 The new defaults of `autoWrapRow`, `autoWrapCol`, and the copy limits have no rule, because a rule would report almost
 every grid. They are listed under "Changes with no rule".

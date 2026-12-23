@@ -240,12 +240,35 @@ describe('a wrapper with a version number of its own, before 8.4.0', () => {
     });
   });
 
-  it('compares the range as before from --from 10.0 on', async() => {
+  it('judges the wrapper by the installed grid, not by a peer range', async() => {
     await migrate({
-      'package.json': pkg({ dependencies: { handsontable: '^10.0.0', '@handsontable/react': '^3.1.3' } }),
-    }, { from: '10.0', to: '11.0' }, async({ result, read }) => {
-      assert.equal(JSON.parse(await read('package.json')).dependencies['@handsontable/react'], '^3.1.3');
-      assert.equal(belowOf(result).length, 1);
+      'package.json': pkg({
+        peerDependencies: { handsontable: '^7.0.0' },
+        devDependencies: { handsontable: '^8.4.0', '@handsontable/react': '^4.0.0' },
+      }),
+    }, { from: '8.4', to: '9.0' }, async({ result, read }) => {
+      assert.deepEqual(JSON.parse(await read('package.json')).devDependencies, {
+        handsontable: '^9.0.0', '@handsontable/react': '^9.0.0',
+      });
+      assert.doesNotMatch(belowOf(result).map(entry => entry.message).join('\n'), /@handsontable\/react/);
     });
   });
+
+  // From 10.0 on such a wrapper is always too old, and its own number is no version the tool can run from.
+  for (const [title, dependencies, line] of [
+    ['the grid next to it', { handsontable: '^7.4.0', '@handsontable/react': '^3.0.0' }, '7.4'],
+    ['the grid next to it, not the number of the wrapper',
+      { handsontable: '^8.4.0', '@handsontable/angular': '^7.0.0' }, '8.4'],
+    ['the oldest version when it stands alone', { '@handsontable/react': '^3.0.0' }, '7.0'],
+  ]) {
+    it(`names ${title} in the advice of a run from 11.0`, async() => {
+      await migrate({
+        'package.json': pkg({ dependencies }),
+      }, { from: '11.0', to: '12.0' }, async({ result, read }) => {
+        assert.deepEqual(JSON.parse(await read('package.json')).dependencies, dependencies);
+        assert.equal(belowOf(result).length, 1);
+        assert.ok(belowOf(result)[0].message.endsWith(`--from ${line}.`), belowOf(result)[0].message);
+      });
+    });
+  }
 });

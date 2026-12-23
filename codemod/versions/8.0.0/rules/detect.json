@@ -8,7 +8,7 @@
       "files": [
         "js"
       ],
-      "requires": "hot-file",
+      "requires": "option-object",
       "guide": "modifyrow-unmodifyrow-modifycol-unmodifycol",
       "match": {
         "anyOf": [
@@ -21,8 +21,18 @@
             ]
           },
           {
-            "regex": "^(?:modifyRow|modifyCol|unmodifyRow|unmodifyCol)$",
-            "in": "strings",
+            "call": [
+              "addHook",
+              "addHookOnce",
+              "removeHook",
+              "hasHook",
+              "runHooks"
+            ],
+            "argIndex": 0,
+            "argMatches": "^(?:modifyRow|modifyCol|unmodifyRow|unmodifyCol)$"
+          },
+          {
+            "regex": "\\bhooks\\s*\\.\\s*(?:add|once|remove|has|run)\\s*\\(\\s*['\"`](?:modifyRow|modifyCol|unmodifyRow|unmodifyCol)['\"`]",
             "code": true
           }
         ]
@@ -67,7 +77,7 @@
       "files": [
         "js"
       ],
-      "requires": "hot-file",
+      "requires": "option-object",
       "guide": "handsontables-hiddenrow-and-hiddencolumn-hooks",
       "match": {
         "anyOf": [
@@ -78,8 +88,18 @@
             ]
           },
           {
-            "regex": "^(?:hiddenRow|hiddenColumn)$",
-            "in": "strings",
+            "call": [
+              "addHook",
+              "addHookOnce",
+              "removeHook",
+              "hasHook",
+              "runHooks"
+            ],
+            "argIndex": 0,
+            "argMatches": "^(?:hiddenRow|hiddenColumn)$"
+          },
+          {
+            "regex": "\\bhooks\\s*\\.\\s*(?:add|once|remove|has|run)\\s*\\(\\s*['\"`](?:hiddenRow|hiddenColumn)['\"`]",
             "code": true
           }
         ]
@@ -123,7 +143,7 @@
       "files": [
         "js"
       ],
-      "requires": "hot-file",
+      "requires": "option-object",
       "guide": "removals",
       "match": {
         "anyOf": [
@@ -131,8 +151,18 @@
             "property": "skipLengthCache"
           },
           {
-            "regex": "^skipLengthCache$",
-            "in": "strings",
+            "call": [
+              "addHook",
+              "addHookOnce",
+              "removeHook",
+              "hasHook",
+              "runHooks"
+            ],
+            "argIndex": 0,
+            "argMatches": "^(?:skipLengthCache)$"
+          },
+          {
+            "regex": "\\bhooks\\s*\\.\\s*(?:add|once|remove|has|run)\\s*\\(\\s*['\"`](?:skipLengthCache)['\"`]",
             "code": true
           }
         ]
@@ -188,7 +218,7 @@
       "files": [
         "js"
       ],
-      "requires": "hot-file",
+      "requires": "option-object",
       "guide": "removals",
       "match": {
         "anyOf": [
@@ -197,7 +227,7 @@
           },
           {
             "call": "getPlugin",
-            "argMatches": "^ganttChart$"
+            "argMatches": "^[Gg]anttChart$"
           }
         ]
       },
@@ -511,7 +541,7 @@
         "allOf": [
           {
             "call": "getPlugin",
-            "argMatches": "^trimRows$"
+            "argMatches": "^[Tt]rimRows$"
           },
           {
             "property": [
@@ -541,7 +571,7 @@
         "allOf": [
           {
             "call": "getPlugin",
-            "argMatches": "^manualColumnMove$"
+            "argMatches": "^[Mm]anualColumnMove$"
           },
           {
             "property": "manualColumnFreeze"
@@ -618,6 +648,10 @@
           {
             "regex": "\\baddClass\\s*\\([^()]*\\bhandsontableInput\\b",
             "code": true
+          },
+          {
+            "regex": "\\bsetAttribute\\s*\\(\\s*['\"`]class['\"`]\\s*,\\s*['\"`][^'\"`]*\\bhandsontableInput\\b",
+            "code": true
           }
         ]
       },
@@ -687,7 +721,7 @@
             "code": true
           },
           {
-            "regex": "\\.\\s*getSourceData(?:AtRow|AtCol|AtCell|Array)?\\s*\\((?:[^()]|\\([^()]*\\))*\\)(?:\\s*\\[[^\\]\\n]*\\])*\\s*\\.\\s*(?:push|pop|shift|unshift|splice|sort|reverse)\\s*\\(",
+            "regex": "\\.\\s*getSourceData(?:AtRow|AtCol|AtCell|Array)?\\s*\\((?:[^()]|\\([^()]*\\))*\\)(?:\\s*\\[[^\\]\\n]*\\])*\\s*\\??\\.\\s*(?:push|pop|shift|unshift|splice|sort|reverse)\\s*\\(",
             "code": true
           }
         ]
@@ -732,6 +766,33 @@
       "message": "Check that this code accepts a row or column index of -1. From 8.0 on, a selection made from a header includes the header, so its start index is negative.",
       "example": {
         "after": "hot.getSelectedLast().map(index => Math.max(0, index));"
+      }
+    },
+    {
+      "id": "8.0.0/selection-negative-indexes-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "guide": "selection-range-can-have-negative-indexes",
+      "message": "Check that this code accepts a row or column index of -1. From 8.0 on, a selection made from a header includes the header, so its start index is negative.",
+      "files": [
+        "template"
+      ],
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "afterSelection",
+              "afterSelectionByProp",
+              "afterSelectionEnd",
+              "afterSelectionEndByProp"
+            ]
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:after-selection|after-selection-by-prop|after-selection-end|after-selection-end-by-prop|afterSelection|afterSelectionByProp|afterSelectionEnd|afterSelectionEndByProp)(?=[\\s=)])",
+            "code": true
+          }
+        ]
       }
     }
   ]

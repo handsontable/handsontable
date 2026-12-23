@@ -43,6 +43,7 @@ const REVIEW = [
   '8.0.0/set-data-at-row-prop',
   '8.0.0/source-data-write',
   '8.0.0/selection-negative-indexes',
+  '8.0.0/selection-negative-indexes-template',
   '9.0.0/autofill-hooks',
   '9.0.0/autofill-hooks-template',
   '10.0.0/render-hooks',

@@ -6,6 +6,10 @@
     "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-8.4-to-9.0",
     "source": "docs/content/guides/upgrade-and-migration/migrating-from-8.4-to-9.0/migrating-from-8.4-to-9.0.md"
   },
+  "inlineScriptChecks": [
+    "the formulas option and formula strings",
+    "headerTooltips and observeChanges"
+  ],
   "include": [
     "rules/dependencies.json",
     "rules/types.json",
@@ -18,7 +22,7 @@
       "heading": "Available functions",
       "kind": "behavior",
       "partial": true,
-      "reason": "The rules read the formulas written as strings in your code. They do not see a formula that comes from a server, a database, a file, or a string built at run time. Check your stored formulas with the tables of the guide."
+      "reason": "The rules read the formulas written as strings in a file that uses Handsontable. They do not see a formula in a separate data file, or one that comes from a server, a database, or a string built at run time. UNIQUE() and XIRR() are not reported, because HyperFormula has them from 3.4 on. Check your stored formulas with the tables of the guide."
     }
   ]
 }

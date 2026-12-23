@@ -15,6 +15,26 @@ const HEAD = 'import Handsontable from \'handsontable\';\nnew Handsontable(el, {
  * @type {Record<string, {positive: string, negative: string}>}
  */
 const SAMPLES = {
+  '8.0.0/modify-index-hooks': {
+    positive: 'new Handsontable(el, { modifyRow: row => row });',
+    negative: 'export const actions = { modifyRow: row => row };',
+  },
+  '8.0.0/hidden-index-hooks': {
+    positive: 'new Handsontable(el, { hiddenRow: row => row === 1 });',
+    negative: 'export const state = { hiddenRow: 3 };',
+  },
+  '8.0.0/skip-length-cache': {
+    positive: 'new Handsontable(el, { skipLengthCache: () => true });',
+    negative: 'export const cache = { skipLengthCache: true };',
+  },
+  '8.0.0/gantt-chart': {
+    positive: 'new Handsontable(el, { ganttChart: true });',
+    negative: 'export const page = { ganttChart: {} };',
+  },
+  '9.0.0/formulas-without-engine': {
+    positive: 'new Handsontable(el, { formulas: true });',
+    negative: 'export const features = { formulas: true };',
+  },
   '18.0.0/moment-date-format': {
     positive: 'new Handsontable(el, { columns: [{ type: \'date\', dateFormat: \'DD/MM/YYYY\' }] });',
     negative: 'export const field = { dateFormat: \'DD/MM/YYYY\' };',
