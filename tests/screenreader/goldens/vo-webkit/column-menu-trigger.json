@@ -3,10 +3,10 @@
   "scenario": "column-menu-trigger",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-03T11:56:23.266Z"
+    "at": "2026-12-17T15:23:04.680Z"
   },
   "steps": {
     "up-to-header": "",
@@ -16,6 +16,6 @@
     "read-next-header": "age column 3 of 4 menu pop up",
     "read-next-past-button": "city column 4 of 4 menu pop up",
     "read-previous-back": "age column 3 of 4 menu pop up",
-    "activate-header": "age button selected column age selected"
+    "activate-header": "column age selected"
   }
 }

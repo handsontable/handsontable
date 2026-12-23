@@ -1035,7 +1035,7 @@ mark of the grid).
 - `20.0.0/filters-value-list-checkboxes` (guide section 12) reports `.htUIMultipleSelectHot`, an `a` under
   `.htUISelectAll` or `.htUIClearAll` (descendant or child), and, in a selector that starts at `.htUIMultipleSelect`,
   `.htCheckboxRendererLabel`, `.htCheckboxRendererInput`, or a `table`, `tbody`, `tr`, or `td` element. The 20.0
-  classes (`.ht-filters-value-list__item`, `.htUISelectAll button`), `.htUIMultipleSelectSearch`, and the renderer's
+  classes (`.ht-filters-value-list__item`, and `.htUISelectAll` on the button itself), `.htUIMultipleSelectSearch`, and the renderer's
   classes outside the list (a checkbox cell keeps them) stay silent. The selector may wrap over lines between the two parts.
 - `20.0.0/multi-select-editor-shared-controls` (guide section 14) reports a `div` or a `label` in an `li` that follows
   `.ht-multi-select-editor` in the same selector (`li div input`, `li > div > input`, `li label`, `li label[for]`), and
@@ -1162,6 +1162,35 @@ Their fixtures are `detect-autocomplete-list-selector` (css), `-js`, `-class-api
 `detect-list-editor-nested-grid-members`, `-get-editor` (a file with `getEditor('dropdown')` and destructuring from a
 variable, naming neither class), `-negative` (a `HandsontableEditor` subclass, and `getEditor('handsontable')`),
 `-negative-names` (a list editor that names the members only in a comment and in longer names).
+
+The guide section 24 ("Menus are lists, and `hotMenu` is removed") has four rules, with the anchor
+`menus-are-lists-and-hotmenu-is-removed`:
+
+- `20.0.0/menu-list-markup` is a `selector` matcher over stylesheets, js strings, and templates (`requires: "none"` with
+  a `precheck` of the four menu classes). It reports a `table`, `tbody`, `tr`, or `td` element, or `.htCore`,
+  `.ht_master`, `.wtHolder`, `.wtHider`, or `.wtSpreader`, that follows `.htContextMenu`, `.htDropdownMenu` (each also
+  with a `Sub_<name>` suffix), `.htMenu`, or `.htSheetsBarMenu` in the same selector. `.ht-menu__list > li`, `.htItemWrapper`,
+  a `td` of the grid, and a selector list whose `td` belongs to another item stay silent (the branch reads no comma,
+  brace, quote, or semicolon between the class and the element). `.htFiltersConditionsMenu` has a rule of its own. A
+  submenu class built with a template literal (`` `.htContextMenuSub_${name} td` ``) is a known gap.
+- `20.0.0/menu-hot-menu` is a `regex` matcher (`code: true`) over js (`requires: "hot-file"`) for a read of `.hotMenu`,
+  `['hotMenu']`, or a destructuring of `hotMenu` from a variable. A longer name (`hotMenuItems`) stays silent.
+- `20.0.0/menu-table-border-width` is the same kind of rule for a read of `.tableBorderWidth`, `['tableBorderWidth']`, or a
+  destructuring of it. A longer name (`tableBorderWidthPx`) stays silent.
+
+- `20.0.0/menu-legacy-class-names` (`review`, because the legacy names keep working) is a `selector`
+  matcher over stylesheets, js strings, and templates (`requires: "none"` with a `precheck` of the class roots). It reports
+  a 19.x class name of the menus and of the Filters panel that 20.0 keeps as a legacy name: `.htMenu`, `.htContextMenu`,
+  `.htDropdownMenu` (each also with a `Sub_<name>` suffix), `.htSheetsBarMenu`, `.htItemWrapper`, `.htSubmenuIcon`,
+  `.htCustomMenuRenderer`, `.htSelectionDisabled`, the five `.htFiltersMenu*` part classes, `.htFiltersConditionsMenu`,
+  `.htSelectUI`, and the `.htUI*` control classes of the panel. Generic names (`.htSeparator`, `.htDisabled`,
+  `.htSubmenu`, `.current`, `.selected`, `.htMixed`) are left out on purpose: they name other elements too, and a selector
+  for a menu item almost always also names the menu container, which the rule reports. A longer name
+  (`.htUISelectCaption`, `.htMenuBar`) stays silent. The `.htUI*` names may also be a project's own markup, which the
+  theme keeps styling, so the message says such a selector keeps working.
+
+Their fixtures are `detect-menu-list-markup` (css), `-js`, `-negative`, `detect-menu-hot-menu`, `-negative`,
+`detect-menu-table-border-width`, `-negative`, and `detect-menu-legacy-class-names`, `-negative`.
 
 Match only the forms the guide says break, and add the new form to the fixtures of the rule (a positive and a negative
 case) when a section grows. Each fixture has a `report.json` in exact mode. Keep a rule to five matches per fixture file,

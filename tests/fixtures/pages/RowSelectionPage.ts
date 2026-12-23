@@ -442,6 +442,6 @@ export class RowSelectionPage {
     // Every RegExp special character is escaped, backslash included, so a label is matched literally.
     const pattern = typeof label === 'string' ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : label;
 
-    return menu.locator('.ht_master td').filter({ hasText: pattern });
+    return menu.locator('.ht-menu__list > li').filter({ hasText: pattern });
   }
 }

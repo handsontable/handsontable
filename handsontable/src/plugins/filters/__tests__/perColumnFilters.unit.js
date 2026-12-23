@@ -202,7 +202,8 @@ describe('Filters -> per-column filters switch', () => {
       const messages = perColumnWarnings();
 
       expect(messages.length).toBe(1);
-      expect(messages[0]).toContain('Only `false` and the `availableConditions` setting are read there');
+      expect(messages[0]).toContain(
+        'Only `false` and the `availableConditions`, `panel`, and `conditions` settings are read there');
     });
 
     it('should warn without the dropdown menu, and without opening one', () => {

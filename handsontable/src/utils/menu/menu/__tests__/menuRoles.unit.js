@@ -52,15 +52,13 @@ describe('Menu: roles and names', () => {
   }
 
   /**
-   * Collects the master table and every overlay clone table of the menu grid.
+   * Returns the list that holds the items of an open menu.
    *
    * @param {Menu} menu The opened menu.
-   * @returns {object[]} The Walkontable tables.
+   * @returns {HTMLUListElement}
    */
-  function getOwnTables(menu) {
-    return menu.hotMenu.view._wt.wtOverlays.getOverlays(true)
-      .map(overlay => (overlay.name === 'master' ? overlay : overlay.clone?.wtTable))
-      .filter(Boolean);
+  function getItemsList(menu) {
+    return menu.container.querySelector(':scope > ul.ht-menu__list');
   }
 
   beforeEach(() => {
@@ -82,8 +80,8 @@ describe('Menu: roles and names', () => {
 
     const menu = openMenu('contextMenu');
 
-    expect(menu.hotMenu.rootElement.getAttribute('role')).toBe('menu');
-    expect(menu.hotMenu.rootElement.getAttribute('aria-label')).toBe('Context menu');
+    expect(menu.container.getAttribute('role')).toBe('menu');
+    expect(menu.container.getAttribute('aria-label')).toBe('Context menu');
   });
 
   it('should name the dropdown menu with its translated phrase', () => {
@@ -91,8 +89,8 @@ describe('Menu: roles and names', () => {
 
     const menu = openMenu('dropdownMenu');
 
-    expect(menu.hotMenu.rootElement.getAttribute('role')).toBe('menu');
-    expect(menu.hotMenu.rootElement.getAttribute('aria-label')).toBe('Column menu');
+    expect(menu.container.getAttribute('role')).toBe('menu');
+    expect(menu.container.getAttribute('aria-label')).toBe('Column menu');
   });
 
   it('should resolve the name when the menu opens, so it follows a language changed later', () => {
@@ -108,7 +106,7 @@ describe('Menu: roles and names', () => {
     hot.selectCell(0, 0);
     hot.getPlugin('contextMenu').open({ top: 0, left: 0 });
 
-    expect(hot.getPlugin('contextMenu').menu.hotMenu.rootElement.getAttribute('aria-label'))
+    expect(hot.getPlugin('contextMenu').menu.container.getAttribute('aria-label'))
       .toBe('Menu kontekstowe');
   });
 
@@ -116,12 +114,86 @@ describe('Menu: roles and names', () => {
     createGrid();
 
     const menu = openMenu('contextMenu');
-    const alignmentRow = menu.hotMenu.getSourceData().findIndex(item => item.key === 'alignment');
+    const alignmentRow = menu.getItemPositionByKey('alignment');
     const subMenu = menu.openSubMenu(alignmentRow);
 
     expect(subMenu).not.toBe(false);
-    expect(subMenu.hotMenu.rootElement.getAttribute('role')).toBe('menu');
-    expect(subMenu.hotMenu.rootElement.getAttribute('aria-label')).toBe('Alignment');
+    expect(subMenu.container.getAttribute('role')).toBe('menu');
+    expect(subMenu.container.getAttribute('aria-label')).toBe('Alignment');
+  });
+
+  it('should keep an open submenu under `subMenus`, and under the legacy `hotSubMenus` name', () => {
+    createGrid();
+
+    const menu = openMenu('contextMenu');
+    const subMenu = menu.openSubMenu(menu.getItemPositionByKey('alignment'));
+
+    expect(menu.subMenus.alignment).toBe(subMenu);
+    expect(menu.hotSubMenus).toBe(menu.subMenus);
+    expect(menu.hotSubMenus.alignment.isOpened()).toBe(true);
+
+    menu.closeAllSubMenus();
+
+    expect(menu.hotSubMenus).toEqual({});
+  });
+
+  it('should mark collapsed the item that opened a submenu, not the current item, when the submenu closes', () => {
+    createGrid();
+
+    const menu = openMenu('contextMenu');
+    const alignmentRow = menu.getItemPositionByKey('alignment');
+    const rowAboveRow = menu.getItemPositionByKey('row_above');
+
+    // The keys are on "Insert row above" while a hover opens the Alignment submenu.
+    menu.getNavigator().setCurrentPage(rowAboveRow);
+
+    const subMenu = menu.openSubMenu(alignmentRow, { focus: false });
+
+    expect(menu.getItemElement(alignmentRow).getAttribute('aria-expanded')).toBe('true');
+
+    subMenu.close();
+
+    expect(menu.getItemElement(alignmentRow).getAttribute('aria-expanded')).toBe('false');
+    expect(menu.getItemElement(rowAboveRow).hasAttribute('aria-expanded')).toBe(false);
+  });
+
+  it('should make the item that opened a submenu current when the submenu gives it the focus back', () => {
+    createGrid();
+
+    const menu = openMenu('contextMenu');
+    const alignmentRow = menu.getItemPositionByKey('alignment');
+
+    expect(menu.getSelectedIndex()).toBe(-1);
+
+    const subMenu = menu.openSubMenu(alignmentRow, { focus: false });
+
+    subMenu.focus();
+    subMenu.close();
+
+    const anchor = menu.getItemElement(alignmentRow);
+
+    expect(document.activeElement).toBe(anchor);
+    expect(menu.getSelectedIndex()).toBe(alignmentRow);
+    expect(anchor.hasAttribute('data-ht-active')).toBe(true);
+  });
+
+  it('should not open the submenu of an item that disables its selection', () => {
+    createGrid({
+      contextMenu: {
+        items: {
+          more: {
+            name: 'More',
+            disableSelection: true,
+            submenu: { items: [{ key: 'more:one', name: 'One' }] },
+          },
+        },
+      },
+    });
+
+    const menu = openMenu('contextMenu');
+
+    expect(menu.openSubMenu(menu.getItemPositionByKey('more'))).toBe(false);
+    expect(menu.subMenus).toEqual({});
   });
 
   it('should name a submenu by the text of its item when the item name holds markup', () => {
@@ -142,7 +214,7 @@ describe('Menu: roles and names', () => {
     const subMenu = menu.openSubMenu(0);
 
     expect(subMenu).not.toBe(false);
-    expect(subMenu.hotMenu.rootElement.getAttribute('aria-label')).toBe('More & less');
+    expect(subMenu.container.getAttribute('aria-label')).toBe('More & less');
   });
 
   it('should write no name on a menu that was given none, and keep a name its owner wrote', () => {
@@ -154,7 +226,6 @@ describe('Menu: roles and names', () => {
     menu.setMenuItems([{ key: 'one', name: 'One' }]);
     menu.open();
 
-    expect(menu.hotMenu.rootElement).toBe(menu.container);
     expect(menu.container.getAttribute('role')).toBe('menu');
     expect(menu.container.getAttribute('aria-label')).toBe('Named by the owner');
 
@@ -170,59 +241,48 @@ describe('Menu: roles and names', () => {
     unnamedMenu.destroy();
   });
 
-  it('should take the table markup of the menu grid out of the accessibility tree', () => {
+  it('should draw the items as a list, with the list between the menu and its items presentational', () => {
     createGrid();
 
     const menu = openMenu('contextMenu');
-    const tables = getOwnTables(menu);
+    const list = getItemsList(menu);
+    const items = Array.from(list.children);
 
-    // The master table and the eight overlay clones.
-    expect(tables.length).toBeGreaterThan(1);
-
-    tables.forEach((wtTable) => {
-      expect(wtTable.TABLE.getAttribute('role')).toBe('presentation');
-      expect(wtTable.THEAD.getAttribute('role')).toBe('presentation');
-      expect(wtTable.TBODY.getAttribute('role')).toBe('presentation');
-      expect(wtTable.holder.hasAttribute('tabindex')).toBe(false);
-    });
-
-    const rows = Array.from(menu.hotMenu.view._wt.wtTable.TBODY.rows);
-
-    expect(rows.length).toBeGreaterThan(0);
-    rows.forEach(row => expect(row.getAttribute('role')).toBe('presentation'));
+    expect(menu.container.querySelector('table')).toBe(null);
+    expect(list.getAttribute('role')).toBe('presentation');
+    expect(list.hasAttribute('tabindex')).toBe(false);
+    expect(items.length).toBeGreaterThan(0);
+    items.forEach(item => expect(item.tagName).toBe('LI'));
+    expect(items.filter(item => item.getAttribute('role') === 'separator').length).toBeGreaterThan(0);
   });
 
-  it('should write no role into a list held in a menu cell (the Filters value list)', () => {
+  it('should write no role into a list held in a section (the Filters value list)', () => {
     createGrid({ filters: true });
 
     const menu = openMenu('dropdownMenu');
     const valueList = menu.container.querySelector('.ht-filters-value-list');
     const values = Array.from(valueList.children);
 
-    // The value list is a `ul` of native checkboxes, not a grid: it holds no table, and a role on it or
-    // on a value could only come from the menu's own pass reaching into its cell.
     expect(valueList.tagName).toBe('UL');
-    expect(valueList.querySelector('table')).toBe(null);
     expect(values.length).toBeGreaterThan(0);
     expect(valueList.hasAttribute('role')).toBe(false);
     values.forEach(value => expect(value.hasAttribute('role')).toBe(false));
-
-    // The menu's own tables are still presentational around it.
-    getOwnTables(menu).forEach(wtTable => expect(wtTable.TABLE.getAttribute('role')).toBe('presentation'));
+    // With a section the list of the items is the `menu`.
+    expect(getItemsList(menu).getAttribute('role')).toBe('menu');
   });
 
-  it('should leave the table markup untouched when the host grid has `ariaTags` off', () => {
+  it('should write no role when the host grid has `ariaTags` off', () => {
     createGrid({ ariaTags: false });
 
     const menu = openMenu('contextMenu');
-    const master = menu.hotMenu.view._wt.wtTable;
+    const list = getItemsList(menu);
 
-    expect(menu.hotMenu.rootElement.hasAttribute('role')).toBe(false);
-    expect(menu.hotMenu.rootElement.hasAttribute('aria-label')).toBe(false);
-    expect(master.TABLE.hasAttribute('role')).toBe(false);
-    expect(master.TBODY.hasAttribute('role')).toBe(false);
-    expect(master.holder.getAttribute('tabindex')).toBe('-1');
-    expect(master.TBODY.rows[0].hasAttribute('role')).toBe(false);
+    expect(menu.container.hasAttribute('role')).toBe(false);
+    expect(menu.container.hasAttribute('aria-label')).toBe(false);
+    expect(list.hasAttribute('role')).toBe(false);
+    expect(list.children[0].hasAttribute('role')).toBe(false);
+    // The menu still takes the focus while no item is current.
+    expect(menu.container.getAttribute('tabindex')).toBe('-1');
   });
 
   it('should not write `aria-selected` on the highlighted item', () => {
@@ -230,13 +290,14 @@ describe('Menu: roles and names', () => {
 
     const menu = openMenu('contextMenu');
 
-    menu.hotMenu.selectCell(0, 0);
+    menu.getNavigator().setCurrentPage(0);
 
-    const highlighted = menu.hotMenu.getCell(0, 0);
+    const highlighted = menu.getItemElement(0);
 
     expect(highlighted.classList.contains('current')).toBe(true);
     expect(highlighted.getAttribute('role')).toBe('menuitem');
-    expect(menu.hotMenu.rootElement.querySelectorAll('[aria-selected]').length).toBe(0);
+    expect(document.activeElement).toBe(highlighted);
+    expect(menu.container.querySelectorAll('[aria-selected]').length).toBe(0);
   });
 
   it('should not write `aria-selected` on the highlighted item when the host grid has `ariaTags` off', () => {
@@ -244,32 +305,24 @@ describe('Menu: roles and names', () => {
 
     const menu = openMenu('contextMenu');
 
-    menu.hotMenu.selectCell(0, 0);
+    menu.getNavigator().setCurrentPage(0);
 
-    expect(menu.hotMenu.getCell(0, 0).classList.contains('current')).toBe(true);
-    expect(menu.hotMenu.rootElement.querySelectorAll('[aria-selected]').length).toBe(0);
+    expect(menu.getItemElement(0).classList.contains('current')).toBe(true);
+    expect(menu.container.querySelectorAll('[aria-selected]').length).toBe(0);
   });
 
-  it('should keep the table markup presentational after a full draw of the menu grid', () => {
+  it('should give the container back the role and the name it had once the menu closes', () => {
     createGrid();
 
     const menu = openMenu('contextMenu');
 
-    // Nothing re-applies the roles after `afterInit`: they survive a draw only because the menu grid
-    // is built with `ariaTags: false`, so Walkontable writes no `rowgroup` or `row` role over them.
-    menu.hotMenu.render();
+    expect(menu.container.getAttribute('role')).toBe('menu');
 
-    getOwnTables(menu).forEach((wtTable) => {
-      expect(wtTable.TABLE.getAttribute('role')).toBe('presentation');
-      expect(wtTable.THEAD.getAttribute('role')).toBe('presentation');
-      expect(wtTable.TBODY.getAttribute('role')).toBe('presentation');
-      expect(wtTable.holder.hasAttribute('tabindex')).toBe(false);
-    });
+    menu.close();
 
-    const rows = Array.from(menu.hotMenu.view._wt.wtTable.TBODY.rows);
-
-    expect(rows.length).toBeGreaterThan(0);
-    rows.forEach(row => expect(row.getAttribute('role')).toBe('presentation'));
+    expect(menu.container.hasAttribute('role')).toBe(false);
+    expect(menu.container.hasAttribute('aria-label')).toBe(false);
+    expect(menu.container.hasAttribute('tabindex')).toBe(false);
   });
 
   it('should keep `aria-selected` on the selected cell of the host grid while a menu is open and after it closes', () => {
@@ -277,9 +330,9 @@ describe('Menu: roles and names', () => {
 
     const menu = openMenu('contextMenu');
 
-    menu.hotMenu.selectCell(0, 0);
+    menu.getNavigator().setCurrentPage(0);
 
-    expect(menu.hotMenu.rootElement.querySelectorAll('[aria-selected]').length).toBe(0);
+    expect(menu.container.querySelectorAll('[aria-selected]').length).toBe(0);
     expect(hot.getCell(0, 0).getAttribute('aria-selected')).toBe('true');
 
     hot.render();

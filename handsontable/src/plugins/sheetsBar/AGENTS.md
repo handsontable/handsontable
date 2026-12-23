@@ -119,11 +119,13 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
 - **Every bare `<span>` and `<input>` the bar or its menus render resets its own box.** A host
   `span {}` or `input {}` rule (specificity 0,0,1) reaches them: `input { height: 40px }` grew the
   rename field from 20 to 40 px and the bar with it, and `span { padding: 12px; border: 2px solid }`
-  grew the all-sheets rows from 29 to 56 px through the name span and the `span.selected` mark. Reset
+  grew the all-sheets rows from 29 to 56 px through the name span and the check mark span. Reset
   `padding`, `margin`, `border` (and `height`/`min-height`/`max-height` on the input) next to the
-  text-metric `inherit`s. The menu resets sit under `.handsontable.htSheetsBarMenu` in
-  `_dropdown-menu.scss`, so the context and dropdown menus that share `span.selected` keep their
-  rules. A new span or input needs the same resets and a case in
+  text-metric `inherit`s. The menu resets sit under `.handsontable.ht-menu--sheets` in
+  `_dropdown-menu.scss`, so the context and dropdown menus that share the check mark keep their
+  rules. The check mark the all-sheets rows draw themselves (`#renderSheetName`) carries the same
+  classes as the shared renderer's (`ht-menu__mark ht-menu__mark--checked selected`, and `ht-menu__item--checked` on the item): the styles read the
+  new names only, and a mark with only `selected` was placed 20px off under a host `span` rule. A new span or input needs the same resets and a case in
   `tests/e2e/sheets-bar-host-element-css.spec.ts`. The tab buttons are covered (see "A tab is a native
   `<button>`" below); the Add, All sheets and page arrow buttons are not yet, so a host `button` rule still
   sizes them, and the bar and its stretched tabs grow with them.
@@ -1321,7 +1323,7 @@ sheet's settings and data, so every other plugin must already be enabled. Root i
   always reflects the current theme with no `refreshIcons()` involvement.
 - **Only the sheet name follows its own script direction, never the menu row.** `#renderSheetName`
   writes the name into a `<span class="ht-sheets-bar__menu-item-name" dir="auto">` inside the
-  `.htItemWrapper`; the wrapper itself keeps the menu's direction. With `dir="auto"` on the wrapper a
+  `.ht-menu__label`; the wrapper itself keeps the menu's direction. With `dir="auto"` on the wrapper a
   Hebrew name in an LTR grid turned the whole wrapper RTL, so the check mark (positioned with
   `inset-inline-end`) and the wrapper's reserved end padding moved to the left, under the text. The
   span is an `inline-block` with its own ellipsis (`_dropdown-menu.scss`), so a long name still

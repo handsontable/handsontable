@@ -1,0 +1,11 @@
+.handsontable .htContextMenu table tbody tr td.current {
+  font-weight: bold;
+}
+
+.htDropdownMenu .ht_master .wtHolder {
+  max-height: 300px;
+}
+
+.htSheetsBarMenu td.htDisabled {
+  opacity: 0.5;
+}

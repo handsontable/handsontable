@@ -1918,7 +1918,7 @@ describe('SheetsBar plugin', () => {
 
     hot.rootWrapperElement.querySelector('.ht-sheets-bar__all').click();
 
-    const rows = document.querySelectorAll('.htSheetsBarMenu td');
+    const rows = document.querySelectorAll('.htSheetsBarMenu .ht-menu__list > li');
 
     expect(rows.length).toBe(2);
     expect(rows[0].getAttribute('role')).toBe('menuitemradio');
@@ -1926,6 +1926,9 @@ describe('SheetsBar plugin', () => {
     expect(rows[0].getAttribute('aria-checked')).toBe('true');
     expect(rows[0].getAttribute('aria-label')).toBe('A');
     expect(rows[1].getAttribute('aria-checked')).toBe('false');
+    // The row of the active sheet carries the checked modifier the shared menu styles tint.
+    expect(rows[0].classList.contains('ht-menu__item--checked')).toBe(true);
+    expect(rows[1].classList.contains('ht-menu__item--checked')).toBe(false);
     // The name carries its own `dir="auto"`; the wrapper keeps the menu's direction, so the
     // check mark stays at the menu's inline end whatever script the sheet name uses.
     expect(rows[0].querySelector('.htItemWrapper').dir).toBe('');
@@ -4246,7 +4249,7 @@ describe('SheetsBar plugin', () => {
     expect(wrapper.querySelector('img')).toBe(null);
     expect(wrapper.querySelectorAll('*')).toHaveLength(3);
     expect(wrapper.querySelector('.ht-sheets-bar__menu-item-name').textContent).toBe(hostile);
-    expect(wrapper.querySelector('.selected')).not.toBe(null);
+    expect(wrapper.querySelector('.ht-menu__mark.ht-menu__mark--checked.selected')).not.toBe(null);
     expect(wrapper.querySelector('.selected > .ht-icon')).not.toBe(null);
   });
 

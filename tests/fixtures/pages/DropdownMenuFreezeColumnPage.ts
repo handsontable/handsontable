@@ -151,9 +151,9 @@ export class DropdownMenuFreezeColumnPage {
   /**
    * Reads only the menu's OWN rows.
    *
-   * A descendant `td` selector also matches the Filters value list, which is a nested Handsontable
-   * living inside one of these cells — its data rows would come back looking like menu entries.
-   * The child chain stops at the menu's own table.
+   * A descendant `li` selector also matches the Filters value list, which is a list in the menu's
+   * Filters section — its rows would come back looking like menu entries. The child chain stops at
+   * the menu's own list.
    */
   private async visibleItemsOf(menuSelector: string): Promise<string[]> {
     return menuItems.visibleItemsOf(this.page, menuSelector);

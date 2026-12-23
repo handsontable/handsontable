@@ -26,16 +26,20 @@ export type StyleDifferences = Record<string, [string, string]>;
  * names on purpose: this page object is where that knowledge lives, and the spec names controls.
  */
 const TODAY = {
-  // The search input of the Filters value list.
-  input: '.htFiltersMenuValue .htUIMultipleSelectSearch input',
+  // The value input of the Filters panel's first condition. Built by the layer since 20.0 (`createTextInput()`),
+  // as the operators below are (`createRadioGroup()`): like the list select, these pairs pin that the panel's own
+  // styles leave the layer's controls as the layer draws them, and that the fixture's hand-written markup matches
+  // what the factories build.
+  input: '.htFiltersMenuCondition .htUIInput input',
   // A checkbox cell.
   checkbox: '[data-testid="grid"] .htCheckboxRendererInput:not(:checked)',
   'checkbox-checked': '[data-testid="grid"] .htCheckboxRendererInput:checked',
   // The operators of the Filters panel.
   radio: '.htUIRadio > input[type="radio"]:not(:checked)',
   'radio-checked': '.htUIRadio > input[type="radio"]:checked',
-  'radio-first': '.htUIRadio:first-child',
-  'radio-second': '.htUIRadio:not(:first-child)',
+  // The group's hidden legend comes first, so the first radio is the first label of its type.
+  'radio-first': '.htUIRadio:first-of-type',
+  'radio-second': '.htUIRadio:not(:first-of-type)',
   // The pagination bar's page size select is not here: it is built by the layer now, so it would
   // be compared with itself. `pagination-select-background.spec.ts` and the visual suite pin it.
   // The condition select of the Filters panel: the element that shows the chosen condition. It is
@@ -70,8 +74,12 @@ export class UiLayerStylesPage {
     await awaitBundle(this.page);
     await awaitFixtureBuilt(this.page);
     await this.page.locator('.ht_clone_top thead th').nth(1).locator('.changeType').click();
-    await expect(this.page.locator(TODAY.input)).toBeVisible();
+    await expect(this.page.locator(TODAY.input).first()).toBeVisible();
     await expect(this.page.locator(TODAY.radio)).toBeVisible();
+    // The column has a condition, so the panel focuses the condition's value input a moment after it opens. The
+    // input is compared at rest, so the focus moves on to "Select all", which no pair compares.
+    await expect(this.page.locator(TODAY.input).first()).toBeFocused();
+    await this.page.locator('.htUISelectAll').focus();
   }
 
   /**

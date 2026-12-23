@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "20.0.0/filters-panel-menu-keys",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "20.0.0/filters-panel-menu-keys",
+      "severity": "manual",
+      "line": 8
+    }
+  ]
+}

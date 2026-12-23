@@ -39,7 +39,7 @@ describe('HiddenRows', () => {
           await selectCell(0, 0);
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toBe(MENU_NO_ITEMS);
@@ -59,7 +59,7 @@ describe('HiddenRows', () => {
           $header.simulate('mouseup');
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_HIDE_ROW);
@@ -82,7 +82,7 @@ describe('HiddenRows', () => {
 
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_HIDE_ROWS);
@@ -101,7 +101,7 @@ describe('HiddenRows', () => {
           await selectCell(0, 0);
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toBe(MENU_NO_ITEMS);
@@ -123,7 +123,7 @@ describe('HiddenRows', () => {
           await mouseUp(header);
           await contextMenu(header);
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROWS);
@@ -145,7 +145,7 @@ describe('HiddenRows', () => {
           await mouseUp(header);
           await contextMenu(header);
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROWS);
@@ -167,7 +167,7 @@ describe('HiddenRows', () => {
           await mouseUp(header);
           await contextMenu(header);
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROWS);
@@ -189,7 +189,7 @@ describe('HiddenRows', () => {
           await mouseUp(header);
           await contextMenu(header);
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toBe(MENU_NO_ITEMS);
@@ -211,7 +211,7 @@ describe('HiddenRows', () => {
           $header.simulate('mouseup');
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROWS);
@@ -233,7 +233,7 @@ describe('HiddenRows', () => {
           $header.simulate('mouseup');
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROWS);
@@ -254,7 +254,7 @@ describe('HiddenRows', () => {
 
           await contextMenu($header);
 
-          const actions = $('.htContextMenu tbody td').not('.htSeparator');
+          const actions = $('.htContextMenu .ht-menu__list > li').not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROWS);
         });
@@ -278,7 +278,7 @@ describe('HiddenRows', () => {
 
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROWS);
@@ -303,7 +303,7 @@ describe('HiddenRows', () => {
 
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROW);
@@ -329,7 +329,7 @@ describe('HiddenRows', () => {
 
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROW);
@@ -355,7 +355,7 @@ describe('HiddenRows', () => {
 
           await contextMenu();
 
-          const items = $('.htContextMenu tbody td');
+          const items = $('.htContextMenu .ht-menu__list > li');
           const actions = items.not('.htSeparator');
 
           expect(actions.text()).toEqual(MENU_ITEM_SHOW_ROW);

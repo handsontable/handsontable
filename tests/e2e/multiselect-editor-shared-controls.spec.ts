@@ -55,6 +55,24 @@ for (const rtl of [false, true]) {
       await expect(grid.optionRow('Alfa')).not.toHaveClass(/\bht-multi-select-editor-item-selected\b/);
     });
 
+    test('keeps the room for the search icon that the shared search input keeps', async({ page, theme, bundle }) => {
+      const grid = new MultiSelectControlsPage(page, theme, bundle);
+
+      await grid.goto({ rtl });
+      await grid.openEditor();
+
+      const room = await grid.searchIconRoom();
+
+      // The shared search input's own values: the icon at the theme's icon size, a quarter of it closer
+      // to the edge than the padding, and the padding that makes room for it.
+      expect(room.inputPadding).toBeGreaterThan(0);
+      expect(room.iconSize).toBeGreaterThan(0);
+      expect(room.iconWidth).toBe(room.iconSize);
+      expect(room.paddingStart).toBe(room.inputPadding + room.iconSize);
+      expect(room.paddingEnd).toBe(room.inputPadding);
+      expect(room.iconFromStart).toBeCloseTo(room.inputPadding - room.iconSize / 4, 1);
+    });
+
     test('closes on Escape without clearing the search field first', async({ page, theme, bundle }) => {
       const grid = new MultiSelectControlsPage(page, theme, bundle);
 

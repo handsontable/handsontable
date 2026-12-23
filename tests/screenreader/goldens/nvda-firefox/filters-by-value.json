@@ -6,12 +6,12 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-09T08:58:24.515Z"
+    "at": "2026-12-17T15:26:25.333Z"
   },
   "steps": {
-    "open-menu": "insert column left 1 of 9 column menu menu",
-    "tab-to-condition": "filter by condition combo box none collapsed opens list",
-    "tab-to-search": "filter by value grouping search landmark filter by value edit has auto complete search blank",
+    "open-menu": "column menu grouping insert column left 1 of 6 column actions menu",
+    "tab-to-condition": "filters grouping filter by condition combo box none collapsed opens list",
+    "tab-to-search": "filter by value grouping search landmark filter by value edit search blank",
     "type-search": "2 of 3 values shown",
     "arrow-into-list": "list green check box checked",
     "arrow-down-next": "red check box checked",

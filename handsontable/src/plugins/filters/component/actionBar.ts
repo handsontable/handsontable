@@ -1,9 +1,19 @@
+import {
+  LEGACY_ACTIONS_CLASS,
+  LEGACY_BUTTON_CANCEL_CLASS,
+  LEGACY_BUTTON_CLASS,
+  LEGACY_BUTTON_OK_CLASS,
+  PANEL_ACTIONS_CLASS,
+  PANEL_BUTTON_CANCEL_MODIFIER,
+  PANEL_BUTTON_CLASS,
+  PANEL_BUTTON_OK_MODIFIER,
+} from '../classNames';
 import type { HotInstance } from '../../../core/types';
 import { addClass, isHTMLElement } from '../../../helpers/dom/element';
 import { arrayEach } from '../../../helpers/array';
 import * as C from '../../../i18n/constants';
 import { BaseComponent } from './_base';
-import { InputUI } from '../ui/input';
+import { ButtonUI } from '../ui/button';
 
 /**
  * @private
@@ -44,19 +54,26 @@ export class ActionBarComponent extends BaseComponent {
 
     this.name = options.name;
 
+    // The shared buttons of the UI layer, with the 19.x class names on them. `htUIInput` stays off: it would pull the
+    // 19.x text field rules onto a button.
     this.elements.push(
-      new InputUI(hotInstance, {
-        type: 'button',
-        value: C.FILTERS_BUTTONS_OK,
-        className: 'htUIButton htUIButtonOK',
+      new ButtonUI(hotInstance, {
+        label: C.FILTERS_BUTTONS_OK,
+        variant: 'primary',
+        className: [
+          PANEL_BUTTON_CLASS, PANEL_BUTTON_OK_MODIFIER, LEGACY_BUTTON_CLASS, LEGACY_BUTTON_OK_CLASS,
+        ].join(' '),
         identifier: ActionBarComponent.BUTTON_OK
       })
     );
     this.elements.push(
-      new InputUI(hotInstance, {
-        type: 'button',
-        value: C.FILTERS_BUTTONS_CANCEL,
-        className: 'htUIButton htUIButtonCancel',
+      new ButtonUI(hotInstance, {
+        label: C.FILTERS_BUTTONS_CANCEL,
+        variant: 'secondary',
+        className: [
+          PANEL_BUTTON_CLASS, PANEL_BUTTON_CANCEL_MODIFIER,
+          LEGACY_BUTTON_CLASS, LEGACY_BUTTON_CANCEL_CLASS,
+        ].join(' '),
         identifier: ActionBarComponent.BUTTON_CANCEL
       })
     );
@@ -70,37 +87,26 @@ export class ActionBarComponent extends BaseComponent {
    */
   registerHooks() {
     arrayEach(this.elements, (element) => {
-      (element as InputUI).addLocalHook('click', (event: Event, button: InputUI) => this.#onButtonClick(event, button));
+      (element as ButtonUI)
+        .addLocalHook('click', (event: Event, button: ButtonUI) => this.#onButtonClick(event, button));
     });
   }
 
   /**
-   * Get menu object descriptor.
+   * Draws the component into its element of the Filters panel.
    *
-   * @returns {object}
+   * @param {HTMLElement} element The component's element.
    */
-  getMenuItemDescriptor() {
-    return {
-      key: this.id,
-      name: this.name,
-      isCommand: false,
-      disableSelection: true,
-      hidden: () => this.isHiddenInMenu(),
-      renderer: (hot: HotInstance, wrapper: HTMLElement) => {
-        if (isHTMLElement(wrapper.parentNode)) {
-          addClass(wrapper.parentNode, 'htFiltersMenuActionBar');
-        }
-        arrayEach(this.elements, (ui) => {
-          const el = (ui as InputUI).element;
+  renderInto(element: HTMLElement) {
+    addClass(element, [PANEL_ACTIONS_CLASS, LEGACY_ACTIONS_CLASS]);
 
-          if (el) {
-            wrapper.appendChild(el);
-          }
-        });
+    arrayEach(this.elements, (ui) => {
+      const el = (ui as ButtonUI).element;
 
-        return wrapper;
+      if (el) {
+        element.appendChild(el);
       }
-    };
+    });
   }
 
   /**
@@ -121,9 +127,9 @@ export class ActionBarComponent extends BaseComponent {
    * On button click listener.
    *
    * @param {Event} event DOM event.
-   * @param {InputUI} button InputUI object.
+   * @param {ButtonUI} button ButtonUI object.
    */
-  #onButtonClick(event: Event, button: InputUI) {
+  #onButtonClick(event: Event, button: ButtonUI) {
     if (button.options.identifier === ActionBarComponent.BUTTON_OK) {
       this.accept();
     } else {

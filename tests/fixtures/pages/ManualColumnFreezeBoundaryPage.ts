@@ -207,7 +207,7 @@ export class ManualColumnFreezeBoundaryPage {
 
     const exact = new RegExp(`^${label}$`);
 
-    await menu.locator('td').filter({ hasText: exact }).first().click();
+    await menu.locator('.ht-menu__list > li').filter({ hasText: exact }).first().click();
     await expect(menu).toBeHidden();
   }
 

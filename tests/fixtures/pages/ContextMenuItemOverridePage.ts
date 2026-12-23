@@ -67,7 +67,7 @@ export class ContextMenuItemOverridePage {
    * cell with no comment, so it finds the row without depending on its position.
    */
   addCommentItem(): Locator {
-    return this.menu().locator('td').filter({ hasText: /^\s*Add comment\s*$/ });
+    return this.menu().locator('.ht-menu__list > li').filter({ hasText: /^\s*Add comment\s*$/ });
   }
 
   /**

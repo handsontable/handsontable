@@ -220,7 +220,7 @@ test.describe('filters: the condition select', { tag: [THEMES_TAG, CROSS_BROWSER
     await grid.rebuild({ ariaTags: false });
     await grid.openMenu('Product');
 
-    const button = grid.menu.locator('.htFiltersMenuCondition .htUISelect button').first();
+    const button = grid.menu.locator('.htFiltersMenuCondition .htUISelect .ht-select').first();
 
     await expect(button).not.toHaveAttribute('role');
     await expect(button).not.toHaveAttribute('aria-expanded');
