@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-23T08:08:29.655Z",
+  "updatedAt": "2026-12-23T08:15:11.774Z",
   "retentionDays": 90,
   "entries": [
     {
@@ -38264,27 +38264,6 @@
       "headSha": "9b74e2956baa7b2c7a6cad0a5ca72ff17137a5f5",
       "event": "push",
       "seenAt": "2026-09-25T05:45:09Z"
-    },
-    {
-      "tier": "playwright",
-      "leg": "e2e-main",
-      "file": "e2e/unlaid-out-init-scroll-sync.spec.ts",
-      "line": 65,
-      "title": "grid built into a container that has no layout yet › fills its container without any interaction once the unslotted container is laid out",
-      "status": "flaky",
-      "attempts": 2,
-      "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-      "isolation": null,
-      "quarantine": null,
-      "source": "ci",
-      "runId": "35970135239",
-      "runAttempt": 2,
-      "runUrl": "https://github.com/handsontable/handsontable/actions/runs/35970135239/attempts/2",
-      "workflow": "Tests",
-      "branch": "feature/DEV-3085_Selection-handles-hover-scroll",
-      "headSha": "9f85b4869593ccd91937c18b6636fa558a3e03c6",
-      "event": "pull_request",
-      "seenAt": "2026-09-24T08:11:42Z"
     }
   ]
 }
