@@ -5270,6 +5270,7 @@ export default (): Record<string, unknown> => {
      * | ------------------- | --------------------------- |
      * | `'en-US'` (default) | English - United States     |
      * | `'ar-AR'`           | Arabic - Global<br><br>To properly render this language, set the [layout direction](@/guides/internationalization/layout-direction/layout-direction.md) to RTL. |
+     * | `'bn-BD'`           | Bangla - Bangladesh         |
      * | `'cs-CZ'`           | Czech - Czech Republic      |
      * | `'de-CH'`           | German - Switzerland        |
      * | `'de-DE'`           | German - Germany            |
