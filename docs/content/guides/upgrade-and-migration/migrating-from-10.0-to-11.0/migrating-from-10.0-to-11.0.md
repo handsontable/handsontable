@@ -17,6 +17,10 @@ category: Upgrade and migration
 ---
 Migrate from Handsontable 10.0 to Handsontable 11.0, released on November 17, 2021.
 
+The migration codemod automates part of this migration. It raises the version ranges in `package.json` and reports the other changes. To run it, see:
+
+- [How to run the migration codemod](@/guides/upgrade-and-migration/migration-codemod/migration-codemod.md)
+
 More information about this release can be found in the [`11.0.0` release blog post](https://handsontable.com/blog/handsontable-11.0.0-modularization-for-react-angular-and-vue).<br/>
 For a detailed list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog/changelog.md#_11-0-0).
 

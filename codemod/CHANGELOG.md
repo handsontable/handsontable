@@ -35,8 +35,20 @@ How versions are chosen:
   twin with `twinText: "earliest"`.
 - Groundwork for migrations below 17.0: a rule can repeat several rules of earlier migrations (`twins`), and a run that
   holds them merges their entries for the same spot, also when a rule lists more than five matches as one entry.
-- Three migrations below 17.0, so a project on 14.0 or later runs through to 19.0. The oldest version the tool migrates
-  from is 14.0.
+- Four migrations below 14.0, so a project on 10.0 or later runs through to 19.0. The oldest version the tool migrates
+  from is 10.0.
+  - 10.x to 11.0 (`versions/11.0.0/`): 24 rules, 1 that rewrites (the package ranges). It reports a wrapper with no module
+    registration, code that reads the `spliceRow` and `spliceCol` sources, and the types that left the namespace.
+  - 11.x to 12.0 (`versions/12.0.0/`): 8 rules, 1 that rewrites (the package ranges). It reports `updateSettings()` with `data`,
+    `view.wt`, a custom plugin without `SETTING_KEYS`, `afterDocumentKeyDown`, and a HyperFormula range below 2.0.
+  - 12.x to 13.0 (`versions/13.0.0/`): 10 rules, 4 that rewrite (the package ranges, the insert actions of `alter()`,
+    `getFirstNotHiddenIndex()`, and the removed arguments of `populateFromArray()`).
+  - 13.x to 14.0 (`versions/14.0.0/`): 6 rules, 1 that rewrites (the package ranges). It reports menu positions, `.d.ts` import
+    paths, and two removed types.
+- The `call` matcher of `detect` reads the first argument (`argSetsKey`, `argIsCall`) and the number of
+  arguments (`minArgs`, `maxArgs`), and can limit `argMatches` to one argument (`argIndex`). A `reportPresent` item of a `dependency` rule can say `unlessFact` and `mergeKey`, and a fact can
+  be `{ registersAllModules: true }`.
+- Three migrations between 14.0 and 17.0:
   - 14.x to 15.0 (`versions/15.0.0/`): 11 rules, 1 that rewrites (the package ranges). It reports the old React wrapper and
     what the new one reads another way, `rendererTemplate`, `Handsontable.dom.getComputedStyle()`, a `pikaday` import that
     `package.json` does not declare, and a `hyperformula` range that admits only versions below 3.0.

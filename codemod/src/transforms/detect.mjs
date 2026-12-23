@@ -50,6 +50,7 @@ const JS_ONLY_MATCHERS = ['import', 'property', 'call', 'hook', 'string', 'missi
 const ANY_MATCHERS = ['regex', 'selector'];
 const VALUE_KINDS = [true, false, null, 'array', 'function', 'object'];
 const REGISTER_ALL = new Set(['registerAllPlugins', 'registerAllModules']);
+const REGISTER_MODULES = new Set(['registerAllModules']);
 
 /**
  * The fields each matcher may carry besides its own key. A field with no entry here is a typo.
@@ -59,7 +60,7 @@ const MODIFIERS = {
   property: ['withKey', 'siblingKey', 'siblingValueIsNot', 'withoutSiblingKey', 'valueMatches', 'viaReference',
     'valueIs', 'in', 'above', 'flags'],
   annotatedObject: ['recordEntries', 'withKey', 'flags'],
-  call: ['argMatches', 'argHasKey', 'receiver', 'flags'],
+  call: ['argMatches', 'argIndex', 'argHasKey', 'argSetsKey', 'argIsCall', 'minArgs', 'maxArgs', 'receiver', 'flags'],
   hook: [],
   namespaceMember: [],
   pluginRegistration: ['withoutPlugin'],
@@ -210,6 +211,25 @@ function validateMatch(spec, files, where) {
 
   if (spec.argHasKey !== undefined && (key !== 'call' || !isNameList(spec.argHasKey))) {
     problems.push(`${where}.argHasKey must be a key name or a list of them, and goes with call`);
+  }
+
+  if (spec.argSetsKey !== undefined && (key !== 'call' || !isNameList(spec.argSetsKey))) {
+    problems.push(`${where}.argSetsKey must be a key name or a list of them, and goes with call`);
+  }
+
+  if (spec.argIsCall !== undefined && (key !== 'call' || !isNameList(spec.argIsCall))) {
+    problems.push(`${where}.argIsCall must be a function name or a list of them, and goes with call`);
+  }
+
+  if (spec.argIndex !== undefined && (key !== 'call' || spec.argMatches === undefined
+    || !Number.isInteger(spec.argIndex) || spec.argIndex < 0)) {
+    problems.push(`${where}.argIndex must be a whole number from 0, and goes with argMatches`);
+  }
+
+  for (const field of ['minArgs', 'maxArgs']) {
+    if (spec[field] !== undefined && (key !== 'call' || !Number.isInteger(spec[field]) || spec[field] < 0)) {
+      problems.push(`${where}.${field} must be a whole number from 0, and goes with call`);
+    }
   }
 
   if (isPluginReceiverSpec(spec.receiver) && !isNameList(spec.receiver.plugin)) {
@@ -2305,6 +2325,81 @@ function argumentMayHaveKey(callPath, keys) {
 }
 
 /**
+ * The arguments that `argMatches` tests: the one at `argIndex`, or all of them without it. A spread at or before that
+ * place can move the argument, so every argument is tested then.
+ *
+ * @param {object} call The call node.
+ * @param {number} [index] The `argIndex` of the matcher.
+ * @returns {object[]} The argument nodes.
+ */
+function testedArguments(call, index) {
+  const { arguments: passed } = call;
+
+  if (index === undefined || passed.slice(0, index + 1).some(argument => argument.type === 'SpreadElement')) {
+    return passed;
+  }
+
+  return passed.slice(index, index + 1);
+}
+
+/**
+ * The value of the first argument of a call: the argument itself, or what a `const` of the same file holds for a name
+ * (one hop).
+ *
+ * @param {Env} env Part state.
+ * @param {object} callPath NodePath of the call.
+ * @returns {object|null} The node, or `null` for a call with no argument, a spread, or a name the file does not show.
+ */
+function firstArgumentValue(env, callPath) {
+  const [argument] = callPath.node.arguments;
+
+  if (argument === undefined || argument.type === 'SpreadElement') {
+    return null;
+  }
+
+  const target = unwrapPath(callPath.get('arguments', 0));
+
+  return isReference(target.node) ? env.resolver().hop(target)?.node ?? null : target.node;
+}
+
+/**
+ * Whether a call passes what the `argSetsKey`, `argIsCall`, `minArgs`, and `maxArgs` fields of a matcher ask for. An
+ * argument the file does not show does not match, except that a spread may pass the arguments `minArgs` asks for.
+ *
+ * @param {Env} env Part state.
+ * @param {object} callPath NodePath of the call.
+ * @param {object} spec A `call` matcher.
+ * @returns {boolean} `true` when every field the matcher has holds.
+ */
+function argumentsMatch(env, callPath, spec) {
+  const { arguments: passed } = callPath.node;
+  const hasSpread = passed.some(argument => argument.type === 'SpreadElement');
+
+  if ((spec.maxArgs !== undefined && (hasSpread || passed.length > spec.maxArgs))
+    || (spec.minArgs !== undefined && !hasSpread && passed.length < spec.minArgs)) {
+    return false;
+  }
+
+  if (spec.argSetsKey === undefined && spec.argIsCall === undefined) {
+    return true;
+  }
+
+  const value = firstArgumentValue(env, callPath);
+
+  if (value === null) {
+    return false;
+  }
+
+  if (spec.argSetsKey !== undefined && !(value.type === 'ObjectExpression'
+    && value.properties.some(item => listOf(spec.argSetsKey).includes(propertyName(item))))) {
+    return false;
+  }
+
+  return spec.argIsCall === undefined || ((value.type === 'CallExpression' || value.type === 'OptionalCallExpression')
+    && listOf(spec.argIsCall).includes(calleeName(value.callee)));
+}
+
+/**
  * Find the matches of a `call` matcher: calls of a method or function by name.
  *
  * @param {Env} env Part state.
@@ -2350,11 +2445,16 @@ function matchCall(env, node) {
       }
     }
 
-    if (re.arg && !path.node.arguments.some(argument => stringsIn(argument).some(text => re.arg.test(text)))) {
+    if (re.arg && !testedArguments(path.node, spec.argIndex)
+      .some(argument => stringsIn(argument).some(text => re.arg.test(text)))) {
       return;
     }
 
     if (spec.argHasKey !== undefined && !argumentMayHaveKey(path, listOf(spec.argHasKey))) {
+      return;
+    }
+
+    if (!argumentsMatch(env, path, spec)) {
       return;
     }
 
@@ -2512,9 +2612,10 @@ function findPluginRegistrations(env, name) {
  *
  * @param {Env} env Part state.
  * @param {object} path NodePath of a call.
+ * @param {Set<string>} names The function names that count.
  * @returns {boolean} `true` for a call of the Handsontable function.
  */
-function isRegisterAllCall(env, path) {
+function isRegisterAllCall(env, path, names) {
   const callee = unwrapNode(path.node.callee);
   const imports = getImportedBindings(env.j, env.root, isHandsontableModule).filter(item => item.kind === 'value');
   const required = requireBindings(env, isHandsontableModule);
@@ -2523,13 +2624,13 @@ function isRegisterAllCall(env, path) {
     const bound = lookup(path.get('callee'), callee.name);
 
     return bound !== null && (imports.some(item => item.form === 'named' && item.specifier.node.local === bound.idNode
-      && REGISTER_ALL.has(item.imported))
-      || required.named.some(item => item.local === callee.name && REGISTER_ALL.has(item.imported)));
+      && names.has(item.imported))
+      || required.named.some(item => item.local === callee.name && names.has(item.imported)));
   }
 
   const holder = MEMBERS.has(callee.type) && callee.object.type === 'Identifier' ? callee.object.name : null;
 
-  return holder !== null && REGISTER_ALL.has(calleeName(callee))
+  return holder !== null && names.has(calleeName(callee))
     && (imports.some(item => item.local === holder && item.form !== 'named')
       || required.namespaces.has(holder) || (holder === 'Handsontable' && lookup(path.get('callee'), holder) === null));
 }
@@ -2547,12 +2648,34 @@ function isRegisterAllCall(env, path) {
  * @returns {boolean} `true` when every plugin is registered whatever the `registerPlugin()` calls say.
  */
 export function registersEverything(ctx) {
+  return registersThrough(ctx, REGISTER_ALL);
+}
+
+/**
+ * Whether the part registers every module: the cell types, editors, renderers, and validators as well as the plugins. It
+ * is `registersEverything()` without `registerAllPlugins()`, which registers the plugins only.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @returns {boolean} `true` for a `registerAllModules()` call of Handsontable or a load of the full package.
+ */
+export function registersAllModules(ctx) {
+  return registersThrough(ctx, REGISTER_MODULES);
+}
+
+/**
+ * Whether the part calls one of the given register functions of Handsontable, or loads the full `handsontable` package.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of a `js` part.
+ * @param {Set<string>} names The function names that count.
+ * @returns {boolean} `true` for such a call or a load that runs the entry point of the package.
+ */
+function registersThrough(ctx, names) {
   const env = createEnv(ctx);
   const { j, root } = env;
   const calls = [j.CallExpression, j.OptionalCallExpression].filter(Boolean)
     .flatMap(type => env.find(type).paths());
 
-  if (calls.some(path => isRegisterAllCall(env, path)) || findRequires(j, root, 'handsontable').length > 0) {
+  if (calls.some(path => isRegisterAllCall(env, path, names)) || findRequires(j, root, 'handsontable').length > 0) {
     return true;
   }
 
@@ -4012,6 +4135,11 @@ export function reportMatches(ctx, rule, { severity = 'manual' } = {}) {
  *   as `fireEvent`.
  *   `argHasKey` keeps only a call whose first argument may set one of the keys: an object literal that names a key,
  *   or any argument that is not an object literal with plain keys (a name is not followed).
+ *   `argIndex` limits `argMatches` to the argument at that place, counted from 0.
+ *   `argSetsKey` is the strict form: the first argument is an object literal that names one of the keys, or a name that
+ *   a `const` of the file sets to one. `argIsCall` keeps a call whose first argument is the result of a call of that
+ *   function (`getBoundingClientRect`), directly or through a `const`. `maxArgs` keeps a call that certainly passes no
+ *   more arguments than that, and `minArgs` one that may pass at least that many (a spread may pass any number).
  * - `hook`: a hook name, or a list, used as an option key in an option object (also one annotated `Events` or
  *   `Partial<Events>`), as a prop of a `<HotTable>` or of a component that sets other known options, in `addHook()` and
  *   `addHookOnce()`, or in `add()` and `once()` on `Handsontable.hooks` or a `const` alias of it. The name may be a

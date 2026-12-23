@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "12.0.0/update-settings-data",
+      "severity": "review",
+      "line": 6
+    },
+    {
+      "ruleId": "12.0.0/update-settings-data",
+      "severity": "review",
+      "line": 7
+    },
+    {
+      "ruleId": "12.0.0/update-settings-data",
+      "severity": "review",
+      "line": 8
+    }
+  ]
+}

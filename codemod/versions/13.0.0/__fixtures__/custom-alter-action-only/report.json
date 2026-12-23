@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "13.0.0/alter-insert-actions",
+      "severity": "changed",
+      "line": 5
+    }
+  ]
+}

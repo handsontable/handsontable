@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "12.0.0/view-wt",
+      "severity": "manual",
+      "line": 5
+    }
+  ]
+}

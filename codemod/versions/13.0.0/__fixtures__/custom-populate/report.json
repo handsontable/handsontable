@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "13.0.0/populate-from-array-arguments",
+      "severity": "changed",
+      "line": 5
+    },
+    {
+      "ruleId": "13.0.0/populate-from-array-arguments",
+      "severity": "changed",
+      "line": 6
+    }
+  ]
+}

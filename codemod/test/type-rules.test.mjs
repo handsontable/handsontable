@@ -333,6 +333,27 @@ describe('type rules of 18.0.0', () => {
   });
 });
 
+/**
+ * Whether a removed entry point is the path of a declaration file (`handsontable/plugins/filters/index.d.ts`) that the
+ * `type-definition-paths` rule of the manifest matches, and whose path without the file part is still an entry point.
+ *
+ * @param {object} item The manifest.
+ * @param {object} versionDiff Its exports diff.
+ * @param {string} specifier The entry point.
+ * @returns {boolean} `true` when the rule covers it.
+ */
+function isDeclarationPath(item, versionDiff, specifier) {
+  const rule = item.rules.find(({ id }) => id.endsWith('/type-definition-paths'));
+
+  if (!specifier.endsWith('.d.ts') || !rule || !new RegExp(rule.match.regex).test(specifier)) {
+    return false;
+  }
+
+  const folder = specifier.replace(/\/index\.d\.ts$/, '').replace(/\.d\.ts$/, '');
+
+  return !versionDiff.entryPoints.removed.some(entry => entry.specifier === folder);
+}
+
 describe('every migration covers what its exports diff removed', () => {
   for (const item of manifests) {
     const file = join(VERSIONS_DIR, item.version, 'exports-diff.generated.json');
@@ -347,6 +368,7 @@ describe('every migration covers what its exports diff removed', () => {
         const versionRules = item.rules.filter(rule => [...TYPE_KINDS, 'callUnwrap'].includes(rule.kind));
         const first = item.version === VERSION;
         const uncovered = removedExports(versionDiff)
+          .filter(([specifier]) => !isDeclarationPath(item, versionDiff, specifier))
           .filter(([specifier, name]) => !versionRules.some(rule => coversExport(rule, specifier, name))
             && !(first && ALLOWED_EXPORTS.has(`${specifier} ${name}`)))
           .map(([specifier, name]) => `${specifier} ${name}`);
@@ -359,6 +381,29 @@ describe('every migration covers what its exports diff removed', () => {
         assert.deepEqual(members, [], `namespace members without a rule:\n${members.join('\n')}`);
       });
   }
+
+  it('matches no namespace member that the release still has, below 14.0', async() => {
+    for (const version of ['11.0.0', '12.0.0', '13.0.0']) {
+      const file = join(VERSIONS_DIR, version, 'exports-diff.generated.json');
+      const { namespace } = JSON.parse(await readFile(file, 'utf8'));
+      const removed = new Set(namespace.removed.map(entry => entry.path));
+      const names = manifests.find(item => item.version === version).rules
+        .filter(rule => rule.kind === 'namespaceType')
+        .flatMap(rule => toList(rule.from));
+
+      assert.ok(names.length > 0, version);
+      // `A.B.*` is right only when `A.B` itself is gone, because the wildcard matches every member.
+      assert.deepEqual(names.filter(name => !removed.has(name.replace(/\.\*$/, ''))), [], version);
+    }
+  });
+
+  it('fills every placeholder of a namespace rule: only a wildcard gives the plugin or the option key', () => {
+    for (const rule of manifests.flatMap(item => item.rules).filter(item => item.kind === 'namespaceType')) {
+      if (/\{(?:plugin|optionKey)\}/.test(rule.advice ?? '')) {
+        assert.ok(toList(rule.from).every(from => from.includes('*')), rule.id);
+      }
+    }
+  });
 
   it('has an exports diff for at least one migration', () => {
     assert.ok(manifests.some(item => existsSync(join(VERSIONS_DIR, item.version, 'exports-diff.generated.json'))));

@@ -1,0 +1,35 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "11.0.0/ns-hook-types",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "11.0.0/ns-language-types",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "11.0.0/ns-cell-settings",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "11.0.0/ns-collection-types",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "11.0.0/ns-core-internals",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "11.0.0/ns-walkontable-types",
+      "severity": "manual",
+      "line": 8
+    }
+  ]
+}

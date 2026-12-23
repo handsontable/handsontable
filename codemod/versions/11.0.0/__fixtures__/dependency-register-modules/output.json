@@ -1,0 +1,7 @@
+{
+  "name": "app",
+  "dependencies": {
+    "@handsontable/react": "^10.0.0",
+    "handsontable": "^10.0.0"
+  }
+}

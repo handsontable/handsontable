@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "12.0.0/after-document-key-down-template",
+      "severity": "review",
+      "line": 2
+    }
+  ]
+}

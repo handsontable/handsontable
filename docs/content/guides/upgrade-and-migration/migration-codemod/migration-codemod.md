@@ -2,7 +2,7 @@
 type: how-to
 title: How to run the migration codemod
 metaTitle: How to run the migration codemod | Handsontable DataGrid for JavaScript
-description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 14.0 or later to any version up to 19.0, and get a report of the steps it leaves to you.
+description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 10.0 or later to any version up to 19.0, and get a report of the steps it leaves to you.
 permalink: /migration-codemod
 canonicalUrl: /migration-codemod
 tags:
@@ -57,6 +57,10 @@ The codemod makes no network request and sends no telemetry. The only program it
 
 The codemod covers these migrations:
 
+- 10.x to 11.0
+- 11.x to 12.0
+- 12.x to 13.0
+- 13.x to 14.0
 - 14.x to 15.0
 - 15.x to 16.0
 - 16.0 to 16.1
@@ -65,9 +69,9 @@ The codemod covers these migrations:
 - 18.0 to 18.1
 - 18.1 to 19.0
 
-Each migration follows one page of the migration guide: [Migrating from 14.6 to 15.0](@/guides/upgrade-and-migration/migrating-from-14.6-to-15.0/migrating-from-14.6-to-15.0.md), [Migrating from 15.3 to 16.0](@/guides/upgrade-and-migration/migrating-from-15.3-to-16.0/migrating-from-15.3-to-16.0.md), [Migrating from 16.0 to 16.1](@/guides/upgrade-and-migration/migrating-from-16.0-to-16.1/migrating-from-16.0-to-16.1.md), [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). An entry in the report links to its guide section. A change that the guide does not describe has no link.
+Each migration follows one page of the migration guide: [Migrating from 10.0 to 11.0](@/guides/upgrade-and-migration/migrating-from-10.0-to-11.0/migrating-from-10.0-to-11.0.md), [Migrating from 11.1 to 12.0](@/guides/upgrade-and-migration/migrating-from-11.1-to-12.0/migrating-from-11.1-to-12.0.md), [Migrating from 12.4 to 13.0](@/guides/upgrade-and-migration/migrating-from-12.4-to-13.0/migrating-from-12.4-to-13.0.md), [Migrating from 13.1 to 14.0](@/guides/upgrade-and-migration/migrating-from-13.1-to-14.0/migrating-from-13.1-to-14.0.md), [Migrating from 14.6 to 15.0](@/guides/upgrade-and-migration/migrating-from-14.6-to-15.0/migrating-from-14.6-to-15.0.md), [Migrating from 15.3 to 16.0](@/guides/upgrade-and-migration/migrating-from-15.3-to-16.0/migrating-from-15.3-to-16.0.md), [Migrating from 16.0 to 16.1](@/guides/upgrade-and-migration/migrating-from-16.0-to-16.1/migrating-from-16.0-to-16.1.md), [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). An entry in the report links to its guide section. A change that the guide does not describe has no link.
 
-A project on a version older than 14.0 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
+A project on a version older than 10.0 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
 
 The codemod handles these files:
 
@@ -137,7 +141,14 @@ To fail a CI job when manual steps are left, add `--fail-on-manual`. The run the
 
 ## What the codemod rewrites
 
-For the 14.x to 15.0 and the 16.0 to 16.1 migrations, the codemod raises the `handsontable` and wrapper ranges in `package.json`.
+For the 12.x to 13.0 migration, the codemod rewrites:
+
+- The `handsontable` and wrapper ranges in `package.json`.
+- The `insert_row` and `insert_col` actions of `alter()`. Without an index, they become `insert_row_below` and `insert_col_end`, because they added at the end. With an index that is certain to be set, they become `insert_row_above` and `insert_col_start`. The codemod reports an index in a plain variable, because an empty one would move the new row to the top.
+- `getFirstNotHiddenIndex()` on an index mapper, which is now `getNearestNotHiddenIndex()`. The codemod reports a call whose fourth argument changes the result.
+- The last two arguments of `populateFromArray()`, which 13.0 removed.
+
+For the 10.x to 11.0, 11.x to 12.0, 13.x to 14.0, 14.x to 15.0, and 16.0 to 16.1 migrations, the codemod raises the `handsontable` and wrapper ranges in `package.json`.
 
 For the 15.x to 16.0 migration, the codemod rewrites:
 
@@ -173,6 +184,21 @@ For the 18.1 to 19.0 migration, the codemod rewrites these kinds of change:
 - The `Loading` plugin without the `Dialog` plugin. When you register `Loading` with `registerPlugin(Loading)` as a whole statement, the codemod adds `Dialog` to the import and a `registerPlugin(Dialog)` call before it. It reports a registration it cannot place, for example one inside an `if` without braces, one that `require()` takes, one with a comment between the call and its end or after it, and a place where the name `Dialog` already means something else, such as a local variable or a parameter. A file that calls `registerAllPlugins()` or `registerAllModules()`, or that runs the full `handsontable` package, registers `Dialog` too and gets no entry. The order of the two registrations does not matter, because 19.0 throws when a grid is created.
 
 ## What the codemod only reports
+
+For the 10.x to 11.0 migration, the codemod reports:
+
+- A `package.json` with a wrapper when no file of that package registers all modules. Ignore the entry if you register the modules you use one by one, or in another package.
+- Places to review: a `populateFromArray()` call with `shift_down` or `shift_right`, and change hooks in a file that names the source `spliceRow` or `spliceCol`.
+- The types that left the `Handsontable` namespace.
+
+For the 11.x to 12.0 migration, the codemod reports:
+
+- Places to review: an `updateSettings()` call that sets `data`, a custom plugin with no `SETTING_KEYS`, an `afterDocumentKeyDown` hook, and a `hyperformula` range that admits only versions below 2.0.
+- Reads of `view.wt`, and the removed `cellMethodLookupFactory()` and `translateRowsToColumns()` helpers.
+
+For the 12.x to 13.0 migration, the codemod reports the `beforeAutofillInsidePopulate` hook, Angular below 12, removed helper types, and the calls it cannot rewrite with certainty. It also lists `afterSetDataAtCell` and `afterSetDataAtRowProp` next to `beforeChange` to review, because their order changed.
+
+For the 13.x to 14.0 migration, the codemod reports `open()` calls of the context menu and the dropdown menu whose position works differently, import paths that end in `.d.ts`, and two removed types.
 
 For the 14.x to 15.0 migration, the codemod reports:
 

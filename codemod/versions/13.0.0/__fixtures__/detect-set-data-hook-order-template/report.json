@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "13.0.0/set-data-hook-order-template",
+      "severity": "review",
+      "line": 2
+    }
+  ]
+}

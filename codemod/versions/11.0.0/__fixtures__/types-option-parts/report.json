@@ -1,0 +1,30 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "11.0.0/ns-menu-types",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "11.0.0/ns-sorting-types",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "11.0.0/ns-comment-types",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "11.0.0/ns-border-types",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "11.0.0/ns-search-types",
+      "severity": "manual",
+      "line": 7
+    }
+  ]
+}

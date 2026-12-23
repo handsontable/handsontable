@@ -1,0 +1,43 @@
+{
+  "rules": [
+    {
+      "id": "14.0.0/type-definition-paths",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "none",
+      "precheck": "handsontable/[^'\"]*\\.d\\.ts",
+      "inGuide": false,
+      "match": {
+        "regex": "^handsontable/(?:[\\w-]+/)+[\\w-]+\\.d\\.ts$",
+        "in": "strings"
+      },
+      "message": "Import from the module and not from its .d.ts file, because 14.0 no longer exports the .d.ts paths. Drop /index.d.ts or .d.ts from the end of the path.",
+      "example": {
+        "before": "import { Filters } from 'handsontable/plugins/filters/index.d.ts';",
+        "after": "import { Filters } from 'handsontable/plugins/filters';"
+      }
+    },
+    {
+      "id": "14.0.0/type-custom-borders-range",
+      "kind": "exportRemoved",
+      "safe": false,
+      "inGuide": false,
+      "source": "handsontable/plugins/customBorders",
+      "name": "RangeType",
+      "advice": "Declare the type in your own code. It is { startRow: number; startCol: number; endRow: number; endCol: number }. The methods of the plugin take the result of getSelectedRange(), or a list of [startRow, startCol, endRow, endCol] arrays."
+    },
+    {
+      "id": "14.0.0/type-filters-condition-name",
+      "kind": "exportRemoved",
+      "safe": false,
+      "inGuide": false,
+      "source": "handsontable/plugins/filters",
+      "name": "_ConditionName",
+      "advice": "Use ConditionName from the same module. From 18.0 on, use ConditionId['name'] instead, which is typed string."
+    }
+  ]
+}

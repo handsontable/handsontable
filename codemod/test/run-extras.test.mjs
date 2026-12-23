@@ -141,7 +141,8 @@ describe('files the tool cannot analyze are listed, not dropped', () => {
       line: 3,
       message: '2 inline <script> elements that use Handsontable were not analyzed. The tool reads no JavaScript '
         + 'inside an HTML page. Check them by hand.'
-        + ' Check by hand: numeric and date formats, removed options, HTML that needs a sanitizer, the license key, '
+        + ' Check by hand: alter() actions, removed arguments, positions passed to open() of a menu, '
+        + 'numeric and date formats, removed options, HTML that needs a sanitizer, the license key, '
         + 'loading title and description markup, sanitizer source values, size options, removed methods.',
     }]);
     assert.deepEqual(await skippedOf('a.html', '<script>var x = 1;</script>\n<div class="ht-theme-main"></div>\n'), []);
@@ -157,7 +158,8 @@ describe('files the tool cannot analyze are listed, not dropped', () => {
         line: 1,
         message: '2 inline <script> elements that use Handsontable were not analyzed. The tool reads no JavaScript '
           + 'inside an HTML page. Check them by hand.'
-          + ' Check by hand: numeric and date formats, removed options, HTML that needs a sanitizer, the license key, '
+          + ' Check by hand: alter() actions, removed arguments, positions passed to open() of a menu, '
+          + 'numeric and date formats, removed options, HTML that needs a sanitizer, the license key, '
           + 'loading title and description markup, sanitizer source values, size options, removed methods.',
       }]
     );
