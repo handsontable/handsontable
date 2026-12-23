@@ -113,6 +113,7 @@ const jsPaths = [
   { path: 'guides/upgrade-and-migration/migration-codemod/migration-codemod' },
   // TODO { path: 'guides/upgrade-and-migration/roadmap/roadmap' },
   { path: 'guides/upgrade-and-migration/migration-from-7.4-to-8.0/migration-from-7.4-to-8.0' },
+  { path: 'guides/upgrade-and-migration/migration-from-6.2-to-7.0/migration-from-6.2-to-7.0' },
   { path: 'guides/upgrade-and-migration/migration-from-8.4-to-9.0/migration-from-8.4-to-9.0' },
   { path: 'guides/upgrade-and-migration/migration-from-9.0-to-10.0/migration-from-9.0-to-10.0' },
   { path: 'guides/upgrade-and-migration/migration-from-10.0-to-11.0/migration-from-10.0-to-11.0' },
@@ -235,6 +236,7 @@ const reactPaths = [
   { path: 'guides/upgrade-and-migration/migration-codemod/migration-codemod' },
   // TODO { path: 'guides/upgrade-and-migration/roadmap/roadmap' },
   { path: 'guides/upgrade-and-migration/migration-from-7.4-to-8.0/migration-from-7.4-to-8.0' },
+  { path: 'guides/upgrade-and-migration/migration-from-6.2-to-7.0/migration-from-6.2-to-7.0' },
   { path: 'guides/upgrade-and-migration/migration-from-8.4-to-9.0/migration-from-8.4-to-9.0' },
   { path: 'guides/upgrade-and-migration/migration-from-9.0-to-10.0/migration-from-9.0-to-10.0' },
   { path: 'guides/upgrade-and-migration/migration-from-10.0-to-11.0/migration-from-10.0-to-11.0' },
@@ -356,6 +358,7 @@ const angularPaths = [
   { path: 'guides/upgrade-and-migration/migration-codemod/migration-codemod' },
   // TODO { path: 'guides/upgrade-and-migration/roadmap/roadmap' },
   { path: 'guides/upgrade-and-migration/migration-from-7.4-to-8.0/migration-from-7.4-to-8.0' },
+  { path: 'guides/upgrade-and-migration/migration-from-6.2-to-7.0/migration-from-6.2-to-7.0' },
   { path: 'guides/upgrade-and-migration/migration-from-8.4-to-9.0/migration-from-8.4-to-9.0' },
   { path: 'guides/upgrade-and-migration/migration-from-9.0-to-10.0/migration-from-9.0-to-10.0' },
   { path: 'guides/upgrade-and-migration/migration-from-10.0-to-11.0/migration-from-10.0-to-11.0' },
@@ -537,6 +540,7 @@ const vuePaths = [
   { path: 'guides/upgrade-and-migration/migrating-from-9.0-to-10.0/migration-from-9.0-to-10.0' },
   { path: 'guides/upgrade-and-migration/migrating-from-8.4-to-9.0/migration-from-8.4-to-9.0' },
   { path: 'guides/upgrade-and-migration/migrating-from-7.4-to-8.0/migration-from-7.4-to-8.0' },
+  { path: 'guides/upgrade-and-migration/migrating-from-6.2-to-7.0/migration-from-6.2-to-7.0' },
 ];
 
 module.exports = {

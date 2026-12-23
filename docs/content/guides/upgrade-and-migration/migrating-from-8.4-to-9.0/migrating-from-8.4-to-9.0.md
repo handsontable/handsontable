@@ -59,9 +59,9 @@ See the other [initialization methods](@/guides/formulas/formula-calculation/for
 | [`getVariable`](https://handsontable.com/docs/8.4.0/Formulas.html#getVariable)                   | `hot.getPlugin('formulas').getVariable(variableName)`         | "Variables" in the plugin are replaced by a more powerful alternative, [named expressions](@/guides/formulas/formula-calculation/formula-calculation.md#named-expressions).                         |
 | [`hasComputedCellValue`](https://handsontable.com/docs/8.4.0/Formulas.html#hasComputedCellValue) | `hot.getPlugin('formulas').hasComputedCellValue(row, column)` | `hot.getPlugin('formulas').getCellType(row, column) === 'FORMULA'`                                                                                                                    |
 | [`isEnabled`](https://handsontable.com/docs/8.4.0/Formulas.html#isEnabled)                       | `hot.getPlugin('formulas').isEnabled()`                       | Unchanged.                                                                                                                                                                            |
-| [`recalculate`](https://handsontable.com/docs/8.4.0/Formulas.html#recalculate)                   | `hot.getPlugin('formulas').recalculate()`                     | `hot.getPlguin('formulas').engine.rebuildAndRecalculate()`                                                                                                                            |
-| [`recalculateFull`](https://handsontable.com/docs/8.4.0/Formulas.html#recalculateFull)           | `hot.getPlugin('formulas').recalculateFull()`                 | `hot.getPlguin('formulas').engine.rebuildAndRecalculate()`                                                                                                                            |
-| [`recalculateOptimized`](https://handsontable.com/docs/8.4.0/Formulas.html#recalculateOptimized) | `hot.getPlugin('formulas').recalculateOptimized()`            | `hot.getPlguin('formulas').engine.rebuildAndRecalculate()`                                                                                                                            |
+| [`recalculate`](https://handsontable.com/docs/8.4.0/Formulas.html#recalculate)                   | `hot.getPlugin('formulas').recalculate()`                     | `hot.getPlugin('formulas').engine.rebuildAndRecalculate()`                                                                                                                            |
+| [`recalculateFull`](https://handsontable.com/docs/8.4.0/Formulas.html#recalculateFull)           | `hot.getPlugin('formulas').recalculateFull()`                 | `hot.getPlugin('formulas').engine.rebuildAndRecalculate()`                                                                                                                            |
+| [`recalculateOptimized`](https://handsontable.com/docs/8.4.0/Formulas.html#recalculateOptimized) | `hot.getPlugin('formulas').recalculateOptimized()`            | `hot.getPlugin('formulas').engine.rebuildAndRecalculate()`                                                                                                                            |
 | [`setVariable`](https://handsontable.com/docs/8.4.0/Formulas.html#setVariable)                   | `hot.getPlugin('formulas').setVariable(variableName, value)`  | "Variables" in the plugin are replaced by a more powerful alternative, named expressions.                                                                                       |
 
 ## Available functions
@@ -141,8 +141,8 @@ new Handsontable(container, {
 ```jsx
 <HotTable
   data={data}
-  beforeAutofill={(start, end, data) {}}
-  afterAutofill={(start, end, data) {}}
+  beforeAutofill={(start, end, data) => {}}
+  afterAutofill={(start, end, data) => {}}
 />
 ```
 
@@ -175,12 +175,12 @@ new Handsontable(container, {
 ```jsx
 <HotTable
   data={data}
-  beforeAutofill={(selectionData, sourceRange, targetRange, direction) {
+  beforeAutofill={(selectionData, sourceRange, targetRange, direction) => {
     const start = targetRange.from // used to be `start`
     const end = targetRange.to // used to be `end`
     const data = selectionData // used to be `data`
   }}
-  afterAutofill={(fillData, sourceRange, targetRange, direction) {
+  afterAutofill={(fillData, sourceRange, targetRange, direction) => {
     const start = targetRange.from // used to be `start`
     const end = targetRange.to // used to be `end`
     const data = fillData // used to be `data`

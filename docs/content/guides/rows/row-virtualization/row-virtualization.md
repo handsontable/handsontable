@@ -26,6 +26,18 @@ Render thousands of rows without freezing the browser, using row virtualization.
 
 Virtualization allows Handsontable DataGrid to process hundreds of thousands of records without causing the browser to hang. This feature draws only the visible part of the grid, displaying the minimum items physically rendered in the DOM. The elements outside the viewport are rendered when you scroll across the grid. Depending on your configuration, there might be a small offset of columns or rows rendered outside the viewport to make the scrolling performance smoother.
 
+<span class="img-light">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A grid with 1,000 rows next to a live view of its DOM. Only 9 table rows exist in the DOM. As the cursor scrolls, the same rows show the next records, and the DOM holds about 14 rows." src="/docs/img/pages/row-virtualization/row-virtualization-light.mp4" width="100%"></video>
+
+</span>
+
+<span class="img-dark">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A grid with 1,000 rows next to a live view of its DOM. Only 9 table rows exist in the DOM. As the cursor scrolls, the same rows show the next records, and the DOM holds about 14 rows." src="/docs/img/pages/row-virtualization/row-virtualization-dark.mp4" width="100%"></video>
+
+</span>
+
 This feature is enabled by default and can be turned off by setting the [`renderAllRows`](@/api/options.md#renderallrows) option to `true`.
 
 ## Configuring row virtualization

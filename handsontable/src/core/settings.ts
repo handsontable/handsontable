@@ -447,6 +447,16 @@ export interface GridSettings {
   injectCoreCss?: boolean;
   layout?: LayoutConfig;
   layoutDirection?: 'inherit' | 'ltr' | 'rtl';
+  /**
+   * Sets your Handsontable license key: a commercial license key or an entitlement license key
+   * (trial, subscription, or perpetual), passed as a string.
+   *
+   * Since Handsontable 19.0, the `'non-commercial-and-evaluation'` value is not a valid key:
+   * it locks the grid, as any invalid key does.
+   *
+   * To get a key, start a free trial (https://handsontable.com/evaluation/) or, for a non-commercial
+   * project, apply for a sponsored license (https://handsontable.com/sponsorship/).
+   */
   licenseKey?: string;
   preventOverflow?: boolean | string;
   preventWheel?: boolean;
