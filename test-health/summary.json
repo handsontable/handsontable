@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T16:36:48.583Z",
+  "generatedAt": "2026-12-23T16:54:38.423Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 277,
     "needsTicket": 54,
     "quarantined": 1,
-    "entries": 1832
+    "entries": 1834
   },
   "rows": [
     {
@@ -1199,6 +1199,40 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "tier": "playwright",
+      "file": "e2e/date-editor-incomplete-input.spec.ts",
+      "line": 505,
+      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
+      "count7": 3,
+      "count30": 20,
+      "countAll": 20,
+      "runs30": 13,
+      "flakyRuns30": 13,
+      "branches30": 11,
+      "nightlyRuns30": 0,
+      "openBranches30": 11,
+      "legs": [
+        "e2e-classic",
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-23T16:53:33Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51373467791/attempts/2",
+        "branch": "feature/DEV-4472_Cross-Realm-Instanceof",
+        "leg": "e2e-main",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height › a grid under the limit scrolls by its rows (control)",
       "tier": "playwright",
       "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
@@ -1304,40 +1338,6 @@
         "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
         "leg": "e2e-classic",
         "status": "failed",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "tier": "playwright",
-      "file": "e2e/date-editor-incomplete-input.spec.ts",
-      "line": 505,
-      "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 2,
-      "count30": 19,
-      "countAll": 19,
-      "runs30": 13,
-      "flakyRuns30": 13,
-      "branches30": 11,
-      "nightlyRuns30": 0,
-      "openBranches30": 11,
-      "legs": [
-        "e2e-classic",
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-23T16:35:53Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51373467791",
-        "branch": "feature/DEV-4472_Cross-Realm-Instanceof",
-        "leg": "e2e-main",
-        "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
@@ -1715,9 +1715,9 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 12,
-      "count30": 12,
-      "countAll": 12,
+      "count7": 13,
+      "count30": 13,
+      "countAll": 13,
       "runs30": 8,
       "flakyRuns30": 8,
       "branches30": 4,
@@ -1735,8 +1735,8 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-23T16:35:53Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51373467791",
+        "seenAt": "2026-12-23T16:53:33Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51373467791/attempts/2",
         "branch": "feature/DEV-4472_Cross-Realm-Instanceof",
         "leg": "e2e-main",
         "status": "flaky",
