@@ -31,7 +31,7 @@
             "@handsontable/vue3"
           ],
           "mergeKey": "dependency-hyperformula",
-          "message": "Check your hyperformula range, and raise it to ^2.0.0. Handsontable 12.0 moved from HyperFormula 1 to HyperFormula 2, which has breaking changes of its own: https://hyperformula.handsontable.com/guide/migration-from-1.x-to-2.0.html."
+          "message": "Check your hyperformula range, and raise it to ^2.0.0. Handsontable 12.0 moved from HyperFormula 1 to HyperFormula 2, which has breaking changes of its own: https://hyperformula.handsontable.com/guide/migration-from-1.x-to-2.0.html. A project on HyperFormula 0.6 also gets the changes of 1.0: https://hyperformula.handsontable.com/guide/migration-from-0.6-to-1.0.html."
         }
       ]
     }

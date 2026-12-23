@@ -1,0 +1,26 @@
+{
+  "rules": [
+    {
+      "id": "9.0.0/ns-header-tooltips",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "header-tooltips",
+      "from": [
+        "Handsontable.headerTooltips",
+        "Handsontable.headerTooltips.Settings",
+        "Handsontable.plugins.HeaderTooltips"
+      ],
+      "removed": true,
+      "advice": "Remove the type together with the Header Tooltips plugin, which 9.0 removed."
+    },
+    {
+      "id": "9.0.0/ns-observe-changes",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "observe-changes",
+      "from": "Handsontable.plugins.ObserveChanges",
+      "removed": true,
+      "advice": "Remove the type together with the Observe Changes plugin, which 9.0 removed."
+    }
+  ]
+}

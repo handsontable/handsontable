@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/move-hooks",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "8.0.0/move-hooks",
+      "severity": "review",
+      "line": 10
+    },
+    {
+      "ruleId": "8.0.0/move-hooks",
+      "severity": "review",
+      "line": 11
+    },
+    {
+      "ruleId": "8.0.0/move-hooks",
+      "severity": "review",
+      "line": 12
+    }
+  ]
+}

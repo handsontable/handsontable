@@ -1,0 +1,30 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/ns-gantt-chart",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "8.0.0/ns-gantt-chart",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "8.0.0/ns-index-mappers",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "8.0.0/ns-index-mappers",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "8.0.0/ns-default-settings",
+      "severity": "manual",
+      "line": 7
+    }
+  ]
+}

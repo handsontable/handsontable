@@ -1,0 +1,738 @@
+{
+  "rules": [
+    {
+      "id": "8.0.0/modify-index-hooks",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "modifyrow-unmodifyrow-modifycol-unmodifycol",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "modifyRow",
+              "modifyCol",
+              "unmodifyRow",
+              "unmodifyCol"
+            ]
+          },
+          {
+            "regex": "^(?:modifyRow|modifyCol|unmodifyRow|unmodifyCol)$",
+            "in": "strings",
+            "code": true
+          }
+        ]
+      },
+      "message": "Replace this hook, because 8.0 never calls it. To move rows or columns, call moveIndexes() of hot.rowIndexMapper or hot.columnIndexMapper. To trim or hide them, use the trimRows, hiddenRows, or hiddenColumns plugin.",
+      "example": {
+        "after": "hot.rowIndexMapper.moveIndexes([1, 0], 0);\nhot.render();"
+      }
+    },
+    {
+      "id": "8.0.0/modify-index-hooks-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "template"
+      ],
+      "guide": "modifyrow-unmodifyrow-modifycol-unmodifycol",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "modifyRow",
+              "modifyCol",
+              "unmodifyRow",
+              "unmodifyCol"
+            ]
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:modify-row|modify-col|unmodify-row|unmodify-col|modifyRow|modifyCol|unmodifyRow|unmodifyCol)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Replace this hook, because 8.0 never calls it. To move rows or columns, call moveIndexes() of hot.rowIndexMapper or hot.columnIndexMapper. To trim or hide them, use the trimRows, hiddenRows, or hiddenColumns plugin."
+    },
+    {
+      "id": "8.0.0/hidden-index-hooks",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "handsontables-hiddenrow-and-hiddencolumn-hooks",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "hiddenRow",
+              "hiddenColumn"
+            ]
+          },
+          {
+            "regex": "^(?:hiddenRow|hiddenColumn)$",
+            "in": "strings",
+            "code": true
+          }
+        ]
+      },
+      "message": "Replace this hook, because 8.0 removed it. To ask whether a row or a column is hidden, call isHidden() of hot.rowIndexMapper or hot.columnIndexMapper with a physical index. To hide one, use the hiddenRows or hiddenColumns plugin.",
+      "example": {
+        "before": "hot.runHooks('hiddenRow', visualRow);",
+        "after": "hot.rowIndexMapper.isHidden(hot.toPhysicalRow(visualRow));"
+      }
+    },
+    {
+      "id": "8.0.0/hidden-index-hooks-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "template"
+      ],
+      "guide": "handsontables-hiddenrow-and-hiddencolumn-hooks",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "hiddenRow",
+              "hiddenColumn"
+            ]
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:hidden-row|hidden-column|hiddenRow|hiddenColumn)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Replace this hook, because 8.0 removed it. To ask whether a row or a column is hidden, call isHidden() of hot.rowIndexMapper or hot.columnIndexMapper with a physical index. To hide one, use the hiddenRows or hiddenColumns plugin."
+    },
+    {
+      "id": "8.0.0/skip-length-cache",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "removals",
+      "match": {
+        "anyOf": [
+          {
+            "property": "skipLengthCache"
+          },
+          {
+            "regex": "^skipLengthCache$",
+            "in": "strings",
+            "code": true
+          }
+        ]
+      },
+      "message": "Remove the skipLengthCache hook, because 8.0 never calls it. The index mappers of the grid own the cache of the length now."
+    },
+    {
+      "id": "8.0.0/skip-length-cache-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "template"
+      ],
+      "guide": "removals",
+      "match": {
+        "anyOf": [
+          {
+            "property": "skipLengthCache"
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:skip-length-cache|skipLengthCache)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Remove the skipLengthCache hook, because 8.0 never calls it. The index mappers of the grid own the cache of the length now."
+    },
+    {
+      "id": "8.0.0/row-col-offset",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "removals",
+      "match": {
+        "call": [
+          "rowOffset",
+          "colOffset"
+        ],
+        "receiver": "grid"
+      },
+      "message": "Remove this call, because 8.0 removed rowOffset() and colOffset() with no public replacement. They returned the first rendered row or column."
+    },
+    {
+      "id": "8.0.0/gantt-chart",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "removals",
+      "match": {
+        "anyOf": [
+          {
+            "property": "ganttChart"
+          },
+          {
+            "call": "getPlugin",
+            "argMatches": "^ganttChart$"
+          }
+        ]
+      },
+      "message": "Remove the Gantt Chart, because 8.0 removed the ganttChart option and its plugin with no replacement."
+    },
+    {
+      "id": "8.0.0/gantt-chart-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "template"
+      ],
+      "guide": "removals",
+      "match": {
+        "property": "ganttChart"
+      },
+      "message": "Remove the Gantt Chart, because 8.0 removed the ganttChart option and its plugin with no replacement."
+    },
+    {
+      "id": "8.0.0/record-translator",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "recordtranslator-in-plugins",
+      "match": {
+        "anyOf": [
+          {
+            "regex": "\\.\\s*t\\s*\\.\\s*to(?:Visual|Physical)(?:Row|Column)?\\b",
+            "code": true
+          },
+          {
+            "regex": "(?<!\\bplugins\\s*\\.\\s*)\\bRecordTranslator\\b",
+            "code": true
+          }
+        ]
+      },
+      "message": "Call the translation methods on the grid, because 8.0 removed RecordTranslator and the t property of the plugins. In a plugin, this.t.toPhysicalRow(row) becomes this.hot.toPhysicalRow(row).",
+      "example": {
+        "before": "this.t.toPhysicalColumn(column);",
+        "after": "this.hot.toPhysicalColumn(column);"
+      }
+    },
+    {
+      "id": "8.0.0/collapsible-section-argument",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "inGuide": false,
+      "match": {
+        "call": "toggleCollapsibleSection",
+        "argSetsKey": [
+          "row",
+          "col"
+        ]
+      },
+      "message": "Pass an array of coordinates to toggleCollapsibleSection(). From 8.0 on, a single object does nothing and throws no error.",
+      "example": {
+        "before": "plugin.toggleCollapsibleSection({ row: -2, col: 1 }, 'collapse');",
+        "after": "plugin.toggleCollapsibleSection([{ row: -2, col: 1 }], 'collapse');"
+      }
+    },
+    {
+      "id": "8.0.0/deep-import-paths",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "inGuide": false,
+      "match": {
+        "import": [
+          "handsontable/es",
+          "handsontable/commonjs",
+          "handsontable/lib"
+        ]
+      },
+      "message": "Remove es, commonjs, or lib from this path, because the package has no such directories from 8.3 on. Check that the rest of the path is a public entry point of the version you move to. The index maps of handsontable/es/translations have none: call createAndRegisterIndexMap() of hot.rowIndexMapper or hot.columnIndexMapper instead.",
+      "example": {
+        "before": "import { TextEditor } from 'handsontable/es/editors/textEditor';",
+        "after": "import { TextEditor } from 'handsontable/editors/textEditor';"
+      }
+    },
+    {
+      "id": "8.0.0/default-settings-prototype",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "inGuide": false,
+      "match": {
+        "anyOf": [
+          {
+            "regex": "\\bnew\\s+(?:Handsontable\\s*\\.\\s*)?DefaultSettings\\b",
+            "code": true
+          },
+          {
+            "regex": "\\bDefaultSettings\\s*\\.\\s*prototype\\b",
+            "code": true
+          }
+        ]
+      },
+      "message": "Read the defaults from Handsontable.DefaultSettings itself. From 8.0 on it is a plain object, so it has no prototype and new throws an error.",
+      "example": {
+        "before": "Handsontable.DefaultSettings.prototype.colWidths;",
+        "after": "Handsontable.DefaultSettings.colWidths;"
+      }
+    },
+    {
+      "id": "8.0.0/move-methods",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "manualrowmove-and-manualcolumnmove-changes",
+      "match": {
+        "anyOf": [
+          {
+            "call": [
+              "moveRow",
+              "moveRows"
+            ],
+            "receiver": {
+              "plugin": "manualRowMove"
+            }
+          },
+          {
+            "call": [
+              "moveColumn",
+              "moveColumns"
+            ],
+            "receiver": {
+              "plugin": "manualColumnMove"
+            }
+          }
+        ]
+      },
+      "message": "Check the target index of this call. From 8.0 on, it is the final index of the first moved row or column, and before it was the place to drop them at, so a move down or to the right ends one or more positions further. To keep the old behavior, call dragRow(), dragRows(), dragColumn(), or dragColumns() with the same arguments.",
+      "example": {
+        "before": "plugin.moveRows([0], 3);",
+        "after": "plugin.dragRows([0], 3);"
+      }
+    },
+    {
+      "id": "8.0.0/move-hooks",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "manualrowmove-and-manualcolumnmove-changes",
+      "match": {
+        "hook": [
+          "beforeRowMove",
+          "afterRowMove",
+          "beforeColumnMove",
+          "afterColumnMove"
+        ]
+      },
+      "message": "Check the parameters of this hook. From 8.0 on, it gets the moved indexes, finalIndex, dropIndex, and movePossible, and the after hooks also get orderChanged. The old target is dropIndex, the third one, and it is undefined for a move made with moveRows() or moveColumns()."
+    },
+    {
+      "id": "8.0.0/move-hooks-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "template"
+      ],
+      "guide": "manualrowmove-and-manualcolumnmove-changes",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "beforeRowMove",
+              "afterRowMove",
+              "beforeColumnMove",
+              "afterColumnMove"
+            ]
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:before-row-move|after-row-move|before-column-move|after-column-move|beforeRowMove|afterRowMove|beforeColumnMove|afterColumnMove)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Check the parameters of this hook. From 8.0 on, it gets the moved indexes, finalIndex, dropIndex, and movePossible, and the after hooks also get orderChanged. The old target is dropIndex, the third one, and it is undefined for a move made with moveRows() or moveColumns()."
+    },
+    {
+      "id": "8.0.0/load-data-hook",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "different-arguments-order-in-handsontables-loaddata-hooks",
+      "match": {
+        "hook": "afterLoadData"
+      },
+      "message": "Check the parameters of this hook. From 8.0 on, the first one is the source data, and the flag of the initial load is the second one.",
+      "example": {
+        "before": "afterLoadData(initialLoad) {}",
+        "after": "afterLoadData(sourceData, initialLoad) {}"
+      }
+    },
+    {
+      "id": "8.0.0/load-data-hook-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "template"
+      ],
+      "guide": "different-arguments-order-in-handsontables-loaddata-hooks",
+      "match": {
+        "anyOf": [
+          {
+            "property": "afterLoadData"
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:after-load-data|afterLoadData)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Check the parameters of this hook. From 8.0 on, the first one is the source data, and the flag of the initial load is the second one."
+    },
+    {
+      "id": "8.0.0/resize-hooks",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "different-arguments-order-in-handsontables-column-resizing-and-row-resizing-hooks",
+      "match": {
+        "hook": [
+          "beforeColumnResize",
+          "afterColumnResize",
+          "beforeRowResize",
+          "afterRowResize"
+        ]
+      },
+      "message": "Check the order of the parameters of this hook. From 8.0 on, the new size comes first and the index of the row or column second. Before, the index came first.",
+      "example": {
+        "before": "afterColumnResize(column, newSize, isDoubleClick) {}",
+        "after": "afterColumnResize(newSize, column, isDoubleClick) {}"
+      }
+    },
+    {
+      "id": "8.0.0/resize-hooks-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "template"
+      ],
+      "guide": "different-arguments-order-in-handsontables-column-resizing-and-row-resizing-hooks",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "beforeColumnResize",
+              "afterColumnResize",
+              "beforeRowResize",
+              "afterRowResize"
+            ]
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:before-column-resize|after-column-resize|before-row-resize|after-row-resize|beforeColumnResize|afterColumnResize|beforeRowResize|afterRowResize)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Check the order of the parameters of this hook. From 8.0 on, the new size comes first and the index of the row or column second. Before, the index came first."
+    },
+    {
+      "id": "8.0.0/trim-rows-reliance",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "plugins-no-longer-enable-other-plugins",
+      "unlessFileMatches": "\\btrimRows\\s*[:=]",
+      "match": {
+        "allOf": [
+          {
+            "call": "getPlugin",
+            "argMatches": "^trimRows$"
+          },
+          {
+            "property": [
+              "filters",
+              "nestedRows"
+            ]
+          }
+        ]
+      },
+      "message": "Check whether this grid sets trimRows: true. From 8.0 on, filters and nestedRows no longer turn the trimRows plugin on, and its methods throw an error while it is off.",
+      "example": {
+        "after": "filters: true,\ntrimRows: true"
+      }
+    },
+    {
+      "id": "8.0.0/column-move-reliance",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "plugins-no-longer-enable-other-plugins",
+      "unlessFileMatches": "\\bmanualColumnMove\\s*[:=]",
+      "match": {
+        "allOf": [
+          {
+            "call": "getPlugin",
+            "argMatches": "^manualColumnMove$"
+          },
+          {
+            "property": "manualColumnFreeze"
+          }
+        ]
+      },
+      "message": "Check whether this grid sets manualColumnMove: true. From 8.0 on, manualColumnFreeze no longer turns the manualColumnMove plugin on.",
+      "example": {
+        "after": "manualColumnFreeze: true,\nmanualColumnMove: true"
+      }
+    },
+    {
+      "id": "8.0.0/min-spare-rows-trim",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "using-the-minsparerows-option-with-the-trimrows-plugin",
+      "match": {
+        "property": [
+          "minSpareRows",
+          "minRows"
+        ],
+        "siblingKey": "trimRows",
+        "siblingValueIsNot": [
+          false,
+          null
+        ]
+      },
+      "message": "Check the number of rows this grid shows. From 8.0 on, the rows that minSpareRows and minRows add are always present, and trimRows no longer counts them as part of the data it trims."
+    },
+    {
+      "id": "8.0.0/unfreeze-column",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "changes-to-the-manualcolumnfreeze-plugin",
+      "match": {
+        "call": "unfreezeColumn",
+        "receiver": {
+          "plugin": "manualColumnFreeze"
+        }
+      },
+      "message": "Check where the column must go after this call. From 8.0 on, an unfrozen column lands right after the frozen ones and does not return to its original position."
+    },
+    {
+      "id": "8.0.0/custom-editor-input",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "custom-editors",
+      "unlessFileMatches": "data-hot-input|\\bhotInput\\b",
+      "match": {
+        "anyOf": [
+          {
+            "regex": "\\bclassName\\s*\\+?=\\s*['\"`][^'\"`]*\\bhandsontableInput\\b",
+            "code": true
+          },
+          {
+            "regex": "\\bclassList\\s*\\.\\s*add\\s*\\([^()]*\\bhandsontableInput\\b",
+            "code": true
+          },
+          {
+            "regex": "\\baddClass\\s*\\([^()]*\\bhandsontableInput\\b",
+            "code": true
+          }
+        ]
+      },
+      "message": "Add the data-hot-input attribute to the input of this editor. From 8.0 on, the grid no longer recognizes an editor input by the handsontableInput class, so it stops listening to the keyboard after a click in the input.",
+      "example": {
+        "after": "this.TEXTAREA.className = 'handsontableInput';\nthis.TEXTAREA.setAttribute('data-hot-input', '');"
+      }
+    },
+    {
+      "id": "8.0.0/index-translators",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "indexes-that-exceed-the-data-length",
+      "match": {
+        "call": [
+          "toPhysicalRow",
+          "toPhysicalColumn",
+          "toVisualRow",
+          "toVisualColumn"
+        ],
+        "receiver": "grid"
+      },
+      "message": "Check whether this index can be outside the data. From 8.0 on, the method returns null for such an index, and before it returned the index itself.",
+      "example": {
+        "after": "const physicalRow = hot.toPhysicalRow(row) ?? row;"
+      }
+    },
+    {
+      "id": "8.0.0/set-data-at-row-prop",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "data-reference-and-the-observechanges-plugin",
+      "match": {
+        "call": "setDataAtRowProp",
+        "receiver": "grid"
+      },
+      "message": "Check whether this call adds a property that the row object does not have. 8.0 throws an error for it. To add a property, call setSourceDataAtCell() with the physical row.",
+      "example": {
+        "before": "hot.setDataAtRowProp(0, 'available', true);",
+        "after": "hot.setSourceDataAtCell(0, 'available', true);"
+      }
+    },
+    {
+      "id": "8.0.0/source-data-write",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "data-reference-and-the-observechanges-plugin",
+      "match": {
+        "anyOf": [
+          {
+            "regex": "\\.\\s*getSourceData(?:AtRow|AtCol|AtCell|Array)?\\s*\\((?:[^()]|\\([^()]*\\))*\\)(?:\\s*\\[[^\\]\\n]*\\]|\\s*\\.\\s*[\\w$]+)+\\s*(?:=(?![=>])|(?:[-+*/%]|\\?\\?|\\|\\||&&)=|\\+\\+|--)",
+            "code": true
+          },
+          {
+            "regex": "\\.\\s*getSourceData(?:AtRow|AtCol|AtCell|Array)?\\s*\\((?:[^()]|\\([^()]*\\))*\\)(?:\\s*\\[[^\\]\\n]*\\])*\\s*\\.\\s*(?:push|pop|shift|unshift|splice|sort|reverse)\\s*\\(",
+            "code": true
+          }
+        ]
+      },
+      "message": "Write through the API instead. From 8.0 on, the getSourceData methods return a copy, so a change to the result never reaches the grid. Use setSourceDataAtCell() for a value, alter() for rows and columns, or loadData() for a new data set.",
+      "example": {
+        "before": "hot.getSourceData()[0][0] = 'A1';",
+        "after": "hot.setSourceDataAtCell(0, 0, 'A1');"
+      }
+    },
+    {
+      "id": "8.0.0/selection-negative-indexes",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "selection-range-can-have-negative-indexes",
+      "match": {
+        "anyOf": [
+          {
+            "call": [
+              "getSelected",
+              "getSelectedLast",
+              "getSelectedRange",
+              "getSelectedRangeLast"
+            ],
+            "receiver": "grid"
+          },
+          {
+            "hook": [
+              "afterSelection",
+              "afterSelectionByProp",
+              "afterSelectionEnd",
+              "afterSelectionEndByProp"
+            ]
+          }
+        ]
+      },
+      "message": "Check that this code accepts a row or column index of -1. From 8.0 on, a selection made from a header includes the header, so its start index is negative.",
+      "example": {
+        "after": "hot.getSelectedLast().map(index => Math.max(0, index));"
+      }
+    }
+  ]
+}

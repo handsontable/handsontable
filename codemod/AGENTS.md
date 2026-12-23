@@ -1248,7 +1248,7 @@ exports diffs end at the last release each covers (11.1.0, 12.4.0, 13.1.0, 14.6.
 - **11.0 missing registration** needs the whole project, so it is a `dependency` rule with `unlessFact`. Only
   `registerAllModules()` or the full package silences it: 10.0 already had `registerPlugin()` and
   `registerLanguageDictionary()`, so a project with one of them would lose the report.
-- **Type advice of 11.0 must hold at 19.0**, where a run from 10.0 ends. It says `GridSettings['<option>']` and not
+- **Type advice of 11.0 must hold at 19.0**, where every run ends. It says `GridSettings['<option>']` and not
   `Settings`, which 18.0 removed. Typecheck a new name against both packages. `{optionKey}` is filled from a wildcard
   only, so a rule that lists its names writes the key out (`type-rules.test.mjs`).
 - **14.x removed 95 entry points, all `.d.ts` paths.** One `detect` rule reports them, and `isDeclarationPath()` in
@@ -1258,11 +1258,42 @@ exports diffs end at the last release each covers (11.1.0, 12.4.0, 13.1.0, 14.6.
 - The HyperFormula rules of 12.0 and 15.0 share a `mergeKey`, so a run to 15.0 or later shows the 15.0 text, which also
   names the 1.x guide.
 
-### Versions below 10.0
+### The 7.0 to 10.0 migrations
 
-The migrations below 10.0 are added from the top down, one manifest per major. Until a step has its manifest, its guide
-stays in `EARLIER_GUIDES` (`versions.mjs`), and the usage error names it. A pull request that adds one of these manifests
-follows "How to add a version" and also does this:
+`versions/8.0.0/` (`from: "7"`), `9.0.0/` (`"8"`), and `10.0.0/` (`"9"`) are released. They rewrite the package ranges and
+nothing else. Their exports diffs end at the last release each covers (8.4.0, 9.0.2, 10.0.0). Every behavior a message
+names was run in a browser on the published 7.4.2, 8.0.0, 8.4.0, 9.0.2, 10.0.0, and 19.0.0. Do the same before you
+change one, because the guides are not always exact.
+
+- **The wrappers had version numbers of their own before 8.4.0** (react 3 to 5, angular 3 to 7, vue 3 to 6), so
+  `hasOwnWrapperNumbers()` in `versions.mjs` keeps `lineBelowFrom()` away from such a range while `--from` is below 10.0.
+  `belowLineOf()` in `dependencies.mjs` then asks the `handsontable` range of the same `package.json`, so the "Run the tool
+  with --from" hint never names 3.1. No wrapper has an 8.0.0, so the 8.0 bump sets them to 8.4.0.
+- **The typings before 11.0 have no `exports` map.** `derive-type-map.mjs` reads them. Its `spaceChanged` list holds the
+  one removal it does not call a removal: `Handsontable.DefaultSettings` stayed a value and lost its type
+  (`8.0.0/ns-default-settings`).
+- **`collapsibleColumns` has no reliance rule.** The guide says it turned `hiddenColumns` on. On 7.4.2 the plugin is off
+  with `collapsibleColumns: true` alone, so nobody relied on it.
+- **`8.0.0/custom-editor-input` reads the `handsontableInput` class only.** An input with neither the class nor
+  `data-hot-input` lost the keyboard after a click on 7.4.2 already. One with the class alone works on 7.4.2 and loses the
+  keyboard from 8.0 on.
+- **`setDataAtRowProp()` throws for a new property from 8.0 to 14.0, and works again in 16.0.** The advice,
+  `setSourceDataAtCell()`, works in all of them.
+- **`beforeRender` and `afterRender` are never renamed.** The names exist in 10.0 with another meaning, and a second run
+  could not tell an old listener from a new one.
+- **`uses-legacy-formulas` is not `uses-formulas`.** `18.0.0/dependency-hyperformula` adds a package for the second one, and
+  code with `formulas: true` needs an engine first. The detect rule sets the fact with `emitsFact`.
+- **`10.0.0/cell-mouse-hooks` needs a read or a write of `cells`**, not a parameter name. It skips the `cells` option,
+  `row.cells[0]` of the DOM, and an object literal that holds `cells`.
+- The HyperFormula rule of 10.0 shares the `mergeKey` of 12.0 and 15.0, whose texts name the 0.6 guide too, because a
+  longer run shows only the last text.
+
+### Versions below 7.0
+
+7.0 is the oldest version the tool migrates from. The guide `migration-from-6.2-to-7.0` stays in `EARLIER_GUIDES`, so the
+usage error names it. Its snapshot in `test/helpers/site-anchors/` was made from the Markdown with `slugOf()`, because
+the page is not published yet: compare it with the live page once it is. A pull request that adds a manifest for
+that step follows "How to add a version" and also does this:
 
 - **`from` is the line the step below ends at, not the start in the name of the guide.** 15.0.0 takes `"14"` (its guide is
   14.6 to 15.0), 16.0.0 takes `"15"`, and 16.1.0 takes `"16.0"`, as 17.0.0 takes `"16.1"`. With `"14.6"` a project on 14.0
@@ -1281,7 +1312,7 @@ follows "How to add a version" and also does this:
   then lists every change in `changes` (`changesOf()`). One section can hold several changes (the removals of 8.0): the
   test asks for one rule or entry per heading, so cover the rest with a `partial: true` entry.
 - **Generate the exports diff** with `tools/derive-type-map.mjs`, also for a step that only reports: a released
-  manifest without one fails `type-rules.test.mjs`. The tool reads the packages from 10.0 on, so a step below
+  manifest without one fails `type-rules.test.mjs`. The tool was checked on the typings from 7.0 on, so a step below
   it needs a check of the tool on the older typings first.
 - The README and the docs page (`docs/content/guides/upgrade-and-migration/migration-codemod/`) say which version is the
   oldest one, in the text and in the "Supported migrations" list.

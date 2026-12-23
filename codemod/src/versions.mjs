@@ -151,10 +151,13 @@ export function resolveTo(input, knownVersions) {
  * of its guide (14.6): no project then falls between two steps.
  */
 export const EARLIER_GUIDES = [
-  ['7.4', '8.0'],
-  ['8.4', '9.0'],
-  ['9.0', '10.0'],
+  ['6.2', '7.0'],
 ];
+
+/**
+ * The wrapper packages that had version numbers of their own before 8.4.0 (see `hasOwnWrapperNumbers()`).
+ */
+const WRAPPERS_WITH_OWN_NUMBERS = new Set(['@handsontable/react', '@handsontable/angular', '@handsontable/vue']);
 
 /**
  * The oldest version the manifests cover: the lowest `from` of all of them, read as the start of its line.
@@ -289,6 +292,24 @@ export function lineBelowFrom(range, fromText) {
   }
 
   return found.parts >= 2 ? `${found.major}.${found.minor}` : String(found.major);
+}
+
+/**
+ * Tell whether the range of a wrapper package is on the numbering the wrappers had before 8.4.0, when their versions
+ * did not follow the grid: `@handsontable/react` 3 to 5, `@handsontable/angular` 3 to 7, and `@handsontable/vue` 3 to 6
+ * ran with Handsontable 7 to 9. Such a range says nothing about the version of the grid, so `lineBelowFrom()` must not
+ * compare it with `--from`. From 10.0 on, a project has wrappers that follow the grid.
+ *
+ * @param {string} name A package name.
+ * @param {string} range Its dependency range.
+ * @param {string|undefined} fromText The `--from` text of the run.
+ * @returns {boolean} `true` when the range cannot be compared with `--from`.
+ */
+export function hasOwnWrapperNumbers(name, range, fromText) {
+  const minimum = minimumOfRange(range);
+
+  return Boolean(minimum && fromText) && WRAPPERS_WITH_OWN_NUMBERS.has(name) && parseVersion(minimum).major < 8
+    && parseVersion(fromText).major < 10;
 }
 
 /**

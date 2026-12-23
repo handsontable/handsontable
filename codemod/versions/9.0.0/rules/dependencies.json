@@ -1,0 +1,63 @@
+{
+  "rules": [
+    {
+      "id": "9.0.0/dependencies",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": true,
+      "bump": {
+        "handsontable": "9.0.0",
+        "@handsontable/react": "9.0.0",
+        "@handsontable/angular": "9.0.0",
+        "@handsontable/vue": "9.0.0"
+      }
+    },
+    {
+      "id": "9.0.0/dependency-hyperformula-missing",
+      "kind": "dependency",
+      "safe": false,
+      "guide": "plugin-initialization",
+      "reportMissing": [
+        {
+          "name": "hyperformula",
+          "whenFact": "uses-legacy-formulas",
+          "onlyIfDependsOn": [
+            "handsontable",
+            "@handsontable/react",
+            "@handsontable/angular",
+            "@handsontable/vue"
+          ],
+          "message": "Add hyperformula to your dependencies, in the version that your target release of Handsontable supports. From 9.0 on, the formulas plugin works only with HyperFormula, and Handsontable does not install it."
+        }
+      ]
+    },
+    {
+      "id": "9.0.0/dependency-hot-formula-parser",
+      "kind": "dependency",
+      "safe": false,
+      "inGuide": false,
+      "reportMissing": [
+        {
+          "name": "hot-formula-parser",
+          "range": "^4.0.0",
+          "shippedIn": "8.4.0",
+          "whenFact": "imports-hot-formula-parser",
+          "onlyIfDependsOn": [
+            "handsontable",
+            "@handsontable/react",
+            "@handsontable/angular",
+            "@handsontable/vue"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "name": "imports-hot-formula-parser",
+          "when": {
+            "import": "hot-formula-parser"
+          }
+        }
+      ]
+    }
+  ]
+}

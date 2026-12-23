@@ -2,7 +2,7 @@
 type: how-to
 title: How to run the migration codemod
 metaTitle: How to run the migration codemod | Handsontable DataGrid for JavaScript
-description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 10.0 or later to any version up to 19.0, and get a report of the steps it leaves to you.
+description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 7.0 or later to any version up to 19.0, and get a report of the steps it leaves to you.
 permalink: /migration-codemod
 canonicalUrl: /migration-codemod
 tags:
@@ -57,6 +57,9 @@ The codemod makes no network request and sends no telemetry. The only program it
 
 The codemod covers these migrations:
 
+- 7.x to 8.0
+- 8.x to 9.0
+- 9.x to 10.0
 - 10.x to 11.0
 - 11.x to 12.0
 - 12.x to 13.0
@@ -69,9 +72,9 @@ The codemod covers these migrations:
 - 18.0 to 18.1
 - 18.1 to 19.0
 
-Each migration follows one page of the migration guide: [Migrating from 10.0 to 11.0](@/guides/upgrade-and-migration/migrating-from-10.0-to-11.0/migrating-from-10.0-to-11.0.md), [Migrating from 11.1 to 12.0](@/guides/upgrade-and-migration/migrating-from-11.1-to-12.0/migrating-from-11.1-to-12.0.md), [Migrating from 12.4 to 13.0](@/guides/upgrade-and-migration/migrating-from-12.4-to-13.0/migrating-from-12.4-to-13.0.md), [Migrating from 13.1 to 14.0](@/guides/upgrade-and-migration/migrating-from-13.1-to-14.0/migrating-from-13.1-to-14.0.md), [Migrating from 14.6 to 15.0](@/guides/upgrade-and-migration/migrating-from-14.6-to-15.0/migrating-from-14.6-to-15.0.md), [Migrating from 15.3 to 16.0](@/guides/upgrade-and-migration/migrating-from-15.3-to-16.0/migrating-from-15.3-to-16.0.md), [Migrating from 16.0 to 16.1](@/guides/upgrade-and-migration/migrating-from-16.0-to-16.1/migrating-from-16.0-to-16.1.md), [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). An entry in the report links to its guide section. A change that the guide does not describe has no link.
+Each migration follows one page of the migration guide: [Migrating from 7.4 to 8.0](@/guides/upgrade-and-migration/migrating-from-7.4-to-8.0/migrating-from-7.4-to-8.0.md), [Migrating from 8.4 to 9.0](@/guides/upgrade-and-migration/migrating-from-8.4-to-9.0/migrating-from-8.4-to-9.0.md), [Migrating from 9.0 to 10.0](@/guides/upgrade-and-migration/migrating-from-9.0-to-10.0/migrating-from-9.0-to-10.0.md), [Migrating from 10.0 to 11.0](@/guides/upgrade-and-migration/migrating-from-10.0-to-11.0/migrating-from-10.0-to-11.0.md), [Migrating from 11.1 to 12.0](@/guides/upgrade-and-migration/migrating-from-11.1-to-12.0/migrating-from-11.1-to-12.0.md), [Migrating from 12.4 to 13.0](@/guides/upgrade-and-migration/migrating-from-12.4-to-13.0/migrating-from-12.4-to-13.0.md), [Migrating from 13.1 to 14.0](@/guides/upgrade-and-migration/migrating-from-13.1-to-14.0/migrating-from-13.1-to-14.0.md), [Migrating from 14.6 to 15.0](@/guides/upgrade-and-migration/migrating-from-14.6-to-15.0/migrating-from-14.6-to-15.0.md), [Migrating from 15.3 to 16.0](@/guides/upgrade-and-migration/migrating-from-15.3-to-16.0/migrating-from-15.3-to-16.0.md), [Migrating from 16.0 to 16.1](@/guides/upgrade-and-migration/migrating-from-16.0-to-16.1/migrating-from-16.0-to-16.1.md), [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). An entry in the report links to its guide section. A change that the guide does not describe has no link.
 
-A project on a version older than 10.0 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
+A project on a version older than 7.0 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
 
 The codemod handles these files:
 
@@ -148,7 +151,7 @@ For the 12.x to 13.0 migration, the codemod rewrites:
 - `getFirstNotHiddenIndex()` on an index mapper, which is now `getNearestNotHiddenIndex()`. The codemod reports a call whose fourth argument changes the result.
 - The last two arguments of `populateFromArray()`, which 13.0 removed.
 
-For the 10.x to 11.0, 11.x to 12.0, 13.x to 14.0, 14.x to 15.0, and 16.0 to 16.1 migrations, the codemod raises the `handsontable` and wrapper ranges in `package.json`.
+For the 7.x to 8.0, 8.x to 9.0, 9.x to 10.0, 10.x to 11.0, 11.x to 12.0, 13.x to 14.0, 14.x to 15.0, and 16.0 to 16.1 migrations, the codemod raises the `handsontable` and wrapper ranges in `package.json`.
 
 For the 15.x to 16.0 migration, the codemod rewrites:
 
@@ -184,6 +187,21 @@ For the 18.1 to 19.0 migration, the codemod rewrites these kinds of change:
 - The `Loading` plugin without the `Dialog` plugin. When you register `Loading` with `registerPlugin(Loading)` as a whole statement, the codemod adds `Dialog` to the import and a `registerPlugin(Dialog)` call before it. It reports a registration it cannot place, for example one inside an `if` without braces, one that `require()` takes, one with a comment between the call and its end or after it, and a place where the name `Dialog` already means something else, such as a local variable or a parameter. A file that calls `registerAllPlugins()` or `registerAllModules()`, or that runs the full `handsontable` package, registers `Dialog` too and gets no entry. The order of the two registrations does not matter, because 19.0 throws when a grid is created.
 
 ## What the codemod only reports
+
+For the 7.x to 8.0 migration, the codemod reports:
+
+- What 8.0 removed: the hooks that translated indexes (`modifyRow`, `hiddenRow`, and others), `skipLengthCache`, `rowOffset()` and `colOffset()`, the Gantt Chart, `RecordTranslator`, and their types.
+- A single object passed to `toggleCollapsibleSection()`, `DefaultSettings` used as a class, and import paths below `handsontable/es`, `handsontable/commonjs`, and `handsontable/lib`.
+- Places to review: the `moveRows()` and `moveColumns()` methods, hooks whose parameters changed, plugins that another plugin no longer turns on, custom editor inputs, `minSpareRows` next to `trimRows`, index translations that can return `null`, writes into the result of `getSourceData()`, and selections that can start at `-1`.
+
+For the 8.x to 9.0 migration, the codemod reports:
+
+- A `formulas` option with no HyperFormula engine, a missing `hyperformula` package, and the methods that 9.0 removed from the `Formulas` plugin.
+- Formulas in strings that HyperFormula does not accept. The codemod never changes a formula, and it does not see the ones you load from a server or a database.
+- The `headerTooltips` and `observeChanges` options, and the `afterChangesObserved` hook.
+- Places to review: the `beforeAutofill` and `afterAutofill` hooks, whose parameters changed.
+
+For the 9.x to 10.0 migration, the codemod reports the `cells` property in a `beforeOnCellMouseDown` or `beforeOnCellMouseOver` hook, which is now `cell`. It also lists places to review: the `beforeRender` and `afterRender` hooks, whose names have a new meaning, and a `hyperformula` range that admits only versions below 1.0.
 
 For the 10.x to 11.0 migration, the codemod reports:
 

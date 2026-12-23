@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/row-col-offset",
+      "severity": "manual",
+      "line": 4
+    }
+  ]
+}

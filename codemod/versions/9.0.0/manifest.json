@@ -1,0 +1,24 @@
+{
+  "version": "9.0.0",
+  "from": "8",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-8.4-to-9.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-8.4-to-9.0/migrating-from-8.4-to-9.0.md"
+  },
+  "include": [
+    "rules/dependencies.json",
+    "rules/types.json",
+    "rules/detect.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "available-functions",
+      "heading": "Available functions",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules read the formulas written as strings in your code. They do not see a formula that comes from a server, a database, a file, or a string built at run time. Check your stored formulas with the tables of the guide."
+    }
+  ]
+}

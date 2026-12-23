@@ -1,0 +1,89 @@
+{
+  "rules": [
+    {
+      "id": "10.0.0/render-hooks",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "rename-your-handsontable-hooks",
+      "match": {
+        "hook": [
+          "beforeRender",
+          "afterRender"
+        ]
+      },
+      "message": "Check which render this hook must follow. 10.0 renamed the old hooks to beforeViewRender and afterViewRender. The names beforeRender and afterRender still exist with a new meaning: they run around the whole render of the grid, and they get one argument, isForced.",
+      "example": {
+        "before": "afterRender() {}",
+        "after": "afterViewRender() {}"
+      }
+    },
+    {
+      "id": "10.0.0/render-hooks-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "template"
+      ],
+      "guide": "rename-your-handsontable-hooks",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "beforeRender",
+              "afterRender"
+            ]
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:before-render|after-render|beforeRender|afterRender)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Check which render this hook must follow. 10.0 renamed the old hooks to beforeViewRender and afterViewRender. The names beforeRender and afterRender still exist with a new meaning: they run around the whole render of the grid, and they get one argument, isForced."
+    },
+    {
+      "id": "10.0.0/cell-mouse-hooks",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "adapt-to-the-handsontable-hooks-changes",
+      "match": {
+        "allOf": [
+          {
+            "hook": [
+              "beforeOnCellMouseDown",
+              "beforeOnCellMouseOver"
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "regex": "\\.\\s*cells\\b(?!\\s*[[(.])",
+                "code": true
+              },
+              {
+                "regex": "\\{[^{}]*\\bcells\\b[^{}]*\\}\\s*(?:=(?![=>])|\\)\\s*(?:=>|\\{))",
+                "code": true
+              }
+            ]
+          }
+        ]
+      },
+      "message": "Rename cells to cell on the last argument of this hook. 10.0 renamed the property, so a value set on cells no longer blocks the selection of the cells.",
+      "example": {
+        "before": "beforeOnCellMouseDown(event, coords, TD, controller) {\n  controller.cells = true;\n}",
+        "after": "beforeOnCellMouseDown(event, coords, TD, controller) {\n  controller.cell = true;\n}"
+      }
+    }
+  ]
+}

@@ -101,9 +101,9 @@ a source is not a version: `file:`, `link:`, `workspace:`, `portal:`, a git or `
 
 ### Which versions it covers
 
-The tool migrates a project that is on Handsontable 10.0 or later (see "Supported migrations"). A project on an
+The tool migrates a project that is on Handsontable 7.0 or later (see "Supported migrations"). A project on an
 older version stops with exit code 2 and a message that names the earlier migration guides, for example
-`migration-from-9.0-to-10.0`. Follow those guides first. To run the covered migrations anyway, pass
+`migration-from-6.2-to-7.0`. Follow those guides first. To run the covered migrations anyway, pass
 `--allow-uncovered`: the report then starts with the guides of the steps the tool does not cover.
 
 `--to` above the newest migration the tool knows (`--to 21`, `--to 19.2`) is not an error when a migration is left to
@@ -410,6 +410,9 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 
 | Migration | Rules | Rewrite | Report |
 |---|---|---|---|
+| 7.x to 8.0 | 33 | 1 | 32 |
+| 8.x to 9.0 | 16 | 1 | 15 |
+| 9.x to 10.0 | 5 | 1 | 4 |
 | 10.x to 11.0 | 24 | 1 | 23 |
 | 11.x to 12.0 | 8 | 1 | 7 |
 | 12.x to 13.0 | 10 | 4 | 6 |
@@ -429,7 +432,7 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 |---|---|---|---|
 | `importSource` | 3 | 0 | Named imports that moved to another entry point, such as `handsontable/common`. |
 | `exportRename` | 15 | 0 | Type names that changed. A rename to a type of another shape is applied, and its rule reports one note that says what changed in the shape. |
-| `namespaceType` | 15 | 37 | `Handsontable.X` types that became named imports, and the ones that were removed. |
+| `namespaceType` | 15 | 42 | `Handsontable.X` types that became named imports, and the ones that were removed. |
 | `exportRemoved` | 0 | 39 | Names that an entry point no longer exports. The import stays and gets a TODO. |
 | `optionRename` | 2 | 0 | An option that changed its name. |
 | `optionMove` | 1 | 0 | An option that moved, such as `numericFormat.culture` to `locale`. |
@@ -440,8 +443,8 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 7 | 48 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 87 | Code that needs a decision. It only reports. |
-| `dependency` | 12 | 10 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
+| `detect` | 0 | 130 | Code that needs a decision. It only reports. |
+| `dependency` | 15 | 13 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
 | `custom` | 4 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` and the three rules of 13.0 rewrite where the change is certain and report the rest. The two sanitizer rules of 18.1 only report. |
 
 ### Draft migrations
@@ -475,6 +478,56 @@ handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run
 A run that includes a draft whose packages are not on npm yet, and that rewrites a `package.json`, prints a note under its
 "Next:" lines: a range without a prerelease tag never matches a release candidate, so install the candidate with
 `npm install handsontable@rc` until the release.
+
+### 7.x to 8.0
+
+The migration follows the guide `migration-from-7.4-to-8.0`. The tool raises the version ranges in `package.json`: `handsontable`
+to 8.0, and the wrappers to 8.4, the first release with the version number of the grid. Before it, the wrappers had
+numbers of their own (`@handsontable/react` 3 runs with Handsontable 7), so the tool does not compare such a range with
+`--from`. When `handsontable` in the same `package.json` is below `--from`, the wrapper stays as it is too. Most of 8.0
+changes behavior, so everything else is a report:
+
+- What 8.0 removed: the `modifyRow`, `modifyCol`, `unmodifyRow`, `unmodifyCol`, `hiddenRow`, `hiddenColumn`, and
+  `skipLengthCache` hooks, `rowOffset()` and `colOffset()`, the Gantt Chart, `RecordTranslator` and the `t` property of
+  the plugins, and the types of all of them.
+- A single object passed to `toggleCollapsibleSection()`, which does nothing now, and `DefaultSettings` used as a class.
+- Import paths below `handsontable/es`, `handsontable/commonjs`, and `handsontable/lib`, which 8.3 removed.
+- To review: `moveRows()` and its siblings (`dragRows()` keeps the old behavior), the hooks whose parameters changed (the
+  move hooks, the resize hooks, and `afterLoadData`), a plugin that another plugin no longer turns on, `minSpareRows` or
+  `minRows` next to `trimRows`, `unfreezeColumn()`, an editor input that only the `handsontableInput` class marks, index
+  translations that can return `null`, `setDataAtRowProp()`, a write into the result of `getSourceData()`, and selections
+  that can start at -1.
+
+One migration covers all of 8.x, so a project that is on 8.0 to 8.2 starts at the next one and gets no report of the
+import paths. To see them, run `--from 7.4 --only "8.0.0/deep-import-paths" --dry-run`.
+
+### 8.x to 9.0
+
+The migration follows the guide `migration-from-8.4-to-9.0`. The tool raises the version ranges in `package.json` to
+9.0. It reports:
+
+- `formulas: true` and `formulas.variables`, because the plugin needs a HyperFormula engine now, and a `package.json` with
+  no `hyperformula` when the code uses one of them.
+- The seven methods that left the `formulas` plugin, with the replacement of each.
+- Formulas written as strings: a function that HyperFormula names in another way or does not have, a semicolon between
+  arguments, and `CEILING()` with one argument. The tool never changes a formula, and it does not see one that comes from
+  a server or a database.
+- The `headerTooltips` and `observeChanges` options, their plugins and types, and the `afterChangesObserved` hook.
+- `hot-formula-parser` imported by your code and not declared in `package.json`.
+- To review: `beforeAutofill` and `afterAutofill`, whose parameters changed.
+
+### 9.x to 10.0
+
+The migration follows the guide `migration-from-9.0-to-10.0`. The tool raises the version ranges in `package.json` to
+10.0. It reports:
+
+- To review: `beforeRender` and `afterRender`. The old hooks are `beforeViewRender` and `afterViewRender` now, and the old
+  names have a new meaning, so the tool does not rename them. Also a `hyperformula` range that admits only versions below
+  1.0. A run that goes on to 12.0 or 15.0 lists the range once, with the later text.
+- `beforeOnCellMouseDown` and `beforeOnCellMouseOver` in a file that uses the `cells` property, which is `cell` now.
+
+The new defaults of `autoWrapRow`, `autoWrapCol`, and the copy limits have no rule, because a rule would report almost
+every grid. They are listed under "Changes with no rule".
 
 ### 10.x to 11.0
 

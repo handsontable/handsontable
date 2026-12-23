@@ -11,7 +11,7 @@ import { redact } from '../lib/redact.mjs';
 import { rewrites } from '../lib/safety.mjs';
 import { problemsOf } from '../lib/validate.mjs';
 import { BELOW_FROM_RULE_ID, SKIPPED_RULE_ID } from '../report.mjs';
-import { lineBelowFrom, minimumOfRange } from '../versions.mjs';
+import { hasOwnWrapperNumbers, lineBelowFrom, minimumOfRange } from '../versions.mjs';
 import { registersAllModules } from './detect.mjs';
 
 /**
@@ -391,6 +391,27 @@ function setRange(ctx, section, name, value) {
 const belowFrom = new WeakMap();
 
 /**
+ * The line of a range that sits below `--from`, or `null` when it does not. The range of a wrapper with a numbering of
+ * its own cannot be compared, so the `handsontable` range of the same `package.json` decides, and its line is the one
+ * to run the tool from. With no such range, the wrapper counts as part of the project.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {string} name The package name.
+ * @param {string} range Its range.
+ * @returns {string|null} The line, or `null`.
+ */
+function belowLineOf(ctx, name, range) {
+  if (!hasOwnWrapperNumbers(name, range, ctx.fromText)) {
+    return lineBelowFrom(range, ctx.fromText);
+  }
+
+  return SECTIONS.map(section => sectionOf(ctx.root, section).handsontable)
+    .filter(core => typeof core === 'string')
+    .map(core => lineBelowFrom(core, ctx.fromText))
+    .find(line => line !== null) ?? null;
+}
+
+/**
  * Report that a package declares a range below `--from`. The tool does not raise it: the steps that lead from that
  * version were not selected, so a raised range would claim a migration that did not happen. One entry per
  * `package.json` lists every such package, and a later step replaces it with the same, longer list.
@@ -520,7 +541,7 @@ function bump(ctx, rule) {
       }
 
       const plan = planRange(current, target);
-      const line = plan.action === 'rewrite' || plan.action === 'manual' ? lineBelowFrom(current, ctx.fromText) : null;
+      const line = plan.action === 'rewrite' || plan.action === 'manual' ? belowLineOf(ctx, name, current) : null;
 
       if (line) {
         reportBelowFrom(ctx, { name, range: current, line });
@@ -711,7 +732,7 @@ function reportCdnPins(ctx, rule) {
         ?? new RegExp(`/${escaped}/([0-9]+\\.[0-9]+\\.[0-9]+[^/?#]*)/`).exec(url);
 
       if (pinned && rangeAdmits(pinned[1], target) !== true) {
-        const below = lineBelowFrom(pinned[1], ctx.fromText)
+        const below = !hasOwnWrapperNumbers(name, pinned[1], ctx.fromText) && lineBelowFrom(pinned[1], ctx.fromText)
           ? ` This URL is below --from ${ctx.fromText}, so the earlier steps were not checked for this page. `
             + 'Follow the earlier migration guides for it.'
           : '';

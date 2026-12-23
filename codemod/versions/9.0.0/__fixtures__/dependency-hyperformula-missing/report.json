@@ -1,0 +1,9 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "9.0.0/dependency-hyperformula-missing",
+      "severity": "manual"
+    }
+  ]
+}

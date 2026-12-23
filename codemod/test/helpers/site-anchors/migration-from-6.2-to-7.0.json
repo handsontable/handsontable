@@ -1,0 +1,46 @@
+{
+  "page": "migration-from-6.2-to-7.0",
+  "note": "Headings of the guide as written in Markdown, with the id that slugOf() gives each one. The page is not published yet, so there is no rendered page to read the ids from: compare them with the live page once it is. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "headings": [
+    {
+      "level": 2,
+      "markdown": "Before you upgrade",
+      "id": "before-you-upgrade"
+    },
+    {
+      "level": 3,
+      "markdown": "1. A license key is required",
+      "id": "a-license-key-is-required"
+    },
+    {
+      "level": 3,
+      "markdown": "2. Handsontable Pro is merged into Handsontable",
+      "id": "handsontable-pro-is-merged-into-handsontable"
+    },
+    {
+      "level": 3,
+      "markdown": "3. `selectCellByProp()` is removed",
+      "id": "selectcellbyprop-is-removed"
+    },
+    {
+      "level": 3,
+      "markdown": "4. TypeScript typings use a default export",
+      "id": "typescript-typings-use-a-default-export"
+    },
+    {
+      "level": 3,
+      "markdown": "5. Trim Rows and Hidden Rows and Columns hooks changed",
+      "id": "trim-rows-and-hidden-rows-and-columns-hooks-changed"
+    },
+    {
+      "level": 3,
+      "markdown": "6. Bower is no longer supported",
+      "id": "bower-is-no-longer-supported"
+    },
+    {
+      "level": 2,
+      "markdown": "Next steps",
+      "id": "next-steps"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "9.0.0/formulas-methods",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "9.0.0/formulas-methods",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "9.0.0/formulas-methods",
+      "severity": "manual",
+      "line": 8
+    },
+    {
+      "ruleId": "9.0.0/formulas-methods",
+      "severity": "manual",
+      "line": 9
+    }
+  ]
+}

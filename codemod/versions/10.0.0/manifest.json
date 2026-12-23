@@ -1,0 +1,35 @@
+{
+  "version": "10.0.0",
+  "from": "9",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-9.0-to-10.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-9.0-to-10.0/migrating-from-9.0-to-10.0.md"
+  },
+  "include": [
+    "rules/dependencies.json",
+    "rules/detect.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "adapt-to-the-configuration-options-new-default-values",
+      "heading": "Adapt to the configuration options' new default values",
+      "kind": "default",
+      "reason": "10.0 turned autoWrapRow and autoWrapCol off, and removed the limit of 1000 rows and columns from the copyPaste plugin. A grid that sets none of these options is affected, so a rule would report almost every grid. Set autoWrapRow, autoWrapCol, rowsLimit, or columnsLimit to keep the old behavior."
+    },
+    {
+      "guide": "adapt-to-the-font-changes",
+      "heading": "Adapt to the font changes",
+      "kind": "default",
+      "reason": "10.0 sets a font family, size, weight, and color for the grid. No pattern shows that your page relied on the font the grid inherited."
+    },
+    {
+      "guide": "adapt-to-the-handsontable-hooks-changes",
+      "heading": "Adapt to the Handsontable hooks changes",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rule reports the two hooks in a file that also uses a cells property. It does not see a listener that sets the property in another file."
+    }
+  ]
+}
