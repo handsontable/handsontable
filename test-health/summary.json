@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T11:05:15.303Z",
+  "generatedAt": "2026-12-23T11:33:31.860Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -2091,7 +2091,7 @@
       "file": "e2e/web-font-load.spec.ts",
       "line": 623,
       "title": "Web font loaded after the first draw › measures the rows again once the column re-measure ends",
-      "count7": 3,
+      "count7": 0,
       "count30": 3,
       "countAll": 3,
       "runs30": 1,
@@ -2126,7 +2126,7 @@
       "file": "e2e/web-font-load.spec.ts",
       "line": 650,
       "title": "Web font loaded after the first draw › measures the rows again once the column re-measure ends after AutoColumnSize was turned off and on",
-      "count7": 3,
+      "count7": 0,
       "count30": 3,
       "countAll": 3,
       "runs30": 1,
