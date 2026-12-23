@@ -131,6 +131,7 @@ import type { BaseEditor } from './editors/baseEditor';
 import type { default as MetaManagerInstance } from './dataMap/metaManager';
 import { OperationScope } from './core/operationScope';
 import { PluginRequirements } from './core/pluginRequirements';
+import { GhostCells } from './core/ghostCells';
 import { normalizeFixedColumnsAlias, withCallerFixedColumnsName } from './core/fixedColumnsAlias';
 import { watchFontLoads } from './core/fontLoad';
 import {
@@ -744,6 +745,7 @@ export default function Core(
    * The plugins other plugins need running (see `_requirePlugin()`).
    */
   const pluginRequirements = new PluginRequirements();
+  const ghostCells = new GhostCells(this);
   /**
    * The functions told about a change set that waited for its validators while `loadData()` replaced the
    * data, and that is therefore never applied (see `_addDroppedChangesListener()`).
@@ -6483,6 +6485,8 @@ export default function Core(
     // when the root keeps its size (a pixel `width` and `height`), so it renders on its own.
     const isZoomChanged = view.refreshZoomDependentSizes();
 
+    ghostCells.resume();
+
     if (isZoomChanged || isSizeChanged || view._wt.wtOverlays.scrollableElement === instance.rootWindow) {
       view.setLastSize(width, height);
       instance.render();
@@ -7326,6 +7330,17 @@ export default function Core(
    */
   this._isPluginRequired = function(pluginKey: string): boolean {
     return pluginRequirements.isRequired(pluginKey);
+  };
+
+  /**
+   * Returns the object that lets a framework wrapper fill the cells the auto-size plugins measure. The rules
+   * are in `GhostCells` (`core/ghostCells.ts`).
+   *
+   * @private
+   * @returns {GhostCells}
+   */
+  this._getGhostCells = function(): GhostCells {
+    return ghostCells;
   };
 
   /**

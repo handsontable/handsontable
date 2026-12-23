@@ -26,12 +26,14 @@ test('the pnpm catalog pins an exact @playwright/test version', () => {
   );
 });
 
-test('the e2e container image tag matches the catalog version', () => {
-  assert.ok(
-    read('.github/workflows/e2e.yml').includes(`image: mcr.microsoft.com/playwright:v${catalogVersion}-`),
-    `e2e.yml must run the mcr.microsoft.com/playwright:v${catalogVersion}-* image — ` +
-      'the catalog version and the container tag bump together, never apart'
-  );
+['e2e.yml', 'integration.yml'].forEach((workflow) => {
+  test(`the ${workflow} container image tag matches the catalog version`, () => {
+    assert.ok(
+      read(`.github/workflows/${workflow}`).includes(`image: mcr.microsoft.com/playwright:v${catalogVersion}-`),
+      `${workflow} must run the mcr.microsoft.com/playwright:v${catalogVersion}-* image — ` +
+        'the catalog version and the container tag bump together, never apart'
+    );
+  });
 });
 
 test('version-carrying docs match the catalog version', () => {

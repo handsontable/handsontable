@@ -55,6 +55,12 @@
       "reason": "20.0.0/broad-ht-button-selector and 20.0.0/bar-button-shared-rules read selectors only; a focus outline set on every button of the page (button:focus-visible) has no pattern that does not match almost every stylesheet, and a query of .ht-button that builds its selector at run time or reads elements by another route is not seen."
     },
     {
+      "guide": "react-component-renderers-set-the-column-widths-and-row-heights",
+      "heading": "React component renderers set the column widths and row heights",
+      "kind": "behavior",
+      "reason": "It changes the measured size of columns and rows. Whether a grid should keep the old widths is a layout decision that no pattern in your code marks."
+    },
+    {
       "guide": "a-validator-function-gets-this-typed-as-cellproperties",
       "heading": "A validator function gets this typed as CellProperties",
       "kind": "compiler",

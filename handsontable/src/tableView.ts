@@ -771,6 +771,11 @@ class TableView {
 
     changeRowHeights();
 
+    // The content of a measured cell can run code of the application, which can destroy the grid.
+    if (this.hot.isDestroyed) {
+      return;
+    }
+
     const heightChange = getHeightAbove() - heightAbove;
 
     if (heightChange !== 0) {

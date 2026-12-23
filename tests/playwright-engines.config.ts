@@ -27,6 +27,7 @@ import { CROSS_BROWSER_TAG, CLIPBOARD_SHORTCUT_TAG, type TestOptions } from './f
 const engine = (name: string, device: string) => ({
   name,
   testDir: 'e2e',
+  testIgnore: 'wrappers/**',
   grep: new RegExp(CROSS_BROWSER_TAG),
   use: { ...devices[device], theme: 'main', bundle: 'umd' as const },
 });

@@ -27,6 +27,7 @@ import {
   TEST_RUN_MAX_BUFFER,
 } from '../pre-push.mjs';
 import { filterCached, recordGreen } from '../e2e-run-cache.mjs';
+import { playwrightRuns } from '../playwright-runs.mjs';
 
 // npx/npm are .cmd shims on Windows; spawnSync needs a shell there or it ENOENTs.
 const WIN = process.platform === 'win32';
@@ -138,11 +139,11 @@ const touched = changedPlaywrightSpecs(paths).filter(s => existsSync(path.join(r
 // environment (dedupes repeat turns and the later pre-push re-run).
 const { toRun } = filterCached(root, touched);
 
-if (toRun.length > 0) {
+playwrightRuns(toRun).forEach(({ args, specs }) => {
   // Local smoke = the default theme only (fast agent loop); CI runs the full
   // theme matrix (main/horizon/classic). See the run-scope note in the
   // handsontable-playwright-e2e skill.
-  const pw = spawnSync('npx', ['playwright', 'test', '--project=e2e-main', ...toRun], {
+  const pw = spawnSync('npx', ['playwright', 'test', ...args], {
     cwd: path.join(root, 'tests'),
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
@@ -160,7 +161,7 @@ if (toRun.length > 0) {
     // in the debug log. Best-effort by design: nothing may depend on the agent
     // reading it. The same holds for the unit-loop note below.
     process.stderr.write(
-      `Note: the Playwright run for ${toRun.join(', ')} could not complete (${
+      `Note: the Playwright run for ${specs.join(', ')} could not complete (${
         pw.error?.code || pw.signal}). Not treated as a test failure — verify it yourself.\n`,
     );
   } else if (pw.status !== 0) {
@@ -170,9 +171,9 @@ if (toRun.length > 0) {
     );
     process.exit(2);
   } else {
-    recordGreen(root, toRun);
+    recordGreen(root, specs);
   }
-}
+});
 
 // Run any changed Jest unit test the session touched. Jest maps imports to src,
 // so the leg builds no bundle, but `test:unit` runs `build:styles` first

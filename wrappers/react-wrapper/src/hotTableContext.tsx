@@ -10,17 +10,12 @@ import React, {
   useMemo,
   useContext,
 } from 'react';
-import { ScopeIdentifier, HotRendererProps } from './types';
+import { HotRendererProps } from './types';
 import { createPortal, getCellContentRoot, warnAboutClassicFunctionRenderer } from './helpers';
 import { RenderersPortalManagerRef } from './renderersPortalManager';
+import { GhostCells } from './ghostCells';
 
 export interface HotTableContextImpl {
-  /**
-   * Map with column indexes (or a string = 'global') as keys, and booleans as values. Each key represents a component-based editor
-   * declared for the used column index, or a global one, if the key is the `global` string.
-   */
-  readonly componentRendererColumns: Map<ScopeIdentifier, boolean>;
-
   /**
    * Array of object containing the column settings.
    */
@@ -83,6 +78,19 @@ export interface HotTableContextImpl {
    * Evicts the portals of the cells that left the grid and puts the rest into the portal manager.
    */
   readonly pushCellPortalsIntoPortalManager: () => void;
+
+  /**
+   * Sets the object that renders the components in the cells the auto-size plugins measure.
+   *
+   * @param {GhostCells | null} ghostCells The object, or `null` when the grid cannot measure components.
+   */
+  readonly setGhostCells: (ghostCells: GhostCells | null) => void;
+
+  /**
+   * Measures the grid again when a component in view rendered the same value in another way. Called after React
+   * committed the cell portals.
+   */
+  readonly remeasureChangedContent: () => void;
 }
 
 const HotTableContext = createContext<HotTableContextImpl | undefined>(undefined);
@@ -98,14 +106,16 @@ const HotTableContextProvider: FC<PropsWithChildren> = ({ children }) => {
     columnsSettings.current.length = length;
   }, []);
 
-  const componentRendererColumns = useRef<Map<number | 'global', boolean>>(new Map());
   // One entry per cell the grid shows with a component renderer: the cell element, the container in
   // it, and the portal that renders the component into the container. Keyed by the portal container key.
   const cellPortals = useRef<Map<string, {
     TD: HTMLTableCellElement,
     container: HTMLElement,
     portal: ReactPortal,
+    Renderer: ComponentType<HotRendererProps>,
+    value: unknown,
   }>>(new Map());
+  const ghostCells = useRef<GhostCells | null>(null);
 
   /**
    * The renderer function made for each renderer component. It reads everything else through refs, so
@@ -228,8 +238,11 @@ const HotTableContextProvider: FC<PropsWithChildren> = ({ children }) => {
           contentRoot.appendChild(portalContainer);
         }
 
-        cellPortals.current.set(portalContainerKey, { TD, container: portalContainer, portal });
+        cellPortals.current.set(portalContainerKey, { TD, container: portalContainer, portal, Renderer, value });
         renderedPortalContainerKeys.current.add(portalContainerKey);
+
+      } else if (TD) {
+        ghostCells.current?.render(TD, Renderer, { instance, TD, row, col, prop, value, cellProperties });
       }
 
       return TD;
@@ -273,8 +286,30 @@ const HotTableContextProvider: FC<PropsWithChildren> = ({ children }) => {
     renderersPortalManager.current!(portals);
   }, []);
 
+  const setGhostCells = useCallback((newGhostCells: GhostCells | null) => {
+    ghostCells.current = newGhostCells;
+  }, []);
+
+  const remeasureChangedContent = useCallback(() => {
+    const currentGhostCells = ghostCells.current;
+
+    if (!currentGhostCells?.isMeasuring()) {
+      return;
+    }
+
+    let hasChanged = false;
+
+    cellPortals.current.forEach(({ container, Renderer, value }) => {
+      // Every cell is tracked, so the loop goes on after the first change.
+      hasChanged = currentGhostCells.trackContent(container, Renderer, value) || hasChanged;
+    });
+
+    if (hasChanged) {
+      currentGhostCells.remeasure();
+    }
+  }, []);
+
   const contextImpl: HotTableContextImpl = useMemo(() => ({
-    componentRendererColumns: componentRendererColumns.current,
     columnsSettings: columnsSettings.current,
     emitColumnSettings: setHotColumnSettings,
     trimColumnSettings,
@@ -283,7 +318,9 @@ const HotTableContextProvider: FC<PropsWithChildren> = ({ children }) => {
     markCellPainted,
     getPortalContainerCacheSize,
     setRenderersPortalManagerRef,
-    pushCellPortalsIntoPortalManager
+    pushCellPortalsIntoPortalManager,
+    setGhostCells,
+    remeasureChangedContent
   }), [
     setHotColumnSettings,
     trimColumnSettings,
@@ -293,6 +330,8 @@ const HotTableContextProvider: FC<PropsWithChildren> = ({ children }) => {
     getPortalContainerCacheSize,
     setRenderersPortalManagerRef,
     pushCellPortalsIntoPortalManager,
+    setGhostCells,
+    remeasureChangedContent,
   ]);
 
   return (

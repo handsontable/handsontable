@@ -23,7 +23,7 @@ const isHotColumn = (childNode: any): childNode is ReactElement => childNode.typ
 const internalProps = ['_columnIndex', '_getOwnerDocument', 'children'];
 
 const HotColumn: FC<HotColumnProps> = (props) => {
-  const { componentRendererColumns, emitColumnSettings, getRendererWrapper } = useHotTableContext();
+  const { emitColumnSettings, getRendererWrapper } = useHotTableContext();
   const { columnIndex, getOwnerDocument, getEditorPortalHost } = useHotColumnContext();
 
   /**
@@ -66,7 +66,6 @@ const HotColumn: FC<HotColumnProps> = (props) => {
 
       if (props.renderer) {
         columnSettings.renderer = getRendererWrapper(props.renderer);
-        componentRendererColumns.set(columnIndex, true);
       } else if (props.hotRenderer) {
         columnSettings.renderer = props.hotRenderer;
       }
