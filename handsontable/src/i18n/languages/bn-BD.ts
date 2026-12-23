@@ -178,14 +178,18 @@ const dictionary = {
     'প্রয়োগ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
   [C.MANUAL_RESIZE_WIDTH]: 'প্রস্থ: [size] পিক্সেল',
   [C.MANUAL_RESIZE_HEIGHT]: 'উচ্চতা: [size] পিক্সেল',
-  [C.MANUAL_MOVE_COLUMN_STARTED]: ['কলাম সরানো হচ্ছে। সরাতে বাম ও ডান তীর কী, ' +
-    'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
+  [C.MANUAL_MOVE_COLUMN_STARTED]: [
+    'কলাম সরানো হচ্ছে। সরাতে বাম ও ডান তীর কী, ' +
+      'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
     'কলামগুলো সরানো হচ্ছে। সরাতে বাম ও ডান তীর কী, ' +
-    'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।'],
-  [C.MANUAL_MOVE_ROW_STARTED]: ['সারি সরানো হচ্ছে। সরাতে উপরের ও নিচের তীর কী, ' +
-    'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
+      'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
+  ],
+  [C.MANUAL_MOVE_ROW_STARTED]: [
+    'সারি সরানো হচ্ছে। সরাতে উপরের ও নিচের তীর কী, ' +
+      'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
     'সারিগুলো সরানো হচ্ছে। সরাতে উপরের ও নিচের তীর কী, ' +
-    'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।'],
+      'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
+  ],
   [C.MANUAL_MOVE_COLUMN_POSITION]: '[count]-এর মধ্যে [position] নম্বর কলামে সরানো হয়েছে',
   [C.MANUAL_MOVE_ROW_POSITION]: '[count]-এর মধ্যে [position] নম্বর সারিতে সরানো হয়েছে',
   [C.MANUAL_MOVE_ROW_TREE_POSITION]: '[count]-এর মধ্যে [position] নম্বর সারিতে সরানো হয়েছে। ' +
