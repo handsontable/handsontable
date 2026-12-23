@@ -1,0 +1,426 @@
+{
+  "generatedBy": "codemod/tools/derive-type-map.mjs (typescript 6.0.3)",
+  "old": {
+    "name": "handsontable",
+    "version": "11.1.0",
+    "entryPointCount": 189,
+    "typesFromSiblingFile": [
+      "handsontable",
+      "handsontable/base",
+      "handsontable/cellTypes",
+      "handsontable/cellTypes/autocompleteType",
+      "handsontable/cellTypes/checkboxType",
+      "handsontable/cellTypes/dateType",
+      "handsontable/cellTypes/dropdownType",
+      "handsontable/cellTypes/handsontableType",
+      "handsontable/cellTypes/numericType",
+      "handsontable/cellTypes/passwordType",
+      "handsontable/cellTypes/registry",
+      "handsontable/cellTypes/textType",
+      "handsontable/cellTypes/timeType",
+      "handsontable/editors",
+      "handsontable/editors/autocompleteEditor",
+      "handsontable/editors/baseEditor",
+      "handsontable/editors/checkboxEditor",
+      "handsontable/editors/dateEditor",
+      "handsontable/editors/dropdownEditor",
+      "handsontable/editors/handsontableEditor",
+      "handsontable/editors/numericEditor",
+      "handsontable/editors/passwordEditor",
+      "handsontable/editors/registry",
+      "handsontable/editors/selectEditor",
+      "handsontable/editors/textEditor",
+      "handsontable/i18n",
+      "handsontable/i18n/languages",
+      "handsontable/i18n/languages/de-CH",
+      "handsontable/i18n/languages/de-DE",
+      "handsontable/i18n/languages/en-US",
+      "handsontable/i18n/languages/es-MX",
+      "handsontable/i18n/languages/fr-FR",
+      "handsontable/i18n/languages/it-IT",
+      "handsontable/i18n/languages/ja-JP",
+      "handsontable/i18n/languages/ko-KR",
+      "handsontable/i18n/languages/lv-LV",
+      "handsontable/i18n/languages/nb-NO",
+      "handsontable/i18n/languages/nl-NL",
+      "handsontable/i18n/languages/pl-PL",
+      "handsontable/i18n/languages/pt-BR",
+      "handsontable/i18n/languages/ru-RU",
+      "handsontable/i18n/languages/zh-CN",
+      "handsontable/i18n/languages/zh-TW",
+      "handsontable/i18n/registry",
+      "handsontable/plugins",
+      "handsontable/plugins/autoColumnSize",
+      "handsontable/plugins/autoRowSize",
+      "handsontable/plugins/autofill",
+      "handsontable/plugins/base",
+      "handsontable/plugins/bindRowsWithHeaders",
+      "handsontable/plugins/collapsibleColumns",
+      "handsontable/plugins/columnSorting",
+      "handsontable/plugins/columnSummary",
+      "handsontable/plugins/comments",
+      "handsontable/plugins/contextMenu",
+      "handsontable/plugins/copyPaste",
+      "handsontable/plugins/customBorders",
+      "handsontable/plugins/dragToScroll",
+      "handsontable/plugins/dropdownMenu",
+      "handsontable/plugins/exportFile",
+      "handsontable/plugins/filters",
+      "handsontable/plugins/formulas",
+      "handsontable/plugins/hiddenColumns",
+      "handsontable/plugins/hiddenRows",
+      "handsontable/plugins/manualColumnFreeze",
+      "handsontable/plugins/manualColumnMove",
+      "handsontable/plugins/manualColumnResize",
+      "handsontable/plugins/manualRowMove",
+      "handsontable/plugins/manualRowResize",
+      "handsontable/plugins/mergeCells",
+      "handsontable/plugins/multiColumnSorting",
+      "handsontable/plugins/multipleSelectionHandles",
+      "handsontable/plugins/nestedHeaders",
+      "handsontable/plugins/nestedRows",
+      "handsontable/plugins/persistentState",
+      "handsontable/plugins/registry",
+      "handsontable/plugins/search",
+      "handsontable/plugins/touchScroll",
+      "handsontable/plugins/trimRows",
+      "handsontable/plugins/undoRedo",
+      "handsontable/registry",
+      "handsontable/renderers",
+      "handsontable/renderers/autocompleteRenderer",
+      "handsontable/renderers/baseRenderer",
+      "handsontable/renderers/checkboxRenderer",
+      "handsontable/renderers/htmlRenderer",
+      "handsontable/renderers/numericRenderer",
+      "handsontable/renderers/passwordRenderer",
+      "handsontable/renderers/registry",
+      "handsontable/renderers/textRenderer",
+      "handsontable/validators",
+      "handsontable/validators/autocompleteValidator",
+      "handsontable/validators/dateValidator",
+      "handsontable/validators/numericValidator",
+      "handsontable/validators/registry",
+      "handsontable/validators/timeValidator"
+    ]
+  },
+  "new": {
+    "name": "handsontable",
+    "version": "12.4.0",
+    "entryPointCount": 193,
+    "typesFromSiblingFile": [
+      "handsontable",
+      "handsontable/base",
+      "handsontable/cellTypes",
+      "handsontable/cellTypes/autocompleteType",
+      "handsontable/cellTypes/checkboxType",
+      "handsontable/cellTypes/dateType",
+      "handsontable/cellTypes/dropdownType",
+      "handsontable/cellTypes/handsontableType",
+      "handsontable/cellTypes/numericType",
+      "handsontable/cellTypes/passwordType",
+      "handsontable/cellTypes/registry",
+      "handsontable/cellTypes/textType",
+      "handsontable/cellTypes/timeType",
+      "handsontable/editors",
+      "handsontable/editors/autocompleteEditor",
+      "handsontable/editors/baseEditor",
+      "handsontable/editors/checkboxEditor",
+      "handsontable/editors/dateEditor",
+      "handsontable/editors/dropdownEditor",
+      "handsontable/editors/handsontableEditor",
+      "handsontable/editors/numericEditor",
+      "handsontable/editors/passwordEditor",
+      "handsontable/editors/registry",
+      "handsontable/editors/selectEditor",
+      "handsontable/editors/textEditor",
+      "handsontable/editors/timeEditor",
+      "handsontable/i18n",
+      "handsontable/i18n/languages",
+      "handsontable/i18n/languages/de-CH",
+      "handsontable/i18n/languages/de-DE",
+      "handsontable/i18n/languages/en-US",
+      "handsontable/i18n/languages/es-MX",
+      "handsontable/i18n/languages/fr-FR",
+      "handsontable/i18n/languages/it-IT",
+      "handsontable/i18n/languages/ja-JP",
+      "handsontable/i18n/languages/ko-KR",
+      "handsontable/i18n/languages/lv-LV",
+      "handsontable/i18n/languages/nb-NO",
+      "handsontable/i18n/languages/nl-NL",
+      "handsontable/i18n/languages/pl-PL",
+      "handsontable/i18n/languages/pt-BR",
+      "handsontable/i18n/languages/ru-RU",
+      "handsontable/i18n/languages/zh-CN",
+      "handsontable/i18n/languages/zh-TW",
+      "handsontable/i18n/registry",
+      "handsontable/plugins",
+      "handsontable/plugins/autoColumnSize",
+      "handsontable/plugins/autoRowSize",
+      "handsontable/plugins/autofill",
+      "handsontable/plugins/base",
+      "handsontable/plugins/bindRowsWithHeaders",
+      "handsontable/plugins/collapsibleColumns",
+      "handsontable/plugins/columnSorting",
+      "handsontable/plugins/columnSummary",
+      "handsontable/plugins/comments",
+      "handsontable/plugins/contextMenu",
+      "handsontable/plugins/copyPaste",
+      "handsontable/plugins/customBorders",
+      "handsontable/plugins/dragToScroll",
+      "handsontable/plugins/dropdownMenu",
+      "handsontable/plugins/exportFile",
+      "handsontable/plugins/filters",
+      "handsontable/plugins/formulas",
+      "handsontable/plugins/hiddenColumns",
+      "handsontable/plugins/hiddenRows",
+      "handsontable/plugins/manualColumnFreeze",
+      "handsontable/plugins/manualColumnMove",
+      "handsontable/plugins/manualColumnResize",
+      "handsontable/plugins/manualRowMove",
+      "handsontable/plugins/manualRowResize",
+      "handsontable/plugins/mergeCells",
+      "handsontable/plugins/multiColumnSorting",
+      "handsontable/plugins/multipleSelectionHandles",
+      "handsontable/plugins/nestedHeaders",
+      "handsontable/plugins/nestedRows",
+      "handsontable/plugins/persistentState",
+      "handsontable/plugins/registry",
+      "handsontable/plugins/search",
+      "handsontable/plugins/touchScroll",
+      "handsontable/plugins/trimRows",
+      "handsontable/plugins/undoRedo",
+      "handsontable/registry",
+      "handsontable/renderers",
+      "handsontable/renderers/autocompleteRenderer",
+      "handsontable/renderers/baseRenderer",
+      "handsontable/renderers/checkboxRenderer",
+      "handsontable/renderers/htmlRenderer",
+      "handsontable/renderers/numericRenderer",
+      "handsontable/renderers/passwordRenderer",
+      "handsontable/renderers/registry",
+      "handsontable/renderers/textRenderer",
+      "handsontable/renderers/timeRenderer",
+      "handsontable/validators",
+      "handsontable/validators/autocompleteValidator",
+      "handsontable/validators/dateValidator",
+      "handsontable/validators/numericValidator",
+      "handsontable/validators/registry",
+      "handsontable/validators/timeValidator"
+    ]
+  },
+  "entryPoints": {
+    "removed": [],
+    "added": [
+      {
+        "specifier": "handsontable/editors/timeEditor",
+        "exports": [
+          {
+            "name": "EDITOR_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "TimeEditor",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/editors/timeEditor/index.d.ts",
+        "exports": [
+          {
+            "name": "EDITOR_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "TimeEditor",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/renderers/timeRenderer",
+        "exports": [
+          {
+            "name": "RENDERER_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "timeRenderer",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      {
+        "specifier": "handsontable/renderers/timeRenderer/index.d.ts",
+        "exports": [
+          {
+            "name": "RENDERER_TYPE",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "timeRenderer",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      }
+    ],
+    "changed": {
+      "handsontable": {
+        "removed": [],
+        "added": [
+          {
+            "name": "CellCoords",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "CellRange",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      "handsontable/base": {
+        "removed": [],
+        "added": [
+          {
+            "name": "CellCoords",
+            "kind": "class",
+            "space": "both"
+          },
+          {
+            "name": "CellRange",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      "handsontable/editors": {
+        "removed": [],
+        "added": [
+          {
+            "name": "TIME_EDITOR",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "TimeEditor",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      "handsontable/editors/index.d.ts": {
+        "removed": [],
+        "added": [
+          {
+            "name": "TIME_EDITOR",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "TimeEditor",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      },
+      "handsontable/plugins/copyPaste": {
+        "removed": [],
+        "added": [
+          {
+            "name": "CopyModeType",
+            "kind": "type",
+            "space": "type"
+          }
+        ]
+      },
+      "handsontable/plugins/copyPaste/index.d.ts": {
+        "removed": [],
+        "added": [
+          {
+            "name": "CopyModeType",
+            "kind": "type",
+            "space": "type"
+          }
+        ]
+      },
+      "handsontable/renderers": {
+        "removed": [],
+        "added": [
+          {
+            "name": "TIME_RENDERER",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "timeRenderer",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      },
+      "handsontable/renderers/index.d.ts": {
+        "removed": [],
+        "added": [
+          {
+            "name": "TIME_RENDERER",
+            "kind": "const",
+            "space": "value"
+          },
+          {
+            "name": "timeRenderer",
+            "kind": "function",
+            "space": "value"
+          }
+        ]
+      }
+    }
+  },
+  "namespace": {
+    "removed": [
+      {
+        "path": "Handsontable.helper.cellMethodLookupFactory",
+        "kind": "function",
+        "space": "value"
+      },
+      {
+        "path": "Handsontable.helper.translateRowsToColumns",
+        "kind": "function",
+        "space": "value"
+      }
+    ],
+    "added": [
+      {
+        "path": "Handsontable.CellCoords",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.CellRange",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.editors.TimeEditor",
+        "kind": "class",
+        "space": "both"
+      },
+      {
+        "path": "Handsontable.renderers.TimeRenderer",
+        "kind": "function",
+        "space": "value"
+      }
+    ],
+    "spaceChanged": []
+  },
+  "candidates": []
+}
