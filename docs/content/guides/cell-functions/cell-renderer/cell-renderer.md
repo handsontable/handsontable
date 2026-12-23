@@ -762,6 +762,21 @@ If you need a tooltip that keyboard users can reach, or one with your own markup
 
 To attach a note that users can add, edit, and delete, use the [`comments`](@/guides/cell-features/comments/comments.md) plugin instead of a tooltip.
 
+## Get ideas from the recipes
+
+A renderer can draw anything that fits in a cell: a chart, a rating, a color, or a set of buttons. These recipes build complete renderers that you can copy and adapt:
+
+<div class="boxes-list">
+
+- [Sparkline cell renderer](@/recipes/rendering-styling/sparkline-cell-renderer/sparkline-cell-renderer.md)
+- [Conditional row coloring](@/recipes/rendering-styling/conditional-row-coloring/conditional-row-coloring.md)
+- [Star rating](@/recipes/cell-types/rating/rating.md)
+- [Radio buttons](@/recipes/cell-types/radio/radio.md)
+- [Feedback](@/recipes/cell-types/feedback/feedback.md)
+- [Color picker](@/recipes/cell-types/color-picker/color-picker.md)
+
+</div>
+
 ## Performance considerations
 
 Cell renderers are called separately for every displayed cell, during every table render. Table can be rendered multiple times during its lifetime (after table scroll, after table sorting, after cell edit etc.), therefore you should keep your `renderer` functions as simple and fast as possible or you might experience a performance drop, especially when dealing with large sets of data.
@@ -773,6 +788,14 @@ When a renderer computes something slow from the cell's data -- a chart, a parse
 ## Result
 
 You now have a custom cell renderer that controls how cell content appears in the DOM. You can use a built-in renderer by alias, register and reuse your own with `registerRenderer()`, or write inline renderer functions for full control over the cell's HTML structure.
+
+## Related blog articles
+
+<div class="boxes-list gray">
+
+- [Getting started with cell renderers](https://handsontable.com/blog/getting-started-with-cell-renderers)
+
+</div>
 
 ## Related API
 
