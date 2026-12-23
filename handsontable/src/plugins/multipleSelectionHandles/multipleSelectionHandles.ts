@@ -1,4 +1,4 @@
-import { addClass, eventTargetEl, hasClass, removeClass } from '../../helpers/dom/element';
+import { addClass, eventTargetEl, hasClass, removeClass, isElementNode } from '../../helpers/dom/element';
 import { armPick, type ArmedPick } from '../../utils/armedPick';
 import { announce } from '../../utils/a11yAnnouncer';
 import * as C from '../../i18n/constants';
@@ -732,7 +732,7 @@ export class MultipleSelectionHandles extends BasePlugin {
       doc: this.hot.rootDocument,
       root,
       // a tap on a handle is left to the handle: it ends the pick, and on the other handle it starts that one
-      isAnchor: target => target instanceof Element && target.closest(HANDLE_HIT_AREA_SELECTOR) !== null,
+      isAnchor: target => isElementNode(target) && target.closest(HANDLE_HIT_AREA_SELECTOR) !== null,
       onPick: (event) => {
         if (readCorners() !== armedCorners) {
           return;

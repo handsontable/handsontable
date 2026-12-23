@@ -8,8 +8,9 @@ import {
   addClass,
   getDeepActiveElement,
   getFixedContainingBlockRect,
-  isHTMLElement,
+  isElementNode,
   setAttribute,
+  isHTMLInputElement,
 } from '../../helpers/dom/element';
 import { isPrintableChar } from '../../helpers/unicode';
 import { localeLowerCase } from '../../helpers/string';
@@ -594,7 +595,8 @@ export class MultiSelectEditor extends BaseEditor {
         const activeElement = getDeepActiveElement(this.hot.rootDocument);
 
         if (
-          activeElement instanceof HTMLInputElement &&
+          isElementNode(activeElement) &&
+          isHTMLInputElement(activeElement) &&
           activeElement.type === 'checkbox' &&
           !isControlDisabled(activeElement)
         ) {
@@ -838,7 +840,7 @@ export class MultiSelectEditor extends BaseEditor {
     const activeElement = getDeepActiveElement(this.hot.rootDocument);
 
     this.#scrollHide = {
-      focus: isHTMLElement(activeElement) && this.#editorContainer!.contains(activeElement) ? activeElement : null,
+      focus: isElementNode(activeElement) && this.#editorContainer!.contains(activeElement) ? activeElement : null,
       listScrollTop: this.dropdownContainerElement!.scrollTop,
     };
     this._opened = false;

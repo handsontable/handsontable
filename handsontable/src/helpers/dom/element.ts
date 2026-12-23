@@ -160,14 +160,11 @@ export function hasAccessToParentWindow(frame: Window): boolean {
  */
 export function closest(
   element: HTMLElement, nodes: Array<string | HTMLElement> = [], until?: Node): HTMLElement | null {
-  const { ELEMENT_NODE, DOCUMENT_FRAGMENT_NODE } = Node;
   let elementToCheck: Node | null = element;
 
   while (elementToCheck !== null && elementToCheck !== undefined && elementToCheck !== until) {
-    const { nodeType, nodeName } = elementToCheck;
-
-    if (nodeType === ELEMENT_NODE && isHTMLElement(elementToCheck) &&
-        (nodes.includes(nodeName) || nodes.includes(elementToCheck))) {
+    if (isElementNode(elementToCheck) &&
+        (nodes.includes(elementToCheck.nodeName) || nodes.includes(elementToCheck))) {
       return elementToCheck;
     }
 
@@ -270,11 +267,8 @@ export function isChildOf(child: HTMLElement | Document, parent: HTMLElement | D
   let queriedParents: Node[] = [];
 
   if (typeof parent === 'string') {
-    if (child instanceof Document) {
-      queriedParents = Array.from(child.querySelectorAll(parent));
-    } else {
-      queriedParents = Array.from(child.ownerDocument.querySelectorAll(parent));
-    }
+    // Only a document has no `ownerDocument`.
+    queriedParents = Array.from((child.ownerDocument ?? child).querySelectorAll(parent));
   } else {
     queriedParents.push(parent);
   }
@@ -1419,7 +1413,7 @@ export function getStyle(element: HTMLElement | Window, prop: string, rootWindow
   if (!element) {
     return;
 
-  } else if (element instanceof Window) {
+  } else if (isWindow(element)) {
     if (prop === 'width') {
       return `${element.innerWidth}px`;
 
@@ -1447,6 +1441,17 @@ export function getStyle(element: HTMLElement | Window, prop: string, rootWindow
 }
 
 /**
+ * Check if the CSS rule is a style rule, in any realm. Told by its type and not by `selectorText`, which a
+ * `@page` rule has too.
+ *
+ * @param {CSSRule} rule The rule to check.
+ * @returns {boolean} `true` if the rule is a style rule.
+ */
+function isCSSStyleRule(rule: CSSRule): rule is CSSStyleRule {
+  return rule?.type === CSSRule.STYLE_RULE;
+}
+
+/**
  * Verifies if element fit to provided CSSRule.
  *
  * @param {Element} element Element to verify with selector text.
@@ -1456,7 +1461,7 @@ export function getStyle(element: HTMLElement | Window, prop: string, rootWindow
 export function matchesCSSRules(element: Element, rule: CSSRule): boolean {
   let result = false;
 
-  if (rule instanceof CSSStyleRule && rule.selectorText) {
+  if (isCSSStyleRule(rule) && rule.selectorText) {
     // msMatchesSelector is a non-standard alias present in IE and old Edge
     type ElementWithMs = Element & { msMatchesSelector: (selector: string) => boolean };
     const elementWithMs = element as ElementWithMs;
@@ -1499,7 +1504,7 @@ export function outerHeight(element: HTMLElement): number {
  * @returns {number} Element's inner height.
  */
 export function innerHeight(element: HTMLElement | Window): number {
-  return element instanceof Window ? element.innerHeight : element.clientHeight;
+  return isWindow(element) ? element.innerHeight : element.clientHeight;
 }
 
 /**
@@ -1509,7 +1514,7 @@ export function innerHeight(element: HTMLElement | Window): number {
  * @returns {number} Element's inner width.
  */
 export function innerWidth(element: HTMLElement | Window): number {
-  return element instanceof Window ? element.innerWidth : element.clientWidth;
+  return isWindow(element) ? element.innerWidth : element.clientWidth;
 }
 
 /**
@@ -1760,7 +1765,7 @@ export function getScrollbarWidth(rootDocument: Document = document): number {
  * @returns {boolean}
  */
 export function hasVerticalScrollbar(element: HTMLElement | Window): boolean {
-  if (element instanceof Window) {
+  if (isWindow(element)) {
     return element.document.body.scrollHeight > element.innerHeight;
   }
 
@@ -1774,7 +1779,7 @@ export function hasVerticalScrollbar(element: HTMLElement | Window): boolean {
  * @returns {boolean}
  */
 export function hasHorizontalScrollbar(element: HTMLElement | Window): boolean {
-  if (element instanceof Window) {
+  if (isWindow(element)) {
     return element.document.body.scrollWidth > element.innerWidth;
   }
 
@@ -1848,7 +1853,7 @@ export function selectElementIfAllowed(element: HTMLElement): void {
   const activeElement = getDeepActiveElement(element.ownerDocument);
 
   if (isHTMLElement(activeElement) && !isOutsideInput(activeElement) &&
-      (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+      (isHTMLInputElement(element) || isHTMLTextAreaElement(element))) {
     element.select();
   }
 }
@@ -2007,6 +2012,7 @@ export function isDocumentFragment(value: unknown): value is DocumentFragment {
     return false;
   }
 
+  // eslint-disable-next-line no-restricted-syntax -- the same-realm half; the other realms are tested below
   if (typeof DocumentFragment !== 'undefined' && value instanceof DocumentFragment) {
     return true;
   }
@@ -2025,7 +2031,7 @@ export function isDocumentFragment(value: unknown): value is DocumentFragment {
  * @returns {boolean} `true` if the element is an HTMLTableCellElement.
  */
 export function isHTMLTableCellElement(element: unknown): element is HTMLTableCellElement {
-  return isHTMLElement(element) && (element.tagName === 'TD' || element.tagName === 'TH');
+  return isElementNode(element) && (element.tagName === 'TD' || element.tagName === 'TH');
 }
 
 /**
@@ -2036,6 +2042,38 @@ export function isHTMLTableCellElement(element: unknown): element is HTMLTableCe
  */
 export function isHTMLInputElement(element: HTMLElement): element is HTMLInputElement {
   return element.tagName === 'INPUT';
+}
+
+/**
+ * Check if the element is an HTMLTextAreaElement.
+ *
+ * @param {HTMLElement} element Element to check.
+ * @returns {boolean} `true` if the element is an HTMLTextAreaElement.
+ */
+function isHTMLTextAreaElement(element: HTMLElement): element is HTMLTextAreaElement {
+  return element.tagName === 'TEXTAREA';
+}
+
+/**
+ * Check if the value is an element, whichever document created it. `isHTMLElement()` tests against the
+ * document the element is in now, so it rejects an element that one document created and another one holds
+ * (content the parent page built for a grid in an iframe, a grid moved into a popup).
+ *
+ * @param {*} value Value to check.
+ * @returns {boolean} `true` if the value is an element from any realm.
+ */
+export function isElementNode(value: unknown): value is HTMLElement {
+  return typeof value === 'object' && value !== null && 'nodeType' in value && value.nodeType === Node.ELEMENT_NODE;
+}
+
+/**
+ * Check if the value is a window, from any realm.
+ *
+ * @param {*} value Value to check.
+ * @returns {boolean} `true` if the value is a window.
+ */
+export function isWindow(value: unknown): value is Window {
+  return typeof value === 'object' && value !== null && 'window' in value && value.window === value;
 }
 
 /**

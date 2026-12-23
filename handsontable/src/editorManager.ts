@@ -4,7 +4,7 @@ import type { CellProperties } from './settings';
 import type { default as SelectionManager } from './selection/selection';
 import type { IndexesChangeSource } from './translations/indexMapper';
 import { isFunctionKey, isCtrlMetaKey } from './helpers/unicode';
-import { isImmediatePropagationStopped } from './helpers/dom/event';
+import { isImmediatePropagationStopped, isMouseEvent } from './helpers/dom/event';
 import { getEditorInstance } from './editors/registry';
 import { isGridBodyCovered, isKeyboardInOtherScope } from './shortcuts/guards';
 import { EDITOR_STATE } from './editors/baseEditor';
@@ -499,7 +499,7 @@ class EditorManager {
     // If the above hook does not return boolean then the default behavior is applied which disallows opening
     // an editor after double mouse click for non-contiguous selection (while pressing Ctrl/Cmd) and
     // for multiple selected cells (while pressing SHIFT).
-    if (event instanceof MouseEvent && typeof allowOpening !== 'boolean') {
+    if (isMouseEvent(event) && typeof allowOpening !== 'boolean') {
       allowOpening = this.hot.selection.getLayerLevel() === 0 && selection!.isSingle();
     }
 

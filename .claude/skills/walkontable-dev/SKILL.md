@@ -41,7 +41,7 @@ class Scroll {
 
 Layout-forcing reads go through the injected reader: `getBoundingClientRect`, `getClientRects`, `getComputedStyle`, `offsetWidth`/`offsetHeight`/`offsetTop`/`offsetLeft`/`offsetParent`, `clientWidth`/`clientHeight`, `scrollWidth`/`scrollHeight`, and the `helpers/dom/element` measurement helpers (`offset`, `outerWidth`/`outerHeight`, element `innerWidth`/`innerHeight`, `getMaximumScrollTop`/`getMaximumScrollLeft`, `getScrollbarWidth`, `getStyle`). The reader is the seam a future per-draw `CachingGeometryReader` replaces.
 
-Scroll-position and window-viewport reads are read directly: `scrollX`/`scrollY`/`pageXOffset`/`pageYOffset`, element `scrollTop`/`scrollLeft`, window `innerWidth`/`innerHeight`. For a polymorphic element-or-window scroll position use the raw `getScrollLeft`/`getScrollTop` helper (it also survives an iframe realm boundary, where the `instanceof Window`-gated helper returns `undefined`).
+Scroll-position and window-viewport reads are read directly: `scrollX`/`scrollY`/`pageXOffset`/`pageYOffset`, element `scrollTop`/`scrollLeft`, window `innerWidth`/`innerHeight`. For a polymorphic element-or-window scroll position use the raw `getScrollLeft`/`getScrollTop` helper (it also survives an iframe realm boundary).
 
 ```ts
 const rect = this.#deps.geometryReader.getBoundingClientRect(el);
@@ -133,10 +133,10 @@ const row = getFirst(rows); // typed as UserRow
 
 ### 1a. DOM narrowing
 
-Narrow a `Node | Element | null` with `isHTMLElement` from `src/helpers/dom/element.ts` wherever you would write `x as HTMLElement`, `x instanceof HTMLElement`, or a `nodeType === Node.ELEMENT_NODE` guard. From Walkontable source the import is `../../../../helpers/dom/element` (adjust `../` count to file depth).
+Narrow a `Node | Element | null` with `isElementNode` from `src/helpers/dom/element.ts` wherever you would write `x as HTMLElement`, `x instanceof HTMLElement`, or a `nodeType === Node.ELEMENT_NODE` guard. From Walkontable source the import is `../../../../helpers/dom/element` (adjust `../` count to file depth).
 
 ```ts
-if (isHTMLElement(node.nextSibling)) { /* HTMLElement here */ }
+if (isElementNode(node.nextSibling)) { /* HTMLElement here */ }
 ```
 
 ### 2. Declarations are generated

@@ -93,7 +93,7 @@ Example: `src/utils/dataStructures/tree.ts` `TreeNode<T>`, consumed by `nestedHe
 
 ### 1a. DOM narrowing
 
-Use `isHTMLElement` from `src/helpers/dom/element.ts` (for a `Node | Element | null` value) instead of `x as HTMLElement`, `x instanceof HTMLElement`, or a `nodeType === Node.ELEMENT_NODE` guard.
+Use `isElementNode` from `src/helpers/dom/element.ts` (for an `unknown`, `EventTarget`, or `Node | Element | null` value) instead of `x as HTMLElement`, `x instanceof HTMLElement`, or a `nodeType === Node.ELEMENT_NODE` guard. `isHTMLElement` is narrower: it rejects a node that one document created and another one holds. Windows and events have `isWindow`, `isEvent`, `isMouseEvent`, and `hasTouchList`; a bare `instanceof` on a DOM constructor is a lint error (`handsontable/AGENTS.md`, Lint).
 
 ### 2. `.d.ts` files
 

@@ -8,7 +8,8 @@ import {
   removeClass,
   outerHeight,
   outerWidth,
-  isDetached
+  isDetached,
+  isElementNode,
 } from '../../helpers/dom/element';
 import { arrayEach } from '../../helpers/array';
 import { rangeEach } from '../../helpers/number';
@@ -1266,7 +1267,7 @@ export class ResizeGesture {
       doc: rootDocument,
       root: rootElement,
       // a press on the handle is left to it: it ends the pick (`#onMouseDown`), or becomes a drag or a double-click
-      isAnchor: target => target instanceof Node && this.#handle.contains(target),
+      isAnchor: target => isElementNode(target) && this.#handle.contains(target),
       onPick: event => this.#applyPickedSize(event),
       onEnd: (reason) => {
         this.#pick = null;

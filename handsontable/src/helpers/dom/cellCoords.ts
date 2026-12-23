@@ -1,4 +1,5 @@
 import { clamp } from '../number';
+import { isElementNode } from './element';
 import { throwWithCause } from '../errors';
 import type { HotInstance } from '../../core/types';
 import type { default as CellCoords } from '../../3rdparty/walkontable/src/cell/coords';
@@ -68,7 +69,7 @@ function findColumnInEndBand(
     measurer, referenceRowStart, referenceRowEnd, firstEndColumn, lastEndColumn);
   const firstEndCell = hotInstance.getCell(referenceRow, firstEndColumn, true);
 
-  if (!(firstEndCell instanceof HTMLElement)) {
+  if (!isElementNode(firstEndCell)) {
     return null;
   }
 
@@ -178,7 +179,7 @@ export function getCellCoordsFromMousePosition(
         measurer, columnReferenceRowStart, columnReferenceRowEnd, firstNonHiddenColumn, lastFixedColumn);
       const fixedCell = hotInstance.getCell(columnReferenceRow, firstNonHiddenColumn, true);
 
-      if (fixedCell instanceof HTMLElement) {
+      if (isElementNode(fixedCell)) {
         const fixedCellRect = fixedCell.getBoundingClientRect();
         const fixedRelativeX = isRtl ? fixedCellRect.right - clampedX : clampedX - fixedCellRect.left;
 
@@ -210,7 +211,7 @@ export function getCellCoordsFromMousePosition(
     );
     const scrollCell = hotInstance.getCell(columnReferenceRow, firstPartiallyVisibleColumn, true);
 
-    if (scrollCell instanceof HTMLElement) {
+    if (isElementNode(scrollCell)) {
       const scrollCellRect = scrollCell.getBoundingClientRect();
       const scrollRelativeX = isRtl ? scrollCellRect.right - clampedX : clampedX - scrollCellRect.left;
 
@@ -267,7 +268,7 @@ export function getCellCoordsFromMousePosition(
         measurer, rowReferenceColumnStart, rowReferenceColumnEnd, firstNonHiddenRow, lastFixedRow);
       const fixedCell = hotInstance.getCell(firstNonHiddenRow, rowReferenceColumn, true);
 
-      if (fixedCell instanceof HTMLElement) {
+      if (isElementNode(fixedCell)) {
         const fixedCellRect = fixedCell.getBoundingClientRect();
         const fixedRelativeY = clampedY - fixedCellRect.top;
 
@@ -299,7 +300,7 @@ export function getCellCoordsFromMousePosition(
         measurer, rowReferenceColumnStart, rowReferenceColumnEnd, bottomStartNonHiddenRow, bottomEndNonHiddenRow);
       const fixedBottomCell = hotInstance.getCell(bottomStartNonHiddenRow, rowReferenceColumn, true);
 
-      if (fixedBottomCell instanceof HTMLElement) {
+      if (isElementNode(fixedBottomCell)) {
         const fixedBottomCellRect = fixedBottomCell.getBoundingClientRect();
         const fixedBottomRelativeY = clampedY - fixedBottomCellRect.top;
 
@@ -336,7 +337,7 @@ export function getCellCoordsFromMousePosition(
     );
     const scrollCell = hotInstance.getCell(firstPartiallyVisibleRow, rowReferenceColumn, true);
 
-    if (scrollCell instanceof HTMLElement) {
+    if (isElementNode(scrollCell)) {
       const scrollCellRect = scrollCell.getBoundingClientRect();
       const scrollRelativeY = clampedY - scrollCellRect.top;
 

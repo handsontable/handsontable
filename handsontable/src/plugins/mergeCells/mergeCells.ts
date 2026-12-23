@@ -14,6 +14,7 @@ import { deepClone, isObject, hasOwnProperty } from '../../helpers/object';
 import { warn } from '../../helpers/console';
 import { rangeEach, clamp } from '../../helpers/number';
 import { getStyle } from '../../helpers/dom/element';
+import { isMouseEvent } from '../../helpers/dom/event';
 import { isChrome } from '../../helpers/browser';
 import type { CellBlockProvider } from '../../selection/cellBlocks';
 import { createMergeCellRenderer } from './renderer';
@@ -5241,7 +5242,7 @@ export class MergeCells extends BasePlugin {
   #onBeforeBeginEditing = (
     row: number, column: number, initialValue: string | null, event: MouseEvent | KeyboardEvent
   ) => {
-    if (!(event instanceof MouseEvent)) {
+    if (!isMouseEvent(event)) {
       return;
     }
 
