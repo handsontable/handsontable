@@ -1269,8 +1269,13 @@ describe('the registersAllModules fact', () => {
     assert.equal(await found(source, 'src/latest.ts'), true);
 
     for (const file of ['src/Grid.test.js', 'src/grid.spec.ts', 'src/__tests__/grid.js', 'tests/grid.js',
-      'cypress/grid.js', 'src/Grid.stories.tsx']) {
+      'cypress/grid.js', 'src/Grid.stories.tsx', 'test.js', 'src/tests.ts', 'src/spec.js', 'src/setupTests.js',
+      'src/setup-tests.ts', 'jest.setup.js', 'vitest.setup.mts']) {
       assert.equal(await found(source, file), false, file);
+    }
+
+    for (const file of ['src/latest.js', 'src/contest.js', 'src/testimonials.js', 'src/inspect.js', 'src/setup.js']) {
+      assert.equal(await found(source, file), true, file);
     }
   });
 

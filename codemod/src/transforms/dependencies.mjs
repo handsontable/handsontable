@@ -18,7 +18,8 @@ import { registersAllModules } from './detect.mjs';
  * A path that names a test, a mock, or a story.
  */
 const TEST_FILE = new RegExp('(?:^|/)(?:__tests__|__mocks__|tests?|specs?|e2e|cypress|stories)/'
-  + '|\\.(?:test|spec|cy|e2e|stories)\\.[^/]+$', 'i');
+  + '|\\.(?:test|spec|cy|e2e|stories)\\.[^/]+$'
+  + '|(?:^|/)(?:tests?|specs?|setup-?tests?|(?:jest|vitest)\\.setup)\\.[^/]+$', 'i');
 
 /**
  * The `package.json` sections that declare dependencies.
