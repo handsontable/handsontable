@@ -271,6 +271,11 @@ How versions are chosen:
 
 ### Fixed
 
+- A call on `this` in a hook or a menu function is no longer skipped without a word. Handsontable calls these functions with
+  the grid as `this`, so `this.undo()`, `this.getPlugin('manualColumnResize').saveManualColumnWidths()`, and
+  `this.updateSettings({ ... })` are now rewritten like the same call on `hot`, and `this.spliceCol()` is reported. A spot
+  where the file does not prove that a grid gets the function, such as an exported settings object, is reported only. The
+  README lists the few shapes that it still does not see.
 - A run over 18.0 and 18.1 reports each Pikaday rule of a stylesheet once, also when the stylesheet has more than five.
 - The 18.1 to 19.0 migration lists the sections "Undo and redo restore a recorded state" and "The minimum browser
   versions are higher" under "Changes with no rule", as partial entries for the part their rules do not see.

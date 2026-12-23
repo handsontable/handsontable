@@ -2434,7 +2434,8 @@ function matchCall(env, node) {
 
         isMatch = env.bindings().isPluginReceiver(receiver, keys) || env.bindings().isPartlyPlugin(receiver, keys);
       } else if (spec.receiver === 'instance') {
-        isMatch = env.bindings().isInstance(receiver);
+        // A rule with this receiver only reports, so a `this` that may be the grid counts too.
+        isMatch = env.bindings().isInstance(receiver) || env.bindings().isPossibleGrid(receiver);
       } else if (spec.receiver === 'grid') {
         // A confirmed instance, or a receiver the file does not show (a parameter, a global, a call result).
         isMatch = receiverOfGrid(receiver, env.bindings()) !== 'other';

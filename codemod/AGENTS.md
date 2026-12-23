@@ -100,6 +100,8 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
   `test/statement-removal.test.mjs` pins the cut of a removed statement, with the whole output text, and
   `test/import-removal.test.mjs` the cut of an import that was merged into another (one-line neighbors, blank lines,
   comments, CRLF, a byte order mark, a license comment, a shebang, three runs each).
+- `test/grid-this.test.mjs` is the table of the positions of a bare `this` (rewritten, reported, ignored), each run with a
+  moved method, a plugin method, and two calls that are only reported. A new position adds a row there.
 - `test/receiver-history.test.mjs` is the table behind the receiver rule (see Traps): for every rule that rewrites on a
   receiver (a method move on an instance, a method removal on a plugin, an option rename in the argument of a plugin call,
   an option removal in the object of `setCellMetaObject`, a theme token rename) it runs the same histories of the name
@@ -273,6 +275,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/lib/rename-key.mjs` | `renameKey()` and `removalAdvice()`, shared by the option, theme token, and CSS transforms. |
 | `src/lib/resolve.mjs` | `createHop()`: the one-hop resolver of a file. `hop()` follows an identifier or a member read (`PRESET.chf`) to the value a `const` of the same file holds, through `as const`; `stringOf()` reads the string behind it; `spreadsOf()` resolves the spreads of an object, and `{ exact: true }` answers `null` for an object the file changes. `createHop(j, root, { stable: true })` is for a caller that never edits the tree (`detect`): the identifiers are then indexed by name once (`identifierIndex()` in `scope.mjs`), so asking about many bindings costs one walk. Leave it off in a transform that edits, because the index holds the paths as they were. Nothing else is followed (see Traps). |
 | `src/lib/hot-bindings.mjs` | What a file binds to Handsontable: `collectHotBindings()` (`isInstance()`, `isPluginReceiver()`, `isPlugin()`, `valuesOf()`, ...), `isUnresolvedReceiver()`, and `receiverOfGrid()` (`instance`, `other`, or `unknown`, for a call that only the grid answers to). Every question about a name is answered from its whole history (see Traps). |
+| `src/lib/grid-this.mjs` | `createGridThis()`: the functions that get the grid as `this` (hooks and the functions of a menu item), used by `collectHotBindings()` only (see Traps, "A bare `this` is the grid in a hook"). |
 | `src/lib/holders.mjs` | `createHolders()`: `heldBy(objectPath)`, the other uses of the variable, member, or export that holds an options object, and the objects that spread it (see Traps). |
 | `src/lib/custom-reader.mjs` | `createReaderFinder()`: the one check "could custom code read this option of this object or element" behind `readerAdvice` (see Traps). |
 | `src/lib/facts.mjs` | `addFact(ctx, name, line)`, `hasFactFor(ctx, name)`, and `factSite(ctx, name)`: facts keyed by name and directory, with the file and line of the first sighting (see Traps). |
@@ -1801,13 +1804,27 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   letter of its argument, so `'exportFile'` and `'ExportFile'` are the same key here too (`registryName()`). Anything else is never edited. A
   report `manual` happens only when the receiver is unresolved (`isUnresolvedReceiver()`: a global, a parameter, or the
   result of another call) and is not `this`, `super`, a member chain rooted at one, a local object or class, an import,
-  or the plugin of another key. `18.0.0/resize-state-methods` uses it, so `storage.saveManualColumnWidths()` and
+  or the plugin of another key (a bare `this` that may be the grid counts as unresolved).
+  `18.0.0/resize-state-methods` uses it, so `storage.saveManualColumnWidths()` and
   `super.loadManualRowHeights()` stay untouched. `receiver: "any"` remains for a `methodRemove` rule whose names are
   unique to Handsontable, and it skips a name the file declares itself. A name that is a listed plugin on one path and
   something else on another (`isPartlyPlugin()`) is reported, like an unresolved receiver. The same holds for an
   instance: `decide()` of `transforms/methods.mjs` reports a name or `this` member that holds a grid on some path and not
   on every path (`isPartlyInstance()`: `valuesOf()` with a value that `isInstance()` confirms) whatever it is called, where
   only a name on the `GRID_NAME` list was reported before (`let hot2 = new Handsontable(); hot2 = mock; hot2.undo()`).
+- **A bare `this` is the grid in a hook (`lib/grid-this.mjs`).** `createGridThis()` starts at the places that hand options
+  or a callback to a grid (`collectSinks()`) and walks down to the functions, so the default is "not the grid". Never turn
+  it around and judge a function by its own name: a Vue method can be named `afterChange`. Confirmed functions join the
+  fixpoint of `settle()`, because a receiver can be a `this` or a name set from one. An object held by a name confirms its
+  hooks only when every use of the name hands it to a grid, sets a member, or reads one that leads to no function of the
+  grid (`ownValueOf()`; `settings.data` is fine, `settings.afterChange` is not), and a function handed over by its name or
+  through a call (`debounce(fn)`) never does, because other code may call it. Those, and a registered hook name in an object the file
+  hands to nothing, are `isPossibleGrid()`: every rule on an instance reports them (`decide()` in `methods.mjs`, the
+  `receiver: "instance"` matcher of `detect`, `isUnresolvedReceiver()`). `isPossibleGrid()` asks `receiverOfGrid()`, which
+  asks it again, so its set is assigned before it is filled and only grows. A menu function counts only when every covered
+  release calls it with the grid: check the oldest one before you add to `MENU_ITEM_FUNCTIONS`. Known gaps: the README
+  lists the calls that stay silent, and a settings object of a Vue `<script setup>` that a grid of the script and another
+  component of the template both get is rewritten, because the finder reads the script only.
 - **A name is a receiver only when every value it can hold qualifies (`lib/hot-bindings.mjs`).** `isInstance()`,
   `isPluginReceiver()`, and the holders of a `useRef` read the whole history of a name: the initializer and every
   later write anywhere in the file, in any scope (`valuesOf()` gives it). A plain, `||=`, `&&=`, or `??=` assignment adds
@@ -1856,8 +1873,8 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
   `lib/hot-bindings.mjs`): a receiver `isInstance()` confirms gives a high grid object, a receiver the file does not
   show (a global, a parameter, a call result, a `this` member the class never sets or sets from a call) gives a medium
   one in a hot file (reported, rewritten under `--aggressive`), and a receiver the file shows to be something else (a
-  local object, class, or import, a plugin from `getPlugin()`, `this`, a `this` member that holds only local values)
-  gives none and `claimed`, so the key heuristic does not take the object either. `analyzeOptionObjects()` returns the
+  local object, class, or import, a plugin from `getPlugin()`, a bare `this` that `isPossibleGrid()` does not name, a
+  `this` member that holds only local values) gives none and `claimed`, so the key heuristic does not take the object either. `analyzeOptionObjects()` returns the
   claimed object literals next to the option objects (those that no grid takes too), and `isClaimed(path, claimed)` is
   true for a node in one, at any depth. Every path that reports on an object honors it: `reportUnrecognized()` in
   `options.mjs`, the `property` matcher of `detect` (with or without `in`; `hook` goes through it), and the method

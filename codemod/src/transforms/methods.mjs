@@ -216,7 +216,8 @@ function decide(spec, name, receiver, bindings, declared) {
 
   // A name that holds a grid on one path and something else on another is not confirmed, and it is still a grid
   // sometimes, so it is reported whatever it is called, as a name like `hot` is.
-  return isGridNamed(receiver) || isPartlyInstance(receiver, bindings) ? 'manual' : 'skip';
+  return isGridNamed(receiver) || isPartlyInstance(receiver, bindings) || bindings.isPossibleGrid(receiver)
+    ? 'manual' : 'skip';
 }
 
 /**
