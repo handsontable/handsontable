@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "11.0.0/ns-cell-type-names",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "11.0.0/ns-renderer-types",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "11.0.0/ns-validator-types",
+      "severity": "manual",
+      "line": 5
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "rules": [
+    {
+      "id": "13.0.0/ns-browser-support-helpers",
+      "kind": "namespaceType",
+      "safe": false,
+      "inGuide": false,
+      "from": [
+        "Handsontable.helper.isClassListSupported",
+        "Handsontable.helper.isGetComputedStyleSupported",
+        "Handsontable.helper.isPassiveEventSupported",
+        "Handsontable.helper.isTextContentSupported"
+      ],
+      "removed": true,
+      "positions": "any",
+      "advice": "Remove this check, because a 13.x release removed the helper. Every browser that Handsontable supports has the feature, so keep the code that ran when the check was true."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "version": "12.0.0",
+  "from": "11",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-11.1-to-12.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-11.1-to-12.0/migrating-from-11.1-to-12.0.md"
+  },
+  "include": [
+    "rules/dependencies.json",
+    "rules/types.json",
+    "rules/detect.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "verify-your-updatesettings-calls",
+      "heading": "Verify your updateSettings() calls",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rule reads an updateSettings() call that names data in the call, or in a constant of the same file. It does not see new data that reaches the grid through the data prop of a wrapper, or settings from a parameter or another file."
+    },
+    {
+      "guide": "adjust-to-the-default-keyboard-shortcuts-changes",
+      "heading": "Adjust to the default keyboard shortcuts changes",
+      "kind": "behavior",
+      "reason": "12.0 split Ctrl and Cmd by platform and changed what several default shortcuts do. No pattern in your code shows that your users or tests rely on the old keys."
+    },
+    {
+      "title": "beforeKeyDown runs before afterDocumentKeyDown",
+      "kind": "behavior",
+      "reason": "12.0 swapped the order of the two hooks. The rule for afterDocumentKeyDown reports that hook, and no pattern shows that a beforeKeyDown handler relies on the old order."
+    },
+    {
+      "guide": "adjust-to-the-updateplugin-changes",
+      "heading": "Adjust to the updatePlugin() changes",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rule skips a file that names SETTING_KEYS anywhere, so a second plugin class in that file needs a look."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "rules": [
+    {
+      "id": "12.0.0/ns-removed-helpers",
+      "kind": "namespaceType",
+      "safe": false,
+      "inGuide": false,
+      "from": [
+        "Handsontable.helper.cellMethodLookupFactory",
+        "Handsontable.helper.translateRowsToColumns"
+      ],
+      "removed": true,
+      "positions": "any",
+      "advice": "Write this function in your own code, because a 12.x release removed the helper. To read an editor, a renderer, or a validator of a cell, use getCellEditor(), getCellRenderer(), or getCellValidator() of the grid instead of cellMethodLookupFactory()."
+    }
+  ]
+}

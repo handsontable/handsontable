@@ -1,0 +1,17 @@
+{
+  "rules": [
+    {
+      "id": "14.0.0/dependencies",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": true,
+      "bump": {
+        "handsontable": "14.0.0",
+        "@handsontable/react": "14.0.0",
+        "@handsontable/angular": "14.0.0",
+        "@handsontable/vue": "14.0.0",
+        "@handsontable/vue3": "14.0.0"
+      }
+    }
+  ]
+}

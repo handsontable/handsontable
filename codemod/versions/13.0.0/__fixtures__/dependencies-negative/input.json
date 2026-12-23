@@ -1,0 +1,7 @@
+{
+  "name": "app",
+  "dependencies": {
+    "handsontable": "^13.1.0",
+    "handsontable-extra": "^12.0.0"
+  }
+}

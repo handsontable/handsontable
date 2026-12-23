@@ -1145,6 +1145,44 @@ describe('reportMissing and reportPresent', () => {
     }
   });
 
+  it('reportPresent stays quiet when phase 1 found the fact named by unlessFact', async() => {
+    const present = rule({
+      reportPresent: [{ name: '@handsontable/react', message: 'Register the modules.', unlessFact: 'registers-all' }],
+    });
+    const declared = { dependencies: { '@handsontable/react': '^11.0.0' } };
+
+    assert.deepEqual(await messages(present, declared), ['Register the modules.']);
+    assert.deepEqual(await messages(present, declared, ['registers-all@.']), []);
+    assert.deepEqual(await messages(present, declared, ['registers-all@src']), []);
+    // A fact of a nested package belongs to that package.
+    assert.deepEqual(await messages(present, declared, ['registers-all@packages/a/src', 'package-json@packages/a',
+      'package-json@.']), ['Register the modules.']);
+  });
+
+  it('reports two reportPresent items with one mergeKey once, with the text of the later migration', async() => {
+    const item = (id, message, mergeKey) => ({
+      ...rule({ reportPresent: [{ name: 'hyperformula', message, ...(mergeKey ? { mergeKey } : {}) }] }), id,
+    });
+    const reported = async(key) => {
+      const rules = [item('1.0.0/hf', 'Raise it to 2.', key), item('2.0.0/hf', 'Raise it to 3.', key)];
+      const result = await transformFile({
+        filePath: 'package.json',
+        source: pkg({ name: 'handsontable-app', dependencies: { hyperformula: '^1.0.0' } }),
+        plan: {
+          versions: rules.map(entry => ({ version: entry.id.split('/')[0], rules: [entry] })),
+          rulesById: new Map(rules.map(entry => [entry.id, entry])),
+        },
+        phase: 2,
+        facts: new Set(),
+      });
+
+      return result.entries.map(entry => [entry.ruleId, entry.message]);
+    };
+
+    assert.deepEqual(await reported('present:hyperformula'), [['2.0.0/hf', 'Raise it to 3.']]);
+    assert.deepEqual(await reported(null), [['1.0.0/hf', 'Raise it to 2.'], ['2.0.0/hf', 'Raise it to 3.']]);
+  });
+
   it('reportMissing reports a package that is not declared', async() => {
     const missing = rule({ reportMissing: [{ name: 'numbro', message: 'Add numbro.' }] });
 
@@ -1162,6 +1200,21 @@ describe('reportMissing and reportPresent', () => {
       /"reportPresent\[0\]\.unlessRange" must be a range/);
     assert.match(problems({ reportMissing: [{ name: 'a', unlessRange: '^3' }] })[0],
       /"reportMissing\[0\]\.unlessRange" must be a range/);
+
+    for (const field of ['unlessFact', 'mergeKey']) {
+      assert.deepEqual(problems({ reportPresent: [{ name: 'a', message: 'm', [field]: 'x' }] }), []);
+
+      for (const [list, value] of [['reportPresent', ''], ['reportPresent', 1], ['reportMissing', 'x']]) {
+        const [problem] = problems({ [list]: [{ name: 'a', message: 'm', [field]: value }] });
+
+        assert.ok(problem?.includes(`"${list}[0].${field}" must be a name in a reportPresent item`), problem);
+      }
+    }
+    for (const when of [{ registersAllModules: false }, { registersAllModules: 'yes' }]) {
+      assert.match(problems({ facts: [{ name: 'a', when }] })[0],
+        /"facts\[0\]\.when\.registersAllModules" must be true/);
+    }
+    assert.deepEqual(problems({ facts: [{ name: 'a', when: { registersAllModules: true } }] }), []);
     assert.match(problems({ reportMissing: [{ message: 'm' }] })[0], /"reportMissing\[0\]\.name" must be a string/);
     assert.match(problems({ add: [{ name: 'a' }] })[0], /"add\[0\]\.range" must be a string/);
     assert.deepEqual(problems({ add: [{ name: 'a', range: '^1', onlyIfDependsOn: 'handsontable' }] }), []);
@@ -1182,6 +1235,80 @@ describe('reportMissing and reportPresent', () => {
       const [problem] = problems({ [list]: [{ name: 'a', message: 'm', onlyIfDependsOn: [] }] });
 
       assert.ok(problem.includes(`"${list}[0].onlyIfDependsOn" must be`), problem);
+    }
+  });
+});
+
+describe('the registersAllModules fact', () => {
+  const rule = {
+    id: 'x/r',
+    kind: 'dependency',
+    version: 'x',
+    safe: false,
+    guideUrl: null,
+    facts: [{ name: 'registers-all', when: { registersAllModules: true } }],
+  };
+  const found = async(source, filePath = 'src/app.ts') => {
+    const facts = new Set();
+    const { entries } = await transformFile({
+      filePath,
+      source,
+      plan: { versions: [{ version: 'x', rules: [rule] }], rulesById: new Map([[rule.id, rule]]) },
+      phase: 1,
+      facts,
+    });
+
+    assert.deepEqual(entries, []);
+
+    return facts.has('registers-all');
+  };
+
+  it('is not set by a test or a story, because the application never loads it', async() => {
+    const source = 'import Handsontable from \'handsontable\';\n\nconsole.log(Handsontable.version);\n';
+
+    assert.equal(await found(source, 'src/latest.ts'), true);
+
+    for (const file of ['src/Grid.test.js', 'src/grid.spec.ts', 'src/__tests__/grid.js', 'tests/grid.js',
+      'cypress/grid.js', 'src/Grid.stories.tsx', 'test.js', 'src/tests.ts', 'src/spec.js', 'src/setupTests.js',
+      'src/setup-tests.ts', 'jest.setup.js', 'vitest.setup.mts']) {
+      assert.equal(await found(source, file), false, file);
+    }
+
+    for (const file of ['src/latest.js', 'src/contest.js', 'src/testimonials.js', 'src/inspect.js', 'src/setup.js']) {
+      assert.equal(await found(source, file), true, file);
+    }
+  });
+
+  it('is set by registerAllModules() of Handsontable and by a load of the full package', async() => {
+    for (const source of [
+      'import { registerAllModules } from \'handsontable/registry\';\nregisterAllModules();\n',
+      'import { registerAllModules as all } from \'handsontable/registry\';\nall();\n',
+      'import * as registry from \'handsontable/registry\';\nregistry.registerAllModules();\n',
+      'const { registerAllModules } = require(\'handsontable/registry\');\nregisterAllModules();\n',
+      'import \'handsontable\';\n',
+      'const Handsontable = require(\'handsontable\');\n',
+      'import Handsontable from \'handsontable\';\nHandsontable.renderers.registerRenderer(\'x\', () => {});\n',
+    ]) {
+      assert.equal(await found(source), true, source);
+    }
+    assert.equal(await found('<script>\nimport { registerAllModules } from \'handsontable/registry\';\n'
+      + 'registerAllModules();\n</script>\n', 'src/App.vue'), true);
+  });
+
+  it('is not set by a call that registers a part of the modules, or by a type', async() => {
+    for (const source of [
+      'import { registerAllPlugins } from \'handsontable/plugins\';\nregisterAllPlugins();\n',
+      'import { registerLanguageDictionary, deDE } from \'handsontable/i18n\';\nregisterLanguageDictionary(deDE);\n',
+      'import { registerRenderer } from \'handsontable/renderers\';\nregisterRenderer(\'x\', () => {});\n',
+      'import { registerPlugin, Filters } from \'handsontable/plugins\';\nregisterPlugin(Filters);\n',
+      'import type Handsontable from \'handsontable\';\nlet a: Handsontable.GridSettings;\n',
+      'import Handsontable from \'handsontable\';\nlet a: Handsontable.GridSettings;\n',
+      'import Handsontable from \'handsontable/base\';\nnew Handsontable(el, {});\n',
+      'import \'handsontable/dist/handsontable.full.css\';\n',
+      'import { registerAllModules } from \'./handsontable-setup\';\nregisterAllModules();\n',
+      '// registerAllModules() of handsontable/registry\n',
+    ]) {
+      assert.equal(await found(source), false, source);
     }
   });
 });

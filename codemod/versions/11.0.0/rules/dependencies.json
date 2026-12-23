@@ -1,0 +1,51 @@
+{
+  "rules": [
+    {
+      "id": "11.0.0/dependencies",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": true,
+      "bump": {
+        "handsontable": "11.0.0",
+        "@handsontable/react": "11.0.0",
+        "@handsontable/angular": "11.0.0",
+        "@handsontable/vue": "11.0.0"
+      }
+    },
+    {
+      "id": "11.0.0/dependency-register-modules",
+      "kind": "dependency",
+      "guide": "react-angular-vue--register-your-modules",
+      "safe": false,
+      "severity": "manual",
+      "facts": [
+        {
+          "name": "registers-all-modules",
+          "when": {
+            "registersAllModules": true
+          }
+        }
+      ],
+      "reportPresent": [
+        {
+          "name": "@handsontable/react",
+          "unlessFact": "registers-all-modules",
+          "message": "Register the Handsontable modules in the entry file of your application: import { registerAllModules } from 'handsontable/registry', and call registerAllModules(). From 11.0 on, the wrapper loads the grid without plugins, editors, renderers, validators, and cell types. The codemod found no such call. Ignore this entry if you register the modules you use one by one, or in another package."
+        },
+        {
+          "name": "@handsontable/angular",
+          "unlessFact": "registers-all-modules",
+          "message": "Register the Handsontable modules in the entry file of your application: import { registerAllModules } from 'handsontable/registry', and call registerAllModules(). From 11.0 on, the wrapper loads the grid without plugins, editors, renderers, validators, and cell types. The codemod found no such call. Ignore this entry if you register the modules you use one by one, or in another package."
+        },
+        {
+          "name": "@handsontable/vue",
+          "unlessFact": "registers-all-modules",
+          "message": "Register the Handsontable modules in the entry file of your application: import { registerAllModules } from 'handsontable/registry', and call registerAllModules(). From 11.0 on, the wrapper loads the grid without plugins, editors, renderers, validators, and cell types. The codemod found no such call. Ignore this entry if you register the modules you use one by one, or in another package."
+        }
+      ],
+      "example": {
+        "after": "import { registerAllModules } from 'handsontable/registry';\n\nregisterAllModules();"
+      }
+    }
+  ]
+}

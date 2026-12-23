@@ -1,0 +1,6 @@
+{
+  "name": "handsontable-tools",
+  "dependencies": {
+    "hyperformula": "^1.2.0"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "12.0.0/after-document-key-down",
+      "severity": "review",
+      "line": 4
+    },
+    {
+      "ruleId": "12.0.0/after-document-key-down",
+      "severity": "review",
+      "line": 7
+    }
+  ]
+}

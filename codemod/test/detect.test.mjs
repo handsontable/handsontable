@@ -683,6 +683,86 @@ hot.update();
       /argHasKey must be a key name or a list of them, and goes with call/);
   });
 
+  it('tests only the argument at argIndex, and every argument after a spread', async() => {
+    const matcher = rule({ match: { call: 'alter', argMatches: '^insert_row$', argIndex: 0 } });
+    const source = `${HOT}const hot = new Handsontable(el, {});
+hot.alter('insert_row', 1);
+hot.alter('remove_row', 1, 1, 'insert_row');
+hot.alter(...args, 'insert_row');
+`;
+
+    assert.deepEqual((await run(matcher, source)).lines, [3, 5]);
+    assert.deepEqual(validateDetectRule(matcher), []);
+    assert.match(validateDetectRule(rule({ match: { call: 'alter', argIndex: 0 } }))[0],
+      /argIndex must be a whole number from 0, and goes with argMatches/);
+  });
+
+  it('keeps a call with argSetsKey only when its first argument certainly sets one of the keys', async() => {
+    const matcher = rule({ match: { call: 'open', argSetsKey: ['pageX', 'pageY'] } });
+    const source = `${HOT}const hot = new Handsontable(el, {});
+const at = { pageX: 1, pageY: 2 };
+hot.open({ pageX: 1 });
+hot.open(at);
+hot.open({ top: 1 });
+hot.open(event);
+hot.open({ ...event });
+hot.open();
+hot.open({ top: 1 }, { pageX: 1 });
+`;
+
+    assert.deepEqual((await run(matcher, source)).lines, [4, 5]);
+    assert.deepEqual(validateDetectRule(matcher), []);
+    assert.match(validateDetectRule(rule({ match: { call: 'open', argSetsKey: [] } }))[0],
+      /argSetsKey must be a key name or a list of them, and goes with call/);
+  });
+
+  it('keeps a call with argIsCall only when its first argument is the result of that call', async() => {
+    const matcher = rule({ match: { call: 'open', argIsCall: 'getBoundingClientRect' } });
+    const source = `${HOT}const hot = new Handsontable(el, {});
+const rect = button.getBoundingClientRect();
+hot.open(button.getBoundingClientRect());
+hot.open(rect);
+hot.open(other());
+hot.open(event);
+hot.open({ top: 1 }, rect);
+`;
+
+    assert.deepEqual((await run(matcher, source)).lines, [4, 5]);
+    assert.deepEqual(validateDetectRule(matcher), []);
+    assert.match(validateDetectRule(rule({ match: { call: 'open', argIsCall: '' } }))[0],
+      /argIsCall must be a function name or a list of them, and goes with call/);
+  });
+
+  it('keeps a call with maxArgs only when it certainly passes no more arguments', async() => {
+    const matcher = rule({ match: { call: 'open', maxArgs: 1 } });
+    const source = `${HOT}const hot = new Handsontable(el, {});
+hot.open(a);
+hot.open(a, b);
+hot.open(...list);
+hot.open();
+`;
+
+    assert.deepEqual((await run(matcher, source)).lines, [3, 6]);
+    assert.deepEqual(validateDetectRule(matcher), []);
+    assert.match(validateDetectRule(rule({ match: { call: 'open', maxArgs: -1 } }))[0],
+      /maxArgs must be a whole number from 0, and goes with call/);
+  });
+
+  it('keeps a call with minArgs only when it may pass that many arguments', async() => {
+    const matcher = rule({ match: { call: 'open', minArgs: 2 } });
+    const source = `${HOT}const hot = new Handsontable(el, {});
+hot.open(a);
+hot.open(a, b);
+hot.open(...list);
+hot.open();
+`;
+
+    assert.deepEqual((await run(matcher, source)).lines, [4, 5]);
+    assert.deepEqual(validateDetectRule(matcher), []);
+    assert.match(validateDetectRule(rule({ match: { call: 'open', minArgs: '2' } }))[0],
+      /minArgs must be a whole number from 0, and goes with call/);
+  });
+
   it('matches without valueMatches whatever the value is', async() => {
     const source = `${HOT}const a = { dateFormat: fmt };\nconst b = { dateFormat() {} };\n`;
 

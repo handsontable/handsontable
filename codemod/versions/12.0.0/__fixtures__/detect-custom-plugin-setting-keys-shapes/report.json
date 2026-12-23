@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "12.0.0/custom-plugin-setting-keys",
+      "severity": "review",
+      "line": 4
+    },
+    {
+      "ruleId": "12.0.0/custom-plugin-setting-keys",
+      "severity": "review",
+      "line": 10
+    }
+  ]
+}

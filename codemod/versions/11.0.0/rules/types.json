@@ -1,0 +1,348 @@
+{
+  "rules": [
+    {
+      "id": "11.0.0/ns-editor-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "editors-interfaces",
+      "from": [
+        "Handsontable._editors",
+        "Handsontable._editors.*"
+      ],
+      "removed": true,
+      "positions": "any",
+      "advice": "Use the editor class of Handsontable.editors, such as Handsontable.editors.BaseEditor for Handsontable._editors.Base. The Mobile and EditorState types have no successor."
+    },
+    {
+      "id": "11.0.0/ns-option-settings",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.autoColumnSize",
+        "Handsontable.autoFill",
+        "Handsontable.autoRowSize",
+        "Handsontable.collapsibleColumns",
+        "Handsontable.columnSummary",
+        "Handsontable.copyPaste",
+        "Handsontable.formulas",
+        "Handsontable.hiddenColumns",
+        "Handsontable.hiddenRows",
+        "Handsontable.mergeCells",
+        "Handsontable.multiColumnSorting",
+        "Handsontable.nestedHeaders",
+        "Handsontable.columnSorting",
+        "Handsontable.comments",
+        "Handsontable.contextMenu",
+        "Handsontable.customBorders",
+        "Handsontable.search",
+        "Handsontable.autoColumnSize.Settings",
+        "Handsontable.autoFill.Settings",
+        "Handsontable.autoRowSize.Settings",
+        "Handsontable.collapsibleColumns.Settings",
+        "Handsontable.columnSummary.Settings",
+        "Handsontable.copyPaste.Settings",
+        "Handsontable.formulas.Settings",
+        "Handsontable.hiddenColumns.Settings",
+        "Handsontable.hiddenRows.Settings",
+        "Handsontable.mergeCells.Settings",
+        "Handsontable.multiColumnSorting.Settings",
+        "Handsontable.columnSorting.Settings",
+        "Handsontable.comments.Settings",
+        "Handsontable.contextMenu.Settings",
+        "Handsontable.customBorders.Settings",
+        "Handsontable.search.Settings",
+        "Handsontable.formulas.HyperFormulaSettings",
+        "Handsontable.nestedHeaders.NestedHeader"
+      ],
+      "removed": true,
+      "advice": "Use the type of the option, such as Handsontable.GridSettings['mergeCells'] for Handsontable.mergeCells.Settings, or a part of it. The option of autoFill is fillHandle."
+    },
+    {
+      "id": "11.0.0/ns-menu-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.contextMenu.MenuConfig",
+        "Handsontable.contextMenu.MenuItemConfig",
+        "Handsontable.contextMenu.PredefinedMenuItemKey",
+        "Handsontable.contextMenu.Selection",
+        "Handsontable.contextMenu.SubmenuConfig",
+        "Handsontable.contextMenu.SubmenuItemConfig"
+      ],
+      "removed": true,
+      "advice": "Import MenuItemConfig or PredefinedMenuItemKey from 'handsontable/plugins/contextMenu'. For the other menu types, use a part of Handsontable.GridSettings['contextMenu']."
+    },
+    {
+      "id": "11.0.0/ns-sorting-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.columnSorting.Config",
+        "Handsontable.columnSorting.SortOrderType"
+      ],
+      "removed": true,
+      "advice": "Import Config from 'handsontable/plugins/columnSorting' (ColumnSortingConfig from 18.0 on). For SortOrderType, write 'asc' | 'desc'."
+    },
+    {
+      "id": "11.0.0/ns-comment-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.comments.CommentConfig",
+        "Handsontable.comments.CommentObject"
+      ],
+      "removed": true,
+      "advice": "Import CommentObject from 'handsontable/plugins/comments'."
+    },
+    {
+      "id": "11.0.0/ns-border-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.customBorders.BorderOptions",
+        "Handsontable.customBorders.BorderRange"
+      ],
+      "removed": true,
+      "advice": "Import BorderOptions from 'handsontable/plugins/customBorders' (BorderSettings from 18.0 on). Declare BorderRange in your own code."
+    },
+    {
+      "id": "11.0.0/ns-search-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.search.SearchCallback",
+        "Handsontable.search.SearchQueryMethod"
+      ],
+      "removed": true,
+      "advice": "Declare the type of this function in your own code. The search option takes the function as before."
+    },
+    {
+      "id": "11.0.0/ns-hook-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.Hooks",
+        "Handsontable.Hooks.Events",
+        "Handsontable.Hooks.HookHighlightColumnHeaderMeta",
+        "Handsontable.Hooks.HookHighlightRowHeaderMeta",
+        "Handsontable.Hooks.Methods"
+      ],
+      "removed": true,
+      "advice": "Use the option of the hook, such as Handsontable.GridSettings['afterChange']. For the methods, use typeof Handsontable.hooks."
+    },
+    {
+      "id": "11.0.0/ns-language-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.I18n",
+        "Handsontable.I18n.Internationalization",
+        "Handsontable.I18n.LanguageDictionary"
+      ],
+      "removed": true,
+      "advice": "Use typeof Handsontable.languages, or the type of a dictionary that you import, such as typeof plPL."
+    },
+    {
+      "id": "11.0.0/ns-cell-settings",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.CellSettings",
+        "Handsontable.CellTypeObject",
+        "Handsontable.ColumnDataGetterSetterFunction",
+        "Handsontable.LabelOptions"
+      ],
+      "removed": true,
+      "advice": "Use a part of the settings type: NonNullable<Handsontable.GridSettings['cell']>[number] for CellSettings, Handsontable.GridSettings for CellTypeObject, Handsontable.ColumnSettings['data'] for ColumnDataGetterSetterFunction, and Handsontable.GridSettings['label'] for LabelOptions."
+    },
+    {
+      "id": "11.0.0/ns-collection-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.CellTypes",
+        "Handsontable.Dom",
+        "Handsontable.Editors",
+        "Handsontable.Helper",
+        "Handsontable.Plugins",
+        "Handsontable.Renderers",
+        "Handsontable.Validators"
+      ],
+      "removed": true,
+      "advice": "Use typeof with the object itself, such as typeof Handsontable.helper for Handsontable.Helper."
+    },
+    {
+      "id": "11.0.0/ns-cell-type-names",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.cellTypes.Autocomplete",
+        "Handsontable.cellTypes.Checkbox",
+        "Handsontable.cellTypes.Date",
+        "Handsontable.cellTypes.Dropdown",
+        "Handsontable.cellTypes.Handsontable",
+        "Handsontable.cellTypes.Numeric",
+        "Handsontable.cellTypes.Password",
+        "Handsontable.cellTypes.Text",
+        "Handsontable.cellTypes.Time"
+      ],
+      "removed": true,
+      "advice": "Use typeof with the lower-case name, such as typeof Handsontable.cellTypes.text for Handsontable.cellTypes.Text."
+    },
+    {
+      "id": "11.0.0/ns-renderer-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.renderers.Autocomplete",
+        "Handsontable.renderers.Base",
+        "Handsontable.renderers.Checkbox",
+        "Handsontable.renderers.Html",
+        "Handsontable.renderers.Numeric",
+        "Handsontable.renderers.Password",
+        "Handsontable.renderers.Text"
+      ],
+      "removed": true,
+      "advice": "Use typeof with the full name, such as typeof Handsontable.renderers.TextRenderer for Handsontable.renderers.Text."
+    },
+    {
+      "id": "11.0.0/ns-validator-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.validators.Autocomplete",
+        "Handsontable.validators.Base",
+        "Handsontable.validators.Date",
+        "Handsontable.validators.Numeric",
+        "Handsontable.validators.Time"
+      ],
+      "removed": true,
+      "advice": "Use typeof with the full name, such as typeof Handsontable.validators.DateValidator for Handsontable.validators.Date. For Base, use Handsontable.GridSettings['validator']."
+    },
+    {
+      "id": "11.0.0/ns-walkontable-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.wot",
+        "Handsontable.wot.CellCoords",
+        "Handsontable.wot.CellRange",
+        "Handsontable.wot.OverlayType"
+      ],
+      "removed": true,
+      "advice": "Import CellCoords or CellRange from 'handsontable', which exports them in 12.4 and later. For OverlayType, write the names you use, such as 'top' | 'bottom'."
+    },
+    {
+      "id": "11.0.0/ns-base-plugin",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.plugins.Base"
+      ],
+      "removed": true,
+      "advice": "Import BasePlugin from 'handsontable/plugins/base', and use it instead."
+    },
+    {
+      "id": "11.0.0/ns-dropdown-menu-plugin",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.plugins.DropdownMenu"
+      ],
+      "removed": true,
+      "advice": "Import DropdownMenu from 'handsontable/plugins/dropdownMenu', and use it instead."
+    },
+    {
+      "id": "11.0.0/ns-filters-plugin-types",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.plugins.FiltersPlugin",
+        "Handsontable.plugins.FiltersPlugin.*"
+      ],
+      "removed": true,
+      "advice": "Import ConditionId or OperationType from 'handsontable/plugins/filters'. The other types describe internals of the plugin and have no public successor."
+    },
+    {
+      "id": "11.0.0/ns-plugin-internals",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.PluginsCollection",
+        "Handsontable.plugins.AlterManager",
+        "Handsontable.plugins.BaseCell",
+        "Handsontable.plugins.BindStrategy",
+        "Handsontable.plugins.CellReference",
+        "Handsontable.plugins.CellValue",
+        "Handsontable.plugins.CommandExecutor",
+        "Handsontable.plugins.CommentEditor",
+        "Handsontable.plugins.CommentsRangeObject",
+        "Handsontable.plugins.Cursor",
+        "Handsontable.plugins.DataManager",
+        "Handsontable.plugins.DataObserver",
+        "Handsontable.plugins.DataProvider",
+        "Handsontable.plugins.Endpoint",
+        "Handsontable.plugins.Endpoints",
+        "Handsontable.plugins.EventManager",
+        "Handsontable.plugins.FocusableWrapper",
+        "Handsontable.plugins.GhostTable",
+        "Handsontable.plugins.ItemsFactory",
+        "Handsontable.plugins.Matrix",
+        "Handsontable.plugins.Menu",
+        "Handsontable.plugins.MergeCellsPlugin",
+        "Handsontable.plugins.MergeCellsPlugin.*",
+        "Handsontable.plugins.Parser",
+        "Handsontable.plugins.PasteModeType",
+        "Handsontable.plugins.PersistenState",
+        "Handsontable.plugins.RangeType",
+        "Handsontable.plugins.SamplesGenerator",
+        "Handsontable.plugins.SearchResult",
+        "Handsontable.plugins.SeparatorObject",
+        "Handsontable.plugins.Sheet",
+        "Handsontable.plugins.Stack",
+        "Handsontable.plugins.Storage",
+        "Handsontable.plugins.TouchScroll",
+        "Handsontable.plugins.UndoRedoAction",
+        "Handsontable.plugins.UndoRedoAction.*",
+        "Handsontable.plugins.UndoRedoSnapshot",
+        "Handsontable.plugins.moveUI",
+        "Handsontable.plugins.moveUI.*"
+      ],
+      "removed": true,
+      "advice": "Use the class of the plugin, such as Handsontable.plugins.MergeCells, or declare the part you need in your own code. 11.0 no longer publishes this type."
+    },
+    {
+      "id": "11.0.0/ns-core-internals",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "adapt-to-the-type-definition-changes",
+      "from": [
+        "Handsontable.Bucket",
+        "Handsontable.SelectionController",
+        "Handsontable.UndoRedo",
+        "Handsontable.ViewportColumnsCalculator",
+        "Handsontable.RecordTranslation.IndexMap"
+      ],
+      "removed": true,
+      "advice": "Declare the part you need in your own code. 11.0 no longer publishes this type, because it describes internals of the grid."
+    }
+  ]
+}

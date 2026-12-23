@@ -571,9 +571,11 @@ is the one that holds the first of them), `whenFact`. `reportMissing` items (the
 is not declared) take `name*`, `range` (named in the message as a safe start), `shippedIn` (the release that shipped
 `range`, 17.1.0 when left out), `whenFact`, `onlyIfDependsOn`, `message`. `reportPresent` items (the package is
 declared) take `name*`, `message*`, `unlessRange` (no report when every section that declares the package gives a range
-that can resolve to this one; a spec with no version in it is still reported), `whenFact`, `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
+that can resolve to this one; a spec with no version in it is still reported), `whenFact`, `unlessFact` (no report when phase 1 found the fact),
+`mergeKey` (items of several versions with the same key report once, and the latest text wins), `onlyIfDependsOn`. `whenFact` names a fact that phase 1 found for the
 project (`imports-numbro`). `facts` items are `{ name, when }` where `when` is `{ import: "<module>" }` or
-`{ property: "<key>", withKey?: "<key>" }`, and phase 1 adds the fact when a js part matches. `browserslist` is one object, not a list: `minimums*` (Browserslist name of a browser to its lowest version), `release*` (the name a message uses, `Handsontable 19.0`), `onlyIfDependsOn*` (a package name or a list: a `package.json` that declares none of them is not checked), `names` (display name per browser), and `aliases` (other Browserslist names of a browser in `minimums`: `ios`, `ff`, `fx`). `assertBrowserslist()` checks it when the manifest loads. The rule that holds it is `safe: false` and never edits.
+`{ property: "<key>", withKey?: "<key>" }` or `{ registersAllModules: true }` (a `registerAllModules()` call or a value
+load of the full `handsontable` package; no other `register*` call counts, and neither does a test or a story), and phase 1 adds the fact when a js part matches. `browserslist` is one object, not a list: `minimums*` (Browserslist name of a browser to its lowest version), `release*` (the name a message uses, `Handsontable 19.0`), `onlyIfDependsOn*` (a package name or a list: a `package.json` that declares none of them is not checked), `names` (display name per browser), and `aliases` (other Browserslist names of a browser in `minimums`: `ios`, `ff`, `fx`). `assertBrowserslist()` checks it when the manifest loads. The rule that holds it is `safe: false` and never edits.
 
 ## How to add a version
 
@@ -1230,9 +1232,35 @@ the only removed name in the three is `Handsontable.dom.getComputedStyle`.
 - `16.0.0/modify-data-visual-row` and `19.0.0/col-to-prop-null` can report the same hook. They are not twins: each gives
   its own advice.
 
-### Versions below 14.0
+### The 10.0 to 14.0 migrations
 
-The migrations below 14.0 are added from the top down, one manifest per major. Until a step has its manifest, its guide
+`versions/11.0.0/` (`from: "10"`), `12.0.0/` (`"11"`), `13.0.0/` (`"12"`), and `14.0.0/` (`"13"`) are released. Their
+exports diffs end at the last release each covers (11.1.0, 12.4.0, 13.1.0, 14.6.2).
+
+- **`alter('insert_row')` has two successors.** Without an index 12.4 appends, and `insert_row_above` without one inserts at
+  the top. `custom/removed-arguments.mjs` of 13.0.0 picks the name by the index and reports an index it cannot prove (a
+  plain variable). Do not turn that into a rename.
+- **The fourth argument of `getFirstNotHiddenIndex()` moved the start of the reverse search**, so dropping it is not neutral.
+  The module drops it only where both versions agree (`false` in third place, `from - step`, or from 0 with step 1).
+  The third argument must be missing or a boolean literal: 12.4 compared it with `true`, and 13.0 takes any truthy value.
+- The calls in the 13.0 fixtures were run on the published 12.4.0 (before) and 13.1.0 (after): the data and the hook calls
+  were the same. A new shape that the module rewrites needs the same check.
+- **11.0 missing registration** needs the whole project, so it is a `dependency` rule with `unlessFact`. Only
+  `registerAllModules()` or the full package silences it: 10.0 already had `registerPlugin()` and
+  `registerLanguageDictionary()`, so a project with one of them would lose the report.
+- **Type advice of 11.0 must hold at 19.0**, where a run from 10.0 ends. It says `GridSettings['<option>']` and not
+  `Settings`, which 18.0 removed. Typecheck a new name against both packages. `{optionKey}` is filled from a wildcard
+  only, so a rule that lists its names writes the key out (`type-rules.test.mjs`).
+- **14.x removed 95 entry points, all `.d.ts` paths.** One `detect` rule reports them, and `isDeclarationPath()` in
+  `type-rules.test.mjs` accepts them for a manifest that has it.
+- `@handsontable/vue3` is not in the 11.0.0 bump: its first release is 11.1.0, so `^11.0.0` would still resolve, but no
+  project on 10.x has it.
+- The HyperFormula rules of 12.0 and 15.0 share a `mergeKey`, so a run to 15.0 or later shows the 15.0 text, which also
+  names the 1.x guide.
+
+### Versions below 10.0
+
+The migrations below 10.0 are added from the top down, one manifest per major. Until a step has its manifest, its guide
 stays in `EARLIER_GUIDES` (`versions.mjs`), and the usage error names it. A pull request that adds one of these manifests
 follows "How to add a version" and also does this:
 
@@ -1253,9 +1281,8 @@ follows "How to add a version" and also does this:
   then lists every change in `changes` (`changesOf()`). One section can hold several changes (the removals of 8.0): the
   test asks for one rule or entry per heading, so cover the rest with a `partial: true` entry.
 - **Generate the exports diff** with `tools/derive-type-map.mjs`, also for a step that only reports: a released
-  manifest without one fails `type-rules.test.mjs`. The tool reads the packages from 10.0 on. The steps from 11.1 to 16.1
-  remove almost nothing but the entry points of 14.0, while 11.0 reorganized the typings and took 179 members out of the
-  `Handsontable` namespace, so that step needs type rules.
+  manifest without one fails `type-rules.test.mjs`. The tool reads the packages from 10.0 on, so a step below
+  it needs a check of the tool on the older typings first.
 - The README and the docs page (`docs/content/guides/upgrade-and-migration/migration-codemod/`) say which version is the
   oldest one, in the text and in the "Supported migrations" list.
 
@@ -1994,7 +2021,9 @@ when it has lines of its own, else on the enclosing statement (`anchorForPropert
 - **`detect` matchers** (js only unless noted): `import` (module or `module/...`, import, re-export, `require`,
   `import()`), `property` (dotted path; `withKey`, `valueMatches` on literal strings only, `valueIs` for the other
   values: `true`, `false`, `null`, `"array"`, `"function"`, `"object"`, `in: "option-object"`),
-  `call` (`argMatches` reads every string inside the arguments, `receiver` is `"instance"`, `"grid"` (a confirmed instance or
+  `call` (`argMatches` reads every string inside the arguments, or inside the one at `argIndex`, `argSetsKey` wants a first argument that is an object literal
+  with one of the keys, `argIsCall` one that is the result of the named function (both also through a `const` of the file),
+  `minArgs` and `maxArgs` count the arguments, and a spread counts as any number, `receiver` is `"instance"`, `"grid"` (a confirmed instance or
   a receiver the file does not show, never one it shows to be another object), `{ plugin: key }` (`x.getPlugin('<key>')`, or
   a name or `this` member set from it, also when it is the plugin on some paths only: `18.1.0/loading-markup` uses it so a
   `show()` of another object in a file that uses the loading plugin stays quiet), or the receiver text),
