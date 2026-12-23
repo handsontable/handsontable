@@ -99,7 +99,7 @@ Different features remove or reorder rows and columns at different points betwee
 
 Hiding removes a row or column only from rendering -- it stays in the visual dataset and keeps its visual index. Trimming removes it from the visual dataset entirely, so every row or column after it shifts to a lower visual index. See [Row hiding](@/guides/rows/row-hiding/row-hiding.md) and [Row trimming](@/guides/rows/row-trimming/row-trimming.md) for the plugin-level details.
 
-For example, take a grid with columns a, b, c, and d, and the [`HiddenColumns`](@/api/hiddenColumns.md) plugin enabled. Calling `hot.getPlugin('hiddenColumns').hideColumn(2)` hides column c, because indexes start at 0. After `hot.render()`, the grid shows a, b, and d, but d keeps visual index 3. The plugin's `showColumn(2)` method brings c back.
+For example, take a grid with columns a, b, c, and d, and the [`HiddenColumns`](@/api/hiddenColumns.md) plugin enabled. Calling `hot.getPlugin('hiddenColumns').hideColumn(2)` hides column c, because indexes start at 0. After `hot.render()`, the grid shows a, b, and d, but d keeps visual index 3. To bring c back, call the plugin's `showColumn(2)` method and render again.
 
 Every accepted data change -- even a single cell -- makes Handsontable re-render all visible cells. When you apply many changes at once, wrap them in [`batch()`](@/guides/optimization/batch-operations/batch-operations.md) so the grid renders only once.
 
