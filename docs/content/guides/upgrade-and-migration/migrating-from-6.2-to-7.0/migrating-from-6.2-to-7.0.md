@@ -17,13 +17,10 @@ category: Upgrade and migration
 ---
 Migrate from Handsontable 6.2, the last MIT-licensed version, to Handsontable 7.0, released on March 6, 2019.
 
-Version 7.0 merges Handsontable Pro into Handsontable and replaces the MIT license with a license key. Read
+Version 7.0 merges Handsontable Pro into Handsontable. It also replaces the MIT license with a custom,
+source-available license that is free for non-commercial use, and asks every app for a license key. Read
 [Before you upgrade](#before-you-upgrade) first. The code changes are small, and each one lists who it affects and
 what to do.
-
-The migration codemod automates part of this migration. It rewrites the mechanical changes and reports the rest. To run it, see:
-
-- [How to run the migration codemod](@/guides/upgrade-and-migration/migration-codemod/migration-codemod.md)
 
 For a full list of changes in this release, see the [Changelog](@/guides/upgrade-and-migration/changelog-7/changelog-7.md#_7-0-0).
 
@@ -33,7 +30,7 @@ For a full list of changes in this release, see the [Changelog](@/guides/upgrade
 
 | Change | Affects | Do |
 | --- | --- | --- |
-| [A license key is required](#a-license-key-is-required) | Every app | Get a license key and pass it in `licenseKey` |
+| [A license key is required](#a-license-key-is-required) | Apps that use the MIT-licensed `handsontable` package. Handsontable Pro already had `licenseKey` | Check the new license terms, get a license key, and pass it in `licenseKey` |
 | [Handsontable Pro is merged into Handsontable](#handsontable-pro-is-merged-into-handsontable) | Apps that install `handsontable-pro` or a `@handsontable-pro/*` wrapper | Install `handsontable` and the `@handsontable/*` wrapper instead |
 | [`selectCellByProp()` is removed](#selectcellbyprop-is-removed) | Calls to `selectCellByProp()` | Call `selectCell()` with the same arguments |
 | [TypeScript typings use a default export](#typescript-typings-use-a-default-export) | TypeScript projects | Import Handsontable as a default import |
@@ -42,9 +39,14 @@ For a full list of changes in this release, see the [Changelog](@/guides/upgrade
 
 ### 1. A license key is required
 
-Handsontable 6.2 is MIT-licensed. From 7.0, Handsontable needs a license key in the
-[`licenseKey`](@/api/options.md#licensekey) option. In 7.0, a grid without a key still works, but it shows a
-notice under the table and logs a warning in the console.
+The `handsontable` package is MIT-licensed in 6.2 and does not check for a license key. From 7.0, two things change:
+
+- **The license:** Handsontable is source-available instead of open source. A custom license, free for non-commercial
+  use, replaces the MIT license. Commercial use needs a commercial license.
+- **The key:** Handsontable needs a license key in the [`licenseKey`](@/api/options.md#licensekey) option. In 7.0, a
+  grid without a key still works, but it shows a notice under the table and logs a warning in the console.
+
+Handsontable Pro 6.2 already had the `licenseKey` option, so a Pro app keeps passing its key there.
 
 ```js
 const hot = new Handsontable(container, {
@@ -69,14 +71,24 @@ license for non-commercial projects, or a commercial license. See
 From 7.0, there is one package: `handsontable`. It includes the features that were only in Handsontable Pro, such as
 filters, nested headers, and hidden rows. The `handsontable-pro` package and its wrappers get no new versions.
 
-Replace the packages:
+Replace the packages, and install the major version listed here:
 
 | 6.2 | 7.0 |
 | --- | --- |
-| `handsontable-pro` | `handsontable` |
-| `@handsontable-pro/react` | `@handsontable/react` |
-| `@handsontable-pro/angular` | `@handsontable/angular` |
-| `@handsontable-pro/vue` | `@handsontable/vue` |
+| `handsontable-pro` | `handsontable@7` |
+| `@handsontable-pro/react` | `@handsontable/react@3` |
+| `@handsontable-pro/angular` | `@handsontable/angular@4` |
+| `@handsontable-pro/vue` | `@handsontable/vue@4` |
+
+For example, for React:
+
+```bash
+npm uninstall handsontable-pro @handsontable-pro/react
+npm install handsontable@7 @handsontable/react@3
+```
+
+Without a version, npm installs the latest wrapper, which does not support Handsontable 7. If you already use a
+`@handsontable/*` wrapper with 6.2, update it to the version in the table.
 
 Then update every import and file path that names `handsontable-pro`:
 
@@ -140,6 +152,8 @@ Handsontable 7.0 is not published to Bower. Install it with npm, or load it from
 
 ## Next steps
 
-After 7.0, continue with
+The next guide starts from 7.4, the last 7.x version. `handsontable@7` installs it. If you pinned an earlier 7.x version,
+update to 7.4 first, and check the [7.x changelog](@/guides/upgrade-and-migration/changelog-7/changelog-7.md) for the
+changes in between. Then continue with
 [Migrating from 7.4 to 8.0](@/guides/upgrade-and-migration/migrating-from-7.4-to-8.0/migrating-from-7.4-to-8.0.md).
 Upgrade one major version at a time, and run your app and tests after each step.
