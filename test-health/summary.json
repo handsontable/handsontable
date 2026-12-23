@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T16:17:06.727Z",
+  "generatedAt": "2026-12-23T16:36:48.583Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 277,
     "needsTicket": 54,
     "quarantined": 1,
-    "entries": 1830
+    "entries": 1832
   },
   "rows": [
     {
@@ -1315,14 +1315,14 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 1,
-      "count30": 18,
-      "countAll": 18,
-      "runs30": 12,
-      "flakyRuns30": 12,
-      "branches30": 10,
+      "count7": 2,
+      "count30": 19,
+      "countAll": 19,
+      "runs30": 13,
+      "flakyRuns30": 13,
+      "branches30": 11,
       "nightlyRuns30": 0,
-      "openBranches30": 10,
+      "openBranches30": 11,
       "legs": [
         "e2e-classic",
         "e2e-main"
@@ -1333,9 +1333,9 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-22T00:20:20Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50924712675",
-        "branch": "dependabot/npm_and_yarn/security-844b2014b1",
+        "seenAt": "2026-12-23T16:35:53Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51373467791",
+        "branch": "feature/DEV-4472_Cross-Realm-Instanceof",
         "leg": "e2e-main",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
@@ -1710,6 +1710,42 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "tier": "playwright",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 804,
+      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "count7": 12,
+      "count30": 12,
+      "countAll": 12,
+      "runs30": 8,
+      "flakyRuns30": 8,
+      "branches30": 4,
+      "nightlyRuns30": 0,
+      "openBranches30": 4,
+      "legs": [
+        "e2e-classic",
+        "e2e-classic-min",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-23T16:35:53Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51373467791",
+        "branch": "feature/DEV-4472_Cross-Realm-Instanceof",
+        "leg": "e2e-main",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "playwright|e2e/walkontable/rows-past-max-element-height-scrollbar.spec.ts|rows past the maximum element height, over a horizontal scrollbar › a row removed elsewhere leaves the last row whole above the scrollbar",
       "tier": "playwright",
       "file": "e2e/walkontable/rows-past-max-element-height-scrollbar.spec.ts",
@@ -1739,42 +1775,6 @@
         "branch": "feature/DEV-3652_One-grid-tree-expose-each-cell-once",
         "leg": "e2e-classic",
         "status": "failed",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "tier": "playwright",
-      "file": "e2e/comment-popup.spec.ts",
-      "line": 804,
-      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 11,
-      "count30": 11,
-      "countAll": 11,
-      "runs30": 7,
-      "flakyRuns30": 7,
-      "branches30": 3,
-      "nightlyRuns30": 0,
-      "openBranches30": 3,
-      "legs": [
-        "e2e-classic",
-        "e2e-classic-min",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-23T15:42:33Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51359857256",
-        "branch": "develop",
-        "leg": "e2e-classic",
-        "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
