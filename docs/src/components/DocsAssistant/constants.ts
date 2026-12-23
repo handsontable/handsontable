@@ -40,16 +40,19 @@ export const BUBBLE = {
   minPageViewports: 2,
 } as const;
 
-export const STARTER_SUGGESTIONS = [
-  'How do I freeze columns?',
-  'What cell types are available?',
-  'How do I customize the context menu?',
-];
-
 export const WELCOME = {
   headline: 'How can I help?',
   sub: 'I search the docs to answer questions about APIs, configuration, and usage. I say "I don\'t know" when the docs don\'t cover it.',
 };
+
+/**
+ * Placeholder of the input (SU-1306). An empty chat shows an example question instead of
+ * clickable starter rows, so the input stays the one thing to act on.
+ */
+export const INPUT_PLACEHOLDER = {
+  empty: 'Try: How do I freeze columns?',
+  default: 'Ask a question...',
+} as const;
 
 /**
  * Canonical docs hosts where the marketing worker proxies a stable same-origin
