@@ -11,7 +11,7 @@
       "id": "arrow-down-into-merge",
       "action": {"press": "ArrowDown"},
       "expect": [["1 1"]],
-      "note": "ArrowDown from `0-1` enters the merged block that starts at row 1, column 1 and spans two rows and two columns; its value is `1-1`. Finding (known): VoiceOver says nothing on the first arrow key of the page, with both browsers."
+      "note": "ArrowDown from `0-1` enters the merged block that starts at row 1, column 1 and spans two rows and two columns; its value is `1-1`."
     },
     {
       "id": "arrow-down-out-below",

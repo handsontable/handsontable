@@ -98,16 +98,25 @@ export class RowsPastMaxElementHeightPage {
       );
 
       // The row index comes from the row itself: the cells show data, which moves when rows are added above.
-      // One header row and the one-based count stand before it.
-      const readRows = (table: string) => new Map(
-        Array.from(root.querySelectorAll(`${table} tbody tr`)).map((node) => {
-          const { top, bottom } = node.getBoundingClientRect();
+      // One header row and the one-based count stand before it. Only the table that owns a grid row carries
+      // aria-rowindex (the master, or the inline-start clone with frozen columns), and both draw the same band,
+      // so the two tables are paired row by row.
+      const rowNodes = (table: string) => Array.from(root.querySelectorAll(`${table} tbody tr`));
+      const masterNodes = rowNodes('.ht_master');
+      const headerNodes = rowNodes('.ht_clone_inline_start');
+      const rowIndexAt = (position: number) => {
+        const owner = [masterNodes[position], headerNodes[position]]
+          .find(node => node?.hasAttribute('aria-rowindex'));
 
-          return [Number(node.getAttribute('aria-rowindex')) - 2, { top, bottom }] as const;
-        })
-      );
-      const rows = readRows('.ht_master');
-      const headers = readRows('.ht_clone_inline_start');
+        return owner ? Number(owner.getAttribute('aria-rowindex')) - 2 : Number.NaN;
+      };
+      const readRows = (nodes: Element[]) => new Map(nodes.map((node, position) => {
+        const { top, bottom } = node.getBoundingClientRect();
+
+        return [rowIndexAt(position), { top, bottom }] as const;
+      }));
+      const rows = readRows(masterNodes);
+      const headers = readRows(headerNodes);
 
       const drawn = [...rows].sort(([a], [b]) => a - b);
       // The gridline shared with a frozen row is 1px, and this deep the browser draws on even pixels only,

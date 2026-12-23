@@ -3,10 +3,10 @@
   "scenario": "multiselect-editor-limit",
   "project": "vo-chromium",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T10:03:06.547Z"
+    "at": "2026-12-18T11:54:30.400Z"
   },
   "steps": {
     "open-editor": "search options for a row 1 search search text field select options for a row 1 group",

@@ -407,6 +407,61 @@
       "message": "Check this render function on a menu item, in a file that builds a column menu. Handsontable 20.0 reads an entry of the dropdownMenu list with a render function as a section: a group of controls drawn below the menu items, which needs a key and a title, and is left out of the menu without either. In 19.x the menu never read render, so the function did nothing. If the function is your own bookkeeping, rename it. If you meant to draw the item, use renderer."
     },
     {
+      "id": "20.0.0/master-sibling-top-overlay-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": ["js", "css", "template"],
+      "requires": "none",
+      "precheck": "ht_master",
+      "guide": "the-top-overlays-stand-before-the-main-table-in-the-dom",
+      "example": {
+        "before": ".ht_master ~ .ht_clone_top th {\n  font-weight: 600;\n}",
+        "after": ".handsontable.ht_clone_top th {\n  font-weight: 600;\n}"
+      },
+      "match": {
+        "selector": "\\.ht_master(?![\\w-])[^,{}\\\"'`]*?[~+][^,{}\\\"'`]*?\\.ht_clone_top(?:_inline_(?:start|end)_corner)?(?![\\w-])"
+      },
+      "message": "Replace this sibling selector with one that names the overlay, such as .handsontable.ht_clone_top. Handsontable 20.0 puts the three top overlays before the main table (.ht_master) in the DOM, so a sibling combinator from .ht_master no longer reaches them."
+    },
+    {
+      "id": "20.0.0/first-overlay-element-lookup",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js"],
+      "requires": "none",
+      "precheck": "wtHolder|htCore|wtBorder|thead",
+      "guide": "the-top-overlays-stand-before-the-main-table-in-the-dom",
+      "example": {
+        "before": "const holder = hot.rootElement.querySelector('.wtHolder');",
+        "after": "const holder = hot.rootElement.querySelector('.ht_master > .wtHolder');"
+      },
+      "match": {
+        "regex": "\\b(?:querySelector|find|locator)\\s*\\(\\s*(['\\\"`])(?![^'\\\"`]*\\.ht_(?:master|clone))(?:(?:[^'\\\"`,]*[\\s>+~])?\\.(?:wtHolder|htCore|wtBorder)|[^'\\\"`,]*[\\s>+~]thead)\\s*\\1\\s*\\)|\\bquerySelectorAll\\s*\\(\\s*(['\\\"`])(?![^'\\\"`]*\\.ht_(?:master|clone))(?:(?:[^'\\\"`,]*[\\s>+~])?\\.(?:wtHolder|htCore|wtBorder)|[^'\\\"`,]*[\\s>+~]thead)\\s*\\2\\s*\\)\\s*\\[\\s*0\\s*\\]",
+        "code": true
+      },
+      "message": "Check whether this lookup is meant for the main table, and if it is, start the selector at .ht_master. Handsontable 20.0 puts the three top overlays before the main table in the DOM, so the first .wtHolder, .htCore, or .wtBorder under the grid's root element is an overlay's."
+    },
+    {
+      "id": "20.0.0/master-row-aria-selector",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": ["js", "css", "template"],
+      "requires": "none",
+      "precheck": "ht_master|ht_clone_inline|htCore",
+      "guide": "each-grid-row-and-each-cell-is-exposed-to-screen-readers-once",
+      "example": {
+        "before": "const row = hot.rootElement.querySelector('.ht_master tr[aria-rowindex=\"3\"]');",
+        "after": "const row = hot.rootElement.querySelector('tr[role=\"row\"][aria-rowindex=\"3\"]');"
+      },
+      "match": {
+        "selector": "\\.(?:ht_master|ht_clone_inline_start|ht_clone_inline_end|htCore)(?![\\w-])[^,{}\\\"'`]*?\\btr\\s*\\[\\s*(?:aria-rowindex|aria-level|aria-posinset|aria-setsize|role\\s*=\\s*[\\\"']?row(?![\\w-]))"
+      },
+      "message": "Check whether this selector can reach a frozen top or bottom row, and if it can, select the row that has role=\"row\" wherever it is in the grid. Handsontable 20.0 exposes each grid row once: a frozen row's role, aria-rowindex, and tree attributes are on the top or bottom overlay's row, not on the main table's copy, and the rows of the inline-start and inline-end overlays are copies without them."
+    },
+    {
       "id": "20.0.0/move-menu-items-in-defaults",
       "kind": "detect",
       "safe": false,

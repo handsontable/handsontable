@@ -844,7 +844,7 @@ test.describe('formulaBuilder picking in a window-scrolled grid', { tag: [THEMES
     expect(await scrollY()).toBe(0);
     // The page scrolls, and the grid's own holder does not.
     expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
-    expect(await grid.grid.locator('.ht_master .wtHolder').evaluate(holder => holder.scrollHeight > holder.clientHeight))
+    expect(await grid.grid.locator('.ht_master > .wtHolder').evaluate(holder => holder.scrollHeight > holder.clientHeight))
       .toBe(false);
 
     await holdDragBelowViewport(page, grid, browserName);
@@ -868,7 +868,7 @@ test.describe('formulaBuilder picking in a window-scrolled grid', { tag: [THEMES
     await page.keyboard.press('=');
     await expect(grid.editorInput).toBeFocused();
 
-    const holder = grid.grid.locator('.ht_master .wtHolder');
+    const holder = grid.grid.locator('.ht_master > .wtHolder');
     const scrollY = () => page.evaluate(() => window.scrollY);
     const endRow = async() => Number((await grid.editorInput.inputValue()).match(/^=B1:B(\d+)$/)?.[1] ?? 0);
 

@@ -22,7 +22,7 @@ export class AutoRowSizeClearCachePage {
     this.bundle = bundle;
     this.grid = page.getByTestId('grid');
     this.inlineStartOverlay = this.grid.locator('.ht_clone_inline_start');
-    this.holder = this.grid.locator('.ht_master .wtHolder');
+    this.holder = this.grid.locator('.ht_master > .wtHolder');
   }
 
   /**
@@ -102,7 +102,7 @@ export class AutoRowSizeClearCachePage {
    */
   async worstRowHeaderDrift(): Promise<number> {
     return this.grid.evaluate((root) => {
-      const masterRows = [...root.querySelectorAll('.ht_master .wtHolder table tbody tr')];
+      const masterRows = [...root.querySelectorAll('.ht_master > .wtHolder table tbody tr')];
       const cloneRows = [...root.querySelectorAll('.ht_clone_inline_start .wtHolder table tbody tr')];
 
       // Without this, an empty or short clone list would skip the loop and report a drift of 0 -

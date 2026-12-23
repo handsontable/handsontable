@@ -3,10 +3,10 @@
   "scenario": "dropdown-editor",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T10:38:58.266Z"
+    "at": "2026-12-18T10:47:03.205Z"
   },
   "steps": {
     "open-editor": "expanded list a row 1 3 items",

@@ -132,7 +132,7 @@
       viewRenders += 1;
     });
 
-    const holder = () => container.querySelector('.ht_master .wtHolder');
+    const holder = () => container.querySelector('.ht_master > .wtHolder');
     const masterParent = () => container.querySelector('.ht_master');
 
     /**
@@ -386,15 +386,15 @@
 
       return {
         rowHeaderWidth: rect('.ht_master table.htCore > tbody > tr > th'),
-        hiderWidth: need('.ht_master .wtHider').style.width,
+        hiderWidth: need('.ht_master > .wtHolder > .wtHider').style.width,
         // The disconnected branch also carried the master's `wtOverlays.adjustElementsSize()`, which
         // is the only place the hider is sized on the 1px-shift path. The hider drives the scroll
         // range, so a size left stale by the dropped reconciliation shows up here and nowhere else.
         // Height as well as width: the vertical compensation is still live on the row axis, and the
         // point is that a HORIZONTAL crossing may not disturb it.
-        hiderHeight: need('.ht_master .wtHider').style.height,
-        masterScrollHeight: need('.ht_master .wtHolder').scrollHeight,
-        masterScrollWidth: need('.ht_master .wtHolder').scrollWidth,
+        hiderHeight: need('.ht_master > .wtHolder > .wtHider').style.height,
+        masterScrollHeight: need('.ht_master > .wtHolder').scrollHeight,
+        masterScrollWidth: need('.ht_master > .wtHolder').scrollWidth,
         inlineStartCloneWidth: rect('.ht_clone_inline_start'),
         topCloneWidth: rect('.ht_clone_top'),
         cornerCloneWidth: rect('.ht_clone_top_inline_start_corner'),

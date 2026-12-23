@@ -38,9 +38,9 @@ describe('manualColumnMove', () => {
         manualColumnMove: [1, 2, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
     });
 
     it('should change column order at init when columns properly is defined #4470', async() => {
@@ -71,8 +71,8 @@ describe('manualColumnMove', () => {
         manualColumnMove: true
       });
 
-      spec().$container.find('thead tr:eq(0) th:eq(0)').simulate('mousedown');
-      spec().$container.find('thead tr:eq(0) th:eq(0)').simulate('mouseup');
+      spec().$container.find('.ht_master thead tr:eq(0) th:eq(0)').simulate('mousedown');
+      spec().$container.find('.ht_master thead tr:eq(0) th:eq(0)').simulate('mouseup');
 
       expect(spec().$container.find('.ht-wrapper').hasClass('after-selection--columns')).toBe(true);
     });
@@ -83,17 +83,17 @@ describe('manualColumnMove', () => {
         manualColumnMove: true
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
 
       await updateSettings({
         manualColumnMove: [2, 1, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
     });
 
     it('should change column order with updateSettings', async() => {
@@ -102,17 +102,17 @@ describe('manualColumnMove', () => {
         manualColumnMove: [1, 2, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
 
       await updateSettings({
         manualColumnMove: [2, 1, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
     });
 
     it('should not change column order with updateSettings when `undefined` is passed', async() => {
@@ -121,17 +121,17 @@ describe('manualColumnMove', () => {
         manualColumnMove: [1, 2, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
 
       await updateSettings({
         manualColumnMove: undefined
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
     });
 
     it('should not change column order with updateSettings when `true` is passed', async() => {
@@ -140,17 +140,17 @@ describe('manualColumnMove', () => {
         manualColumnMove: [1, 2, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
 
       await updateSettings({
         manualColumnMove: true
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
     });
   });
 
@@ -166,7 +166,7 @@ describe('manualColumnMove', () => {
 
       await loadData(createSpreadsheetData(1, 5));
 
-      const tdElements = spec().$container.find('tbody tr:eq(0) td');
+      const tdElements = spec().$container.find('.ht_master tbody tr:eq(0) td');
 
       expect(tdElements.eq(0).text()).toEqual('A1');
       expect(tdElements.eq(1).text()).toEqual('B1');
@@ -231,9 +231,9 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').moveColumn(2, 0);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('C1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
         });
 
         it('should move single column from the left to the right', async() => {
@@ -246,9 +246,9 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').moveColumn(0, 2);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
         });
 
         it('should revert change by two moves', async() => {
@@ -264,9 +264,9 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').moveColumn(1, 0);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
         });
 
         it('should not move and not trigger the `afterColumnMove` hook after try of moving column, when `beforeColumnMove` return false', async() => {
@@ -413,9 +413,9 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').moveColumns([7, 9, 8], 0);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('H1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('J1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('I1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('H1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('J1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('I1');
         });
 
         it('should move multiple columns from the right to the left #2', async() => {
@@ -428,9 +428,9 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').moveColumns([9, 7, 8], 0);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('J1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('H1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('I1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('J1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('H1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('I1');
         });
 
         it('should move multiple columns with mixed indexes #1', async() => {
@@ -443,9 +443,9 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').moveColumns([0, 1, 4], 0);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('E1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('E1');
         });
 
         it('should move multiple columns with mixed indexes #2', async() => {
@@ -458,15 +458,15 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').moveColumns([1, 4, 0, 5], 3);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('C1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('G1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(4)').text()).toEqual('E1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(5)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(6)').text()).toEqual('F1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(7)').text()).toEqual('H1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(8)').text()).toEqual('I1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('G1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(4)').text()).toEqual('E1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(5)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(6)').text()).toEqual('F1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(7)').text()).toEqual('H1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(8)').text()).toEqual('I1');
         });
       });
 
@@ -481,9 +481,9 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').dragColumn(0, 1);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
         });
 
         it('should not change order when dragging single column from the position of first column to the left side of first column', async() => {
@@ -496,9 +496,9 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').dragColumn(0, 0);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
         });
 
         it('should change order properly when dragging single column from the position of first column to the left side of fourth column', async() => {
@@ -511,10 +511,10 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').dragColumn(0, 3);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('D1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('D1');
         });
 
         it('should change order properly when dragging single column from the position of fourth column to the left side of first column', async() => {
@@ -527,11 +527,11 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').dragColumn(3, 0);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('D1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('C1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(4)').text()).toEqual('E1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('D1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(4)').text()).toEqual('E1');
         });
       });
 
@@ -546,11 +546,11 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').dragColumns([0, 1, 2, 3], 2);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('D1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(4)').text()).toEqual('E1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('D1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(4)').text()).toEqual('E1');
         });
 
         it('should change order properly when dragging multiple columns from the left to the right', async() => {
@@ -563,11 +563,11 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').dragColumns([0, 1, 2], 4);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('D1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('C1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(4)').text()).toEqual('E1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('D1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(4)').text()).toEqual('E1');
         });
 
         it('should change order properly when dragging multiple columns from the right to the left', async() => {
@@ -580,10 +580,10 @@ describe('manualColumnMove', () => {
           getPlugin('manualColumnMove').dragColumns([4, 3, 2], 0);
           await render();
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('E1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('E1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('A1');
         });
 
         it('should not move and trigger the `afterColumnMove` hook with proper arguments after try of dragging columns to index, which is too high', async() => {
@@ -722,7 +722,7 @@ describe('manualColumnMove', () => {
               }
             });
 
-            const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
+            const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
 
             $firstHeader.simulate('mousedown');
             $firstHeader.simulate('mouseup');
@@ -767,7 +767,7 @@ describe('manualColumnMove', () => {
               }
             });
 
-            const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
+            const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
 
             $firstHeader.simulate('mousedown');
             $firstHeader.simulate('mouseup');
@@ -811,8 +811,8 @@ describe('manualColumnMove', () => {
               }
             });
 
-            const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
-            const $secondHeader = spec().$container.find('thead tr:eq(0) th:eq(2)');
+            const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
+            const $secondHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(2)');
 
             $secondHeader.simulate('mousedown');
             $secondHeader.simulate('mouseup');
@@ -856,8 +856,8 @@ describe('manualColumnMove', () => {
                 [, finalIndex2, dropIndex2, movePossible2, orderChanged] = args;
               }
             });
-            const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
-            const $secondHeader = spec().$container.find('thead tr:eq(0) th:eq(2)');
+            const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
+            const $secondHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(2)');
 
             $secondHeader.simulate('mousedown');
             $secondHeader.simulate('mouseup');
@@ -901,7 +901,7 @@ describe('manualColumnMove', () => {
               }
             });
 
-            const $secondHeader = spec().$container.find('thead tr:eq(0) th:eq(2)');
+            const $secondHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(2)');
 
             $secondHeader.simulate('mousedown');
             $secondHeader.simulate('mouseup');
@@ -947,8 +947,8 @@ describe('manualColumnMove', () => {
               }
             });
 
-            const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
-            const $middleHeader = spec().$container.find('thead tr:eq(0) th:eq(3)');
+            const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
+            const $middleHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(3)');
 
             $firstHeader.simulate('mousedown');
             $firstHeader.simulate('mouseup');
@@ -990,8 +990,8 @@ describe('manualColumnMove', () => {
               }
             });
 
-            const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
-            const $lastHeader = spec().$container.find('thead tr:eq(0) th:eq(10)');
+            const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
+            const $lastHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(10)');
 
             $firstHeader.simulate('mousedown');
             $firstHeader.simulate('mouseup');
@@ -1033,8 +1033,8 @@ describe('manualColumnMove', () => {
               }
             });
 
-            const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
-            const $lastHeader = spec().$container.find('thead tr:eq(0) th:eq(10)');
+            const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
+            const $lastHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(10)');
 
             $firstHeader.simulate('mousedown');
             $firstHeader.simulate('mouseup');
@@ -1078,8 +1078,8 @@ describe('manualColumnMove', () => {
               }
             });
 
-            const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
-            const $lastHeader = spec().$container.find('thead tr:eq(0) th:eq(10)');
+            const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
+            const $lastHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(10)');
 
             $firstHeader.simulate('mousedown');
             $firstHeader.simulate('mouseup');
@@ -1126,8 +1126,8 @@ describe('manualColumnMove', () => {
 
           await selectColumns(0, 2);
 
-          const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
-          const $middleHeader = spec().$container.find('thead tr:eq(0) th:eq(6)');
+          const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
+          const $middleHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(6)');
 
           $firstHeader.simulate('mousedown');
           $firstHeader.simulate('mouseup');
@@ -1171,8 +1171,8 @@ describe('manualColumnMove', () => {
 
           await selectColumns(0, 2);
 
-          const $secondHeader = spec().$container.find('thead tr:eq(0) th:eq(2)');
-          const $middleHeader = spec().$container.find('thead tr:eq(0) th:eq(6)');
+          const $secondHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(2)');
+          const $middleHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(6)');
 
           $middleHeader.simulate('mousedown');
           $middleHeader.simulate('mouseup');
@@ -1201,7 +1201,7 @@ describe('manualColumnMove', () => {
             manualColumnMove: true
           });
 
-          const $columnHeaders = spec().$container.find('thead tr th');
+          const $columnHeaders = spec().$container.find('.ht_master thead tr th');
 
           $columnHeaders.eq(1).simulate('mousedown');
           $columnHeaders.eq(1).simulate('mouseup');
@@ -1210,9 +1210,9 @@ describe('manualColumnMove', () => {
           $columnHeaders.eq(0).simulate('mousemove');
           $columnHeaders.eq(0).simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
         });
 
         it('drag the second column before the fourth column', async() => {
@@ -1222,7 +1222,7 @@ describe('manualColumnMove', () => {
             manualColumnMove: true
           });
 
-          const $columnHeaders = spec().$container.find('thead tr th');
+          const $columnHeaders = spec().$container.find('.ht_master thead tr th');
 
           $columnHeaders.eq(1).simulate('mousedown');
           $columnHeaders.eq(1).simulate('mouseup');
@@ -1231,9 +1231,9 @@ describe('manualColumnMove', () => {
           $columnHeaders.eq(3).simulate('mousemove');
           $columnHeaders.eq(3).simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
         });
 
         it('drag the fist column below the last column', async() => {
@@ -1243,8 +1243,8 @@ describe('manualColumnMove', () => {
             manualColumnMove: true
           });
 
-          const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(0)');
-          const $lastHeader = spec().$container.find('thead tr:eq(0) th:eq(9)');
+          const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(0)');
+          const $lastHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(9)');
 
           $firstHeader.simulate('mousedown');
           $firstHeader.simulate('mouseup');
@@ -1256,8 +1256,8 @@ describe('manualColumnMove', () => {
           });
           $lastHeader.simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(9)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(9)').text()).toEqual('A1');
         });
 
         it('drag the last column before the first column', async() => {
@@ -1267,8 +1267,8 @@ describe('manualColumnMove', () => {
             manualColumnMove: true
           });
 
-          const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(0)');
-          const $lastHeader = spec().$container.find('thead tr:eq(0) th:eq(9)');
+          const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(0)');
+          const $lastHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(9)');
 
           $lastHeader.simulate('mousedown');
           $lastHeader.simulate('mouseup');
@@ -1280,9 +1280,9 @@ describe('manualColumnMove', () => {
           });
           $firstHeader.simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('J1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(9)').text()).toEqual('I1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('J1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(9)').text()).toEqual('I1');
         });
 
         it('drag multiple columns from the left to the right', async() => {
@@ -1292,8 +1292,8 @@ describe('manualColumnMove', () => {
             manualColumnMove: true
           });
 
-          const $firstHeader = spec().$container.find('thead tr:eq(0) th:eq(0)');
-          const $fourthHeader = spec().$container.find('thead tr:eq(0) th:eq(4)');
+          const $firstHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(0)');
+          const $fourthHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(4)');
 
           await selectColumns(0, 2);
 
@@ -1305,10 +1305,10 @@ describe('manualColumnMove', () => {
           $fourthHeader.simulate('mousemove');
           $fourthHeader.simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('D1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('C1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('D1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('C1');
         });
 
         it('drag multiple columns from the right to the left', async() => {
@@ -1318,8 +1318,8 @@ describe('manualColumnMove', () => {
             manualColumnMove: true
           });
 
-          const $fourthHeader = spec().$container.find('thead tr:eq(0) th:eq(3)');
-          const $secondHeader = spec().$container.find('thead tr:eq(0) th:eq(1)');
+          const $fourthHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(3)');
+          const $secondHeader = spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)');
 
           await selectColumns(3, 5);
 
@@ -1331,11 +1331,11 @@ describe('manualColumnMove', () => {
           $secondHeader.simulate('mousemove');
           $secondHeader.simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('E1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('F1');
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(4)').text()).toEqual('B1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('E1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('F1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(4)').text()).toEqual('B1');
         });
       });
 

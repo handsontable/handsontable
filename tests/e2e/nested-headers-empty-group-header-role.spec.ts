@@ -122,6 +122,27 @@ test.describe('nested headers: a group cell with no label', () => {
     await expect(grid.header(0, 9)).toHaveAttribute('role', 'gridcell');
   });
 
+  test('a recycled header that the tree hid as a group placeholder takes a markup label as its name', async({
+    page, theme, bundle,
+  }) => {
+    const grid = new NestedHeadersEmptyGroupHeaderRolePage(page, theme, bundle);
+
+    await grid.goto();
+
+    // Column 2 sits under `Details`, so its top header is a placeholder the accessibility tree hides.
+    await expect(grid.header(0, 2)).toHaveAttribute('aria-hidden', 'true');
+
+    await grid.setTopHeaderRow([
+      'Info', 'Details', { label: `<img src="${PIXEL}" alt="Q1">`, colspan: 3 }, 'Extra',
+    ]);
+
+    await expect(grid.header(0, 2).locator('img')).toHaveAttribute('alt', 'Q1');
+    await expect(grid.header(0, 2)).toHaveAttribute('role', 'columnheader');
+    await expect(grid.header(0, 2)).toHaveAttribute('scope', 'col');
+    await expect(grid.header(0, 2)).not.toHaveAttribute('aria-hidden');
+    await expect(grid.headerOverlay().getByRole('columnheader', { name: 'Q1', exact: true })).toHaveCount(1);
+  });
+
   test('gets no role when ariaTags is off', async({ page, theme, bundle }) => {
     const grid = new NestedHeadersEmptyGroupHeaderRolePage(page, theme, bundle);
 

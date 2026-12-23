@@ -31,9 +31,9 @@ describe('manualRowMove', () => {
         manualRowMove: [1, 2, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-      expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
-      expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+      expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
+      expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
     });
   });
 
@@ -48,8 +48,8 @@ describe('manualRowMove', () => {
         manualRowMove: true
       });
 
-      spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
-      spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+      spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+      spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
 
       expect(spec().$container.find('.ht-wrapper').hasClass('after-selection--rows')).toBe(true);
     });
@@ -60,17 +60,17 @@ describe('manualRowMove', () => {
         manualRowMove: true
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
-      expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('2');
-      expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('3');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('2');
+      expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('3');
 
       await updateSettings({
         manualRowMove: [2, 1, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
-      expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('2');
-      expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
+      expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('2');
+      expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
     });
 
     it('should change row order with updateSettings', async() => {
@@ -79,17 +79,17 @@ describe('manualRowMove', () => {
         manualRowMove: [1, 2, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-      expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
-      expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+      expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
+      expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
 
       await updateSettings({
         manualRowMove: [2, 1, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
-      expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
-      expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
+      expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
     });
 
     it('should not change row order with updateSettings when `undefined` is passed', async() => {
@@ -98,17 +98,17 @@ describe('manualRowMove', () => {
         manualRowMove: [1, 2, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-      expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
-      expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+      expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
+      expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
 
       await updateSettings({
         manualRowMove: undefined
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-      expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
-      expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+      expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
+      expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
     });
 
     it('should not change row order with updateSettings when `true` is passed', async() => {
@@ -117,17 +117,17 @@ describe('manualRowMove', () => {
         manualRowMove: [1, 2, 0]
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-      expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
-      expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+      expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
+      expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
 
       await updateSettings({
         manualRowMove: true
       });
 
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-      expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
-      expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+      expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
+      expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
     });
   });
 
@@ -220,7 +220,7 @@ describe('manualRowMove', () => {
               }
             });
 
-            const $fistHeader = spec().$container.find('tbody tr:eq(0) th:eq(0)');
+            const $fistHeader = spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)');
 
             $fistHeader.simulate('mousedown');
             $fistHeader.simulate('mouseup');
@@ -255,13 +255,13 @@ describe('manualRowMove', () => {
               afterRowMove: afterRowMoveCallback
             });
 
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
 
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseover');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousemove');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseover');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousemove');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
 
             expect(beforeRowMoveCallback).not.toHaveBeenCalled();
             expect(afterRowMoveCallback).not.toHaveBeenCalled();
@@ -290,11 +290,11 @@ describe('manualRowMove', () => {
               }
             });
 
-            const $fistHeader = spec().$container.find('tbody tr:eq(0) th:eq(0)');
+            const $fistHeader = spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)');
 
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mousedown');
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mouseup');
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mousedown');
 
             $fistHeader.simulate('mouseover');
             $fistHeader.simulate('mousemove', {
@@ -333,11 +333,11 @@ describe('manualRowMove', () => {
                 [, finalIndex2, dropIndex2, movePossible2, orderChanged] = args;
               }
             });
-            const $fistHeader = spec().$container.find('tbody tr:eq(0) th:eq(0)');
+            const $fistHeader = spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)');
 
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mousedown');
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mouseup');
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mousedown');
 
             $fistHeader.simulate('mouseover');
             $fistHeader.simulate('mousemove', {
@@ -368,13 +368,13 @@ describe('manualRowMove', () => {
               afterRowMove: afterRowMoveCallback
             });
 
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mousedown');
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mouseup');
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mousedown');
 
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mouseover');
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mousemove');
-            spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mouseover');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mousemove');
+            spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mouseup');
 
             expect(beforeRowMoveCallback).not.toHaveBeenCalled();
             expect(afterRowMoveCallback).not.toHaveBeenCalled();
@@ -405,13 +405,13 @@ describe('manualRowMove', () => {
               }
             });
 
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
 
-            spec().$container.find('tbody tr:eq(2) th:eq(0)').simulate('mouseover');
-            spec().$container.find('tbody tr:eq(2) th:eq(0)').simulate('mousemove');
-            spec().$container.find('tbody tr:eq(2) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(2) th:eq(0)').simulate('mouseover');
+            spec().$container.find('.ht_master tbody tr:eq(2) th:eq(0)').simulate('mousemove');
+            spec().$container.find('.ht_master tbody tr:eq(2) th:eq(0)').simulate('mouseup');
 
             expect(finalIndex1).toEqual(1);
             expect(dropIndex1).toEqual(2);
@@ -445,13 +445,13 @@ describe('manualRowMove', () => {
               }
             });
 
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
 
-            spec().$container.find('tbody tr:eq(9) th:eq(0)').simulate('mouseover');
-            spec().$container.find('tbody tr:eq(9) th:eq(0)').simulate('mousemove');
-            spec().$container.find('tbody tr:eq(9) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(9) th:eq(0)').simulate('mouseover');
+            spec().$container.find('.ht_master tbody tr:eq(9) th:eq(0)').simulate('mousemove');
+            spec().$container.find('.ht_master tbody tr:eq(9) th:eq(0)').simulate('mouseup');
 
             expect(finalIndex1).toEqual(8);
             expect(dropIndex1).toEqual(9);
@@ -484,11 +484,11 @@ describe('manualRowMove', () => {
                 [, finalIndex2, dropIndex2, movePossible2, orderChanged] = args;
               }
             });
-            const $lastHeader = spec().$container.find('tbody tr:eq(9) th:eq(0)');
+            const $lastHeader = spec().$container.find('.ht_master tbody tr:eq(9) th:eq(0)');
 
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
 
             $lastHeader.simulate('mouseover');
             $lastHeader.simulate('mousemove', {
@@ -527,11 +527,11 @@ describe('manualRowMove', () => {
                 [, finalIndex2, dropIndex2, movePossible2, orderChanged] = args;
               }
             });
-            const $lastHeader = spec().$container.find('tbody tr:eq(9) th:eq(0)');
+            const $lastHeader = spec().$container.find('.ht_master tbody tr:eq(9) th:eq(0)');
 
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
-            spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+            spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
 
             $lastHeader.simulate('mouseover');
             $lastHeader.simulate('mousemove', {
@@ -574,13 +574,13 @@ describe('manualRowMove', () => {
 
           await selectRows(0, 2);
 
-          spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
-          spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
-          spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+          spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
 
-          spec().$container.find('tbody tr:eq(5) th:eq(0)').simulate('mouseover');
-          spec().$container.find('tbody tr:eq(5) th:eq(0)').simulate('mousemove');
-          spec().$container.find('tbody tr:eq(5) th:eq(0)').simulate('mouseup');
+          spec().$container.find('.ht_master tbody tr:eq(5) th:eq(0)').simulate('mouseover');
+          spec().$container.find('.ht_master tbody tr:eq(5) th:eq(0)').simulate('mousemove');
+          spec().$container.find('.ht_master tbody tr:eq(5) th:eq(0)').simulate('mouseup');
 
           expect(finalIndex1).toEqual(2);
           expect(dropIndex1).toEqual(5);
@@ -616,13 +616,13 @@ describe('manualRowMove', () => {
 
           await selectRows(0, 2);
 
-          spec().$container.find('tbody tr:eq(5) th:eq(0)').simulate('mousedown');
-          spec().$container.find('tbody tr:eq(5) th:eq(0)').simulate('mouseup');
-          spec().$container.find('tbody tr:eq(5) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(5) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(5) th:eq(0)').simulate('mouseup');
+          spec().$container.find('.ht_master tbody tr:eq(5) th:eq(0)').simulate('mousedown');
 
-          spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mouseover');
-          spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mousemove');
-          spec().$container.find('tbody tr:eq(1) th:eq(0)').simulate('mouseup');
+          spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mouseover');
+          spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mousemove');
+          spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)').simulate('mouseup');
 
           expect(finalIndex1).toEqual(1);
           expect(dropIndex1).toEqual(1);
@@ -652,9 +652,9 @@ describe('manualRowMove', () => {
           $rowsHeaders.eq(0).simulate('mousemove');
           $rowsHeaders.eq(0).simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-          expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
-          expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('3');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+          expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('3');
         });
 
         it('drag the second row before the fourth row', async() => {
@@ -673,9 +673,9 @@ describe('manualRowMove', () => {
           $rowsHeaders.eq(3).simulate('mousemove');
           $rowsHeaders.eq(3).simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
-          expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
-          expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('3');
+          expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
         });
 
         it('drag the fist row below the last row', async() => {
@@ -685,11 +685,11 @@ describe('manualRowMove', () => {
             manualRowMove: true
           });
 
-          const $lastHeader = spec().$container.find('tbody tr:eq(9) th:eq(0)');
+          const $lastHeader = spec().$container.find('.ht_master tbody tr:eq(9) th:eq(0)');
 
-          spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
-          spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
-          spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+          spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
 
           $lastHeader.simulate('mouseover');
           $lastHeader.simulate('mousemove', {
@@ -697,8 +697,8 @@ describe('manualRowMove', () => {
           });
           $lastHeader.simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-          expect(spec().$container.find('tbody tr:eq(9) td:eq(0)').text()).toEqual('1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+          expect(spec().$container.find('.ht_master tbody tr:eq(9) td:eq(0)').text()).toEqual('1');
         });
 
         it('drag the last row above the first row', async() => {
@@ -708,11 +708,11 @@ describe('manualRowMove', () => {
             manualRowMove: true
           });
 
-          const $fistHeader = spec().$container.find('tbody tr:eq(0) th:eq(0)');
+          const $fistHeader = spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)');
 
-          spec().$container.find('tbody tr:eq(9) th:eq(0)').simulate('mousedown');
-          spec().$container.find('tbody tr:eq(9) th:eq(0)').simulate('mouseup');
-          spec().$container.find('tbody tr:eq(9) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(9) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(9) th:eq(0)').simulate('mouseup');
+          spec().$container.find('.ht_master tbody tr:eq(9) th:eq(0)').simulate('mousedown');
 
           $fistHeader.simulate('mouseover');
           $fistHeader.simulate('mousemove', {
@@ -720,9 +720,9 @@ describe('manualRowMove', () => {
           });
           $fistHeader.simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('10');
-          expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
-          expect(spec().$container.find('tbody tr:eq(9) td:eq(0)').text()).toEqual('9');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('10');
+          expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(9) td:eq(0)').text()).toEqual('9');
         });
 
         it('drag multiple rows from the top to the bottom', async() => {
@@ -732,22 +732,22 @@ describe('manualRowMove', () => {
             manualRowMove: true
           });
 
-          const $fourthHeader = spec().$container.find('tbody tr:eq(4) th:eq(0)');
+          const $fourthHeader = spec().$container.find('.ht_master tbody tr:eq(4) th:eq(0)');
 
           await selectRows(0, 2);
 
-          spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
-          spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mouseup');
-          spec().$container.find('tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mouseup');
+          spec().$container.find('.ht_master tbody tr:eq(0) th:eq(0)').simulate('mousedown');
 
           $fourthHeader.simulate('mouseover');
           $fourthHeader.simulate('mousemove');
           $fourthHeader.simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('4');
-          expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
-          expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
-          expect(spec().$container.find('tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('4');
+          expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
+          expect(spec().$container.find('.ht_master tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
         });
 
         it('drag multiple rows from the bottom to the top', async() => {
@@ -757,23 +757,23 @@ describe('manualRowMove', () => {
             manualRowMove: true
           });
 
-          const $secondHeader = spec().$container.find('tbody tr:eq(1) th:eq(0)');
+          const $secondHeader = spec().$container.find('.ht_master tbody tr:eq(1) th:eq(0)');
 
           await selectRows(3, 5);
 
-          spec().$container.find('tbody tr:eq(3) th:eq(0)').simulate('mousedown');
-          spec().$container.find('tbody tr:eq(3) th:eq(0)').simulate('mouseup');
-          spec().$container.find('tbody tr:eq(3) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(3) th:eq(0)').simulate('mousedown');
+          spec().$container.find('.ht_master tbody tr:eq(3) th:eq(0)').simulate('mouseup');
+          spec().$container.find('.ht_master tbody tr:eq(3) th:eq(0)').simulate('mousedown');
 
           $secondHeader.simulate('mouseover');
           $secondHeader.simulate('mousemove');
           $secondHeader.simulate('mouseup');
 
-          expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
-          expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('4');
-          expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('5');
-          expect(spec().$container.find('tbody tr:eq(3) td:eq(0)').text()).toEqual('6');
-          expect(spec().$container.find('tbody tr:eq(4) td:eq(0)').text()).toEqual('2');
+          expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+          expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('4');
+          expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('5');
+          expect(spec().$container.find('.ht_master tbody tr:eq(3) td:eq(0)').text()).toEqual('6');
+          expect(spec().$container.find('.ht_master tbody tr:eq(4) td:eq(0)').text()).toEqual('2');
         });
       });
 

@@ -1,0 +1,7 @@
+.ht_master ~ .ht_clone_top th {
+  font-weight: 600;
+}
+
+.handsontable .ht_master + .ht_clone_top_inline_start_corner {
+  border-bottom: 1px solid #ccc;
+}

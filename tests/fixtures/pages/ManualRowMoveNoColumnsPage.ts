@@ -123,7 +123,7 @@ export class ManualRowMoveNoColumnsPage {
       };
 
       return {
-        hider: read('.wtHider'),
+        hider: read('.ht_master > .wtHolder > .wtHider'),
         backlight: read('.ht__manualRowMove--backlight'),
         guideline: read('.ht__manualRowMove--guideline'),
         renderedColumns: (window as any).hot.countRenderedCols(),

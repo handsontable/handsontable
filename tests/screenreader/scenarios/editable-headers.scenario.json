@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "editable-headers",
-  "group": "editors",
+  "group": "structure",
   "surface": "Renaming a column header with the keyboard: F2 on a focused header opens a named field holding the name, Enter saves it and announces the new name, and Escape cancels.",
   "page": "editable-headers",
   "state": "header-editor",
@@ -12,7 +12,7 @@
       "id": "arrow-up-to-header",
       "action": {"press": "ArrowUp"},
       "expect": [["price"]],
-      "note": "Navigable headers let ArrowUp enter the Price column header. VoiceOver with WebKit says nothing on this first arrow key, as on the first key of other scenarios."
+      "note": "Navigable headers let ArrowUp enter the Price column header."
     },
     {
       "id": "f2-open-field",

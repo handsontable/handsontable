@@ -278,7 +278,7 @@ export class SubmenuPositionPage {
    */
   async openDropdownMenuAtInlineEdge(edge: 'start' | 'end'): Promise<void> {
     const label = await this.page.evaluate(({ wanted, dir }) => {
-      const holder = document.querySelector('[data-testid="grid"] .ht_master .wtHolder');
+      const holder = document.querySelector('[data-testid="grid"] .ht_master > .wtHolder');
       const area = holder!.getBoundingClientRect();
       const visible = Array.from(document.querySelectorAll('[data-testid="grid"] .ht_clone_top thead th'))
         .filter(th => th.querySelector('.changeType'))

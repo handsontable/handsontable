@@ -126,7 +126,7 @@ export class FixedRowsBottomLinePage {
    */
   async scrollToEnd(lastScrollableRow: number): Promise<void> {
     await this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
       holder.scrollTop = holder.scrollHeight;
     });
@@ -225,7 +225,7 @@ export class FixedRowsBottomLinePage {
    */
   async arrowToBandEdge(row: number, column: number): Promise<number> {
     const scrollTop = () => this.page.evaluate(() => (
-      document.querySelector('.ht_master .wtHolder') as HTMLElement).scrollTop);
+      document.querySelector('.ht_master > .wtHolder') as HTMLElement).scrollTop);
 
     await this.page.evaluate(([r, c]) => {
       (window as unknown as { hot: HotLike }).hot.selectCell(r, c);
@@ -287,7 +287,7 @@ export class FixedRowsBottomLinePage {
     return this.page.evaluate(([r, c]) => {
       const { hot } = window as unknown as { hot: HotLike };
       const height = (visualRow: number) => hot.getCell(visualRow, c).getBoundingClientRect().height;
-      const hider = document.querySelector('.ht_master .wtHider') as HTMLElement;
+      const hider = document.querySelector('.ht_master > .wtHolder > .wtHider') as HTMLElement;
 
       return {
         rowGrowth: height(r) - height(r - 1),
@@ -319,7 +319,7 @@ export class FixedRowsBottomLinePage {
    */
   async scrollDownBy(pixels: number): Promise<void> {
     await this.page.evaluate((delta) => {
-      (document.querySelector('.ht_master .wtHolder') as HTMLElement).scrollTop += delta;
+      (document.querySelector('.ht_master > .wtHolder') as HTMLElement).scrollTop += delta;
     }, pixels);
     await expect.poll(() => this.masterRowEndsAtLine()).toBe(false);
     await this.#settle();
@@ -342,7 +342,7 @@ export class FixedRowsBottomLinePage {
     await expect(this.master.locator(`td[data-testid="cell-${row + 1}-1"]`)).toBeAttached();
     await this.#settle();
     await this.page.evaluate(() => {
-      (document.querySelector('.ht_master .wtHolder') as HTMLElement).scrollTop -= 1;
+      (document.querySelector('.ht_master > .wtHolder') as HTMLElement).scrollTop -= 1;
     });
     await this.#settle();
     await this.selectRange(row, column, row, column);
@@ -356,7 +356,7 @@ export class FixedRowsBottomLinePage {
    * The master holder's vertical scroll offset.
    */
   async scrollTop(): Promise<number> {
-    return this.page.evaluate(() => (document.querySelector('.ht_master .wtHolder') as HTMLElement).scrollTop);
+    return this.page.evaluate(() => (document.querySelector('.ht_master > .wtHolder') as HTMLElement).scrollTop);
   }
 
   /**
@@ -367,7 +367,7 @@ export class FixedRowsBottomLinePage {
    */
   async cellBottomInsetFromViewport(row: number, column: number): Promise<number> {
     return this.page.evaluate(([r, c]) => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const viewportBottom = holder.getBoundingClientRect().top + holder.clientHeight;
       const cell = (window as unknown as { hot: HotLike }).hot.getCell(r, c).getBoundingClientRect();
 

@@ -3,15 +3,15 @@
   "scenario": "row-selection-corner",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-23T11:26:49.680Z"
+    "at": "2026-12-18T10:57:07.219Z"
   },
   "steps": {
     "arrow-left-row-checkbox": "select row 1",
     "space-select-row": "row 1 selected",
-    "arrow-up-corner": "select all rows 1 of 5 selected",
+    "arrow-up-corner": "",
     "space-select-all": "5 of 5 rows selected",
     "space-clear-all": "0 of 5 rows selected",
     "arrow-down-row-header": "select row 1",

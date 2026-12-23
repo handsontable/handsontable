@@ -94,7 +94,7 @@ export class DragToScrollPage {
    * The grid's scrollable holder - the element whose scroll offsets the auto-scroller moves.
    */
   holder(): Locator {
-    return this.grid.locator('.ht_master .wtHolder');
+    return this.grid.locator('.ht_master > .wtHolder');
   }
 
   /**

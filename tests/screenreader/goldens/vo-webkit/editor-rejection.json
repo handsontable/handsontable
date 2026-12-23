@@ -3,15 +3,15 @@
   "scenario": "editor-rejection",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-03T14:03:17.907Z"
+    "at": "2026-12-18T10:48:11.601Z"
   },
   "steps": {
     "open-editor": "ab",
     "type-too-long": "c abc",
-    "confirm-rejected": "invalid value correct it or press escape to cancel",
+    "confirm-rejected": "abc code row 1 text entry area invalid data invalid value correct it or press escape to cancel",
     "confirm-rejected-again": "invalid value correct it or press escape to cancel",
     "cancel": "code ab",
     "move-next-row": "code cd",

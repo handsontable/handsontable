@@ -48,7 +48,7 @@ visualTest('Test autofill for: /cell-types-demo', {
   await tablePage.keyboard.press('ArrowUp');
   await expect(cell).toHaveClass(/(^|\s)current(\s|$)/);
 
-  const cornerDiv = table.locator('div.wtBorder.current.corner').first();
+  const cornerDiv = table.locator('.ht_master div.wtBorder.current.corner').first();
 
   await cornerDiv.dblclick();
   // Filled down to the last of the demo's 20 rows, and the filled range selected.

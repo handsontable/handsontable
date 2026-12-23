@@ -117,7 +117,7 @@ export class FocusPendingScrollPage {
    */
   async scrollHolderAndSettle(): Promise<void> {
     await this.page.evaluate(async() => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
 
       if (!(holder instanceof HTMLElement)) {
         throw new Error('Master holder is missing');

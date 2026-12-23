@@ -232,7 +232,7 @@ export class AutoColumnSizeMergedCellsPage {
   async scrollToColumn(column: number): Promise<void> {
     await this.page.evaluate((col) => {
       const { hot } = window as unknown as FixtureWindow;
-      const holder = hot.rootElement.querySelector<HTMLElement>('.ht_master .wtHolder');
+      const holder = hot.rootElement.querySelector<HTMLElement>('.ht_master > .wtHolder');
       let offset = 0;
 
       for (let index = 0; index < col; index++) {

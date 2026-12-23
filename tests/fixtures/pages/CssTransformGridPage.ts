@@ -15,7 +15,7 @@ export class CssTransformGridPage {
   }
 
   async promoteMasterScrollLayer(): Promise<void> {
-    await this.page.locator('.ht_master .wtHolder').evaluate((holder) => {
+    await this.page.locator('.ht_master > .wtHolder').evaluate((holder) => {
       const element = holder as HTMLElement;
 
       // Browser compositor promotion is not observable in Chromium CI. A high local stack level
@@ -26,7 +26,7 @@ export class CssTransformGridPage {
   }
 
   async scrollHorizontally(left: number): Promise<void> {
-    await this.page.locator('.ht_master .wtHolder').evaluate((holder, scrollLeft) => {
+    await this.page.locator('.ht_master > .wtHolder').evaluate((holder, scrollLeft) => {
       holder.scrollLeft = scrollLeft;
     }, left);
   }

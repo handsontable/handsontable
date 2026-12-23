@@ -1134,12 +1134,12 @@ export class SelectionFeaturesPage {
 
   /** The master holder's vertical scroll offset. */
   async verticalScrollOffset(): Promise<number> {
-    return this.page.locator('.ht_master .wtHolder').evaluate(holder => holder.scrollTop);
+    return this.page.locator('.ht_master > .wtHolder').evaluate(holder => holder.scrollTop);
   }
 
   /** The master holder's horizontal scroll offset. */
   async horizontalScrollOffset(): Promise<number> {
-    return this.page.locator('.ht_master .wtHolder').evaluate(holder => holder.scrollLeft);
+    return this.page.locator('.ht_master > .wtHolder').evaluate(holder => holder.scrollLeft);
   }
 
   /** Scroll the master holder to its top edge, and wait until the first row is rendered. */
@@ -1326,6 +1326,27 @@ export class SelectionFeaturesPage {
   }
 
   /**
+   * How a screen reader gets the overlay's copy of `row`/`col`: whether the copy or an ancestor carries
+   * `aria-hidden="true"`, and the `role` of the row that holds it. `null` when the overlay holds no such cell.
+   */
+  async overlayCellExposure(overlay: OverlayName, row: number, col: number): Promise<{
+    hidden: boolean, rowRole: string | null,
+  } | null> {
+    return this.page.evaluate(([name, targetRow, targetCol]) => {
+      const cell = document.querySelector(`.${name} [data-testid="cell-${targetRow}-${targetCol}"]`);
+
+      if (!cell) {
+        return null;
+      }
+
+      return {
+        hidden: cell.closest('[aria-hidden="true"]') !== null,
+        rowRole: cell.parentElement?.getAttribute('role') ?? null,
+      };
+    }, [overlayClass(overlay), row, col] as const);
+  }
+
+  /**
    * The height (in px) of the `<tr>` that holds `cell-<row>-<col>` in the given overlay, or `null` while
    * that overlay renders no such row.
    */
@@ -1395,7 +1416,7 @@ export class SelectionFeaturesPage {
         scrollLeft += hot.getColWidth(c);
       }
 
-      document.querySelector('.ht_master .wtHolder')!.scrollLeft = scrollLeft;
+      document.querySelector('.ht_master > .wtHolder')!.scrollLeft = scrollLeft;
     }, [col, px] as const);
     await expect.poll(() => this.page.evaluate(() => window.hot.getFirstFullyVisibleColumn())).toBe(col + 1);
   }
@@ -1806,7 +1827,7 @@ export class SelectionFeaturesPage {
     const paneInset = 8;
 
     await this.page.evaluate(({ targetRow, targetCol, inset }) => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
       const cell = document.querySelector(`.ht_master [data-testid="cell-${targetRow}-${targetCol}"]`);
       const paneElement = document.querySelector('.ht_clone_bottom');
 
@@ -1835,7 +1856,7 @@ export class SelectionFeaturesPage {
     }
 
     return this.page.evaluate((handle) => {
-      const holder = document.querySelector<HTMLElement>('[data-testid="grid"] .ht_master .wtHolder')!;
+      const holder = document.querySelector<HTMLElement>('[data-testid="grid"] .ht_master > .wtHolder')!;
       const holderBox = holder.getBoundingClientRect();
       const { row, col } = window.hot.getSelectedRangeLast()!.getBottomEndCorner();
       const cellBox = window.hot.getCell(row, col)!.getBoundingClientRect();
@@ -1892,7 +1913,7 @@ export class SelectionFeaturesPage {
    * @param {number} distance The distance from the holder's inline-end edge, in pixels.
    */
   async restPointerFromInlineEndEdge(distance: number): Promise<void> {
-    const holder = this.grid.locator('.ht_master .wtHolder');
+    const holder = this.grid.locator('.ht_master > .wtHolder');
     const box = await holder.boundingBox();
 
     if (!box) {
@@ -1930,7 +1951,7 @@ export class SelectionFeaturesPage {
    */
   async holderScrollbarGutters(): Promise<{ vertical: number, horizontal: number }> {
     return this.page.evaluate(() => {
-      const holder = document.querySelector<HTMLElement>('[data-testid="grid"] .ht_master .wtHolder')!;
+      const holder = document.querySelector<HTMLElement>('[data-testid="grid"] .ht_master > .wtHolder')!;
 
       return {
         vertical: holder.offsetWidth - holder.clientWidth,
@@ -1978,7 +1999,7 @@ export class SelectionFeaturesPage {
     const paneInset = 8;
 
     await this.page.evaluate(({ targetRow, targetCol, targetPane, inset }) => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
       const cell = document.querySelector(`.ht_master [data-testid="cell-${targetRow}-${targetCol}"]`);
       const paneElement = document.querySelector(`.ht_clone_inline_${targetPane}`);
 
@@ -2048,13 +2069,13 @@ export class SelectionFeaturesPage {
    */
   async scrollHolderToInlineEnd(): Promise<void> {
     await this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const max = holder.scrollWidth - holder.clientWidth;
 
       holder.scrollLeft = window.hot.isRtl() ? -max : max;
     });
     await expect.poll(() => this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
       return holder.scrollWidth - holder.clientWidth - Math.abs(holder.scrollLeft) < 1;
     })).toBe(true);
@@ -2155,7 +2176,7 @@ export class SelectionFeaturesPage {
    */
   async #dragElementBelowViewport(element: Locator): Promise<void> {
     const elementBox = await element.boundingBox();
-    const viewportBox = await this.page.locator('.ht_master .wtHolder').boundingBox();
+    const viewportBox = await this.page.locator('.ht_master > .wtHolder').boundingBox();
 
     if (!elementBox || !viewportBox) {
       throw new Error('The drag affordance or grid viewport is not rendered.');
