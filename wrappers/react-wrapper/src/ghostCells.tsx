@@ -89,9 +89,9 @@ class IncompleteContent extends Component<{ onIncomplete: () => void }> {
  * value and a request. Core calls `commit()` when React can render the requests, and measures the cells after.
  */
 export class GhostCells {
-  private snapshots = new Map<string, GhostCellSnapshot>();
+  private readonly snapshots = new Map<string, GhostCellSnapshot>();
   private requests: GhostCellRequest[] = [];
-  private committedContent = new WeakMap<HTMLElement, CommittedContent>();
+  private readonly committedContent = new WeakMap<HTMLElement, CommittedContent>();
   private nextPortalKey = 0;
 
   constructor(
@@ -116,7 +116,7 @@ export class GhostCells {
     const isSameRenderer = !!snapshot && snapshot.Renderer === Renderer;
 
     while (TD.firstChild) {
-      TD.removeChild(TD.firstChild);
+      TD.firstChild.remove();
     }
 
     if (snapshot && isSameRenderer && areEquivalentSettingsValue(snapshot.value, value)) {
@@ -178,7 +178,7 @@ export class GhostCells {
     const form = this.wrapInForm(requests[0].container);
 
     // Scheduled first, so it also runs when another component of the application throws below.
-    Promise.resolve().then(() => {
+    queueMicrotask(() => {
       flushSync(() => this.setPortals([]));
       form?.remove();
     });

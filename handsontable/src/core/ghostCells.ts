@@ -50,7 +50,7 @@ export class GhostCells {
   /**
    * The grid.
    */
-  #hot: HotInstance;
+  readonly #hot: HotInstance;
   /**
    * The object that fills the ghost cells, or `null` when every renderer fills them itself.
    */
@@ -66,11 +66,11 @@ export class GhostCells {
   /**
    * The physical columns measured from provisional content.
    */
-  #deferredColumns = new Set<number>();
+  readonly #deferredColumns = new Set<number>();
   /**
    * The physical rows measured from provisional content.
    */
-  #deferredRows = new Set<number>();
+  readonly #deferredRows = new Set<number>();
   /**
    * `true` when the next pass measures every column and row.
    */
