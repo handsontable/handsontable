@@ -9,6 +9,23 @@ import type { StickyScrollStrategy } from '../strategies/stickyScrollStrategy';
 import type { ResizeMonitor } from '../resizeMonitor';
 
 /**
+ * The pause, in milliseconds, after which a wheel event no longer belongs to the swipe before it. A slow
+ * touchpad swipe leaves long gaps between its events.
+ *
+ * @type {number}
+ */
+const SWIPE_MAX_PAUSE = 500;
+
+/**
+ * The vertical distance, in pixels, a sideways swipe may drift before it counts as a vertical scroll.
+ * Sideways movement makes up for as much drift as its own length. A scroll that starts within a swipe
+ * loses at most this much, and a usual notch of a mouse wheel, which is longer, loses nothing.
+ *
+ * @type {number}
+ */
+const SWIPE_MAX_DRIFT = 30;
+
+/**
  * Extends WheelEvent with legacy (non-standard) delta properties used by older browsers.
  */
 interface WheelEventWithLegacyDelta extends WheelEvent {
@@ -164,6 +181,14 @@ export class NativeScrollInput {
    * @type {boolean}
    */
   #keyPressed = false;
+
+  /**
+   * The gesture that began as a sideways swipe the grid consumed: the time stamp of its last event, and how
+   * far it drifted vertically. `null` when there is none.
+   *
+   * @type {{ time: number, drift: number } | null}
+   */
+  #sidewaysSwipe: { time: number, drift: number } | null = null;
 
   /**
    * The removers of the listeners bound to the scrollable elements, called on the next rebind.
@@ -382,9 +407,151 @@ export class NativeScrollInput {
 
     const isScrollPossible = this.#translateMouseWheelToScroll(event);
 
-    if (preventDefault || (this.#deps.getScrollableElement() !== rootWindow && isScrollPossible)) {
+    const isConsumed = isScrollPossible || this.#isSidewaysWheelPastEdge(event, masterHorizontal);
+    const isPartOfSwipe = this.#followSidewaysSwipe(event, masterHorizontal, isConsumed);
+
+    if (preventDefault || isConsumed || isPartOfSwipe) {
       event.preventDefault();
     }
+  }
+
+  /**
+   * Follows a sideways swipe the grid consumes, and tells whether an event that moved nothing is still a
+   * part of it. A slow swipe is uneven: between its sideways events come some that are as vertical as they
+   * are sideways, or purely vertical. Chrome goes Back when the grid lets a single one of them through.
+   *
+   * The swipe ends after a pause, or once it drifts vertically further than a finger does by accident. The
+   * event that ends it is not a part of it, so a vertical scroll after a swipe moves the page. The drift is
+   * kept past that point, so the odd sideways step of a vertical scroll does not start the swipe again.
+   *
+   * @param {WheelEvent} event The wheel event.
+   * @param {HTMLElement | Window} owner The element (or window) that scrolls the columns.
+   * @param {boolean} isConsumed Whether the grid consumes the event on its own account.
+   * @returns {boolean}
+   */
+  #followSidewaysSwipe(event: WheelEvent, owner: HTMLElement | Window, isConsumed: boolean): boolean {
+    const { deltaX, deltaY } = resolveWheelDeltas(event, this.#browserLineHeight, false);
+    const { timeStamp: time } = event;
+    const swipe = this.#sidewaysSwipe;
+    const isSameGesture = swipe !== null && time - swipe.time <= SWIPE_MAX_PAUSE;
+    const isStart = isConsumed && Math.abs(deltaX) > Math.abs(deltaY);
+
+    if (
+      (!isSameGesture && !isStart) ||
+      !isHTMLElement(owner) ||
+      this.#deps.geometryReader.getMaximumScrollLeft(owner) <= 0
+    ) {
+      this.#sidewaysSwipe = null;
+
+      return false;
+    }
+
+    const drift = isSameGesture ? swipe.drift + Math.abs(deltaY) - Math.abs(deltaX) : 0;
+
+    // Capped, so a gesture that turns back to sideways is soon a swipe again.
+    this.#sidewaysSwipe = { time, drift: Math.min(Math.max(drift, 0), SWIPE_MAX_DRIFT * 2) };
+
+    return !isConsumed && drift <= SWIPE_MAX_DRIFT && !this.#canInnerElementScroll(event, deltaX, deltaY);
+  }
+
+  /**
+   * Whether a wheel that moved nothing pushes sideways past the edge of the grid's own columns. Left
+   * to the browser, such a gesture reaches the page, and on a touchpad the browser reads it as Back
+   * or Forward. `overscroll-behavior-x: contain` on the holders is no substitute: Safari goes Back in
+   * spite of it, and Chromium then drops the vertical part of a slightly diagonal wheel as well.
+   *
+   * The deltas are read without the Shift conversion on purpose: a Shift + vertical wheel is no Back
+   * gesture, and past the edge it stays with the browser. An element inside a cell that can still
+   * scroll keeps the wheel as well.
+   *
+   * @param {WheelEvent} event The wheel event.
+   * @param {HTMLElement | Window} owner The element (or window) that scrolls the columns.
+   * @returns {boolean}
+   */
+  #isSidewaysWheelPastEdge(event: WheelEvent, owner: HTMLElement | Window): boolean {
+    const { deltaX, deltaY } = resolveWheelDeltas(event, this.#browserLineHeight, false);
+
+    if (Math.abs(deltaX) <= Math.abs(deltaY) || !isHTMLElement(owner)) {
+      return false;
+    }
+
+    const { geometryReader } = this.#deps;
+
+    if (geometryReader.getMaximumScrollLeft(owner) <= 0 || this.#hasRoomSideways(owner, deltaX)) {
+      return false;
+    }
+
+    return !this.#canInnerElementScroll(event, deltaX, 0);
+  }
+
+  /**
+   * Whether an element between the event's target and the grid can still scroll by the given deltas.
+   *
+   * @param {WheelEvent} event The wheel event.
+   * @param {number} deltaX The horizontal delta.
+   * @param {number} deltaY The vertical delta.
+   * @returns {boolean}
+   */
+  #canInnerElementScroll(event: WheelEvent, deltaX: number, deltaY: number): boolean {
+    // The composed path, not a walk up from the target, which stops at the host of a web component. A
+    // sandboxed host can filter the grid out of the path, and what is left then is not inside the grid.
+    const path = event.composedPath();
+    const innerElements = path.slice(0, Math.max(path.indexOf(event.currentTarget as EventTarget), 0));
+
+    return innerElements.some(element => isHTMLElement(element) &&
+      ((deltaX !== 0 && this.#canScrollSideways(element, deltaX)) ||
+        (deltaY !== 0 && this.#canScrollVertically(element, deltaY))));
+  }
+
+  /**
+   * Whether an element inside a cell scrolls sideways and has room left in the direction of a delta.
+   *
+   * @param {HTMLElement} element The element.
+   * @param {number} deltaX The horizontal delta.
+   * @returns {boolean}
+   */
+  #canScrollSideways(element: HTMLElement, deltaX: number): boolean {
+    const { geometryReader } = this.#deps;
+
+    return geometryReader.getMaximumScrollLeft(element) > 0 &&
+      // Chromium scrolls the text of an input by wheel, and reports its overflow as `clip`.
+      (element.tagName === 'INPUT' ||
+        ['auto', 'scroll'].includes(geometryReader.getComputedStyle(element).overflowX)) &&
+      this.#hasRoomSideways(element, deltaX);
+  }
+
+  /**
+   * Whether an element inside a cell scrolls vertically and has room left in the direction of a delta.
+   *
+   * @param {HTMLElement} element The element.
+   * @param {number} deltaY The vertical delta.
+   * @returns {boolean}
+   */
+  #canScrollVertically(element: HTMLElement, deltaY: number): boolean {
+    const { geometryReader } = this.#deps;
+    const range = geometryReader.getMaximumScrollTop(element);
+
+    return range > 0 &&
+      ['auto', 'scroll'].includes(geometryReader.getComputedStyle(element).overflowY) &&
+      (deltaY < 0 ? element.scrollTop : range - element.scrollTop) > 1;
+  }
+
+  /**
+   * Whether an element has more than a pixel left to scroll in the direction of a horizontal delta. The
+   * range comes from two rounded widths, so on a zoomed page it can be a whole pixel longer than the
+   * browser lets the element go. An RTL element scrolls from 0 at its right edge into negative offsets.
+   *
+   * @param {HTMLElement} element The scroll container.
+   * @param {number} deltaX The horizontal delta.
+   * @returns {boolean}
+   */
+  #hasRoomSideways(element: HTMLElement, deltaX: number): boolean {
+    const { geometryReader } = this.#deps;
+    const range = geometryReader.getMaximumScrollLeft(element);
+    const isRtl = geometryReader.getComputedStyle(element).direction === 'rtl';
+    const distanceFromLeft = isRtl ? range + element.scrollLeft : element.scrollLeft;
+
+    return (deltaX < 0 ? distanceFromLeft : range - distanceFromLeft) > 1;
   }
 
   /**
