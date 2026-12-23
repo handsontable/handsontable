@@ -55,7 +55,7 @@ Angular 21 introduced breaking changes that older versions of `@handsontable/ang
 
 ### Older wrapper packages
 
-`@handsontable/angular-wrapper` doesn't support Angular versions older than 16, `@handsontable/react-wrapper` doesn't support React versions older than 18, and `@handsontable/vue3` doesn't support Vue 2. For those, use the deprecated package. The last version of each is `16.2.0`.
+`@handsontable/angular-wrapper` doesn't support Angular versions older than 16, `@handsontable/react-wrapper` doesn't support React versions older than 18, and `@handsontable/vue3` doesn't support Vue 2. For those, use the deprecated package with Handsontable `16.x`. The last version of each is `16.2.0`.
 
 | Deprecated package | Replaced by |
 | ------------------ | ----------- |
@@ -77,6 +77,8 @@ Each Handsontable major version supports every framework version that the framew
 | React | The two latest major versions (see [React versions](https://react.dev/versions)) |
 | Vue | The latest Vue 3 minor version (see [Vue releases](https://vuejs.org/about/releases)) |
 
+A release line can support older versions than this rule requires. The [Supported versions](#supported-versions) table lists what each line supports.
+
 Handsontable raises a minimum version only in a major release, never in a minor or patch release. An LTS line keeps its minimum versions for its whole support period.
 
 ### New framework versions
@@ -91,7 +93,7 @@ Whether a release line adds support for a new framework major version depends on
 
 For example, a new Angular major version that ships while `18.x` is in Active LTS can get support in an `18.x` patch release. Once `18.x` moves to Maintenance LTS, its Angular range doesn't change anymore.
 
-If a new version of a framework that a line already supports breaks something that worked before, that's an [environment regression](@/guides/upgrade-and-migration/long-term-support/long-term-support.md#regressions), and an Active LTS line gets the fix with elevated urgency.
+If a new version of a framework that a line already supports breaks something that worked before, that's an [environment regression](@/guides/upgrade-and-migration/long-term-support/long-term-support.md#regressions). The backport policy decides by severity whether an Active LTS line gets the fix, and schedules it with elevated urgency.
 
 Since `17.1.0`, the Angular wrapper declares an upper limit for Angular. Handsontable raises it once the new Angular major version passes the integration tests, so a new Angular release can't break an existing Handsontable version unnoticed.
 
