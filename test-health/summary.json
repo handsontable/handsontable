@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T02:14:31.432Z",
+  "generatedAt": "2026-12-23T04:15:34.749Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 277,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1820
+    "entries": 1824
   },
   "rows": [
     {
@@ -1985,10 +1985,10 @@
       "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
       "line": null,
       "title": "Comments Styling using configuration object: `{\"htmlDir\":\"ltr\",\"layoutDirection\":\"inherit\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
-      "count7": 4,
-      "count30": 4,
-      "countAll": 4,
-      "runs30": 2,
+      "count7": 6,
+      "count30": 6,
+      "countAll": 6,
+      "runs30": 3,
       "flakyRuns30": 0,
       "branches30": 1,
       "nightlyRuns30": 0,
@@ -2005,8 +2005,8 @@
       ],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-22T04:14:51Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50964510367",
+        "seenAt": "2026-12-23T04:14:35Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51239157718",
         "branch": "develop",
         "leg": "UMD (theme: horizon)",
         "status": "failed",
@@ -2021,10 +2021,10 @@
       "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
       "line": null,
       "title": "Comments Styling using configuration object: `{\"htmlDir\":\"rtl\",\"layoutDirection\":\"ltr\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
-      "count7": 4,
-      "count30": 4,
-      "countAll": 4,
-      "runs30": 2,
+      "count7": 6,
+      "count30": 6,
+      "countAll": 6,
+      "runs30": 3,
       "flakyRuns30": 0,
       "branches30": 1,
       "nightlyRuns30": 0,
@@ -2041,8 +2041,8 @@
       ],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-22T04:14:51Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/50964510367",
+        "seenAt": "2026-12-23T04:14:35Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51239157718",
         "branch": "develop",
         "leg": "UMD (theme: horizon)",
         "status": "failed",
