@@ -24,6 +24,20 @@ Hide individual rows to avoid rendering them as DOM elements. It helps you reduc
 
 ## Overview
 
+With the [context menu items](#step-3-set-up-context-menu-items) on, users hide a row by right-clicking its header and choosing **Hide row**. To show it again, they right-click the header of a row next to it and choose **Show row**. With [UI indicators](#step-2-show-ui-indicators) on, arrows in the headers mark where a row is hidden.
+
+<span class="img-light">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A cursor right-clicks a row header and chooses Hide row. It then right-clicks the header next to the hidden row and chooses Show row, and the row comes back." src="/docs/img/pages/row-hiding/hide-show-row-light.mp4" width="100%"></video>
+
+</span>
+
+<span class="img-dark">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A cursor right-clicks a row header and chooses Hide row. It then right-clicks the header next to the hidden row and chooses Show row, and the row comes back." src="/docs/img/pages/row-hiding/hide-show-row-dark.mp4" width="100%"></video>
+
+</span>
+
 "Hiding a row" means that the hidden row doesn't get rendered as a DOM element.
 
 When you're hiding a row:
