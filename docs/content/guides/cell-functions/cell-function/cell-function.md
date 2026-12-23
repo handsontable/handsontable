@@ -21,6 +21,18 @@ A cell function is one of three components -- renderer, editor, or validator -- 
 
 ## Overview
 
+<span class="img-light">
+
+![One cell as three stacked layers: the editor on top, the renderer in the middle, and the validator at the bottom](/img/pages/cell-function/cell-layers-light.svg)
+
+</span>
+
+<span class="img-dark">
+
+![One cell as three stacked layers: the editor on top, the renderer in the middle, and the validator at the bottom](/img/pages/cell-function/cell-layers-dark.svg)
+
+</span>
+
 Every Handsontable DataGrid cell has three associated functions that handle distinct concerns:
 
 | Function | Role | Implemented as |
