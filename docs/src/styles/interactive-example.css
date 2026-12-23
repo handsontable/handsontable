@@ -68,6 +68,14 @@
   contain: layout;
 }
 
+/* A touchpad swipe that reaches the edge of a grid must not continue as the
+   browser's Back or Forward gesture. Horizontal axis only: containing the
+   vertical one too stops the page from scrolling while the pointer is over a
+   grid. */
+.hot-example-preview .handsontable .wtHolder {
+  overscroll-behavior-x: contain;
+}
+
 /* Shield example internals from Starlight's content spacing rules
    (.sl-markdown-content sibling margin-top: var(--sl-content-gap-y)).
    Target only direct children — not Handsontable's own DOM. */
