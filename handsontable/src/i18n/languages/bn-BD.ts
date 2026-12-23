@@ -170,16 +170,26 @@ const dictionary = {
   [C.FREEZE_BAR_COLUMNS_END]: 'শেষে ফ্রিজ করা কলাম',
   [C.ARMED_PICK_STARTED]: 'শেষ করতে লক্ষ্যে ক্লিক বা ট্যাপ করুন। বাতিল করতে Escape চাপুন।',
   [C.ARMED_PICK_CANCELED]: 'বাতিল হয়েছে।',
-  [C.MANUAL_RESIZE_COLUMN_STARTED]: 'কলামের আকার বদলানো হচ্ছে। প্রস্থ বদলাতে বাম ও ডান তীর কী, প্রয়োগ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
-  [C.MANUAL_RESIZE_ROW_STARTED]: 'সারির আকার বদলানো হচ্ছে। উচ্চতা বদলাতে উপরের ও নিচের তীর কী, প্রয়োগ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
-  [C.MANUAL_RESIZE_COMMENT_STARTED]: 'মন্তব্যের বাক্সের আকার বদলানো হচ্ছে। আকার বদলাতে তীর কী, প্রয়োগ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
+  [C.MANUAL_RESIZE_COLUMN_STARTED]: 'কলামের আকার বদলানো হচ্ছে। প্রস্থ বদলাতে বাম ও ডান তীর কী, ' +
+    'প্রয়োগ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
+  [C.MANUAL_RESIZE_ROW_STARTED]: 'সারির আকার বদলানো হচ্ছে। উচ্চতা বদলাতে উপরের ও নিচের তীর কী, ' +
+    'প্রয়োগ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
+  [C.MANUAL_RESIZE_COMMENT_STARTED]: 'মন্তব্যের বাক্সের আকার বদলানো হচ্ছে। আকার বদলাতে তীর কী, ' +
+    'প্রয়োগ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
   [C.MANUAL_RESIZE_WIDTH]: 'প্রস্থ: [size] পিক্সেল',
   [C.MANUAL_RESIZE_HEIGHT]: 'উচ্চতা: [size] পিক্সেল',
-  [C.MANUAL_MOVE_COLUMN_STARTED]: ['কলাম সরানো হচ্ছে। সরাতে বাম ও ডান তীর কী, শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।', 'কলামগুলো সরানো হচ্ছে। সরাতে বাম ও ডান তীর কী, শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।'],
-  [C.MANUAL_MOVE_ROW_STARTED]: ['সারি সরানো হচ্ছে। সরাতে উপরের ও নিচের তীর কী, শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।', 'সারিগুলো সরানো হচ্ছে। সরাতে উপরের ও নিচের তীর কী, শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।'],
+  [C.MANUAL_MOVE_COLUMN_STARTED]: ['কলাম সরানো হচ্ছে। সরাতে বাম ও ডান তীর কী, ' +
+    'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
+    'কলামগুলো সরানো হচ্ছে। সরাতে বাম ও ডান তীর কী, ' +
+    'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।'],
+  [C.MANUAL_MOVE_ROW_STARTED]: ['সারি সরানো হচ্ছে। সরাতে উপরের ও নিচের তীর কী, ' +
+    'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।',
+    'সারিগুলো সরানো হচ্ছে। সরাতে উপরের ও নিচের তীর কী, ' +
+    'শেষ করতে Enter, বাতিল করতে Escape ব্যবহার করুন।'],
   [C.MANUAL_MOVE_COLUMN_POSITION]: '[count]-এর মধ্যে [position] নম্বর কলামে সরানো হয়েছে',
   [C.MANUAL_MOVE_ROW_POSITION]: '[count]-এর মধ্যে [position] নম্বর সারিতে সরানো হয়েছে',
-  [C.MANUAL_MOVE_ROW_TREE_POSITION]: '[count]-এর মধ্যে [position] নম্বর সারিতে সরানো হয়েছে। মূল সারি [parent], স্তর [level], [childCount]-এর মধ্যে [childPosition]।',
+  [C.MANUAL_MOVE_ROW_TREE_POSITION]: '[count]-এর মধ্যে [position] নম্বর সারিতে সরানো হয়েছে। ' +
+    'মূল সারি [parent], স্তর [level], [childCount]-এর মধ্যে [childPosition]।',
   [C.MANUAL_MOVE_BLOCKED]: 'এই দিকে আর সরানো যাবে না।',
   [C.MANUAL_MOVE_FINISHED]: 'সরানো শেষ হয়েছে।',
   [C.MANUAL_MOVE_REFUSED]: 'এই সরানো অনুমোদিত নয়।',
@@ -197,9 +207,14 @@ const dictionary = {
   [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING]: '[label] অনুযায়ী ঊর্ধ্বক্রমে সাজানো হয়েছে',
   [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING]: '[label] অনুযায়ী অধঃক্রমে সাজানো হয়েছে',
   [C.COLUMN_SORTING_ANNOUNCEMENT_REMOVED]: '[label] থেকে সাজানো সরানো হয়েছে',
-  [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING_PRIORITY]: '[label] অনুযায়ী ঊর্ধ্বক্রমে সাজানো হয়েছে, সাজানোর অগ্রাধিকার [order]',
-  [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING_PRIORITY]: '[label] অনুযায়ী অধঃক্রমে সাজানো হয়েছে, সাজানোর অগ্রাধিকার [order]',
-  [C.SELECTION_ANNOUNCEMENT_RANGE]: '[startColumn] নম্বর কলাম, [startRow] নম্বর সারি থেকে [endColumn] নম্বর কলাম, [endRow] নম্বর সারি পর্যন্ত নির্বাচন',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_ASCENDING_PRIORITY]: '[label] অনুযায়ী ঊর্ধ্বক্রমে সাজানো হয়েছে, ' +
+    'সাজানোর অগ্রাধিকার ' +
+    '[order]',
+  [C.COLUMN_SORTING_ANNOUNCEMENT_DESCENDING_PRIORITY]: '[label] অনুযায়ী অধঃক্রমে সাজানো হয়েছে, ' +
+    'সাজানোর অগ্রাধিকার ' +
+    '[order]',
+  [C.SELECTION_ANNOUNCEMENT_RANGE]: '[startColumn] নম্বর কলাম, [startRow] নম্বর সারি থেকে ' +
+    '[endColumn] নম্বর কলাম, [endRow] নম্বর সারি পর্যন্ত নির্বাচন',
   [C.SELECTION_ANNOUNCEMENT_ALL]: 'সব সেল নির্বাচিত',
   [C.SELECTION_ANNOUNCEMENT_COLUMN]: '[column] নম্বর কলাম নির্বাচিত',
   [C.SELECTION_ANNOUNCEMENT_COLUMNS]: '[startColumn] থেকে [endColumn] নম্বর কলাম নির্বাচিত',
@@ -207,7 +222,8 @@ const dictionary = {
   [C.SELECTION_ANNOUNCEMENT_ROWS]: '[startRow] থেকে [endRow] নম্বর সারি নির্বাচিত',
   [C.SELECTION_ANNOUNCEMENT_ADDED]: 'নির্বাচন যোগ হয়েছে: [selection]। [count]টি নির্বাচন',
   [C.SELECTION_ANNOUNCEMENT_ADDED_CELL]: '[column] নম্বর কলাম, [row] নম্বর সারি',
-  [C.SELECTION_ANNOUNCEMENT_ADDED_RANGE]: '[startColumn] নম্বর কলাম, [startRow] নম্বর সারি থেকে [endColumn] নম্বর কলাম, [endRow] নম্বর সারি',
+  [C.SELECTION_ANNOUNCEMENT_ADDED_RANGE]: '[startColumn] নম্বর কলাম, [startRow] নম্বর সারি থেকে ' +
+    '[endColumn] নম্বর কলাম, [endRow] নম্বর সারি',
   [C.SELECTION_ANNOUNCEMENT_ADDED_ALL]: 'সব সেল',
   [C.SELECTION_ANNOUNCEMENT_ADDED_COLUMN]: '[column] নম্বর কলাম',
   [C.SELECTION_ANNOUNCEMENT_ADDED_COLUMNS]: '[startColumn] থেকে [endColumn] নম্বর কলাম',
@@ -217,8 +233,8 @@ const dictionary = {
   [C.FORMULA_BUILDER_INPUT]: 'সূত্রের ইনপুট',
   [C.FORMULA_BUILDER_CELL_ADDRESS]: 'সেলের ঠিকানা',
   [C.FORMULA_BUILDER_SUGGESTIONS]: 'সূত্রের পরামর্শ',
-  [C.FORMULA_BUILDER_ACCEPT_HINT]: '[key] চেপে গ্রহণ করুন।',
-  [C.FORMULA_BUILDER_NAVIGATE_HINT]: 'নেভিগেট করতে [key] চাপুন',
+  [C.FORMULA_BUILDER_ACCEPT_HINT]: 'গ্রহণ করতে।',
+  [C.FORMULA_BUILDER_NAVIGATE_HINT]: 'নেভিগেট করতে',
   [C.FORMULA_BUILDER_FUNCTION_HELP]: 'ফাংশনের সাহায্য',
   [C.FORMULA_BUILDER_FUNCTION_HELP_FOR]: '[name] ফাংশনের সাহায্য',
   [C.FORMULA_BUILDER_FUNCTION_EXAMPLE]: 'উদাহরণ',
