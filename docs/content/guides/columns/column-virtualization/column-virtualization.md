@@ -27,6 +27,18 @@ Render hundreds of columns without freezing the browser, using column virtualiza
 To process a large number of columns in a browser Handsontable DataGrid utilizes the virtualization process to display only the visible part of the grid with a small
 offset for a better scrolling experience.
 
+<span class="img-light">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A grid with 120 monthly columns next to a live view of its DOM. Only 6 column headers exist in the DOM. As the cursor scrolls sideways, the same cells show the next months, and the DOM holds about 8 headers." src="/docs/img/pages/column-virtualization/column-virtualization-light.mp4" width="100%"></video>
+
+</span>
+
+<span class="img-dark">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A grid with 120 monthly columns next to a live view of its DOM. Only 6 column headers exist in the DOM. As the cursor scrolls sideways, the same cells show the next months, and the DOM holds about 8 headers." src="/docs/img/pages/column-virtualization/column-virtualization-dark.mp4" width="100%"></video>
+
+</span>
+
 This feature is enabled by default and can be turned off by setting the [`renderAllColumns`](@/api/options.md#renderallcolumns) option to `true`.
 
 ## Configure the column virtualization
