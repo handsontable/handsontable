@@ -22,7 +22,7 @@
       "heading": "Replace 'insert_row' and 'insert_col' in your alter() calls",
       "kind": "behavior",
       "partial": true,
-      "reason": "The rule reads the action where the alter() call names it. It does not see an action that comes from a variable, a function, or another file. It also does not see a call on this inside a hook or a menu callback, a call in a template, or a file that never names Handsontable."
+      "reason": "The rule reads the action where the alter() call names it. It does not see an action that comes from a variable, a function, or another file. It also does not see a call in a template, or a file that never names Handsontable."
     },
     {
       "guide": "the-beforechange-hook-is-now-fired-before-the-aftersetdataatcell-and-aftersetdataatrowprop-hooks",

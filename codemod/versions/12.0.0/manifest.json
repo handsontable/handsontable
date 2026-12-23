@@ -18,7 +18,7 @@
       "heading": "Verify your updateSettings() calls",
       "kind": "behavior",
       "partial": true,
-      "reason": "The rule reads an updateSettings() call that names data in the call, or in a constant of the same file. It does not see new data that reaches the grid through the data prop of a wrapper, or settings from a parameter or another file. It also does not see a call on this inside a hook."
+      "reason": "The rule reads an updateSettings() call that names data in the call, or in a constant of the same file. It does not see new data that reaches the grid through the data prop of a wrapper, or settings from a parameter or another file."
     },
     {
       "guide": "adjust-to-the-default-keyboard-shortcuts-changes",
