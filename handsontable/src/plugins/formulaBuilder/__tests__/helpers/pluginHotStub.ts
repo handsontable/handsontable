@@ -65,6 +65,8 @@ export interface PluginHotStubShape {
   addHookOnce: jest.Mock;
   removeHook: jest.Mock;
   _registerTimeout: jest.Mock;
+  _addHeldChangesListener: jest.Mock;
+  _removeHeldChangesListener: jest.Mock;
   getActiveEditor: () => unknown;
   getTranslatedPhrase: (dictionaryKey: string, extraArguments?: unknown) => string;
   getCell: () => HTMLElement;
@@ -202,6 +204,8 @@ export function makePluginHotStub(
     addHookOnce: jest.fn(),
     removeHook: jest.fn(),
     _registerTimeout: jest.fn((callback: () => void, delay?: number) => setTimeout(callback, delay)),
+    _addHeldChangesListener: jest.fn(),
+    _removeHeldChangesListener: jest.fn(),
     getActiveEditor: () => undefined,
     getTranslatedPhrase: (dictionaryKey: string, extraArguments?: unknown) =>
       getTranslatedPhrase(DEFAULT_LANGUAGE_CODE, dictionaryKey, extraArguments) as string,
@@ -279,6 +283,8 @@ export interface EditorHotStubShape {
   addHook: jest.Mock;
   removeHook: jest.Mock;
   _registerTimeout: jest.Mock;
+  _addHeldChangesListener: jest.Mock;
+  _removeHeldChangesListener: jest.Mock;
   getShortcutManager: () => {
     setActiveContextName: jest.Mock;
     getContext: () => { addShortcuts: jest.Mock; removeShortcutsByGroup: jest.Mock };
@@ -307,6 +313,8 @@ export function makeEditorHotStub(plugin: unknown): EditorHotStubShape {
     removeHook: jest.fn(),
     // Mirrors `Core#_registerTimeout`: a plain timeout, the next task at the earliest.
     _registerTimeout: jest.fn((callback: () => void, delay?: number) => setTimeout(callback, delay)),
+    _addHeldChangesListener: jest.fn(),
+    _removeHeldChangesListener: jest.fn(),
     getShortcutManager: () => ({
       setActiveContextName: jest.fn(),
       getContext: () => shortcutContext,

@@ -108,6 +108,7 @@ const CLOSED_OPTIONS = new Map([
   ['filters', undefined],
   ['formulaBuilder', undefined],
   ['manualColumnFreeze', undefined],
+  ['pendingChanges', undefined],
   ['rowSelection', undefined],
   ['sheetsBar', undefined],
   ['dropdownMenu', { file: 'plugins/dropdownMenu/dropdownMenu.ts', name: 'DropdownMenuSettings' }],

@@ -6,12 +6,12 @@
     "cells",
     "cell"
   ],
-  "total": 193,
+  "total": 195,
   "counts": {
-    "grid": 117,
+    "grid": 118,
     "grid columns cells cell": 66,
     "grid columns": 9,
-    "columns": 1
+    "columns": 2
   },
   "options": [
     {
@@ -510,6 +510,15 @@
         "grid"
       ],
       "since": "18.1.0",
+      "note": null
+    },
+    {
+      "name": "dependsOn",
+      "category": "PendingChanges",
+      "levels": [
+        "columns"
+      ],
+      "since": "20.0.0",
       "note": null
     },
     {
@@ -1263,6 +1272,15 @@
         "cell"
       ],
       "since": "17.0.0",
+      "note": null
+    },
+    {
+      "name": "pendingChanges",
+      "category": "PendingChanges",
+      "levels": [
+        "grid"
+      ],
+      "since": "20.0.0",
       "note": null
     },
     {

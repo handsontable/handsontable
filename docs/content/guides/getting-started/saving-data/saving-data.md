@@ -26,6 +26,8 @@ Save data after each change to the data set, using Handsontable DataGrid's API h
 
 To track changes made in your data grid, use Handsontable's [`afterChange`](@/api/hooks.md#afterchange) hook.
 
+To save only when the user confirms, hold the edits as [pending changes](@/guides/data-management/pending-changes/pending-changes.md) and save them all at once.
+
 The example below handles data by using `fetch`. Note that this is just a mockup, and nothing is actually saved. You need to implement the server-side part by yourself.
 
 ::: only-for javascript

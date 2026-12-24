@@ -101,6 +101,15 @@ const validColumnProps: HotColumnProps$ = { readOnly: true, title: 'A', data: 'f
 const validColumnSettingsProp: HotColumnProps$ = { settings: { data: 'firstName' } };
 const validVNode = h(HotTable, { rowHeaders: true, sheetsBar: { sheets: [] } });
 
+// `pendingChanges` and its hooks are props of their own, typed from the core settings.
+const pendingChangesProps: HotTableProps$ = {
+  pendingChanges: { autoStart: false, showPrevious: true, removed: 'hide' },
+  afterCommitChanges: changes => changes.cells.length,
+  beforeDiscardChanges: () => false,
+};
+// @ts-expect-error -- `removed` takes `'strike'` or `'hide'`.
+const badPendingChangesRemoved: HotTableProps$ = { pendingChanges: { removed: 'delete' } };
+
 // @ts-expect-error -- `sheetsBar` takes a boolean or a settings object.
 const badSheetsBar: HotTableProps$ = { sheetsBar: 42 };
 // @ts-expect-error -- a sheet tab hook takes a function.
@@ -184,6 +193,8 @@ export {
   gridSettingsColumn,
   validVNode,
   badSheetsBar,
+  pendingChangesProps,
+  badPendingChangesRemoved,
   badSheetTabHook,
   badReadOnly,
   badSettingsProp,

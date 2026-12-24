@@ -80,6 +80,25 @@ describe('cellDescription', () => {
     expect(descriptionOf(hot, cell)).toBe('read only, link, merged through row 4 column 3');
   });
 
+  describe('a pending change', () => {
+    it('should rank after a loading value and before read only', () => {
+      expect(CELL_DESCRIPTION_RANK.PENDING_CHANGE).toBeGreaterThan(CELL_DESCRIPTION_RANK.PENDING);
+      expect(CELL_DESCRIPTION_RANK.PENDING_CHANGE).toBeLessThan(CELL_DESCRIPTION_RANK.READ_ONLY);
+    });
+
+    it('should be read before read only, whatever order they were added in', () => {
+      const hot = createHot();
+      const cell = createCell();
+
+      describe_(hot, cell, [
+        [CELL_DESCRIPTION_RANK.READ_ONLY, 'read only'],
+        [CELL_DESCRIPTION_RANK.PENDING_CHANGE, 'unsaved change'],
+      ]);
+
+      expect(descriptionOf(hot, cell)).toBe('unsaved change, read only');
+    });
+  });
+
   describe('the level of a row', () => {
     const descriptionsOf = (hot: ReturnType<typeof createHot>, cell: HTMLTableCellElement): string[] => {
       return (cell.getAttribute('aria-describedby') ?? '')

@@ -29,6 +29,7 @@ import { init as initMoveCellsDemo } from './demos/moveCells';
 import { init as initSheetsBarDemo } from './demos/sheetsBar';
 import { init as initRowSelectionDemo } from './demos/rowSelection';
 import { init as initLicensePoweredByDemo } from './demos/licensePoweredBy';
+import { init as initPendingChangesDemo } from './demos/pendingChanges';
 
 // Function to dynamically load CSS
 function loadCSS(href) {
@@ -337,6 +338,15 @@ router
         loadThemeCSS(),
       ]).then(() => {
         initLicensePoweredByDemo();
+      });
+    },
+    '/pending-changes-demo': function () {
+      removeCSS();
+
+      Promise.all([
+        loadThemeCSS(),
+      ]).then(() => {
+        initPendingChangesDemo();
       });
     },
   })

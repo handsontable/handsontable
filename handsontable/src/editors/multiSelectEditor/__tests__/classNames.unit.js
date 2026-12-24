@@ -8,6 +8,7 @@ describe('MultiSelectEditor class names', () => {
     rootElement: document.createElement('div'),
     addHook: jest.fn(),
     addHookOnce: jest.fn(),
+    _addHeldChangesListener: jest.fn(),
     getSettings: () => ({ ariaTags: true }),
   });
 

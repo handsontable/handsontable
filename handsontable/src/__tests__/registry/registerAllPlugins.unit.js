@@ -57,6 +57,7 @@ describe('`registerAllPlugins`', () => {
       'TrimRows',
       'CustomBorders',
       'AsyncValues',
+      'PendingChanges',
       'Loading',
       'Dialog',
       'EmptyDataState',

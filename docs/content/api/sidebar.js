@@ -32,7 +32,7 @@ module.exports = {
     },
     {
       title: 'Data & tools',
-      children: ['copyPaste', 'exportFile', 'filters', 'pagination', 'search', 'sheetsBar', 'undoRedo'],
+      children: ['copyPaste', 'exportFile', 'filters', 'pagination', 'pendingChanges', 'search', 'sheetsBar', 'undoRedo'],
     },
     {
       title: 'Classes & utilities',

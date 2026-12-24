@@ -24,6 +24,7 @@ import type { MinimumSizes } from './minimumSizes';
 import type { TrackedRecordHandle } from './waitingRecords';
 import type { default as EditorManagerInstance } from '../editorManager';
 import type { default as DataSourceInstance } from '../dataMap/dataSource';
+import type { CellValueOverlay, CommittedReadPurpose, KeptInPlacePurpose } from '../dataMap/valueOverlay';
 import type { default as MetaManagerInstance } from '../dataMap/metaManager';
 import type { OperationScope } from './operationScope';
 import type { BaseEditor as BaseEditorInstance } from '../editors/baseEditor/baseEditor';
@@ -347,6 +348,15 @@ export interface HotInstance {
     keptCellMetas?: KeptCellMetas | null
   ): void;
   _isDataWorkDeferred(): boolean;
+  _setValueOverlay(overlay: CellValueOverlay | null): void;
+  _getValueOverlay(): CellValueOverlay | null;
+  _runWithoutValueOverlay<T>(fn: () => T): T;
+  _runOnCommittedValues<T>(purpose: CommittedReadPurpose, fn: () => T): T;
+  _getRowsKeptInPlace(purpose: KeptInPlacePurpose): ReadonlySet<number> | null;
+  _countRowsPendingRemoval(): number;
+  _isTrailingFillerRow(physicalRow: number): boolean;
+  _removeSurplusFillers(): void;
+  _isTrailingFillerColumn(physicalColumn: number): boolean;
   _batchExecutionWithoutHooks<T>(wrappedOperations: () => T, forceFlushChanges?: boolean): T;
   _isDataLoadPending(): boolean;
   _runInPluginLifecyclePass<T>(callback: () => T): T;
@@ -361,6 +371,12 @@ export interface HotInstance {
   _getWaitingChangeSets(): Array<{ changes: CellChange[], source: string | undefined }>;
   _trackRecord(visualRow: number, visualColumn?: number): TrackedRecordHandle | null;
   _runAfterValidatorAnswer(callback: () => void): void;
+  _addHeldChangesListener(listener: (changes: CellChange[], source: string) => void, orderIndex?: number): void;
+  _removeHeldChangesListener(listener: (changes: CellChange[], source: string) => void): void;
+  _notifyHeldChanges(changes: CellChange[], source: string, discarded?: boolean): void;
+  _isNotifyingDiscardedChanges(): boolean;
+  _reportHeldChanges(changes: CellChange[], source: string): void;
+  _isReportingHeldChanges(): boolean;
   _addDroppedChangesListener(
     listener: (changes: CellChange[], source: string | undefined, rejectedChanges: CellChange[]) => void
   ): void;

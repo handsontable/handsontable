@@ -93,7 +93,7 @@ import { listEngineElements } from './indexSyncer/engineElements';
 import type AxisSyncer from './indexSyncer/axisSyncer';
 import type { IndexMapper } from '../../translations';
 import type { EngineOrder } from './indexSyncer/axisSyncer';
-import type { HyperFormulaEngine, FormulasCellAddress, FormulasCellRange } from './engine/types';
+import type { HyperFormulaClass, HyperFormulaEngine, FormulasCellAddress, FormulasCellRange } from './engine/types';
 import type { CellChange, CellValue } from '../../settings';
 import type { RangeType } from '../../core/types';
 import type CellRange from '../../3rdparty/walkontable/src/cell/range';
@@ -628,6 +628,102 @@ type PeerRewrite = {
 };
 
 /**
+ * A formula cell of this grid's sheet whose text lives outside the engine: `[physicalRow, prop, formulaText]`.
+ */
+type HeldFormulaText = [number, string | number, string];
+
+/**
+ * Formula text a value overlay holds for this grid's sheet outside the engine (the committed text under a
+ * pending value). `list()` names the cells at their current physical rows and props; `rewrite()` gets the
+ * ones a row or column change rewrote, with their new text.
+ */
+interface HeldFormulaTexts {
+  list(): HeldFormulaText[];
+  rewrite(cells: HeldFormulaText[]): void;
+}
+
+/**
+ * The held formula texts of one grid a row or column change can rewrite: each cell with its text and the
+ * engine address it had before the change and has after it.
+ */
+interface HeldTextPlacement {
+  plugin: Formulas;
+  sheetName: string;
+  cells: Array<{
+    physicalRow: number;
+    prop: string | number;
+    text: string;
+    before: { row: number; col: number };
+    after: { row: number; col: number };
+  }>;
+}
+
+/**
+ * A cell as the engine holds it, with the value to write there: what `Formulas#_toEngineCells()` returns.
+ */
+interface EngineCell {
+  address: FormulasCellAddress;
+  value: unknown;
+}
+
+/**
+ * A formula cell that depends on given cells (`Formulas#_getDependentCells()`): its engine address, its physical
+ * row and column when it is a cell of this grid's sheet (`null` otherwise), and its value now. A cell of this
+ * grid's sheet has the value the grid shows (an error as its text, a date cell's date); a cell of another sheet
+ * has the engine's raw value, which `_fromEngineCells()` turns into the grid's once that sheet is bound.
+ */
+interface DependentCell {
+  address: FormulasCellAddress;
+  physicalRow: number | null;
+  physicalColumn: number | null;
+  value: unknown;
+}
+
+/**
+ * A row or column change of one engine sheet, in engine indexes from before the change: the `[index, amount]`
+ * inserted, or the ascending `[index, amount]` spans removed.
+ */
+interface EngineStructureChange {
+  sheet: number;
+  axis: 'row' | 'column';
+  inserted: [number, number] | null;
+  removed: [number, number][];
+}
+
+/**
+ * Tells whether a value is an engine class: what an engine instance's constructor is.
+ *
+ * @param {*} value The value to test.
+ * @returns {boolean}
+ */
+function isEngineClass(value: unknown): value is HyperFormulaClass {
+  return typeof value === 'function' && 'buildEmpty' in value && typeof value.buildEmpty === 'function';
+}
+
+/**
+ * Returns the engine index an index has after a change, read backwards: the index it had before. `null` for an
+ * index the change inserted.
+ *
+ * @param {number} index The index after the change.
+ * @param {object} change The change, on the same axis.
+ * @returns {number|null}
+ */
+function toIndexBeforeChange(index: number, change: EngineStructureChange): number | null {
+  if (change.inserted !== null) {
+    const [start, amount] = change.inserted;
+
+    if (index < start) {
+      return index;
+    }
+
+    return index < start + amount ? null : index - amount;
+  }
+
+  // The spans are ascending, so every span at or before the index found so far moves it down.
+  return change.removed.reduce((before, [start, amount]) => (start <= before ? before + amount : before), index);
+}
+
+/**
  * Tells whether a value is a state `Formulas#captureState()` returned.
  *
  * @param {*} value The value to test.
@@ -755,6 +851,27 @@ function toSyncedRows(rows: unknown[][]): unknown[][] {
   });
 
   return rows;
+}
+
+/**
+ * Turns a value the engine computed into the value a cell of a type shows: a date or time cell's serial number
+ * into its date or time, and an error into its text.
+ *
+ * @param {*} cellValue The engine's value.
+ * @param {string} [type] The cell type.
+ * @returns {*}
+ */
+function toGridValueOfType(cellValue: unknown, type: unknown): unknown {
+  let value = cellValue; // Date as an integer (Excel like date).
+
+  if (type === 'date' && isNumeric(value)) {
+    value = getDateFromExcelDate(value);
+  } else if (type === 'time' && isNumeric(value)) {
+    value = getTimeFromHfTimeFraction(value as number);
+  }
+
+  // If `value` is an object it is expected to be an error
+  return hasValueProperty(value) ? value.value : value;
 }
 
 /**
@@ -1312,6 +1429,33 @@ export class Formulas extends BasePlugin {
    * `addEngineDetachListener()`. Kept across enable cycles: the plugin instance is the grid's.
    */
   readonly #engineDetachListeners = new Set<() => void>();
+
+  /**
+   * Whether the engine-detach listeners run: the plugin is being turned off, and `_writeCellsToEngine()` still
+   * writes, so a listener can leave the engine as it found it.
+   */
+  #isNotifyingEngineDetach = false;
+
+  /**
+   * The formula text a value overlay holds for this grid's sheet outside the engine (the committed text of a
+   * cell that shows a pending value), or `null`. A row or column change rewrites that text the way the engine
+   * rewrites its own formulas – see `#rewriteHeldFormulaTexts()`. Kept across enable cycles, like the
+   * detach listeners: the overlay registers it once.
+   */
+  #heldFormulaTexts: HeldFormulaTexts | null = null;
+
+  /**
+   * How many writes of the formulas another grid's row or column change rewrote in this grid's sheet are on
+   * the stack (`#syncPeerSources()`). Such a write is structural, like this grid's own write-back.
+   */
+  #peerRewriteWriteDepth = 0;
+
+  /**
+   * How many unrecorded calls that must still bring the other grids' source data in line with their rewritten
+   * formulas are on the stack (`_runSyncingPeers()`). Outside them the peers are followed only while a step
+   * records.
+   */
+  #unrecordedPeerSyncDepth = 0;
 
   /**
    * Maps a HyperFormula `ExportedCellChange` to the same change with `newValue` translated to a
@@ -2032,6 +2176,9 @@ export class Formulas extends BasePlugin {
       this.#releaseEvaluationHold();
     }
 
+    // A resync the settings update owes is dropped below anyway. Dropped first, so a read or a render a listener
+    // below makes does not write the grid's data into an engine it is letting go of, over what the listener wrote.
+    this.#sheetResyncPending = false;
     // First, while the plugin is still whole: a listener may close an open edit (the FormulaBuilder
     // plugin does), and that edit's render runs this plugin's `afterRenderer`, which would wrap the
     // `HYPERLINK` anchors again after the cleanup below. The engine is still set here too.
@@ -4323,7 +4470,13 @@ export class Formulas extends BasePlugin {
       return;
     }
 
-    [...this.#engineDetachListeners].forEach(listener => listener());
+    this.#isNotifyingEngineDetach = true;
+
+    try {
+      [...this.#engineDetachListeners].forEach(listener => listener());
+    } finally {
+      this.#isNotifyingEngineDetach = false;
+    }
   }
 
   /**
@@ -4547,7 +4700,12 @@ export class Formulas extends BasePlugin {
     const engine = this.engine;
     const candidates: PeerRewrite[] = [];
 
-    if (!engine || this.sheetId === null || this.hot._getOperationScope().getRecordingTransaction() === null) {
+    // The candidates feed the recording step, and the other grids' source data: so they are listed while a step
+    // records, or inside `_runSyncingPeers()`, where nothing records but the peers must still follow.
+    if (
+      !engine || this.sheetId === null ||
+      (this.hot._getOperationScope().getRecordingTransaction() === null && this.#unrecordedPeerSyncDepth === 0)
+    ) {
       return candidates;
     }
 
@@ -4616,6 +4774,7 @@ export class Formulas extends BasePlugin {
   #recordPeerRewrites(candidates: PeerRewrite[]) {
     const engine = this.engine!;
     const rewritten: PeerRewrite[] = [];
+    const isRecording = this.hot._getOperationScope().getRecordingTransaction() !== null;
 
     candidates.forEach((candidate) => {
       const after: string | undefined = this.#readableFormula(candidate.kind === 'cell' ?
@@ -4623,6 +4782,13 @@ export class Formulas extends BasePlugin {
         engine.getNamedExpressionFormula(candidate.name, candidate.scope));
 
       if (after === candidate.before) {
+        return;
+      }
+
+      rewritten.push(candidate);
+
+      // Unrecorded (`_runSyncingPeers()`): a rewrite kept here would land in the next step's capture.
+      if (!isRecording) {
         return;
       }
 
@@ -4635,8 +4801,6 @@ export class Formulas extends BasePlugin {
       } else {
         recorded.after = after;
       }
-
-      rewritten.push(candidate);
     });
 
     this.#syncPeerSources(rewritten);
@@ -4768,7 +4932,13 @@ export class Formulas extends BasePlugin {
 
       // The peer grid writes its source data and renders, which reads the engine.
       this.#flushEvaluation();
-      peerHot._getOperationScope().suppress(() => peer.#syncFormulasToSourceData(true, cells));
+      peer.#peerRewriteWriteDepth += 1;
+
+      try {
+        peerHot._getOperationScope().suppress(() => peer.#syncFormulasToSourceData(true, cells));
+      } finally {
+        peer.#peerRewriteWriteDepth -= 1;
+      }
     });
   }
 
@@ -4937,6 +5107,519 @@ export class Formulas extends BasePlugin {
       this.validateDependentCells(dependentCells, changedCells);
     }
   };
+
+  /**
+   * Writes cell contents into the engine without touching the data source: one engine batch, so one
+   * recalculation, with the dependents validated and every grid on the engine painted once, this one
+   * included. For a caller that changed what the grid shows for these cells without a data write (a value
+   * overlay that dropped its values). It takes the path the cell writes of an undo take. It also writes from an
+   * engine-detach listener (`addEngineDetachListener()`), while the plugin is being turned off, so the listener
+   * can leave the engine as other grids should read it.
+   *
+   * @private
+   * @param {Array[]} changes The cells, in the `afterSetSourceDataAtCell` format:
+   * `[physicalRow, prop, oldValue, newValue]`. `newValue` is the raw value, as the data source would hold it.
+   */
+  _writeCellsToEngine(changes: CellChange[]): void {
+    if (
+      (!this.enabled && !this.#isNotifyingEngineDetach) || this.engine === null || !this.#hasOwnSheet() ||
+      changes.length === 0
+    ) {
+      return;
+    }
+
+    this.#markDataChanged();
+    this.#writeSourceChangesToEngine(changes, true);
+  }
+
+  /**
+   * Returns the physical columns of this grid that hold a formula depending, directly or through other
+   * formulas and ranges, on any of the given cells. Formulas on other sheets, and in a column the grid does not
+   * show (a trimmed one), are left out.
+   *
+   * @private
+   * @param {Array[]} cells The cells as `[physicalRow, prop]`.
+   * @returns {number[]}
+   */
+  _getDependentColumns(cells: Array<[number, string | number]>): number[] {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet() || cells.length === 0) {
+      return [];
+    }
+
+    const sheet = this.sheetId!;
+    const addresses: FormulasCellAddress[] = [];
+
+    cells.forEach(([physicalRow, prop]) => {
+      const visualColumn = this.hot.propToCol(prop);
+
+      // A prop that names no column comes back as it was given.
+      if (typeof visualColumn === 'number' && Number.isInteger(visualColumn)) {
+        addresses.push({
+          sheet,
+          row: this.rowAxisSyncer!.getHfIndexFromPhysicalIndex(physicalRow),
+          col: this.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn),
+        });
+      }
+    });
+
+    const columns = new Set<number>();
+
+    this.#collectDependentKeys(addresses, (dependent) => {
+      const visualColumn = dependent.sheet === sheet
+        ? this.columnAxisSyncer!.getVisualIndexFromHfIndex(dependent.col)
+        : -1;
+      const physicalColumn = visualColumn >= 0 ? this.hot.toPhysicalColumn(visualColumn) : null;
+
+      if (physicalColumn !== null) {
+        columns.add(physicalColumn);
+      }
+    });
+
+    return Array.from(columns);
+  }
+
+  /**
+   * Returns the formula cells that depend, directly or through other formulas and ranges, on cells of this grid's
+   * sheet, with their values now: for a value overlay that keeps what those cells showed before its pending
+   * values reach the engine. A cell of this grid's sheet comes with its physical row and column and the value the
+   * grid shows; a cell of another sheet with its engine address and the engine's raw value. A named
+   * expression is left out.
+   *
+   * The walk reads the dependency graph only, which the engine answers also while a `batchEvaluation` hold
+   * suspends it; the values are read after it, and reading one ends the hold (a held recalculation would answer
+   * with values from before the writes it holds). So a caller that already keeps some cells names them through
+   * `isKnown`: they are left out, and a walk that reaches only such cells, or none, leaves the hold alone.
+   *
+   * @private
+   * @param {Array[]} cells The cells as `[physicalRow, prop]`.
+   * @param {number} limit The most cells the walk reaches.
+   * @param {Function} [isKnown] Tells whether a reached cell is left out: called with its engine address, and its
+   *   physical row and column (`null` for a cell of another sheet).
+   * @returns {object} `cells`, and `isComplete`: `false` when the walk stopped at the limit.
+   */
+  _getDependentCells(
+    cells: Array<[number, string | number]>,
+    limit: number,
+    isKnown?: (address: FormulasCellAddress, physicalRow: number | null, physicalColumn: number | null) => boolean,
+  ): { cells: DependentCell[]; isComplete: boolean } {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet() || cells.length === 0) {
+      return { cells: [], isComplete: true };
+    }
+
+    const engine = this.engine;
+    const sheet = this.sheetId!;
+    const addresses: FormulasCellAddress[] = [];
+
+    cells.forEach(([physicalRow, prop]) => {
+      const visualColumn = this.hot.propToCol(prop);
+      const physicalColumn = typeof visualColumn === 'number' && Number.isInteger(visualColumn) && visualColumn >= 0
+        ? this.hot.toPhysicalColumn(visualColumn)
+        : null;
+      const row = this.rowAxisSyncer!.getHfIndexFromPhysicalIndex(physicalRow);
+      const col = physicalColumn === null ? -1 : this.columnAxisSyncer!.getHfIndexFromPhysicalIndex(physicalColumn);
+
+      if (row >= 0 && col >= 0) {
+        addresses.push({ sheet, row, col });
+      }
+    });
+
+    if (addresses.length === 0) {
+      return { cells: [], isComplete: true };
+    }
+
+    const reached: Array<{ address: FormulasCellAddress; physicalRow: number | null; physicalColumn: number | null }> =
+      [];
+    const { isComplete } = this.#walkDependents(addresses, (address) => {
+      if (address.sheet < 0) {
+        return;
+      }
+
+      const physicalRow = address.sheet === sheet ? this.rowAxisSyncer!.getPhysicalIndexFromHfIndex(address.row) : null;
+      const physicalColumn = address.sheet === sheet
+        ? this.columnAxisSyncer!.getPhysicalIndexFromHfIndex(address.col)
+        : null;
+
+      if (address.sheet === sheet && (physicalRow! < 0 || physicalColumn! < 0)) {
+        return;
+      }
+
+      if (isKnown?.(address, physicalRow, physicalColumn) !== true) {
+        reached.push({ address, physicalRow, physicalColumn });
+      }
+    }, limit);
+
+    if (reached.length > 0) {
+      // A held recalculation would answer with values from before the writes it holds.
+      this.#flushEvaluation();
+    }
+
+    const dependents = reached.map(({ address, physicalRow, physicalColumn }): DependentCell => (
+      physicalRow === null || physicalColumn === null
+        ? { address, physicalRow: null, physicalColumn: null, value: engine.getCellValue(address) }
+        : { address, physicalRow, physicalColumn, value: this.#readGridValue(address, physicalRow, physicalColumn) }
+    ));
+
+    return { cells: dependents, isComplete };
+  }
+
+  /**
+   * Turns physical cells of this grid's sheet into the engine addresses the engine holds them at, for a caller
+   * that keeps them while the grid shows another sheet. A cell the engine does not hold is `null`.
+   *
+   * @private
+   * @param {Array[]} cells The cells as `[physicalRow, physicalColumn]`.
+   * @returns {Array<object|null>}
+   */
+  _toEngineAddresses(cells: Array<[number, number]>): Array<FormulasCellAddress | null> {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet()) {
+      return cells.map(() => null);
+    }
+
+    return cells.map(([physicalRow, physicalColumn]) => {
+      const row = this.rowAxisSyncer!.getHfIndexFromPhysicalIndex(physicalRow);
+      const col = this.columnAxisSyncer!.getHfIndexFromPhysicalIndex(physicalColumn);
+
+      return row >= 0 && col >= 0 ? { sheet: this.sheetId!, row, col } : null;
+    });
+  }
+
+  /**
+   * Turns engine cells of this grid's sheet back into physical cells, the inverse of `_toEngineAddresses()`, with
+   * a value: one read from the engine as it is (`raw`) becomes the value the grid shows (`_getDependentCells()`).
+   * A cell of another sheet, or one with no physical place, is `null`.
+   *
+   * @private
+   * @param {object[]} cells The cells as `{ address, value, raw }`.
+   * @returns {Array<object|null>} The cells as `{ physicalRow, physicalColumn, value }`.
+   */
+  _fromEngineCells(
+    cells: Array<{ address: FormulasCellAddress; value: unknown; raw: boolean }>,
+  ): Array<{ physicalRow: number; physicalColumn: number; value: unknown } | null> {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet()) {
+      return cells.map(() => null);
+    }
+
+    return cells.map(({ address, value, raw }) => {
+      const physicalRow = address.sheet === this.sheetId
+        ? this.rowAxisSyncer!.getPhysicalIndexFromHfIndex(address.row)
+        : -1;
+      const physicalColumn = physicalRow >= 0 ? this.columnAxisSyncer!.getPhysicalIndexFromHfIndex(address.col) : -1;
+
+      if (physicalRow < 0 || physicalColumn < 0) {
+        return null;
+      }
+
+      return {
+        physicalRow,
+        physicalColumn,
+        value: raw ? this.#toPhysicalCellGridValue(value, physicalRow, physicalColumn) : value,
+      };
+    });
+  }
+
+  /**
+   * Registers the formula text a value overlay holds for this grid's sheet outside the engine, or drops it
+   * (`null`). Every row or column change of a sheet on the engine then rewrites that text as the engine
+   * rewrites its own formulas, and hands the cells it changed to `holder.rewrite()`.
+   *
+   * @private
+   * @param {object|null} holder `list()` returns `[physicalRow, prop, formulaText]` for every such cell;
+   * `rewrite(cells)` gets the cells whose text changed, with the new text.
+   */
+  _setHeldFormulaTexts(holder: HeldFormulaTexts | null): void {
+    this.#heldFormulaTexts = holder;
+  }
+
+  /**
+   * Tells whether this grid's source data is being written the formulas a row or column change in ANOTHER
+   * grid's sheet rewrote here. Such a write is structural, as this grid's own write-back after its own row or
+   * column change is.
+   *
+   * @private
+   * @returns {boolean}
+   */
+  _isWritingPeerRewrites(): boolean {
+    return this.#peerRewriteWriteDepth > 0;
+  }
+
+  /**
+   * Runs a callback in which the row and column changes of this grid bring the other grids' source data in
+   * line with the formulas the engine rewrote in their sheets, also when no undo step records (a change that
+   * is never undone, such as a value overlay's discard). Nothing is recorded for undo there.
+   *
+   * @private
+   * @param {Function} callback The callback.
+   * @returns {*} What the callback returns.
+   */
+  _runSyncingPeers<T>(callback: () => T): T {
+    this.#unrecordedPeerSyncDepth += 1;
+
+    try {
+      return callback();
+    } finally {
+      this.#unrecordedPeerSyncDepth -= 1;
+    }
+  }
+
+  /**
+   * Turns cells of this grid's sheet into engine cells: the address the engine holds each one at and the value
+   * it would write there, escaped as an edit's value is. For a caller that has to write those cells later, when
+   * this grid no longer shows the sheet (a value overlay keeps the pending values of a sheet the sheets bar
+   * hides, and gives the committed ones back when it is turned off). A cell the engine does not hold is left
+   * out.
+   *
+   * @private
+   * @param {Array[]} cells The cells as `[physicalRow, prop, value]`, raw values.
+   * @returns {Array<object>} The cells as `{ address, value }`.
+   */
+  _toEngineCells(cells: Array<[number, string | number, unknown]>): EngineCell[] {
+    if (!this.enabled || this.engine === null || !this.#hasOwnSheet()) {
+      return [];
+    }
+
+    const metaManager = this.hot._getMetaManager();
+    const engineCells: EngineCell[] = [];
+
+    cells.forEach(([physicalRow, prop, value]) => {
+      const visualColumn = this.hot.propToCol(prop);
+
+      if (typeof visualColumn !== 'number' || !Number.isInteger(visualColumn)) {
+        return;
+      }
+
+      const physicalColumn = this.hot.toPhysicalColumn(visualColumn) ?? visualColumn;
+      let engineValue = this.#getValueGetterValue(physicalRow, physicalColumn, value);
+
+      if (typeof engineValue === 'string') {
+        engineValue = this.#escapeEngineBoundValue(engineValue, metaManager.getCellMetaTransient(
+          physicalRow, physicalColumn, { visualRow: this.hot.toVisualRow(physicalRow) ?? physicalRow, visualColumn },
+        ));
+      }
+
+      engineCells.push({
+        address: {
+          sheet: this.sheetId!,
+          row: this.rowAxisSyncer!.getHfIndexFromPhysicalIndex(physicalRow),
+          col: this.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn),
+        },
+        value: engineValue,
+      });
+    });
+
+    return engineCells;
+  }
+
+  /**
+   * Writes engine cells `_toEngineCells()` built, in one engine batch, on whatever sheet they name: every grid
+   * on the engine whose cells the write recalculates paints once. A cell of a sheet the engine no longer holds,
+   * or one it cannot take, is skipped.
+   *
+   * @private
+   * @param {Array<object>} cells The cells as `{ address, value }`.
+   */
+  _writeEngineCells(cells: EngineCell[]): void {
+    const engine = this.engine;
+
+    if (engine === null || cells.length === 0) {
+      return;
+    }
+
+    withPluginEngineWrite(engine, () => runEngineBatch(engine, () => {
+      cells.forEach(({ address, value }) => {
+        if (engine.getSheetName(address.sheet) !== undefined && engine.isItPossibleToSetCellContents(address)) {
+          engine.setCellContents(address, value);
+        }
+      });
+    }));
+  }
+
+  /**
+   * Rewrites the formula text value overlays hold outside the engine (`_setHeldFormulaTexts()`) for a row or
+   * column change of a sheet: this grid's own held text, and that of every other grid on the engine whose
+   * formulas can name the changed sheet. The engine itself cannot do it, since it holds the pending value of
+   * such a cell, so the text is put on a throwaway engine with the same configuration and sheet names, at the
+   * engine address it had before the change, and the same change is made there. A grid out of the physical
+   * order is skipped with a warning: its source data and the engine do not share a reference frame (see
+   * `#syncFormulasToSourceData()`).
+   *
+   * @param {object} change The change, in engine indexes from before it.
+   */
+  #rewriteHeldFormulaTexts(change: EngineStructureChange) {
+    const engine = this.engine;
+
+    if (!engine) {
+      return;
+    }
+
+    const placements = this.#placeHeldFormulaTexts(change);
+
+    if (placements.length === 0) {
+      return;
+    }
+
+    const rewrites = this.#replayChangeOnHeldTexts(engine, change, placements);
+
+    rewrites.forEach(({ plugin, cells }) => {
+      if (plugin === this) {
+        plugin.#heldFormulaTexts?.rewrite(cells);
+      } else {
+        // The other grid records no step for it, as for the rest of its rewritten formulas.
+        plugin.hot._getOperationScope().suppress(() => plugin.#heldFormulaTexts?.rewrite(cells));
+      }
+    });
+  }
+
+  /**
+   * Lists the held formula texts a change can rewrite, per grid, with the engine address each one had before
+   * the change and has after it.
+   *
+   * @param {object} change The change.
+   * @returns {Array<object>}
+   */
+  #placeHeldFormulaTexts(change: EngineStructureChange): HeldTextPlacement[] {
+    const placements: HeldTextPlacement[] = [];
+
+    getRegisteredHotInstanceList(this.engine!).forEach((hot) => {
+      const plugin = hot.getPlugin('formulas');
+
+      // A grid of another Handsontable bundle is another class, whose private members this one cannot reach.
+      if (!(plugin instanceof Formulas) || !plugin.enabled || plugin.#heldFormulaTexts === null ||
+          plugin.sheetId === null || plugin.sheetName === null) {
+        return;
+      }
+
+      const isOwnSheet = plugin.sheetId === change.sheet;
+
+      // Another grid bound to the changed sheet has its own data, which this change did not move.
+      if (isOwnSheet && plugin !== this) {
+        return;
+      }
+
+      const held = plugin.#heldFormulaTexts.list();
+
+      if (held.length === 0) {
+        return;
+      }
+
+      if (!plugin.rowAxisSyncer!.isHfOrderPhysical() || !plugin.columnAxisSyncer!.isHfOrderPhysical()) {
+        warnOnce(plugin.hot, 'formulas.heldFormulaTextNotRewritten', toSingleLine`Formulas: a row or column\x20
+          change left the committed formula of a cell with a pending value as it was, because the rows or\x20
+          columns are sorted or moved.`);
+
+        return;
+      }
+
+      const cells: HeldTextPlacement['cells'] = [];
+
+      held.forEach(([physicalRow, prop, text]) => {
+        const visualColumn = plugin.hot.propToCol(prop);
+
+        if (typeof visualColumn !== 'number' || !Number.isInteger(visualColumn)) {
+          return;
+        }
+
+        const after = { row: physicalRow, col: plugin.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn) };
+        const changedIndex = change.axis === 'row' ? after.row : after.col;
+        const indexBefore = isOwnSheet ? toIndexBeforeChange(changedIndex, change) : changedIndex;
+
+        if (after.col < 0 || indexBefore === null) {
+          return;
+        }
+
+        const before = change.axis === 'row' ? { ...after, row: indexBefore } : { ...after, col: indexBefore };
+
+        cells.push({ physicalRow, prop, text, before, after });
+      });
+
+      if (cells.length > 0) {
+        placements.push({ plugin, sheetName: plugin.sheetName, cells });
+      }
+    });
+
+    return placements;
+  }
+
+  /**
+   * Puts the held formula texts on a throwaway engine, makes the change there, and returns the ones whose text
+   * changed, per grid.
+   *
+   * @param {object} engine The engine the change was made on.
+   * @param {object} change The change.
+   * @param {Array<object>} placements The held texts, from `#placeHeldFormulaTexts()`.
+   * @returns {Array<object>}
+   */
+  #replayChangeOnHeldTexts(
+    engine: HyperFormulaEngine, change: EngineStructureChange, placements: HeldTextPlacement[],
+  ): Array<{ plugin: Formulas, cells: HeldFormulaText[] }> {
+    const prototype: unknown = Object.getPrototypeOf(engine);
+    const EngineClass: unknown = typeof prototype === 'object' && prototype !== null && 'constructor' in prototype
+      ? prototype.constructor : null;
+    const changedSheetName = engine.getSheetName(change.sheet);
+
+    if (!isEngineClass(EngineClass) || changedSheetName === undefined) {
+      return [];
+    }
+
+    // No undo history: the engine is dropped below.
+    const scratch = EngineClass.buildEmpty({ ...engine.getConfig(), undoLimit: 0 });
+
+    try {
+      engine.getSheetNames().forEach(name => scratch.addSheet(name));
+
+      const textsBefore = new Map<HeldTextPlacement['cells'][number], string | undefined>();
+      const addressOf = (sheetName: string, { row, col }: { row: number, col: number }) => (
+        { sheet: scratch.getSheetId(sheetName), row, col }
+      );
+
+      scratch.batch(() => {
+        placements.forEach(({ sheetName, cells }) => {
+          cells.forEach((cell) => {
+            scratch.setCellContents(addressOf(sheetName, cell.before), this.#readableFormula(cell.text));
+          });
+        });
+      });
+      placements.forEach(({ sheetName, cells }) => {
+        cells.forEach(cell => textsBefore.set(cell, scratch.getCellFormula(addressOf(sheetName, cell.before))));
+      });
+
+      const sheet = scratch.getSheetId(changedSheetName);
+
+      if (change.inserted !== null) {
+        if (change.axis === 'row') {
+          scratch.addRows(sheet, change.inserted);
+        } else {
+          scratch.addColumns(sheet, change.inserted);
+        }
+      } else {
+        // From the last span up, so the indexes of the spans before it still hold.
+        [...change.removed].reverse().forEach((span) => {
+          if (change.axis === 'row') {
+            scratch.removeRows(sheet, span);
+          } else {
+            scratch.removeColumns(sheet, span);
+          }
+        });
+      }
+
+      return placements.map(({ plugin, sheetName, cells }) => {
+        const rewritten: HeldFormulaText[] = [];
+
+        cells.forEach((cell) => {
+          const before = textsBefore.get(cell);
+          const after = scratch.getCellFormula(addressOf(sheetName, cell.after));
+
+          // An unchanged formula keeps the text as it was typed, not the engine's spelling of it.
+          if (after !== undefined && after !== before) {
+            rewritten.push([cell.physicalRow, cell.prop, this.#readableFormula(after)]);
+          }
+        });
+
+        return { plugin, cells: rewritten };
+      }).filter(({ cells }) => cells.length > 0);
+    } finally {
+      scratch.destroy();
+    }
+  }
 
   /**
    * Sync a change from the change-related hooks with the engine.
@@ -6619,23 +7302,71 @@ export class Formulas extends BasePlugin {
     // Past the type check, so a plain cell never ends a held recalculation.
     this.#flushEvaluation();
 
-    let cellValue = this.engine!.getCellValue(address); // Date as an integer (Excel like date).
+    valueHolder.value = this.#toGridValue(
+      this.engine!.getCellValue(address), physicalRow, physicalColumn, visualRow, visualColumn,
+    );
+  };
 
-    // The uncached read matters here: this hook fires inside bulk data reads (for example, the
+  /**
+   * Reads the value the grid shows for an engine cell of this grid's sheet, addressed by its physical row and
+   * column.
+   *
+   * @param {object} address The engine address.
+   * @param {number} physicalRow The physical row index.
+   * @param {number} physicalColumn The physical column index.
+   * @returns {*}
+   */
+  #readGridValue(address: FormulasCellAddress, physicalRow: number, physicalColumn: number): unknown {
+    return this.#toPhysicalCellGridValue(this.engine!.getCellValue(address), physicalRow, physicalColumn);
+  }
+
+  /**
+   * Turns a value the engine computed for a cell, addressed by its physical row and column, into the value the
+   * grid shows. A cell with no visual place (a row a filter trims) reads its meta by its physical indexes and
+   * stamps no coordinates on it: it has no visual index to stamp, and a stored meta keeps the ones it was drawn
+   * with.
+   *
+   * @param {*} cellValue The engine's value.
+   * @param {number} physicalRow The physical row index.
+   * @param {number} physicalColumn The physical column index.
+   * @returns {*}
+   */
+  #toPhysicalCellGridValue(cellValue: unknown, physicalRow: number, physicalColumn: number): unknown {
+    const visualRow = this.hot.toVisualRow(physicalRow);
+    const visualColumn = this.hot.toVisualColumn(physicalColumn);
+
+    if (visualRow !== null && visualColumn !== null) {
+      return this.#toGridValue(cellValue, physicalRow, physicalColumn, visualRow, visualColumn);
+    }
+
+    const metaManager = this.hot._getMetaManager();
+
+    return toGridValueOfType(cellValue, (metaManager.getCellMetaIfExists(physicalRow, physicalColumn) ??
+      metaManager.createTransientColumnMeta(physicalColumn)).type);
+  }
+
+  /**
+   * Turns a value the engine computed into the value the grid shows: a date or time cell's serial number into
+   * its date or time, and an error into its text.
+   *
+   * @param {*} cellValue The engine's value.
+   * @param {number} physicalRow The physical row index.
+   * @param {number} physicalColumn The physical column index.
+   * @param {number} visualRow The visual row index (the physical one for a cell with no visual row).
+   * @param {number} visualColumn The visual column index (the physical one for a cell with no visual column).
+   * @returns {*}
+   */
+  #toGridValue(
+    cellValue: unknown, physicalRow: number, physicalColumn: number, visualRow: number, visualColumn: number,
+  ): unknown {
+    // The uncached read matters here: `modifyData` fires inside bulk data reads (for example, the
     // filters column scan), so an eager read would materialize one meta per scanned cell.
     const cellMeta = this.hot._getMetaManager().getCellMetaUncached(
       physicalRow, physicalColumn, { visualRow, visualColumn },
     );
 
-    if (cellMeta.type === 'date' && isNumeric(cellValue)) {
-      cellValue = getDateFromExcelDate(cellValue);
-    } else if (cellMeta.type === 'time' && isNumeric(cellValue)) {
-      cellValue = getTimeFromHfTimeFraction(cellValue as number);
-    }
-
-    // If `cellValue` is an object it is expected to be an error
-    valueHolder.value = hasValueProperty(cellValue) ? cellValue.value : cellValue;
-  };
+    return toGridValueOfType(cellValue, cellMeta.type);
+  }
 
   /**
    * `afterRenderer` hook callback. Wraps the already rendered content of a `HYPERLINK` cell in an
@@ -7239,29 +7970,57 @@ export class Formulas extends BasePlugin {
    * other formulas and ranges, from the engine's dependency graph.
    *
    * @param {object[]} addresses The engine addresses to start from.
+   * @param {Function} [onCell] Called once with the address of every cell the walk reaches.
    * @returns {Set<string>}
    */
-  #collectDependentKeys(addresses: FormulasCellAddress[]) {
+  #collectDependentKeys(addresses: FormulasCellAddress[], onCell?: (address: FormulasCellAddress) => void) {
+    return this.#walkDependents(addresses, onCell).reached;
+  }
+
+  /**
+   * Walks the engine's dependency graph from the given cells, through formulas and ranges, and stops once it
+   * reached `limit` cells.
+   *
+   * @param {object[]} addresses The engine addresses to start from.
+   * @param {Function} [onCell] Called once with the address of every cell the walk reaches.
+   * @param {number} [limit] The most cells to reach.
+   * @returns {object} The keys (`toCellKey()`) of the cells reached, and whether the walk reached them all.
+   */
+  #walkDependents(
+    addresses: FormulasCellAddress[],
+    onCell?: (address: FormulasCellAddress) => void,
+    limit = Infinity,
+  ): { reached: Set<string>; isComplete: boolean } {
     const engine = this.engine!;
     const reached = new Set<string>();
     const visitedRanges = new Set<string>();
     const queue: (FormulasCellAddress | FormulasCellRange)[] = [...addresses];
 
-    while (queue.length > 0) {
-      engine.getCellDependents(queue.pop()!).forEach((dependent) => {
-        const key = 'start' in dependent
-          ? `${toCellKey(dependent.start)}:${toCellKey(dependent.end)}`
-          : toCellKey(dependent);
-        const visited = 'start' in dependent ? visitedRanges : reached;
+    let isTruncated = false;
+
+    while (queue.length > 0 && !isTruncated) {
+      for (const dependent of engine.getCellDependents(queue.pop()!)) {
+        const isRange = 'start' in dependent;
+        const key = isRange ? `${toCellKey(dependent.start)}:${toCellKey(dependent.end)}` : toCellKey(dependent);
+        const visited = isRange ? visitedRanges : reached;
 
         if (!visited.has(key)) {
+          if (!isRange && reached.size >= limit) {
+            isTruncated = true;
+            break;
+          }
+
           visited.add(key);
           queue.push(dependent);
+
+          if (onCell !== undefined && !isRange) {
+            onCell(dependent);
+          }
         }
-      });
+      }
     }
 
-    return reached;
+    return { reached, isComplete: !isTruncated };
   }
 
   /**
@@ -8658,14 +9417,16 @@ export class Formulas extends BasePlugin {
     this.#markStructureChanged();
 
     const engine = this.engine!;
+    const inserted: [number, number] = [this.rowAxisSyncer!.getHfIndexFromVisualIndex(visualRow), amount];
 
     this.#trackPeerRewrites(() => this.#writeOwnSheet(engine, () => {
       beginHeldEngineWrite(engine);
 
-      return engine.addRows(this.sheetId, [this.rowAxisSyncer!.getHfIndexFromVisualIndex(visualRow), amount]);
+      return engine.addRows(this.sheetId, inserted);
     }, 'resets'));
 
     this.#syncFormulasToSourceData();
+    this.#rewriteHeldFormulaTexts({ sheet: this.sheetId!, axis: 'row', inserted, removed: [] });
   };
 
   /**
@@ -8688,14 +9449,16 @@ export class Formulas extends BasePlugin {
     this.#markStructureChanged();
 
     const engine = this.engine!;
+    const inserted: [number, number] = [this.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn), amount];
 
     this.#trackPeerRewrites(() => this.#writeOwnSheet(engine, () => {
       beginHeldEngineWrite(engine);
 
-      return engine.addColumns(this.sheetId, [this.columnAxisSyncer!.getHfIndexFromVisualIndex(visualColumn), amount]);
+      return engine.addColumns(this.sheetId, inserted);
     }, 'resets'));
 
     this.#syncFormulasToSourceData();
+    this.#rewriteHeldFormulaTexts({ sheet: this.sheetId!, axis: 'column', inserted, removed: [] });
   };
 
   /**
@@ -8742,6 +9505,7 @@ export class Formulas extends BasePlugin {
     }, { movesCells: true }), 'resets'));
 
     this.#syncFormulasToSourceData(true);
+    this.#rewriteHeldFormulaTexts({ sheet: this.sheetId!, axis: 'row', inserted: null, removed: removedSpans });
   };
 
   /**
@@ -8772,6 +9536,7 @@ export class Formulas extends BasePlugin {
     }, { movesCells: true }), 'resets'));
 
     this.#syncFormulasToSourceData(true);
+    this.#rewriteHeldFormulaTexts({ sheet: this.sheetId!, axis: 'column', inserted: null, removed: removedSpans });
   };
 
   /**

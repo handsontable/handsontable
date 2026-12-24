@@ -8,6 +8,7 @@ import { UndoRedo } from '../../undoRedo';
 import { ColumnSorting } from '../../columnSorting';
 import { ManualRowMove } from '../../manualRowMove';
 import { TrimRows } from '../../trimRows';
+import { PendingChanges } from '../../pendingChanges';
 import { FormulaBuilder } from '../formulaBuilder';
 import { getFormulaBuilderAdapter } from '../handsontableAdapter';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
@@ -42,6 +43,7 @@ describe('FormulaBuilder state that has to follow the grid', () => {
     registerPlugin(ColumnSorting);
     registerPlugin(ManualRowMove);
     registerPlugin(TrimRows);
+    registerPlugin(PendingChanges);
     registerLanguageDictionary(deDE);
   });
 
@@ -110,6 +112,26 @@ describe('FormulaBuilder state that has to follow the grid', () => {
       grid.setDataAtCell(0, 0, '');
 
       expect(barText()).toBe('');
+    });
+
+    it('follows a held write, a discard and a commit while the PendingChanges plugin holds afterChange back', () => {
+      const grid = createGrid({ pendingChanges: true, undoRedo: true });
+      const pendingChanges = grid.getPlugin('pendingChanges');
+
+      grid.selectCell(0, 0);
+      grid.setDataAtCell(0, 0, '=1');
+
+      // `afterChange` waits for the commit, so the bar hears the write as a held change.
+      expect(barText()).toBe('=1');
+
+      pendingChanges.discard();
+
+      expect(barText()).toBe('=SUM(B1:B3)');
+
+      grid.setDataAtCell(0, 0, '=2');
+      pendingChanges.commit();
+
+      expect(barText()).toBe('=2');
     });
 
     it('stops treating the selected cell as a formula cell when a settings change gives it another editor', () => {

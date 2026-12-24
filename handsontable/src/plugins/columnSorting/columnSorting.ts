@@ -35,6 +35,7 @@ import {
   wasHeaderClickedProperly,
   warnAboutPluginsConflict,
   warnAboutPerColumnSortFixedRows,
+  keepRowsInPlace,
 } from './utils';
 import {
   HEADER_ACTION_CLASS,
@@ -1072,8 +1073,15 @@ export class ColumnSorting extends BasePlugin {
    * @private
    */
   sortByPresetSortStates(sortConfigs: SortConfig[]) {
+    // Read before the reset below: the rows a cell value layer keeps in place (the rows inserted during a
+    // PendingChanges session, which have no committed values to sort by) stay where they are on screen.
+    const keptRows = this.hot._getRowsKeptInPlace('sort');
+    const sequenceOnScreen = keptRows === null ? [] : this.hot.rowIndexMapper.getIndexesSequence();
+
     this.hot.rowIndexMapper.setIndexesSequence(this.indexesSequenceCache!.getValues());
 
+    // A cleared sort needs no such step: the unsorted order holds each kept row at the position it has on
+    // screen, because an insert takes that position in it and a sort made since left the row there.
     if (sortConfigs.length === 0) {
       return;
     }
@@ -1135,7 +1143,9 @@ export class ColumnSorting extends BasePlugin {
 
     // A plain `number[]`, never the typed array - `IndexesSequence.setValues()` stores whatever
     // array type it is handed.
-    this.hot.rowIndexMapper.setIndexesSequence(newIndexesSequence);
+    this.hot.rowIndexMapper.setIndexesSequence(keptRows === null
+      ? newIndexesSequence
+      : keepRowsInPlace(newIndexesSequence, sequenceOnScreen, keptRows));
   }
 
   /**
@@ -1180,11 +1190,15 @@ export class ColumnSorting extends BasePlugin {
     // the accessor resolves them once; it falls back to the per-cell path, value for value, whenever
     // anything on the read path could transform a value. The physical rows the loop above computed
     // are handed over rather than translated a second time inside every read.
-    const columnValues: unknown[][] = arrayMap(
+    // The read runs on the committed values when a value overlay says sorting reads them (PendingChanges:
+    // an edited row keeps its place until commit). Without an overlay it is a plain call, and with one it
+    // turns the accessor's fast loop back on. One call for every sorted column, so the overlay is asked
+    // once per sort.
+    const columnValues: unknown[][] = this.hot._runOnCommittedValues('sort', () => arrayMap(
       sortConfigs,
       (sortConfig: SortConfig) =>
         (this.hot as HotInstanceInternal)._getDataAtColumnForRows(sortConfig.column, physicalRows)
-    );
+    ));
 
     return { physicalRows, columnValues, highestPhysicalIndex };
   }

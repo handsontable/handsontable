@@ -6,17 +6,52 @@ import { isDataAccessorFn } from './dataSource';
 import type { DataAccessorFn } from './dataSource';
 
 /**
- * One cell value change, addressed by physical row and by prop. Both values are SOURCE values – what
- * the data source stored before and after the write – never the values a change hook reports: those
- * have passed through `valueGetter`/`valueSetter` and `modifyData`, so writing one back into the
- * source would store the display value (a key/value autocomplete cell would get its label instead of
- * its key).
+ * What the cell value overlay held around a write it took: whether it held a value for the cell before the
+ * write and after it. An undo puts the cell back to the first state, a redo to the second.
+ */
+export interface OverlayCellState {
+  readonly heldBefore: boolean;
+  readonly heldAfter: boolean;
+}
+
+/**
+ * The four states, by `heldBefore` and then `heldAfter`. Shared and frozen, so a journaled change the
+ * overlay took allocates nothing for its state.
+ */
+const OVERLAY_CELL_STATES: ReadonlyArray<ReadonlyArray<OverlayCellState>> = [false, true].map(heldBefore => (
+  [false, true].map(heldAfter => Object.freeze({ heldBefore, heldAfter }))
+));
+
+/**
+ * Returns the shared state object for a write the overlay took.
+ *
+ * @param {boolean} heldBefore Whether the overlay held the cell before the write.
+ * @param {boolean} heldAfter Whether it holds the cell after the write.
+ * @returns {OverlayCellState}
+ */
+export function getOverlayCellState(heldBefore: boolean, heldAfter: boolean): OverlayCellState {
+  return OVERLAY_CELL_STATES[Number(heldBefore)][Number(heldAfter)];
+}
+
+/**
+ * One cell value change, addressed by physical row and by prop. Both values are RAW values – what the
+ * cell stored before and after the write – never the values a change hook reports: those have passed
+ * through `valueGetter`/`valueSetter` and `modifyData`, so writing one back would store the display
+ * value (a key/value autocomplete cell would get its label instead of its key). They are what the data
+ * source stored, unless `overlay` says the value overlay took the write.
  */
 export interface CellDelta {
   physicalRow: number;
   prop: string | number | DataAccessorFn;
   oldValue: unknown;
   newValue: unknown;
+  /**
+   * Set when the registered cell value overlay took the write (`CellValueOverlay#write()` answered `true`),
+   * so the data source did not change. `oldValue` and `newValue` are then what the cell SHOWED before and
+   * after the write, and a replay goes to `CellValueOverlay#restoreCell()`, never to the data source. Without
+   * it both values are source values, also for a write the overlay declined to a cell it holds.
+   */
+  overlay?: OverlayCellState;
 }
 
 /**
@@ -419,4 +454,41 @@ export function recordRemovedColumns(hot: HotInstance, dataSource: unknown[], ph
     metas,
     atAxisEnd: isAxisEnd(physicalIndexes, hot.columnIndexMapper.getNumberOfIndexes()),
   });
+}
+
+/**
+ * Returns a journal without the cell changes a value overlay took. Used when steps recorded over an
+ * overlay become one step that describes the data source only. Entries are shared, not copied, unless
+ * changes were taken out of them; such an entry keeps its other fields, and an entry left with no change
+ * is dropped. The input is never changed.
+ *
+ * @param {JournalOp[]} journal The journal.
+ * @param {Function} [isKept] Narrows which overlay changes are taken out: called with the entry, an overlay change
+ *   and its index in the entry, it keeps the change when it returns `true`. Every overlay change goes by default.
+ * @returns {JournalOp[]}
+ */
+export function stripOverlayChanges(
+  journal: JournalOp[],
+  isKept: (op: CellsJournalOp, delta: CellDelta, index: number) => boolean = () => false,
+): JournalOp[] {
+  const stripped: JournalOp[] = [];
+
+  journal.forEach((op) => {
+    if (op.type !== 'cells') {
+      stripped.push(op);
+
+      return;
+    }
+
+    const changes = op.changes.filter((delta, index) => delta.overlay === undefined || isKept(op, delta, index));
+
+    if (changes.length === op.changes.length) {
+      stripped.push(op);
+
+    } else if (changes.length > 0) {
+      stripped.push({ ...op, changes });
+    }
+  });
+
+  return stripped;
 }
