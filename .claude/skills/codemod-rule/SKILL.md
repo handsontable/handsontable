@@ -1,6 +1,6 @@
 ---
 name: codemod-rule
-description: Use when a change in the Handsontable monorepo is breaking, deprecates something, renames a public name, or adds or rewords a section of the draft migration guide, and whenever the `Checks / codemod rule` job is red ("codemod rule gate", "no codemod rule", "add a codemod rule", "notAutomated entry", "[no codemod rule: ...]"). Decides between a rewrite rule, a report rule, a `notAutomated` entry, and the description marker, and gives the tested recipe for each in `codemod/versions/<draft>/`.
+description: 'Use when a change in the Handsontable monorepo is breaking, deprecates something, renames a public name, or adds or rewords a section of the draft migration guide, and whenever the `Checks / codemod rule` job is red ("codemod rule gate", "no codemod rule", "add a codemod rule", "notAutomated entry", "[no codemod rule: ...]"). Decides between a rewrite rule, a report rule, a `notAutomated` entry, and the description marker, and gives the tested recipe for each in `codemod/versions/<draft>/`.'
 ---
 
 # Codemod rule for a change users must react to
