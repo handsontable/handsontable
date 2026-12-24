@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-24T02:16:01.492Z",
+  "generatedAt": "2026-12-24T04:13:28.327Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 277,
     "needsTicket": 54,
     "quarantined": 1,
-    "entries": 1834
+    "entries": 1840
   },
   "rows": [
     {
@@ -1715,11 +1715,11 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 13,
-      "count30": 13,
-      "countAll": 13,
-      "runs30": 8,
-      "flakyRuns30": 8,
+      "count7": 15,
+      "count30": 15,
+      "countAll": 15,
+      "runs30": 9,
+      "flakyRuns30": 9,
       "branches30": 4,
       "nightlyRuns30": 0,
       "openBranches30": 4,
@@ -1727,7 +1727,9 @@
         "e2e-classic",
         "e2e-classic-min",
         "e2e-horizon",
-        "e2e-main"
+        "e2e-horizon-min",
+        "e2e-main",
+        "e2e-main-min"
       ],
       "statuses": [
         "flaky"
@@ -1735,10 +1737,10 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-23T16:53:33Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51373467791/attempts/2",
-        "branch": "feature/DEV-4472_Cross-Realm-Instanceof",
-        "leg": "e2e-main",
+        "seenAt": "2026-12-24T04:12:00Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51501750515",
+        "branch": "develop",
+        "leg": "e2e-horizon-min",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
@@ -2020,10 +2022,10 @@
       "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
       "line": null,
       "title": "Comments Styling using configuration object: `{\"htmlDir\":\"ltr\",\"layoutDirection\":\"inherit\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
-      "count7": 6,
-      "count30": 6,
-      "countAll": 6,
-      "runs30": 3,
+      "count7": 8,
+      "count30": 8,
+      "countAll": 8,
+      "runs30": 4,
       "flakyRuns30": 0,
       "branches30": 1,
       "nightlyRuns30": 0,
@@ -2040,8 +2042,8 @@
       ],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-23T04:14:35Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51239157718",
+        "seenAt": "2026-12-24T04:12:00Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51501750515",
         "branch": "develop",
         "leg": "UMD (theme: horizon)",
         "status": "failed",
@@ -2056,10 +2058,10 @@
       "file": "handsontable/src/plugins/comments/__tests__/comments.spec.js",
       "line": null,
       "title": "Comments Styling using configuration object: `{\"htmlDir\":\"rtl\",\"layoutDirection\":\"ltr\"}` should display the comment editor on the top-left of the cell when there is not enough space of the bottom-right (without scrollbars)",
-      "count7": 6,
-      "count30": 6,
-      "countAll": 6,
-      "runs30": 3,
+      "count7": 8,
+      "count30": 8,
+      "countAll": 8,
+      "runs30": 4,
       "flakyRuns30": 0,
       "branches30": 1,
       "nightlyRuns30": 0,
@@ -2076,8 +2078,8 @@
       ],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-23T04:14:35Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51239157718",
+        "seenAt": "2026-12-24T04:12:00Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51501750515",
         "branch": "develop",
         "leg": "UMD (theme: horizon)",
         "status": "failed",
