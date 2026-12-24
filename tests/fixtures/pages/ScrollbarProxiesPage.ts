@@ -419,6 +419,25 @@ export class ScrollbarProxiesPage {
   }
 
   /**
+   * Turns the mouse wheel over a proxy's center and reports whether the grid canceled the event.
+   *
+   * @param {Axis} axis Which proxy.
+   * @param {number} delta The wheel delta along that axis.
+   * @returns {Promise<boolean>}
+   */
+  async isWheelOverProxyCanceled(axis: Axis, delta: number): Promise<boolean> {
+    // The listener has to be in place before the wheel turns, so its promise is parked on the window.
+    await this.page.evaluate(() => {
+      (window as unknown as { htNextWheel: Promise<boolean> }).htNextWheel = new Promise((resolve) => {
+        window.addEventListener('wheel', event => resolve(event.defaultPrevented), { once: true, passive: true });
+      });
+    });
+    await this.wheelOverProxy(axis, delta);
+
+    return this.page.evaluate(() => (window as unknown as { htNextWheel: Promise<boolean> }).htNextWheel);
+  }
+
+  /**
    * Starts counting the offset writes a script makes to either proxy. The browser's own scroll of a
    * dragged thumb is not a property write and is not counted.
    */

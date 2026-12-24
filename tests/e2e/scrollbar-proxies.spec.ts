@@ -232,6 +232,16 @@ test.describe('scrollbars beside the scrolling area', { tag: THEMES_TAG }, () =>
     }, { message: 'the grid and the bar scrolled together' }).toBe(true);
   });
 
+  test('keep a sideways wheel over the horizontal bar at the edge of the grid', async({ page, theme, bundle }) => {
+    const grid = new ScrollbarProxiesPage(page, theme, bundle);
+
+    await grid.goto({ headers: 'both', ft: 1, fs: 1 });
+
+    expect(await grid.isWheelOverProxyCanceled('horizontal', -100)).toBe(true);
+    // The other axis still chains to the page.
+    expect(await grid.isWheelOverProxyCanceled('vertical', -100)).toBe(false);
+  });
+
   test('drag a bar\'s thumb without moving it from script, and keep the selection', async({ page, theme, bundle }) => {
     const grid = new ScrollbarProxiesPage(page, theme, bundle);
 
