@@ -253,6 +253,18 @@ test.describe('features that read a selection of several ranges', { tag: CROSS_B
       expect(await rowAfterClear()).toEqual(['A1', 'B1', 'C1', null, 'E1', 'F1']);
     });
 
+    test('leaves a read-only column of the selection alone', async() => {
+      await grid.initGrid({
+        contextMenu: ['clear_column'],
+        columns: [{}, { readOnly: true }, {}, {}, {}, {}],
+      });
+      await grid.selectColumnHeaders([1, 3]);
+      await grid.openContextMenuOn(grid.columnHeader(3));
+      await grid.clickContextMenuItem('Clear column');
+
+      expect(await rowAfterClear()).toEqual(['A1', 'B1', 'C1', null, 'E1', 'F1']);
+    });
+
     test('clears every header range from the column menu opened by keyboard', async({ page }) => {
       await grid.initGrid({ dropdownMenu: true });
       await grid.selectColumnHeaders([1, 3]);
