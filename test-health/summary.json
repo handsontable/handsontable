@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-28T09:13:38.337Z",
+  "generatedAt": "2026-12-28T11:18:13.610Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 275,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1845
+    "entries": 1844
   },
   "rows": [
     {
@@ -1788,11 +1788,11 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
-      "count7": 7,
-      "count30": 8,
-      "countAll": 8,
-      "runs30": 6,
-      "flakyRuns30": 6,
+      "count7": 8,
+      "count30": 9,
+      "countAll": 9,
+      "runs30": 7,
+      "flakyRuns30": 7,
       "branches30": 3,
       "nightlyRuns30": 0,
       "openBranches30": 3,
@@ -1808,9 +1808,9 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-28T08:38:01Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52189874361/attempts/3",
-        "branch": "chore/eslint-plugin-jsdoc-65",
+        "seenAt": "2026-12-28T11:17:09Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52274768653",
+        "branch": "develop",
         "leg": "e2e-classic",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
@@ -6828,7 +6828,7 @@
       "title": "cross-realm width-only grid: the engine must agree with itself about the owner › keeps the top clone aligned while an arrow key scrolls the holder",
       "count7": 0,
       "count30": 0,
-      "countAll": 7,
+      "countAll": 6,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -9175,7 +9175,7 @@
       "title": "js-only/editors/handsontable/rtl/position-scrolled-viewport-2",
       "count7": 0,
       "count30": 0,
-      "countAll": 3,
+      "countAll": 2,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
