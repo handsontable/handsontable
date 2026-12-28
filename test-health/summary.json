@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-28T08:20:23.449Z",
+  "generatedAt": "2026-12-28T08:38:54.893Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 275,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1845
+    "entries": 1847
   },
   "rows": [
     {
@@ -1344,6 +1344,44 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "tier": "playwright",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 804,
+      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "count7": 13,
+      "count30": 17,
+      "countAll": 17,
+      "runs30": 10,
+      "flakyRuns30": 10,
+      "branches30": 5,
+      "nightlyRuns30": 0,
+      "openBranches30": 5,
+      "legs": [
+        "e2e-classic",
+        "e2e-classic-min",
+        "e2e-horizon",
+        "e2e-horizon-min",
+        "e2e-main",
+        "e2e-main-min"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-28T08:38:01Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52189874361/attempts/3",
+        "branch": "chore/eslint-plugin-jsdoc-65",
+        "leg": "e2e-horizon",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "visual|visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts|js-only/filters/tab-navigation-through-action-buttons-1",
       "tier": "visual",
       "file": "visual-tests/tests/js-only/filters/tab-navigation-through-action-buttons.spec.ts",
@@ -1677,44 +1715,6 @@
       "needsTicket": true
     },
     {
-      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "tier": "playwright",
-      "file": "e2e/comment-popup.spec.ts",
-      "line": 804,
-      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 12,
-      "count30": 16,
-      "countAll": 16,
-      "runs30": 10,
-      "flakyRuns30": 10,
-      "branches30": 5,
-      "nightlyRuns30": 0,
-      "openBranches30": 5,
-      "legs": [
-        "e2e-classic",
-        "e2e-classic-min",
-        "e2e-horizon",
-        "e2e-horizon-min",
-        "e2e-main",
-        "e2e-main-min"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-28T08:19:24Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52189874361/attempts/2",
-        "branch": "chore/eslint-plugin-jsdoc-65",
-        "leg": "e2e-horizon",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
       "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
       "tier": "playwright",
       "file": "e2e/side-layout-slots.spec.ts",
@@ -1783,6 +1783,42 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
+      "tier": "playwright",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 804,
+      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
+      "count7": 7,
+      "count30": 8,
+      "countAll": 8,
+      "runs30": 6,
+      "flakyRuns30": 6,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "e2e-classic",
+        "e2e-classic-min",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-28T08:38:01Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52189874361/attempts/3",
+        "branch": "chore/eslint-plugin-jsdoc-65",
+        "leg": "e2e-classic",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
       "tier": "playwright",
       "file": "e2e/filters-value-list-semantics.spec.ts",
@@ -1812,42 +1848,6 @@
         "leg": "e2e-firefox",
         "status": "flaky",
         "error": "Error: expect(locator).toBeFocused() failed",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
-      "tier": "playwright",
-      "file": "e2e/comment-popup.spec.ts",
-      "line": 804,
-      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
-      "count7": 6,
-      "count30": 7,
-      "countAll": 7,
-      "runs30": 6,
-      "flakyRuns30": 6,
-      "branches30": 3,
-      "nightlyRuns30": 0,
-      "openBranches30": 3,
-      "legs": [
-        "e2e-classic",
-        "e2e-classic-min",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-28T08:19:24Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52189874361/attempts/2",
-        "branch": "chore/eslint-plugin-jsdoc-65",
-        "leg": "e2e-classic",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": true
