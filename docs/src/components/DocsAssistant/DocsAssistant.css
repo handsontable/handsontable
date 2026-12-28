@@ -182,47 +182,6 @@
   color: var(--sl-color-gray-2);
   line-height: 1.5;
 }
-.da-suggestions {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  border-top: 1px solid var(--sl-color-gray-5);
-  border-left: 1px solid var(--sl-color-gray-5);
-}
-.da-suggestion {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0.5rem;
-  background: none;
-  border: 0;
-  border-right: 1px solid var(--sl-color-gray-5);
-  border-bottom: 1px solid var(--sl-color-gray-5);
-  border-radius: 0;
-  padding: 0.75rem 1rem;
-  font-size: 0.875rem;
-  text-align: left;
-  cursor: pointer;
-  color: var(--sl-color-white);
-  font-family: inherit;
-  transition: background-color 0.15s;
-}
-.da-suggestion:hover:not(:disabled) {
-  background: var(--sl-color-hover-bg, var(--sl-color-gray-6));
-}
-.da-suggestion:hover:not(:disabled) .da-suggestion-arrow {
-  color: var(--sl-color-white);
-}
-.da-suggestion:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.da-suggestion-arrow {
-  color: var(--sl-color-gray-3);
-  font-size: 1.1rem;
-  transition: color 0.15s;
-}
-
 /* Messages */
 .da-msg {
   display: flex;
@@ -555,54 +514,68 @@
 }
 
 /* Error */
+/* Error: a danger callout in the docs style (square, left bar, Starlight red tokens). */
 .da-error {
-  background: rgba(200, 30, 30, 0.06);
-  border: 1px solid rgba(200, 30, 30, 0.25);
-  color: #b91c1c;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  font-size: 0.85rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem 0.625rem calc(1rem - 3px);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--sl-color-white);
+  background: var(--sl-color-red-low);
+  border-left: 3px solid var(--sl-color-red);
+  border-radius: 0;
 }
 .da-error-retry {
-  background: none;
-  border: 1px solid rgba(200, 30, 30, 0.3);
-  color: #b91c1c;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.25rem 0.25rem;
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sl-color-white);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
 }
 .da-error-retry:hover {
-  background: rgba(200, 30, 30, 0.1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.da-error-retry:focus-visible {
+  outline: 2px solid var(--sl-color-focus-ring);
+  outline-offset: 2px;
 }
 
 /* ── Composer ───────────────────────────────────────────────────────── */
 
+/* SU-1306: the input is a framed box inset from the panel edges, so it reads as the main action. */
 .da-composer {
-  padding: 0;
-  border-top: 1px solid var(--sl-color-gray-5);
+  padding: 0 1rem;
   background: var(--sl-color-bg);
 }
 .da-input-wrap {
   position: relative;
   display: flex;
-  border: 0;
+  /* gray-3 keeps the edge at 3:1 or more from the panel in both themes (WCAG 1.4.11). */
+  border: 1px solid var(--sl-color-gray-3);
   border-radius: 0;
   background: var(--sl-color-bg);
   width: 100%;
   box-sizing: border-box;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+.da-input-wrap:hover {
+  border-color: var(--sl-color-gray-2);
+}
 .da-input-wrap:focus-within {
-  border-color: transparent;
+  border-color: var(--sl-color-focus-ring);
+  box-shadow: 0 0 0 1px var(--sl-color-focus-ring);
   outline: 0 !important;
   outline-offset: 0 !important;
 }
@@ -610,12 +583,6 @@
    text field to the whole block, so the strip sits inside it. */
 .da-input-wrap.has-support-strip {
   flex-direction: column;
-}
-.da-input-wrap.has-support-strip:focus-within {
-  box-shadow: inset 0 0 0 1px var(--sl-color-focus-ring);
-}
-.da-input-wrap.has-support-strip .da-input:focus {
-  box-shadow: none;
 }
 .da-support-strip {
   display: flex;
@@ -712,9 +679,9 @@
 .da-input:hover {
   background: var(--sl-color-hover-bg, var(--sl-color-gray-6));
 }
+/* The focus ring is drawn by .da-input-wrap:focus-within, around the whole box. */
 .da-input:focus {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--sl-color-focus-ring);
 }
 .da-input::placeholder {
   color: var(--sl-color-gray-3);

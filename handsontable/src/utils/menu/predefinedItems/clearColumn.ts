@@ -33,35 +33,42 @@ export default function clearColumnItem() {
     },
     callback(this: HotInstance, key: string, selection?: ClearColumnSelection[]) {
       // A menu click passes the selection. `executeCommand()` passes nothing, so read it off the instance.
-      const [range] = selection?.length ? selection : getSelection(this);
+      let ranges = selection?.length ? selection : getSelection(this);
 
-      if (!range) {
-        return;
+      // Several ranges (Ctrl/Cmd+click): clear the ones made from a column header and leave cell ranges out.
+      if (ranges.length > 1) {
+        ranges = ranges.filter((_, layer) =>
+          this.selection.isSelectedByColumnHeader(layer) && !this.selection.isSelectAllLayer(layer));
       }
 
-      const { col: startColumn, row: startRow } = range.start;
-      const { col: endColumn, row: lastRow } = range.end;
+      const clearRange = ({ start, end }: ClearColumnSelection) => {
+        const { col: startColumn, row: startRow } = start;
+        const { col: endColumn, row: lastRow } = end;
 
-      if (startColumn === null || endColumn === null) {
-        return;
-      }
+        if (startColumn === null || endColumn === null) {
+          return;
+        }
 
-      const endRow = Math.max(startRow ?? 0, lastRow ?? 0);
-      const clearVisibleRows = () => {
-        if (this.countRows()) {
-          this.populateFromArray(0, startColumn, [[null]], endRow, endColumn, SOURCE);
+        const endRow = Math.max(startRow ?? 0, lastRow ?? 0);
+        const clearVisibleRows = () => {
+          if (this.countRows()) {
+            this.populateFromArray(0, startColumn, [[null]], endRow, endColumn, SOURCE);
+          }
+        };
+        const nestedRows = this.getPlugin('nestedRows');
+
+        if (nestedRows?.enabled) {
+          // The rows of a collapsed parent are trimmed, so the visual clear never reaches them. Nested
+          // Rows clears them by row object, in the same undo step (DEV-150).
+          nestedRows.clearCollapsedRows(endRow, startColumn, endColumn, SOURCE, clearVisibleRows);
+
+        } else {
+          clearVisibleRows();
         }
       };
-      const nestedRows = this.getPlugin('nestedRows');
 
-      if (nestedRows?.enabled) {
-        // The rows of a collapsed parent are trimmed, so the visual clear never reaches them. Nested
-        // Rows clears them by row object, in the same undo step (DEV-150).
-        nestedRows.clearCollapsedRows(endRow, startColumn, endColumn, SOURCE, clearVisibleRows);
-
-      } else {
-        clearVisibleRows();
-      }
+      // One undo step for all the ranges.
+      this.runOperation('change', () => ranges.forEach(clearRange), SOURCE);
     },
     disabled(this: HotInstance) {
       const range = this.getSelectedRangeActive();

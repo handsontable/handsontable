@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed \"Clear column\" clearing only the first of several selected columns.",
+  "type": "fixed",
+  "issueOrPR": 14723,
+  "breaking": false,
+  "framework": "none"
+}

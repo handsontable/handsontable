@@ -2,12 +2,12 @@ import { test, expect, CROSS_BROWSER_TAG } from '../fixtures/test';
 import { NonContiguousSelectionPage } from '../fixtures/pages/NonContiguousSelectionPage';
 
 /**
- * A Ctrl/Cmd+click selection holds several ranges, and three features used to read only the active
- * one: "Hide columns" and "Hide rows" hid that range alone, "Merge cells" (the context menu and
- * Ctrl+M) merged it alone, and a header drag moved its columns or rows alone. The other ranges were
- * ignored without a word.
+ * A Ctrl/Cmd+click selection holds several ranges, and some features used to read only one of them:
+ * "Clear column" cleared the first range alone, "Hide columns" and "Hide rows" hid the active range
+ * alone, "Merge cells" (the context menu and Ctrl+M) merged it alone, and a header drag moved its
+ * columns or rows alone. The other ranges were ignored without a word.
  *
- * Hiding now covers every range selected by its header. Merging and moving refuse a selection of
+ * Clearing and hiding now cover every range selected by its header. Merging and moving refuse a selection of
  * several ranges, as spreadsheet applications do: there is no one block to merge, and no one place to
  * put several separate columns or rows. A single range keeps working as before, which every group
  * proves with a control.
@@ -213,6 +213,65 @@ test.describe('features that read a selection of several ranges', { tag: CROSS_B
       await page.keyboard.press('Control+m');
 
       expect(await grid.mergedAreas()).toEqual([]);
+    });
+  });
+
+  test.describe('clearing', () => {
+    const rowAfterClear = () => grid.firstRow();
+
+    test('clears every column of a Ctrl/Cmd+click header selection, in one undo step', async({ page }) => {
+      await grid.initGrid({ contextMenu: ['clear_column'] });
+      await grid.selectColumnHeaders([1, 3]);
+      await grid.openContextMenuOn(grid.columnHeader(3));
+      await grid.clickContextMenuItem('Clear column');
+
+      expect(await rowAfterClear()).toEqual(['A1', null, 'C1', null, 'E1', 'F1']);
+
+      await page.keyboard.press('ControlOrMeta+z');
+
+      expect(await rowAfterClear()).toEqual(['A1', 'B1', 'C1', 'D1', 'E1', 'F1']);
+    });
+
+    test('clears the header ranges and leaves a cell range alone', async() => {
+      await grid.initGrid({ contextMenu: ['clear_column'] });
+      await grid.selectColumnHeaders([1]);
+      await grid.cell(5, 4).click({ modifiers: ['ControlOrMeta'] });
+      await grid.columnHeader(3).click({ modifiers: ['ControlOrMeta'] });
+      await grid.openContextMenuOn(grid.columnHeader(3));
+      await grid.clickContextMenuItem('Clear column');
+
+      expect(await rowAfterClear()).toEqual(['A1', null, 'C1', null, 'E1', 'F1']);
+    });
+
+    test('clears only the clicked column after a select-all and a Ctrl/Cmd+click on its header', async() => {
+      await grid.initGrid({ contextMenu: ['clear_column'] });
+      await grid.clickCorner();
+      await grid.columnHeader(3).click({ modifiers: ['ControlOrMeta'] });
+      await grid.openContextMenuOn(grid.columnHeader(3));
+      await grid.clickContextMenuItem('Clear column');
+
+      expect(await rowAfterClear()).toEqual(['A1', 'B1', 'C1', null, 'E1', 'F1']);
+    });
+
+    test('leaves a read-only column of the selection alone', async() => {
+      await grid.initGrid({
+        contextMenu: ['clear_column'],
+        columns: [{}, { readOnly: true }, {}, {}, {}, {}],
+      });
+      await grid.selectColumnHeaders([1, 3]);
+      await grid.openContextMenuOn(grid.columnHeader(3));
+      await grid.clickContextMenuItem('Clear column');
+
+      expect(await rowAfterClear()).toEqual(['A1', 'B1', 'C1', null, 'E1', 'F1']);
+    });
+
+    test('clears every header range from the column menu opened by keyboard', async({ page }) => {
+      await grid.initGrid({ dropdownMenu: true });
+      await grid.selectColumnHeaders([1, 3]);
+      await page.keyboard.press('Shift+Alt+ArrowDown');
+      await page.locator('.htDropdownMenu:visible').getByRole('menuitem', { name: 'Clear column' }).click();
+
+      expect(await rowAfterClear()).toEqual(['A1', null, 'C1', null, 'E1', 'F1']);
     });
   });
 
