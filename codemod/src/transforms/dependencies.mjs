@@ -15,6 +15,7 @@ import {
   CORE_PACKAGES, hasOwnWrapperNumbers, isBeforeSharedNumbers, lineBelowFrom, minimumOfRange, oldestLineOfWrapper,
 } from '../versions.mjs';
 import { registersAllModules } from './detect.mjs';
+import { mentionOf } from './package-rename.mjs';
 
 /**
  * A path that names a test, a mock, or a story.
@@ -344,6 +345,19 @@ function declaredAbove(ctx, name) {
 }
 
 /**
+ * The hosts of an item, as a list. `handsontable-pro` counts as `handsontable`: a Pro range that the tool cannot raise
+ * stays in the file under its old name, and the project needs the same packages.
+ *
+ * @param {string|string[]|undefined} names One name or several.
+ * @returns {string[]} The names.
+ */
+function hostsOf(names) {
+  const list = [names].flat().filter(Boolean);
+
+  return list.includes('handsontable') ? [...new Set([...list, ...CORE_PACKAGES])] : list;
+}
+
+/**
  * Tell whether the `package.json` declares at least one package of a list.
  *
  * @param {object} manifest The parsed `package.json`.
@@ -351,7 +365,7 @@ function declaredAbove(ctx, name) {
  * @returns {boolean} `true` when no condition is set or one of the names is declared.
  */
 function dependsOnAny(manifest, names) {
-  const list = [names].flat().filter(Boolean);
+  const list = hostsOf(names);
 
   return list.length === 0 || list.some(name => declares(manifest, name));
 }
@@ -636,17 +650,20 @@ function overriddenPackage(key, names) {
 }
 
 /**
- * Visit every entry of `overrides`, `resolutions`, and `pnpm.overrides` that names one of the packages.
+ * Visit every entry of `overrides`, `resolutions`, and `pnpm.overrides` whose key names one of the packages.
  *
  * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
  * @param {string[]} names The package names.
  * @param {(pin: {label: string, name: string, value: string}) => void} callback Called with the place of the entry
  * (`overrides["handsontable"]`), the package, and the value.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.aliases] Also visit an entry whose value is an `npm:` alias of one of the packages.
  * @returns {void}
  */
-function eachPin(ctx, names, callback) {
+function eachPin(ctx, names, callback, { aliases = false } = {}) {
   const visit = (label, key, value, inherited = null) => {
-    const name = inherited ?? overriddenPackage(key, names);
+    const alias = aliases && typeof value === 'string' ? NPM_ALIAS.exec(value.trim())?.[1] : undefined;
+    const name = inherited ?? overriddenPackage(key, names) ?? names.find(item => item === alias);
 
     if (isObject(value)) {
       Object.entries(value).forEach(([childKey, child]) => {
@@ -688,6 +705,10 @@ function renameObstacle(ctx, section, range, to, target) {
   }
 
   if (typeof beside === 'string') {
+    if (belowLineOf(ctx, section, to, beside)) {
+      return `stands next to ${to} "${redact(beside)}", which is below --from ${ctx.fromText}`;
+    }
+
     return canRaise(beside) ? null : `stands next to ${to} "${redact(beside)}", which the tool cannot raise`;
   }
 
@@ -698,6 +719,66 @@ function renameObstacle(ctx, section, range, to, target) {
   }
 
   return canRaise(range) ? null : 'is not a range the tool can raise';
+}
+
+/**
+ * The keys of a `package.json` that describe the project, or that list its own folders. A package name in one of them
+ * loads nothing.
+ */
+const DESCRIPTIVE_KEYS = new Set(['name', 'version', 'description', 'keywords', 'homepage', 'bugs', 'repository',
+  'license', 'author', 'contributors', 'workspaces']);
+
+/**
+ * The parts of a `package.json` that can name a package outside the dependency sections: `scripts`, `jest`,
+ * `bundledDependencies`, `pnpm.patchedDependencies`, and so on.
+ *
+ * @param {object} manifest The parsed `package.json`.
+ * @returns {Array<[string, unknown]>} The name of each part and its value.
+ */
+function placesOf(manifest) {
+  return Object.entries(manifest)
+    .filter(([key]) => !SECTIONS.includes(key) && !DESCRIPTIVE_KEYS.has(key))
+    .flatMap(([key, value]) => (key === 'pnpm' && isObject(value)
+      ? Object.entries(value).map(([child, item]) => [`pnpm.${child}`, item]) : [[key, value]]));
+}
+
+/**
+ * Every key and every string of a JSON value.
+ *
+ * @param {unknown} value The value.
+ * @returns {string[]} The texts.
+ */
+function stringsOf(value) {
+  if (typeof value === 'string') {
+    return [value];
+  }
+
+  if (Array.isArray(value)) {
+    return value.flatMap(stringsOf);
+  }
+
+  return isObject(value) ? Object.entries(value).flatMap(([key, child]) => [key, ...stringsOf(child)]) : [];
+}
+
+/**
+ * Report the Pro packages whose range is below `--from`. A run that starts above 6 selects no rule that knows their
+ * names, and it reads no file that imports one, so without this entry it would end with an empty report.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @returns {void}
+ */
+function reportOldBelowFrom(ctx) {
+  for (const section of SECTIONS) {
+    for (const [name, range] of Object.entries(sectionOf(ctx.root, section))) {
+      const isOld = name === 'handsontable-pro' || name.startsWith('@handsontable-pro/');
+      const line = isOld && typeof range === 'string'
+        ? belowLineOf(ctx, section, name.replace('handsontable-pro', 'handsontable'), range) : null;
+
+      if (line) {
+        reportBelowFrom(ctx, { name, range, line });
+      }
+    }
+  }
 }
 
 /**
@@ -728,10 +809,8 @@ function renamePackages(ctx, rule) {
         continue;
       }
 
-      const line = belowLineOf(ctx, section, to, range);
-
-      if (line) {
-        reportBelowFrom(ctx, { name: from, range, line });
+      // reportOldBelowFrom() reports it.
+      if (belowLineOf(ctx, section, to, range)) {
         continue;
       }
 
@@ -762,9 +841,23 @@ function renamePackages(ctx, rule) {
     }
   }
 
+  const pinned = new Set();
+
   eachPin(ctx, Object.keys(renames), ({ label, name, value }) => {
-    report(name, `pin:${label}`, `${label} pins ${name} to "${redact(value)}", and the tool does not edit `
-      + `${label.replace(/\[.*$/s, '')}.`);
+    const container = label.replace(/\[.*$/s, '');
+
+    pinned.add(container);
+    report(name, `pin:${label}`,
+      `${label} pins ${name} to "${redact(value)}", and the tool does not edit ${container}.`);
+  }, { aliases: true });
+
+  placesOf(ctx.root).filter(([place]) => !pinned.has(place)).forEach(([place, value]) => {
+    const text = stringsOf(value);
+    const from = Object.keys(renames).find(name => text.some(item => mentionOf(name).test(item)));
+
+    if (from) {
+      report(from, `place:${place}`, `${place} names ${from}, and the tool does not edit ${place}.`);
+    }
   });
 
   for (const section of SECTIONS) {
@@ -991,7 +1084,7 @@ function addPackages(ctx, rule) {
       continue;
     }
 
-    const hosts = [item.onlyIfDependsOn].flat().filter(Boolean);
+    const hosts = hostsOf(item.onlyIfDependsOn);
     const section = ADD_SECTIONS.find(candidate => hosts.some(host => host in sectionOf(ctx.root, candidate)))
       ?? (hosts.some(host => host in sectionOf(ctx.root, 'optionalDependencies')) ? 'dependencies' : null);
 
@@ -1412,6 +1505,7 @@ const dependencies = {
     }
 
     for (const rule of rules) {
+      reportOldBelowFrom(ctx);
       renamePackages(ctx, rule);
       bump(ctx, rule);
       reportPins(ctx, rule);

@@ -211,6 +211,11 @@ describe('the version of a project on handsontable-pro', () => {
     ['a Pro package in a monorepo on 19.0', root19, '6.2.3', ['packages/legacy']],
     ['a Pro package below a root that declares nothing',
       { 'package.json': json({ private: true }), 'packages/legacy/package.json': declared['package.json'] }, '6.2.3'],
+    ['an installed Pro package whose range names no version, below a root on 19.0', {
+      ...root19,
+      'packages/legacy/package.json': json({ dependencies: { 'handsontable-pro': 'catalog:' } }),
+      'packages/legacy/node_modules/handsontable-pro/package.json': pro['node_modules/handsontable-pro/package.json'],
+    }, '6.2.3', ['packages/legacy']],
   ]) {
     it(`reads ${title}`, async() => {
       await withProject(files, async(dir) => {
@@ -231,6 +236,17 @@ describe('the version of a project on handsontable-pro', () => {
   it('names the Pro package when its range is no version', async() => {
     await withProject({ 'package.json': json({ dependencies: { 'handsontable-pro': 'latest' } }) }, async(dir) => {
       await assert.rejects(resolvePlan({ cwd: dir }), /names handsontable-pro as "latest"/);
+    });
+  });
+
+  it('does not take the version of a root on 19.0 for a Pro range that is no version', async() => {
+    const files = {
+      ...root19,
+      'packages/legacy/package.json': json({ dependencies: { 'handsontable-pro': 'latest' } }),
+    };
+
+    await withProject(files, async(dir) => {
+      await assert.rejects(resolvePlan({ cwd: dir, paths: ['packages/legacy'] }), /names handsontable-pro as "latest"/);
     });
   });
 
@@ -305,6 +321,7 @@ describe('handsontable-pro in a package.json', () => {
     ['a repository', { dependencies: { 'handsontable-pro': 'git+ssh://git@example.com/pro.git' } }],
     ['a local file', { dependencies: { 'handsontable-pro': 'file:vendor/pro.tgz' } }],
     ['a catalog', { dependencies: { 'handsontable-pro': 'catalog:' } }],
+    ['the community package below --from', { dependencies: { handsontable: '^5.0.0', 'handsontable-pro': '^6.2.3' } }],
     ['a peer range', { peerDependencies: { 'handsontable-pro': '^6.0.0' } }],
     ['a peer range that admits 7', { peerDependencies: { 'handsontable-pro': '>=6.0.0' } }],
     ['the community package with a range the tool cannot raise',
@@ -315,6 +332,14 @@ describe('handsontable-pro in a package.json', () => {
     ['a nested override', { overrides: { grid: { 'handsontable-pro': '6.2.3' } } }],
     ['a resolution', { resolutions: { '**/handsontable-pro': '6.2.3' } }],
     ['a pnpm override', { pnpm: { overrides: { 'grid>handsontable-pro': '6.2.3' } } }],
+    ['an alias in an override', { overrides: { grid: 'npm:handsontable-pro@6.2.3' } }],
+    ['an override of what the package depends on', { overrides: { 'handsontable-pro': { moment: '2.29.4' } } }],
+    ['a pnpm override of what the package depends on',
+      { pnpm: { overrides: { 'handsontable-pro>moment': '2.29.4' } } }],
+    ['a script', { scripts: { copy: 'cp node_modules/handsontable-pro/dist/handsontable.full.css public/' } }],
+    ['a bundled dependency', { bundledDependencies: ['handsontable-pro'] }],
+    ['a patch', { pnpm: { patchedDependencies: { 'handsontable-pro@6.2.3': 'patches/pro.patch' } } }],
+    ['a Jest mapping', { jest: { moduleNameMapper: { '^handsontable-pro$': '<rootDir>/mock.js' } } }],
     ['an alias', { dependencies: { grid: 'npm:handsontable-pro@6.2.3' } }],
     ['an alias under the new name', { dependencies: { handsontable: 'npm:handsontable-pro@6.2.3' } }],
   ]) {
@@ -335,9 +360,78 @@ describe('handsontable-pro in a package.json', () => {
       assert.deepEqual(entries.map(entry => entry.ruleId), ['below-from']);
     });
   });
+
+  it('says that a Pro package is below --from in a run that starts above 6', async() => {
+    for (const from of ['7.0', '17', '18.1']) {
+      await migrate({ dependencies: { 'handsontable-pro': '^6.2.3', '@handsontable-pro/react': '^2.1.0' } },
+        ({ entries }) => {
+          assert.deepEqual(entries.map(entry => entry.ruleId), ['below-from']);
+          assert.match(entries[0].message, /handsontable-pro \^6\.2\.3.*with --from 6/s);
+        }, { from });
+    }
+  });
+
+  it('says nothing about text that describes the project', async() => {
+    await migrate({ name: 'handsontable-pro', description: 'A fork of handsontable-pro/react.' }, ({ entries }) => {
+      assert.deepEqual(entries, []);
+    });
+  });
+
+  it('asks for the same packages next to a Pro range it cannot raise as next to a community one', async() => {
+    const js = 'import Handsontable from \'handsontable-pro\';\nimport moment from \'moment\';\n'
+      + 'import numbro from \'numbro\';\nnew Handsontable(el, { formulas: true, licenseKey: k(moment, numbro) });\n';
+    const idsFor = async(name) => {
+      let ids;
+
+      await withProject({
+        'package.json': json({ dependencies: { [name]: '6.x' } }), 'a.js': js.replace('handsontable-pro', name),
+      }, async(dir) => {
+        const { report } = await run({ cwd: dir, from: '6.2', allowDirty: true });
+
+        ids = report.entries.filter(({ file, ruleId }) => file === 'package.json' && /dependency-/.test(ruleId))
+          .map(({ ruleId, severity, message }) => [ruleId, severity, message]);
+      });
+
+      return ids;
+    };
+    const community = await idsFor('handsontable');
+
+    assert.ok(community.length >= 3, JSON.stringify(community));
+    assert.deepEqual(await idsFor('handsontable-pro'), community);
+  });
 });
 
 describe('a Pro name that no rule can rewrite', () => {
+  it('gives a Vue block of another scope no new path', async() => {
+    const vue = '<template><hot-table /></template>\n<style src="@acme/handsontable-pro/dist/a.css"></style>\n'
+      + '<style src="./vendor/handsontable-pro/b.css"></style>\n';
+
+    await withProject({ 'a.vue': vue }, async(dir) => {
+      const { report } = await run({ cwd: dir, from: '6.2', allowDirty: true });
+
+      assert.doesNotMatch(JSON.stringify(report.entries), /acme\/handsontable\/|vendor\/handsontable\//);
+    });
+  });
+
+  it('reads a page with a common class name as one of the grid when package.json declares a Pro package', async() => {
+    const page = '<style>\n.columnSorting.sortAction::before { color: red; }\n</style>\n';
+    const spotsFor = async(dependencies) => {
+      let spots;
+
+      await withProject({ 'package.json': json({ dependencies }), 'a.html': page }, async(dir) => {
+        const { report } = await run({ cwd: dir, from: '6.2', allowDirty: true });
+
+        spots = report.entries.filter(entry => entry.file === 'a.html').map(entry => entry.ruleId);
+      });
+
+      return spots;
+    };
+
+    assert.deepEqual(await spotsFor({ 'handsontable-pro': '^6.2.3' }), ['19.0.0/icon-pseudo-element-selectors']);
+    assert.deepEqual(await spotsFor({ '@handsontable-pro/vue': '^3.1.0' }), ['19.0.0/icon-pseudo-element-selectors']);
+    assert.deepEqual(await spotsFor({ axios: '1.0.0' }), []);
+  });
+
   it('names the Pro path of a Vue block with a src', async() => {
     const vue = '<template><hot-table /></template>\n'
       + '<style src="handsontable-pro/dist/handsontable.full.css"></style>\n';

@@ -144,15 +144,6 @@ export function resolveTo(input, knownVersions) {
 }
 
 /**
- * The migration guides that came before the first manifest, as `[from, to]` pairs. The tool has no manifest for
- * them, so a project below the oldest covered version is pointed at these pages. Each guide lives at
- * `migration-from-<from>-to-<to>` next to the guides the manifests name. A step leaves the list when its manifest
- * ships, and the `from` of that manifest is the line the step below it ends at (`14` for 15.0), not the start in the name
- * of its guide (14.6): no project then falls between two steps.
- */
-export const EARLIER_GUIDES = [];
-
-/**
  * The wrapper packages that had version numbers of their own before 8.4.0 (see `hasOwnWrapperNumbers()`).
  */
 const WRAPPERS_WITH_OWN_NUMBERS = new Set(['@handsontable/react', '@handsontable/angular', '@handsontable/vue']);
@@ -183,22 +174,6 @@ export function oldestCovered(manifests) {
   }).sort(compareVersions);
 
   return starts[0] ?? null;
-}
-
-/**
- * The earlier migration steps a project still has to take by hand: the guides whose target is above the project
- * version and not above the oldest covered version.
- *
- * @param {{major: number, minor: number, patch: number, prerelease?: string}} from The project version, as
- * `resolveFrom` gives it.
- * @param {{major: number, minor: number, patch: number}} oldest The oldest covered version.
- * @param {string} guideBase URL up to and including the last slash of a manifest's guide URL.
- * @returns {Array<{from: string, to: string, url: string}>} The steps in order.
- */
-export function uncoveredSteps(from, oldest, guideBase) {
-  return EARLIER_GUIDES
-    .filter(([, to]) => compareVersions(parseVersion(to), from) > 0 && compareVersions(parseVersion(to), oldest) <= 0)
-    .map(([start, to]) => ({ from: start, to, url: `${guideBase}migration-from-${start}-to-${to}` }));
 }
 
 /**
@@ -346,16 +321,17 @@ export function isBeforeSharedNumbers(fromText) {
  * when both stand in the file on one line (the same major version).
  *
  * @param {object|null} manifest The parsed file.
+ * @param {string[]} [names] The packages to read.
  * @returns {{versions: Array<{name: string, version: string, range: string, field: string}>,
  * unversioned: {name: string, range: string, field: string}|null}} The version: none, one, or two for a file that
  * declares the two packages on different lines. `unversioned` is the first range that names no version.
  */
-export function declaredVersions(manifest) {
-  const ranges = CORE_PACKAGES.flatMap(name => ['dependencies', 'devDependencies', 'peerDependencies']
+export function declaredVersions(manifest, names = CORE_PACKAGES) {
+  const ranges = names.flatMap(name => ['dependencies', 'devDependencies', 'peerDependencies']
     .map(field => ({ name, field, range: manifest?.[field]?.[name] }))
     .filter(({ range }) => typeof range === 'string')
     .map(item => ({ ...item, version: minimumOfRange(item.range) })));
-  const [first, second] = CORE_PACKAGES.map(name => ranges.find(item => item.name === name && item.version));
+  const [first, second] = names.map(name => ranges.find(item => item.name === name && item.version));
   const versions = [first, second].filter(Boolean);
   const { version, ...unversioned } = ranges.find(item => !item.version) ?? { version: null };
 
@@ -396,26 +372,28 @@ async function findInstalled(name, start, reachedTop) {
  * When both name a version and the declared range does not admit the installed one (`^17.1.0` against an installed
  * 18.0.2), the project is between two versions, and the tool does not pick one: it asks for `--from`.
  *
- * The nearest package.json that names a version also says which package to look at: `handsontable`, or
- * `handsontable-pro` in a project on 6.x. An installed core says nothing about the range of the Pro package.
+ * The nearest package.json that declares `handsontable` or `handsontable-pro` says which of the two to look at, also
+ * when its range names no version: a package.json above it, or an installed package, counts for that one only.
  *
  * @param {string} start Directory to start from, usually the project directory.
  * @param {object} [options] Options.
  * @param {string} [options.stopAt] The highest directory whose package.json and node_modules count. Defaults to
  * `start`.
- * @returns {Promise<{version: string|null, source: string, range?: string}|null>} The version and where it came
- * from, or `null`. A `handsontable` range that names no version (`latest`) gives `version: null` with the `range`.
+ * @returns {Promise<{version: string|null, source: string, range?: string, name?: string}|null>} The version and where
+ * it came from, or `null`. A range that names no version (`latest`) gives `version: null` with the `range` and the
+ * `name` of the package.
  * @throws {UsageError} When the installed version is outside the declared range, or when one package.json declares the
  * two packages on different lines.
  */
 export async function detectInstalledVersion(start, { stopAt = start } = {}) {
   const inside = !leavesDirectory(relative(stopAt, start));
   const reachedTop = dir => dir === stopAt || dirname(dir) === dir || !inside;
+  let named = null;
   let unversioned = null;
   let declared = null;
 
   for (let dir = start; declared === null; dir = dirname(dir)) {
-    const found = declaredVersions(await readJson(join(dir, 'package.json')));
+    const found = declaredVersions(await readJson(join(dir, 'package.json')), named ? [named] : CORE_PACKAGES);
     const where = relative(stopAt, dir).split(sep).join('/');
     const file = `${where ? `${where}/` : ''}package.json`;
 
@@ -428,6 +406,7 @@ export async function detectInstalledVersion(start, { stopAt = start } = {}) {
     const [version] = found.versions;
 
     declared = version ? { ...version, source: `${file} ${version.field}` } : null;
+    named ??= (version ?? found.unversioned)?.name ?? null;
     unversioned ??= found.unversioned && { ...found.unversioned, source: `${file} ${found.unversioned.field}` };
 
     if (reachedTop(dir)) {
@@ -435,7 +414,6 @@ export async function detectInstalledVersion(start, { stopAt = start } = {}) {
     }
   }
 
-  const named = (declared ?? unversioned)?.name;
   let installed = null;
 
   for (const name of named ? [named] : CORE_PACKAGES) {

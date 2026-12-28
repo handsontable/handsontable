@@ -1,20 +1,11 @@
 import { calleeName, edgeKey, memberName, propertyName, unwrapNode } from '../lib/ast.mjs';
+import { escapeRegExp } from '../lib/regexp.mjs';
 import { reportInstead, rewrites } from '../lib/safety.mjs';
 import { removalAdvice } from '../lib/rename-key.mjs';
 import { templateRaw } from '../lib/literals.mjs';
 import { replaceStringLiteral } from '../lib/string-literal.mjs';
 import { suggestFor } from '../lib/suggest/index.mjs';
 import { assertRenameOrRemoval, problemsOf } from '../lib/validate.mjs';
-
-/**
- * Escape a string for use inside a regular expression.
- *
- * @param {string} text Literal text.
- * @returns {string} Text safe to embed in a pattern.
- */
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 /**
  * Build a pattern that matches a CSS custom property name as a whole token, so `--a` does not match inside

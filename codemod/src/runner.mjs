@@ -27,6 +27,7 @@ import {
 import { VERSIONS_DIR, buildPlan, loadManifests, matchesOnly } from './manifest.mjs';
 import { REPORT_TITLE, Report, SKIPPED_RULE_ID, plural } from './report.mjs';
 import { registry as defaultRegistry } from './transforms/index.mjs';
+import { renameSpecifier } from './transforms/package-rename.mjs';
 import {
   compareVersions,
   defaultTo,
@@ -38,7 +39,6 @@ import {
   resolveFrom,
   resolveTo,
   selectManifests,
-  uncoveredSteps,
 } from './versions.mjs';
 
 const SEVERITIES = new Set(['changed', 'manual', 'review', 'warning']);
@@ -122,17 +122,8 @@ function skippedEntry(file, line, message) {
  * @returns {string|null} The new path, or `null` when no rule renames the package.
  */
 function renamedPath(path, plan) {
-  const rules = [...plan?.rulesById.values() ?? []].filter(rule => rule.kind === 'packageRename');
-
-  for (const [from, to] of rules.flatMap(rule => Object.entries(rule.packages))) {
-    const segments = (path ?? '').replace(/^~/, '').split(`${from}/`);
-
-    if (segments.length === 2 && (segments[0] === '' || segments[0].endsWith('/'))) {
-      return path.replace(`${from}/`, `${to}/`);
-    }
-  }
-
-  return null;
+  return [...plan?.rulesById.values() ?? []].filter(rule => rule.kind === 'packageRename')
+    .map(rule => renameSpecifier(rule, path ?? '')).find(Boolean) ?? null;
 }
 
 /**
@@ -1381,20 +1372,12 @@ export async function resolvePlan({
   const oldest = oldestCovered(manifests);
 
   if (fromBound && oldest && compareVersions(fromBound, oldest) < 0) {
-    // The guides of the earlier steps sit next to the guides of the manifests. A draft manifest may have none.
-    const guideUrl = manifests.find(manifest => manifest.guide)?.guide.url ?? '';
-    const guideBase = guideUrl.slice(0, guideUrl.lastIndexOf('/') + 1);
-    const steps = uncoveredSteps(fromBound, oldest, guideBase);
-    const list = steps.map(step => `  ${step.from} to ${step.to}: ${step.url}`).join('\n');
     const note = `Handsontable ${fromText} is older than the oldest version this tool migrates from `
-      + `(${oldest.text}). ${steps.length > 0 ? `It does not cover:\n${list}`
-        : 'No migration guide covers the versions before it.'}`;
-    const first = steps.length > 0 ? `Follow those guides first and upgrade to ${oldest.text}`
-      : `Upgrade to ${oldest.text} first`;
+      + `(${oldest.text}). No migration guide covers the versions before it.`;
 
     if (!allowUncovered) {
-      throw new UsageError(`${note}\n${first}, then run the tool again. To run the migrations it has anyway, pass `
-        + '--allow-uncovered.');
+      throw new UsageError(`${note}\nUpgrade to ${oldest.text} first, then run the tool again. To run the migrations `
+        + 'it has anyway, pass --allow-uncovered.');
     }
 
     notes.push(note);

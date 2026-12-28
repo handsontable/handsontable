@@ -1,3 +1,4 @@
 <template>
-  <hot-table :after-trim-row="onTrim" @after-untrim-row="onUntrim" />
+  <hot-table :after-trim-row="onTrim" />
+  <hot-table @after-untrim-row="onUntrim" />
 </template>

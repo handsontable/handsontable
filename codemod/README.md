@@ -55,7 +55,7 @@ This is the list for a security review. Each line holds in the code of this pack
   that has uncommitted changes.
 - It reads the files under the paths you pass, and, to find versions and dependencies, the `package.json` files above
   them up to the directory you run it in, the Browserslist files (`.browserslistrc` and `browserslist`) and the `pnpm-workspace.yaml` that apply to them, and
-  `node_modules/handsontable/package.json`.
+  `node_modules/handsontable/package.json` or `node_modules/handsontable-pro/package.json`.
 - It parses your files as text. It never runs them, never loads them as modules, and never evaluates code from your
   project. The rules are data files in the package (`versions/<version>/manifest.json` and its `rules/*.json` files). The
   only modules it loads are the `custom/*.mjs` files that ship with the package.
@@ -97,7 +97,9 @@ asks for `--from`. Paths that resolve to different versions need `--from`. At a 
 version and names the files, and when they differ it asks for `--from` and lists the packages. A spec that points at
 a source is not a version: `file:`, `link:`, `workspace:`, `portal:`, a git or `github:` spec, a URL, a path, and
 `catalog:` are skipped, so the digits in a file name never count. When no package names a version, the tool asks for
-`--from`. An `npm:handsontable@^17.1.0` alias still counts. `--to` defaults to the newest released migration, or to the newest draft that has rules with `--include-draft`.
+`--from`. An `npm:handsontable@^17.1.0` alias still counts. A project on `handsontable-pro` works the same way, with that
+name: the nearest `package.json` that declares either package says which one to read, and one that declares both on
+different major versions needs `--from`. `--to` defaults to the newest released migration, or to the newest draft that has rules with `--include-draft`.
 
 ### Which versions it covers
 
@@ -181,7 +183,7 @@ at the top of the report.
 
 | Flag | Meaning |
 |---|---|
-| `--from <version>` | Version your project is on: `17`, `17.1`, or `18.0.0`. A partial version means any version of that line. Detected for each path argument from the nearest `node_modules/handsontable`, then the nearest `package.json` range, up to the current directory, when omitted. Paths that differ need `--from`. |
+| `--from <version>` | Version your project is on: `17`, `17.1`, or `18.0.0`. A partial version means any version of that line. Detected for each path argument from the nearest `node_modules/handsontable` (or `handsontable-pro`), then the nearest `package.json` range, up to the current directory, when omitted. Paths that differ need `--from`. |
 | `--to <version>` | Version to migrate to. A partial version means the highest known release of that line. Defaults to the newest released migration, or to the newest draft that has rules with `--include-draft`. |
 | `--dry-run` | Print a unified diff and write no project files. The git check does not apply. A file named by `--report` is still written, because you asked for it. |
 | `--allow-dirty` | Run even when the git tree has uncommitted changes. |
@@ -193,7 +195,7 @@ at the top of the report.
 | `--aggressive` | Also rewrite settings objects found with medium confidence. |
 | `--no-todo` | Leave no `TODO(handsontable-codemod ...)` comments in the code, not for a manual step and not where an option was deleted. The report is then the only record of the manual steps. |
 | `--include-draft` | Run migrations that are still drafts. Without `--to`, the run goes up to the newest draft that has rules. |
-| `--allow-uncovered` | Run although the project is older than the oldest version the tool migrates from (see "Which versions it covers"). The report starts with the guides of the steps the tool does not cover. |
+| `--allow-uncovered` | Run although the project is older than the oldest version the tool migrates from (see "Which versions it covers"). The report starts with a note that says so. |
 | `--max-file-size <bytes>` | Skip files larger than this and list them under "Skipped files". The default is 1048576 (1 MB). |
 | `--version` | Print the version of the tool. |
 | `-h`, `--help` | Show the help. |
@@ -431,7 +433,7 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 
 | Rule kind | Rewrite | Report | What it covers |
 |---|---|---|---|
-| `packageRename` | 1 | 0 | A package that got a new name: `handsontable-pro` and its wrappers. The tool changes the module name in imports, `require()`, and stylesheet imports, and reports every other string and every page that names the package. |
+| `packageRename` | 1 | 0 | A package that got a new name: `handsontable-pro` and its wrappers. The tool changes the module name in imports, `require()`, and stylesheet imports, and reports every other string and page that names it. In text with spaces it reports a path or a version, not a sentence about the package. |
 | `importSource` | 3 | 0 | Named imports that moved to another entry point, such as `handsontable/common`. |
 | `exportRename` | 15 | 0 | Type names that changed. A rename to a type of another shape is applied, and its rule reports one note that says what changed in the shape. |
 | `namespaceType` | 15 | 46 | `Handsontable.X` types that became named imports, and the ones that were removed. |
@@ -498,14 +500,16 @@ The migration follows the guide `migration-from-6.2-to-7.0`, and runs for a proj
 It reports:
 
 - A grid with no `licenseKey`. The tool never adds a key.
-- `import * as Handsontable` and `import Handsontable = require()` in a TypeScript file, and the types that 7.0 removed.
+- `import * as Handsontable` and `import Handsontable = require()` in a TypeScript file or a Vue block in TypeScript, and the types that 7.0 removed.
 - Paths that 7.0 no longer has: `src/`, the copies of Moment.js, numbro, Pikaday, and hot-formula-parser in `dist/`, and
   the `multiMap` module.
-- Other strings that name a Pro package, such as `jest.mock()`, a bundler alias, or a URL, and Pro files in a page.
+- Other strings that name a Pro package, such as `jest.mock()`, a bundler alias, or a URL, Pro files in a page, and the
+  other parts of `package.json` that name it, such as `scripts`, `jest`, and `bundledDependencies`.
 - To review: `afterTrimRow` and `afterUntrimRow` listeners, which get other arguments.
 
 The tool does not read `angular.json`, `tsconfig.json`, or a private registry configuration, so search them for
-`handsontable-pro`.
+`handsontable-pro`. It does not see a `selectCellByProp()` call in a template either. A run with `--from 7` or later
+changes nothing in a Pro package, and warns that its version is below `--from`.
 
 ### 7.x to 8.0
 

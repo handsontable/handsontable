@@ -1,6 +1,7 @@
 import { stringValue } from '../lib/ast.mjs';
 import { findDynamicImports, findImports, findReExports, findRequires } from '../lib/imports.mjs';
 import { templateRaw } from '../lib/literals.mjs';
+import { escapeRegExp } from '../lib/regexp.mjs';
 import { reportInstead, rewrites } from '../lib/safety.mjs';
 import { replaceStringLiteral } from '../lib/string-literal.mjs';
 import { blankHtmlComments, blankToolComments } from '../lib/tool-comments.mjs';
@@ -25,14 +26,6 @@ function assertRule(rule) {
 }
 
 /**
- * Escape a string for use inside a regular expression.
- *
- * @param {string} text Literal text.
- * @returns {string} Text safe to embed in a pattern.
- */
-const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
  * The patterns of one renamed package.
  *
  * @typedef {object} Renamed
@@ -42,9 +35,20 @@ const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * path that ends in `node_modules/`.
  * @property {RegExp} parameter The same inside the parameters of an at-rule, where a quote or a parenthesis stands
  * before it.
- * @property {RegExp} mention The name as a word of its own in any text without spaces. A package of another scope
- * (`@acme/handsontable-pro`) is another package.
+ * @property {RegExp} mention See `mentionOf()`.
+ * @property {RegExp} address The name in front of a path or a version, which a sentence about the package does not hold.
  */
+
+/**
+ * The pattern of a package name as a word of its own. A package of another scope (`@acme/handsontable-pro`) is another
+ * package.
+ *
+ * @param {string} name The package name.
+ * @returns {RegExp} The pattern.
+ */
+export function mentionOf(name) {
+  return new RegExp(`(?<![\\w.@-])(?<!@[\\w.-]+/)${escapeRegExp(name)}(?![\\w-])`);
+}
 
 /**
  * Build the patterns of a rule for the packages that a text names.
@@ -62,9 +66,23 @@ function packagesIn(rule, source) {
       to,
       specifier: new RegExp(`^(~|(?:[^:]*/)?node_modules/)?${name}(?=/|$)`),
       parameter: new RegExp(`(["'(\\s](?:~|(?:[^"'()\\s:]*/)?node_modules/)?)${name}(?=[/"')\\s])`, 'g'),
-      mention: new RegExp(`(?<![\\w.@-])(?<!@[\\w.-]+/)${name}(?![\\w-])`),
+      mention: mentionOf(from),
+      address: new RegExp(`${mentionOf(from).source}(?=/\\w|@\\d)`),
     };
   });
+}
+
+/**
+ * The new spelling of a module specifier.
+ *
+ * @param {import('../types.mjs').Rule} rule A `packageRename` rule.
+ * @param {string} specifier The module name or path as written.
+ * @returns {string|null} The new one, or `null` when it is not in a package of the rule.
+ */
+export function renameSpecifier(rule, specifier) {
+  const item = packagesIn(rule, specifier).find(candidate => candidate.specifier.test(specifier));
+
+  return item ? specifier.replace(item.specifier, `$1${item.to}`) : null;
 }
 
 /**
@@ -108,9 +126,10 @@ function specifiersOf({ j, root }, matches) {
  * @param {import('../types.mjs').Rule} rule The rule.
  * @param {number|undefined} line One-based line in the part.
  * @param {Renamed} item The package.
+ * @param {object} [extra] More fields of the entry.
  * @returns {void}
  */
-function reportMention(ctx, rule, line, item) {
+function reportMention(ctx, rule, line, item, extra = {}) {
   ctx.report({
     ruleId: rule.id,
     severity: 'manual',
@@ -118,6 +137,7 @@ function reportMention(ctx, rule, line, item) {
     message: `Replace ${item.from} with ${item.to} in this string by hand, when it names the package. The tool renames `
       + 'only the module names of imports, and it cannot tell what this string does.'
       + `${ctx.endsAt ? ` When the string holds a version too, use ${ctx.endsAt}.` : ''}`,
+    ...extra,
   });
 }
 
@@ -160,10 +180,10 @@ function renameInScript(ctx, rule, packages) {
     });
   });
 
-  // A sentence that names the package is no module name, so a string with a space in it does not count.
+  // A sentence can name the package, so in a string with a space only a path or a version counts.
   const visit = (node, value) => {
-    const item = /\s/.test(value) || handled.has(node)
-      ? undefined : packages.find(({ mention }) => mention.test(value));
+    const item = handled.has(node) ? undefined
+      : packages.find(({ mention, address }) => (/\s/.test(value) ? address : mention).test(value));
 
     if (item) {
       reportMention(ctx, rule, node.loc?.start?.line, item);
@@ -174,6 +194,16 @@ function renameInScript(ctx, rule, packages) {
     .forEach(({ node }) => visit(node, node.value));
   root.find(j.TemplateElement).filter(({ parent }) => !handled.has(parent.node))
     .forEach(({ node }) => visit(node, templateRaw(node) ?? ''));
+  root.find(j.RegExpLiteral).forEach(({ node }) => visit(node, node.pattern));
+
+  // A reference directive is a comment, so the tree holds no string for it.
+  for (const { 1: name, index } of ctx.source.matchAll(/^[ \t]*\/\/\/[ \t]*<reference\s+types=["']([^"']+)["']/gm)) {
+    const item = itemOf(name);
+
+    if (item) {
+      reportMention(ctx, rule, ctx.source.slice(0, index).split('\n').length, item, { todo: false });
+    }
+  }
 }
 
 /**
@@ -265,7 +295,8 @@ function reportInTemplate(ctx, rule, packages) {
  * (`handsontable-pro/dist/handsontable.full.css`), also after `~` or `node_modules/`. The kind runs before every other
  * one, because the matchers of all the others know only the current names: a file that still imports the old package is
  * no Handsontable file to them. A string that names the package anywhere else (a bundler alias, `jest.mock()`,
- * `declare module`, a CDN URL) is reported, and so is every address in a page or a template. `package.json` is the work of
+ * `declare module`, a CDN URL, a regular expression) is reported, unless it is text with spaces that holds no path or
+ * version, and so is every address in a page or a template. `package.json` is the work of
  * the `rename` map of a `dependency` rule.
  *
  * @type {import('../types.mjs').Transform}

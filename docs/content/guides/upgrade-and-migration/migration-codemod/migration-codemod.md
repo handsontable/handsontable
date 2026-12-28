@@ -2,7 +2,7 @@
 type: how-to
 title: How to run the migration codemod
 metaTitle: How to run the migration codemod | Handsontable DataGrid for JavaScript
-description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 6.2 or later to any version up to 19.0, and get a report of the steps it leaves to you.
+description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 6.0 or later to any version up to 19.0, and get a report of the steps it leaves to you.
 permalink: /migration-codemod
 canonicalUrl: /migration-codemod
 tags:
@@ -104,7 +104,7 @@ A dry run prints a unified diff and the report, and writes no project files:
 npx @handsontable/codemod migrate --from 18.1 --to 19.0 --dry-run
 ```
 
-`--from` is optional. Without it, the codemod reads the installed version from the nearest `node_modules/handsontable`. If that is missing, it reads the `handsontable` range in the nearest `package.json`. When it cannot find a version, or paths resolve to different versions, it asks for `--from`.
+`--from` is optional. Without it, the codemod reads the installed version from the nearest `node_modules/handsontable`. If that is missing, it reads the `handsontable` range in the nearest `package.json`. In a project on `handsontable-pro`, it reads that package instead. When it cannot find a version, or paths resolve to different versions, it asks for `--from`.
 
 `--to` defaults to the latest migration the codemod knows, so a run without `--to` ends at 19.0. A partial version such as `18` means the highest known release of that line.
 
@@ -147,7 +147,7 @@ To fail a CI job when manual steps are left, add `--fail-on-manual`. The run the
 
 For the 6.x to 7.0 migration, the codemod rewrites:
 
-- `handsontable-pro` to `handsontable`, and the `@handsontable-pro` wrappers to the `@handsontable` ones, in imports, `require()`, stylesheet imports, and `package.json`. It reports a version range it cannot raise, a peer range, an override, and any other string that names a Pro package.
+- `handsontable-pro` to `handsontable`, and the `@handsontable-pro` wrappers to the `@handsontable` ones, in imports, `require()`, stylesheet imports, and `package.json`. It reports a version range it cannot raise, a peer range, an override, and any other string that holds the name or a path of a Pro package.
 - The `handsontable` and wrapper ranges in `package.json`.
 - `selectCellByProp()` to `selectCell()`, when the receiver is a grid instance the codemod can confirm.
 
@@ -198,7 +198,7 @@ For the 18.1 to 19.0 migration, the codemod rewrites these kinds of change:
 For the 6.x to 7.0 migration, the codemod reports:
 
 - A grid with no `licenseKey`.
-- `import * as Handsontable` and `import Handsontable = require()` in TypeScript files, and the types that 7.0 removed.
+- `import * as Handsontable` and `import Handsontable = require()` in TypeScript code, and the types that 7.0 removed.
 - Package files that 7.0 no longer has, such as `handsontable/dist/pikaday/pikaday.css`, and the script and stylesheet addresses of `handsontable-pro` in a page.
 - Places to review: the `afterTrimRow` and `afterUntrimRow` hooks, which get other arguments.
 
