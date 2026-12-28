@@ -1,0 +1,4 @@
+/* TODO(handsontable-codemod 7.0.0/removed-package-files): Remove this path, because the package has no such file from 7.0 on. */
+@import "~handsontable/dist/pikaday/pikaday.css";
+/* TODO(handsontable-codemod 7.0.0/removed-package-files): Remove this path, because the package has no such file from 7.0 on. */
+@import url(~handsontable/dist/pikaday/pikaday.css);

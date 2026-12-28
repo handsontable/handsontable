@@ -137,6 +137,48 @@ describe('JsonDocument.addMember', () => {
   });
 });
 
+describe('JsonDocument.renameMember and removeMember', () => {
+  const documentOf = text => new JsonDocument(text, JSON.parse(text));
+
+  it('renames a key in its place', () => {
+    const document = documentOf('{"d": {\n  "a" : "1",\n  "b" : "2"\n}}');
+
+    assert.equal(document.renameMember('d', 'a', 'c'), true);
+    assert.equal(document.text, '{"d": {\n  "c" : "1",\n  "b" : "2"\n}}');
+    assert.deepEqual(Object.entries(document.model.d), [['c', '1'], ['b', '2']]);
+  });
+
+  it('removes a first, a middle, and a last member with the comma and the line that belong to it', () => {
+    for (const [name, text] of [
+      ['a', '{"d": {\n  "b": "2",\n  "c": "3"\n}}'],
+      ['b', '{"d": {\n  "a": "1",\n  "c": "3"\n}}'],
+      ['c', '{"d": {\n  "a": "1",\n  "b": "2"\n}}'],
+    ]) {
+      const document = documentOf('{"d": {\n  "a": "1",\n  "b": "2",\n  "c": "3"\n}}');
+
+      assert.equal(document.removeMember('d', name), true);
+      assert.equal(document.text, text);
+      assert.deepEqual(document.model, JSON.parse(text));
+    }
+  });
+
+  it('leaves the text alone for a missing key, a name that is taken, and a key that stands twice', () => {
+    for (const [text, edit] of [
+      ['{"d":{"a":"1"}}', document => document.renameMember('d', 'x', 'y')],
+      ['{"d":{"a":"1","b":"2"}}', document => document.renameMember('d', 'a', 'b')],
+      ['{"d":{"a":"1","a":"2"}}', document => document.renameMember('d', 'a', 'b')],
+      ['{"d":{"a":"1"}}', document => document.removeMember('d', 'a')],
+      ['{"d":{"a":"1","b":"2"}}', document => document.removeMember('x', 'a')],
+      ['{"d":{"a":"1","a":"2","b":"3"}}', document => document.removeMember('d', 'a')],
+    ]) {
+      const document = documentOf(text);
+
+      assert.equal(edit(document), false, text);
+      assert.equal(document.text, text);
+    }
+  });
+});
+
 describe('JsonDocument.commit, the last check before the text is kept', () => {
   const text = '{\n  "dependencies": {\n    "a": "1"\n  }\n}\n';
   const addB = (model) => {

@@ -101,10 +101,10 @@ a source is not a version: `file:`, `link:`, `workspace:`, `portal:`, a git or `
 
 ### Which versions it covers
 
-The tool migrates a project that is on Handsontable 7.0 or later (see "Supported migrations"). A project on an
-older version stops with exit code 2 and a message that names the earlier migration guides, for example
-`migration-from-6.2-to-7.0`. Follow those guides first. To run the covered migrations anyway, pass
-`--allow-uncovered`: the report then starts with the guides of the steps the tool does not cover.
+The tool migrates a project that is on Handsontable 6 or later, or on Handsontable Pro 6 (see "Supported migrations"). A
+project on an older version stops with exit code 2 and a message that says so: no migration guide covers those versions.
+Upgrade to 6.2 first. To run the covered migrations anyway, pass `--allow-uncovered`: the report then starts with a note
+about the versions the tool does not cover.
 
 `--to` above the newest migration the tool knows (`--to 21`, `--to 19.2`) is not an error when a migration is left to
 run. The tool migrates up to the newest one, prints "No migration for 21 is known. Migrated up to 19.0.0.", and puts the
@@ -410,6 +410,7 @@ Each migration follows one page of the Handsontable migration guide, and each ru
 
 | Migration | Rules | Rewrite | Report |
 |---|---|---|---|
+| 6.x to 7.0 | 12 | 3 | 9 |
 | 7.x to 8.0 | 34 | 1 | 33 |
 | 8.x to 9.0 | 16 | 1 | 15 |
 | 9.x to 10.0 | 5 | 1 | 4 |
@@ -430,9 +431,10 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 
 | Rule kind | Rewrite | Report | What it covers |
 |---|---|---|---|
+| `packageRename` | 1 | 0 | A package that got a new name: `handsontable-pro` and its wrappers. The tool changes the module name in imports, `require()`, and stylesheet imports, and reports every other string and every page that names the package. |
 | `importSource` | 3 | 0 | Named imports that moved to another entry point, such as `handsontable/common`. |
 | `exportRename` | 15 | 0 | Type names that changed. A rename to a type of another shape is applied, and its rule reports one note that says what changed in the shape. |
-| `namespaceType` | 15 | 42 | `Handsontable.X` types that became named imports, and the ones that were removed. |
+| `namespaceType` | 15 | 46 | `Handsontable.X` types that became named imports, and the ones that were removed. |
 | `exportRemoved` | 0 | 39 | Names that an entry point no longer exports. The import stays and gets a TODO. |
 | `optionRename` | 2 | 0 | An option that changed its name. |
 | `optionMove` | 1 | 0 | An option that moved, such as `numericFormat.culture` to `locale`. |
@@ -443,9 +445,9 @@ rule when its manifest entry says `safe: true`, and a `report` rule otherwise.
 | `callUnwrap` | 0 | 2 | A call that is a pass-through now. The 17.x call did work, so it is reported. |
 | `cssVariable` | 7 | 48 | CSS custom properties that were renamed or removed. |
 | `themeToken` | 1 | 2 | Theme tokens that were renamed or removed. |
-| `detect` | 0 | 131 | Code that needs a decision. It only reports. |
-| `dependency` | 15 | 13 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
-| `custom` | 4 | 2 | Rules that a file implements in code. `19.0.0/loading-without-dialog` and the three rules of 13.0 rewrite where the change is certain and report the rest. The two sanitizer rules of 18.1 only report. |
+| `detect` | 0 | 135 | Code that needs a decision. It only reports. |
+| `dependency` | 16 | 13 | `package.json` ranges, packages to add, packages to replace or drop, and the browsers a project targets. |
+| `custom` | 5 | 3 | Rules that a file implements in code. `19.0.0/loading-without-dialog`, the three rules of 13.0, and `7.0.0/select-cell-by-prop` rewrite where the change is certain and report the rest. The two sanitizer rules of 18.1 and `7.0.0/typings-default-export` only report. |
 
 ### Draft migrations
 
@@ -478,6 +480,32 @@ handsontable-codemod migrate --from 19.0 --to 20 --include-draft --dry-run
 A run that includes a draft whose packages are not on npm yet, and that rewrites a `package.json`, prints a note under its
 "Next:" lines: a range without a prerelease tag never matches a release candidate, so install the candidate with
 `npm install handsontable@rc` until the release.
+
+### 6.x to 7.0
+
+The migration follows the guide `migration-from-6.2-to-7.0`, and runs for a project on `handsontable` or
+`handsontable-pro` 6.x. 7.0 merged the Pro package into `handsontable`. The rewrites:
+
+- **The names of the packages.** `handsontable-pro` becomes `handsontable`, and `@handsontable-pro/react`, `/angular`, and
+  `/vue` become the `@handsontable` wrappers, in imports, `require()`, and stylesheet imports. The rules of every later
+  migration then read those files.
+- **`package.json`.** The same names, with the ranges raised to `handsontable` 7.0, `@handsontable/react` 3.0,
+  `@handsontable/angular` 4.0, and `@handsontable/vue` 4.0. A Pro entry next to `handsontable` is removed. The tool leaves
+  an entry and reports it when it cannot raise the range (`6.x`, `>=6.2.3 <7`, a tag, a catalog, a path), and for a peer
+  range, an override, an alias, and the two packages in different sections. The report names the version the run ends at.
+- **`selectCellByProp()`** to `selectCell()` on a grid the file shows.
+
+It reports:
+
+- A grid with no `licenseKey`. The tool never adds a key.
+- `import * as Handsontable` and `import Handsontable = require()` in a TypeScript file, and the types that 7.0 removed.
+- Paths that 7.0 no longer has: `src/`, the copies of Moment.js, numbro, Pikaday, and hot-formula-parser in `dist/`, and
+  the `multiMap` module.
+- Other strings that name a Pro package, such as `jest.mock()`, a bundler alias, or a URL, and Pro files in a page.
+- To review: `afterTrimRow` and `afterUntrimRow` listeners, which get other arguments.
+
+The tool does not read `angular.json`, `tsconfig.json`, or a private registry configuration, so search them for
+`handsontable-pro`.
 
 ### 7.x to 8.0
 
@@ -953,10 +981,10 @@ rules only, as a `.css` file does. In a JavaScript file with no other sign of Ha
 
    Every manual step and every spot to review in a script, a TypeScript file, a Vue `<script>`, or a stylesheet gets a marker at its line (for code
    in a one-line block `{ a(); hot.undo(); }` that stands among statements, before the first statement of that line),
-   with three exceptions: the notes that hold for the whole run, and the three rules that leave no comment in the code on
-   purpose, `18.1.0/license-key-missing` (a grid with no `licenseKey`), `18.1.0/synthetic-header-mousedown` (test code that
+   with these exceptions: the notes that hold for the whole run, and the four rules that leave no comment in the code on
+   purpose, `7.0.0/license-key-missing` and `18.1.0/license-key-missing` (a grid with no `licenseKey`), `18.1.0/synthetic-header-mousedown` (test code that
    dispatches a synthetic header event), and `18.1.0/column-move-hooks` (a column move hook, which matters only to code that
-   detects a header click, and every grid that moves columns sets one). Those three are in the report only. To see
+   detects a header click, and every grid that moves columns sets one). Those four are in the report only. To see
    which entries have a marker, read the `marker` field of the JSON entry (`true` or `false`), or the "N of M are marked"
    count the run prints. Each marker names its rule and, for a rule that has a guide section, links to it. A step in an HTML page (its
    `<style>` blocks included), in the `<template>` of a Vue file or an inline Angular template, or in `package.json`

@@ -157,6 +157,7 @@
  * selected manifests.
  * @property {string} [fromText] The `--from` of the run as text (given or detected). Absent in a plan built without
  * a range, as the fixture tests do.
+ * @property {string} [endsAt] The version the run ends at: the newest selected migration that has rules.
  */
 
 /**
@@ -225,6 +226,8 @@
  * code that records a line elsewhere (a fact) adds it by hand.
  * @property {string} fromText The `--from` of the run as text, or an empty string when the context has no range. A
  * rule that bumps a dependency compares it with the version line of the range it finds.
+ * @property {string} endsAt The version the run ends at, or an empty string when the context has no range. A rule whose
+ * subject no later migration names (a package that was renamed) states it as the version to install.
  * @property {AncestorManifest[]} ancestors The `package.json` files of the project above this one, nearest first, parsed.
  * Empty outside phase 2, for a file in the project root, and in a fixture.
  * @property {CatalogInfo|null} catalog The pnpm catalogs that apply to this `package.json`, read in phase 2 for a file

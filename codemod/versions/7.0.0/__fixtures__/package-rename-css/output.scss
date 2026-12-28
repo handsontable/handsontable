@@ -1,0 +1,7 @@
+@import '~handsontable/dist/handsontable.full.css';
+@import "handsontable/dist/handsontable.full.css";
+@import url(~handsontable/dist/handsontable.full.min.css);
+@use '../node_modules/handsontable/dist/handsontable.full' as hot;
+
+/* TODO(handsontable-codemod 7.0.0/package-rename): Replace handsontable-pro with handsontable in this string by hand, when it names the package. See https://handsontable.com/docs/javascript-data-grid/migration-from-6.2-to-7.0#handsontable-pro-is-merged-into-handsontable */
+.grid { background: url('/vendor/handsontable-pro/logo.png'); }

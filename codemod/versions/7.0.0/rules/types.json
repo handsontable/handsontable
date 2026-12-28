@@ -1,0 +1,40 @@
+{
+  "rules": [
+    {
+      "id": "7.0.0/ns-comment-object",
+      "kind": "namespaceType",
+      "safe": false,
+      "inGuide": false,
+      "from": "Handsontable.CommentObject",
+      "removed": true,
+      "advice": "Type the object by hand, with its row, col, and comment. Handsontable.comments.CommentObject is only the comment part of it."
+    },
+    {
+      "id": "7.0.0/ns-comment-editor",
+      "kind": "namespaceType",
+      "safe": false,
+      "inGuide": false,
+      "from": "Handsontable._editors.CommentEditor",
+      "removed": true,
+      "advice": "Remove the type, because the class of the comment box is internal."
+    },
+    {
+      "id": "7.0.0/ns-context-menu-options",
+      "kind": "namespaceType",
+      "safe": false,
+      "inGuide": false,
+      "from": "Handsontable.contextMenu.Options",
+      "removed": true,
+      "advice": "Type the object by hand, with its start and end. From 7.0 on the callback of a menu item gets an array of such objects."
+    },
+    {
+      "id": "7.0.0/ns-hooks-type",
+      "kind": "namespaceType",
+      "safe": false,
+      "inGuide": false,
+      "from": "Handsontable.Hooks",
+      "removed": true,
+      "advice": "Use Handsontable.GridSettings for the hooks of a grid, because Hooks is only a namespace from 7.0 on."
+    }
+  ]
+}

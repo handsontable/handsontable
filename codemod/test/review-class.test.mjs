@@ -27,6 +27,8 @@ const BAD = `${HEAD}const = ;\n`;
  * of this table is a decision about what a project must do, so it is made on purpose, in the rule and here.
  */
 const REVIEW = [
+  '7.0.0/trim-row-hooks',
+  '7.0.0/trim-row-hooks-template',
   '8.0.0/move-methods',
   '8.0.0/move-hooks',
   '8.0.0/move-hooks-template',

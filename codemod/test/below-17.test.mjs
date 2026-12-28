@@ -180,13 +180,13 @@ describe('a run that starts below 17.0, with a manifest for each of those migrat
     });
   });
 
-  it('refuses a project below the first of them and names only the guides of the steps with no manifest', async() => {
+  it('refuses a project below the first of them', async() => {
     await withFiles({ 'grid.js': GRID }, async(dir) => {
-      const options = { cwd: dir, from: '6.2', versionsDir: await created, allowDirty: true };
+      const options = { cwd: dir, from: '5.0', versionsDir: await created, allowDirty: true };
       const { exitCode, error } = await run(options);
 
       assert.equal(exitCode, 2);
-      assert.deepEqual(error.match(/migration-from-[\d.]+-to-[\d.]+\d/g), ['migration-from-6.2-to-7.0']);
+      assert.match(error, /^Handsontable 5\.0 is older than the oldest version this tool migrates from/);
       assert.equal(await readFile(join(dir, 'grid.js'), 'utf8'), GRID);
     });
   });

@@ -12,7 +12,7 @@ import { rewrites } from '../lib/safety.mjs';
 import { problemsOf } from '../lib/validate.mjs';
 import { BELOW_FROM_RULE_ID, SKIPPED_RULE_ID } from '../report.mjs';
 import {
-  OLDEST_WRAPPER_LINE, hasOwnWrapperNumbers, isBeforeSharedNumbers, lineBelowFrom, minimumOfRange,
+  CORE_PACKAGES, hasOwnWrapperNumbers, isBeforeSharedNumbers, lineBelowFrom, minimumOfRange, oldestLineOfWrapper,
 } from '../versions.mjs';
 import { registersAllModules } from './detect.mjs';
 
@@ -412,11 +412,11 @@ function belowLineOf(ctx, section, name, range) {
   }
 
   const core = [section, 'dependencies', 'devDependencies', ...SECTIONS]
-    .map(candidate => sectionOf(ctx.root, candidate).handsontable)
+    .flatMap(candidate => CORE_PACKAGES.map(item => sectionOf(ctx.root, candidate)[item]))
     .find(candidate => typeof candidate === 'string');
   const line = core === undefined ? null : lineBelowFrom(core, ctx.fromText);
 
-  return isBeforeSharedNumbers(ctx.fromText) ? line : line ?? OLDEST_WRAPPER_LINE;
+  return isBeforeSharedNumbers(ctx.fromText) ? line : line ?? oldestLineOfWrapper(name, range);
 }
 
 /**
@@ -636,6 +636,151 @@ function overriddenPackage(key, names) {
 }
 
 /**
+ * Visit every entry of `overrides`, `resolutions`, and `pnpm.overrides` that names one of the packages.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {string[]} names The package names.
+ * @param {(pin: {label: string, name: string, value: string}) => void} callback Called with the place of the entry
+ * (`overrides["handsontable"]`), the package, and the value.
+ * @returns {void}
+ */
+function eachPin(ctx, names, callback) {
+  const visit = (label, key, value, inherited = null) => {
+    const name = inherited ?? overriddenPackage(key, names);
+
+    if (isObject(value)) {
+      Object.entries(value).forEach(([childKey, child]) => {
+        visit(`${label}.${childKey}`, childKey, child, childKey === '.' ? name : null);
+      });
+    } else if (name && typeof value === 'string') {
+      callback({ label, name, value });
+    }
+  };
+  const containers = [
+    ['overrides', ctx.root.overrides],
+    ['resolutions', ctx.root.resolutions],
+    ['pnpm.overrides', isObject(ctx.root.pnpm) ? ctx.root.pnpm.overrides : undefined],
+  ];
+
+  containers.filter(([, value]) => isObject(value)).forEach(([label, value]) => {
+    Object.entries(value).forEach(([key, child]) => visit(`${label}["${key}"]`, key, child));
+  });
+}
+
+/**
+ * Why the tool leaves a renamed package to the user, or `null` when it can rename it. The new name goes in only with a
+ * range that the bump of the same rule raises, or that admits the target already: the old range under the new name
+ * would install a release of the new package without what the old one had, or none at all.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {string} section The section that declares the old package.
+ * @param {string} range Its range.
+ * @param {string} to The new name.
+ * @param {string} target The version the rule raises the new package to.
+ * @returns {string|null} The reason, as a clause that follows the range.
+ */
+function renameObstacle(ctx, section, range, to, target) {
+  const canRaise = spec => ['rewrite', 'keep'].includes(planRange(spec, target).action);
+  const beside = sectionOf(ctx.root, section)[to];
+
+  if (section === 'peerDependencies') {
+    return 'is a peer range, which the consumers of this package rely on';
+  }
+
+  if (typeof beside === 'string') {
+    return canRaise(beside) ? null : `stands next to ${to} "${redact(beside)}", which the tool cannot raise`;
+  }
+
+  const other = SECTIONS.find(name => typeof sectionOf(ctx.root, name)[to] === 'string');
+
+  if (other) {
+    return `stands in another section than ${to}, which is in ${other}`;
+  }
+
+  return canRaise(range) ? null : 'is not a range the tool can raise';
+}
+
+/**
+ * Give the packages of the `rename` map of a rule their new names, with the ranges they have: the bump that follows
+ * raises them. An old package next to the new one is removed. Every other place that names an old package is reported.
+ * No later migration names it, so the entry says which version the whole run ends at.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {import('../types.mjs').Rule} rule A rule with a `rename` map of old package name to new one.
+ * @returns {void}
+ */
+function renamePackages(ctx, rule) {
+  const renames = isObject(rule.rename) ? rule.rename : {};
+  const report = (from, mergeKey, lead) => {
+    const to = renames[from];
+    const version = ctx.endsAt || rule.bump.handsontable;
+    const advice = to === 'handsontable' ? `Replace it with ${to} ^${version} by hand.`
+      : `Replace it by hand with the wrapper package that goes with Handsontable ${version}.`;
+
+    ctx.report({ ruleId: rule.id, severity: 'manual', mergeKey: `rename:${mergeKey}`, message: `${lead} ${advice}` });
+  };
+
+  for (const [from, to] of Object.entries(renames)) {
+    for (const section of SECTIONS) {
+      const range = sectionOf(ctx.root, section)[from];
+
+      if (typeof range !== 'string') {
+        continue;
+      }
+
+      const line = belowLineOf(ctx, section, to, range);
+
+      if (line) {
+        reportBelowFrom(ctx, { name: from, range, line });
+        continue;
+      }
+
+      const declared = `${from} "${redact(range)}" in ${section}`;
+      const obstacle = renameObstacle(ctx, section, range, to, rule.bump[to]);
+
+      if (obstacle !== null || !rewrites(rule)) {
+        report(from, `${section}:${from}`, `${declared}${obstacle ? ` ${obstacle}` : ' has a new name'}.`);
+        continue;
+      }
+
+      const isBeside = typeof sectionOf(ctx.root, section)[to] === 'string';
+      const isEdited = isBeside ? ctx.json?.removeMember(section, from) : ctx.json?.renameMember(section, from, to);
+
+      if (!isEdited) {
+        report(from, `${section}:${from}`, `${declared} could not be edited without reformatting package.json.`);
+        continue;
+      }
+
+      ctx.markChanged();
+      ctx.report({
+        ruleId: rule.id,
+        severity: 'changed',
+        mergeKey: `rename:${section}:${from}`,
+        message: isBeside ? `Removed ${declared}, because ${to} next to it now holds the same code.`
+          : `Renamed ${from} to ${to} in ${section}.`,
+      });
+    }
+  }
+
+  eachPin(ctx, Object.keys(renames), ({ label, name, value }) => {
+    report(name, `pin:${label}`, `${label} pins ${name} to "${redact(value)}", and the tool does not edit `
+      + `${label.replace(/\[.*$/s, '')}.`);
+  });
+
+  for (const section of SECTIONS) {
+    for (const [key, spec] of Object.entries(sectionOf(ctx.root, section))) {
+      const alias = typeof spec === 'string' ? NPM_ALIAS.exec(spec.trim()) : null;
+
+      // The bump reports an alias that stands under the name of a package it raises, or of the old package.
+      if (alias && alias[1] in renames && !(key in renames) && !(key in rule.bump)) {
+        report(alias[1], `alias:${section}:${key}`,
+          `${key} in ${section} is an alias of ${alias[1]}@${redact(alias[2])}.`);
+      }
+    }
+  }
+}
+
+/**
  * Report the pins that hold a package below the target version: an entry of `overrides`, `resolutions`, or
  * `pnpm.overrides` that names Handsontable or a wrapper, and an `npm:` alias to one of them under another name.
  * The tool never edits them: each is one `manual` entry, and two migration steps report it once.
@@ -661,18 +806,9 @@ function reportPins(ctx, rule) {
 
     return rangeAdmits(alias ? alias[2] : spec, bumps[name]) !== true;
   };
-  const visit = (label, key, value, inherited = null) => {
-    const name = inherited ?? overriddenPackage(key, names);
 
-    if (isObject(value)) {
-      Object.entries(value).forEach(([childKey, child]) => {
-        visit(`${label}.${childKey}`, childKey, child, childKey === '.' ? name : null);
-      });
-
-      return;
-    }
-
-    if (name && typeof value === 'string' && isRemoteSource(value)) {
+  eachPin(ctx, names, ({ label, name, value }) => {
+    if (isRemoteSource(value)) {
       ctx.report({
         ruleId: rule.id,
         severity: 'manual',
@@ -681,7 +817,7 @@ function reportPins(ctx, rule) {
           + `cannot tell its version. Point it at ${bumps[name]} by hand. `
           + `The tool does not edit ${label.replace(/\[.*$/s, '')}.`,
       });
-    } else if (name && below(value, name)) {
+    } else if (below(value, name)) {
       ctx.report({
         ruleId: rule.id,
         severity: 'manual',
@@ -690,15 +826,6 @@ function reportPins(ctx, rule) {
           + `Update or remove it by hand. The tool does not edit ${label.replace(/\[.*$/s, '')}.`,
       });
     }
-  };
-  const containers = [
-    ['overrides', ctx.root.overrides],
-    ['resolutions', ctx.root.resolutions],
-    ['pnpm.overrides', isObject(ctx.root.pnpm) ? ctx.root.pnpm.overrides : undefined],
-  ];
-
-  containers.filter(([, value]) => isObject(value)).forEach(([label, value]) => {
-    Object.entries(value).forEach(([key, child]) => visit(`${label}["${key}"]`, key, child));
   });
 
   for (const section of SECTIONS) {
@@ -1135,6 +1262,12 @@ function assertItems(rule) {
     }
   });
 
+  for (const [from, to] of Object.entries(isObject(rule.rename) ? rule.rename : {})) {
+    if (typeof rule.bump?.[to] !== 'string') {
+      throw new Error(`Rule ${rule.id}: "rename.${from}" must name a package of "bump".`);
+    }
+  }
+
   if ('reportOnly' in rule) {
     throw new Error(`Rule ${rule.id}: "reportOnly" is now "reportMissing".`);
   }
@@ -1279,6 +1412,7 @@ const dependencies = {
     }
 
     for (const rule of rules) {
+      renamePackages(ctx, rule);
       bump(ctx, rule);
       reportPins(ctx, rule);
       reportReplaced(ctx, rule);

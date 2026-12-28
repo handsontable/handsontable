@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "@handsontable/react": "^3.0.0",
+    "handsontable": "^7.0.0",
+    "handsontable-pro-theme": "^1.0.0"
+  }
+}

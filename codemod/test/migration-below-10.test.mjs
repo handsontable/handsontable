@@ -153,15 +153,6 @@ describe('a project below 10.0 runs through to the current release', () => {
     }
   });
 
-  it('refuses a project on 6.2 and names only the guide of the step with no manifest', async() => {
-    await withProject(PLAIN, async(dir) => {
-      const { exitCode, error } = await run({ cwd: dir, from: '6.2', allowDirty: true });
-
-      assert.equal(exitCode, 2);
-      assert.deepEqual(error.match(/migration-from-[\d.]+-to-[\d.]+\d/g), ['migration-from-6.2-to-7.0']);
-    });
-  });
-
   it('migrates a JavaScript project on 7.0', async() => {
     await migrateTwice(PLAIN, '7.0', async(first, read) => {
       assert.deepEqual(below10(first, 'src/grid.js'), [

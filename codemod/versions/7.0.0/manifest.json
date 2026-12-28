@@ -1,0 +1,48 @@
+{
+  "version": "7.0.0",
+  "from": "6",
+  "status": "released",
+  "guide": {
+    "url": "https://handsontable.com/docs/javascript-data-grid/migration-from-6.2-to-7.0",
+    "source": "docs/content/guides/upgrade-and-migration/migrating-from-6.2-to-7.0/migrating-from-6.2-to-7.0.md"
+  },
+  "inlineScriptChecks": [
+    "grids without a license key",
+    "selectCellByProp() calls"
+  ],
+  "include": [
+    "rules/packages.json",
+    "rules/detect.json",
+    "rules/types.json"
+  ],
+  "rules": [],
+  "notAutomated": [
+    {
+      "guide": "handsontable-pro-is-merged-into-handsontable",
+      "heading": "Handsontable Pro is merged into Handsontable",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules rename the package in scripts, stylesheets, and package.json. They do not read other files, such as angular.json, tsconfig.json, or the configuration of a private registry, so search them for handsontable-pro."
+    },
+    {
+      "guide": "typescript-typings-use-a-default-export",
+      "heading": "TypeScript typings use a default export",
+      "kind": "compiler",
+      "partial": true,
+      "reason": "The rule reports import * and import = require(). The compiler reports the rest, such as a type imported by name from handsontable."
+    },
+    {
+      "guide": "trim-rows-and-hidden-rows-and-columns-hooks-changed",
+      "heading": "Trim Rows and Hidden Rows and Columns hooks changed",
+      "kind": "behavior",
+      "partial": true,
+      "reason": "The rules report the listeners of afterTrimRow and afterUntrimRow. They do not see the indexes you pass to the Hidden Rows and Hidden Columns plugins: from 7.0 on, a list with one invalid index hides nothing."
+    },
+    {
+      "guide": "bower-is-no-longer-supported",
+      "heading": "Bower is no longer supported",
+      "kind": "behavior",
+      "reason": "The tool does not read bower.json. Install the package with npm, or load it from a CDN."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "manual",
+      "line": 2
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "manual",
+      "line": 4
+    }
+  ]
+}

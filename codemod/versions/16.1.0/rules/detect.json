@@ -15,12 +15,12 @@
       "match": {
         "anyOf": [
           {
-            "regex": "(?:^|[/@~])handsontable(?:@[^/\"']*)?/dist/handsontable(?:\\.full)?(?:\\.min)?\\.css(?:[?#][^\"']*)?$",
+            "regex": "(?:^|[/@~])handsontable(?:-pro)?(?:@[^/\"']*)?/dist/handsontable(?:\\.full)?(?:\\.min)?\\.css(?:[?#][^\"']*)?$",
             "in": "strings",
             "code": true
           },
           {
-            "regex": "(?:url\\(\\s*|(?<![\\w-])href\\s*=\\s*)(?![\"'])(?:[^\\s\"')>]*[/@~])?handsontable(?:@[^/\\s\"')>]*)?/dist/handsontable(?:\\.full)?(?:\\.min)?\\.css(?=[\\s)>?#]|/>|$)",
+            "regex": "(?:url\\(\\s*|(?<![\\w-])href\\s*=\\s*)(?![\"'])(?:[^\\s\"')>]*[/@~])?handsontable(?:-pro)?(?:@[^/\\s\"')>]*)?/dist/handsontable(?:\\.full)?(?:\\.min)?\\.css(?=[\\s)>?#]|/>|$)",
             "code": true
           }
         ]

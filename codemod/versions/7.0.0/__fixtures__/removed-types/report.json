@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "7.0.0/ns-comment-object",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "7.0.0/ns-comment-editor",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "7.0.0/ns-context-menu-options",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "7.0.0/ns-hooks-type",
+      "severity": "manual",
+      "line": 6
+    }
+  ]
+}

@@ -259,9 +259,10 @@ describe('a wrapper with a version number of its own, before 8.4.0', () => {
     ['the grid next to it', { handsontable: '^7.4.0', '@handsontable/react': '^3.0.0' }, '7.4'],
     ['the grid next to it, not the number of the wrapper',
       { handsontable: '^8.4.0', '@handsontable/angular': '^7.0.0' }, '8.4'],
-    ['the oldest version when the grid next to it is not below',
+    ['7.0 when the grid next to it is not below',
       { handsontable: '^11.0.0', '@handsontable/react': '^3.1.3' }, '7.0'],
-    ['the oldest version when it stands alone', { '@handsontable/react': '^3.0.0' }, '7.0'],
+    ['7.0 when it stands alone at the release that came with 7.0', { '@handsontable/react': '^3.0.0' }, '7.0'],
+    ['the oldest version when it stands alone below that release', { '@handsontable/angular': '^3.0.0' }, '6'],
   ]) {
     it(`names ${title} in the advice of a run from 11.0`, async() => {
       await migrate({

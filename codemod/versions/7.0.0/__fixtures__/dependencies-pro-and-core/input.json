@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "handsontable": "^6.2.2",
+    "handsontable-pro": "^6.2.3"
+  }
+}

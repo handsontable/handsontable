@@ -1,0 +1,65 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 1
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 2
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 3
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 4
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 5
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 8
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 9
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 11
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 12
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 13
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 14
+    },
+    {
+      "ruleId": "7.0.0/package-rename",
+      "severity": "changed",
+      "line": 6
+    }
+  ]
+}

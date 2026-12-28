@@ -73,7 +73,7 @@ describe('TODO markers for manual entries', () => {
     assert.equal(off.output, source);
     assert.equal(off.entries.some(entry => entry.marked), false);
     assert.equal(noLicense.output.includes('TODO('), false);
-    assert.equal(noLicense.entries.some(entry => entry.ruleId === '18.1.0/license-key-missing'), true);
+    assert.equal(noLicense.entries.some(entry => entry.ruleId === '7.0.0/license-key-missing'), true);
   });
 
   it('leaves none under todo: false even where a transform writes a comment itself', async() => {

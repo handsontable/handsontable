@@ -9,7 +9,7 @@
  * `--old` and `--new` are the `package/` directories of two extracted `npm pack` tarballs. The tool reads the
  * `exports` map of each package, resolves one types file per public entry point, and uses the TypeScript
  * compiler API to list every exported name of every entry point. It also walks the member tree of the
- * `Handsontable` default export (static members and merged namespace members). The output is a raw diff plus
+ * `Handsontable` default export, or of `export = Handsontable` (static members and merged namespace members). The output is a raw diff plus
  * heuristic "candidates" that suggest where a removed name went. Candidates are hints, never facts.
  *
  * `--old-hot` and `--new-hot` point at extracted `handsontable` packages and let a wrapper package resolve
@@ -594,6 +594,12 @@ function describeSymbol(ts, checker, original) {
  */
 function collectExports(ts, checker, moduleSymbol) {
   const out = new Map();
+  const whole = moduleSymbol.exports?.get('export=');
+
+  // `export = Handsontable` (up to 6.2) is what `export default Handsontable` is from 7.0 on.
+  if (whole) {
+    return out.set('default', describeSymbol(ts, checker, whole));
+  }
 
   for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
     out.set(String(symbol.escapedName), describeSymbol(ts, checker, symbol));
@@ -716,7 +722,8 @@ function walkMembers(ts, checker, symbols, prefix, depth, seen, out) {
  * @returns {Map<string, object>|null} Records by dotted path, or null when there is no default export.
  */
 function collectNamespace(ts, checker, moduleSymbol) {
-  const defaultExport = checker.getExportsOfModule(moduleSymbol).find(symbol => symbol.escapedName === 'default');
+  const defaultExport = moduleSymbol.exports?.get('export=')
+    ?? checker.getExportsOfModule(moduleSymbol).find(symbol => symbol.escapedName === 'default');
 
   if (!defaultExport) {
     return null;
