@@ -173,3 +173,106 @@ describe('a package below --from', () => {
     });
   });
 });
+
+describe('a wrapper with a version number of its own, before 8.4.0', () => {
+  const OLD_WRAPPERS = [['@handsontable/react', '^3.1.3'], ['@handsontable/angular', '^5.1.1'],
+    ['@handsontable/vue', '^4.1.1']];
+  const belowOf = result => result.report.entries.filter(entry => entry.ruleId === 'below-from');
+
+  for (const [name, range] of OLD_WRAPPERS) {
+    it(`raises ${name} ${range} next to a grid on the line of --from`, async() => {
+      await migrate({
+        'package.json': pkg({ dependencies: { handsontable: '^7.4.2', [name]: range } }),
+      }, { from: '7.4', to: '8.0' }, async({ result, read }) => {
+        assert.deepEqual(JSON.parse(await read('package.json')).dependencies, {
+          handsontable: '^8.0.0', [name]: '^8.4.0',
+        });
+        assert.deepEqual(belowOf(result), []);
+      });
+    });
+  }
+
+  it('raises a wrapper that stands alone, because its range cannot say which grid it runs with', async() => {
+    await migrate({
+      'package.json': pkg({ dependencies: { '@handsontable/react': '^3.1.3' } }),
+    }, { from: '7.4', to: '8.0' }, async({ result, read }) => {
+      assert.equal(JSON.parse(await read('package.json')).dependencies['@handsontable/react'], '^8.4.0');
+      assert.deepEqual(belowOf(result), []);
+    });
+  });
+
+  it('leaves the wrapper next to a grid below --from, and names the version of the grid in the advice', async() => {
+    await migrate({
+      'package.json': pkg({ name: 'root', private: true }),
+      'packages/old/package.json': pkg({
+        dependencies: { '@handsontable/react': '^3.1.3', handsontable: '^7.4.2' },
+      }),
+      'packages/new/package.json': pkg({ dependencies: { handsontable: '^8.4.0' } }),
+    }, { from: '8.4', to: '9.0' }, async({ result, read }) => {
+      assert.deepEqual(JSON.parse(await read('packages/old/package.json')).dependencies, {
+        '@handsontable/react': '^3.1.3', handsontable: '^7.4.2',
+      });
+      assert.equal(JSON.parse(await read('packages/new/package.json')).dependencies.handsontable, '^9.0.0');
+      assert.equal(belowOf(result).length, 1);
+      assert.match(belowOf(result)[0].message, /@handsontable\/react \^3\.1\.3/);
+      assert.match(belowOf(result)[0].message, /Run the tool on that package with --from 7\.4\.$/);
+    });
+  });
+
+  it('tells how to widen a peer range of the wrapper and does not change it', async() => {
+    await migrate({
+      'package.json': pkg({ peerDependencies: { handsontable: '^7.4.2', '@handsontable/react': '^3.1.3' } }),
+    }, { from: '7.4', to: '8.0' }, async({ result, read }) => {
+      assert.equal(JSON.parse(await read('package.json')).peerDependencies['@handsontable/react'], '^3.1.3');
+      assert.deepEqual(belowOf(result), []);
+      assert.equal(result.report.entries.filter(entry => entry.severity === 'manual').length, 2);
+    });
+  });
+
+  it('does not call a CDN URL of the wrapper below --from', async() => {
+    await migrate({
+      'page.html': '<script src="https://unpkg.com/@handsontable/react@3.1.3/dist/react-handsontable.js"></script>\n',
+    }, { from: '7.4', to: '8.0' }, async({ result }) => {
+      const [entry] = result.report.entries.filter(item => item.file === 'page.html');
+
+      assert.ok(entry, 'the pinned URL is reported');
+      assert.doesNotMatch(entry.message, /below --from/);
+    });
+  });
+
+  it('judges the wrapper by the installed grid, not by a peer range', async() => {
+    await migrate({
+      'package.json': pkg({
+        peerDependencies: { handsontable: '^7.0.0' },
+        devDependencies: { handsontable: '^8.4.0', '@handsontable/react': '^4.0.0' },
+      }),
+    }, { from: '8.4', to: '9.0' }, async({ result, read }) => {
+      assert.deepEqual(JSON.parse(await read('package.json')).devDependencies, {
+        handsontable: '^9.0.0', '@handsontable/react': '^9.0.0',
+      });
+      assert.doesNotMatch(belowOf(result).map(entry => entry.message).join('\n'), /@handsontable\/react/);
+    });
+  });
+
+  // From 10.0 on such a wrapper is always too old, and its own number is no version the tool can run from.
+  for (const [title, dependencies, line] of [
+    ['the grid next to it', { handsontable: '^7.4.0', '@handsontable/react': '^3.0.0' }, '7.4'],
+    ['the grid next to it, not the number of the wrapper',
+      { handsontable: '^8.4.0', '@handsontable/angular': '^7.0.0' }, '8.4'],
+    ['the oldest version when the grid next to it is not below',
+      { handsontable: '^11.0.0', '@handsontable/react': '^3.1.3' }, '7.0'],
+    ['the oldest version when it stands alone', { '@handsontable/react': '^3.0.0' }, '7.0'],
+  ]) {
+    it(`names ${title} in the advice of a run from 11.0`, async() => {
+      await migrate({
+        'package.json': pkg({ dependencies }),
+      }, { from: '11.0', to: '12.0' }, async({ result, read }) => {
+        const wrapper = Object.keys(dependencies).find(name => name !== 'handsontable');
+
+        assert.equal(JSON.parse(await read('package.json')).dependencies[wrapper], dependencies[wrapper]);
+        assert.equal(belowOf(result).length, 1);
+        assert.ok(belowOf(result)[0].message.endsWith(`--from ${line}.`), belowOf(result)[0].message);
+      });
+    });
+  }
+});

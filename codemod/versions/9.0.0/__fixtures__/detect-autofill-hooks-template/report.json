@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "9.0.0/autofill-hooks-template",
+      "severity": "review",
+      "line": 2
+    }
+  ]
+}

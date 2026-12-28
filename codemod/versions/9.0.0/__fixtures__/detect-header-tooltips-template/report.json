@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "9.0.0/header-tooltips-template",
+      "severity": "manual",
+      "line": 2
+    }
+  ]
+}

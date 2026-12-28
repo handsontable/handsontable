@@ -379,7 +379,7 @@
               },
               "reportMissing": {
                 "type": "array",
-                "description": "Packages to report when the package.json does not declare them and, with whenFact, phase 1 found that fact. Never added. Each item: name, optional range, shippedIn (the Handsontable release that shipped range, 17.1.0 when left out), whenFact, onlyIfDependsOn, and message.",
+                "description": "Packages to report when the package.json does not declare them and, with whenFact, phase 1 found that fact. Never added. Each item: name, optional range, shippedIn (the Handsontable release that shipped range, 17.1.0 when left out), whenFact, onlyIfDependsOn, message, and aboveMessage (used instead when a package.json above declares the package; {range} and {file} expand).",
                 "items": { "type": "object", "required": ["name"] }
               },
               "reportPresent": {

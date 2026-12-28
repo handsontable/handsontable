@@ -1,0 +1,165 @@
+{
+  "generatedBy": "codemod/tools/derive-type-map.mjs (typescript 6.0.3)",
+  "old": {
+    "name": "handsontable",
+    "version": "7.4.2",
+    "entryPointCount": 1
+  },
+  "new": {
+    "name": "handsontable",
+    "version": "8.4.0",
+    "entryPointCount": 2,
+    "typesFromSiblingFile": [
+      "handsontable/base"
+    ]
+  },
+  "entryPoints": {
+    "removed": [],
+    "added": [
+      {
+        "specifier": "handsontable/base",
+        "exports": [
+          {
+            "name": "default",
+            "kind": "class",
+            "space": "both"
+          }
+        ]
+      }
+    ],
+    "changed": {}
+  },
+  "namespace": {
+    "removed": [
+      {
+        "path": "Handsontable.ganttChart",
+        "kind": "namespace",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ganttChart.DataObject",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ganttChart.HandsontableBindingInformation",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.ganttChart.Settings",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.GanttChart",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.GhostTableNestedHeaders",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.MoveColumnsMapper",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.MoveRowsMapper",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.RecordTranslator",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.TrimRowsMapper",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.plugins.arrayMapper",
+        "kind": "interface",
+        "space": "type"
+      }
+    ],
+    "added": [
+      {
+        "path": "Handsontable.Hooks.HookHighlightColumnHeaderMeta",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.Hooks.HookHighlightRowHeaderMeta",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.RecordTranslation",
+        "kind": "namespace",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.RecordTranslation.ChangesEventData",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.RecordTranslation.ChangesObserver",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.RecordTranslation.IndexMap",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.RecordTranslation.IndexMapper",
+        "kind": "interface",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.RecordTranslation.MapTypes",
+        "kind": "type",
+        "space": "type"
+      },
+      {
+        "path": "Handsontable.UndoRedo",
+        "kind": "interface",
+        "space": "type"
+      }
+    ],
+    "spaceChanged": [
+      {
+        "path": "Handsontable.DefaultSettings",
+        "oldKind": "class",
+        "oldSpace": "both",
+        "newKind": "const",
+        "newSpace": "value"
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "source": "namespace",
+      "path": "Handsontable.ganttChart.Settings",
+      "kind": "interface",
+      "matches": [],
+      "sameNameInNamespace": [
+        "Handsontable.comments.Settings",
+        "Handsontable.contextMenu.Settings",
+        "Handsontable.columnSorting.Settings",
+        "Handsontable.multiColumnSorting.Settings",
+        "Handsontable.search.Settings",
+        "Handsontable.autoColumnSize.Settings",
+        "Handsontable.autoRowSize.Settings",
+        "Handsontable.collapsibleColumns.Settings"
+      ]
+    }
+  ]
+}

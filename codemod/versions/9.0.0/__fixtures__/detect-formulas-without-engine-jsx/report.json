@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "9.0.0/formulas-without-engine",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "9.0.0/formulas-without-engine",
+      "severity": "manual",
+      "line": 4
+    }
+  ]
+}

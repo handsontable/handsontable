@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/default-settings-prototype",
+      "severity": "manual",
+      "line": 3
+    },
+    {
+      "ruleId": "8.0.0/default-settings-prototype",
+      "severity": "manual",
+      "line": 4
+    }
+  ]
+}

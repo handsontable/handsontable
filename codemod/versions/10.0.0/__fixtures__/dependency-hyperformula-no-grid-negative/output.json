@@ -1,0 +1,6 @@
+{
+  "name": "app",
+  "dependencies": {
+    "hyperformula": "^0.6.2"
+  }
+}

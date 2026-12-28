@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/load-data-hook-template",
+      "severity": "review",
+      "line": 2
+    }
+  ]
+}

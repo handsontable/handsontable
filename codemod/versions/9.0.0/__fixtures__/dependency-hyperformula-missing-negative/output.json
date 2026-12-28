@@ -1,0 +1,7 @@
+{
+  "name": "app",
+  "dependencies": {
+    "handsontable": "^9.0.0",
+    "hyperformula": "^0.6.2"
+  }
+}

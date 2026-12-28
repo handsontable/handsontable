@@ -531,6 +531,26 @@ describe('a js part is walked a fixed number of times, whatever the number of ru
     assert.ok(many <= few + 2, `${few} walks for 10 grids, ${many} for 80`);
   });
 
+  it('the check for registerAllModules() reads the imports of the file once, not once per call', async() => {
+    const manifests = await loadManifests(VERSIONS_DIR);
+    const sourceOf = calls => `import { HotTable } from '@handsontable/react';\n${
+      Array.from({ length: calls }, (_, index) => `load(${index});\n`).join('')}`;
+
+    for (const id of ['11.0.0/dependency-register-modules', '19.0.0/loading-without-dialog']) {
+      const plan = buildPlan(manifests, [id]);
+      const walks = calls => countTraversals(async() => {
+        await transformFile({
+          filePath: 'a.jsx', source: `${sourceOf(calls)}registerPlugin(Loading);\n`, plan,
+        });
+      });
+      const few = await walks(10);
+      const many = await walks(80);
+
+      assert.ok(few > 0, `${id} read the file`);
+      assert.ok(many <= few + 2, `${id}: ${few} walks for 10 calls, ${many} for 80`);
+    }
+  });
+
   it('a suggestion for each annotated object reads the objects of the file once', async() => {
     const manifests = await loadManifests(VERSIONS_DIR);
     const plan = buildPlan(manifests, ['18.0.0/numbro-pattern']);

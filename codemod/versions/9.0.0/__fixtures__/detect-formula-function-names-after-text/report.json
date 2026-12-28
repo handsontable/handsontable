@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "9.0.0/formula-function-names",
+      "severity": "manual",
+      "line": 5
+    }
+  ]
+}

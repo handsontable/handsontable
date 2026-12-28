@@ -1,0 +1,277 @@
+{
+  "rules": [
+    {
+      "id": "9.0.0/formulas-without-engine",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "option-object",
+      "guide": "plugin-initialization",
+      "emitsFact": "uses-legacy-formulas",
+      "match": {
+        "anyOf": [
+          {
+            "property": "formulas",
+            "valueIs": true
+          },
+          {
+            "property": "formulas",
+            "withKey": "variables"
+          }
+        ]
+      },
+      "message": "Pass a HyperFormula engine to the formulas option. From 9.0 on, the plugin stays off without one, so the cells show the formula text. The variables of the old plugin have no option any more: add them as named expressions of HyperFormula.",
+      "example": {
+        "before": "formulas: true",
+        "after": "import { HyperFormula } from 'hyperformula';\n\nformulas: { engine: HyperFormula }"
+      }
+    },
+    {
+      "id": "9.0.0/formulas-without-engine-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "template"
+      ],
+      "guide": "plugin-initialization",
+      "emitsFact": "uses-legacy-formulas",
+      "match": {
+        "anyOf": [
+          {
+            "property": "formulas",
+            "valueIs": true
+          },
+          {
+            "regex": "(?:\\[formulas\\]|:formulas|\\bbind-formulas)\\s*=\\s*\"\\s*\\{[^\"]*\\bvariables\\b",
+            "code": true
+          }
+        ]
+      },
+      "message": "Pass a HyperFormula engine to the formulas option. From 9.0 on, the plugin stays off without one, so the cells show the formula text. The variables of the old plugin have no option any more: add them as named expressions of HyperFormula."
+    },
+    {
+      "id": "9.0.0/formulas-methods",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "available-methods",
+      "match": {
+        "call": [
+          "getCellValue",
+          "hasComputedCellValue",
+          "recalculate",
+          "recalculateFull",
+          "recalculateOptimized",
+          "getVariable",
+          "setVariable"
+        ],
+        "receiver": {
+          "plugin": "formulas"
+        }
+      },
+      "message": "Replace this method, because 9.0 removed it from the formulas plugin. Use hot.getDataAtCell() for getCellValue(), getCellType(row, column) === 'FORMULA' for hasComputedCellValue(), and engine.rebuildAndRecalculate() for the recalculate methods. For getVariable() and setVariable(), use named expressions of HyperFormula.",
+      "example": {
+        "before": "hot.getPlugin('formulas').recalculateFull();",
+        "after": "hot.getPlugin('formulas').engine.rebuildAndRecalculate();"
+      }
+    },
+    {
+      "id": "9.0.0/formula-function-names",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "available-functions",
+      "match": {
+        "string": "^\\s*=(?![=>])(?:[^\"]*(?:\"[^\"]*\"[^\"]*)*[^\\w.\"])?(?:(?:ADD|MINUS|MULTIPLY|DIVIDE|EQ|NE|GTE|GT|LTE|LT|POW|CEILINGMATH|CEILINGPRECISE|PERCENTILEINC|PERCENTILEEXC|QUARTILEINC|QUARTILEEXC|ACCRINT|AGGREGATE|ARGS2ARRAY|AVERAGEIFS|BINOM\\.DIST\\.RANGE|CONVERT|COUNTIN|FLATTEN|FORECAST|FREQUENCY|GESTEP|GROWTH|HTML2TEXT|INTERCEPT|JOIN|KURT|LINEST|LOGEST|MODE\\.MULT|MODE\\.SNGL|MODEMULT|MODESNGL|NUMBERS|PERCENTRANKEXC|PERCENTRANKINC|PERMUT|PERMUTATIONA|PROB|RANK\\.AVG|RANK\\.EQ|RANKAVG|RANKEQ|REFERENCE|REGEXEXTRACT|REGEXMATCH|REGEXREPLACE|TREND|TRIMMEAN)\\s*\\(|E\\s*\\(\\s*\\))",
+        "flags": "i"
+      },
+      "message": "Replace a function of this formula, because HyperFormula does not have it under this name. POW() is POWER() now, and ADD(a, b) and GT(a, b) are a + b and a > b. The guide lists the other functions with a new name, and the ones with no built-in equivalent.",
+      "example": {
+        "before": "'=POW(A1, 2)'",
+        "after": "'=POWER(A1, 2)'"
+      }
+    },
+    {
+      "id": "9.0.0/formula-syntax",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "available-functions",
+      "match": {
+        "anyOf": [
+          {
+            "string": "^\\s*=(?![=>])[^\"(]*(?:\"[^\"]*\"[^\"(]*)*\\([^\";{]*(?:(?:\"[^\"]*\"|\\{[^{}]*\\})[^\";{]*)*;"
+          },
+          {
+            "string": "^\\s*=(?![=>])(?:[^\"]*(?:\"[^\"]*\"[^\"]*)*[^\\w.\"])?CEILING\\s*\\([^,;()]*(?:\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)[^,;()]*)*\\)",
+            "flags": "i"
+          }
+        ]
+      },
+      "message": "Check the syntax of this formula. HyperFormula separates the arguments with a comma, unless the engine sets functionArgSeparator to a semicolon, and its CEILING() needs a second argument.",
+      "example": {
+        "before": "'=ROUND(A1; 2)'",
+        "after": "'=ROUND(A1, 2)'"
+      }
+    },
+    {
+      "id": "9.0.0/autofill-hooks",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "autofill-hooks",
+      "match": {
+        "hook": [
+          "beforeAutofill",
+          "afterAutofill"
+        ]
+      },
+      "message": "Check the parameters of this hook. From 9.0 on, it gets the data, the source range, the target range, and the direction. Before, it got the start, the end, and the data. The old start and end are targetRange.from and targetRange.to. In beforeAutofill, return a new array instead of changing the data.",
+      "example": {
+        "before": "beforeAutofill(start, end, data) {}",
+        "after": "beforeAutofill(selectionData, sourceRange, targetRange, direction) {}"
+      }
+    },
+    {
+      "id": "9.0.0/autofill-hooks-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "review",
+      "files": [
+        "template"
+      ],
+      "guide": "autofill-hooks",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "beforeAutofill",
+              "afterAutofill"
+            ]
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:before-autofill|after-autofill|beforeAutofill|afterAutofill)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Check the parameters of this hook. From 9.0 on, it gets the data, the source range, the target range, and the direction. Before, it got the start, the end, and the data. The old start and end are targetRange.from and targetRange.to. In beforeAutofill, return a new array instead of changing the data."
+    },
+    {
+      "id": "9.0.0/header-tooltips",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "header-tooltips",
+      "match": {
+        "anyOf": [
+          {
+            "property": "headerTooltips"
+          },
+          {
+            "call": "getPlugin",
+            "argMatches": "^[Hh]eaderTooltips$"
+          }
+        ]
+      },
+      "message": "Remove headerTooltips, because 9.0 removed the plugin. To show a tooltip, set the title attribute of the header in the afterGetColHeader and afterGetRowHeader hooks.",
+      "example": {
+        "after": "afterGetColHeader(column, TH) {\n  TH.setAttribute('title', TH.textContent);\n}"
+      }
+    },
+    {
+      "id": "9.0.0/header-tooltips-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "template"
+      ],
+      "guide": "header-tooltips",
+      "match": {
+        "property": "headerTooltips"
+      },
+      "message": "Remove headerTooltips, because 9.0 removed the plugin. To show a tooltip, set the title attribute of the header in the afterGetColHeader and afterGetRowHeader hooks."
+    },
+    {
+      "id": "9.0.0/observe-changes",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "js"
+      ],
+      "requires": "hot-file",
+      "guide": "observe-changes",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "observeChanges",
+              "afterChangesObserved"
+            ]
+          },
+          {
+            "call": "getPlugin",
+            "argMatches": "^[Oo]bserveChanges$"
+          },
+          {
+            "regex": "^afterChangesObserved$",
+            "in": "strings",
+            "code": true
+          }
+        ]
+      },
+      "message": "Remove observeChanges and the afterChangesObserved hook, because 9.0 removed the plugin. Change the data through the API of the grid, and read the changes in the afterChange hook."
+    },
+    {
+      "id": "9.0.0/observe-changes-template",
+      "kind": "detect",
+      "safe": false,
+      "severity": "manual",
+      "files": [
+        "template"
+      ],
+      "guide": "observe-changes",
+      "match": {
+        "anyOf": [
+          {
+            "property": [
+              "observeChanges",
+              "afterChangesObserved"
+            ]
+          },
+          {
+            "regex": "(?:@|v-on:|\\()(?:after-changes-observed|afterChangesObserved)(?=[\\s=)])",
+            "code": true
+          }
+        ]
+      },
+      "message": "Remove observeChanges and the afterChangesObserved hook, because 9.0 removed the plugin. Change the data through the API of the grid, and read the changes in the afterChange hook."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "app",
+  "dependencies": {
+    "handsontable": "^9.0.0",
+    "hot-formula-parser": "^4.0.0"
+  }
+}

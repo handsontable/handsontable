@@ -68,7 +68,7 @@
             "@handsontable/vue"
           ],
           "mergeKey": "dependency-hyperformula",
-          "message": "Check your hyperformula range, and raise it to ^3.0.0. Handsontable 15.1 moved from HyperFormula 2 to HyperFormula 3. Keep 2.x only in a project pinned to Handsontable 15.0. HyperFormula 3 has breaking changes of its own: https://hyperformula.handsontable.com/guide/migration-from-2.x-to-3.0.html. A project on HyperFormula 1 also gets the changes of 2.0: https://hyperformula.handsontable.com/guide/migration-from-1.x-to-2.0.html."
+          "message": "Check your hyperformula range, and raise it to ^3.0.0. Handsontable 15.1 moved from HyperFormula 2 to HyperFormula 3. Keep 2.x only in a project pinned to Handsontable 15.0. HyperFormula 3 has breaking changes of its own: https://hyperformula.handsontable.com/guide/migration-from-2.x-to-3.0.html. A project on HyperFormula 1 also gets the changes of 2.0: https://hyperformula.handsontable.com/guide/migration-from-1.x-to-2.0.html. A project on HyperFormula 0.6 also gets the changes of 1.0: https://hyperformula.handsontable.com/guide/migration-from-0.6-to-1.0.html."
         }
       ]
     }

@@ -1,0 +1,37 @@
+{
+  "rules": [
+    {
+      "id": "10.0.0/dependencies",
+      "kind": "dependency",
+      "inGuide": false,
+      "safe": true,
+      "bump": {
+        "handsontable": "10.0.0",
+        "@handsontable/react": "10.0.0",
+        "@handsontable/angular": "10.0.0",
+        "@handsontable/vue": "10.0.0"
+      }
+    },
+    {
+      "id": "10.0.0/dependency-hyperformula",
+      "kind": "dependency",
+      "safe": false,
+      "severity": "review",
+      "guide": "adapt-to-the-hyperformula-dependency-update",
+      "reportPresent": [
+        {
+          "name": "hyperformula",
+          "unlessRange": ">=1.0.0",
+          "onlyIfDependsOn": [
+            "handsontable",
+            "@handsontable/react",
+            "@handsontable/angular",
+            "@handsontable/vue"
+          ],
+          "mergeKey": "dependency-hyperformula",
+          "message": "Check your hyperformula range, and raise it to ^1.1.0. Handsontable 10.0 moved from HyperFormula 0.6 to HyperFormula 1, which has breaking changes of its own: https://hyperformula.handsontable.com/guide/migration-from-0.6-to-1.0.html."
+        }
+      ]
+    }
+  ]
+}

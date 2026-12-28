@@ -1,0 +1,42 @@
+{
+  "rules": [
+    {
+      "id": "8.0.0/ns-gantt-chart",
+      "kind": "namespaceType",
+      "safe": false,
+      "guide": "removals",
+      "from": [
+        "Handsontable.ganttChart",
+        "Handsontable.ganttChart.*",
+        "Handsontable.plugins.GanttChart"
+      ],
+      "removed": true,
+      "advice": "Remove the type together with the Gantt Chart feature, which 8.0 removed."
+    },
+    {
+      "id": "8.0.0/ns-index-mappers",
+      "kind": "namespaceType",
+      "safe": false,
+      "inGuide": false,
+      "from": [
+        "Handsontable.plugins.RecordTranslator",
+        "Handsontable.plugins.arrayMapper",
+        "Handsontable.plugins.MoveColumnsMapper",
+        "Handsontable.plugins.MoveRowsMapper",
+        "Handsontable.plugins.TrimRowsMapper",
+        "Handsontable.plugins.GhostTableNestedHeaders"
+      ],
+      "removed": true,
+      "advice": "Remove the type. 8.0 replaced the mappers of the plugins with the index mappers of the grid, hot.rowIndexMapper and hot.columnIndexMapper."
+    },
+    {
+      "id": "8.0.0/ns-default-settings",
+      "kind": "namespaceType",
+      "safe": false,
+      "inGuide": false,
+      "from": "Handsontable.DefaultSettings",
+      "removed": true,
+      "advice": "Use Handsontable.GridSettings, because 8.0 made DefaultSettings a plain object with no type of its own."
+    }
+  ]
+}

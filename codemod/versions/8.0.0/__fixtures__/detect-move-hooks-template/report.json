@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/move-hooks-template",
+      "severity": "review",
+      "line": 2
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/index-translators",
+      "severity": "review",
+      "line": 4
+    },
+    {
+      "ruleId": "8.0.0/index-translators",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "8.0.0/index-translators",
+      "severity": "review",
+      "line": 7
+    }
+  ]
+}

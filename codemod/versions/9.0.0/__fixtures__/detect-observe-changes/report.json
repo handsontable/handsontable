@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "9.0.0/observe-changes",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "9.0.0/observe-changes",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "9.0.0/observe-changes",
+      "severity": "manual",
+      "line": 9
+    },
+    {
+      "ruleId": "9.0.0/observe-changes",
+      "severity": "manual",
+      "line": 10
+    }
+  ]
+}

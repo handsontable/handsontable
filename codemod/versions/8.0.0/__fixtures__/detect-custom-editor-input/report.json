@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/custom-editor-input",
+      "severity": "review",
+      "line": 7
+    },
+    {
+      "ruleId": "8.0.0/custom-editor-input",
+      "severity": "review",
+      "line": 14
+    },
+    {
+      "ruleId": "8.0.0/custom-editor-input",
+      "severity": "review",
+      "line": 16
+    }
+  ]
+}

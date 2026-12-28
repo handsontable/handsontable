@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/min-spare-rows-trim",
+      "severity": "review",
+      "line": 5
+    },
+    {
+      "ruleId": "8.0.0/min-spare-rows-trim",
+      "severity": "review",
+      "line": 11
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/set-data-at-row-prop",
+      "severity": "review",
+      "line": 5
+    }
+  ]
+}

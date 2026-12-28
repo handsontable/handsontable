@@ -1,0 +1,20 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "8.0.0/record-translator",
+      "severity": "manual",
+      "line": 6
+    },
+    {
+      "ruleId": "8.0.0/record-translator",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "8.0.0/record-translator",
+      "severity": "manual",
+      "line": 12
+    }
+  ]
+}
