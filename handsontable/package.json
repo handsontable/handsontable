@@ -124,7 +124,7 @@
     "eslint-plugin-compat": "^4.2.0",
     "eslint-plugin-handsontable": "file:.config/plugin/eslint",
     "eslint-plugin-import": "^2.29.1",
-    "eslint-plugin-jsdoc": "^46.0.0",
+    "eslint-plugin-jsdoc": "^65.10.4",
     "exceljs": "^4.4.0",
     "execa": "^5.0.0",
     "fs-extra": "^4.0.2",
