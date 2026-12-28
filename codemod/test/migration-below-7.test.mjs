@@ -371,6 +371,24 @@ describe('handsontable-pro in a package.json', () => {
     }
   });
 
+  it('adds and asks for no package next to a Pro package below --from', async() => {
+    const js = 'import Handsontable from \'handsontable\';\nimport moment from \'moment\';\n'
+      + 'import { HyperFormula } from \'hyperformula\';\n'
+      + 'new Handsontable(el, { formulas: { engine: HyperFormula }, licenseKey: k(moment) });\n';
+
+    for (const from of ['7.0', '17']) {
+      const text = json({ dependencies: { 'handsontable-pro': '^6.2.3' } });
+
+      await withProject({ 'package.json': text, 'a.js': js }, async(dir) => {
+        const { report } = await run({ cwd: dir, from, allowDirty: true });
+
+        assert.equal(await readFile(join(dir, 'package.json'), 'utf8'), text);
+        assert.deepEqual(report.entries.filter(entry => entry.file === 'package.json').map(entry => entry.ruleId),
+          ['below-from']);
+      });
+    }
+  });
+
   it('says nothing about text that describes the project', async() => {
     await migrate({ name: 'handsontable-pro', description: 'A fork of handsontable-pro/react.' }, ({ entries }) => {
       assert.deepEqual(entries, []);

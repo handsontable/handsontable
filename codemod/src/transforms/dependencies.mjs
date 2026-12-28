@@ -346,28 +346,40 @@ function declaredAbove(ctx, name) {
 
 /**
  * The hosts of an item, as a list. `handsontable-pro` counts as `handsontable`: a Pro range that the tool cannot raise
- * stays in the file under its old name, and the project needs the same packages.
+ * stays in the file under its old name, and the project needs the same packages. A Pro range below `--from` does not
+ * count: the run leaves that package alone, so it must not get what a later version needs.
  *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
  * @param {string|string[]|undefined} names One name or several.
  * @returns {string[]} The names.
  */
-function hostsOf(names) {
+function hostsOf(ctx, names) {
   const list = [names].flat().filter(Boolean);
 
-  return list.includes('handsontable') ? [...new Set([...list, ...CORE_PACKAGES])] : list;
+  if (!list.includes('handsontable')) {
+    return list;
+  }
+
+  const isLeftOver = SECTIONS.some((section) => {
+    const range = sectionOf(ctx.root, section)['handsontable-pro'];
+
+    return typeof range === 'string' && belowLineOf(ctx, section, 'handsontable', range) === null;
+  });
+
+  return isLeftOver ? [...list, 'handsontable-pro'] : list;
 }
 
 /**
  * Tell whether the `package.json` declares at least one package of a list.
  *
- * @param {object} manifest The parsed `package.json`.
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
  * @param {string|string[]|undefined} names One name or several. Absent means no condition.
  * @returns {boolean} `true` when no condition is set or one of the names is declared.
  */
-function dependsOnAny(manifest, names) {
-  const list = hostsOf(names);
+function dependsOnAny(ctx, names) {
+  const list = hostsOf(ctx, names);
 
-  return list.length === 0 || list.some(name => declares(manifest, name));
+  return list.length === 0 || list.some(name => declares(ctx.root, name));
 }
 
 /**
@@ -1049,7 +1061,7 @@ function addMember(ctx, section, name, range) {
  */
 function addPackages(ctx, rule) {
   for (const item of Array.isArray(rule.add) ? rule.add : []) {
-    if (declares(ctx.root, item.name) || !dependsOnAny(ctx.root, item.onlyIfDependsOn)
+    if (declares(ctx.root, item.name) || !dependsOnAny(ctx, item.onlyIfDependsOn)
       || (item.whenFact && !hasFactFor(ctx, item.whenFact))) {
       continue;
     }
@@ -1084,7 +1096,7 @@ function addPackages(ctx, rule) {
       continue;
     }
 
-    const hosts = hostsOf(item.onlyIfDependsOn);
+    const hosts = hostsOf(ctx, item.onlyIfDependsOn);
     const section = ADD_SECTIONS.find(candidate => hosts.some(host => host in sectionOf(ctx.root, candidate)))
       ?? (hosts.some(host => host in sectionOf(ctx.root, 'optionalDependencies')) ? 'dependencies' : null);
 
@@ -1139,7 +1151,7 @@ function addPackages(ctx, rule) {
  */
 function reportPresent(ctx, rule) {
   for (const item of Array.isArray(rule.reportPresent) ? rule.reportPresent : []) {
-    if (!declares(ctx.root, item.name) || !dependsOnAny(ctx.root, item.onlyIfDependsOn)
+    if (!declares(ctx.root, item.name) || !dependsOnAny(ctx, item.onlyIfDependsOn)
       || (item.whenFact && !hasFactFor(ctx, item.whenFact))
       || (item.unlessFact && hasFactFor(ctx, item.unlessFact))
       || (item.unlessRange && everyRangeFits(ctx.root, item.name, item.unlessRange))) {
@@ -1264,7 +1276,7 @@ function reportConfig(ctx, rule, { file, queries, scopes, line }) {
 function reportBrowserslist(ctx, rule) {
   const spec = rule.browserslist;
 
-  if (!isObject(spec) || !dependsOnAny(ctx.root, spec.onlyIfDependsOn)) {
+  if (!isObject(spec) || !dependsOnAny(ctx, spec.onlyIfDependsOn)) {
     return;
   }
 
@@ -1425,7 +1437,7 @@ function assertBrowserslist(rule) {
  */
 function reportMissing(ctx, rule) {
   for (const item of Array.isArray(rule.reportMissing) ? rule.reportMissing : []) {
-    if (declares(ctx.root, item.name) || !dependsOnAny(ctx.root, item.onlyIfDependsOn)
+    if (declares(ctx.root, item.name) || !dependsOnAny(ctx, item.onlyIfDependsOn)
       || (item.whenFact && !hasFactFor(ctx, item.whenFact))) {
       continue;
     }

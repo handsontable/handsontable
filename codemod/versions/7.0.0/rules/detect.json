@@ -96,12 +96,12 @@
       "match": {
         "anyOf": [
           {
-            "regex": "^(?:~|(?:.*/)?node_modules/|(?:https?:)?//.*/)?handsontable(?:-pro)?(?:@[^/\"']*)?/(?:src/|dist/(?:moment|numbro|pikaday|hot-formula-parser)/|(?:es|commonjs)/multiMap(?:\\.js)?(?:[?#][^\"']*)?$)",
+            "regex": "^(?:~|(?:.*/)?node_modules/|(?:https?:)?//.*/)?handsontable(?:-pro)?(?:@[^/\"']*)?/src/|(?:^|[/~])handsontable(?:-pro)?(?:@[^/\"']*)?/(?:dist/(?:moment|numbro|pikaday|hot-formula-parser)/|(?:es|commonjs)/multiMap(?:\\.js)?(?:[?#][^\"']*)?$)",
             "in": "strings",
             "code": true
           },
           {
-            "regex": "(?:url\\(\\s*|(?<![\\w-])(?:href|src)\\s*=\\s*)(?![\"'])(?:~|[^\\s\"')>]*node_modules/|(?:https?:)?//[^\\s\"')>]*/)?handsontable(?:-pro)?(?:@[^/\\s\"')>]*)?/(?:src|dist/(?:moment|numbro|pikaday|hot-formula-parser))/",
+            "regex": "(?:url\\(\\s*|(?<![\\w-])(?:href|src)\\s*=\\s*)(?![\"'])(?:(?:~|[^\\s\"')>]*node_modules/|(?:https?:)?//[^\\s\"')>]*/)?handsontable(?:-pro)?(?:@[^/\\s\"')>]*)?/src/|(?:[^\\s\"')>]*[/~])?handsontable(?:-pro)?(?:@[^/\\s\"')>]*)?/dist/(?:moment|numbro|pikaday|hot-formula-parser)/)",
             "code": true
           }
         ]

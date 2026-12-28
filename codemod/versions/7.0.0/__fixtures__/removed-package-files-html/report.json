@@ -15,6 +15,16 @@
       "ruleId": "7.0.0/removed-package-files",
       "severity": "manual",
       "line": 3
+    },
+    {
+      "ruleId": "7.0.0/removed-package-files",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "7.0.0/removed-package-files",
+      "severity": "manual",
+      "line": 5
     }
   ]
 }

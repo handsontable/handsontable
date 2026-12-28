@@ -1323,7 +1323,8 @@ covers the versions below it. The exports diff compares 6.2.2 with 7.4.2.
   `.tsx` files and a Vue block in TypeScript only (`ctx.parser`).
 - **A run that starts above 6 selects no rule that knows a Pro name**, so `reportOldBelowFrom()` runs with the `dependency`
   rules of every version and gives the `below-from` warning. A Pro range that cannot be raised stays in the file, and
-  `hostsOf()` counts it as `handsontable`, so the rules that ask for a package still find their host.
+  `hostsOf()` counts it as `handsontable`, so the rules that ask for a package still find their host. A Pro range below
+  `--from` does not count: a 6.x package must not get what 18.0 needs.
 
 ### A step below another one
 
