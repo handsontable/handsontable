@@ -1,0 +1,25 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "7.0.0/select-cell-by-prop",
+      "severity": "manual",
+      "line": 5
+    },
+    {
+      "ruleId": "7.0.0/select-cell-by-prop",
+      "severity": "manual",
+      "line": 7
+    },
+    {
+      "ruleId": "7.0.0/select-cell-by-prop",
+      "severity": "manual",
+      "line": 10
+    },
+    {
+      "ruleId": "7.0.0/select-cell-by-prop",
+      "severity": "manual",
+      "line": 4
+    }
+  ]
+}

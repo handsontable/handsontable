@@ -35,8 +35,14 @@ How versions are chosen:
   twin with `twinText: "earliest"`.
 - Groundwork for migrations below 17.0: a rule can repeat several rules of earlier migrations (`twins`), and a run that
   holds them merges their entries for the same spot, also when a rule lists more than five matches as one entry.
-- Three migrations below 10.0, so a project on 7.0 or later runs through to 19.0. The oldest version the tool migrates
-  from is 7.0. They rewrite only the package ranges.
+- The 6.x to 7.0 migration (`versions/7.0.0/`), so a project on `handsontable` or `handsontable-pro` 6.x runs through to
+  19.0. The oldest version the tool migrates from is 6. 12 rules, 3 that rewrite: the names of the Pro packages in imports,
+  stylesheets, and `package.json`, the package ranges, and `selectCellByProp()`. It reports a grid without a license key,
+  the imports that relied on the old form of the typings, removed types and package files, and the trim row hooks.
+- Without `--from`, the tool reads the version of `handsontable-pro` too. The nearest `package.json` says which of the two
+  packages counts, and a file that declares both on different major versions asks for `--from`.
+- The `packageRename` rule kind, and a `rename` map for a `dependency` rule.
+- Three migrations below 10.0, from 7.0 on. They rewrite only the package ranges.
   - 7.x to 8.0 (`versions/8.0.0/`): 34 rules. It reports the removed index hooks, `RecordTranslator`, the Gantt Chart, the
     changed move methods, hooks with other parameters, and code that relied on the data by reference.
   - 8.x to 9.0 (`versions/9.0.0/`): 16 rules. It reports `formulas` without a HyperFormula engine, the removed methods of

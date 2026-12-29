@@ -1,0 +1,10 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "7.0.0/typings-default-export",
+      "severity": "manual",
+      "line": 2
+    }
+  ]
+}

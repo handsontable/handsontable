@@ -126,6 +126,9 @@
       "id": "11.0.0/ns-hook-types",
       "kind": "namespaceType",
       "safe": false,
+      "twins": [
+        "7.0.0/ns-hooks-type"
+      ],
       "guide": "adapt-to-the-type-definition-changes",
       "from": [
         "Handsontable.Hooks",

@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "7.0.0/trim-row-hooks-template",
+      "severity": "review",
+      "line": 2
+    },
+    {
+      "ruleId": "7.0.0/trim-row-hooks-template",
+      "severity": "review",
+      "line": 3
+    }
+  ]
+}

@@ -13,6 +13,7 @@ const TODO = 'TODO(handsontable-codemod';
 // The one-line shapes run against the 18.x migrations (a run to 18.1). The 19.0 migration is a separate plan below,
 // because a chained run of two versions that act on one call leaves a TODO from each.
 const fullPlan = buildPlan((await loadReleasedManifests()).filter(manifest => manifest.version.startsWith('18.')), []);
+const plan7 = buildPlan((await loadReleasedManifests()).filter(manifest => manifest.version === '7.0.0'), []);
 const plan19 = buildPlan((await loadReleasedManifests()).filter(manifest => manifest.version === '19.0.0'), []);
 
 /**
@@ -46,6 +47,13 @@ async function threeRuns(filePath, source, plan, options = {}) {
  * written for. `todos` is how many different TODO comments the first run must leave.
  */
 const ONE_LINE_CASES = [
+  {
+    name: 'packageRename mention next to a renamed require on one line',
+    file: 'a.js',
+    todos: 1,
+    plan: plan7,
+    source: 'jest.mock(\'handsontable-pro\'); const Handsontable = require(\'handsontable-pro\');\n',
+  },
   {
     name: 'themeToken removal in a one-line object',
     file: 'a.ts',

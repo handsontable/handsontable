@@ -12,9 +12,10 @@ import { rewrites } from '../lib/safety.mjs';
 import { problemsOf } from '../lib/validate.mjs';
 import { BELOW_FROM_RULE_ID, SKIPPED_RULE_ID } from '../report.mjs';
 import {
-  OLDEST_WRAPPER_LINE, hasOwnWrapperNumbers, isBeforeSharedNumbers, lineBelowFrom, minimumOfRange,
+  CORE_PACKAGES, hasOwnWrapperNumbers, isBeforeSharedNumbers, lineBelowFrom, minimumOfRange, oldestLineOfWrapper,
 } from '../versions.mjs';
 import { registersAllModules } from './detect.mjs';
+import { mentionOf } from './package-rename.mjs';
 
 /**
  * A path that names a test, a mock, or a story.
@@ -344,16 +345,41 @@ function declaredAbove(ctx, name) {
 }
 
 /**
+ * The hosts of an item, as a list. `handsontable-pro` counts as `handsontable`: a Pro range that the tool cannot raise
+ * stays in the file under its old name, and the project needs the same packages. A Pro range below `--from` does not
+ * count: the run leaves that package alone, so it must not get what a later version needs.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {string|string[]|undefined} names One name or several.
+ * @returns {string[]} The names.
+ */
+function hostsOf(ctx, names) {
+  const list = [names].flat().filter(Boolean);
+
+  if (!list.includes('handsontable')) {
+    return list;
+  }
+
+  const isLeftOver = SECTIONS.some((section) => {
+    const range = sectionOf(ctx.root, section)['handsontable-pro'];
+
+    return typeof range === 'string' && belowLineOf(ctx, section, 'handsontable', range) === null;
+  });
+
+  return isLeftOver ? [...list, 'handsontable-pro'] : list;
+}
+
+/**
  * Tell whether the `package.json` declares at least one package of a list.
  *
- * @param {object} manifest The parsed `package.json`.
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
  * @param {string|string[]|undefined} names One name or several. Absent means no condition.
  * @returns {boolean} `true` when no condition is set or one of the names is declared.
  */
-function dependsOnAny(manifest, names) {
-  const list = [names].flat().filter(Boolean);
+function dependsOnAny(ctx, names) {
+  const list = hostsOf(ctx, names);
 
-  return list.length === 0 || list.some(name => declares(manifest, name));
+  return list.length === 0 || list.some(name => declares(ctx.root, name));
 }
 
 /**
@@ -412,11 +438,11 @@ function belowLineOf(ctx, section, name, range) {
   }
 
   const core = [section, 'dependencies', 'devDependencies', ...SECTIONS]
-    .map(candidate => sectionOf(ctx.root, candidate).handsontable)
+    .flatMap(candidate => CORE_PACKAGES.map(item => sectionOf(ctx.root, candidate)[item]))
     .find(candidate => typeof candidate === 'string');
   const line = core === undefined ? null : lineBelowFrom(core, ctx.fromText);
 
-  return isBeforeSharedNumbers(ctx.fromText) ? line : line ?? OLDEST_WRAPPER_LINE;
+  return isBeforeSharedNumbers(ctx.fromText) ? line : line ?? oldestLineOfWrapper(name, range);
 }
 
 /**
@@ -636,6 +662,230 @@ function overriddenPackage(key, names) {
 }
 
 /**
+ * Visit every entry of `overrides`, `resolutions`, and `pnpm.overrides` whose key names one of the packages.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {string[]} names The package names.
+ * @param {(pin: {label: string, name: string, value: string}) => void} callback Called with the place of the entry
+ * (`overrides["handsontable"]`), the package, and the value.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.aliases] Also visit an entry whose value is an `npm:` alias of one of the packages.
+ * @returns {void}
+ */
+function eachPin(ctx, names, callback, { aliases = false } = {}) {
+  const visit = (label, key, value, inherited = null) => {
+    const alias = aliases && typeof value === 'string' ? NPM_ALIAS.exec(value.trim())?.[1] : undefined;
+    const name = inherited ?? overriddenPackage(key, names) ?? names.find(item => item === alias);
+
+    if (isObject(value)) {
+      Object.entries(value).forEach(([childKey, child]) => {
+        visit(`${label}.${childKey}`, childKey, child, childKey === '.' ? name : null);
+      });
+    } else if (name && typeof value === 'string') {
+      callback({ label, name, value });
+    }
+  };
+  const containers = [
+    ['overrides', ctx.root.overrides],
+    ['resolutions', ctx.root.resolutions],
+    ['pnpm.overrides', isObject(ctx.root.pnpm) ? ctx.root.pnpm.overrides : undefined],
+  ];
+
+  containers.filter(([, value]) => isObject(value)).forEach(([label, value]) => {
+    Object.entries(value).forEach(([key, child]) => visit(`${label}["${key}"]`, key, child));
+  });
+}
+
+/**
+ * Why the tool leaves a renamed package to the user, or `null` when it can rename it. The new name goes in only with a
+ * range that the bump of the same rule raises, or that admits the target already: the old range under the new name
+ * would install a release of the new package without what the old one had, or none at all.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {string} section The section that declares the old package.
+ * @param {string} range Its range.
+ * @param {string} to The new name.
+ * @param {string} target The version the rule raises the new package to.
+ * @returns {string|null} The reason, as a clause that follows the range.
+ */
+function renameObstacle(ctx, section, range, to, target) {
+  const canRaise = spec => ['rewrite', 'keep'].includes(planRange(spec, target).action);
+  const beside = sectionOf(ctx.root, section)[to];
+
+  if (section === 'peerDependencies') {
+    return 'is a peer range, which the consumers of this package rely on';
+  }
+
+  if (typeof beside === 'string') {
+    if (belowLineOf(ctx, section, to, beside)) {
+      return `stands next to ${to} "${redact(beside)}", which is below --from ${ctx.fromText}`;
+    }
+
+    return canRaise(beside) ? null : `stands next to ${to} "${redact(beside)}", which the tool cannot raise`;
+  }
+
+  const other = SECTIONS.find(name => typeof sectionOf(ctx.root, name)[to] === 'string');
+
+  if (other) {
+    return `stands in another section than ${to}, which is in ${other}`;
+  }
+
+  return canRaise(range) ? null : 'is not a range the tool can raise';
+}
+
+/**
+ * The keys of a `package.json` that describe the project, or that list its own folders. A package name in one of them
+ * loads nothing.
+ */
+const DESCRIPTIVE_KEYS = new Set(['name', 'version', 'description', 'keywords', 'homepage', 'bugs', 'repository',
+  'license', 'author', 'contributors', 'workspaces']);
+
+/**
+ * The parts of a `package.json` that can name a package outside the dependency sections: `scripts`, `jest`,
+ * `bundledDependencies`, `pnpm.patchedDependencies`, and so on.
+ *
+ * @param {object} manifest The parsed `package.json`.
+ * @returns {Array<[string, unknown]>} The name of each part and its value.
+ */
+function placesOf(manifest) {
+  return Object.entries(manifest)
+    .filter(([key]) => !SECTIONS.includes(key) && !DESCRIPTIVE_KEYS.has(key))
+    .flatMap(([key, value]) => (key === 'pnpm' && isObject(value)
+      ? Object.entries(value).map(([child, item]) => [`pnpm.${child}`, item]) : [[key, value]]));
+}
+
+/**
+ * Every key and every string of a JSON value.
+ *
+ * @param {unknown} value The value.
+ * @returns {string[]} The texts.
+ */
+function stringsOf(value) {
+  if (typeof value === 'string') {
+    return [value];
+  }
+
+  if (Array.isArray(value)) {
+    return value.flatMap(stringsOf);
+  }
+
+  return isObject(value) ? Object.entries(value).flatMap(([key, child]) => [key, ...stringsOf(child)]) : [];
+}
+
+/**
+ * Report the Pro packages whose range is below `--from`. A run that starts above 6 selects no rule that knows their
+ * names, and it reads no file that imports one, so without this entry it would end with an empty report.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @returns {void}
+ */
+function reportOldBelowFrom(ctx) {
+  for (const section of SECTIONS) {
+    for (const [name, range] of Object.entries(sectionOf(ctx.root, section))) {
+      const isOld = name === 'handsontable-pro' || name.startsWith('@handsontable-pro/');
+      const line = isOld && typeof range === 'string'
+        ? belowLineOf(ctx, section, name.replace('handsontable-pro', 'handsontable'), range) : null;
+
+      if (line) {
+        reportBelowFrom(ctx, { name, range, line });
+      }
+    }
+  }
+}
+
+/**
+ * Give the packages of the `rename` map of a rule their new names, with the ranges they have: the bump that follows
+ * raises them. An old package next to the new one is removed. Every other place that names an old package is reported.
+ * No later migration names it, so the entry says which version the whole run ends at.
+ *
+ * @param {import('../types.mjs').Ctx} ctx The transform context of the `package.json`.
+ * @param {import('../types.mjs').Rule} rule A rule with a `rename` map of old package name to new one.
+ * @returns {void}
+ */
+function renamePackages(ctx, rule) {
+  const renames = isObject(rule.rename) ? rule.rename : {};
+  const report = (from, mergeKey, lead) => {
+    const to = renames[from];
+    const version = ctx.endsAt || rule.bump.handsontable;
+    const advice = to === 'handsontable' ? `Replace it with ${to} ^${version} by hand.`
+      : `Replace it by hand with the wrapper package that goes with Handsontable ${version}.`;
+
+    ctx.report({ ruleId: rule.id, severity: 'manual', mergeKey: `rename:${mergeKey}`, message: `${lead} ${advice}` });
+  };
+
+  for (const [from, to] of Object.entries(renames)) {
+    for (const section of SECTIONS) {
+      const range = sectionOf(ctx.root, section)[from];
+
+      if (typeof range !== 'string') {
+        continue;
+      }
+
+      // reportOldBelowFrom() reports it.
+      if (belowLineOf(ctx, section, to, range)) {
+        continue;
+      }
+
+      const declared = `${from} "${redact(range)}" in ${section}`;
+      const obstacle = renameObstacle(ctx, section, range, to, rule.bump[to]);
+
+      if (obstacle !== null || !rewrites(rule)) {
+        report(from, `${section}:${from}`, `${declared}${obstacle ? ` ${obstacle}` : ' has a new name'}.`);
+        continue;
+      }
+
+      const isBeside = typeof sectionOf(ctx.root, section)[to] === 'string';
+      const isEdited = isBeside ? ctx.json?.removeMember(section, from) : ctx.json?.renameMember(section, from, to);
+
+      if (!isEdited) {
+        report(from, `${section}:${from}`, `${declared} could not be edited without reformatting package.json.`);
+        continue;
+      }
+
+      ctx.markChanged();
+      ctx.report({
+        ruleId: rule.id,
+        severity: 'changed',
+        mergeKey: `rename:${section}:${from}`,
+        message: isBeside ? `Removed ${declared}, because ${to} next to it now holds the same code.`
+          : `Renamed ${from} to ${to} in ${section}.`,
+      });
+    }
+  }
+
+  const pinned = new Set();
+
+  eachPin(ctx, Object.keys(renames), ({ label, name, value }) => {
+    const container = label.replace(/\[.*$/s, '');
+
+    pinned.add(container);
+    report(name, `pin:${label}`,
+      `${label} pins ${name} to "${redact(value)}", and the tool does not edit ${container}.`);
+  }, { aliases: true });
+
+  placesOf(ctx.root).filter(([place]) => !pinned.has(place)).forEach(([place, value]) => {
+    const text = stringsOf(value);
+    const from = Object.keys(renames).find(name => text.some(item => mentionOf(name).test(item)));
+
+    if (from) {
+      report(from, `place:${place}`, `${place} names ${from}, and the tool does not edit ${place}.`);
+    }
+  });
+
+  for (const section of SECTIONS) {
+    for (const [key, spec] of Object.entries(sectionOf(ctx.root, section))) {
+      const alias = typeof spec === 'string' ? NPM_ALIAS.exec(spec.trim()) : null;
+
+      // The bump reports an alias that stands under the name of a package it raises, or of the old package.
+      if (alias && alias[1] in renames && !(key in renames) && !(key in rule.bump)) {
+        report(alias[1], `alias:${section}:${key}`,
+          `${key} in ${section} is an alias of ${alias[1]}@${redact(alias[2])}.`);
+      }
+    }
+  }
+}
+
+/**
  * Report the pins that hold a package below the target version: an entry of `overrides`, `resolutions`, or
  * `pnpm.overrides` that names Handsontable or a wrapper, and an `npm:` alias to one of them under another name.
  * The tool never edits them: each is one `manual` entry, and two migration steps report it once.
@@ -661,18 +911,9 @@ function reportPins(ctx, rule) {
 
     return rangeAdmits(alias ? alias[2] : spec, bumps[name]) !== true;
   };
-  const visit = (label, key, value, inherited = null) => {
-    const name = inherited ?? overriddenPackage(key, names);
 
-    if (isObject(value)) {
-      Object.entries(value).forEach(([childKey, child]) => {
-        visit(`${label}.${childKey}`, childKey, child, childKey === '.' ? name : null);
-      });
-
-      return;
-    }
-
-    if (name && typeof value === 'string' && isRemoteSource(value)) {
+  eachPin(ctx, names, ({ label, name, value }) => {
+    if (isRemoteSource(value)) {
       ctx.report({
         ruleId: rule.id,
         severity: 'manual',
@@ -681,7 +922,7 @@ function reportPins(ctx, rule) {
           + `cannot tell its version. Point it at ${bumps[name]} by hand. `
           + `The tool does not edit ${label.replace(/\[.*$/s, '')}.`,
       });
-    } else if (name && below(value, name)) {
+    } else if (below(value, name)) {
       ctx.report({
         ruleId: rule.id,
         severity: 'manual',
@@ -690,15 +931,6 @@ function reportPins(ctx, rule) {
           + `Update or remove it by hand. The tool does not edit ${label.replace(/\[.*$/s, '')}.`,
       });
     }
-  };
-  const containers = [
-    ['overrides', ctx.root.overrides],
-    ['resolutions', ctx.root.resolutions],
-    ['pnpm.overrides', isObject(ctx.root.pnpm) ? ctx.root.pnpm.overrides : undefined],
-  ];
-
-  containers.filter(([, value]) => isObject(value)).forEach(([label, value]) => {
-    Object.entries(value).forEach(([key, child]) => visit(`${label}["${key}"]`, key, child));
   });
 
   for (const section of SECTIONS) {
@@ -829,7 +1061,7 @@ function addMember(ctx, section, name, range) {
  */
 function addPackages(ctx, rule) {
   for (const item of Array.isArray(rule.add) ? rule.add : []) {
-    if (declares(ctx.root, item.name) || !dependsOnAny(ctx.root, item.onlyIfDependsOn)
+    if (declares(ctx.root, item.name) || !dependsOnAny(ctx, item.onlyIfDependsOn)
       || (item.whenFact && !hasFactFor(ctx, item.whenFact))) {
       continue;
     }
@@ -864,7 +1096,7 @@ function addPackages(ctx, rule) {
       continue;
     }
 
-    const hosts = [item.onlyIfDependsOn].flat().filter(Boolean);
+    const hosts = hostsOf(ctx, item.onlyIfDependsOn);
     const section = ADD_SECTIONS.find(candidate => hosts.some(host => host in sectionOf(ctx.root, candidate)))
       ?? (hosts.some(host => host in sectionOf(ctx.root, 'optionalDependencies')) ? 'dependencies' : null);
 
@@ -919,7 +1151,7 @@ function addPackages(ctx, rule) {
  */
 function reportPresent(ctx, rule) {
   for (const item of Array.isArray(rule.reportPresent) ? rule.reportPresent : []) {
-    if (!declares(ctx.root, item.name) || !dependsOnAny(ctx.root, item.onlyIfDependsOn)
+    if (!declares(ctx.root, item.name) || !dependsOnAny(ctx, item.onlyIfDependsOn)
       || (item.whenFact && !hasFactFor(ctx, item.whenFact))
       || (item.unlessFact && hasFactFor(ctx, item.unlessFact))
       || (item.unlessRange && everyRangeFits(ctx.root, item.name, item.unlessRange))) {
@@ -1044,7 +1276,7 @@ function reportConfig(ctx, rule, { file, queries, scopes, line }) {
 function reportBrowserslist(ctx, rule) {
   const spec = rule.browserslist;
 
-  if (!isObject(spec) || !dependsOnAny(ctx.root, spec.onlyIfDependsOn)) {
+  if (!isObject(spec) || !dependsOnAny(ctx, spec.onlyIfDependsOn)) {
     return;
   }
 
@@ -1135,6 +1367,12 @@ function assertItems(rule) {
     }
   });
 
+  for (const [from, to] of Object.entries(isObject(rule.rename) ? rule.rename : {})) {
+    if (typeof rule.bump?.[to] !== 'string') {
+      throw new Error(`Rule ${rule.id}: "rename.${from}" must name a package of "bump".`);
+    }
+  }
+
   if ('reportOnly' in rule) {
     throw new Error(`Rule ${rule.id}: "reportOnly" is now "reportMissing".`);
   }
@@ -1199,7 +1437,7 @@ function assertBrowserslist(rule) {
  */
 function reportMissing(ctx, rule) {
   for (const item of Array.isArray(rule.reportMissing) ? rule.reportMissing : []) {
-    if (declares(ctx.root, item.name) || !dependsOnAny(ctx.root, item.onlyIfDependsOn)
+    if (declares(ctx.root, item.name) || !dependsOnAny(ctx, item.onlyIfDependsOn)
       || (item.whenFact && !hasFactFor(ctx, item.whenFact))) {
       continue;
     }
@@ -1279,6 +1517,8 @@ const dependencies = {
     }
 
     for (const rule of rules) {
+      reportOldBelowFrom(ctx);
+      renamePackages(ctx, rule);
       bump(ctx, rule);
       reportPins(ctx, rule);
       reportReplaced(ctx, rule);

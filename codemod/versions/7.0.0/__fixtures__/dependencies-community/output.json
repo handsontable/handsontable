@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "@handsontable/angular": "^4.0.0",
+    "@handsontable/react": "3.0.0",
+    "@handsontable/vue": "~4.0.0",
+    "handsontable": "^7.0.0"
+  }
+}

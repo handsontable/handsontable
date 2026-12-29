@@ -262,6 +262,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/lib/tool-comments.mjs` | `blankHtmlComments()` (the `<!-- -->` comments of a template, as spaces, for a `regex` with `code: true`) and `blankToolComments()` (the `TODO(handsontable-codemod ...)` comments of the tool, as spaces, line breaks kept) and `blankCodeComments()` (every comment of a js part, read with the parser on the original text, so the offsets are real in a tab-indented file). |
 | `src/lib/todo.mjs` | The writer of TODO comments in the AST, and the only source of their text (`formatTodo()`; `carrier.mjs` places the same text after printing): `shortenAdvice()`, `formatTodo()`, `addJsTodo()` (a `//` comment, or a JSX comment for a `JSXElement` path), `addCssTodo()`, and `collectComments()` for the dedupe. |
 | `src/lib/text-file.mjs` | `readUtf8()`, `decodeUtf8()`, `stripBom()`, and `formatSize()` (`runner.mjs` re-exports it): every file the tool reads as text goes through the strict decoder, which throws `NotUtf8Error` (the runner turns it into a `skipped-file` warning) and keeps a leading byte order mark as `U+FEFF`. |
+| `src/lib/regexp.mjs` | `escapeRegExp()`. |
 | `src/lib/redact.mjs` | `redact()`: `scheme://user:TOKEN@` becomes `scheme://***@` (a scheme is required, so `//@ts-ignore` and `//@flow` stay, and a protocol-relative `//user:TOKEN@host` is not read), and the value of a query or fragment parameter whose name holds `token`, `key`, `secret`, `pass`, `auth`, `sig`, or `pwd` (`?token=`, `&npm_token=`, `#accesskey=`) becomes `***`. A secret in a URL path cannot be told from a path segment, so `unifiedDiff()` (`diff.mjs`) shows the value of every `package.json` pair that holds a URL or repository address (`isLocationSpec()`) as `***` in each line it prints, and a message about a Handsontable dependency still names the spec as written. Applied where a dependency spec is named in a message, and again to everything `cli.mjs` writes and to both renderers, so a new message cannot leak. |
 | `src/lib/inline-script.mjs` | `scanScripts()` (the `<script>` elements of an HTML text, found with indexes and a memo, not a backtracking expression, and `scanStyles()`, the `<style>` elements, one left-to-right pass; an optional `stats` object counts its steps for `scan-complexity.test.mjs`) and `createLineCounter()` (lines for offsets that grow, one read of the text). Used by `adapters/template.mjs` and the `missingOption` check of `detect.mjs`. |
 | `src/lib/anchor.mjs` | Where a comment about a property can go: `enclosingAnchor()`, `hasOwnLines()`, `anchorForProperty()`. |
@@ -269,7 +270,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/adapters/unsupported-style.mjs`, `unsupported-markup.mjs` | `.less`, `.styl`, `.stylus`, `.sass`, `.pcss`, `.postcss`, and `.svelte`, `.astro`, `.mdx`: never parsed, only reported through `skipReason` when the text names Handsontable or a theme variable. |
 | `src/lib/spots.mjs` | The places one report entry is about: `spotsOf()`, `withSpots()` (a collapsed entry cut down to some of its lines), and `withMatchCount()` (the "This part has N matches." sentence). Used by the twin merge of `runner.mjs` and the collapse of `detect.mjs`. |
 | `src/lib/safety.mjs` | The meaning of `safe`: `rewrites(rule)`, `modeOf(rule)`, `requiresSafe(kind)`, `reportInstead()`. |
-| `src/lib/json-edit.mjs` | `JsonDocument`: edits a `package.json` by offset (`setString()`, `addMember()`), `scanJson()`, `memberPosition()`. Every edit is verified against the parsed model. |
+| `src/lib/json-edit.mjs` | `JsonDocument`: edits a `package.json` by offset (`setString()`, `addMember()`, `renameMember()`, `removeMember()`), `scanJson()`, `memberPosition()`. Every edit is verified against the parsed model. |
 | `src/lib/css-edit.mjs` | `CssDocument`: edits a stylesheet by offset (`replaceInDeclaration()`, `replaceInAtRule()`, `insertCommentBefore()`) and prints the original text with the edits spliced in. `print()` parses the result again and compares it with the postcss model. |
 | `src/lib/validate.mjs` | `problemsOf()` and `assertRenameOrRemoval()`, the helpers behind the `validate(rule)` hook of a transform. |
 | `src/lib/rename-key.mjs` | `renameKey()` and `removalAdvice()`, shared by the option, theme token, and CSS transforms. |
@@ -283,6 +284,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 | `src/lib/carrier.mjs` | `MarkerCarriers` and `spliceCarriers()`: the edits that recast would lay out again are made as text after printing. A marker on an untouched one-line array element, a marker on an untouched one-line statement, and the removal of an expression statement (see "TODO comments"). |
 | `src/lib/dependency-range.mjs` | `planRange(spec, target)`: rewrite, keep, skip, or report a `package.json` range. `isSourceSpec()` (a path, URL, git, `workspace:`, `catalog:` spec: no version in it), `parseCatalogSpec()`, and `aliasRange()` are shared with `versions.mjs`. |
 | `src/lib/pnpm-catalog.mjs` | `parseCatalogs()` (a line scan of the `catalog:` and `catalogs:` blocks of a `pnpm-workspace.yaml`, no YAML dependency) and `findCatalog()` (the nearest workspace file between a `package.json` and the project directory). |
+| `src/transforms/package-rename.mjs` | `packageRename`: the module names of a renamed package in scripts and stylesheets, and a report for every other place. It runs first (see "The 6.2 to 7.0 migration"). |
 | `src/transforms/import-source.mjs`, `export-rename.mjs`, `namespace-type.mjs`, `export-removed.mjs` | `importSource`, `exportRename`, `namespaceType`, and `exportRemoved` (rule shapes in Traps). |
 | `src/lib/type-rules.mjs` | Shared by those four: `*` module and path patterns, option keys and advice placeholders, `chooseSource()` (which candidate module a name is imported from), `reportOpaqueReferences()`. |
 | `src/transforms/methods.mjs`, `call-unwrap.mjs` | `methodRemove` and `methodMove` (receiver rule, see Traps), and `callUnwrap`. |
@@ -309,7 +311,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
 1. `resolvePlan()` loads every manifest, resolves `--from` and `--to`, and selects manifests with
    `from < version <= to`. A partial `--from` stands for the end of its line (`17` means "any 17.x"), a partial
    `--to` for the highest known manifest of that line (`18` means the latest 18.x). `--from` falls back to
-   `node_modules/handsontable/package.json` (searched up to the project directory only, never above it), then the
+   `node_modules/handsontable/package.json` (or `handsontable-pro`, see "The 6.2 to 7.0 migration"; searched up to the project directory only, never above it), then the
    `package.json` range minimum. When both name a version and the range does not admit the installed one, it is a usage
    error that asks for `--from`. `--to` defaults to the latest
    `released` manifest, or to the latest manifest of any status with `--include-draft` (`defaultTo()`), and a manifest
@@ -325,8 +327,7 @@ It is deliberately not in the root `package.json` `workspaces`, and not in the `
    auto-detect (`detectProjectVersion()`) runs once per path argument, from the path up to `cwd`, and paths that
    resolve to different versions are a usage error that asks for `--from`.
    The `from` of every manifest says which line it migrates from, and the lowest one is the oldest covered version
-   (`oldestCovered()`). A `--from` below it is a usage error that names the earlier guides from `EARLIER_GUIDES` in
-   `versions.mjs` (`uncoveredSteps()`; with no guide to name, it says so), unless `--allow-uncovered` turns the same text into a note at the top of the
+   (`oldestCovered()`). A `--from` below it is a usage error that says that no guide covers the versions below it, unless `--allow-uncovered` turns the same text into a note at the top of the
    report. A `--to` on a later minor line than the newest migration in range (`isNewerLine()`) runs up to that
    migration and says so, in the notes and at the top of the report. When the line `--to` names holds a draft that was
    left out, the note says that the draft was skipped and where the run stops, not that no migration is known. An empty range explains itself through
@@ -494,7 +495,8 @@ of its earliest kind in `KIND_ORDER`.
 | `fileSource` | The text of the whole file. A part of a Vue file shares its names with the other blocks and the template, and a rule that adds a name reads them here. |
 | `componentTemplates` | For a `js` part, the templates of the same file as `{ source, owner, scriptSetup }` (`ComponentTemplate` in `types.mjs`): the `<template>` of a Vue file (`owner: null`, the whole script is the component; `scriptSetup` says whether the file has a `<script setup>`) and each inline template of an Angular component (`owner` is the class its `@Component` decorates; a template whose decorator decorates no class is left out). Empty for every other part. `analyzeOptionObjects()` reads it (see Traps, "A template binds the columns of the script"). |
 | `hotComponent` | `true` for every part of a Vue file whose `<template>` uses a wrapper element or whose `<script>` names `handsontable`, else `false`: every `<style>` block of such a file is a Handsontable stylesheet for a rule with `unmarked`. |
-| `projectUsesHandsontable` | For an HTML page, in phase 1 of a plan with a rule that has `unmarked`: `true` when a `package.json` in the page's directory or above it (among the ones the run found) declares `handsontable` or `@handsontable/*`, `false` when they all do not, `null` when none is known or one cannot be read. A page with no mark of its own gets the `unmarked` report only when it is not `false`. |
+| `projectUsesHandsontable` | For an HTML page, in phase 1 of a plan with a rule that has `unmarked`: `true` when a `package.json` in the page's directory or above it (among the ones the run found) declares `handsontable`, `handsontable-pro`, or a wrapper of either, `false` when they all do not, `null` when none is known or one cannot be read. A page with no mark of its own gets the `unmarked` report only when it is not `false`. |
+| `endsAt` | The version the run ends at, as text (`plan.endsAt`), or `''` in a fixture. |
 | `cssScope`, `lineOffset`, `fromText` | `'scoped'`, `'module'`, or `null` for the Vue `<style>` block of a `css` part; the part's zero-based line offset (add it by hand when a line is stored outside `report()`); the run's `--from` as text. |
 | `catalog` | For a `package.json` in phase 2 that holds a `catalog:` spec: `{ file, catalogs }` of the nearest `pnpm-workspace.yaml` (`catalogs` maps a catalog name, `''` for the default, to package ranges), else `null`. The runner reads it, so a transform stays free of file reads. |
 | `browserslistrc` | For a `package.json` in phase 2 of a run whose plan has a rule with a `browserslist` field: a list of `{ file, text }` for the Browserslist files that apply to it (`.browserslistrc` and `browserslist`, in the nearest directory from the package up that has one; the runner reads them, no link followed), `{ file, skipped }` with the reason for one it cannot use (a link, a directory named `.browserslistrc`, above the size limit, outside UTF-8, unreadable: the `dependency` transform turns it into a `skipped-file` warning for a package that depends on Handsontable), else `null` or an empty list. A `package.json` with a `browserslist` key above the package is read from `ancestors`. A fixture supplies it with a file named `browserslistrc` in its directory (one object is the same as a list of one). |
@@ -548,6 +550,7 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 
 | Kind | Fields |
 |---|---|
+| `packageRename` | `packages*` (old package name to new one) |
 | `importSource` | `from*` module, `exports*` (name to `{ to, note }` or `{ removed, advice }`), `fallback`, `moduleRemoved`, `todo` |
 | `exportRename` | `source*` (module or list), `from*`, `to*`, `toSource`, `note`, `todo` |
 | `namespaceType` | `from*` (path or list), `to: { name?, source }` or `removed` + `advice`, `except`, `positions`, `optionKeys`, `noKeyAdvice`, `note`, `todo` |
@@ -560,7 +563,7 @@ across kinds. Every kind also takes the common fields, and `safe` is required ex
 | `methodMove` | `methods*` (old to new name), `via*` (`{ method, args }`), `receiver*` (`"instance"` or `{ plugin }`), `properties`, `undefinedWhen` (when the old member was undefined, for the entry of a guarded or stored member and of an `in` test; default: on 17.x) |
 | `callUnwrap` | `callee*` (dotted path), `arg` |
 | `cssVariable`, `themeToken` | `from*`, then `to` or `removed` + `advice`; `themeToken` also `callees` |
-| `dependency` | `bump`, `replaced`, `add`, `reportMissing`, `reportPresent`, `facts`, `browserslist` (item fields below) |
+| `dependency` | `bump`, `rename` (old package name to a name in `bump`), `replaced`, `add`, `reportMissing`, `reportPresent`, `facts`, `browserslist` (item fields below) |
 | `detect` | `match*`, `files`, `message`, `severity`, `requires`, `precheck` (regex source, tested without case, only with `requires: "none"` or with `unmarked`: a file the adapter's precheck rejects still runs this rule when it matches), `unmarked` (`{ severity: "review" | "warning", message }`, a stylesheet only: see the traps of the 19.0 migration), `emitsFact`, `unlessFileMatches` (regex on the part text: the rule skips a part that matches), `mergeKey` (rules of other versions with the same key report a spot once, the earliest one wins, up to five matches in a file: use `twins` instead), `todo` (`false` leaves no marker for the rule) |
 | `custom` | `module*`, plus whatever the module reads (`mode`, `match`, `files`, `requires`) |
 
@@ -1270,7 +1273,7 @@ change one, because the guides are not always exact.
   `--from` is below 10.0 (`isBeforeSharedNumbers()`).
   `belowLineOf()` in `dependencies.mjs` asks the `handsontable` range of the same `package.json` (the section of the wrapper
   first, a peer range last), so the "Run the tool with --from" hint never names 3.1, in a run from any version. A wrapper
-  alone, or next to a grid that is not below `--from`, gets `OLDEST_WRAPPER_LINE`. No wrapper has an 8.0.0, so the 8.0 bump sets them to 8.4.0.
+  alone, or next to a grid that is not below `--from`, gets `oldestLineOfWrapper()`: 7.0 from the release that came with 7.0, else 6. No wrapper has an 8.0.0, so the 8.0 bump sets them to 8.4.0.
 - **The typings before 11.0 have no `exports` map.** `derive-type-map.mjs` reads them. Its `spaceChanged` list holds the
   one removal it does not call a removal: `Handsontable.DefaultSettings` stayed a value and lost its type
   (`8.0.0/ns-default-settings`).
@@ -1295,18 +1298,42 @@ change one, because the guides are not always exact.
 - The HyperFormula rule of 10.0 shares the `mergeKey` of 12.0 and 15.0, whose texts name the 0.6 guide too, because a
   longer run shows only the last text.
 
-### Versions below 7.0
+### The 6.2 to 7.0 migration
 
-7.0 is the oldest version the tool migrates from. The guide `migration-from-6.2-to-7.0` stays in `EARLIER_GUIDES`, so the
-usage error names it. Its snapshot in `test/helpers/site-anchors/` was made from the Markdown with `slugOf()`, because
-the page is not published yet: compare it with the live page once it is. A pull request that adds a manifest for
-that step follows "How to add a version" and also does this:
+`versions/7.0.0/` (`from: "6"`) is released, and 6 is the oldest line the tool migrates from. No guide
+covers the versions below it. The exports diff compares 6.2.2 with 7.4.2.
+
+- **The rename runs before every other kind.** The matchers of all the others know only `handsontable` and `@handsontable/*`
+  (`CORE_SOURCES` in `hot-bindings.mjs`), so a file that still imports a Pro package is no Handsontable file to them. Do not
+  teach them the Pro names. `markChanged()` drops `ctx.derived()`, so the rules after the rename read the new import.
+- **A `regex`, `selector`, or `unlessFileMatches` reads the original text**, where the Pro name still stands. A rule of any
+  version that names the package in such a field accepts `-pro` (`legacy-stylesheet` of 16.1 and 17.0,
+  `license-key-missing` of 18.1). The parity test in `migration-below-7.test.mjs` runs one project under both names to 19.0
+  and fails for a rule that finds a spot under only one. Add the pattern of such a rule to its project.
+- **`handsontable-pro` 6.2.3 depends on `handsontable` 6.2.2**, which `^6.2.3` does not admit. `detectInstalledVersion()`
+  compares an installed package only with the range of the same package, and the nearest `package.json` that declares either
+  one says which to read.
+- **The `rename` map of a `dependency` rule needs a range it can raise** (`renameObstacle()`). `handsontable` at `6.x` would
+  install the community package without the Pro plugins.
+- **No later migration names a Pro package**, so the entries of the rename say `ctx.endsAt`, the version the run ends at.
+- **The `selectCellByProp()` typing stayed in 7.0**, so TypeScript does not report a call.
+- **The typings of 6.2 say `export =`.** `derive-type-map.mjs` reads that as the default export. `Handsontable.Hooks` is not in
+  its diff: it was an interface and is only a namespace from 7.0 on (`7.0.0/ns-hooks-type`).
+- **A JavaScript import needs no change**: both versions set `exports.default`, so `typings-default-export` reads `.ts` and
+  `.tsx` files and a Vue block in TypeScript only (`ctx.parser`).
+- **A run that starts above 6 selects no rule that knows a Pro name**, so `reportOldBelowFrom()` runs with the `dependency`
+  rules of every version and gives the `below-from` warning. A Pro range that cannot be raised stays in the file, and
+  `hostsOf()` counts it as `handsontable`, so the rules that ask for a package still find their host. A Pro range below
+  `--from` does not count: a 6.x package must not get what 18.0 needs.
+
+### A step below another one
+
+A pull request that adds a manifest below an existing one follows "How to add a version" and also does this:
 
 - **`from` is the line the step below ends at, not the start in the name of the guide.** 15.0.0 takes `"14"` (its guide is
   14.6 to 15.0), 16.0.0 takes `"15"`, and 16.1.0 takes `"16.0"`, as 17.0.0 takes `"16.1"`. With `"14.6"` a project on 14.0
   would be refused with no guide to follow. `versions.test.mjs` (`chainProblems()`) fails for a gap.
-- **Remove the step from `EARLIER_GUIDES`.** The same test fails for a step that is in both places, and for a manifest that
-  leaves a step out between it and the next one, so add them without a hole. Never ship an empty `released` manifest or a
+- **Leave no hole between two steps.** The same test fails for a manifest that leaves one out. Never ship an empty `released` manifest or a
   `draft` for such a step: `oldestCovered()` counts both, so the tool would accept the project and check nothing.
 - **Link the later rules to the new ones.** A rule of an older version that reports the same spot as a later rule goes into
   `twins` of the later one and has its `kind`. The 17.0 rules for the legacy wrapper imports, the legacy stylesheet, and
@@ -1314,13 +1341,12 @@ that step follows "How to add a version" and also does this:
   no link. No signature finds a
   missing link between two `detect` rules with no `mergeKey`, so the last block of `below-17.test.mjs` runs the shipped
   manifests from the `from` of each and fails when one of these spots is reported twice.
-- **The snapshot of the guide exists** (`test/helpers/site-anchors/`, one per entry of `EARLIER_GUIDES`). Add its row to
+- **The snapshot of the guide exists** (`test/helpers/site-anchors/`). Add its row to
   `GUIDES` in `draft-manifest.test.mjs`. An older guide can have a change whose heading carries no number, and its snapshot
   then lists every change in `changes` (`changesOf()`). One section can hold several changes (the removals of 8.0): the
   test asks for one rule or entry per heading, so cover the rest with a `partial: true` entry.
 - **Generate the exports diff** with `tools/derive-type-map.mjs`, also for a step that only reports: a released
-  manifest without one fails `type-rules.test.mjs`. The tool was checked on the typings from 7.0 on, so a step below
-  it needs a check of the tool on the older typings first.
+  manifest without one fails `type-rules.test.mjs`. The tool was checked on the typings from 6.2 on.
 - The README and the docs page (`docs/content/guides/upgrade-and-migration/migration-codemod/`) say which version is the
   oldest one, in the text and in the "Supported migrations" list.
 

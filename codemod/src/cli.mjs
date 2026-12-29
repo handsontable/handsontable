@@ -25,8 +25,8 @@ Arguments:
 Options:
   --from <version>      Version your project is on: 17, 17.1, or 18.0.0. A partial version means any version
                         of that line. When omitted, it is detected for each path argument from the nearest
-                        node_modules/handsontable, then the handsontable range in the nearest package.json,
-                        up to the current directory. Paths that differ need --from.
+                        node_modules/handsontable (or handsontable-pro), then the range in the nearest
+                        package.json, up to the current directory. Paths that differ need --from.
   --to <version>        Version to migrate to. A partial version means the highest known release of that line.
                         Defaults to the latest released migration, or to the latest draft that has rules
                         with --include-draft.

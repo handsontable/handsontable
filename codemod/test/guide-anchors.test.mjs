@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadManifests } from '../src/manifest.mjs';
-import { EARLIER_GUIDES } from '../src/versions.mjs';
 import {
   anchorListOf, changeAnchorsOf, changesOf, headingTextOf, slugOf, uncoveredChanges,
 } from './helpers/guide-anchors.mjs';
@@ -14,15 +13,12 @@ const fixtures = await Promise.all((await readdir(DIR)).filter(name => name.ends
   .map(async name => JSON.parse(await readFile(join(DIR, name), 'utf8'))));
 
 describe('slugOf() gives the ids the built docs site gave', () => {
-  it('has a fixture for every migration guide of the package, and for every earlier guide', async() => {
+  it('has a fixture for every migration guide of the package', async() => {
     // A draft with no guide (a draft whose page does not exist yet) has no page to snapshot. The draft of 20.0 has one.
     const pages = (await loadManifests()).filter(manifest => manifest.guide)
       .map(manifest => manifest.guide.source.split('/').pop().replace('.md', '').replace('migrating-', 'migration-'));
 
-    // The step that turns an earlier guide into a manifest finds the snapshot of its page here.
-    const earlier = EARLIER_GUIDES.map(([from, to]) => `migration-from-${from}-to-${to}`);
-
-    assert.deepEqual(fixtures.map(item => item.page).sort(), [...pages, ...earlier].sort());
+    assert.deepEqual(fixtures.map(item => item.page).sort(), pages.sort());
   });
 
   for (const fixture of fixtures) {

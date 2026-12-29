@@ -117,6 +117,7 @@ export const REPORT_CLASSES = Object.freeze(['manual', 'review']);
  * `manifest.test.mjs` parity test pins the kind list and each required list against the schema file.
  */
 export const RULE_KINDS = {
+  packageRename: { required: { packages: 'object' }, optional: {} },
   importSource: {
     required: { from: 'string', exports: 'object' },
     optional: {
@@ -191,6 +192,7 @@ export const RULE_KINDS = {
   dependency: {
     required: {},
     optional: {
+      rename: 'object',
       bump: 'object',
       replaced: 'object',
       add: 'objects',

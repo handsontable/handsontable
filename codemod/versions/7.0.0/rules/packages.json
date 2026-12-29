@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "id": "7.0.0/package-rename",
+      "kind": "packageRename",
+      "safe": true,
+      "guide": "handsontable-pro-is-merged-into-handsontable",
+      "packages": {
+        "handsontable-pro": "handsontable",
+        "@handsontable-pro/react": "@handsontable/react",
+        "@handsontable-pro/angular": "@handsontable/angular",
+        "@handsontable-pro/vue": "@handsontable/vue"
+      }
+    },
+    {
+      "id": "7.0.0/dependencies",
+      "kind": "dependency",
+      "safe": true,
+      "guide": "handsontable-pro-is-merged-into-handsontable",
+      "rename": {
+        "handsontable-pro": "handsontable",
+        "@handsontable-pro/react": "@handsontable/react",
+        "@handsontable-pro/angular": "@handsontable/angular",
+        "@handsontable-pro/vue": "@handsontable/vue"
+      },
+      "bump": {
+        "handsontable": "7.0.0",
+        "@handsontable/react": "3.0.0",
+        "@handsontable/angular": "4.0.0",
+        "@handsontable/vue": "4.0.0"
+      }
+    }
+  ]
+}

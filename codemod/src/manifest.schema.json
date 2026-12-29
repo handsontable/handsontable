@@ -80,6 +80,7 @@
         "id": { "type": "string", "description": "<version>/<slug>, unique in the manifest." },
         "kind": {
           "enum": [
+            "packageRename",
             "importSource",
             "exportRename",
             "namespaceType",
@@ -138,6 +139,19 @@
       "then": { "properties": { "safe": { "const": false } } },
       "else": { "required": ["safe"] },
       "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "packageRename" } } },
+          "then": {
+            "required": ["packages"],
+            "properties": {
+              "packages": {
+                "type": "object",
+                "description": "Old package name to new package name. The name is replaced in the module names of scripts and stylesheets, alone or in front of a path.",
+                "additionalProperties": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        },
         {
           "if": { "properties": { "kind": { "const": "importSource" } } },
           "then": {
@@ -371,6 +385,7 @@
             "required": [],
             "properties": {
               "bump": { "type": "object", "description": "Package name to target version (MAJOR.MINOR.PATCH). The range keeps the operator the user wrote." },
+              "rename": { "type": "object", "description": "Old package name to its new name, which is a package of bump. It runs before bump, and only for a range that bump can raise." },
               "replaced": { "type": "object", "description": "Package name that has no release for the target to the text of a manual entry that names its replacement." },
               "add": {
                 "type": "array",

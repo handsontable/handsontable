@@ -9,6 +9,7 @@ import importSource from './import-source.mjs';
 import methods from './methods.mjs';
 import namespaceType from './namespace-type.mjs';
 import options from './options.mjs';
+import packageRename from './package-rename.mjs';
 import themeTokens from './theme-tokens.mjs';
 
 /**
@@ -21,6 +22,7 @@ import themeTokens from './theme-tokens.mjs';
  * its rules in manifest order.
  */
 export const KIND_ORDER = [
+  'packageRename',
   'importSource',
   'exportRename',
   'namespaceType',
@@ -60,6 +62,7 @@ const TRANSFORMS = [
   detect,
   exportRemoved,
   exportRename,
+  packageRename,
   importSource,
   methods,
   namespaceType,

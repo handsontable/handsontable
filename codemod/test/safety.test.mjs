@@ -20,6 +20,7 @@ const fixtures = await listFixtures();
  * @type {Array<{kind: string, fixture: string, phase?: 1|2, version?: string}>}
  */
 const KINDS = [
+  { kind: 'packageRename', fixture: 'package-rename-imports', version: '7.0.0' },
   { kind: 'optionRename', fixture: 'options-export-file' },
   { kind: 'optionMove', fixture: 'options-vanilla-js' },
   { kind: 'optionRemove', fixture: 'options-vanilla-js' },

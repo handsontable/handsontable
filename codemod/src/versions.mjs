@@ -144,27 +144,20 @@ export function resolveTo(input, knownVersions) {
 }
 
 /**
- * The migration guides that came before the first manifest, as `[from, to]` pairs. The tool has no manifest for
- * them, so a project below the oldest covered version is pointed at these pages. Each guide lives at
- * `migration-from-<from>-to-<to>` next to the guides the manifests name. A step leaves the list when its manifest
- * ships, and the `from` of that manifest is the line the step below it ends at (`14` for 15.0), not the start in the name
- * of its guide (14.6): no project then falls between two steps.
- */
-export const EARLIER_GUIDES = [
-  ['6.2', '7.0'],
-];
-
-/**
  * The wrapper packages that had version numbers of their own before 8.4.0 (see `hasOwnWrapperNumbers()`).
  */
 const WRAPPERS_WITH_OWN_NUMBERS = new Set(['@handsontable/react', '@handsontable/angular', '@handsontable/vue']);
 
 /**
- * The line to run the tool from for such a wrapper when no `handsontable` range below `--from` stands
- * next to it. It is the oldest one
- * the tool migrates from, because the number of the wrapper does not say which grid it ran with.
+ * The major version of each of these wrappers that came out with Handsontable 7.0.
  */
-export const OLDEST_WRAPPER_LINE = '7.0';
+const WRAPPERS_OF_7 = { '@handsontable/react': 3, '@handsontable/angular': 4, '@handsontable/vue': 4 };
+
+/**
+ * The packages that hold the grid. `handsontable-pro` ended with 6.2.3, and 7.0 merged it into `handsontable`. Its
+ * version is the one of the grid, but not to the patch: 6.2.3 depends on `handsontable` 6.2.2.
+ */
+export const CORE_PACKAGES = ['handsontable', 'handsontable-pro'];
 
 /**
  * The oldest version the manifests cover: the lowest `from` of all of them, read as the start of its line.
@@ -181,22 +174,6 @@ export function oldestCovered(manifests) {
   }).sort(compareVersions);
 
   return starts[0] ?? null;
-}
-
-/**
- * The earlier migration steps a project still has to take by hand: the guides whose target is above the project
- * version and not above the oldest covered version.
- *
- * @param {{major: number, minor: number, patch: number, prerelease?: string}} from The project version, as
- * `resolveFrom` gives it.
- * @param {{major: number, minor: number, patch: number}} oldest The oldest covered version.
- * @param {string} guideBase URL up to and including the last slash of a manifest's guide URL.
- * @returns {Array<{from: string, to: string, url: string}>} The steps in order.
- */
-export function uncoveredSteps(from, oldest, guideBase) {
-  return EARLIER_GUIDES
-    .filter(([, to]) => compareVersions(parseVersion(to), from) > 0 && compareVersions(parseVersion(to), oldest) <= 0)
-    .map(([start, to]) => ({ from: start, to, url: `${guideBase}migration-from-${start}-to-${to}` }));
 }
 
 /**
@@ -317,6 +294,19 @@ export function hasOwnWrapperNumbers(name, range) {
 }
 
 /**
+ * The line to run the tool from for such a wrapper when no `handsontable` range below `--from` stands next to it. The
+ * number says only whether the wrapper is older than 7.0, so it is the oldest line that fits: 7.0 from the release that
+ * came with it, and below that release the oldest one the tool migrates from.
+ *
+ * @param {string} name A package name for which `hasOwnWrapperNumbers()` is `true`.
+ * @param {string} range Its dependency range.
+ * @returns {string} The line.
+ */
+export function oldestLineOfWrapper(name, range) {
+  return parseVersion(minimumOfRange(range)).major < WRAPPERS_OF_7[name] ? '6' : '7.0';
+}
+
+/**
  * Whether a run starts on a line that a wrapper with a numbering of its own can belong to.
  *
  * @param {string|undefined} fromText The `--from` text of the run.
@@ -327,6 +317,54 @@ export function isBeforeSharedNumbers(fromText) {
 }
 
 /**
+ * What the `package.json` of a project says about its Handsontable version. `handsontable` wins over `handsontable-pro`
+ * when both stand in the file on one line (the same major version).
+ *
+ * @param {object|null} manifest The parsed file.
+ * @param {string[]} [names] The packages to read.
+ * @returns {{versions: Array<{name: string, version: string, range: string, field: string}>,
+ * unversioned: {name: string, range: string, field: string}|null}} The version: none, one, or two for a file that
+ * declares the two packages on different lines. `unversioned` is the first range that names no version.
+ */
+export function declaredVersions(manifest, names = CORE_PACKAGES) {
+  const ranges = names.flatMap(name => ['dependencies', 'devDependencies', 'peerDependencies']
+    .map(field => ({ name, field, range: manifest?.[field]?.[name] }))
+    .filter(({ range }) => typeof range === 'string')
+    .map(item => ({ ...item, version: minimumOfRange(item.range) })));
+  const [first, second] = names.map(name => ranges.find(item => item.name === name && item.version));
+  const versions = [first, second].filter(Boolean);
+  const { version, ...unversioned } = ranges.find(item => !item.version) ?? { version: null };
+
+  return {
+    versions: versions.length === 2 && parseVersion(first.version).major === parseVersion(second.version).major
+      ? [first] : versions,
+    unversioned: unversioned.name ? unversioned : null,
+  };
+}
+
+/**
+ * Find an installed package by walking up from a directory.
+ *
+ * @param {string} name The package name.
+ * @param {string} start The directory to start from.
+ * @param {(dir: string) => boolean} reachedTop Whether a directory is the last one to look in.
+ * @returns {Promise<{name: string, version: string, source: string}|null>} The package, or `null`.
+ */
+async function findInstalled(name, start, reachedTop) {
+  for (let dir = start; ; dir = dirname(dir)) {
+    const found = await readJson(join(dir, 'node_modules', name, 'package.json'));
+
+    if (typeof found?.version === 'string') {
+      return { name, version: found.version, source: `node_modules/${name}` };
+    }
+
+    if (reachedTop(dir)) {
+      return null;
+    }
+  }
+}
+
+/**
  * Detect the Handsontable version a project uses. The installed package wins, found by walking up from `start` to
  * `stopAt` and no further: an install in a directory above the project (a stray `~/node_modules`) says nothing about
  * the project. The range in the nearest package.json, from `start` up to `stopAt`, is the fallback.
@@ -334,71 +372,77 @@ export function isBeforeSharedNumbers(fromText) {
  * When both name a version and the declared range does not admit the installed one (`^17.1.0` against an installed
  * 18.0.2), the project is between two versions, and the tool does not pick one: it asks for `--from`.
  *
+ * The nearest package.json that declares `handsontable` or `handsontable-pro` says which of the two to look at, also
+ * when its range names no version: a package.json above it, or an installed package, counts for that one only.
+ *
  * @param {string} start Directory to start from, usually the project directory.
  * @param {object} [options] Options.
  * @param {string} [options.stopAt] The highest directory whose package.json and node_modules count. Defaults to
  * `start`.
- * @returns {Promise<{version: string|null, source: string, range?: string}|null>} The version and where it came
- * from, or `null`. A `handsontable` range that names no version (`latest`) gives `version: null` with the `range`.
- * @throws {UsageError} When the installed version is outside the declared range.
+ * @returns {Promise<{version: string|null, source: string, range?: string, name?: string}|null>} The version and where
+ * it came from, or `null`. A range that names no version (`latest`) gives `version: null` with the `range` and the
+ * `name` of the package.
+ * @throws {UsageError} When the installed version is outside the declared range, or when one package.json declares the
+ * two packages on different lines.
  */
 export async function detectInstalledVersion(start, { stopAt = start } = {}) {
   const inside = !leavesDirectory(relative(stopAt, start));
   const reachedTop = dir => dir === stopAt || dirname(dir) === dir || !inside;
-  let installed = null;
-
-  for (let dir = start; installed === null; dir = dirname(dir)) {
-    const found = await readJson(join(dir, 'node_modules', 'handsontable', 'package.json'));
-
-    if (found && typeof found.version === 'string') {
-      installed = { version: found.version, source: 'node_modules/handsontable' };
-    } else if (reachedTop(dir)) {
-      break;
-    }
-  }
-
+  let named = null;
   let unversioned = null;
   let declared = null;
 
   for (let dir = start; declared === null; dir = dirname(dir)) {
-    const manifest = await readJson(join(dir, 'package.json'));
+    const found = declaredVersions(await readJson(join(dir, 'package.json')), named ? [named] : CORE_PACKAGES);
+    const where = relative(stopAt, dir).split(sep).join('/');
+    const file = `${where ? `${where}/` : ''}package.json`;
 
-    for (const field of ['dependencies', 'devDependencies', 'peerDependencies']) {
-      const range = manifest?.[field]?.handsontable;
-      const minimum = typeof range === 'string' ? minimumOfRange(range) : null;
-      const where = relative(stopAt, dir).split(sep).join('/');
-      const source = `${where ? `${where}/` : ''}package.json ${field}`;
-
-      if (minimum) {
-        declared = { version: minimum, source, range };
-
-        break;
-      }
-
-      if (typeof range === 'string' && !unversioned) {
-        unversioned = { version: null, range, source };
-      }
+    if (found.versions.length > 1) {
+      throw new UsageError(`${file} declares ${found.versions
+        .map(({ name, range }) => `${name} "${redact(range)}"`).join(' and ')}, which are different versions of the `
+        + 'grid. Pass --from to say which one to migrate from.');
     }
 
-    if (declared === null && reachedTop(dir)) {
+    const [version] = found.versions;
+
+    declared = version ? { ...version, source: `${file} ${version.field}` } : null;
+    named ??= (version ?? found.unversioned)?.name ?? null;
+    unversioned ??= found.unversioned && { ...found.unversioned, source: `${file} ${found.unversioned.field}` };
+
+    if (reachedTop(dir)) {
       break;
     }
   }
 
+  let installed = null;
+
+  for (const name of named ? [named] : CORE_PACKAGES) {
+    installed ??= await findInstalled(name, start, reachedTop);
+  }
+
   if (installed === null) {
-    return declared ? { version: declared.version, source: declared.source } : unversioned;
+    if (declared) {
+      return { version: declared.version, source: declared.source };
+    }
+
+    return unversioned && {
+      version: null,
+      range: unversioned.range,
+      source: unversioned.source,
+      name: unversioned.name,
+    };
   }
 
   const full = /^\d+\.\d+\.\d+/.exec(installed.version)?.[0];
   const text = declared?.range.trim().startsWith('npm:') ? aliasRange(declared.range.trim()) : declared?.range;
 
   if (declared && full && text && rangeAdmits(text, full) === false) {
-    throw new UsageError(`node_modules holds handsontable ${installed.version}, but ${declared.source} names `
+    throw new UsageError(`node_modules holds ${installed.name} ${installed.version}, but ${declared.source} names `
       + `"${redact(declared.range)}", which does not allow it. The project is between two versions. Pass --from `
       + 'to say which one to migrate from.');
   }
 
-  return installed;
+  return { version: installed.version, source: installed.source };
 }
 
 /**

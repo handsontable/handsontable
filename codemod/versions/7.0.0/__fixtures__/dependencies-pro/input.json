@@ -1,0 +1,8 @@
+{
+  "name": "app",
+  "dependencies": {
+    "@handsontable-pro/react": "^2.1.0",
+    "axios": "1.0.0",
+    "handsontable-pro": "~6.2.3"
+  }
+}

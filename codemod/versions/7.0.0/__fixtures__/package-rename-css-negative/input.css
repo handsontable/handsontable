@@ -1,0 +1,5 @@
+/* handsontable-pro */
+@import "handsontable/dist/handsontable.full.css";
+@import "handsontable-pro-theme/index.css";
+
+.handsontable-pro { color: red; }

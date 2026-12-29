@@ -91,6 +91,12 @@ const BODIES = [
     code: 'plugin.saveManualColumnWidths();',
     removedInBlocks: true,
   },
+  {
+    name: 'packageRename',
+    file: 'a.js',
+    plan: planFor('7.0.0/package-rename'),
+    code: 'jest.mock(\'handsontable-pro\');',
+  },
   { name: 'detect', file: 'a.js', plan: planFor('18.0.0/helper-typings-only'), code: 'Handsontable.helper.isIE();' },
   {
     name: 'type rule',

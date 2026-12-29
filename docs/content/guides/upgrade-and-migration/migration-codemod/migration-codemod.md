@@ -2,7 +2,7 @@
 type: how-to
 title: How to run the migration codemod
 metaTitle: How to run the migration codemod | Handsontable DataGrid for JavaScript
-description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 7.0 or later to any version up to 19.0, and get a report of the steps it leaves to you.
+description: Run the migration codemod to apply the mechanical part of a Handsontable DataGrid upgrade from 6.0 or later to any version up to 19.0, and get a report of the steps it leaves to you.
 permalink: /migration-codemod
 canonicalUrl: /migration-codemod
 tags:
@@ -57,6 +57,7 @@ The codemod makes no network request and sends no telemetry. The only program it
 
 The codemod covers these migrations:
 
+- 6.x to 7.0, `handsontable-pro` included
 - 7.x to 8.0
 - 8.x to 9.0
 - 9.x to 10.0
@@ -72,9 +73,9 @@ The codemod covers these migrations:
 - 18.0 to 18.1
 - 18.1 to 19.0
 
-Each migration follows one page of the migration guide: [Migrating from 7.4 to 8.0](@/guides/upgrade-and-migration/migrating-from-7.4-to-8.0/migrating-from-7.4-to-8.0.md), [Migrating from 8.4 to 9.0](@/guides/upgrade-and-migration/migrating-from-8.4-to-9.0/migrating-from-8.4-to-9.0.md), [Migrating from 9.0 to 10.0](@/guides/upgrade-and-migration/migrating-from-9.0-to-10.0/migrating-from-9.0-to-10.0.md), [Migrating from 10.0 to 11.0](@/guides/upgrade-and-migration/migrating-from-10.0-to-11.0/migrating-from-10.0-to-11.0.md), [Migrating from 11.1 to 12.0](@/guides/upgrade-and-migration/migrating-from-11.1-to-12.0/migrating-from-11.1-to-12.0.md), [Migrating from 12.4 to 13.0](@/guides/upgrade-and-migration/migrating-from-12.4-to-13.0/migrating-from-12.4-to-13.0.md), [Migrating from 13.1 to 14.0](@/guides/upgrade-and-migration/migrating-from-13.1-to-14.0/migrating-from-13.1-to-14.0.md), [Migrating from 14.6 to 15.0](@/guides/upgrade-and-migration/migrating-from-14.6-to-15.0/migrating-from-14.6-to-15.0.md), [Migrating from 15.3 to 16.0](@/guides/upgrade-and-migration/migrating-from-15.3-to-16.0/migrating-from-15.3-to-16.0.md), [Migrating from 16.0 to 16.1](@/guides/upgrade-and-migration/migrating-from-16.0-to-16.1/migrating-from-16.0-to-16.1.md), [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). An entry in the report links to its guide section. A change that the guide does not describe has no link.
+Each migration follows one page of the migration guide: [Migrating from 6.2 to 7.0](@/guides/upgrade-and-migration/migrating-from-6.2-to-7.0/migrating-from-6.2-to-7.0.md), [Migrating from 7.4 to 8.0](@/guides/upgrade-and-migration/migrating-from-7.4-to-8.0/migrating-from-7.4-to-8.0.md), [Migrating from 8.4 to 9.0](@/guides/upgrade-and-migration/migrating-from-8.4-to-9.0/migrating-from-8.4-to-9.0.md), [Migrating from 9.0 to 10.0](@/guides/upgrade-and-migration/migrating-from-9.0-to-10.0/migrating-from-9.0-to-10.0.md), [Migrating from 10.0 to 11.0](@/guides/upgrade-and-migration/migrating-from-10.0-to-11.0/migrating-from-10.0-to-11.0.md), [Migrating from 11.1 to 12.0](@/guides/upgrade-and-migration/migrating-from-11.1-to-12.0/migrating-from-11.1-to-12.0.md), [Migrating from 12.4 to 13.0](@/guides/upgrade-and-migration/migrating-from-12.4-to-13.0/migrating-from-12.4-to-13.0.md), [Migrating from 13.1 to 14.0](@/guides/upgrade-and-migration/migrating-from-13.1-to-14.0/migrating-from-13.1-to-14.0.md), [Migrating from 14.6 to 15.0](@/guides/upgrade-and-migration/migrating-from-14.6-to-15.0/migrating-from-14.6-to-15.0.md), [Migrating from 15.3 to 16.0](@/guides/upgrade-and-migration/migrating-from-15.3-to-16.0/migrating-from-15.3-to-16.0.md), [Migrating from 16.0 to 16.1](@/guides/upgrade-and-migration/migrating-from-16.0-to-16.1/migrating-from-16.0-to-16.1.md), [Migrating from 16.2 to 17.0](@/guides/upgrade-and-migration/migrating-from-16.2-to-17.0/migrating-from-16.2-to-17.0.md), [Migrating from 17.1 to 18.0](@/guides/upgrade-and-migration/migrating-from-17.1-to-18.0/migrating-from-17.1-to-18.0.md), [Migrating from 18.0 to 18.1](@/guides/upgrade-and-migration/migrating-from-18.0-to-18.1/migrating-from-18.0-to-18.1.md), and [Migrating from 18.1 to 19.0](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md). An entry in the report links to its guide section. A change that the guide does not describe has no link.
 
-A project on a version older than 7.0 stops with exit code 2. The message names the earlier migration guides. Follow those guides first, or pass `--allow-uncovered` to run the covered migrations anyway.
+A project on a version older than 6.0 stops with exit code 2, because no migration guide covers it. Upgrade to 6.2 first, or pass `--allow-uncovered` to run the covered migrations anyway.
 
 The codemod handles these files:
 
@@ -103,7 +104,7 @@ A dry run prints a unified diff and the report, and writes no project files:
 npx @handsontable/codemod migrate --from 18.1 --to 19.0 --dry-run
 ```
 
-`--from` is optional. Without it, the codemod reads the installed version from the nearest `node_modules/handsontable`. If that is missing, it reads the `handsontable` range in the nearest `package.json`. When it cannot find a version, or paths resolve to different versions, it asks for `--from`.
+`--from` is optional. Without it, the codemod reads the installed version from the nearest `node_modules/handsontable`. If that is missing, it reads the `handsontable` range in the nearest `package.json`. In a project on `handsontable-pro`, it reads that package instead. When it cannot find a version, or paths resolve to different versions, it asks for `--from`.
 
 `--to` defaults to the latest migration the codemod knows, so a run without `--to` ends at 19.0. A partial version such as `18` means the highest known release of that line.
 
@@ -143,6 +144,12 @@ npx @handsontable/codemod migrate --from 18.1 --to 19.0 --dry-run --json > codem
 To fail a CI job when manual steps are left, add `--fail-on-manual`. The run then exits with code 3 when at least one manual step remains. A spot to review, a warning, and a note to read once never cause it. The [codemod README](https://github.com/handsontable/handsontable/tree/develop/codemod) lists every field of the document.
 
 ## What the codemod rewrites
+
+For the 6.x to 7.0 migration, the codemod rewrites:
+
+- `handsontable-pro` to `handsontable`, and the `@handsontable-pro` wrappers to the `@handsontable` ones, in imports, `require()`, stylesheet imports, and `package.json`. It reports a version range it cannot raise, a peer range, an override, and any other string that holds the name or a path of a Pro package.
+- The `handsontable` and wrapper ranges in `package.json`.
+- `selectCellByProp()` to `selectCell()`, when the receiver is a grid instance the codemod can confirm.
 
 For the 12.x to 13.0 migration, the codemod rewrites:
 
@@ -187,6 +194,13 @@ For the 18.1 to 19.0 migration, the codemod rewrites these kinds of change:
 - The `Loading` plugin without the `Dialog` plugin. When you register `Loading` with `registerPlugin(Loading)` as a whole statement, the codemod adds `Dialog` to the import and a `registerPlugin(Dialog)` call before it. It reports a registration it cannot place, for example one inside an `if` without braces, one that `require()` takes, one with a comment between the call and its end or after it, and a place where the name `Dialog` already means something else, such as a local variable or a parameter. A file that calls `registerAllPlugins()` or `registerAllModules()`, or that runs the full `handsontable` package, registers `Dialog` too and gets no entry. The order of the two registrations does not matter, because 19.0 throws when a grid is created.
 
 ## What the codemod only reports
+
+For the 6.x to 7.0 migration, the codemod reports:
+
+- A grid with no `licenseKey`.
+- `import * as Handsontable` and `import Handsontable = require()` in TypeScript code, and the types that 7.0 removed.
+- Package files that 7.0 no longer has, such as `handsontable/dist/pikaday/pikaday.css`, and the script and stylesheet addresses of `handsontable-pro` in a page.
+- Places to review: the `afterTrimRow` and `afterUntrimRow` hooks, which get other arguments.
 
 For the 7.x to 8.0 migration, the codemod reports:
 

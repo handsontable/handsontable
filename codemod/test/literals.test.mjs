@@ -579,14 +579,15 @@ describe('linesInsideLiterals', () => {
  * @param {string[]} before The literals of the input.
  * @param {string[]} after The literals of the output.
  * @returns {{added: string[], gone: string[]}} The output literals no input literal accounts for, and the input
- * literals no output literal accounts for. A renamed `--ht-` variable counts as the same literal.
+ * literals no output literal accounts for. A renamed `--ht-` variable or package counts as the same literal.
  */
 function matchLiterals(before, after) {
   const remaining = [...after];
   const gone = [];
 
   for (const text of before) {
-    const renamed = text.replaceAll('--ht-wrapper-border-radius', '--ht-border-radius');
+    const renamed = text.replaceAll('--ht-wrapper-border-radius', '--ht-border-radius')
+      .replaceAll('handsontable-pro', 'handsontable');
     const at = [text, renamed].map(candidate => remaining.indexOf(candidate)).find(index => index !== -1);
 
     if (at === undefined) {
@@ -637,7 +638,7 @@ describe('every fixture keeps the literals no rule edited', () => {
 
         assert.deepEqual(added, [], `${name}: ${what} appeared or changed`);
 
-        // The only rule that edits a literal renames a `--ht-` variable. A literal may vanish only with the node
+        // The only rules that edit a literal rename a `--ht-` variable or a package. A literal may vanish only with the node
         // a rule removes, and such a fixture is listed above, so a reprint cannot drop one unnoticed.
         if (!FIXTURES_THAT_REMOVE_LITERALS.has(name)) {
           assert.deepEqual(gone, [], `${name}: ${what} was lost`);

@@ -1,0 +1,6 @@
+@import '~handsontable-pro/dist/handsontable.full.css';
+@import "handsontable-pro/dist/handsontable.full.css";
+@import url(~handsontable-pro/dist/handsontable.full.min.css);
+@use '../node_modules/handsontable-pro/dist/handsontable.full' as hot;
+
+.grid { background: url('/vendor/handsontable-pro/logo.png'); }

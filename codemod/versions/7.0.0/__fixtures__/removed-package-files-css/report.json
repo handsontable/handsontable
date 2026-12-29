@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "7.0.0/removed-package-files",
+      "severity": "manual",
+      "line": 1
+    },
+    {
+      "ruleId": "7.0.0/removed-package-files",
+      "severity": "manual",
+      "line": 2
+    }
+  ]
+}

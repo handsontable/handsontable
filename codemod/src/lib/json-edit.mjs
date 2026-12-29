@@ -280,6 +280,58 @@ export class JsonDocument {
   }
 
   /**
+   * Rename a key of a top-level object and keep its value and its place.
+   *
+   * @param {string} section The top-level object (`dependencies`).
+   * @param {string} name The key inside it.
+   * @param {string} newName The new key, which the object must not hold yet.
+   * @returns {boolean} `true` when the text was edited. `false` leaves the text and the model as they were.
+   */
+  renameMember(section, name, newName) {
+    const holder = lastMember(scanJson(this.text), section)?.value;
+    const member = lastMember(holder, name);
+
+    if (!member || lastMember(holder, newName)) {
+      return false;
+    }
+
+    const text = `${this.text.slice(0, member.keyStart)}${JSON.stringify(newName)}${this.text.slice(member.keyEnd)}`;
+
+    return this.commit(text, (model) => {
+      const entries = Object.entries(model[section]);
+
+      entries.forEach(([key]) => delete model[section][key]);
+      entries.forEach(([key, value]) => {
+        model[section][key === name ? newName : key] = value;
+      });
+    });
+  }
+
+  /**
+   * Remove a member of a top-level object that holds another one, with the comma and the line that belong to it.
+   *
+   * @param {string} section The top-level object (`dependencies`).
+   * @param {string} name The key inside it.
+   * @returns {boolean} `true` when the text was edited. `false` leaves the text and the model as they were.
+   */
+  removeMember(section, name) {
+    const members = lastMember(scanJson(this.text), section)?.value.members ?? [];
+    const index = members.findIndex(member => member.key === name);
+
+    if (index === -1 || members.length < 2) {
+      return false;
+    }
+
+    const [start, end] = index === members.length - 1
+      ? [members[index - 1].value.end, members[index].value.end]
+      : [members[index].keyStart, members[index + 1].keyStart];
+
+    return this.commit(`${this.text.slice(0, start)}${this.text.slice(end)}`, (model) => {
+      delete model[section][name];
+    });
+  }
+
+  /**
    * Add a string member to a top-level object. The key goes in alphabetical order when the keys already are, and
    * last otherwise. A missing object is created before `devDependencies`, or last. The new line copies the
    * indentation, separators, and line ending of its neighbors.

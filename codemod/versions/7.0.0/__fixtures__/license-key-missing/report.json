@@ -1,0 +1,15 @@
+{
+  "exact": true,
+  "entries": [
+    {
+      "ruleId": "7.0.0/license-key-missing",
+      "severity": "manual",
+      "line": 4
+    },
+    {
+      "ruleId": "7.0.0/license-key-missing",
+      "severity": "manual",
+      "line": 6
+    }
+  ]
+}

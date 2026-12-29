@@ -8,7 +8,7 @@ import { discover, isSkipped, resolvesInside } from '../src/discover.mjs';
 import { buildPlan, loadManifests } from '../src/manifest.mjs';
 import { describeRules, formatSize, resolvePlan, run, transformFile } from '../src/runner.mjs';
 import { KIND_ORDER, createRegistry, registry as defaultRegistry } from '../src/transforms/index.mjs';
-import { EARLIER_GUIDES, oldestCovered } from '../src/versions.mjs';
+import { oldestCovered } from '../src/versions.mjs';
 import { isolatedGitEnv } from './helpers/git-env.mjs';
 import { loadReleasedManifests } from './helpers/manifests.mjs';
 
@@ -136,6 +136,7 @@ describe('transformFile with the default registry', () => {
 
   it('runs the kinds of one version in the order the docs give, whatever the order of the manifest', () => {
     assert.deepEqual(KIND_ORDER, [
+      'packageRename',
       'importSource',
       'exportRename',
       'namespaceType',
@@ -336,9 +337,10 @@ describe('transformFile and the transform contract', () => {
     }, { filePath: 'dir/a.css', facts, options: { aggressive: true } });
 
     assert.deepEqual(Object.keys(seen).sort(), [
-      'ancestors', 'browserslistrc', 'catalog', 'comment', 'componentTemplates', 'css', 'cssScope', 'derived', 'facts',
-      'fileKind', 'filePath', 'fileSource', 'fromText', 'hotComponent', 'j', 'json', 'lineOffset', 'markChanged',
-      'options', 'parser', 'projectUsesHandsontable', 'removeStatement', 'report', 'root', 'source', 'todo',
+      'ancestors', 'browserslistrc', 'catalog', 'comment', 'componentTemplates', 'css', 'cssScope', 'derived', 'endsAt',
+      'facts', 'fileKind', 'filePath', 'fileSource', 'fromText', 'hotComponent', 'j', 'json', 'lineOffset',
+      'markChanged', 'options', 'parser', 'projectUsesHandsontable', 'removeStatement', 'report', 'root',
+      'source', 'todo',
     ]);
     assert.deepEqual(seen.componentTemplates, []);
     assert.equal(seen.parser, null);
@@ -545,33 +547,18 @@ describe('resolvePlan and describeRules', () => {
 });
 
 describe('which versions a run covers', () => {
-  const GUIDES = 'https://handsontable.com/docs/javascript-data-grid/';
   const noRepo = { repo: false };
 
   // The oldest covered version moves down when a migration below it ships, so these cases read it from the manifests.
   const oldestText = async() => oldestCovered(await loadManifests()).text;
-  const stepsIn = text => text.match(/migration-from-[\d.]+-to-[\d.]+\d/g);
 
-  it('refuses a project below the oldest covered version and names the guides of the steps left out', async() => {
+  it('refuses a project below the oldest covered version', async() => {
     const oldest = await oldestText();
 
-    for (const [index, [start, to]] of EARLIER_GUIDES.entries()) {
-      const left = EARLIER_GUIDES.slice(index).map(([from, target]) => `migration-from-${from}-to-${target}`);
-      // The start of the line the step below ends at: no guide lies between it and the start of this step.
-      const lineStart = index === 0 ? start : EARLIER_GUIDES[index - 1][1];
-
-      for (const from of [start, lineStart]) {
-        await assert.rejects(resolvePlan({ cwd: tmpdir(), from }), (error) => {
-          assert.ok(error.message.startsWith(`Handsontable ${from} is older than the oldest version this tool `
-            + `migrates from (${oldest}).`), error.message);
-          assert.deepEqual(stepsIn(error.message), left, `${from}, a step to ${to}`);
-          assert.ok(error.message.includes(`${GUIDES}${left[0]}`));
-          assert.match(error.message, /Follow those guides first and upgrade to [\d.]+, .*--allow-uncovered/s);
-
-          return true;
-        });
-      }
-    }
+    await assert.rejects(resolvePlan({ cwd: tmpdir(), from: '5.0' }), { message:
+      `Handsontable 5.0 is older than the oldest version this tool migrates from (${oldest}). No migration guide `
+      + `covers the versions before it.\nUpgrade to ${oldest} first, then run the tool again. To run the migrations it `
+      + 'has anyway, pass --allow-uncovered.' });
   });
 
   it('says that no guide covers the gap when none does, and prints no empty list', async() => {
@@ -601,25 +588,22 @@ describe('which versions a run covers', () => {
       assert.deepEqual((await resolvePlan({ cwd: tmpdir(), from })).reportNotes, [], from);
     }
 
-    const [below, oldest] = EARLIER_GUIDES.at(-1);
     const covered = await resolvePlan({ cwd: tmpdir(), from: '16.2' });
-    const allowed = await resolvePlan({ cwd: tmpdir(), from: below, allowUncovered: true });
+    const allowed = await resolvePlan({ cwd: tmpdir(), from: '5.0', allowUncovered: true });
 
     assert.deepEqual(covered.selected.map(manifest => manifest.version), ['17.0.0', '18.0.0', '18.1.0', '19.0.0']);
     assert.equal(allowed.reportNotes.length, 1);
-    assert.deepEqual(stepsIn(allowed.reportNotes[0]), [`migration-from-${below}-to-${oldest}`]);
+    assert.match(allowed.reportNotes[0], /^Handsontable 5\.0 is older than/);
     assert.deepEqual(allowed.selected.map(manifest => manifest.version),
       (await loadReleasedManifests()).map(manifest => manifest.version));
   });
 
   it('puts the note about an uncovered start at the top of the report of a run', async() => {
-    const [below, oldest] = EARLIER_GUIDES.at(-1);
-
     await withProject({ 'a.css': RADIUS_CSS }, async(dir) => {
-      const result = await run({ cwd: dir, from: below, to: '18', allowUncovered: true });
+      const result = await run({ cwd: dir, from: '5.0', to: '18', allowUncovered: true });
 
       assert.equal(result.exitCode, 0);
-      assert.ok(result.report.notes[0].includes(`It does not cover:\n  ${below} to ${oldest}: `));
+      assert.ok(result.report.notes[0].startsWith('Handsontable 5.0 is older than the oldest version'));
     });
   });
 

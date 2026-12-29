@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "handsontable-pro": "6.x",
+    "@handsontable-pro/vue": "latest"
+  },
+  "resolutions": {
+    "handsontable-pro": "6.2.3"
+  }
+}

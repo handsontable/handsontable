@@ -5,13 +5,16 @@
       "kind": "detect",
       "safe": false,
       "severity": "manual",
+      "twins": [
+        "7.0.0/license-key-missing"
+      ],
       "todo": false,
       "files": ["js", "template"],
       "requires": "hot-file",
       "guide": "set-a-license-key-in-every-environment",
       "match": {
         "missingOption": "licenseKey",
-        "unlessFileMatches": "@handsontable/angular|HOT_GLOBAL_CONFIG|HotGlobalConfig"
+        "unlessFileMatches": "@handsontable(?:-pro)?/angular|HOT_GLOBAL_CONFIG|HotGlobalConfig"
       },
       "message": "Pass a valid licenseKey to this grid, because it sets none. In 18.1 a missing or invalid license key covers the grid with a modal that cannot be closed. Pass a valid key to every instance, in every environment, including local development, CI, and test suites. The codemod never adds a key. For where to get one, see https://handsontable.com/docs/javascript-data-grid/license-key/#get-a-license-key"
     },

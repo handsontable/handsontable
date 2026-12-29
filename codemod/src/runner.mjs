@@ -27,17 +27,18 @@ import {
 import { VERSIONS_DIR, buildPlan, loadManifests, matchesOnly } from './manifest.mjs';
 import { REPORT_TITLE, Report, SKIPPED_RULE_ID, plural } from './report.mjs';
 import { registry as defaultRegistry } from './transforms/index.mjs';
+import { renameSpecifier } from './transforms/package-rename.mjs';
 import {
   compareVersions,
   defaultTo,
+  CORE_PACKAGES,
+  declaredVersions,
   detectProjectVersion,
-  minimumOfRange,
   oldestCovered,
   parseVersion,
   resolveFrom,
   resolveTo,
   selectManifests,
-  uncoveredSteps,
 } from './versions.mjs';
 
 const SEVERITIES = new Set(['changed', 'manual', 'review', 'warning']);
@@ -85,12 +86,13 @@ function hasVeryLongLine(text) {
  * Whether a parsed `package.json` declares Handsontable or one of its wrappers, in any dependency section.
  *
  * @param {object} manifest The parsed file.
- * @returns {boolean} `true` when a dependency is `handsontable` or starts with `@handsontable/`.
+ * @returns {boolean} `true` when a dependency is `handsontable`, `handsontable-pro`, or a wrapper of either.
  */
 function declaresHandsontable(manifest) {
   return ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].some(section => (
     manifest[section] !== null && typeof manifest[section] === 'object'
-    && Object.keys(manifest[section]).some(name => name === 'handsontable' || name.startsWith('@handsontable/'))));
+    && Object.keys(manifest[section])
+      .some(name => CORE_PACKAGES.includes(name) || /^@handsontable(?:-pro)?\//.test(name))));
 }
 
 /**
@@ -113,6 +115,18 @@ function skippedEntry(file, line, message) {
 }
 
 /**
+ * The new path of a block with a `src` in a package that a `packageRename` rule of the plan renames.
+ *
+ * @param {string|null|undefined} path The `src` of the block.
+ * @param {import('./types.mjs').Plan} [plan] The plan of the run.
+ * @returns {string|null} The new path, or `null` when no rule renames the package.
+ */
+function renamedPath(path, plan) {
+  return [...plan?.rulesById.values() ?? []].filter(rule => rule.kind === 'packageRename')
+    .map(rule => renameSpecifier(rule, path ?? '')).find(Boolean) ?? null;
+}
+
+/**
  * The entries for what an adapter could not read: blocks of a Vue file (`<style lang="less">`, `src=`), the
  * inline scripts of an HTML page, or a whole file of a kind the tool has no parser for.
  *
@@ -122,9 +136,10 @@ function skippedEntry(file, line, message) {
  * @param {string} filePath Project-relative path.
  * @param {Set<string>} [files] The project files the run reads. A `src` block that points at one of them is not skipped.
  * @param {string[]} [checks] What to check by hand in an inline script, from the selected manifests.
+ * @param {import('./types.mjs').Plan} [plan] The plan of the run. Its `packageRename` rules give the new name of a `src`.
  * @returns {import('./types.mjs').ReportEntry[]} The entries, possibly none.
  */
-function skippedEntries(adapter, handle, source, filePath, files, checks) {
+function skippedEntries(adapter, handle, source, filePath, files, checks, plan) {
   const entries = [];
 
   for (const block of handle?.skippedBlocks ?? []) {
@@ -137,7 +152,11 @@ function skippedEntries(adapter, handle, source, filePath, files, checks) {
       const tag = `<${block.type}${block.lang ? ` lang="${block.lang}"` : ''}${block.src ? ' src' : ''}>`;
       const reads = target === null ? '' : ` It reads ${target}, which is not part of this run.`;
 
-      entries.push(skippedEntry(filePath, block.line, `A ${tag} block was not analyzed.${reads} Check it by hand.`));
+      const renamed = renamedPath(block.srcPath, plan);
+      const advice = renamed ? ` Replace ${block.srcPath} with ${renamed}.` : '';
+
+      entries.push(skippedEntry(filePath, block.line,
+        `A ${tag} block was not analyzed.${reads}${advice} Check it by hand.`));
     }
   }
 
@@ -751,6 +770,7 @@ function createContext({
     hotComponent: part.hotComponent === true,
     lineOffset: part.lineOffset,
     fromText: plan.fromText ?? '',
+    endsAt: plan.endsAt ?? '',
     facts,
     options,
     catalog,
@@ -954,7 +974,7 @@ export async function transformFile({
   }
 
   if (phase === 1) {
-    entries.push(...skippedEntries(adapter, handle, source, filePath, projectFiles, plan.inlineScriptChecks));
+    entries.push(...skippedEntries(adapter, handle, source, filePath, projectFiles, plan.inlineScriptChecks, plan));
   }
 
   const fullOptions = { aggressive: false, dryRun: false, todo: true, ...options };
@@ -1261,19 +1281,10 @@ async function scanPackageVersions(cwd, paths) {
       // A package.json that does not parse names no version.
     }
 
-    for (const field of ['dependencies', 'devDependencies', 'peerDependencies']) {
-      const range = manifest?.[field]?.handsontable;
-      const version = typeof range === 'string' ? minimumOfRange(range) : null;
+    const declared = declaredVersions(manifest);
 
-      if (version) {
-        found.push({ file, version });
-        break;
-      }
-
-      if (typeof range === 'string' && !unversioned) {
-        unversioned = { file, range };
-      }
-    }
+    found.push(...declared.versions.map(({ version }) => ({ file, version })));
+    unversioned ??= declared.unversioned && { file, ...declared.unversioned };
   }
 
   return { found, unversioned };
@@ -1285,7 +1296,7 @@ async function scanPackageVersions(cwd, paths) {
  * @param {object} args Arguments.
  * @param {string} args.cwd Project directory, used to detect the installed version.
  * @param {string[]} [args.paths] Path arguments. With no `from`, the version is detected from the nearest
- * `node_modules/handsontable` or `package.json` of each path, up to `cwd`.
+ * `node_modules/handsontable` (or `handsontable-pro`) or `package.json` of each path, up to `cwd`.
  * @param {string} [args.from] The `--from` text. Detected from the project when absent.
  * @param {string} [args.to] The `--to` text. Defaults to the latest released manifest.
  * @param {string[]} [args.only] Rule ids to keep.
@@ -1330,8 +1341,8 @@ export async function resolvePlan({
       fromText = detected.version;
       notes.push(`Detected --from ${fromText} (${detected.source}).`);
     } else if (detected && !lenientFrom) {
-      throw new UsageError(`${detected.source.replace(/ \w+Dependencies$| dependencies$/, '')} names handsontable `
-        + `as "${redact(detected.range)}", which is not a version. Pass --from.`);
+      throw new UsageError(`${detected.source.replace(/ \w+Dependencies$| dependencies$/, '')} names `
+        + `${detected.name ?? 'handsontable'} as "${redact(detected.range)}", which is not a version. Pass --from.`);
     } else if (!lenientFrom) {
       const { found: scanned, unversioned } = await scanPackageVersions(cwd, paths);
 
@@ -1342,13 +1353,14 @@ export async function resolvePlan({
       }
 
       if (scanned.length === 0 && unversioned) {
-        throw new UsageError(`${unversioned.file} names handsontable as "${redact(unversioned.range)}", `
+        throw new UsageError(`${unversioned.file} names ${unversioned.name} as "${redact(unversioned.range)}", `
           + 'which is not a version. Pass --from.');
       }
 
       if (scanned.length === 0) {
         throw new UsageError('Cannot tell which Handsontable version this project uses: there is no installed '
-        + 'handsontable package and no handsontable range in package.json. Pass --from, for example --from 17.1.');
+        + 'handsontable or handsontable-pro package, and no range for one in package.json. Pass --from, for example '
+        + '--from 17.1.');
       }
 
       fromText = scanned[0].version;
@@ -1360,20 +1372,12 @@ export async function resolvePlan({
   const oldest = oldestCovered(manifests);
 
   if (fromBound && oldest && compareVersions(fromBound, oldest) < 0) {
-    // The guides of the earlier steps sit next to the guides of the manifests. A draft manifest may have none.
-    const guideUrl = manifests.find(manifest => manifest.guide)?.guide.url ?? '';
-    const guideBase = guideUrl.slice(0, guideUrl.lastIndexOf('/') + 1);
-    const steps = uncoveredSteps(fromBound, oldest, guideBase);
-    const list = steps.map(step => `  ${step.from} to ${step.to}: ${step.url}`).join('\n');
     const note = `Handsontable ${fromText} is older than the oldest version this tool migrates from `
-      + `(${oldest.text}). ${steps.length > 0 ? `It does not cover:\n${list}`
-        : 'No migration guide covers the versions before it.'}`;
-    const first = steps.length > 0 ? `Follow those guides first and upgrade to ${oldest.text}`
-      : `Upgrade to ${oldest.text} first`;
+      + `(${oldest.text}). No migration guide covers the versions before it.`;
 
     if (!allowUncovered) {
-      throw new UsageError(`${note}\n${first}, then run the tool again. To run the migrations it has anyway, pass `
-        + '--allow-uncovered.');
+      throw new UsageError(`${note}\nUpgrade to ${oldest.text} first, then run the tool again. To run the migrations `
+        + 'it has anyway, pass --allow-uncovered.');
     }
 
     notes.push(note);
@@ -1438,7 +1442,7 @@ export async function resolvePlan({
   }
 
   return {
-    plan: { ...buildPlan(selected, only), fromText: fromText ?? '' },
+    plan: { ...buildPlan(selected, only), fromText: fromText ?? '', endsAt },
     selected,
     notes,
     reportNotes,
@@ -1519,7 +1523,8 @@ function nothingToMigrate({ manifests, fromText, toText, detected, skippedDrafts
     const wheres = [...new Set((detected.sources ?? [detected.source])
       .map(source => source.replace(/ \w*[dD]ependencies$/, '')))];
     const where = wheres.length > 1 ? `${wheres.slice(0, -1).join(', ')} and ${wheres.at(-1)}` : wheres[0];
-    const subject = where === 'node_modules/handsontable' ? 'The installed handsontable package is'
+    const subject = where.startsWith('node_modules/')
+      ? `The installed ${where.slice('node_modules/'.length)} package is`
       : `${where} already name${wheres.length > 1 ? '' : 's'}`;
     const guide = /migration-from-(\d+\.\d+)-to-/.exec(manifests.find(manifest => manifest.guide)?.guide.url ?? '');
 
