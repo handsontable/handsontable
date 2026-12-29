@@ -40,8 +40,9 @@ The `handsontable` skill for coding agents covers this migration. With the skill
       and wait for my decision.
    3. Port the options, then the callbacks.
       Don't paste an AG Grid callback unchanged.
-   4. Set a type on every number, date, and boolean column,
-      and reject invalid values.
+   4. Set a type on every number, date, and boolean column.
+      Convert dates to YYYY-MM-DD strings in the data first.
+      Only then set allowInvalid to false.
    5. Validate the settings. Then test editing, sorting,
       filtering, pasting, and saving in the running app.
    6. Remove the ag-grid packages once nothing imports them.
@@ -61,7 +62,7 @@ To migrate by hand, follow the rest of this guide.
 1. Compare your list with [Features without a direct match](#features-without-a-direct-match). Decide how to replace each missing feature before you write code.
 2. Install Handsontable and register its modules. See [Installation](@/guides/getting-started/installation/installation.md).
 3. Port the options with the [option mapping](#option-mapping).
-4. Set a `type` on every column that holds numbers, dates, or booleans. Handsontable doesn't infer it from the data.
+4. Set a `type` on every column that holds numbers, dates, or booleans. Handsontable doesn't infer it from the data. Convert dates to `YYYY-MM-DD` strings first.
 5. Port the callbacks. Check each one against [Same name, different behavior](#same-name-different-behavior).
 6. Check the new configuration for misspelled options and wrong values. See [Validate settings](@/guides/configuration/validate-settings/validate-settings.md).
 7. Test in the running app: which cells you can edit, sorting, filtering, pasting, and what your app saves after an edit.
@@ -278,7 +279,7 @@ These parts have a similar name in both grids but work differently. Most of them
 | --- | --- | --- |
 | Editing | Off, unless the column sets `editable` | On, unless [`readOnly`](@/api/options.md#readonly) is set. Set `readOnly: true` on the grid and `readOnly: false` on the editable columns |
 | Cell data type | Inferred from the data: numbers stay numbers, and booleans get a checkbox | Text, unless the column sets [`type`](@/api/options.md#type). Without `type: 'numeric'`, an edit saves `100` as the string `'100'` |
-| Invalid values | The number editor accepts only numbers | A `numeric` or `date` column marks an invalid value but still saves it. Set [`allowInvalid`](@/api/options.md#allowinvalid) to `false` to reject it |
+| Invalid values | The number editor accepts only numbers | A `numeric` or `date` column marks an invalid value but still saves it. Set [`allowInvalid`](@/api/options.md#allowinvalid) to `false` to reject it, but convert your dates first |
 | Sorting, column resizing, and column moving | On | Off. Set [`multiColumnSorting`](@/api/options.md#multicolumnsorting) (or [`columnSorting`](@/api/options.md#columnsorting) to sort by one column at a time), [`manualColumnResize`](@/api/options.md#manualcolumnresize), and [`manualColumnMove`](@/api/options.md#manualcolumnmove) |
 | Pasting past the last row | Drops the extra rows | Adds rows. Set [`allowInsertRow`](@/api/options.md#allowinsertrow) to `false` to drop them. If you set [`fillHandle`](@/api/options.md#fillhandle), also set its `autoInsertRow` to `false` |
 | [`valueGetter`](@/api/options.md#valuegetter) | `(params)`: reads any field of the row | `(value, visualRow, visualColumn, cellMeta)`: gets the value of its own cell. To read other fields, see [Port a getter and setter pair](#port-a-getter-and-setter-pair) |
@@ -290,6 +291,10 @@ These parts have a similar name in both grids but work differently. Most of them
 
 ::: warning
 Don't paste an AG Grid `valueSetter` into Handsontable. Handsontable stores what the function returns, so a setter that returns `true` writes `true` into your data.
+:::
+
+::: warning
+Convert dates to `YYYY-MM-DD` strings before you set `allowInvalid: false` on a `date` column. When the grid loads, it replaces any other date value, such as a `Date` object or `'01/02/2025'`, with `null` in your source data.
 :::
 
 ### Reject an edit
@@ -549,6 +554,8 @@ const stockRenderer = (instance, td, row, column, prop, value) => {
   render(h(StockCell, { value }), td.stockHost);
 };
 ```
+
+The grid doesn't unmount the component. If the component uses a timer, a subscription, or shared state, keep a list of the containers, and call `render(null, container)` for each one when you destroy the grid.
 
 :::
 
