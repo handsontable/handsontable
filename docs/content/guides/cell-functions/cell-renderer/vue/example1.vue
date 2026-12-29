@@ -23,8 +23,19 @@ const CellDisplay = defineComponent({
   },
 });
 
+type TdWithHost = HTMLTableCellElement & { _host?: HTMLElement };
+
 const componentRenderer: BaseRenderer = (instance, td, row, col, _prop, value) => {
-  render(h(CellDisplay, { row, col, value: String(value) }), td);
+  const cell = td as TdWithHost;
+
+  // The grid reuses cell elements, so keep the component in its own container.
+  cell._host ??= document.createElement('div');
+
+  if (!cell.contains(cell._host)) {
+    cell.replaceChildren(cell._host);
+  }
+
+  render(h(CellDisplay, { row, col, value: String(value) }), cell._host);
 
   return td;
 };
