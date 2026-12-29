@@ -73,7 +73,7 @@ export function Thread({
 
   useEffect(() => {
     if (pendingDraft) {
-      setDraft(pendingDraft);
+      setDraft(pendingDraft.slice(0, INPUT_MAX_CHARS));
       onPendingDraftConsumed?.();
       setTimeout(() => composerRef.current?.focus(), 100);
     }
