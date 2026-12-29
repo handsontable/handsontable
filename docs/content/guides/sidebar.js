@@ -222,6 +222,7 @@ const changelogItems = [
 
 const upgradeAndMigrationItems = [
   ...changelogItems,
+  { path: 'guides/upgrade-and-migration/migrating-from-ag-grid/migrating-from-ag-grid' },
   { path: 'guides/upgrade-and-migration/versioning-policy/versioning-policy' },
   { path: 'guides/upgrade-and-migration/deprecation-policy/deprecation-policy' },
   { path: 'guides/upgrade-and-migration/long-term-support/long-term-support' },
