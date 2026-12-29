@@ -66,6 +66,7 @@ export class AppComponent {
     manualColumnMove: true, // on by default in AG Grid
     fixedColumnsStart: 1, // replaces `pinned: 'left'`
     allowInsertRow: false, // a paste past the last row adds no rows
+    allowInvalid: false, // rejects text in a number column
     height: 'auto',
     afterChange: (changes: Handsontable.AppliedCellChange[] | null) => {
       const hot = this.hotTable.hotInstance!;
