@@ -46,6 +46,16 @@ export const WELCOME = {
 };
 
 /**
+ * Longest message the input accepts. The server refuses questions over 20,000 characters.
+ */
+export const INPUT_MAX_CHARS = 8000;
+
+/**
+ * The counter shows from this length on, so short questions see no extra text.
+ */
+export const INPUT_COUNTER_FROM = 7000;
+
+/**
  * Placeholder of the input (SU-1306). An empty chat shows an example question instead of
  * clickable starter rows, so the input stays the one thing to act on.
  */

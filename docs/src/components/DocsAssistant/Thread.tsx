@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Message } from './Message';
-import { BACK_TO_BOT_NOTICE_MS, INPUT_PLACEHOLDER, SUPPORT_UI, WELCOME } from './constants';
+import {
+  BACK_TO_BOT_NOTICE_MS,
+  INPUT_COUNTER_FROM,
+  INPUT_MAX_CHARS,
+  INPUT_PLACEHOLDER,
+  SUPPORT_UI,
+  WELCOME,
+} from './constants';
 import { IconClose, IconRetry, IconSend, IconStop, IllustrationWelcome } from './icons';
 import { outgoingMessage, retryableAssistantId } from './agentReplies';
 import type { ChatMessage } from './useAssistant';
@@ -102,6 +109,8 @@ export function Thread({
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
   const retryableId = retryableAssistantId(messages);
   const empty = messages.length === 0;
+  const showCounter = draft.length >= INPUT_COUNTER_FROM;
+  const atLimit = draft.length >= INPUT_MAX_CHARS;
 
   return (
     <div className="da-thread">
@@ -180,6 +189,7 @@ export function Thread({
                   : INPUT_PLACEHOLDER.default
             }
             rows={2}
+            maxLength={INPUT_MAX_CHARS}
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);
@@ -187,6 +197,7 @@ export function Thread({
             }}
             onKeyDown={onKeyDown}
             aria-label={toSupport ? SUPPORT_UI.composerLabel : 'Ask a question'}
+            aria-describedby={showCounter ? 'da-input-count' : undefined}
           />
           {streaming ? (
             <button
@@ -209,6 +220,15 @@ export function Thread({
           )}
         </div>
       </form>
+      {showCounter && (
+        <p id="da-input-count" className="da-input-count">
+          {draft.length.toLocaleString('en-US')} / {INPUT_MAX_CHARS.toLocaleString('en-US')}
+          {' characters'}
+        </p>
+      )}
+      <p className="da-input-count" role="status">
+        {atLimit ? 'Character limit reached. Longer text is cut off.' : ''}
+      </p>
       <p className="da-support-notice" role="status">
         {backToBotNotice ? SUPPORT_UI.backToBot : ''}
       </p>
