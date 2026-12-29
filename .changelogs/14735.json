@@ -1,6 +1,6 @@
 {
   "issuesOrigin": "private",
-  "title": "Fixed pasting plain text merging separate cells into one when the first started and a later one ended with a quoted word.",
+  "title": "Fixed pasting plain text merging tab-separated cells into one when the first started and a later one ended with a quoted word.",
   "type": "fixed",
   "issueOrPR": 14735,
   "breaking": false,

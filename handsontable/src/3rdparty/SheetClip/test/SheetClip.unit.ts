@@ -302,5 +302,25 @@ describe('SheetClip', () => {
 
       expect(result).toEqual(expected);
     });
+
+    it('should keep a quoted multiline cell whole when its bare quotes balance at a line break', () => {
+      const entry = '"5" pipe\n6" pipe"\tNext';
+      const result = parse(entry);
+      const expected = [
+        ['5" pipe\n6" pipe', 'Next'],
+      ];
+
+      expect(result).toEqual(expected);
+    });
+
+    it('should keep a quoted cell whole after a cell with an unpaired quote follows a split cell', () => {
+      const entry = '"Dune" (novel)\t12" vinyl\t"A 7" x\tB"';
+      const result = parse(entry);
+      const expected = [
+        ['Dune (novel)', '12" vinyl', 'A 7" x\tB'],
+      ];
+
+      expect(result).toEqual(expected);
+    });
   });
 });
