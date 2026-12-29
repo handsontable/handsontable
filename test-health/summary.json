@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-29T04:26:35.484Z",
+  "generatedAt": "2026-12-29T11:36:59.986Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 263,
+    "tests": 262,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1775
+    "entries": 1771
   },
   "rows": [
     {
@@ -6964,14 +6964,13 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the detached container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 5,
+      "countAll": 3,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
       "nightlyRuns30": 0,
       "openBranches30": 0,
       "legs": [
-        "e2e-horizon-min",
         "e2e-main",
         "e2e-main-min"
       ],
@@ -9160,39 +9159,6 @@
         "leg": "UMD (theme: classic)",
         "status": "failed",
         "error": "Expected false to be true.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/editors/handsontable/rtl/position-scrolled-viewport.spec.ts|js-only/editors/handsontable/rtl/position-scrolled-viewport-2",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/editors/handsontable/rtl/position-scrolled-viewport.spec.ts",
-      "line": null,
-      "title": "js-only/editors/handsontable/rtl/position-scrolled-viewport-2",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 2,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "js/chromium-theme-main"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-09-30T10:53:44Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/36700182805/attempts/2",
-        "branch": "docs/SheetJS-CDN-xlsx",
-        "leg": "js/chromium-theme-main",
-        "status": "failed",
-        "error": "differs from base/develop (pr tier); render sha256 78539c431a55",
         "source": "ci"
       },
       "needsTicket": false
