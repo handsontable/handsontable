@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-28T14:42:10.978Z",
+  "generatedAt": "2026-12-29T02:20:18.783Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 263,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1770
+    "entries": 1769
   },
   "rows": [
     {
@@ -20,7 +20,7 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 4,
+      "count7": 3,
       "count30": 21,
       "countAll": 21,
       "runs30": 14,
@@ -8684,14 +8684,13 @@
       "title": "grid built into a container that has no layout yet › fills its container without any interaction once the unslotted container is laid out",
       "count7": 0,
       "count30": 0,
-      "countAll": 2,
+      "countAll": 1,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
       "nightlyRuns30": 0,
       "openBranches30": 0,
       "legs": [
-        "e2e-classic-min",
         "e2e-horizon-min"
       ],
       "statuses": [
