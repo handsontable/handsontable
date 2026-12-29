@@ -197,6 +197,8 @@ To use a Vue component as a renderer, define the component with `defineComponent
 
 Don't mount the component into the `td` element itself. The grid reuses `td` elements, so the same element can show a component column now and a text column after a scroll or a column move. Vue's `render` doesn't clear what another renderer left in the cell, and it keeps updating its own nodes after another renderer removes them. In both cases, the cell shows another column's text. To prevent this, check on each render call that the container is still inside the cell, and put it back if it isn't.
 
+The grid doesn't unmount the component. If the component uses a timer, a subscription, or shared state, keep a list of the containers, and call `render(null, container)` for each one when you destroy the grid.
+
 ::: tip
 
 Handsontable's [`autoRowSize`](@/api/options.md#autorowsize) and [`autoColumnSize`](@/api/options.md#autocolumnsize) options require calculating the widths/heights of some of the cells before rendering them into the table. For this reason, it's not currently possible to use them alongside component-based renderers, as they're created after the table's initialization.
