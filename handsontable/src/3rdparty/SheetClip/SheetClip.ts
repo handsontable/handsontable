@@ -19,24 +19,36 @@ const regNextEmptyCell = /^\t/;
  * `"` that is followed by a separator (`\t`, `\r`, `\n`) or end-of-string and is not part of an
  * escaped pair `""`.
  *
+ * A cell with bare quotes can also be plain text that only starts with a quoted word. When the quotes
+ * are balanced both at an earlier separator and at the candidate close, the text is a run of separate
+ * cells, so no structural close is reported.
+ *
  * @param {string} str Remaining input where `str[0]` is the first char after the opening `"`.
  * @returns {number} Index of the structural closing `"` within `str`, or -1 when not found.
  */
 function findQuoteCloseIndex(str: string) {
   let i = 0;
+  let quoteCount = 1; // The opening quote.
+  let isBalancedAtSeparator = false;
 
   while (i < str.length) {
     if (str[i] === '"') {
       if (str[i + 1] === '"') {
+        quoteCount += 2;
         i += 2;
         continue;
       }
 
+      quoteCount += 1;
+
       const next = str[i + 1];
 
       if (next === undefined || next === '\t' || next === '\r' || next === '\n') {
-        return i;
+        return isBalancedAtSeparator && quoteCount % 2 === 0 ? -1 : i;
       }
+
+    } else if (quoteCount % 2 === 0 && (str[i] === '\t' || str[i] === '\r' || str[i] === '\n')) {
+      isBalancedAtSeparator = true;
     }
 
     i += 1;
