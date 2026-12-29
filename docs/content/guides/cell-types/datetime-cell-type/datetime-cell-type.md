@@ -229,6 +229,10 @@ const hotSettings = ref<GridSettings>({
 
 For `intl-datetime` cells, source data **must** be in **ISO 8601 date-time format** (`YYYY-MM-DDTHH:mm:ss`) for values to work correctly. A date-only value (`YYYY-MM-DD`) is treated as midnight. The `dateTimeFormat` object only affects how values are displayed; sorting and filtering rely on the underlying ISO value.
 
+::: warning
+Convert your values to ISO 8601 strings without a time zone before you set [`allowInvalid`](@/api/options.md#allowinvalid) to `false`. When data loads, Handsontable replaces a date-time value in any other format, such as a `Date` object, `'01/02/2025 10:00'`, or `'2025-01-02T10:00:00.000Z'`, with `null` in your source data. It does the same with a date that doesn't exist, such as `2025-02-30`. This happens without an edit, and the original value is lost. Handsontable keeps values without a time (`YYYY-MM-DD`) or without seconds (`YYYY-MM-DDTHH:mm`).
+:::
+
 ## Format date-time values
 
 To control how values are displayed in [cell renderers](@/guides/cell-functions/cell-renderer/cell-renderer.md), use the [`dateTimeFormat`](@/api/options.md#datetimeformat) option. It uses the native [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat) API. The locale is controlled separately via the [`locale`](@/api/options.md#locale) option.
