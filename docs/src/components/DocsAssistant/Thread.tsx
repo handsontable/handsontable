@@ -47,6 +47,28 @@ export function Thread({
   // the strip, puts the input back to the bot.
   const [toSupport, setToSupport] = useState(false);
   const [backToBotNotice, setBackToBotNotice] = useState(false);
+  // The browser drops text that does not fit in `maxLength` without any event, and can stop below the
+  // limit (an emoji is two UTF-16 units). So check what is about to be inserted.
+  const [textCut, setTextCut] = useState(false);
+
+  useEffect(() => {
+    const input = composerRef.current;
+    if (!input) return undefined;
+
+    const onBeforeInput = (e: InputEvent) => {
+      // An IME composition replaces its own text, so its length cannot be added to the current one.
+      if (e.inputType === 'insertCompositionText') return;
+
+      const inserted = e.inputType === 'insertLineBreak' ? '\n' : (e.data ?? e.dataTransfer?.getData('text/plain') ?? '');
+      const kept = input.value.length - (input.selectionEnd - input.selectionStart);
+
+      setTextCut(kept + inserted.replace(/\r\n/g, '\n').length > INPUT_MAX_CHARS);
+    };
+
+    input.addEventListener('beforeinput', onBeforeInput);
+
+    return () => input.removeEventListener('beforeinput', onBeforeInput);
+  }, []);
 
   // The strip cannot outlive the conversation it belongs to (a cleared thread, a thread too old to poll).
   useEffect(() => {
@@ -74,6 +96,7 @@ export function Thread({
   useEffect(() => {
     if (pendingDraft) {
       setDraft(pendingDraft.slice(0, INPUT_MAX_CHARS));
+      setTextCut(pendingDraft.length > INPUT_MAX_CHARS);
       onPendingDraftConsumed?.();
       setTimeout(() => composerRef.current?.focus(), 100);
     }
@@ -97,6 +120,7 @@ export function Thread({
       onSend(text);
     }
     setDraft('');
+    setTextCut(false);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -111,6 +135,14 @@ export function Thread({
   const empty = messages.length === 0;
   const showCounter = draft.length >= INPUT_COUNTER_FROM;
   const atLimit = draft.length >= INPUT_MAX_CHARS;
+  // One message per state, so a screen reader hears it once and not on every keystroke.
+  let limitNotice = '';
+
+  if (atLimit || textCut) {
+    limitNotice = 'Character limit reached. Longer text is cut off.';
+  } else if (showCounter) {
+    limitNotice = `You are close to the limit of ${INPUT_MAX_CHARS.toLocaleString('en-US')} characters.`;
+  }
 
   return (
     <div className="da-thread">
@@ -227,7 +259,7 @@ export function Thread({
         </p>
       )}
       <p className="da-input-count" role="status">
-        {atLimit ? 'Character limit reached. Longer text is cut off.' : ''}
+        {limitNotice}
       </p>
       <p className="da-support-notice" role="status">
         {backToBotNotice ? SUPPORT_UI.backToBot : ''}

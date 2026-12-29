@@ -4,11 +4,12 @@ import { test, expect, type Page } from '@playwright/test';
  * Docs assistant input limit (SU-1353).
  *
  * The input accepts 8,000 characters. A counter shows from 7,000 and describes the input, and a
- * status message says when the limit is reached. Nothing is sent, so the tests need no backend.
+ * status message says when the limit is near or reached. Nothing is sent, so the tests need no backend.
  */
 
 const PAGE = '/javascript-data-grid/';
 const LIMIT_NOTICE = 'Character limit reached. Longer text is cut off.';
+const NEAR_LIMIT_NOTICE = 'You are close to the limit of 8,000 characters.';
 
 // Mirror the cookie setup used by the other docs E2E tests.
 test.beforeEach(async ({ page, baseURL }) => {
@@ -82,4 +83,33 @@ test('stops typing at 8,000 characters and announces the limit', async ({ page, 
 
   await expect(input).toHaveValue(`${'a'.repeat(7999)}b`);
   await expect(notice).toBeVisible();
+});
+
+test('announces the limit when the next character does not fit', async ({ page, baseURL }) => {
+  const input = await openInput(page, baseURL);
+  const notice = page.getByRole('status').filter({ hasText: LIMIT_NOTICE });
+
+  await input.fill('a'.repeat(7999));
+  await input.press('End');
+  // The emoji is two UTF-16 units, so the browser drops it and the length stays 7,999.
+  await page.keyboard.insertText('😀');
+
+  await expect(input).toHaveValue('a'.repeat(7999));
+  await expect(notice).toBeVisible();
+
+  await input.press('Backspace');
+  await expect(notice).toHaveCount(0);
+});
+
+test('announces once that the limit is near', async ({ page, baseURL }) => {
+  const input = await openInput(page, baseURL);
+  const warning = page.getByRole('status').filter({ hasText: NEAR_LIMIT_NOTICE });
+
+  await input.fill('a'.repeat(6999));
+  await expect(warning).toHaveCount(0);
+
+  await input.press('End');
+  await input.press('a');
+
+  await expect(warning).toHaveText(NEAR_LIMIT_NOTICE);
 });
