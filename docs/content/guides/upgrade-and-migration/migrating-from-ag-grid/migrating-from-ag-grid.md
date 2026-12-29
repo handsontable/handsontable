@@ -25,7 +25,7 @@ This guide covers AG Grid 37 and needs Handsontable 19.0 or later. Names can dif
 
 ## Migrate with an AI agent
 
-The `handsontable` skill for coding agents holds the same mapping as this guide. With the skill installed, an agent can port your grid and list the features that need your decision.
+The `handsontable` skill for coding agents covers this migration. With the skill installed, an agent can port your grid and list the features that need your decision.
 
 1. Install the skill. See [Skills for Claude Code](@/guides/ai-tools/skills-for-claude-code/skills-for-claude-code.md).
 2. Give your agent this prompt:
@@ -40,9 +40,11 @@ The `handsontable` skill for coding agents holds the same mapping as this guide.
       and wait for my decision.
    3. Port the options, then the callbacks.
       Don't paste an AG Grid callback unchanged.
-   4. Validate the settings. Then test editing, sorting,
+   4. Set a type on every number, date, and boolean column,
+      and reject invalid values.
+   5. Validate the settings. Then test editing, sorting,
       filtering, pasting, and saving in the running app.
-   5. Remove the ag-grid packages once nothing imports them.
+   6. Remove the ag-grid packages once nothing imports them.
    ```
 
 3. Review the result against [Same name, different behavior](#same-name-different-behavior). Most of those mistakes give no error message.
@@ -276,7 +278,7 @@ These parts have a similar name in both grids but work differently. Most of them
 | --- | --- | --- |
 | Editing | Off, unless the column sets `editable` | On, unless [`readOnly`](@/api/options.md#readonly) is set. Set `readOnly: true` on the grid and `readOnly: false` on the editable columns |
 | Cell data type | Inferred from the data: numbers stay numbers, and booleans get a checkbox | Text, unless the column sets [`type`](@/api/options.md#type). Without `type: 'numeric'`, an edit saves `100` as the string `'100'` |
-| Invalid values | A number column accepts only numbers | A `numeric` or `date` column marks an invalid value but still saves it. Set [`allowInvalid`](@/api/options.md#allowinvalid) to `false` to reject it |
+| Invalid values | The number editor accepts only numbers | A `numeric` or `date` column marks an invalid value but still saves it. Set [`allowInvalid`](@/api/options.md#allowinvalid) to `false` to reject it |
 | Sorting, column resizing, and column moving | On | Off. Set [`multiColumnSorting`](@/api/options.md#multicolumnsorting) (or [`columnSorting`](@/api/options.md#columnsorting) to sort by one column at a time), [`manualColumnResize`](@/api/options.md#manualcolumnresize), and [`manualColumnMove`](@/api/options.md#manualcolumnmove) |
 | Pasting past the last row | Drops the extra rows | Adds rows. Set [`allowInsertRow`](@/api/options.md#allowinsertrow) to `false` to drop them. If you set [`fillHandle`](@/api/options.md#fillhandle), also set its `autoInsertRow` to `false` |
 | [`valueGetter`](@/api/options.md#valuegetter) | `(params)`: reads any field of the row | `(value, visualRow, visualColumn, cellMeta)`: gets the value of its own cell. To read other fields, see [Port a getter and setter pair](#port-a-getter-and-setter-pair) |
@@ -398,7 +400,7 @@ These tables list common options, not all of them. For an option that is not her
 | `children` (column groups) | [`nestedHeaders`](@/api/options.md#nestedheaders) | Header rows with `colspan`, separate from `columns` |
 | Sorting by many columns with <kbd>**Shift**</kbd>+click | [`multiColumnSorting`](@/api/options.md#multicolumnsorting) | <kbd>**Ctrl**</kbd>/<kbd>**Cmd**</kbd>+click |
 | `sortable: false` | `multiColumnSorting: { headerAction: false }` on the column | |
-| `filter: true` | [`filters`](@/api/options.md#filters) and [`dropdownMenu`](@/api/options.md#dropdownmenu) | Set both on the grid. The default column menu also lets users change cells to editable and remove columns. See [Show only the filters](#show-only-the-filters) |
+| `filter: true` | [`filters`](@/api/options.md#filters) and [`dropdownMenu`](@/api/options.md#dropdownmenu) | Set both on the grid. The default column menu also lets users make read-only cells editable. See [Show only the filters](#show-only-the-filters) |
 
 #### Show only the filters
 
