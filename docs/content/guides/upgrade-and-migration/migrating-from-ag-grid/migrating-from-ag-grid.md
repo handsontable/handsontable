@@ -532,14 +532,21 @@ The component has the `instance`, `value`, `row`, `col`, `prop`, `td`, and `cell
 
 ::: only-for vue
 
-Write a renderer function that mounts your component into the cell element:
+Write a renderer function that mounts your component into a container inside the cell element:
 
 ```js
 import { h, render } from 'vue';
 import StockCell from './StockCell.vue';
 
 const stockRenderer = (instance, td, row, column, prop, value) => {
-  render(h(StockCell, { value }), td);
+  // the grid reuses cell elements, so keep the component in its own container
+  td.stockHost ??= document.createElement('div');
+
+  if (!td.contains(td.stockHost)) {
+    td.replaceChildren(td.stockHost);
+  }
+
+  render(h(StockCell, { value }), td.stockHost);
 };
 ```
 
