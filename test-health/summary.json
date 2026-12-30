@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T11:15:33.876Z",
+  "generatedAt": "2026-12-30T12:39:00.936Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 260,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1771
+    "entries": 1765
   },
   "rows": [
     {
@@ -6019,7 +6019,7 @@
       "title": "TextEditor should be displayed and resized properly, so it doesn't exceed the viewport dimensions",
       "count7": 0,
       "count30": 0,
-      "countAll": 10,
+      "countAll": 9,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -9056,7 +9056,7 @@
       "title": "js-only/complex-demo/manual-row-resize-1",
       "count7": 0,
       "count30": 0,
-      "countAll": 12,
+      "countAll": 7,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
