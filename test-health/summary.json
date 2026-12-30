@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T13:04:15.188Z",
+  "generatedAt": "2026-12-30T14:53:47.791Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 260,
-    "needsTicket": 53,
+    "tests": 259,
+    "needsTicket": 52,
     "quarantined": 1,
-    "entries": 1763
+    "entries": 1760
   },
   "rows": [
     {
@@ -20,7 +20,7 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 13,
+      "count7": 12,
       "count30": 22,
       "countAll": 22,
       "runs30": 14,
@@ -1918,40 +1918,6 @@
       "needsTicket": true
     },
     {
-      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "tier": "playwright",
-      "file": "e2e/filters-value-list-semantics.spec.ts",
-      "line": 97,
-      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 0,
-      "count30": 3,
-      "countAll": 9,
-      "runs30": 2,
-      "flakyRuns30": 2,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "e2e-firefox",
-        "e2e-webkit"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-01T08:43:03Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46603786717",
-        "branch": "develop",
-        "leg": "e2e-firefox",
-        "status": "flaky",
-        "error": "Error: expect(locator).toBeFocused() failed",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
       "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column under RTL",
       "tier": "playwright",
       "file": "e2e/side-layout-slots.spec.ts",
@@ -3478,6 +3444,40 @@
         "branch": "feature/DEV-4009_Modal-dialog-Tab-containment",
         "leg": "e2e-webkit",
         "status": "failed",
+        "error": "Error: expect(locator).toBeFocused() failed",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "tier": "playwright",
+      "file": "e2e/filters-value-list-semantics.spec.ts",
+      "line": 97,
+      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "count7": 0,
+      "count30": 1,
+      "countAll": 9,
+      "runs30": 1,
+      "flakyRuns30": 1,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-firefox",
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-01T08:43:03Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46603786717",
+        "branch": "develop",
+        "leg": "e2e-firefox",
+        "status": "flaky",
         "error": "Error: expect(locator).toBeFocused() failed",
         "source": "ci"
       },
@@ -5947,7 +5947,7 @@
       "title": "IntlDateEditor should not lose the focus on input element while inserting new characters if `imeFastEdit` is enabled (#839)",
       "count7": 0,
       "count30": 0,
-      "countAll": 5,
+      "countAll": 4,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -5955,7 +5955,6 @@
       "openBranches30": 0,
       "legs": [
         "UMD (theme: classic)",
-        "UMD (theme: main)",
         "UMD.min (theme: main)"
       ],
       "statuses": [
@@ -9044,40 +9043,6 @@
         "leg": "cross-browser/webkit",
         "status": "failed",
         "error": "differs from base/develop (full tier); render sha256 4fc6d0de5bac",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "visual|visual-tests/tests/js-only/complex-demo/manual-row-resize.spec.ts|js-only/complex-demo/manual-row-resize-1",
-      "tier": "visual",
-      "file": "visual-tests/tests/js-only/complex-demo/manual-row-resize.spec.ts",
-      "line": null,
-      "title": "js-only/complex-demo/manual-row-resize-1",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 2,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "js/chromium-theme-main",
-        "js/chromium-theme-main-dark"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-01T13:10:27Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/36861330569",
-        "branch": "feature/DEV-3142_UndoRedo-recorded-grid-states",
-        "leg": "js/chromium-theme-main-dark",
-        "status": "failed",
-        "error": "differs from base/develop (pr tier); render sha256 a30eef116ed6",
         "source": "ci"
       },
       "needsTicket": false
