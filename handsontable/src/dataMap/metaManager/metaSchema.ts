@@ -530,12 +530,24 @@ export default (): Record<string, unknown> => {
      * | `true` (default) | - Accept `invalid` values<br>- Allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Save `invalid` values into the data source                   |
      * | `false`          | - Don't accept `invalid` values<br>- Don't allow the user to close the [cell editor](@/guides/cell-functions/cell-editor/cell-editor.md) with `invalid` values<br>- Don't save `invalid` values into the data source<br>- Announce each rejected value to screen readers and mark the editor's field with `aria-invalid="true"` (with [`ariaTags`](#ariatags) on) |
      *
+     * With `allowInvalid: false`, Handsontable also checks the source data of columns that have
+     * a [`sourceDataValidator`](#sourcedatavalidator), such as `date`, `time`, and `intl-datetime` columns.
+     * On initialization, `loadData()`, and `updateData()`, it replaces each value that fails the check with `null`
+     * in your data source. Convert dates and times to the format the cell type expects before you set this option
+     * to `false`.
+     *
+     * This check doesn't run the [`cells`](#cells) function or
+     * the [`beforeGetCellMeta`](@/api/hooks.md#beforegetcellmeta) and [`afterGetCellMeta`](@/api/hooks.md#aftergetcellmeta)
+     * hooks, so it ignores a `type` or an `allowInvalid` value that comes only from them. To check the data on every load,
+     * set both options in the global settings or in [`columns`](#columns).
+     *
      * Setting the `allowInvalid` option to `false` can be useful when used with the [Autocomplete strict mode](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md#autocomplete-strict-mode).
      *
      * Read more:
      * - [Cell validator](@/guides/cell-functions/cell-validator/cell-validator.md)
      * - [Cell editor](@/guides/cell-functions/cell-editor/cell-editor.md)
      * - [Autocomplete strict mode](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md#autocomplete-strict-mode)
+     * - [`sourceDataValidator`](#sourcedatavalidator)
      *
      * @memberof Options#
      * @type {boolean}

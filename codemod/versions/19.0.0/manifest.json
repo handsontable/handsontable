@@ -162,6 +162,12 @@
       "reason": "It is a bug fix: a call with an index past the range stops throwing."
     },
     {
+      "guide": "dates-and-times-in-the-wrong-format-become-null-in-object-rows",
+      "heading": "Dates and times in the wrong format become null in object rows",
+      "kind": "behavior",
+      "reason": "It depends on your data, which the tool cannot read: with allowInvalid: false, date, time, and custom sourceDataValidator columns can replace values with null on load, also in array rows with moved or remapped columns."
+    },
+    {
       "guide": "ten-options-are-type-checked",
       "heading": "Ten options are type-checked",
       "kind": "compiler",
