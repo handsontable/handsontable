@@ -10,10 +10,14 @@
 // old version resolves to the unversioned root -- i.e. whatever is currently
 // deployed as latest -- instead of staying on that pinned version.
 //
-// Only rewrites the attribute-anchored form (`="/docs/`), so it can never
-// match a fully-qualified URL such as
-// `https://handsontable.com/docs/data/common.json` (no `="` immediately
-// before `/docs/` in that string).
+// Links are rewritten in the attribute-anchored form only (`="/docs/`), so a
+// fully-qualified URL such as `https://handsontable.com/docs/data/common.json`
+// never matches (no `="` immediately before `/docs/` in that string).
+//
+// One fully-qualified URL is rewritten on purpose: the social card in the
+// `og:image` and `twitter:image` tags
+// (`content="https://handsontable.com/docs/social/..."`). Each version carries
+// its own cards, and the latest version may have renamed or dropped the page.
 //
 // The same unversioned base is baked into Vite's preload helper
 // (`_astro/preload-helper.*.js`), which builds each lazily-loaded chunk's
@@ -34,6 +38,11 @@ function escapeRegExp(value) {
 }
 
 /**
+ * Matches the social card URL of a page that has no version segment yet.
+ */
+const SOCIAL_CARD_PATTERN = /(content="https:\/\/handsontable\.com\/docs\/)(social\/)/g;
+
+/**
  * Matches the minified Vite preload-helper base function,
  * `function(l){return"/docs/"+l}`. The parameter name is captured and
  * back-referenced so no other `"/docs/"` string can match.
@@ -43,7 +52,8 @@ const PRELOAD_HELPER_BASE_PATTERN = /(function\(([\w$]+)\)\{return")\/docs\/("\+
 /**
  * Rewrites `href="/docs/..."` / `src="/docs/..."` references in every
  * `.html` file under `dir` to `href="/docs/<version>/..."`, skipping
- * references already prefixed with that version (idempotent). Also rewrites
+ * references already prefixed with that version (idempotent), and the social
+ * card URLs in the same files. Also rewrites
  * the preload-helper base in every `.js` file under `_astro/` to
  * `"/docs/<version>/"`.
  *
@@ -73,7 +83,7 @@ export async function rewriteVersionedPaths(dir, version) {
   for (const file of [...htmlFiles, ...astroJsFiles]) {
     const original = await readFile(file, 'utf-8');
     const rewritten = extname(file) === '.html'
-      ? original.replace(pattern, replacement)
+      ? original.replace(pattern, replacement).replace(SOCIAL_CARD_PATTERN, `$1${version}/$2`)
       : original.replace(PRELOAD_HELPER_BASE_PATTERN, preloadBaseReplacement);
 
     if (rewritten !== original) {

@@ -16,6 +16,7 @@ import { convertAsideBodyMarkdown } from './aside-inline-markdown.mjs';
 import { internEcTokenStyles } from './ec-token-styles.mjs';
 import { writeRenderedHtml } from './rendered-html-store.mjs';
 import { loadVersionHighlights } from './version-highlights-loader.mjs';
+import { pageSlug, withSocialCard } from '../lib/social-image.mjs';
 
 const VC_SCRIPT_PATTERN = /<script type="application\/json" id="version-comparison-data">[\s\S]*?<\/script>/;
 let _vcDataJsonCache = null;
@@ -457,7 +458,7 @@ const PREFIXES = {
 
 // Bump this when the loader logic changes to force Astro's data store to
 // re-process all entries (the store skips entries whose digest hasn't changed).
-const LOADER_VERSION = 'v47';
+const LOADER_VERSION = 'v48';
 
 // ---------------------------------------------------------------------------
 // File listing (recursive, no external glob)
@@ -1610,9 +1611,7 @@ export function frameworkLoader({ contentDir }) {
 
         // Convert permalink to slug: '/' → 'index', '/installation' → 'installation',
         // '/api/' → 'api', '/api/hidden-columns' → 'api/hidden-columns'.
-        const permalinkSlug = permalink === '/'
-          ? 'index'
-          : permalink.replace(/^\//, '').replace(/\/$/, '') || 'index';
+        const permalinkSlug = pageSlug(permalink);
 
         const ids = [];
 
@@ -1642,7 +1641,7 @@ export function frameworkLoader({ contentDir }) {
           const digest = generateDigest(raw + framework + LOADER_VERSION + embedSig);
 
           let data;
-          const pageFrontmatter = withFrameworkTitle(frontmatter, framework);
+          const pageFrontmatter = withSocialCard(withFrameworkTitle(frontmatter, framework), permalinkSlug);
 
           try {
             data = await parseData({ id, data: pageFrontmatter });

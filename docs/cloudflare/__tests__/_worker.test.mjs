@@ -2107,3 +2107,19 @@ test('the old-docs notice assets fall through to the static assets, with and wit
     }
   }
 });
+
+test('the social card images fall through to the static assets, with and without a framework cookie', async() => {
+  const worker = loadWorker();
+  const assets = ['/docs/social/api/filters.jpg', '/docs/18.1/social/api/filters.jpg'];
+
+  for (const cookie of [undefined, 'react', 'angular']) {
+    for (const path of assets) {
+      const pagesEnv = envWithPages(assets);
+      const response = await worker.fetch(request(path, cookie), pagesEnv);
+
+      assert.equal(response.status, 200, `${path} (${cookie ?? 'no cookie'})`);
+      assert.equal(response.headers.get('location'), null, `${path} (${cookie ?? 'no cookie'})`);
+      assert.equal(await response.text(), 'static-asset-passthrough', path);
+    }
+  }
+});

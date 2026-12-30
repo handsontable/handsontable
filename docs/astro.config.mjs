@@ -26,6 +26,7 @@ import { AGENT_NOTE_MD } from './src/agent-note.mjs';
 import { buildLlmsFull, buildLlmsIndex, buildLlmsSections, SITE_URL } from './src/llms.mjs';
 import { resolveHotVersion } from './src/lib/hot-version.mjs';
 import { socialImageHead } from './src/lib/social-image.mjs';
+import { listCardPages, renderCards } from './src/lib/social-card.mjs';
 import { resolveSentryRelease } from './src/lib/sentry-release.mjs';
 import { buildVersionList, createCommonJsonHooks, toMinor } from './src/lib/docs-versions.mjs';
 import { resolve, dirname } from 'path';
@@ -674,6 +675,25 @@ function markdownRoutesIntegration(sidebars) {
   };
 }
 
+/**
+ * Draws the link-preview card of every page into dist/social/ (src/lib/social-card.mjs).
+ * The dev server draws none: the tags hold production URLs.
+ */
+function socialCardsIntegration() {
+  return {
+    name: 'social-cards',
+    hooks: {
+      'astro:build:done': async({ dir, logger }) => {
+        await renderCards({
+          pages: listCardPages(resolve(__dirname, 'content')),
+          outDir: fileURLToPath(dir),
+          logger,
+        });
+      },
+    },
+  };
+}
+
 const allSidebars = buildAllSidebars();
 
 // Pre-compute valid URL sets at config-evaluation time (plain Node.js context,
@@ -1128,6 +1148,9 @@ export default defineConfig({
     // Generates /docs/data/common.json consumed by the version dropdown in
     // all deployed doc versions (current and previous).
     commonJsonIntegration(),
+
+    // Draws one link-preview image per page.
+    socialCardsIntegration(),
 
     // Generate sitemap.xml during build.
     sitemap(),

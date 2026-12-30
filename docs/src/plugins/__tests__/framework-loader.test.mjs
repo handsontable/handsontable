@@ -140,6 +140,25 @@ test('initial load emits one entry per framework and inlines example code', asyn
   }
 });
 
+test('every framework entry points at the social card of the page, and the root index at none', async () => {
+  const { contentDir, root } = createFixture();
+  const { ctx, store } = createContext();
+  const imageOf = id => (store.get(id).data.head ?? [])
+    .find(entry => entry.attrs?.property === 'og:image')?.attrs.content;
+
+  try {
+    await frameworkLoader({ contentDir }).load(ctx);
+
+    for (const prefix of ['javascript', 'react', 'angular', 'vue']) {
+      assert.equal(imageOf(`${prefix}-data-grid/intro`), 'https://handsontable.com/docs/social/intro.jpg');
+    }
+
+    assert.equal(imageOf('index'), undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('editing a markdown file hot reloads its entries', async () => {
   const { contentDir, root, introMd } = createFixture();
 
@@ -885,8 +904,8 @@ test('titles each framework variant of a page after the page and its framework',
     assert.deepEqual(titlesOf('angular-data-grid/migration'), ['Migrating from 10.0 to 11.0 | Handsontable DataGrid for Angular']);
     assert.deepEqual(titlesOf('vue-data-grid/migration'), ['Migrating from 10.0 to 11.0 | Handsontable DataGrid for Vue']);
     assert.deepEqual(
-      store.get('vue-data-grid/migration').data.head.filter(entry => entry.tag === 'meta').map(entry => entry.attrs.name),
-      ['robots'],
+      store.get('vue-data-grid/migration').data.head.filter(entry => entry.attrs?.name === 'robots'),
+      [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' } }],
       'the page\'s own head entries stay'
     );
     assert.equal(store.get('404').data.title, 'Page not found', 'the not-found title holds the page\'s heading');
