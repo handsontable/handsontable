@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:41:03.093Z",
+  "generatedAt": "2026-12-30T12:48:13.755Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 260,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1766
+    "entries": 1767
   },
   "rows": [
     {
@@ -20,9 +20,9 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 13,
-      "count30": 21,
-      "countAll": 21,
+      "count7": 14,
+      "count30": 22,
+      "countAll": 22,
       "runs30": 14,
       "flakyRuns30": 14,
       "branches30": 6,
@@ -42,9 +42,9 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-30T08:25:09Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52703558492",
-        "branch": "develop",
+        "seenAt": "2026-12-30T12:47:14Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/51341218144/attempts/2",
+        "branch": "feature/DEV-4445_Autosize-Component-Renderers",
         "leg": "e2e-main",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
