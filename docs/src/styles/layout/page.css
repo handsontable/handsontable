@@ -191,6 +191,15 @@ starlight-toc {
   }
 }
 
+/* The column comes before the main content in the HTML, so the browser can paint it while the main
+   content is still downloading. The auto margin holds it on the right from that first paint. Without
+   it, the column starts in the place of the main content and jumps right when that arrives. */
+@media (min-width: 72rem) {
+  .right-sidebar-container {
+    margin-inline-start: auto;
+  }
+}
+
 .right-sidebar-panel {
   padding-left: 4rem;
 }

@@ -261,5 +261,66 @@ describe('SheetClip', () => {
 
       expect(result).toEqual(expected);
     });
+
+    it('should not merge tab-separated cells when the first starts and the last ends with a quoted word', () => {
+      const entry = '"Dune" (novel)\tsee "Emma"';
+      const result = parse(entry);
+      const expected = [
+        ['Dune (novel)', 'see "Emma"'],
+      ];
+
+      expect(result).toEqual(expected);
+    });
+
+    it('should not merge rows when the first starts and the last ends with a quoted word', () => {
+      const entry = '"Dune" (novel)\t1965\nsee "Emma"\t1815';
+      const result = parse(entry);
+      const expected = [
+        ['Dune (novel)', '1965'],
+        ['see "Emma"', '1815'],
+      ];
+
+      expect(result).toEqual(expected);
+    });
+
+    it('should not merge a cell that starts with a quoted word with a following multiline cell', () => {
+      const entry = '"Dune" (novel)\t"A\nB"\tC';
+      const result = parse(entry);
+      const expected = [
+        ['Dune (novel)', 'A\nB', 'C'],
+      ];
+
+      expect(result).toEqual(expected);
+    });
+
+    it('should keep a quoted multiline cell with an unpaired bare quote as one cell', () => {
+      const entry = '"5" pipe\nline 2"\tNext';
+      const result = parse(entry);
+      const expected = [
+        ['5" pipe\nline 2', 'Next'],
+      ];
+
+      expect(result).toEqual(expected);
+    });
+
+    it('should keep a quoted multiline cell whole when its bare quotes balance at a line break', () => {
+      const entry = '"5" pipe\n6" pipe"\tNext';
+      const result = parse(entry);
+      const expected = [
+        ['5" pipe\n6" pipe', 'Next'],
+      ];
+
+      expect(result).toEqual(expected);
+    });
+
+    it('should keep a quoted cell whole after a cell with an unpaired quote follows a split cell', () => {
+      const entry = '"Dune" (novel)\t12" vinyl\t"A 7" x\tB"';
+      const result = parse(entry);
+      const expected = [
+        ['Dune (novel)', '12" vinyl', 'A 7" x\tB'],
+      ];
+
+      expect(result).toEqual(expected);
+    });
   });
 });

@@ -15,27 +15,69 @@ const regNextCellNoQuotes = /^[^\t\r\n]+/;
 const regNextEmptyCell = /^\t/;
 
 /**
+ * The last rejected close, as input lengths left at the tab that ruled it out and at the closing quote.
+ * A later cell with the same quote parity reaches the same closing quote, so it needs no scan up to the
+ * tab, and after the tab it needs a scan only up to its own balancing tab.
+ */
+interface Rejection {
+  lengthAtTab: number;
+  lengthAtClose: number;
+}
+
+/**
  * Locate the structural closing `"` for a quoted cell starting at `str[0]`. A structural close is a
  * `"` that is followed by a separator (`\t`, `\r`, `\n`) or end-of-string and is not part of an
  * escaped pair `""`.
  *
+ * A cell with bare quotes can also be plain text that only starts with a quoted word. When the quotes
+ * are balanced both at an earlier tab and at the candidate close, the text is a run of separate
+ * cells, so no structural close is reported. Line breaks don't count, because wrapped text can be
+ * balanced at a line break (two inch marks on two lines).
+ *
  * @param {string} str Remaining input where `str[0]` is the first char after the opening `"`.
+ * @param {Rejection} rejection Last rejected close for this quote parity. Updated on each new rejection.
  * @returns {number} Index of the structural closing `"` within `str`, or -1 when not found.
  */
-function findQuoteCloseIndex(str: string) {
+function findQuoteCloseIndex(str: string, rejection: Rejection) {
+  if (str.length >= rejection.lengthAtTab) {
+    return -1;
+  }
+
   let i = 0;
+  let quoteCount = 1; // The opening quote.
+  let balancedTabIndex = -1;
 
   while (i < str.length) {
     if (str[i] === '"') {
       if (str[i + 1] === '"') {
+        quoteCount += 2;
         i += 2;
         continue;
       }
 
+      quoteCount += 1;
+
       const next = str[i + 1];
 
       if (next === undefined || next === '\t' || next === '\r' || next === '\n') {
+        if (balancedTabIndex !== -1 && quoteCount % 2 === 0) {
+          rejection.lengthAtTab = str.length - balancedTabIndex;
+          rejection.lengthAtClose = str.length - i;
+
+          return -1;
+        }
+
         return i;
+      }
+
+    } else if (balancedTabIndex === -1 && quoteCount % 2 === 0 && str[i] === '\t') {
+      balancedTabIndex = i;
+
+      // The tab is before an already rejected close, so this cell ends up there too.
+      if (str.length - i > rejection.lengthAtClose) {
+        rejection.lengthAtTab = str.length - i;
+
+        return -1;
       }
     }
 
@@ -61,6 +103,12 @@ export function parse(str: string) {
   let column = 0;
   let row = 0;
   let lastLength;
+  // One per quote parity, so that rejected quoted cells don't all scan to the same closing quote.
+  const rejections = [
+    { lengthAtTab: Infinity, lengthAtClose: Infinity },
+    { lengthAtTab: Infinity, lengthAtClose: Infinity },
+  ];
+  let quoteParity = 0;
 
   while (str.length > 0) {
     if (lastLength === str.length) {
@@ -87,7 +135,7 @@ export function parse(str: string) {
       let nextCell = '';
 
       if (str.startsWith('"')) {
-        const closeIndex = findQuoteCloseIndex(str.slice(1));
+        const closeIndex = findQuoteCloseIndex(str.slice(1), rejections[quoteParity]);
 
         if (closeIndex !== -1) {
           // Properly terminated quoted cell: read content up to the structural close, decoding
@@ -138,6 +186,8 @@ export function parse(str: string) {
 
         nextCell = matchedText ? matchedText[0] : '';
         str = str.slice(nextCell.length);
+        // Quoted cells use up quotes in pairs, so only unquoted ones change the parity.
+        quoteParity = (quoteParity + nextCell.split('"').length - 1) % 2;
       }
 
       arr[row][column] = nextCell;

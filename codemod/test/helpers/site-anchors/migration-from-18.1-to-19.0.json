@@ -1,6 +1,6 @@
 {
   "page": "migration-from-18.1-to-19.0",
-  "note": "Headings of the guide as written in Markdown, with the id the docs build gives each one. The ids were checked against the published page https://handsontable.com/docs/javascript-data-grid/migration-from-18.1-to-19.0/ (the h2 to h6 ids of the rendered page equal these 68, in the same levels). test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
+  "note": "Headings of the guide as written in Markdown, with the id the docs build gives each one. The ids were checked against the published page https://handsontable.com/docs/javascript-data-grid/migration-from-18.1-to-19.0/ (the h2 to h6 ids of the rendered page equal these 69, in the same levels), except the id of change 36, which was checked against a docs preview build before the section was live. test/guide-anchors.test.mjs holds slugOf() to these ids. The guide itself may change; this file does not.",
   "headings": [
     {
       "level": 2,
@@ -281,6 +281,11 @@
       "level": 3,
       "markdown": "35. The `AutoRowSize` plugin's settings no longer include `useHeaders`",
       "id": "the-autorowsize-plugins-settings-no-longer-include-useheaders"
+    },
+    {
+      "level": 3,
+      "markdown": "36. Dates and times in the wrong format become `null` in object rows",
+      "id": "dates-and-times-in-the-wrong-format-become-null-in-object-rows"
     },
     {
       "level": 2,

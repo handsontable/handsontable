@@ -126,24 +126,28 @@ export function Message({
           <button type="button" className="da-action" aria-label="Copy message" onClick={copy}>
             {copied ? <IconCheck /> : <IconCopy />}
           </button>
-          <button
-            type="button"
-            className={`da-action${message.feedback === 'up' ? ' is-active' : ''}`}
-            aria-label="Helpful"
-            aria-pressed={message.feedback === 'up'}
-            onClick={() => onFeedback(message.id, 'up')}
-          >
-            <IconThumbUp />
-          </button>
-          <button
-            type="button"
-            className={`da-action${message.feedback === 'down' ? ' is-active' : ''}`}
-            aria-label="Not helpful"
-            aria-pressed={message.feedback === 'down'}
-            onClick={() => onFeedback(message.id, 'down')}
-          >
-            <IconThumbDown />
-          </button>
+          {!message.noFeedback && (
+            <>
+              <button
+                type="button"
+                className={`da-action${message.feedback === 'up' ? ' is-active' : ''}`}
+                aria-label="Helpful"
+                aria-pressed={message.feedback === 'up'}
+                onClick={() => onFeedback(message.id, 'up')}
+              >
+                <IconThumbUp />
+              </button>
+              <button
+                type="button"
+                className={`da-action${message.feedback === 'down' ? ' is-active' : ''}`}
+                aria-label="Not helpful"
+                aria-pressed={message.feedback === 'down'}
+                onClick={() => onFeedback(message.id, 'down')}
+              >
+                <IconThumbDown />
+              </button>
+            </>
+          )}
           {canRetry && (
             <button type="button" className="da-action" aria-label="Retry" onClick={onRetry}>
               <IconRetry />

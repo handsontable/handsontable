@@ -206,6 +206,10 @@ For the full list of options, see the [Numeric cell type](@/guides/cell-types/nu
 
 Handsontable 18.0 removes Moment.js and Pikaday. The legacy `date` cell type (moment.js-based string `dateFormat`) and the legacy `time` cell type (moment.js-based string `timeFormat`) still accept the `date` and `time` keys as aliases, but their underlying implementations now use `Intl.DateTimeFormat` and require ISO 8601 source data.
 
+::: warning
+If you set [`allowInvalid`](@/api/options.md#allowinvalid) to `false`, convert your data in the same step as the upgrade. When data loads, `date` and `time` columns now replace values in the old format with `null` in rows stored as arrays. Since 19.0, they [do the same in rows stored as objects](@/guides/upgrade-and-migration/migrating-from-18.1-to-19.0/migrating-from-18.1-to-19.0.md#dates-and-times-in-the-wrong-format-become-null-in-object-rows).
+:::
+
 ### Who is affected
 
 You are affected if any of the following apply:

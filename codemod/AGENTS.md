@@ -715,8 +715,9 @@ on npm, and the migration guide (`migrating-from-18.1-to-19.0`, six unnumbered `
 under them) is in the repository and on the site. The exports diff compares the published 18.1.3 with 19.0.0 (the three
 wrappers are packed from the same two releases; the difference from the diff of `19.0.0-rc1` is the version labels only,
 so the removed names did not change). The `guide` anchors of the rules and the `notAutomated` entries are headings of the
-guide, and the snapshot in `test/helpers/site-anchors/migration-from-18.1-to-19.0.json` holds the same 68 ids and levels
-as the rendered live page (the Markdown text of each heading comes from the guide file).
+guide, and the snapshot in `test/helpers/site-anchors/migration-from-18.1-to-19.0.json` holds the same 69 ids and levels
+as the rendered live page (the Markdown text of each heading comes from the guide file). The id of change 36, added after
+the release, was checked against a docs preview build.
 
 The 19.0 scope is frozen, so a new change in the guide is a fix and not new scope. The rules:
 
