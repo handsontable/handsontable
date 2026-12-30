@@ -240,6 +240,10 @@ const hotSettingsCell = ref<GridSettings>({
 
 For `intl-time` and `time` cells, source data **must** be in **24-hour time format** (`HH:mm`, `HH:mm:ss`, or `HH:mm:ss.SSS`) for times to work correctly. The `timeFormat` object only affects how times are displayed; sorting and filtering rely on the underlying value.
 
+::: warning
+Convert your times to one of these formats before you set [`allowInvalid`](@/api/options.md#allowinvalid) to `false`. When data loads, Handsontable replaces a time in any other format, such as a `Date` object, `'9:30'` (no leading zero), or `'9:30 AM'`, with `null` in your source data. This happens without an edit, and the original value is lost.
+:::
+
 ## Format times
 
 To control how times are displayed in [cell renderers](@/guides/cell-functions/cell-renderer/cell-renderer.md), use the [`timeFormat`](@/api/options.md#timeformat) option.
