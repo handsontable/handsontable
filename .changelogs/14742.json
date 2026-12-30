@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the Brazilian Portuguese (`pt-BR`) label of the \"Less than or equal to\" filter condition, which read \"Greater than or equal to\", and corrected four other labels.",
+  "type": "fixed",
+  "issueOrPR": 14742,
+  "breaking": false,
+  "framework": "none"
+}
