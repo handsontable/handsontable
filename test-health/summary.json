@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:48:13.755Z",
+  "generatedAt": "2026-12-30T13:04:15.188Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 260,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1767
+    "entries": 1763
   },
   "rows": [
     {
@@ -20,7 +20,7 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 14,
+      "count7": 13,
       "count30": 22,
       "countAll": 22,
       "runs30": 14,
@@ -1721,13 +1721,13 @@
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
       "count7": 13,
-      "count30": 15,
-      "countAll": 15,
-      "runs30": 13,
-      "flakyRuns30": 13,
-      "branches30": 4,
+      "count30": 16,
+      "countAll": 16,
+      "runs30": 14,
+      "flakyRuns30": 14,
+      "branches30": 5,
       "nightlyRuns30": 0,
-      "openBranches30": 4,
+      "openBranches30": 5,
       "legs": [
         "e2e-classic",
         "e2e-classic-min",
@@ -1740,10 +1740,10 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-30T12:40:11Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52740032713/attempts/2",
-        "branch": "fix/pt-br-filter-labels",
-        "leg": "e2e-horizon",
+        "seenAt": "2026-12-30T13:03:13Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52746242686",
+        "branch": "docs/DEV-4507_Per-Page-Social-Images",
+        "leg": "e2e-classic",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
@@ -1885,40 +1885,6 @@
       "needsTicket": true
     },
     {
-      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "tier": "playwright",
-      "file": "e2e/filters-value-list-semantics.spec.ts",
-      "line": 97,
-      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 0,
-      "count30": 4,
-      "countAll": 9,
-      "runs30": 3,
-      "flakyRuns30": 3,
-      "branches30": 2,
-      "nightlyRuns30": 0,
-      "openBranches30": 2,
-      "legs": [
-        "e2e-firefox",
-        "e2e-webkit"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-01T08:43:03Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46603786717",
-        "branch": "develop",
-        "leg": "e2e-firefox",
-        "status": "flaky",
-        "error": "Error: expect(locator).toBeFocused() failed",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
       "key": "playwright|e2e/editor-rejection-a11y.spec.ts|Announcements of a rejected value, counted › multiselect: a rejection taken back before it is announced is not announced",
       "tier": "playwright",
       "file": "e2e/editor-rejection-a11y.spec.ts",
@@ -1947,6 +1913,40 @@
         "leg": "e2e-main",
         "status": "failed",
         "error": "Error: clock.pauseAt: Error: Cannot fast-forward to the past",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "tier": "playwright",
+      "file": "e2e/filters-value-list-semantics.spec.ts",
+      "line": 97,
+      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "count7": 0,
+      "count30": 3,
+      "countAll": 9,
+      "runs30": 2,
+      "flakyRuns30": 2,
+      "branches30": 2,
+      "nightlyRuns30": 0,
+      "openBranches30": 2,
+      "legs": [
+        "e2e-firefox",
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-01T08:43:03Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46603786717",
+        "branch": "develop",
+        "leg": "e2e-firefox",
+        "status": "flaky",
+        "error": "Error: expect(locator).toBeFocused() failed",
         "source": "ci"
       },
       "needsTicket": true
@@ -9056,16 +9056,13 @@
       "title": "js-only/complex-demo/manual-row-resize-1",
       "count7": 0,
       "count30": 0,
-      "countAll": 7,
+      "countAll": 2,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
       "nightlyRuns30": 0,
       "openBranches30": 0,
       "legs": [
-        "js/chromium",
-        "js/chromium-theme-horizon",
-        "js/chromium-theme-horizon-dark",
         "js/chromium-theme-main",
         "js/chromium-theme-main-dark"
       ],
