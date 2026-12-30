@@ -139,8 +139,8 @@ describe('changeAnchorsOf()', () => {
   it('finds every change of the shipped guides in their snapshots', () => {
     const counts = Object.fromEntries(fixtures.map(item => [item.page, changeAnchorsOf(item.headings).length]));
 
-    // 62 changes in the first five groups of the 19.0 guide, and the numbered h2 headings of the flat 18.x guides.
-    assert.equal(counts['migration-from-18.1-to-19.0'], 62);
+    // 63 changes in the first five groups of the 19.0 guide, and the numbered h2 headings of the flat 18.x guides.
+    assert.equal(counts['migration-from-18.1-to-19.0'], 63);
     assert.ok(counts['migration-from-17.1-to-18.0'] > 0);
     assert.ok(counts['migration-from-18.0-to-18.1'] > 0);
   });

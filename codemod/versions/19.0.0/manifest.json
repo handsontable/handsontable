@@ -162,6 +162,12 @@
       "reason": "It is a bug fix: a call with an index past the range stops throwing."
     },
     {
+      "guide": "dates-and-times-in-the-wrong-format-become-null-in-object-rows",
+      "heading": "Dates and times in the wrong format become null in object rows",
+      "kind": "behavior",
+      "reason": "It depends on the values in your data: with allowInvalid: false, a date or time in another format than the cell type expects becomes null when the data loads. The tool cannot read those values."
+    },
+    {
       "guide": "ten-options-are-type-checked",
       "heading": "Ten options are type-checked",
       "kind": "compiler",
