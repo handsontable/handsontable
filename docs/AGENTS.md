@@ -1330,7 +1330,7 @@ What to know before you change it:
 - **To change the design, replace two files together:** the cover in `public/`, and `src/assets/social-card-background.png`, which is the cover without its headline. The source is the "Docs ogg" frame of the "Branding-2026" Figma file; hide the headline layer to export the background. Then check `COLUMN`, `BOX`, and `SIZES`.
 - **The size is declared by hand and checked.** The tests (`npm run docs:test:plugins`) read both files and fail when `SOCIAL_IMAGE` does not match them. Keep a ratio of about 1.91:1 to 2:1.
 - **A page's entries are always the full group, `og:image` first.** Starlight appends page entries after the config's, and Open Graph reads a size as part of the `og:image` above it, so a partial group would leave the size tags on their own.
-- **The URL is absolute,** because crawlers don't resolve a relative `og:image`. So the tags of a pull request preview point at production, where a new card does not exist yet. Review a card on the preview at `/docs/social/<slug>.jpg`.
+- **The URL is absolute,** because crawlers don't resolve a relative `og:image`, and a build always writes the production address. `docs-staging.yml` runs `deploy/pointSocialImagesAtDeploy.mjs` on the copy it deploys, so the tags of a pull request preview, of develop staging, and of RC staging point at that deploy, and a preview link shared on Slack shows its card.
 - **A frozen version uses its own cards.** `deploy/rewriteVersionedPaths.mjs` adds the version to the card URLs, so a page that a later release renames or drops keeps its image.
 
 This is tooling, not content, so the docs sync does not port it to `prod-docs/*`: it reaches the live site at the next prod-docs cut or through a hand cherry-pick.

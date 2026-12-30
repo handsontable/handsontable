@@ -239,6 +239,16 @@ jobs:
               core.setOutput('deploy', 'false');
             }
 
+      # The build writes production URLs into the og:image tags, where a card
+      # that is not released yet answers 404. Point them at this deploy, so a
+      # shared preview link shows its image. Develop has no `develop.` alias: it
+      # is served at the project's own address.
+      - name: Point the social images at this deploy
+        if: ${{ steps.cf-target.outputs.deploy == 'true' }}
+        run: node deploy/pointSocialImagesAtDeploy.mjs deploy/preview/docs "$DEPLOY_ORIGIN"
+        env:
+          DEPLOY_ORIGIN: ${{ steps.cf-target.outputs.is_production == 'true' && 'https://handsontable-docs-staging.pages.dev' || format('https://{0}.handsontable-docs-staging.pages.dev', steps.cf-target.outputs.branch) }}
+
       # No continue-on-error: Cloudflare Pages falls back to _redirects when
       # _worker.js is missing, silently breaking every worker-only redirect
       # while the workflow stays green - masking a failed copy here is the

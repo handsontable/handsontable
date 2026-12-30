@@ -6,9 +6,8 @@ import { SITE_URL } from '../agent-note.mjs';
  * The file lives in `docs/public/`, and `width` and `height` must match it:
  * `__tests__/social-image.test.mjs` reads the PNG header to check.
  *
- * The URL is absolute because crawlers don't resolve a relative `og:image`.
- * So a pull request preview serves the production copy of the file, and a
- * changed image shows only after the production deploy.
+ * The URL is absolute because crawlers don't resolve a relative `og:image`. A staging or pull request
+ * deploy replaces the production address with its own (`deploy/pointSocialImagesAtDeploy.mjs`).
  */
 export const SOCIAL_IMAGE = {
   file: 'handsontable-docs-cover.png',
