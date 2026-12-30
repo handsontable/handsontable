@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T09:21:31.394Z",
+  "generatedAt": "2026-12-30T09:23:49.412Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -20,7 +20,7 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 15,
+      "count7": 13,
       "count30": 21,
       "countAll": 21,
       "runs30": 14,
@@ -1720,7 +1720,7 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
-      "count7": 12,
+      "count7": 11,
       "count30": 13,
       "countAll": 13,
       "runs30": 11,
