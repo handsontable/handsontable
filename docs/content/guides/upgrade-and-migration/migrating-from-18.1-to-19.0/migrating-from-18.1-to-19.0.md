@@ -933,6 +933,7 @@ These changes apply only if you use the feature, option, or API the change names
 | [HTML output and the sanitizer](#html-output-changes-for-trustedhtml-paste-tohtml-headers-and-character-references) | `TrustedHTML` sanitizers, `toHTML()` header markup, and named character references | Check `TrustedHTML` paste, `toHTML()` header markup, and named character references |
 | [`removeCellMeta()` accepts any index](#removecellmeta-accepts-an-index-past-the-grids-range) | Code that relies on the out-of-range error | Guard the index yourself |
 | [`AutoRowSize` settings drop `useHeaders`](#the-autorowsize-plugins-settings-no-longer-include-useheaders) | Code that reads `useHeaders` from the `AutoRowSize` settings | Remove the read |
+| [Dates and times in the wrong format become `null`](#dates-and-times-in-the-wrong-format-become-null-in-object-rows) | Date and time columns with `allowInvalid: false`, and rows stored as objects, or moved or remapped columns | Convert the values before you load them |
 
 ### 1. Icons are rendered as `<i>` elements
 
@@ -2759,6 +2760,65 @@ nothing read. 19.0 removes it. Row heights are measured exactly as before, but
 
 **Do:** Remove the read. `AutoRowSize` never used the value. To decide whether column headers count toward column
 widths, set `useHeaders` in the [`autoColumnSize`](@/api/options.md#autocolumnsize) option, which still reads it.
+
+### 36. Dates and times in the wrong format become `null` in object rows
+
+With [`allowInvalid: false`](@/api/options.md#allowinvalid), a date or time column checks your source data when it
+loads, and replaces each value in the wrong format with `null`. In 18.1, this happened only to rows stored as arrays. A
+row stored as an object kept its value. In 19.0, both kinds of rows lose it, without an edit.
+
+**Affects:** Apps that set `allowInvalid: false` on a `date`, `time`, `intl-date`, `intl-time`, or `intl-datetime`
+column and either:
+
+- store rows as objects, with values in another format than the table below lists, or
+- store rows as arrays, and move columns or point [`columns[].data`](@/api/options.md#data) at another index. In 18.1,
+  the grid could check one cell and clear another.
+
+A column with your own [`sourceDataValidator`](@/api/options.md#sourcedatavalidator) changes in the same way.
+
+**Do:** Convert the values before you pass them to Handsontable. To keep them as they are while you migrate, remove
+`allowInvalid: false` from these columns.
+
+| Cell type | Accepted formats |
+| --- | --- |
+| `date`, `intl-date` | `YYYY-MM-DD`, a date that exists (not `2025-02-30`) |
+| `time`, `intl-time` | `HH:mm`, `HH:mm:ss`, or `HH:mm:ss.SSS`, in 24-hour time |
+| `intl-datetime` | `YYYY-MM-DD`, a date that exists, or `YYYY-MM-DD` and a time, separated by `T` or a space. No time zone, so no `Z` at the end |
+
+Before, 19.0 replaces both dates with `null`:
+
+```js
+data: [
+  { id: 1, due: '01/02/2025' },
+  { id: 2, due: new Date(2025, 0, 3) },
+],
+columns: [{ data: 'id' }, { data: 'due', type: 'date', allowInvalid: false }],
+```
+
+After, the dates are `YYYY-MM-DD` strings:
+
+```js
+data: [
+  { id: 1, due: '2025-01-02' },
+  { id: 2, due: '2025-01-03' },
+],
+columns: [{ data: 'id' }, { data: 'due', type: 'date', allowInvalid: false }],
+```
+
+::: details Details: Dates and times in the wrong format become null in object rows
+- **When it runs.** On initialization, and on [`loadData()`](@/api/core.md#loaddata) and
+  [`updateData()`](@/api/core.md#updatedata), also when you pass new `data` to
+  [`updateSettings()`](@/api/core.md#updatesettings).
+- **`Date` objects.** `toISOString()` returns the date in UTC, which can be a day off from the local date. Build the
+  string from `getFullYear()`, `getMonth()`, and `getDate()` instead.
+- **What the grid keeps.** Formulas, and empty values unless [`allowEmpty`](@/api/options.md#allowempty) is `false`. `numeric`
+  columns don't check the source data.
+- **Console warning.** The grid logs one `Source data warning` per cell type, with the first five values. It doesn't say
+  that the grid replaced them, so don't rely on the log to recover your data.
+- **Extra key in 18.1.** Instead of clearing the value, 18.1 added a key with the column's index to the row object, for
+  example `{ 1: null, id: 1, due: '01/02/2025' }`. If you saved such rows, remove that key.
+
+:::
 
 ## TypeScript-only changes
 
