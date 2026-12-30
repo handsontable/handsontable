@@ -88,29 +88,31 @@ interface Props {
   content: string;
 }
 
+// Defined once, outside the component: react-markdown treats a new function as a new element type, so
+// inline ones remount every code block on each re-render. A block stays empty until highlighted again,
+// which shrinks the thread for a moment and breaks the scroll to the newest message.
+const COMPONENTS = {
+  a: ({ node: _n, href, children, ...rest }: any) => (
+    <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>
+      {children}
+    </a>
+  ),
+  // react-markdown v9 no longer passes `inline`; we detect fenced blocks
+  // by the `language-*` className set on the <code> child of <pre>.
+  pre: ({ children }: any) => {
+    const child = Array.isArray(children) ? children[0] : children;
+    const props = child?.props ?? {};
+    const className = props.className ?? '';
+    const raw = String(props.children ?? '').replace(/\n$/, '');
+    const match = /language-(\w+)/.exec(className);
+    const lang = normalizeLang(match?.[1]);
+    return <CodeBlock lang={lang} source={raw} />;
+  },
+};
+
 export function MarkdownRendererFull({ content }: Props) {
   return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      components={{
-        a: ({ node: _n, href, children, ...rest }: any) => (
-          <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>
-            {children}
-          </a>
-        ),
-        // react-markdown v9 no longer passes `inline`; we detect fenced blocks
-        // by the `language-*` className set on the <code> child of <pre>.
-        pre: ({ children }: any) => {
-          const child = Array.isArray(children) ? children[0] : children;
-          const props = child?.props ?? {};
-          const className = props.className ?? '';
-          const raw = String(props.children ?? '').replace(/\n$/, '');
-          const match = /language-(\w+)/.exec(className);
-          const lang = normalizeLang(match?.[1]);
-          return <CodeBlock lang={lang} source={raw} />;
-        },
-      }}
-    >
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
       {content}
     </ReactMarkdown>
   );

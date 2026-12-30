@@ -258,6 +258,24 @@
   outline: 2px solid var(--sl-color-focus-ring);
   outline-offset: 2px;
 }
+/* "Talk to human" (SU-1227): square, like the rest of the panel. */
+.da-talk-human {
+  align-self: flex-start;
+  border-radius: 0;
+}
+.da-assistant-body a.da-handoff-link,
+.da-handoff-notice a.da-handoff-link {
+  color: var(--sl-color-accent);
+  text-decoration: underline;
+}
+.da-handoff-notice {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  background: var(--sl-color-blue-low);
+  border-left: 3px solid var(--sl-color-blue);
+}
 /* The gray line under a reader's message that went to Support, not to the bot. */
 .da-support-note {
   margin-bottom: 0.25rem;

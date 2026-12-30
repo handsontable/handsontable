@@ -7,7 +7,7 @@
 
 export interface AgentMessageBase {
   id: string;
-  role: 'user' | 'assistant' | 'agent';
+  role: 'user' | 'assistant' | 'agent' | 'handoff';
   content: string;
   ts: number;
   /** A reader's message written to Support, not to the bot (SU-1118). */
@@ -71,6 +71,17 @@ export function outgoingMessage(
 export function retryableAssistantId(messages: AgentMessageBase[]): string | undefined {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     if (messages[i].role === 'user') return undefined;
+    if (messages[i].role === 'assistant') return messages[i].id;
+  }
+  return undefined;
+}
+
+/**
+ * The bot answer that shows "Talk to human" (SU-1227): the latest one, until the button is used.
+ */
+export function handoffAnchorId(messages: AgentMessageBase[]): string | undefined {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i].role === 'handoff') return undefined;
     if (messages[i].role === 'assistant') return messages[i].id;
   }
   return undefined;

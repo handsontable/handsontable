@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { AGENT_LABEL, SUPPORT_UI } from './constants';
+import { AGENT_LABEL, HANDOFF_UI, SUPPORT_UI } from './constants';
 import type { ChatMessage } from './useAssistant';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import {
   IconCheck,
   IconCopy,
+  IconPerson,
   IconReply,
   IconRetry,
   IconThumbDown,
@@ -23,6 +24,9 @@ interface Props {
   /** Show "Reply to Support" under a Support message. Off while the reader already writes to Support. */
   canReplyToSupport: boolean;
   onReplyToSupport: () => void;
+  /** Show "Talk to human" under this answer (SU-1227). */
+  canTalkToHuman: boolean;
+  onTalkToHuman: () => void;
   onRetry: () => void;
   onFeedback: (id: string, feedback: 'up' | 'down') => void;
 }
@@ -34,6 +38,8 @@ export function Message({
   streaming,
   canReplyToSupport,
   onReplyToSupport,
+  canTalkToHuman,
+  onTalkToHuman,
   onRetry,
   onFeedback,
 }: Props) {
@@ -72,6 +78,29 @@ export function Message({
             <IconReply /> {SUPPORT_UI.replyButton}
           </button>
         )}
+      </div>
+    );
+  }
+
+  if (message.role === 'handoff') {
+    return (
+      <div className="da-msg da-msg-assistant">
+        <div className="da-assistant-body">
+          <p>
+            {HANDOFF_UI.reply}{' '}
+            <a className="da-handoff-link" href={HANDOFF_UI.formUrl} target="_blank" rel="noopener noreferrer">
+              {HANDOFF_UI.formLink}
+            </a>
+            .
+          </p>
+        </div>
+        <p className="da-handoff-notice">
+          {HANDOFF_UI.notice}{' '}
+          <a className="da-handoff-link" href={HANDOFF_UI.forumUrl} target="_blank" rel="noopener noreferrer">
+            {HANDOFF_UI.forumLink}
+          </a>{' '}
+          {HANDOFF_UI.noticeEnd}
+        </p>
       </div>
     );
   }
@@ -121,6 +150,11 @@ export function Message({
             </button>
           )}
         </div>
+      )}
+      {!isStreaming && message.content && canTalkToHuman && (
+        <button type="button" className="da-reply-support da-talk-human" onClick={onTalkToHuman}>
+          <IconPerson /> {HANDOFF_UI.button}
+        </button>
       )}
     </div>
   );

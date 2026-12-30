@@ -45,6 +45,7 @@ const {
   AGENT_POLL,
   SUPPORT_REPLY_PREFIX,
   createAgentPoller,
+  handoffAnchorId,
   isFatalPollStatus,
   mergeReplies,
   messagesForApi,
@@ -522,4 +523,24 @@ test('poller: does nothing without a poll state, and nothing after stop', async 
   await advance(60_000);
   assert.equal(env.shown.length, 0, 'a reply that arrives after stop is not shown');
   assert.equal(env.calls.length, 1, 'and nothing polls again');
+});
+
+test('"Talk to human" shows under the latest bot answer until it is used (SU-1227)', () => {
+  const thread = [msg('u1', 'user'), msg('a1', 'assistant'), msg('u2', 'user'), msg('a2', 'assistant')];
+
+  assert.equal(handoffAnchorId([]), undefined);
+  assert.equal(handoffAnchorId(thread), 'a2');
+
+  const used = reducer(initial(thread), { type: 'ADD_HANDOFF', message: msg('h1', 'handoff', '') });
+
+  assert.equal(handoffAnchorId(used.messages), undefined);
+  assert.equal(handoffAnchorId([...used.messages, msg('u3', 'user'), msg('a3', 'assistant')]), 'a3');
+});
+
+test('the handoff reply is not sent to the model or counted as a bot answer, and Retry drops it', () => {
+  const thread = [msg('u1', 'user'), msg('a1', 'assistant'), msg('h1', 'handoff', '')];
+
+  assert.deepEqual(messagesForApi(thread).map((m) => m.role), ['user', 'assistant']);
+  assert.equal(retryableAssistantId(thread), 'a1');
+  assert.deepEqual(roles(reducer(initial(thread), { type: 'RETRY_POP' })), ['user:u1']);
 });
