@@ -14,6 +14,8 @@ const ImageCell = (props: ImageCellProps) =>
     onMousedown: (event: MouseEvent) => event.preventDefault(),
   });
 
+type TdWithHost = HTMLTableCellElement & { _host?: HTMLElement };
+
 function imageComponentRenderer(
   _instance: unknown,
   td: HTMLTableCellElement,
@@ -24,7 +26,16 @@ function imageComponentRenderer(
 ): HTMLTableCellElement {
   const vnode = h(ImageCell, { src: String(value ?? '') });
 
-  render(vnode, td);
+  const cell = td as TdWithHost;
+
+  // The grid reuses cell elements, so keep the component in its own container.
+  cell._host ??= document.createElement('div');
+
+  if (!cell.contains(cell._host)) {
+    cell.replaceChildren(cell._host);
+  }
+
+  render(vnode, cell._host);
 
   return td;
 }
