@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T09:54:26.512Z",
+  "generatedAt": "2026-12-30T11:15:33.876Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 260,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1770
+    "entries": 1771
   },
   "rows": [
     {
@@ -1720,11 +1720,11 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
-      "count7": 11,
-      "count30": 13,
-      "countAll": 13,
-      "runs30": 11,
-      "flakyRuns30": 11,
+      "count7": 12,
+      "count30": 14,
+      "countAll": 14,
+      "runs30": 12,
+      "flakyRuns30": 12,
       "branches30": 3,
       "nightlyRuns30": 0,
       "openBranches30": 3,
@@ -1740,10 +1740,10 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-30T08:25:09Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52703558492",
+        "seenAt": "2026-12-30T11:14:24Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52728116616",
         "branch": "develop",
-        "leg": "e2e-horizon",
+        "leg": "e2e-main",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
@@ -1852,40 +1852,6 @@
       "needsTicket": true
     },
     {
-      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "tier": "playwright",
-      "file": "e2e/filters-value-list-semantics.spec.ts",
-      "line": 97,
-      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 0,
-      "count30": 5,
-      "countAll": 9,
-      "runs30": 4,
-      "flakyRuns30": 4,
-      "branches30": 3,
-      "nightlyRuns30": 0,
-      "openBranches30": 3,
-      "legs": [
-        "e2e-firefox",
-        "e2e-webkit"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-01T08:43:03Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46603786717",
-        "branch": "develop",
-        "leg": "e2e-firefox",
-        "status": "flaky",
-        "error": "Error: expect(locator).toBeFocused() failed",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
       "key": "visual|visual-tests/tests/js-only/complex-demo/rtl/open-dropdown-menu.spec.ts|js-only/complex-demo/rtl/open-dropdown-menu-1",
       "tier": "visual",
       "file": "visual-tests/tests/js-only/complex-demo/rtl/open-dropdown-menu.spec.ts",
@@ -1914,6 +1880,40 @@
         "leg": "js/chromium-theme-main",
         "status": "failed",
         "error": "differs from base/feature/DEV-4275_SD-B08-Filters-section (full tier); render sha256 edc5a9c7fb45",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "tier": "playwright",
+      "file": "e2e/filters-value-list-semantics.spec.ts",
+      "line": 97,
+      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "count7": 0,
+      "count30": 4,
+      "countAll": 9,
+      "runs30": 3,
+      "flakyRuns30": 3,
+      "branches30": 2,
+      "nightlyRuns30": 0,
+      "openBranches30": 2,
+      "legs": [
+        "e2e-firefox",
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-01T08:43:03Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46603786717",
+        "branch": "develop",
+        "leg": "e2e-firefox",
+        "status": "flaky",
+        "error": "Error: expect(locator).toBeFocused() failed",
         "source": "ci"
       },
       "needsTicket": true
