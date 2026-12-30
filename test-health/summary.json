@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T14:53:47.791Z",
+  "generatedAt": "2026-12-30T21:32:05.609Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -20,7 +20,7 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 12,
+      "count7": 9,
       "count30": 22,
       "countAll": 22,
       "runs30": 14,
@@ -58,7 +58,7 @@
       "file": "e2e/date-editor-incomplete-input.spec.ts",
       "line": 505,
       "title": "the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
-      "count7": 3,
+      "count7": 1,
       "count30": 21,
       "countAll": 21,
       "runs30": 14,
@@ -1720,7 +1720,7 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
-      "count7": 13,
+      "count7": 12,
       "count30": 16,
       "countAll": 16,
       "runs30": 14,
