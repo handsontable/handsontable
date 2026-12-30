@@ -31,6 +31,7 @@ const nuspecContent = `<?xml version="1.0" encoding="utf-8"?>
     <title>Handsontable</title>
     <authors>Handsoncode</authors>
     <owners>Handsoncode</owners>
+    <icon>handsontable-nuget-icon.png</icon>
     <projectUrl>https://github.com/handsontable/handsontable</projectUrl>
     <licenseUrl>https://github.com/handsontable/handsontable/blob/master/LICENSE.txt</licenseUrl>
     <description>Handsontable is a data grid component with an Excel-like appearance. Built in JavaScript, it integrates with any data source and comes with features like data validation, sorting, grouping, data binding or column ordering.</description>
@@ -38,6 +39,8 @@ const nuspecContent = `<?xml version="1.0" encoding="utf-8"?>
     <tags>spreadsheet data-grid table-editor table excel handsontable handsoncode</tags>
   </metadata>
   <files>
+    <!-- Package icon -->
+    <file src="resources/handsontable-nuget-icon.png" target="" />
     <!-- CSS Files -->
 ${cssFileEntries}
     <!-- JavaScript Files -->
