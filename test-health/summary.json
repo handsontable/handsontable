@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T09:23:49.412Z",
+  "generatedAt": "2026-12-30T09:54:26.512Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -1819,40 +1819,6 @@
       "needsTicket": true
     },
     {
-      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "tier": "playwright",
-      "file": "e2e/filters-value-list-semantics.spec.ts",
-      "line": 97,
-      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
-      "count7": 0,
-      "count30": 6,
-      "countAll": 9,
-      "runs30": 4,
-      "flakyRuns30": 4,
-      "branches30": 3,
-      "nightlyRuns30": 0,
-      "openBranches30": 3,
-      "legs": [
-        "e2e-firefox",
-        "e2e-webkit"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-01T08:43:03Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46603786717",
-        "branch": "develop",
-        "leg": "e2e-firefox",
-        "status": "flaky",
-        "error": "Error: expect(locator).toBeFocused() failed",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
       "key": "playwright|e2e/editor-rejection-a11y.spec.ts|Announcements of a rejected value, counted › a rejected confirm taken back before it is announced is not announced",
       "tier": "playwright",
       "file": "e2e/editor-rejection-a11y.spec.ts",
@@ -1881,6 +1847,40 @@
         "leg": "e2e-main",
         "status": "failed",
         "error": "Error: clock.pauseAt: Error: Cannot fast-forward to the past",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "playwright|e2e/filters-value-list-semantics.spec.ts|filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "tier": "playwright",
+      "file": "e2e/filters-value-list-semantics.spec.ts",
+      "line": 97,
+      "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
+      "count7": 0,
+      "count30": 5,
+      "countAll": 9,
+      "runs30": 4,
+      "flakyRuns30": 4,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "e2e-firefox",
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-01T08:43:03Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/46603786717",
+        "branch": "develop",
+        "leg": "e2e-firefox",
+        "status": "flaky",
+        "error": "Error: expect(locator).toBeFocused() failed",
         "source": "ci"
       },
       "needsTicket": true
