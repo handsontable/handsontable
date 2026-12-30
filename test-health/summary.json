@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T08:12:03.690Z",
+  "generatedAt": "2026-12-30T08:26:19.944Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,9 +11,47 @@
     "tests": 260,
     "needsTicket": 53,
     "quarantined": 1,
-    "entries": 1767
+    "entries": 1770
   },
   "rows": [
+    {
+      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "tier": "playwright",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 804,
+      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
+      "count7": 15,
+      "count30": 21,
+      "countAll": 21,
+      "runs30": 14,
+      "flakyRuns30": 14,
+      "branches30": 6,
+      "nightlyRuns30": 0,
+      "openBranches30": 6,
+      "legs": [
+        "e2e-classic",
+        "e2e-classic-min",
+        "e2e-horizon",
+        "e2e-horizon-min",
+        "e2e-main",
+        "e2e-main-min"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-30T08:25:09Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52703558492",
+        "branch": "develop",
+        "leg": "e2e-main",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
     {
       "key": "playwright|e2e/date-editor-incomplete-input.spec.ts|the date editor announces a partly typed date it drops › announces the drop and the column a header click selects",
       "tier": "playwright",
@@ -1233,44 +1271,6 @@
       "needsTicket": true
     },
     {
-      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "tier": "playwright",
-      "file": "e2e/comment-popup.spec.ts",
-      "line": 804,
-      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (ltr)",
-      "count7": 14,
-      "count30": 20,
-      "countAll": 20,
-      "runs30": 13,
-      "flakyRuns30": 13,
-      "branches30": 6,
-      "nightlyRuns30": 0,
-      "openBranches30": 6,
-      "legs": [
-        "e2e-classic",
-        "e2e-classic-min",
-        "e2e-horizon",
-        "e2e-horizon-min",
-        "e2e-main",
-        "e2e-main-min"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-29T15:31:37Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52535460244/attempts/2",
-        "branch": "feature/paste-quoted-word-merges-cells",
-        "leg": "e2e-classic",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
       "key": "playwright|e2e/walkontable/rows-past-max-element-height.spec.ts|rows past the maximum element height › a grid under the limit scrolls by its rows (control)",
       "tier": "playwright",
       "file": "e2e/walkontable/rows-past-max-element-height.spec.ts",
@@ -1715,6 +1715,42 @@
       "needsTicket": true
     },
     {
+      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
+      "tier": "playwright",
+      "file": "e2e/comment-popup.spec.ts",
+      "line": 804,
+      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
+      "count7": 12,
+      "count30": 13,
+      "countAll": 13,
+      "runs30": 11,
+      "flakyRuns30": 11,
+      "branches30": 3,
+      "nightlyRuns30": 0,
+      "openBranches30": 3,
+      "legs": [
+        "e2e-classic",
+        "e2e-classic-min",
+        "e2e-horizon",
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-30T08:25:09Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52703558492",
+        "branch": "develop",
+        "leg": "e2e-horizon",
+        "status": "flaky",
+        "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
       "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
       "tier": "playwright",
       "file": "e2e/side-layout-slots.spec.ts",
@@ -1743,42 +1779,6 @@
         "leg": "e2e-webkit",
         "status": "flaky",
         "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
-      "key": "playwright|e2e/comment-popup.spec.ts|Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
-      "tier": "playwright",
-      "file": "e2e/comment-popup.spec.ts",
-      "line": 804,
-      "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
-      "count7": 11,
-      "count30": 12,
-      "countAll": 12,
-      "runs30": 10,
-      "flakyRuns30": 10,
-      "branches30": 3,
-      "nightlyRuns30": 0,
-      "openBranches30": 3,
-      "legs": [
-        "e2e-classic",
-        "e2e-classic-min",
-        "e2e-horizon",
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-30T04:14:44Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52672427656",
-        "branch": "develop",
-        "leg": "e2e-classic",
-        "status": "flaky",
-        "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
       },
       "needsTicket": true
@@ -2391,6 +2391,39 @@
         "leg": "e2e-main",
         "status": "failed",
         "error": "Error: expect(locator).toHaveAttribute(expected) failed",
+        "source": "ci"
+      },
+      "needsTicket": false
+    },
+    {
+      "key": "playwright|e2e/fixed-columns-end-review4.spec.ts|fixedColumnsEnd header cell lookup (LTR) › answers like the full walk of every overlay and costs less, with the end option at 0",
+      "tier": "playwright",
+      "file": "e2e/fixed-columns-end-review4.spec.ts",
+      "line": 122,
+      "title": "fixedColumnsEnd header cell lookup (LTR) › answers like the full walk of every overlay and costs less, with the end option at 0",
+      "count7": 1,
+      "count30": 1,
+      "countAll": 2,
+      "runs30": 1,
+      "flakyRuns30": 1,
+      "branches30": 1,
+      "nightlyRuns30": 0,
+      "openBranches30": 1,
+      "legs": [
+        "e2e-main"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-30T08:25:09Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52703558492",
+        "branch": "develop",
+        "leg": "e2e-main",
+        "status": "flaky",
+        "error": "Error: expect(received).toBeLessThan(expected)",
         "source": "ci"
       },
       "needsTicket": false
@@ -5142,39 +5175,6 @@
         "leg": "e2e-classic",
         "status": "failed",
         "error": "Error: expect(locator).toHaveCount(expected) failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/fixed-columns-end-review4.spec.ts|fixedColumnsEnd header cell lookup (LTR) › answers like the full walk of every overlay and costs less, with the end option at 0",
-      "tier": "playwright",
-      "file": "e2e/fixed-columns-end-review4.spec.ts",
-      "line": 122,
-      "title": "fixedColumnsEnd header cell lookup (LTR) › answers like the full walk of every overlay and costs less, with the end option at 0",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 1,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-29T09:27:29Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/40846340296",
-        "branch": "develop",
-        "leg": "e2e-main",
-        "status": "flaky",
-        "error": "Error: expect(received).toBeLessThan(expected)",
         "source": "ci"
       },
       "needsTicket": false
