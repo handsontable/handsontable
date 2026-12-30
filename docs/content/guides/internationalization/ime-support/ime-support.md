@@ -35,6 +35,18 @@ Handsontable DataGrid supports IME (Input Method Editor) input through the same 
 By default, IME support works when editing a cell through the standard edit mode (for example, pressing <kbd>**Enter**</kbd>, <kbd>**F2**</kbd>, or double-clicking a cell).
 If you want to start typing immediately into a selected cell without explicitly opening the editor, you need to enable the imeFastEdit option.
 
+<span class="img-light">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A cursor selects an empty cell and presses Enter. Typed letters become Japanese kana, a candidate list offers 田中由紀, and Enter commits it. Korean letters then combine into 김민준 in the next cell." src="/docs/img/pages/ime-support/ime-support-light.mp4" width="100%"></video>
+
+</span>
+
+<span class="img-dark">
+
+<video autoplay muted loop playsinline controls preload="metadata" aria-label="A cursor selects an empty cell and presses Enter. Typed letters become Japanese kana, a candidate list offers 田中由紀, and Enter commits it. Korean letters then combine into 김민준 in the next cell." src="/docs/img/pages/ime-support/ime-support-dark.mp4" width="100%"></video>
+
+</span>
+
 ## The [`imeFastEdit`](@/api/options.md#imefastedit) option
 
 Handsontable includes a configuration option called imeFastEdit, which controls how IME users interact with the fast edit feature.
@@ -57,10 +69,6 @@ IME behavior depends on the user’s operating system, browser, and keyboard con
 ## Test IME support
 
 To test the IME support, you will need to change your language preferences for your keyboard in your OS. Next, set up the input source as Korean, Japanese, or Chinese and then start to edit any of the cell editors within Handsontable.
-
-## Watch IME in action
-
-<video controls loop src="/docs/img/pages/ime-support/ime-support-in-handsontable.mp4" width="100%"></video>
 
 ## Related API reference
 
