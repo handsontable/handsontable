@@ -29,6 +29,25 @@ const DEFAULT_SEARCH_RESULT_CLASS = 'htSearchResult';
 const QUERY_ROW_BLOCK_SIZE = 1000;
 
 /**
+ * Clears the search mark of a cell and lets the viewport meta eviction drop the cell again.
+ *
+ * @param {object} cellMeta The cell meta to clear.
+ */
+function unmarkSearchResult(cellMeta: Record<string, unknown>) {
+  cellMeta.isSearchResult = false;
+
+  if (hasOwnProperty(cellMeta, '_persistedMetaProps')) {
+    (cellMeta._persistedMetaProps as Set<string>).delete('isSearchResult');
+  }
+}
+
+/**
+ * The grids whose running query wrote its results to the cells, so `query()` can tell that run from one
+ * whose callbacks never call the default one (they only count, for example) and must leave the marks alone.
+ */
+const gridsMarkedByQuery = new WeakSet<HotInstance>();
+
+/**
  * Writes the test result of a cell to its meta, as the default callback does.
  *
  * Only a match stores a meta object. A non-match is written to the meta the cell already has: a
@@ -46,6 +65,8 @@ const QUERY_ROW_BLOCK_SIZE = 1000;
 function markSearchResult(
   instance: HotInstance, row: number, col: number, testResult: boolean, testedMeta?: CellProperties
 ) {
+  gridsMarkedByQuery.add(instance);
+
   // `isSearchResult` is written directly here, not through `setMeta`, so on its own it would be dropped
   // when the cell is evicted from the viewport (and the highlight lost after scrolling away and back).
   // Record it in `_persistedMetaProps` for matches so the viewport meta eviction keeps the cell; it
@@ -68,13 +89,7 @@ function markSearchResult(
   }
 
   // For a cell with no stored meta this is a temporary object, so the write is dropped with it.
-  const cellMeta = testedMeta ?? instance.getCellMetaTransient(row, col);
-
-  cellMeta.isSearchResult = false;
-
-  if (hasOwnProperty(cellMeta, '_persistedMetaProps')) {
-    (cellMeta._persistedMetaProps as Set<string>).delete('isSearchResult');
-  }
+  unmarkSearchResult(testedMeta ?? instance.getCellMetaTransient(row, col));
 }
 
 const DEFAULT_CALLBACK = function(instance: HotInstance, row: number, col: number, data: unknown, testResult: boolean) {
@@ -289,6 +304,8 @@ export class Search extends BasePlugin {
     const colCount = this.hot.countCols();
     const run: QueryRun = { queryStr, callback, queryMethod, results: [] };
 
+    gridsMarkedByQuery.delete(this.hot);
+
     // The cells are tested and the callbacks called in row order, as before; only the reads are
     // batched. A callback that changes data sees the values read at the start of its row block.
     for (let blockStart = 0; blockStart < rowCount; blockStart += QUERY_ROW_BLOCK_SIZE) {
@@ -300,6 +317,11 @@ export class Search extends BasePlugin {
           this.#testCell(run, row, col, columnsData[col][row - blockStart]);
         }
       }
+    }
+
+    // With no visible rows no callback runs, so nothing tells a counting callback from a marking one.
+    if (rowCount === 0 || gridsMarkedByQuery.has(this.hot)) {
+      this.#unmarkTrimmedRows();
     }
 
     // The result class is applied inside `beforeRenderer`, from state only this plugin holds, so a
@@ -500,6 +522,27 @@ export class Search extends BasePlugin {
 
     } else if (cellCallback) {
       cellCallback(this.hot, row, col, cellData, testResult);
+    }
+  }
+
+  /**
+   * Clears the marks an earlier query left in the trimmed rows (filtered out, or under a collapsed
+   * parent). A query does not test those rows, so the marks would show again once the rows are back.
+   */
+  #unmarkTrimmedRows() {
+    const { rowIndexMapper } = this.hot;
+    const rowCount = rowIndexMapper.getNumberOfIndexes();
+
+    if (rowIndexMapper.getNotTrimmedIndexesLength() === rowCount) {
+      return;
+    }
+
+    for (let physicalRow = 0; physicalRow < rowCount; physicalRow++) {
+      if (this.hot.toVisualRow(physicalRow) === null) {
+        this.hot.getCellMetaAtRow(physicalRow)
+          .filter(cellMeta => cellMeta.isSearchResult)
+          .forEach(unmarkSearchResult);
+      }
     }
   }
 
