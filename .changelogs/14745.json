@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed search highlights from an earlier query showing again when filtered-out or collapsed rows come back.",
+  "type": "fixed",
+  "issueOrPR": 14745,
+  "breaking": false,
+  "framework": "none"
+}
