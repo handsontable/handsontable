@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T08:36:42.132Z",
+  "generatedAt": "2026-12-30T09:21:31.394Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -1825,13 +1825,13 @@
       "line": 97,
       "title": "filters value list – a named group of checkboxes › a scroll that redraws the list keeps the focus in it",
       "count7": 0,
-      "count30": 7,
+      "count30": 6,
       "countAll": 9,
-      "runs30": 5,
-      "flakyRuns30": 5,
-      "branches30": 4,
+      "runs30": 4,
+      "flakyRuns30": 4,
+      "branches30": 3,
       "nightlyRuns30": 0,
-      "openBranches30": 4,
+      "openBranches30": 3,
       "legs": [
         "e2e-firefox",
         "e2e-webkit"
