@@ -132,6 +132,21 @@ export function reducer(state: ThreadState, action: Action): ThreadState {
   }
 }
 
+// The first frame of a reply. Outside the hook so the node test can call it.
+export function handleMessageStart(
+  event: { thread_id?: string; agent_token?: string; no_feedback?: boolean },
+  assistantId: string,
+  handlers: {
+    adoptThreadId: (id: string | undefined) => void;
+    adoptAgentToken: (token: string | undefined) => void;
+    dispatch: (action: Action) => void;
+  }
+) {
+  handlers.adoptThreadId(event.thread_id);
+  handlers.adoptAgentToken(event.agent_token);
+  if (event.no_feedback) handlers.dispatch({ type: 'NO_FEEDBACK', id: assistantId });
+}
+
 function loadThread(): ChatMessage[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.thread);
@@ -386,9 +401,7 @@ export function useAssistant({ active = false }: { active?: boolean } = {}) {
         let ended = false;
         for await (const event of readSSE(res.body, controller.signal)) {
           if (event.type === 'message_start') {
-            adoptThreadId(event.thread_id);
-            adoptAgentToken(event.agent_token);
-            if (event.no_feedback) dispatch({ type: 'NO_FEEDBACK', id: assistantId });
+            handleMessageStart(event, assistantId, { adoptThreadId, adoptAgentToken, dispatch });
           } else if (event.type === 'content_chunk') {
             const delta = event.delta?.content ?? '';
             if (delta && !toSupport) dispatch({ type: 'APPEND', id: assistantId, delta });

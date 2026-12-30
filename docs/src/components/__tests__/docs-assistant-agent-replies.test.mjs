@@ -39,7 +39,7 @@ const shimmed = transpile(read('../DocsAssistant/useAssistant.ts'))
 
 assert.doesNotMatch(shimmed, /^import [^(]/m, 'Expected every static import to be shimmed');
 
-const { reducer } = await load(shimmed);
+const { reducer, handleMessageStart } = await load(shimmed);
 
 const {
   AGENT_POLL,
@@ -231,6 +231,22 @@ test('feedback numbering skips an answer the backend did not post to Slack', () 
   assert.equal(state.messages[1].noFeedback, true);
   assert.equal(feedbackIndex(state.messages, 'a2'), 0);
   assert.equal(feedbackIndex(state.messages, 'a1'), -1);
+});
+
+test('a reply marked no_feedback on its first frame gets no rating number', () => {
+  const start = (event) => {
+    let state = initial([msg('u1', 'user'), msg('a1', 'assistant', '')]);
+    handleMessageStart(event, 'a1', {
+      adoptThreadId: () => {},
+      adoptAgentToken: () => {},
+      dispatch: (action) => {
+        state = reducer(state, action);
+      },
+    });
+    return feedbackIndex(state.messages, 'a1');
+  };
+  assert.equal(start({ no_feedback: true }), -1);
+  assert.equal(start({}), 0);
 });
 
 // ── Writing to Support instead of the bot (SU-1118) ──────────────────────────────────────────────
