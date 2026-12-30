@@ -536,6 +536,11 @@ export default (): Record<string, unknown> => {
      * in your data source. Convert dates and times to the format the cell type expects before you set this option
      * to `false`.
      *
+     * This check doesn't run the [`cells`](#cells) function or
+     * the [`beforeGetCellMeta`](@/api/hooks.md#beforegetcellmeta) and [`afterGetCellMeta`](@/api/hooks.md#aftergetcellmeta)
+     * hooks, so it ignores a `type` or an `allowInvalid` value that comes only from them. To check the data on every load,
+     * set both options in the global settings or in [`columns`](#columns).
+     *
      * Setting the `allowInvalid` option to `false` can be useful when used with the [Autocomplete strict mode](@/guides/cell-types/autocomplete-cell-type/autocomplete-cell-type.md#autocomplete-strict-mode).
      *
      * Read more:

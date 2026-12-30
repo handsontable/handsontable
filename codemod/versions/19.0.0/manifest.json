@@ -165,7 +165,7 @@
       "guide": "dates-and-times-in-the-wrong-format-become-null-in-object-rows",
       "heading": "Dates and times in the wrong format become null in object rows",
       "kind": "behavior",
-      "reason": "It depends on the values in your data: with allowInvalid: false, a date or time in another format than the cell type expects becomes null when the data loads. The tool cannot read those values."
+      "reason": "It depends on your data, which the tool cannot read: with allowInvalid: false, date, time, and custom sourceDataValidator columns can replace values with null on load, also in array rows with moved or remapped columns."
     },
     {
       "guide": "ten-options-are-type-checked",
