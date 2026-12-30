@@ -63,6 +63,17 @@ export function outgoingMessage(
 }
 
 /**
+ * The position `/api/feedback` knows an answer by: its place among the bot answers that reached
+ * Slack. Returns -1 for a message that cannot be rated.
+ */
+export function feedbackIndex(
+  messages: (AgentMessageBase & { noFeedback?: boolean })[],
+  id: string
+): number {
+  return messages.filter((m) => m.role === 'assistant' && !m.noFeedback).findIndex((m) => m.id === id);
+}
+
+/**
  * The id of the bot answer that can be retried: the last one, unless the reader wrote again after it.
  * Retry redoes the reader's last message, so after a message to Support it would send that message to
  * Support a second time instead of regenerating the answer. A Support reply does not count as a

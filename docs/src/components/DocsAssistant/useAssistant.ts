@@ -3,6 +3,7 @@ import {
   type AgentPollState,
   type AgentReply,
   createAgentPoller,
+  feedbackIndex,
   mergeReplies,
   messagesForApi,
   newestReplyId,
@@ -32,6 +33,11 @@ export interface ChatMessage {
    * from `toSupport`, which retry and the model history still need.
    */
   supportSent?: boolean;
+  /**
+   * The backend posted no answer to Slack for this bubble (SU-1362, a repeated question with no
+   * thread), so it has no rating buttons and feedback numbering skips it.
+   */
+  noFeedback?: boolean;
 }
 
 interface ThreadState {
@@ -51,6 +57,7 @@ type Action =
   | { type: 'ERROR'; error: string }
   | { type: 'CLEAR' }
   | { type: 'RETRY_POP' }
+  | { type: 'NO_FEEDBACK'; id: string }
   | { type: 'SET_FEEDBACK'; id: string; feedback: 'up' | 'down' }
   | { type: 'HYDRATE'; messages: ChatMessage[] };
 
@@ -108,6 +115,11 @@ export function reducer(state: ThreadState, action: Action): ThreadState {
       const messages = state.messages.filter((m, i) => !(i > lastUser && m.role === 'assistant'));
       return { ...state, messages, error: null };
     }
+    case 'NO_FEEDBACK':
+      return {
+        ...state,
+        messages: state.messages.map((m) => (m.id === action.id ? { ...m, noFeedback: true } : m)),
+      };
     case 'SET_FEEDBACK':
       return {
         ...state,
@@ -193,6 +205,7 @@ async function* readSSE(
   delta?: { content?: string };
   thread_id?: string;
   agent_token?: string;
+  no_feedback?: boolean;
 }> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -375,6 +388,7 @@ export function useAssistant({ active = false }: { active?: boolean } = {}) {
           if (event.type === 'message_start') {
             adoptThreadId(event.thread_id);
             adoptAgentToken(event.agent_token);
+            if (event.no_feedback) dispatch({ type: 'NO_FEEDBACK', id: assistantId });
           } else if (event.type === 'content_chunk') {
             const delta = event.delta?.content ?? '';
             if (delta && !toSupport) dispatch({ type: 'APPEND', id: assistantId, delta });
@@ -543,9 +557,7 @@ export function useAssistant({ active = false }: { active?: boolean } = {}) {
       return;
     }
 
-    const assistantMessageIndex = messages
-      .filter((m) => m.role === 'assistant')
-      .findIndex((m) => m.id === id);
+    const assistantMessageIndex = feedbackIndex(messages, id);
     if (assistantMessageIndex < 0) return;
 
     dispatch({ type: 'SET_FEEDBACK', id, feedback });

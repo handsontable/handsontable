@@ -31,7 +31,7 @@ const shimmed = transpile(read('../DocsAssistant/useAssistant.ts'))
     /^import \{[^}]*\} from ["']react["'];$/m,
     'const { useCallback, useEffect, useReducer, useRef, useState } = {};'
   )
-  .replace(/^import \{[^}]*\} from ["']\.\/agentReplies["'];$/m, 'const {\n  createAgentPoller,\n  mergeReplies,\n  messagesForApi,\n  newestReplyId,\n  nextPollState,\n  outgoingMessage,\n  parsePollState,\n  stripSupportPrefix,\n  toSupportApiText,\n} = globalThis.__hotAgent;')
+  .replace(/^import \{[^}]*\} from ["']\.\/agentReplies["'];$/m, 'const {\n  createAgentPoller,\n  feedbackIndex,\n  mergeReplies,\n  messagesForApi,\n  newestReplyId,\n  nextPollState,\n  outgoingMessage,\n  parsePollState,\n  stripSupportPrefix,\n  toSupportApiText,\n} = globalThis.__hotAgent;')
   .replace(
     /^import \{[^}]*\} from ["']\.\/constants["'];$/m,
     'const AGENT_REPLIES_ENDPOINT = "", CHAT_ENDPOINT = "", FEEDBACK_ENDPOINT = "", STORAGE_KEYS = {};'
@@ -45,6 +45,7 @@ const {
   AGENT_POLL,
   SUPPORT_REPLY_PREFIX,
   createAgentPoller,
+  feedbackIndex,
   isFatalPollStatus,
   mergeReplies,
   messagesForApi,
@@ -220,6 +221,16 @@ test('thread state: retry removes the bot answers to the last question and keeps
     roles(reducer(initial([msg('u1', 'user'), msg('a1', 'assistant')]), { type: 'RETRY_POP' })),
     ['user:u1']
   );
+});
+
+test('feedback numbering skips an answer the backend did not post to Slack', () => {
+  const state = reducer(
+    initial([msg('u1', 'user'), msg('a1', 'assistant'), msg('u2', 'user'), msg('a2', 'assistant')]),
+    { type: 'NO_FEEDBACK', id: 'a1' }
+  );
+  assert.equal(state.messages[1].noFeedback, true);
+  assert.equal(feedbackIndex(state.messages, 'a2'), 0);
+  assert.equal(feedbackIndex(state.messages, 'a1'), -1);
 });
 
 // ── Writing to Support instead of the bot (SU-1118) ──────────────────────────────────────────────
