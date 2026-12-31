@@ -396,7 +396,9 @@ held in each place that writes heights:
 - **A sweep of every row drops the heights of the trimmed rows** (`#clearTrimmedRowHeights()`). It walks the visual rows,
   so a filtered-out row kept the height from the old column width, and the headers stood off their rows once the filter
   was cleared. A render after a trim change looks for a row with no height (`#hasUnmeasuredRowReturned()`) and measures
-  every row in idle tasks. A filter used with no width change in between finds none.
+  the rows that have none in idle tasks. Never overwrite there: with Filters, TrimRows or NestedRows on, an inserted row
+  reports a trim change too, and each insert measured the whole grid again. That sweep jumps over the measured
+  rows: idle tasks run tens of milliseconds apart, so walking 20,000 of them took 17 seconds.
 
 Pinned by `tests/e2e/auto-row-size-column-width-change.spec.ts`.
 

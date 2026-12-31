@@ -19,6 +19,17 @@ function buildGrid(settings: Record<string, unknown> = {}) {
   });
 }
 
+/**
+ * Builds a grid with AutoRowSize on in the given container.
+ *
+ * @param {HTMLElement} container The container of the grid.
+ * @param {object} settings Settings merged over the defaults.
+ * @returns {object} The Handsontable instance.
+ */
+function buildGridIn(container: HTMLElement, settings: Record<string, unknown>) {
+  return new Handsontable(container, { autoRowSize: true, licenseKey: TEST_LICENSE_KEY, ...settings });
+}
+
 describe('AutoRowSize and the rowHeights option', () => {
   it('should stay enabled when `rowHeights` is set', () => {
     // The documentation used to claim `rowHeights` disables this plugin, mirroring what `colWidths`
@@ -821,6 +832,48 @@ describe('AutoRowSize heights of new data with stretched columns', () => {
     hot.render();
 
     expect(storedHeights()).toEqual(Array(40).fill(MEASURED_HEIGHT));
+  });
+});
+
+describe('AutoRowSize and a row inserted into a grid that can trim rows', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('should not measure the other rows again', () => {
+    registerPlugin(TrimRows);
+
+    const container = document.createElement('div');
+
+    document.body.appendChild(container);
+
+    const hot = buildGridIn(container, {
+      data: Array.from({ length: 50 }, (_, row) => [`r${row}`]),
+      trimRows: true,
+    });
+    const plugin = hot.getPlugin('autoRowSize');
+    const idleTasks: FrameRequestCallback[] = [];
+
+    jest.spyOn(plugin.ghostTable, 'getHeights').mockImplementation((callback) => {
+      plugin.ghostTable.rows.forEach(({ row }: { row: number }) => callback(row, 80));
+    });
+    jest.spyOn(plugin, 'getFirstVisibleRow').mockReturnValue(0);
+    jest.spyOn(plugin, 'getLastVisibleRow').mockReturnValue(9);
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => idleTasks.push(callback));
+    plugin.recalculateAllRowsHeight();
+
+    const addRow = jest.spyOn(plugin.ghostTable, 'addRow');
+
+    hot.alter('insert_row_below', 49, 1);
+    idleTasks.forEach(task => task(0));
+
+    const measuredBelowTheFold = addRow.mock.calls.map(([row]) => row).filter(row => row > 9);
+
+    expect(new Set(measuredBelowTheFold)).toEqual(new Set([50]));
+    expect(plugin.rowHeightsMap.getValueAtIndex(50)).toBe(80);
+
+    hot.destroy();
+    container.remove();
   });
 });
 

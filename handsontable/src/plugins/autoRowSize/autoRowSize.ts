@@ -1027,6 +1027,11 @@ export class AutoRowSize extends BasePlugin {
 
       current = current + AutoRowSize.CALCULATION_STEP + 1;
 
+      if (!overwriteCache) {
+        // The idle tasks are tens of milliseconds apart, so a walk over measured rows would take seconds.
+        current = this.#getFirstRowMissedBySweep(current);
+      }
+
       if (current > length && this.#rowsMovedInSweep) {
         // One more walk, from the first row this one stepped over.
         this.#rowsMovedInSweep = false;
@@ -1068,6 +1073,7 @@ export class AutoRowSize extends BasePlugin {
     // async: `length` is the index of the last row, which the synchronous part may have stopped just before
     if (current <= length) {
       if (idleTasksOnly) {
+        current = overwriteCache ? current : this.#getFirstRowMissedBySweep();
         this.#idleSweepTimer = requestIdleTask(() => loop(true));
       } else {
         loop(false);
@@ -1090,11 +1096,12 @@ export class AutoRowSize extends BasePlugin {
   /**
    * The first visual row that the sweep in flight has no height for.
    *
+   * @param {number} [fromRow=0] The visual row to start from.
    * @returns {number} The row count when there is none.
    */
-  #getFirstRowMissedBySweep(): number {
+  #getFirstRowMissedBySweep(fromRow = 0): number {
     const countRows = this.hot.countRows();
-    let visualRow = 0;
+    let visualRow = fromRow;
 
     while (visualRow < countRows && !this.#isMissedBySweep(this.hot.toPhysicalRow(visualRow))) {
       visualRow += 1;
@@ -1942,12 +1949,14 @@ export class AutoRowSize extends BasePlugin {
     // The band on screen was measured above, against the final widths, so the rest goes to idle tasks: on a
     // wide grid the synchronous part of a full sweep is a task as long as the init measure. It waits for
     // columns and rows for the reasons `#fullRecalculationScheduled` does.
-    // Rows that a filter brings back with no height are measured the same way.
-    if (this.#canMeasureAllRows() &&
-        !this.#isColumnSweepRunning() &&
-        (this.#rowsOwedToColumnSweep || this.#hasUnmeasuredRowReturned())) {
-      this.#rowsOwedToColumnSweep = false;
-      this.#recalculateAllRowsInIdleTasks();
+    if (this.#canMeasureAllRows() && !this.#isColumnSweepRunning()) {
+      if (this.#rowsOwedToColumnSweep) {
+        this.#rowsOwedToColumnSweep = false;
+        this.#recalculateAllRowsInIdleTasks();
+
+      } else if (this.#hasUnmeasuredRowReturned()) {
+        this.#measureAllRowsInIdleTasks(false);
+      }
     }
 
     // A wiped cache is restored in full, so the rows below the fold are measured too and not just
@@ -2076,12 +2085,21 @@ export class AutoRowSize extends BasePlugin {
    * schedules a full recalculation through `#abandonSweep()`.
    */
   #recalculateAllRowsInIdleTasks(): void {
-    this.#measureRowsInIdleTasksOnly = true;
     this.#measuredStretchedWidths = this.#getStretchedWidths();
     this.#clearTrimmedRowHeights();
+    this.#measureAllRowsInIdleTasks(true);
+  }
+
+  /**
+   * Walks every row from idle tasks only.
+   *
+   * @param {boolean} overwriteCache `false` measures only the rows that have no height.
+   */
+  #measureAllRowsInIdleTasks(overwriteCache: boolean): void {
+    this.#measureRowsInIdleTasksOnly = true;
 
     try {
-      this.calculateAllRowsHeight({ from: 0, to: this.hot.countCols() - 1 }, true);
+      this.calculateAllRowsHeight({ from: 0, to: this.hot.countCols() - 1 }, overwriteCache);
     } finally {
       this.#measureRowsInIdleTasksOnly = false;
     }
@@ -2109,7 +2127,8 @@ export class AutoRowSize extends BasePlugin {
   }
 
   /**
-   * Whether a row that was trimmed came back with no height. A sweep in flight reaches it by itself.
+   * Whether a row that was trimmed came back with no height. A sweep in flight reaches it by itself. An inserted row
+   * answers `true` as well: a registered trimming map reports a change for it.
    *
    * @returns {boolean}
    */
