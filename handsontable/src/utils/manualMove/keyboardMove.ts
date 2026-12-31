@@ -105,8 +105,8 @@ export interface TreeMoves {
    */
   getStepDropIndex(dropIndex: number): number;
   /**
-   * Runs `drag`, a call of `MoveOwner#drag()`, and tells whether it moved the indexes. The tree makes the move inside
-   * the `before*Move` hook and refuses the owner's own one, so the result of `drag` does not tell.
+   * Runs `drag`, a call of `MoveOwner#drag()`, and tells whether it moved the indexes. The tree makes the move in
+   * place of the owner, which then reports no move of its own, so the result of `drag` does not tell.
    */
   run(drag: () => void): boolean;
   /**

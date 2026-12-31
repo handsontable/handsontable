@@ -453,6 +453,10 @@ With the keyboard or the menu, each step moves the rows one place up or down the
 - A step ignores the rows that a filter, the [`TrimRows`](@/api/trimRows.md) plugin, or the [`HiddenRows`](@/api/hiddenRows.md) plugin leaves out. The row goes right below the visible row above it.
 - A step skips a collapsed parent, because the row would disappear inside it. To move a row into a collapsed parent, expand the parent first.
 
+A drag also goes right below the visible row above the drop place when the parent there is left out by a filter, the `TrimRows` plugin, or the `HiddenRows` plugin. Unlike a step, a drag can drop a row into a collapsed parent, or between the visible children of a parent that is left out.
+
+To cancel a move, return `false` from a [`beforeRowMove`](@/api/hooks.md#beforerowmove) listener. The rows then stay where they are, whether the user drags them or moves them with the keyboard or the menu.
+
 After each step, a screen reader announces the row's new position, its parent, its level, and its place among the parent's children. When the `TrimRows` or `HiddenRows` plugin leaves the parent out, it announces the row's position only.
 
 Only child rows without children of their own can be moved. For parent rows and top-level rows, **Move row up** and **Move row down** are disabled, and the keyboard shortcut does nothing.
@@ -468,8 +472,6 @@ When you use the parent-child row structure, the following Handsontable features
 - [Manual row moving via `moveRows()`](@/api/manualRowMove.md#moverows) - use [`dragRows()`](@/api/manualRowMove.md#dragrows) instead
 
 When the `NestedRows` plugin is enabled, the `ManualRowMove` plugin's [`moveRows()`](@/api/manualRowMove.md#moverows) method has no effect and logs a console warning. To move rows programmatically, use [`dragRows()`](@/api/manualRowMove.md#dragrows) instead.
-
-Returning `false` from a [`beforeRowMove`](@/api/hooks.md#beforerowmove) listener does not cancel a move of nested rows, whether the user drags the rows or moves them with the keyboard or the menu. The `NestedRows` plugin moves the rows itself, whatever the listener returns.
 
 ### Subtotals in parent rows
 

@@ -548,14 +548,25 @@ sending it as a `moveRows()` instead:
   detach, and a reload from the source (a redo, an `updateSettings({})`) shows a value read from another
   row. An undo alone shows the right value. Develop leaves the same text. Pinned as it is by `keeps the
   old text of a formula that read the detached row`.
-- A detach that lands in the middle of the tree (into a grandparent, not at the end) shifts the engine
-  sheet down by a row before the write-back runs, so the detached row shows its formula as text and the
-  formula below it is lost from the engine until an undo. Develop does the same.
+
+A detach reports the row the block really takes in `afterCreateRow`. An index from arithmetic made
+`#onAfterCreateRow` insert the blank engine row above the place, and the write that follows overwrote a neighbor.
 
 **Cost:** the write-back reads every formula of the sheet (`getSheetFormulas()`) and writes the changed
 ones in one `setSourceDataAtCell()`. A detach of N selected rows runs `afterDetachChild` once per row, so it
 pays N such scans inside the one operation. Not measured; a write-back once at the end of the outermost
 detach would pay one.
+
+**A NestedRows move reaches the engine as physical single-row moves.** The rows do not go through the index mapper, and
+the visual final index does not name their place once trimmed rows sit between the visible ones. The `afterRowMove`
+listener therefore asks `getTreeMoves()?.getReportedMoves()`, and `AxisSyncer#syncPhysicalMoves()` translates each move.
+`null` means an ordinary move, which keeps `calculateAndSyncMoves()`. Known limit: the translation expects the rows in
+physical order, which NestedRows keeps. After an application sets another sequence (`setIndexesSequence()`), a nested
+move leaves the engine in a different order. The
+listener then writes the engine's formulas back to the source, whose rows moved as well: with the old text, the next
+reload of the sheet read another row. It does so only when the engine made the moves: otherwise the engine's rows are
+not the source's, and the formulas would land on other records. Each move, so each keyboard step, pays one
+`getSheetFormulas()` scan for it. Pinned by `__tests__/nestedRowsMove.unit.js`.
 
 **`#onBeforeRemoveRow` relies on NestedRows expanding the removal list first.** NestedRows rewrites the
 `beforeRemoveRow` list by reference to cover the removed parent's whole subtree. It registers that listener

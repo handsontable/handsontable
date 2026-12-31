@@ -284,13 +284,26 @@ class CollapsingUI extends BaseUI {
    * @param {Function} rewriteTree Changes the tree.
    */
   keepStashedParentsWhile(rewriteTree: () => void): void {
-    const parents = (this.lastCollapsedRows ?? []).map(row => this.dataManager.getDataObject(row));
+    const restoreStashedParents = this.captureStashedParents();
 
     rewriteTree();
+    restoreStashedParents();
+  }
 
-    this.lastCollapsedRows = parents
-      .map(parent => this.dataManager.getRowIndex(parent))
-      .filter((row): row is number => row !== null);
+  /**
+   * Captures the row objects of the stashed parents, for a change of the tree that ends in another hook.
+   *
+   * @private
+   * @returns {Function} Points the stash at the rows the same parents take after the change.
+   */
+  captureStashedParents(): () => void {
+    const parents = (this.lastCollapsedRows ?? []).map(row => this.dataManager.getDataObject(row));
+
+    return () => {
+      this.lastCollapsedRows = parents
+        .map(parent => this.dataManager.getRowIndex(parent))
+        .filter((row): row is number => row !== null);
+    };
   }
 
   /**

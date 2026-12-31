@@ -211,6 +211,10 @@ export class NestedRows extends BasePlugin {
   #isRebuilding = false;
 
   /**
+   * Points the collapsed rows stash at the rows the same parents have after a detach. Set while a detach runs.
+   */
+  #restoreStashedParents: (() => void) | null = null;
+  /**
    * The row an insert through the Core API was anchored on, recorded in `beforeCreateRow` and consumed
    * by the `beforeDataSplice` call that follows it. See `#onBeforeCreateRow`.
    *
@@ -328,7 +332,6 @@ export class NestedRows extends BasePlugin {
     this.addHook('modifyRowHeaderWidth', this.#onModifyRowHeaderWidth);
     this.addHook('beforeCreateRow', this.#onBeforeCreateRow);
     this.addHook('afterCreateRow', this.#onAfterCreateRow);
-    this.addHook('beforeRowMove', this.#onBeforeRowMove);
     this.addHook('beforeLoadData', this.#onBeforeLoadData, 1);
     this.addHook('beforeUpdateData', this.#onBeforeUpdateData);
     this.addHook('afterUpdateData', this.#onAfterUpdateData);
@@ -1191,24 +1194,6 @@ export class NestedRows extends BasePlugin {
   }
 
   /**
-   * `beforeRowMove` hook callback.
-   *
-   * @param {Array} rows Array of visual row indexes to be moved.
-   * @param {number} finalIndex Visual row index, being a start index for the moved rows. Points to where the elements
-   *   will be placed after the moving action. To check the visualization of the final index, please take a look at
-   *   [documentation](@/guides/rows/row-summary/row-summary.md).
-   * @param {undefined|number} dropIndex Visual row index, being a drop index for the moved rows. Points to where we
-   *   are going to drop the moved elements. To check visualization of drop index please take a look at
-   *   [documentation](@/guides/rows/row-summary/row-summary.md).
-   * @param {boolean} movePossible Indicates if it's possible to move rows to the desired position.
-   * @fires Hooks#afterRowMove
-   * @returns {boolean}
-   */
-  #onBeforeRowMove = (rows: number[], finalIndex: number, dropIndex: number | undefined, movePossible: boolean) => {
-    return this.rowMoveController!.onBeforeRowMove(rows, finalIndex, dropIndex, movePossible);
-  };
-
-  /**
    * Enable the modify hook skipping flag - allows retrieving the data from Handsontable without this plugin's
    * modifications.
    *
@@ -1279,6 +1264,20 @@ export class NestedRows extends BasePlugin {
   }
 
   /**
+   * Moves rows in the tree, in place of the move ManualRowMove makes in a flat grid.
+   *
+   * @private
+   * @param {number[]} rows Array of visual row indexes to be moved.
+   * @param {number} finalIndex Visual row index, being a start index for the moved rows.
+   * @param {number|undefined} dropIndex Visual row index, being a drop index for the moved rows.
+   * @param {boolean} movePossible Indicates if it's possible to move rows to the desired position.
+   * @fires Hooks#afterRowMove
+   */
+  moveRows(rows: number[], finalIndex: number, dropIndex: number | undefined, movePossible: boolean): void {
+    this.rowMoveController!.makeMove(rows, finalIndex, dropIndex, movePossible);
+  }
+
+  /**
    * Returns the shape of the nested source, for UndoRedo. When it did not change since the previous
    * capture, the previous shape itself is returned.
    *
@@ -1301,9 +1300,17 @@ export class NestedRows extends BasePlugin {
    * @param {*} state The recorded shape.
    */
   restoreSourceStructure(state: unknown): void {
-    if (this.#isOperational() && isNestedRowsShape(state)) {
-      this.dataManager!.restoreShape(state);
+    if (!this.#isOperational() || !isNestedRowsShape(state)) {
+      return;
     }
+
+    const dataManager = this.dataManager!;
+    // UndoRedo writes back only the maps the step changed. A map changed since, such as the checked rows, has to follow
+    // its rows. A shape with other rows came from an insert or a removal, which the index maps follow on their own.
+    const restoreRowState = dataManager.canRestoreShape(state) ? dataManager.captureRowState() : null;
+
+    dataManager.restoreShape(state);
+    restoreRowState?.();
   }
 
   /**
@@ -2079,18 +2086,15 @@ export class NestedRows extends BasePlugin {
    */
   #onBeforeDetachChild = () => {
     this.collapsingUI!.collapsedRowsStash.stash();
+    this.#restoreStashedParents = this.collapsingUI!.captureStashedParents();
   };
 
   /**
    * `afterDetachChild` hook callback.
-   *
-   * @param {object} parent Parent element.
-   * @param {object} element New child element.
-   * @param {number} finalElementRowIndex The final row index of the detached element.
    */
-  #onAfterDetachChild = (parent: Record<string, unknown>, element: Record<string, unknown>,
-                         finalElementRowIndex: number) => {
-    this.collapsingUI!.collapsedRowsStash.shiftStash(finalElementRowIndex, null, -1);
+  #onAfterDetachChild = () => {
+    this.#restoreStashedParents?.();
+    this.#restoreStashedParents = null;
     this.collapsingUI!.collapsedRowsStash.applyStash();
 
     this.headersUI!.updateRowHeaderWidth(undefined);

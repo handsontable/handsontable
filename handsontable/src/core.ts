@@ -12558,29 +12558,6 @@ export default function Core(
   };
 
   /**
-   * Returns a copy of the maps that keep the `rowHeights` and `minRowHeights` arrays on their rows, for a
-   * plugin that moves rows by rewriting the data rather than through the index mapper (NestedRows), or
-   * `null` when neither option is an array. Private use intended.
-   *
-   * @private
-   * @returns {Map<string, Array>|null} For each option, the array entry index each physical row was declared at.
-   */
-  this._readRowSizeOrigins = function() {
-    return rowSizeSettings.readOrigins();
-  };
-
-  /**
-   * Writes back the maps `_readRowSizeOrigins()` returned, after the caller rearranged them to the rows'
-   * new physical indexes. Private use intended.
-   *
-   * @private
-   * @param {Map<string, Array>} origins For each option, the array entry index of each physical row.
-   */
-  this._writeRowSizeOrigins = function(origins: Map<RowSizeOption, unknown[]>) {
-    rowSizeSettings.writeOrigins(origins);
-  };
-
-  /**
    * Gets the instance of the MetaManager.
    *
    * @private

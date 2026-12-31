@@ -675,7 +675,8 @@ class AxisSyncer {
    * @param {boolean} movePossible Indicates if it's possible to move HOT indexes to the desired position.
    */
   storeMovesInformation(movedVisualIndexes: number[], visualFinalIndex: number, movePossible: boolean) {
-    if (movePossible === false) {
+    // An earlier listener that cancels the move hands its `false` on as the first argument.
+    if (movePossible === false || !Array.isArray(movedVisualIndexes)) {
       return;
     }
 
@@ -698,13 +699,47 @@ class AxisSyncer {
       return;
     }
 
-    const calculatedMoves = getMoves(this.#movedIndexes, this.#finalIndex ?? 0, this.#indexMapper.getNumberOfIndexes());
+    this.#syncMovesWithSheet(
+      getMoves(this.#movedIndexes, this.#finalIndex ?? 0, this.#indexMapper.getNumberOfIndexes())
+    );
+  }
 
+  /**
+   * Performs moves of single elements that did not go through the index mapper, one after another: the NestedRows plugin
+   * moves rows by rewriting the source data. The visual indexes of such a move do not name the places in the engine once
+   * trimmed rows sit between them.
+   *
+   * @param {Array<{from: number, to: number}>} moves The physical index each element leaves, and the one it takes, counted
+   * once the element is out.
+   * @returns {boolean} `false` when the engine did not make the moves, now or at all.
+   */
+  syncPhysicalMoves(moves: Array<{ from: number; to: number }>): boolean {
+    if (this.#adoptedWhileHeld) {
+      return false;
+    }
+
+    this.#syncMovesWithSheet(moves.map(({ from, to }) => {
+      const hfFrom = this.getHfIndexFromPhysicalIndex(from);
+      const hfTo = this.getHfIndexFromPhysicalIndex(to);
+
+      // The engine counts the target as a line of the sheet that still holds the moved element.
+      return { from: hfFrom, to: hfTo > hfFrom ? hfTo + 1 : hfTo };
+    }));
+
+    return this.#indexSyncer.getSheetId() !== null;
+  }
+
+  /**
+   * Performs the moves in the engine, or postpones them until the engine has the sheet.
+   *
+   * @param {Array<{from: number, to: number}>} moves Calculated HF's move positions.
+   */
+  #syncMovesWithSheet(moves: Array<{ from: number; to: number }>) {
     if (this.#indexSyncer.getSheetId() === null) {
-      this.#indexSyncer.getPostponeAction(() => this.syncMoves(calculatedMoves));
+      this.#indexSyncer.getPostponeAction(() => this.syncMoves(moves));
 
     } else {
-      this.syncMoves(calculatedMoves);
+      this.syncMoves(moves);
     }
   }
 

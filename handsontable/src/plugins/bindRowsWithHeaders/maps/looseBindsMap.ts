@@ -37,9 +37,12 @@ class LooseBindsMap extends IndexMap {
    * @param {Array} removedIndexes List of removed indexes.
    */
   remove(removedIndexes: number[]) {
+    // The numbers close the gap the removed numbers leave. They differ from the removed indexes once NestedRows moved a
+    // row, because its number went with it.
+    const removedNumbers = removedIndexes.map(index => this.indexedValues[index] as number);
     const listAfterUpdate = getListWithRemovedItems(this.indexedValues, removedIndexes);
 
-    this.indexedValues = getDecreasedIndexes(listAfterUpdate as number[], removedIndexes);
+    this.indexedValues = getDecreasedIndexes(listAfterUpdate as number[], removedNumbers);
 
     super.remove(removedIndexes);
   }

@@ -40,11 +40,17 @@ Two consequences:
 
 `loadData()` re-initializes every registered row map, this one included, to its identity initializer, so a
 strict grid that loads other data and comes back numbers every row by its physical index again, and an
-inserted row loses the number past the maximum it had. The `@private` `_exportStrictHeaders()` (a copy of the
-values, `null` for the loose strategy, whose values always equal the physical indexes) and
-`_importStrictHeaders(headers)` (refused, returning `false`, when the strategy is not strict or the length
-differs from the map's) let the view state engine carry the numbers across a SheetsBar switch
+inserted row loses the number past the maximum it had. The `@private` `_exportHeaders()` (a copy of the values, `null`
+for the loose strategy while its values equal the physical indexes) and `_importHeaders(headers)` (refused, returning
+`false`, when the length differs from the map's) let the view state engine carry the numbers across a SheetsBar switch
 (`ViewState.rowHeaders`, part of `rowOrder`). Pinned by `__tests__/strictHeadersTransfer.unit.js`.
+
+## Loose numbers can differ from the physical indexes
+
+NestedRows moves a row by rewriting the source under fixed indexes and carries the number along, in both modes. So
+`LooseBindsMap#remove()` closes the gap by the numbers of the removed rows, not by their indexes: by index, a removal
+after such a move left two rows with one label. Pinned by `../nestedRows/__tests__/rowStateMoves.unit.js` and, across a
+sheet switch, by `../sheetsBar/__tests__/nestedRowHeaders.unit.js`.
 
 ## `registerMap`, not `createAndRegisterIndexMap`
 

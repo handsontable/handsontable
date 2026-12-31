@@ -211,35 +211,6 @@ export class RowSizeSettings {
   }
 
   /**
-   * Returns a copy of every origin map's values, for a caller that moves rows by rewriting the data rather than
-   * through the index mapper (the NestedRows plugin), or `null` when no map is registered.
-   *
-   * @returns {Map<string, Array>|null}
-   */
-  readOrigins(): Map<RowSizeOption, unknown[]> | null {
-    if (this.#maps.size === 0) {
-      return null;
-    }
-
-    const origins = new Map<RowSizeOption, unknown[]>();
-
-    this.#maps.forEach((map, option) => origins.set(option, map.getValues().slice()));
-
-    return origins;
-  }
-
-  /**
-   * Writes origin values back, as `readOrigins()` returned them after the caller rearranged them.
-   *
-   * @param {Map<string, Array>} origins The values, by option.
-   */
-  writeOrigins(origins: Map<RowSizeOption, unknown[]>): void {
-    origins.forEach((values, option) => {
-      this.#maps.get(option)?.setValues(values);
-    });
-  }
-
-  /**
    * Records where the maps take the slots of an insert, and which entries a block appended after the last row
    * takes.
    *

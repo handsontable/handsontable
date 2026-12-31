@@ -1909,8 +1909,23 @@ export class Formulas extends BasePlugin {
     this.addHook('afterRowMove',
       (_movedRows: number[], _finalIndex: number, _dropIndex: number | undefined,
        movePossible: boolean, orderChanged: boolean) => {
-        this.#trackPeerRewrites(() => this.rowAxisSyncer!.calculateAndSyncMoves(movePossible, orderChanged));
+        const treeMoves = this.hot.getPlugin('nestedRows')?.getTreeMoves()?.getReportedMoves() ?? null;
+        let isEngineOnTreeRows = false;
+
+        this.#trackPeerRewrites(() => {
+          if (treeMoves === null) {
+            this.rowAxisSyncer!.calculateAndSyncMoves(movePossible, orderChanged);
+          } else {
+            isEngineOnTreeRows = this.rowAxisSyncer!.syncPhysicalMoves(treeMoves);
+          }
+        });
         this.#markStructureChanged();
+
+        if (isEngineOnTreeRows) {
+          // The rows of the source moved too, so its formulas have to name the new rows, as the engine's do. A reload
+          // of the sheet (a settings update, a redo) reads them.
+          this.#syncFormulasToSourceData();
+        }
       });
 
     this.addHook('afterColumnMove',

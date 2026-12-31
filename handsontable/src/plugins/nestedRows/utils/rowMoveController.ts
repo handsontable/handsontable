@@ -7,6 +7,8 @@ import type { CellMetaKeyStateEntry } from '../../../dataMap/metaManager/metaLay
 import type { TreeMoveOrigin, TreeMovePosition, TreeMoves } from '../../../utils/manualMove/keyboardMove';
 import type { NestedRowsShape } from '../data/dataManager';
 import { getSingleRowMoves } from './singleRowMoves';
+import type { SingleRowMove } from './singleRowMoves';
+import type { IndexMap } from '../../../translations';
 
 interface CollapsedRowsStash {
   stash(): void;
@@ -33,8 +35,7 @@ interface DataManager {
   ): void;
   rewriteCache(): void;
   untranslateTrimmedRow(index: number): number;
-  captureRowSizeOrigins(): (() => void) | null;
-  captureRowVisibility(): () => void;
+  captureRowState(): () => void;
   captureShape(previous: unknown): NestedRowsShape | undefined;
   canRestoreShape(shape: NestedRowsShape): boolean;
   restoreShape(shape: NestedRowsShape): void;
@@ -46,6 +47,7 @@ interface NestedRowsPlugin {
   hot: HotInstance;
   dataManager: DataManager;
   collapsingUI: CollapsingUI;
+  collapsedRowsMap: IndexMap | null;
 }
 
 /**
@@ -100,14 +102,18 @@ export default class RowMoveController implements TreeMoves {
    */
   #isRewriting = false;
   /**
-   * Whether the last move made through `run()` moved the rows. `dragRows()` cannot tell: the `beforeRowMove` listener
-   * returns `false` for a move it made and for one it refused.
+   * Whether the last move made through `run()` moved the rows. `dragRows()` cannot tell: it returns `false` for a move
+   * the tree made and for one it refused.
    */
   #hasMoved = false;
   /**
    * The tree the next move puts back, or `null` when the next move is an ordinary one.
    */
   #shapeToRestore: NestedRowsShape | null = null;
+  /**
+   * The single row moves the current move is made of, by physical index, while `afterRowMove` runs. `null` otherwise.
+   */
+  #reportedMoves: SingleRowMove[] | null = null;
 
   /**
    * Initializes the row move controller with references to the NestedRows plugin, the Handsontable instance, the data manager, and the collapsing UI.
@@ -121,7 +127,8 @@ export default class RowMoveController implements TreeMoves {
   }
 
   /**
-   * `beforeRowMove` hook callback.
+   * Moves the rows in the tree. ManualRowMove calls it in place of its own move, once every `beforeRowMove` listener let
+   * the move through.
    *
    * @param {Array} rows Array of visual row indexes to be moved.
    * @param {number} finalIndex Visual row index, being a start index for the moved rows. Points to where the elements
@@ -132,55 +139,68 @@ export default class RowMoveController implements TreeMoves {
    *   [documentation](@/guides/rows/row-moving/row-moving.md).
    * @param {boolean} movePossible Indicates if it's possible to move rows to the desired position.
    * @fires Hooks#afterRowMove
-   * @returns {boolean}
    */
-  onBeforeRowMove(rows: number[], finalIndex: number, dropIndex: number | undefined, movePossible: boolean) {
+  makeMove(rows: number[], finalIndex: number, dropIndex: number | undefined, movePossible: boolean) {
     const improperUsage = this.displayAPICompatibilityWarning({ rows, finalIndex, dropIndex, movePossible });
 
     if (improperUsage) {
-      return false;
+      return;
     }
+
+    const physicalStartIndexes = rows.map(row => this.dataManager.translateTrimmedRow(row));
+    let targetParent: Record<string, unknown> | null = null;
+    let moves: SingleRowMove[];
 
     this.movedToCollapsed = false;
 
     if (this.#shapeToRestore !== null) {
       const shape = this.#shapeToRestore;
 
-      this.#rewriteTree(rows.map(row => this.dataManager.translateTrimmedRow(row)), () => {
+      moves = this.#rewriteTree(physicalStartIndexes, () => {
         this.dataManager.restoreShape(shape);
       });
 
     } else {
-      const physicalDropIndex = this.#isRunning ?
-        this.#getPhysicalStepDropIndex(dropIndex ?? 0) : this.#getPhysicalDropIndex(dropIndex);
-      const dropToLastRow = physicalDropIndex === this.hot.countSourceRows();
-      const physicalStartIndexes = rows.map((rowIndex: number) => this.dataManager.translateTrimmedRow(rowIndex));
+      const { physicalDropIndex } = this.#resolveDrop(dropIndex ?? 0, this.#isRunning);
 
       if (physicalStartIndexes.some(physicalRow => !this.shouldAllowMoving(physicalRow, physicalDropIndex))) {
-        return false;
+        return;
       }
 
-      const targetParent = this.getTargetParent(dropToLastRow, physicalDropIndex);
+      targetParent = this.getTargetParent(physicalDropIndex === this.hot.countSourceRows(), physicalDropIndex);
 
       this.movedToCollapsed = this.collapsingUI.areChildrenCollapsed(targetParent);
-      this.#rewriteTree(physicalStartIndexes, () => {
+      moves = this.#rewriteTree(physicalStartIndexes, () => {
         this.moveRows(physicalStartIndexes, physicalDropIndex, targetParent);
         this.dataManager.rewriteCache();
       });
     }
 
-    // TODO: Trying to mock real work of the `ManualRowMove` plugin. It was blocked by returning `false` below.
-    this.hot.runHooks('afterRowMove',
-      rows, finalIndex, dropIndex, movePossible, movePossible && this.isRowOrderChanged(rows, finalIndex));
+    this.#reportedMoves = moves;
+
+    try {
+      this.hot.runHooks('afterRowMove',
+        rows, finalIndex, dropIndex, movePossible, movePossible && this.isRowOrderChanged(rows, finalIndex));
+    } finally {
+      this.#reportedMoves = null;
+    }
 
     // Not necessary - added to keep compatibility with other plugins (namely: columnSummary).
     this.hot.render();
 
     if (!this.#isRunning) {
-      this.selectCells(rows, dropIndex);
+      this.selectCells(rows, dropIndex, targetParent);
     }
+  }
 
-    return false;
+  /**
+   * Gets the moves of single rows the current move is made of, one after another, by physical index. The visual indexes
+   * `afterRowMove` gets do not name the real places once other rows are trimmed or hidden between them.
+   *
+   * @returns {SingleRowMove[]|null} `null` when no move is being reported through `afterRowMove`.
+   */
+  getReportedMoves(): SingleRowMove[] | null {
+    return this.#reportedMoves;
   }
 
   /**
@@ -205,7 +225,7 @@ export default class RowMoveController implements TreeMoves {
    * @returns {boolean}
    */
   canDrop(dropIndex: number): boolean {
-    const physicalDropIndex = this.#getPhysicalStepDropIndex(dropIndex);
+    const { physicalDropIndex } = this.#resolveDrop(dropIndex, true);
 
     if (physicalDropIndex === 0) {
       return false;
@@ -223,10 +243,19 @@ export default class RowMoveController implements TreeMoves {
    * @returns {number}
    */
   getStepDropIndex(dropIndex: number): number {
-    const rowAbove = this.#getShownRowAbove(dropIndex);
+    return this.#resolveDrop(dropIndex, true).dropIndex;
+  }
 
-    return rowAbove !== null && this.#hasUnseenTargetParent(this.#getPhysicalDropIndex(dropIndex)) ?
-      rowAbove + 1 : dropIndex;
+  /**
+   * Gets the drop index `dragRows()` uses instead of the one it was called with, so the final index, the hooks and the
+   * selection agree with the place the rows take. See `getStepDropIndex()`.
+   *
+   * @param {number} dropIndex The visual drop index.
+   * @returns {number}
+   */
+  getDropIndex(dropIndex: number): number {
+    // The way back to a recorded shape is exact already.
+    return this.#shapeToRestore === null ? this.#resolveDrop(dropIndex, this.#isRunning).dropIndex : dropIndex;
   }
 
   /**
@@ -433,36 +462,92 @@ export default class RowMoveController implements TreeMoves {
   }
 
   /**
-   * Converts a visual drop index of a step into the physical one. When the rows before the drop index are trimmed or
-   * hidden, a drag puts the moved rows under the parent of the last of them, which can be a parent that nobody sees. A
-   * step puts them right behind the shown row above instead.
+   * Finds where rows dropped at the visual index go. When the rows before the drop index are trimmed or hidden, the
+   * place belongs to the parent of the last of them, which can be a parent that nobody sees. The rows go right behind
+   * the shown row above instead, and with no such row the drop is refused.
    *
    * @param {number} dropIndex The visual drop index.
-   * @returns {number}
+   * @param {boolean} isStep Whether a step makes the drop. A drag can drop into a collapsed parent, a step cannot.
+   * @returns {{ dropIndex: number, physicalDropIndex: number }} The visual and the physical drop index to use. The
+   * physical one is `0` for a refused drop.
    */
-  #getPhysicalStepDropIndex(dropIndex: number): number {
+  #resolveDrop(dropIndex: number, isStep: boolean): { dropIndex: number, physicalDropIndex: number } {
     const physicalDropIndex = this.#getPhysicalDropIndex(dropIndex);
+
+    if (!this.#hasUnseenTargetParent(physicalDropIndex, isStep)) {
+      return { dropIndex, physicalDropIndex };
+    }
+
     const rowAbove = this.#getShownRowAbove(dropIndex);
 
-    return rowAbove !== null && this.#hasUnseenTargetParent(physicalDropIndex) ?
-      this.dataManager.translateTrimmedRow(rowAbove) + 1 : physicalDropIndex;
+    // TrimRows and HiddenRows can leave out a parent and keep its children. The rows then stay among those.
+    if ((rowAbove === null || !isStep) && this.#isShownChild(physicalDropIndex)) {
+      return { dropIndex, physicalDropIndex };
+    }
+
+    if (rowAbove === null) {
+      return { dropIndex, physicalDropIndex: 0 };
+    }
+
+    const physicalRowAbove = this.dataManager.translateTrimmedRow(rowAbove);
+    const rowObject = this.dataManager.getDataObject(physicalRowAbove);
+    // A drag behind a collapsed parent goes behind the rows it collapsed.
+    const collapsedCount = !isStep && this.dataManager.isParent(physicalRowAbove) &&
+      this.collapsingUI.areChildrenCollapsed(rowObject) ? this.dataManager.countChildren(rowObject) : 0;
+
+    let behindRowAbove = physicalRowAbove + collapsedCount + 1;
+
+    // The collapsed rows can end with a parent nobody sees either: the place in front of it
+    // names the collapsed parent, which takes the rows as its last children.
+    while (behindRowAbove > physicalRowAbove + 1 && this.#hasUnseenTargetParent(behindRowAbove, isStep)) {
+      behindRowAbove -= 1;
+    }
+
+    return { dropIndex: rowAbove + 1, physicalDropIndex: behindRowAbove };
   }
 
   /**
-   * Tells whether rows dropped at the index would get a parent that is trimmed or hidden.
+   * Tells whether the row is shown and has a parent.
    *
-   * @param {number} physicalDropIndex The physical drop index.
+   * @param {number} physicalRow The physical index of the row.
    * @returns {boolean}
    */
-  #hasUnseenTargetParent(physicalDropIndex: number): boolean {
+  #isShownChild(physicalRow: number): boolean {
+    return physicalRow < this.hot.countSourceRows() && this.dataManager.getRowParent(physicalRow) !== null &&
+      this.#isShown(physicalRow);
+  }
+
+  /**
+   * Tells whether rows dropped at the index would get a parent that nobody sees.
+   *
+   * @param {number} physicalDropIndex The physical drop index.
+   * @param {boolean} isStep Whether a step makes the drop. For a drag, a parent inside a collapsed one counts as seen.
+   * @returns {boolean}
+   */
+  #hasUnseenTargetParent(physicalDropIndex: number, isStep: boolean): boolean {
     if (physicalDropIndex === 0) {
       return false;
     }
 
     const targetParent = this.getTargetParent(physicalDropIndex === this.hot.countSourceRows(), physicalDropIndex);
-
     // A top-level row without children becomes the parent of the rows dropped behind it.
-    return !this.#isShown(this.dataManager.getRowIndex(targetParent) ?? physicalDropIndex - 1);
+    const parentRow = this.dataManager.getRowIndex(targetParent) ?? physicalDropIndex - 1;
+
+    return !this.#isShown(parentRow) && (isStep || !this.#isOnlyCollapsed(parentRow));
+  }
+
+  /**
+   * Tells whether nothing but a collapsed parent keeps the row out of view.
+   *
+   * @param {number} physicalRow The physical index of the row.
+   * @returns {boolean}
+   */
+  #isOnlyCollapsed(physicalRow: number): boolean {
+    const { trimmingMapsCollection, hidingMapsCollection } = this.hot.rowIndexMapper;
+
+    return ![trimmingMapsCollection, hidingMapsCollection]
+      .flatMap(collection => Array.from<IndexMap>(collection.collection.values()))
+      .some(map => map !== this.plugin.collapsedRowsMap && map.getValueAtIndex(physicalRow) === true);
   }
 
   /**
@@ -492,13 +577,16 @@ export default class RowMoveController implements TreeMoves {
   }
 
   /**
-   * Changes the tree, and keeps what is stored next to it on its rows: the collapsed parents, the trimmed and the hidden
-   * rows, the declared row heights, and the cell meta of the moved rows.
+   * Changes the tree, and keeps what is stored next to it on its rows: the collapsed parents, the values of the row
+   * index maps, and the cell meta of the moved rows.
    *
    * @param {number[]} physicalRows The physical indexes of the moved rows before the change.
    * @param {Function} rewriteTree Changes the tree and its cache.
+   * @returns {SingleRowMove[]} The moves of single rows the change is made of.
    */
-  #rewriteTree(physicalRows: number[], rewriteTree: () => void) {
+  #rewriteTree(physicalRows: number[], rewriteTree: () => void): SingleRowMove[] {
+    const movedRows = physicalRows.map(from => ({ from, row: this.dataManager.getDataObject(from) }));
+
     this.#isRewriting = true;
 
     try {
@@ -507,14 +595,12 @@ export default class RowMoveController implements TreeMoves {
 
       try {
         // The physical indexes stay in place while the rows move under them, so each of these follows the row objects.
-        const restoreRowSizeOrigins = this.dataManager.captureRowSizeOrigins();
-        const restoreRowVisibility = this.dataManager.captureRowVisibility();
+        const restoreRowState = this.dataManager.captureRowState();
         const restoreCellsMeta = this.#captureCellsMeta(physicalRows);
 
         this.collapsingUI.keepStashedParentsWhile(rewriteTree);
         this.#hasMoved = true;
-        restoreRowSizeOrigins?.();
-        restoreRowVisibility();
+        restoreRowState();
         restoreCellsMeta();
 
       } finally {
@@ -531,6 +617,12 @@ export default class RowMoveController implements TreeMoves {
     } finally {
       this.#isRewriting = false;
     }
+
+    return getSingleRowMoves(movedRows.flatMap(({ from, row }) => {
+      const to = this.dataManager.getRowIndex(row);
+
+      return to === null ? [] : [{ from, to }];
+    }));
   }
 
   /**
@@ -552,7 +644,8 @@ export default class RowMoveController implements TreeMoves {
       warn(toSingleLine`Since version 8.0.0 of the Handsontable the 'moveRows' method isn't used for moving rows\x20
       when the NestedRows plugin is enabled. Please use the 'dragRows' method instead.`);
 
-      // TODO: Trying to mock real work of the `ManualRowMove` plugin. It was blocked by returning `false` below.
+      // TODO: Trying to mock real work of the `ManualRowMove` plugin. That plugin fires no
+      // `afterRowMove` for a move it hands over to this one.
       this.hot.runHooks('afterRowMove', rows, finalIndex, dropIndex, movePossible, false);
 
       shouldTerminate = true;
@@ -629,27 +722,15 @@ export default class RowMoveController implements TreeMoves {
    * @param {undefined|number} dropIndex Visual row index, being a drop index for the moved rows. Points to where we
    *   are going to drop the moved elements. To check visualization of drop index please take a look at
    *   [documentation](@/guides/rows/row-moving/row-moving.md).
+   * @param {object|null} targetParent The parent the rows were dropped into.
    */
-  selectCells(rows: number[], dropIndex: number | undefined) {
+  selectCells(rows: number[], dropIndex: number | undefined, targetParent: Record<string, unknown> | null) {
     const rowsLen = rows.length;
     let startRow = 0;
     let endRow = 0;
 
     if (this.movedToCollapsed) {
-      let physicalDropIndex = null;
-      const safeDropIndex = dropIndex ?? 0;
-
-      if ((rows[rowsLen - 1] ?? 0) < safeDropIndex) {
-        physicalDropIndex = this.dataManager.translateTrimmedRow(safeDropIndex - rowsLen);
-
-      } else {
-        physicalDropIndex = this.dataManager.translateTrimmedRow(safeDropIndex);
-      }
-
-      const parentObject = this.dataManager.getRowParent(
-        physicalDropIndex === null ? this.hot.countSourceRows() - 1 : physicalDropIndex - 1
-      );
-      let parentIndex = this.dataManager.getRowIndex(parentObject);
+      let parentIndex = this.dataManager.getRowIndex(targetParent);
 
       // The parent can be inside a collapsed parent itself: the closest one that is shown stands for it.
       while (parentIndex !== null && this.hot.rowIndexMapper.isTrimmed(parentIndex)) {

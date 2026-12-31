@@ -336,8 +336,6 @@ export interface HotInstance {
   _getMetaManager(): MetaManagerInstance;
   _getDragController(): DragController;
   _alignInsertedRowSizes(physicalRow: number, amount: number): void;
-  _readRowSizeOrigins(): Map<'rowHeights' | 'minRowHeights', unknown[]> | null;
-  _writeRowSizeOrigins(origins: Map<'rowHeights' | 'minRowHeights', unknown[]>): void;
   _getOperationScope(): OperationScope;
   _hasPendingValidation(): boolean;
   _isAnsweringStaleValidation(): boolean;

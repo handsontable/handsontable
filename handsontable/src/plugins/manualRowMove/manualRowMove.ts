@@ -102,7 +102,7 @@ export class ManualRowMove extends BasePlugin {
     countFinalIndex: (rows, dropIndex) => this.countFinalIndex(rows, dropIndex),
     isMovePossible: (rows, finalIndex) => this.isMovePossible(rows, finalIndex),
     dropIndexAfter: row => this.getLowerHalfDropIndex(row),
-    // NestedRows makes the moves itself, inside `beforeRowMove`
+    // NestedRows makes the moves itself, see `moveRows()`
     getTree: () => this.hot.getPlugin('nestedRows')?.getTreeMoves() ?? null,
   });
   /**
@@ -254,6 +254,16 @@ export class ManualRowMove extends BasePlugin {
         return false;
       }
 
+      // Read after the hook: a listener can rebuild the plugin.
+      const nestedRows = this.hot.getPlugin('nestedRows');
+
+      if (nestedRows?.enabled) {
+        nestedRows.moveRows(rows, finalIndex, dropIndex, movePossible);
+
+        // The tree changed under fixed row indexes, so for the caller no index moved.
+        return false;
+      }
+
       const movePerformed = movePossible && this.isRowOrderChanged(rows, finalIndex);
 
       // A move that leaves the order as it is must not reach the mapper: `moveIndexes()` ignores
@@ -293,9 +303,10 @@ export class ManualRowMove extends BasePlugin {
    * @returns {boolean}
    */
   dragRows(rows: number[], dropIndex: number): boolean {
-    const finalIndex = this.countFinalIndex(rows, dropIndex);
+    const treeDropIndex = this.hot.getPlugin('nestedRows')?.getTreeMoves()?.getDropIndex(dropIndex) ?? dropIndex;
+    const finalIndex = this.countFinalIndex(rows, treeDropIndex);
 
-    this.#cachedDropIndex = dropIndex;
+    this.#cachedDropIndex = treeDropIndex;
 
     return this.moveRows(rows, finalIndex);
   }

@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed nested rows losing their row state, custom borders, and formula references on a move or a detach, ignoring `false` from `beforeRowMove`, and landing under a filtered-out parent.",
+  "type": "fixed",
+  "issueOrPR": 14748,
+  "breaking": false,
+  "framework": "none"
+}

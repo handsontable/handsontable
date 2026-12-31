@@ -383,10 +383,10 @@ describe('rowHeights addressed by physical row index', () => {
     createGrid({ rowHeights: [10, 20, 30] });
 
     const invalidate = spyOn(hot.view, 'invalidateRowHeightCache').and.callThrough();
-    const origins = hot._readRowSizeOrigins();
+    const maps = Array.from(hot.rowIndexMapper.variousMapsCollection.collection);
+    const [, map] = maps.find(([name]) => name.startsWith('rowHeights.declaredIndex'));
 
-    origins.set('rowHeights', [2, 1, 0]);
-    hot._writeRowSizeOrigins(origins);
+    map.setValues([2, 1, 0]);
 
     expect(invalidate).toHaveBeenCalled();
     expect(heights()).toEqual([30, 20, 10]);
