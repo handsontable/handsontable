@@ -3,10 +3,10 @@
   "scenario": "rtl-dropdown-menu",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-25T11:28:29.176Z"
+    "at": "2026-12-18T10:50:57.426Z"
   },
   "steps": {
     "open-menu": "insert column left menu item group 1 of 6 menu column menu 6 items",

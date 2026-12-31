@@ -6,7 +6,7 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-03T11:58:53.325Z"
+    "at": "2026-12-10T10:14:58.529Z"
   },
   "steps": {
     "tab-add-sheet": "add sheet button",

@@ -135,11 +135,11 @@ export class RowHeightFractionalPage {
     const before = await this.firstRenderedRow();
 
     await this.page.evaluate((scrollTop) => {
-      (document.querySelector('[data-testid="grid"] .ht_master .wtHolder') as HTMLElement).scrollTop = scrollTop;
+      (document.querySelector('[data-testid="grid"] .ht_master > .wtHolder') as HTMLElement).scrollTop = scrollTop;
     }, top);
 
     await expect.poll(() => this.page.evaluate(() => {
-      const master = document.querySelector('[data-testid="grid"] .ht_master .wtHolder') as HTMLElement;
+      const master = document.querySelector('[data-testid="grid"] .ht_master > .wtHolder') as HTMLElement;
       const clone = document.querySelector('[data-testid="grid"] .ht_clone_inline_start .wtHolder') as HTMLElement;
 
       return Math.abs(master.scrollTop - clone.scrollTop) < 1;
@@ -159,7 +159,7 @@ export class RowHeightFractionalPage {
    */
   async scrollSidewaysTo(left: number): Promise<void> {
     await this.page.evaluate((scrollLeft) => {
-      (document.querySelector('[data-testid="grid"] .ht_master .wtHolder') as HTMLElement).scrollLeft = scrollLeft;
+      (document.querySelector('[data-testid="grid"] .ht_master > .wtHolder') as HTMLElement).scrollLeft = scrollLeft;
     }, left);
 
     await expect.poll(() => this.page.evaluate(() => (window as unknown as {

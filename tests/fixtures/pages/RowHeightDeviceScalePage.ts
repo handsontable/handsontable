@@ -219,7 +219,7 @@ export class RowHeightDeviceScalePage {
   async rowOverflowBelowGrid(): Promise<number> {
     return this.page.evaluate(() => {
       const grid = document.querySelector('[data-testid="grid"]') as HTMLElement;
-      const hider = grid.querySelector('.ht_master .wtHider') as HTMLElement;
+      const hider = grid.querySelector('.ht_master > .wtHolder > .wtHider') as HTMLElement;
       const rows = grid.querySelectorAll('.ht_master table.htCore tbody tr');
       const lastRow = rows[rows.length - 1] as HTMLElement;
 

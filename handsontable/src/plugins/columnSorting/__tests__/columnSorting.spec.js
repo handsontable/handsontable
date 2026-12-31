@@ -221,7 +221,7 @@ describe('ColumnSorting', () => {
       columnIndexMapper().moveIndexes([1], 0);
       await render();
 
-      const sortedColumn = spec().$container.find('th span.columnSorting')[1];
+      const sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
       const icon = getSortIndicatorIcon(sortedColumn);
 
       expect(icon).not.toBe(null);
@@ -281,7 +281,7 @@ describe('ColumnSorting', () => {
 
     await updateSettings({ columnSorting: false });
 
-    const sortedColumn = spec().$container.find('th span')[0];
+    const sortedColumn = spec().$container.find('.ht_master th span')[0];
 
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
   });
@@ -398,7 +398,7 @@ describe('ColumnSorting', () => {
     await spec().sortByClickOnColumnHeader(0);
     await spec().sortByClickOnColumnHeader(0);
 
-    expect(spec().$container.find('tr td').first().html()).toEqual('10');
+    expect(spec().$container.find('.ht_master tr td').first().html()).toEqual('10');
   });
 
   it('should place empty strings, null and undefined values at proper position (stability of default comparing function)', async() => {
@@ -1655,17 +1655,17 @@ describe('ColumnSorting', () => {
       columnSorting: true
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
 
     await spec().sortByClickOnColumnHeader(0); // sort by first column
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
 
     await spec().sortByClickOnColumnHeader(1); // sort by second column
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A');
   });
 
   it('should allow to define sorting column and order during initialization', async() => {
@@ -1685,8 +1685,8 @@ describe('ColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
   });
 
   it('should allow to change sorting column with updateSettings', async() => {
@@ -1706,8 +1706,8 @@ describe('ColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D');
 
     await updateSettings({
       columnSorting: {
@@ -1718,8 +1718,8 @@ describe('ColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A');
   });
 
   it('should allow to change sort order with updateSettings', async() => {
@@ -1739,7 +1739,7 @@ describe('ColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
 
     await updateSettings({
       columnSorting: {
@@ -1750,7 +1750,7 @@ describe('ColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('3');
   });
 
   it('should allow to change if sorting empty cells with updateSettings', async() => {
@@ -1889,13 +1889,13 @@ describe('ColumnSorting', () => {
       }
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
 
     await updateSettings({
       columnSorting: undefined
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
   });
 
   it('should sort table using plugin API method', async() => {
@@ -1909,17 +1909,17 @@ describe('ColumnSorting', () => {
       columnSorting: true
     });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
-    expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('0');
-    expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('3');
-    expect(spec().$container.find('tbody tr:eq(3) td:eq(0)').text()).toEqual('2');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(3) td:eq(0)').text()).toEqual('2');
 
     getPlugin('columnSorting').sort({ column: 0, sortOrder: 'asc' });
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
-    expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
-    expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
-    expect(spec().$container.find('tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('0');
+    expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('2');
+    expect(spec().$container.find('.ht_master tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
   });
 
   it('should fire beforeColumnSort event before sorting data', async() => {
@@ -1964,10 +1964,10 @@ describe('ColumnSorting', () => {
 
     await waitForNextAnimationFrames(2);
 
-    expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
-    expect(spec().$container.find('tbody tr:eq(1) td:eq(0)').text()).toEqual('4');
-    expect(spec().$container.find('tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
-    expect(spec().$container.find('tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
+    expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('2');
+    expect(spec().$container.find('.ht_master tbody tr:eq(1) td:eq(0)').text()).toEqual('4');
+    expect(spec().$container.find('.ht_master tbody tr:eq(2) td:eq(0)').text()).toEqual('1');
+    expect(spec().$container.find('.ht_master tbody tr:eq(3) td:eq(0)').text()).toEqual('3');
   });
 
   it('should add beforeColumnSort event listener in constructor', async() => {
@@ -2323,32 +2323,32 @@ describe('ColumnSorting', () => {
 
     await spec().sortByClickOnColumnHeader(2);
 
-    let sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    let sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
 
     // not sorted
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
 
     await spec().sortByClickOnColumnHeader(2);
 
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     // not sorted
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
 
     await spec().sortByClickOnColumnHeader(1);
 
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     // ascending
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     await spec().sortByClickOnColumnHeader(1);
 
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     // descending
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     await spec().sortByClickOnColumnHeader(1);
 
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     // not sorted
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
   });
@@ -2371,38 +2371,38 @@ describe('ColumnSorting', () => {
     getPlugin('columnSorting').sort({ column: 1, sortOrder: 'asc' });
 
     // ascending
-    let sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    let sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
 
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('columnSorting').sort({ column: 2, sortOrder: 'asc' });
 
     // ascending
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('columnSorting').sort({ column: 1, sortOrder: 'asc' });
 
     // ascending
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('columnSorting').sort({ column: 2, sortOrder: 'desc' });
 
     // descending
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('columnSorting').sort({ column: 2, sortOrder: 'desc' });
 
     // descending
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('columnSorting').sort({ column: 2, sortOrder: 'asc' });
 
     // ascending
-    sortedColumn = spec().$container.find('th span.columnSorting')[2];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[2];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
   });
 
@@ -2426,32 +2426,32 @@ describe('ColumnSorting', () => {
     });
 
     // descending
-    let sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    let sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
 
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('columnSorting').sort();
 
     // default
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
 
     getPlugin('columnSorting').sort({ column: 1, sortOrder: 'asc' });
 
     // ascending
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('columnSorting').sort({ column: 1, sortOrder: 'desc' });
 
     // descending
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(isIconPainted(getSortIndicatorIcon(sortedColumn))).toBe(true);
 
     getPlugin('columnSorting').sort();
 
     // default
-    sortedColumn = spec().$container.find('th span.columnSorting')[1];
+    sortedColumn = spec().$container.find('.ht_master th span.columnSorting')[1];
     expect(getSortIndicatorIcon(sortedColumn)).toBe(null);
   });
 
@@ -2889,7 +2889,7 @@ describe('ColumnSorting', () => {
         }
       });
 
-      const $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      const $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeFalsy();
 
@@ -2931,13 +2931,13 @@ describe('ColumnSorting', () => {
         }
       });
 
-      let $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      let $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeFalsy();
 
       await updateSettings({ columns: () => ({ type: 'text' }) });
 
-      $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeTruthy();
 
@@ -2960,13 +2960,13 @@ describe('ColumnSorting', () => {
         columnSorting: true
       });
 
-      let $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      let $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeTruthy();
 
       await updateSettings({ columnSorting: { headerAction: false } });
 
-      $clickedHeader = spec().$container.find('th span.columnSorting:eq(0)');
+      $clickedHeader = spec().$container.find('.ht_master th span.columnSorting:eq(0)');
 
       expect($clickedHeader.hasClass(HEADER_ACTION_CLASS)).toBeFalsy();
 
@@ -3009,23 +3009,23 @@ describe('ColumnSorting', () => {
         colHeaders: ['AAA<br>BB']
       });
 
-      const headerWidthAtStart = spec().$container.find('th').eq(0).width();
+      const headerWidthAtStart = spec().$container.find('.ht_master th').eq(0).width();
 
       await updateSettings({ columnSorting: true });
 
-      let newHeaderWidth = spec().$container.find('th').eq(0).width();
+      let newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
 
       expect(headerWidthAtStart).toBeLessThan(newHeaderWidth);
 
       await updateSettings({ columnSorting: false });
 
-      newHeaderWidth = spec().$container.find('th').eq(0).width();
+      newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
 
       expect(headerWidthAtStart).toBe(newHeaderWidth);
 
       await updateSettings({ columnSorting: { initialConfig: { column: 0, sortOrder: 'asc' } } });
 
-      newHeaderWidth = spec().$container.find('th').eq(0).width();
+      newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
 
       expect(headerWidthAtStart).toBeLessThan(newHeaderWidth);
     });
@@ -3039,7 +3039,7 @@ describe('ColumnSorting', () => {
         columnSorting: { initialConfig: { column: 0, sortOrder: 'asc' } },
       });
 
-      const label = spec().$container.find('th span.colHeader')[0];
+      const label = spec().$container.find('.ht_master th span.colHeader')[0];
       const container = label.closest('.relative');
       const icon = getSortIndicatorIcon(label);
 
@@ -3075,7 +3075,7 @@ describe('ColumnSorting', () => {
       // The painted text, not the label box - the label is sized to its text, so only the text
       // says where the alignment landed.
       const textBox = (column) => {
-        const span = spec().$container.find('th span.colHeader')[column];
+        const span = spec().$container.find('.ht_master th span.colHeader')[column];
         const range = document.createRange();
 
         range.selectNodeContents(span);
@@ -3111,11 +3111,11 @@ describe('ColumnSorting', () => {
       spec().$container[0].style.width = 'auto';
       await render();
 
-      const widthWithoutMenu = spec().$container.find('th').eq(0).width();
+      const widthWithoutMenu = spec().$container.find('.ht_master th').eq(0).width();
 
       await updateSettings({ dropdownMenu: true });
 
-      const widthWithMenu = spec().$container.find('th').eq(0).width();
+      const widthWithMenu = spec().$container.find('.ht_master th').eq(0).width();
 
       // The menu button takes its own room in the header, but the indicator's reserve is held out
       // of the ghost table measurement, so it must not land there a second time. The button costs
@@ -3132,13 +3132,13 @@ describe('ColumnSorting', () => {
       spec().$container[0].style.width = 'auto';
       spec().$container[0].style.height = 'auto';
 
-      const wtHiderWidthAtStart = spec().$container.find('.wtHider').eq(0).width();
-      const htCoreWidthAtStart = spec().$container.find('.htCore').eq(0).width();
+      const wtHiderWidthAtStart = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      const htCoreWidthAtStart = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       await updateSettings({ columnSorting: true });
 
-      let newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      let newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      let newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      let newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(wtHiderWidthAtStart).toBeLessThan(newWtHiderWidth);
       expect(htCoreWidthAtStart).toBeLessThan(newHtCoreWidth);
@@ -3146,8 +3146,8 @@ describe('ColumnSorting', () => {
 
       await updateSettings({ columnSorting: false });
 
-      newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(wtHiderWidthAtStart).toBe(newWtHiderWidth);
       expect(htCoreWidthAtStart).toBe(newHtCoreWidth);
@@ -3155,8 +3155,8 @@ describe('ColumnSorting', () => {
 
       await updateSettings({ columnSorting: { initialConfig: { column: 0, sortOrder: 'asc' } } });
 
-      newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(wtHiderWidthAtStart).toBeLessThan(newWtHiderWidth);
       expect(htCoreWidthAtStart).toBeLessThan(newHtCoreWidth);
@@ -3168,17 +3168,17 @@ describe('ColumnSorting', () => {
         colHeaders: ['AAA<br>BB']
       });
 
-      const headerWidthAtStart = spec().$container.find('th').eq(0).width();
-      const wtHiderWidthAtStart = spec().$container.find('.wtHider').eq(0).width();
-      const htCoreWidthAtStart = spec().$container.find('.htCore').eq(0).width();
+      const headerWidthAtStart = spec().$container.find('.ht_master th').eq(0).width();
+      const wtHiderWidthAtStart = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      const htCoreWidthAtStart = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       await updateSettings({ columnSorting: { indicator: false } });
 
       await waitForNextAnimationFrames(2);
 
-      let newHeaderWidth = spec().$container.find('th').eq(0).width();
-      let newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      let newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      let newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
+      let newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      let newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(headerWidthAtStart).toBe(newHeaderWidth);
       expect(wtHiderWidthAtStart).toBe(newWtHiderWidth);
@@ -3188,9 +3188,9 @@ describe('ColumnSorting', () => {
 
       await waitForNextAnimationFrames(2);
 
-      newHeaderWidth = spec().$container.find('th').eq(0).width();
-      newWtHiderWidth = spec().$container.find('.wtHider').eq(0).width();
-      newHtCoreWidth = spec().$container.find('.htCore').eq(0).width();
+      newHeaderWidth = spec().$container.find('.ht_master th').eq(0).width();
+      newWtHiderWidth = spec().$container.find('.ht_master .wtHider').eq(0).width();
+      newHtCoreWidth = spec().$container.find('.ht_master .htCore').eq(0).width();
 
       expect(headerWidthAtStart).toBe(newHeaderWidth);
       expect(wtHiderWidthAtStart).toBe(newWtHiderWidth);

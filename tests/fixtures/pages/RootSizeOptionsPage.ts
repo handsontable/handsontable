@@ -179,7 +179,7 @@ export class RootSizeOptionsPage {
     parentClientHeight: number,
   }> {
     return this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
       const parent = document.getElementById('container');
 
       if (!holder || !parent) {
@@ -208,7 +208,7 @@ export class RootSizeOptionsPage {
     tableHeight: number,
   }> {
     return this.page.evaluate(() => {
-      const holder = document.querySelector<HTMLElement>('.ht_master .wtHolder');
+      const holder = document.querySelector<HTMLElement>('.ht_master > .wtHolder');
       const table = document.querySelector<HTMLElement>('.ht_master table.htCore');
       const parent = document.getElementById('container');
 
@@ -382,7 +382,7 @@ export class RootSizeOptionsPage {
   async horizontalSizes(): Promise<HorizontalSizes> {
     return this.page.evaluate(() => {
       const root = window.hot.rootElement;
-      const holder = root.querySelector<HTMLElement>('.ht_master .wtHolder');
+      const holder = root.querySelector<HTMLElement>('.ht_master > .wtHolder');
       const table = root.querySelector<HTMLElement>('.ht_master table.htCore');
 
       if (!holder || !table) {
@@ -418,7 +418,7 @@ export class RootSizeOptionsPage {
    */
   async scrollHolderToInlineEnd(lastColumn: number): Promise<void> {
     await this.page.evaluate(() => {
-      const holder = window.hot.rootElement.querySelector<HTMLElement>('.ht_master .wtHolder');
+      const holder = window.hot.rootElement.querySelector<HTMLElement>('.ht_master > .wtHolder');
 
       if (!holder) {
         throw new Error('holder is not rendered');
@@ -433,7 +433,7 @@ export class RootSizeOptionsPage {
   /** Scrolls the master holder horizontally and waits two frames. */
   async scrollHolderBy(x: number): Promise<void> {
     await this.page.evaluate((dx) => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
 
       if (!holder) {
         throw new Error('holder is not rendered');

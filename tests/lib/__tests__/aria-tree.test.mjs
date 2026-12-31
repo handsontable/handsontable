@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffSnapshot, gridRows, maskSnapshot, nameFindings, structureFindings } from '../aria-tree.mjs';
+import { diffSnapshot, gridRows, maskSnapshot, nameFindings, serializeTree, structureFindings } from '../aria-tree.mjs';
 import { findingId, validatePart, EVIDENCE_SCHEMA } from '../a11y-evidence.mjs';
 
 // tests/AGENTS.md ("A11y: the checks beyond axe", the accessibility-tree snapshots): the verdicts the
@@ -337,6 +337,164 @@ test('a live status region\'s message is masked: when the snapshot is taken deci
   assert.equal(maskSnapshot(portal, {}), ['# portal', '- status: <announcement>', '- status', '- text: Page 1 of 5'].join('\n'),
     'the announcer\'s message is masked; an empty status and the pager\'s own text are kept');
   assert.equal(maskSnapshot('  - status "Saved": Row 3 saved', {}), '  - status "Saved": <announcement>');
+});
+
+test('the tree is written as text in reading order, without generic containers and text nodes', () => {
+  const grid = node('treegrid', { name: '' });
+  const holder = node('generic', { parent: grid.id });
+  const group = node('rowgroup', { parent: holder.id });
+  const [tr, header, cell] = row(2, [['rowheader', '1', 1], ['gridcell', 'A "quoted" 1', 2]], group.id);
+  const text = node('StaticText', { name: 'A "quoted" 1', parent: cell.id });
+  const portal = node('generic', { region: 'portal' });
+  const status = node('status', { name: 'Sorted ascending', parent: portal.id, region: 'portal' });
+
+  assert.equal(serializeTree([grid, holder, group, tr, header, cell, text, portal, status]), [
+    '# grid',
+    '- treegrid',
+    '  - rowgroup',
+    '    - row',
+    '      - rowheader "1"',
+    '      - gridcell "A \\"quoted\\" 1"',
+    '# portal',
+    '- status',
+    '',
+  ].join('\n'));
+});
+
+test('a node owned by another one is written under its owner, where the tree holds it', () => {
+  // `aria-owns`: Chromium's tree has the cell under the row that owns it, whatever the DOM says.
+  const grid = node('treegrid');
+  const [tr, header] = row(2, [['rowheader', '1', 1]], grid.id);
+  const owned = node('gridcell', { name: 'A1', parent: tr.id });
+
+  assert.equal(serializeTree([grid, tr, header, owned]),
+    '# grid\n- treegrid\n  - row\n    - rowheader "1"\n    - gridcell "A1"\n');
+});
+
+test('a node\'s states and a field\'s value follow its name, as a screen reader announces them', () => {
+  // NestedRows moves the tree attributes onto the one row the grid exposes: the golden has to show them.
+  const grid = node('treegrid');
+  const tr = node('row', { name: '1 Root A', parent: grid.id, states: ['expanded', 'level=1'] });
+  const child = node('row', { name: '2 Leaf', parent: grid.id, states: ['expanded=false', 'level=2'] });
+  const box = node('checkbox', { name: 'In stock', parent: grid.id, states: ['checked=mixed'] });
+  const field = node('textbox', { name: 'Search', parent: grid.id, value: 'abc' });
+  const same = node('textbox', { name: 'abc', parent: grid.id, value: 'abc' });
+
+  assert.equal(serializeTree([grid, tr, child, box, field, same]), [
+    '# grid',
+    '- treegrid',
+    '  - row "1 Root A" [expanded] [level=1]',
+    '  - row "2 Leaf" [expanded=false] [level=2]',
+    '  - checkbox "In stock" [checked=mixed]',
+    '  - textbox "Search": "abc"',
+    '  - textbox "abc"',
+    '',
+  ].join('\n'));
+});
+
+test('a text a screen reader reads on its own is written, and a text that names its node is not', () => {
+  const grid = node('treegrid');
+  const cell = node('gridcell', { name: 'A1', parent: grid.id });
+  const cellText = node('StaticText', { name: 'A1', parent: cell.id });
+  const pager = node('group', { name: 'Pagination', parent: grid.id });
+  const wrapper = node('generic', { parent: pager.id });
+  const range = node('StaticText', { name: '1 - 10 of 100', parent: wrapper.id });
+  const inline = node('InlineTextBox', { name: '1 - 10 of 100', parent: range.id });
+  const field = node('textbox', { name: 'Page', parent: pager.id, value: '3' });
+  const fieldText = node('StaticText', { name: '3', parent: field.id });
+  const loose = node('StaticText', { name: 'Your license expired', parent: grid.id });
+  const status = node('status', { name: '', parent: grid.id });
+  const message = node('StaticText', { name: 'Sorted ascending', parent: status.id });
+
+  assert.equal(serializeTree([
+    grid, cell, cellText, pager, wrapper, range, inline, field, fieldText, loose, status, message,
+  ]), [
+    '# grid',
+    '- treegrid',
+    '  - gridcell "A1"',
+    '  - group "Pagination"',
+    '    - text: "1 - 10 of 100"',
+    '    - textbox "Page": "3"',
+    '  - text: "Your license expired"',
+    '  - status',
+    '',
+  ].join('\n'));
+});
+
+test('a text that a control beside it or a named node above it already says is not written', () => {
+  const grid = node('treegrid');
+  // A checkbox cell: the label's text is part of the cell's name.
+  const cell = node('gridcell', { name: 'Checked true', parent: grid.id });
+  const cellLabel = node('LabelText', { parent: cell.id });
+  const box = node('checkbox', { name: 'Checked', parent: cellLabel.id, states: ['checked'] });
+  const cellText = node('StaticText', { name: 'true', parent: cellLabel.id });
+  // A value list: the label's text names the checkbox beside it.
+  const list = node('menuitem', { name: 'Filter by value', parent: grid.id });
+  const label = node('LabelText', { parent: list.id });
+  const option = node('checkbox', { name: '1890', parent: label.id });
+  const optionText = node('StaticText', { name: '1890', parent: label.id });
+  // A native date field: its segments follow the browser's locale, and its value is written.
+  const date = node('Date', { name: 'Start, row 1', parent: grid.id, value: '2024-06-10' });
+  const month = node('spinbutton', { name: 'Month Month', parent: date.id, value: '6' });
+  const monthText = node('StaticText', { name: '06', parent: month.id });
+  const separator = node('StaticText', { name: '/', parent: date.id });
+
+  assert.equal(serializeTree([
+    grid, cell, cellLabel, box, cellText, list, label, option, optionText, date, month, monthText, separator,
+  ]), [
+    '# grid',
+    '- treegrid',
+    '  - gridcell "Checked true"',
+    '    - LabelText',
+    '      - checkbox "Checked" [checked]',
+    '  - menuitem "Filter by value"',
+    '    - LabelText',
+    '      - checkbox "1890"',
+    '  - Date "Start, row 1": "2024-06-10"',
+    '    - spinbutton "Month Month": "6"',
+    '',
+  ].join('\n'));
+});
+
+test('a link\'s address and a field\'s placeholder are written under the node', () => {
+  const grid = node('treegrid');
+  const link = node('link', { name: 'Pricing', parent: grid.id, attrs: { href: 'https://handsontable.com/pricing' } });
+  const linkText = node('StaticText', { name: 'Pricing', parent: link.id });
+  const search = node('textbox', { name: 'Search', parent: grid.id, attrs: { placeholder: 'Search values' } });
+  const named = node('textbox', { name: 'Search values', parent: grid.id, attrs: { placeholder: 'Search values' } });
+  // An address belongs to a link only: another element's `href` is no address a screen reader reads.
+  const other = node('button', { name: 'Open', parent: grid.id, attrs: { href: '#' } });
+
+  assert.equal(serializeTree([grid, link, linkText, search, named, other]), [
+    '# grid',
+    '- treegrid',
+    '  - link "Pricing"',
+    '    - /url: "https://handsontable.com/pricing"',
+    '  - textbox "Search"',
+    '    - /placeholder: "Search values"',
+    '  - textbox "Search values"',
+    '  - button "Open"',
+    '',
+  ].join('\n'));
+});
+
+test('each root the tree was read from gets one header, whatever Chromium ignores in it', () => {
+  // A portal container Chromium ignores leaves each of its children without a parent.
+  const grid = node('treegrid', { root: 'g' });
+  const menu = node('menu', { name: 'Menu', region: 'portal', root: 'p1' });
+  const list = node('listbox', { name: 'List', region: 'portal', root: 'p1' });
+  const other = node('dialog', { name: 'Dialog', region: 'portal', root: 'p2' });
+
+  assert.equal(serializeTree([grid, menu, list, other]), [
+    '# grid',
+    '- treegrid',
+    '# portal',
+    '- menu "Menu"',
+    '- listbox "List"',
+    '# portal',
+    '- dialog "Dialog"',
+    '',
+  ].join('\n'));
 });
 
 test('a snapshot that differs from its golden names its first differing line', () => {

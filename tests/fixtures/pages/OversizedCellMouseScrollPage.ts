@@ -165,7 +165,7 @@ export class OversizedCellMouseScrollPage {
     col: number
   ): Promise<void> {
     await this.page.evaluate(([x, y]) => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
 
       if (!(holder instanceof HTMLElement)) {
         throw new Error('holder is not rendered');
@@ -187,7 +187,7 @@ export class OversizedCellMouseScrollPage {
    */
   async clickVisiblePart(row: number, col: number): Promise<void> {
     const point = await this.page.evaluate(([r, c]) => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
       const cell = document.querySelector(`.ht_master [data-testid="cell-${r}-${c}"]`);
 
       if (!(holder instanceof HTMLElement) || !(cell instanceof HTMLElement)) {
@@ -283,7 +283,7 @@ export class OversizedCellMouseScrollPage {
       const index = which === 'row'
         ? window.hot.getLastPartiallyVisibleRow()
         : window.hot.getLastPartiallyVisibleColumn();
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
 
       if (!(holder instanceof HTMLElement)) {
         throw new Error('holder is not rendered');
@@ -314,7 +314,7 @@ export class OversizedCellMouseScrollPage {
     scrollIntoViewLastArgs: ScrollIntoViewOptions | boolean | undefined,
   }> {
     return this.page.evaluate(() => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
 
       if (!(holder instanceof HTMLElement)) {
         throw new Error('holder is not rendered');
@@ -356,7 +356,7 @@ export class OversizedCellMouseScrollPage {
     startClippedBlock: boolean,
   }> {
     return this.page.evaluate(([r, c]) => {
-      const holder = document.querySelector('.ht_master .wtHolder');
+      const holder = document.querySelector('.ht_master > .wtHolder');
       const cell = document.querySelector(`.ht_master [data-testid="cell-${r}-${c}"]`);
       const rowHeader = document.querySelector('.ht_clone_inline_start');
       const colHeader = document.querySelector('.ht_clone_top');

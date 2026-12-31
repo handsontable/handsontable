@@ -1,0 +1,11 @@
+.handsontable.ht_clone_top th {
+  font-weight: 600;
+}
+
+.ht_master ~ .ht_clone_bottom {
+  border-top: 1px solid #ccc;
+}
+
+.ht_master ~ .ht_clone_topbar {
+  color: red;
+}

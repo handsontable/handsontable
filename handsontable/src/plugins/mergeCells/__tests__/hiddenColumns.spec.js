@@ -376,7 +376,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // First visible cell (merged area).
-      const $mergeArea = spec().$container.find('tr:eq(0) td:eq(0)');
+      const $mergeArea = spec().$container.find('.ht_master tr:eq(0) td:eq(0)');
 
       await selectCell(0, 1);
 
@@ -475,7 +475,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // First visible cell (merged area).
-      const $mergeArea = spec().$container.find('tr:eq(0) td:eq(0)');
+      const $mergeArea = spec().$container.find('.ht_master tr:eq(0) td:eq(0)');
 
       await selectCell(0, 0);
 
@@ -533,7 +533,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // First visible cell (merged area).
-      const $mergeArea = spec().$container.find('tr:eq(0) td:eq(0)');
+      const $mergeArea = spec().$container.find('.ht_master tr:eq(0) td:eq(0)');
 
       await selectCells([[0, 1], [0, 4]]);
 
@@ -627,7 +627,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       expect(editor.isInFullEditMode()).toBe(false);
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       editor = getActiveEditor();
 
@@ -718,7 +718,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       expect(editor.isInFullEditMode()).toBe(false);
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       editor = getActiveEditor();
 
@@ -813,7 +813,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       expect(editor.isInFullEditMode()).toBe(false);
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       editor = getActiveEditor();
 
@@ -925,7 +925,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       expect(editor.isInFullEditMode()).toBe(false);
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       editor = getActiveEditor();
 
@@ -953,7 +953,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       const textarea = spec().$container.find('.handsontableInputHolder textarea')[0];
 
@@ -984,7 +984,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       const textarea = spec().$container.find('.handsontableInputHolder textarea')[0];
 
@@ -1015,7 +1015,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       const textarea = spec().$container.find('.handsontableInputHolder textarea')[0];
 
@@ -1046,7 +1046,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       const textarea = spec().$container.find('.handsontableInputHolder textarea')[0];
 
@@ -1088,7 +1088,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       let editor = getActiveEditor();
 
@@ -1132,7 +1132,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       let editor = getActiveEditor();
 
@@ -1165,7 +1165,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       const textarea = spec().$container.find('.handsontableInputHolder textarea')[0];
 
@@ -1196,7 +1196,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       const textarea = spec().$container.find('.handsontableInputHolder textarea')[0];
 
@@ -1227,7 +1227,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       const textarea = spec().$container.find('.handsontableInputHolder textarea')[0];
 
@@ -1258,7 +1258,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Double click on the first visible cell (merged area).
-      await mouseDoubleClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       const textarea = spec().$container.find('.handsontableInputHolder textarea')[0];
 
@@ -1289,7 +1289,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Click on the first visible cell (merged area).
-      await simulateClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await simulateClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       simulateFillHandleDrag(getCell(4, 1));
 
@@ -1322,7 +1322,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Click on the first visible cell (merged area).
-      await simulateClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await simulateClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       simulateFillHandleDrag(getCell(4, 1));
 
@@ -1355,7 +1355,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Click on the first visible cell (merged area).
-      await simulateClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await simulateClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       simulateFillHandleDrag(getCell(4, 1));
 
@@ -1388,7 +1388,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Click on the first visible cell (merged area).
-      await simulateClick(spec().$container.find('tr:eq(0) td:eq(0)'));
+      await simulateClick(spec().$container.find('.ht_master tr:eq(0) td:eq(0)'));
 
       simulateFillHandleDrag(getCell(4, 1));
 
@@ -1420,7 +1420,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const mergedCell = spec().$container.find('tr:eq(2) td:eq(1)');
+      const mergedCell = spec().$container.find('.ht_master tr:eq(2) td:eq(1)');
 
       await simulateClick(mergedCell);
 
@@ -1468,8 +1468,8 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const dragStart = spec().$container.find('tr:eq(2) td:eq(0)');
-      const dragEnd = spec().$container.find('tr:eq(2) td:eq(1)'); // Merged cell.
+      const dragStart = spec().$container.find('.ht_master tr:eq(2) td:eq(0)');
+      const dragEnd = spec().$container.find('.ht_master tr:eq(2) td:eq(1)'); // Merged cell.
 
       await mouseDown(dragStart);
       await mouseOver(dragEnd);
@@ -1519,8 +1519,8 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const dragStart = spec().$container.find('tr:eq(1) td:eq(1)');
-      const dragEnd = spec().$container.find('tr:eq(2) td:eq(1)'); // Merged cell.
+      const dragStart = spec().$container.find('.ht_master tr:eq(1) td:eq(1)');
+      const dragEnd = spec().$container.find('.ht_master tr:eq(2) td:eq(1)'); // Merged cell.
 
       await mouseDown(dragStart);
       await mouseOver(dragEnd);
@@ -1571,8 +1571,8 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // There is one `TD` element with `display: none`, just before the cell.
-      const dragStart = spec().$container.find('tr:eq(2) td:eq(3)');
-      const dragEnd = spec().$container.find('tr:eq(2) td:eq(1)'); // Merged cell.
+      const dragStart = spec().$container.find('.ht_master tr:eq(2) td:eq(3)');
+      const dragEnd = spec().$container.find('.ht_master tr:eq(2) td:eq(1)'); // Merged cell.
 
       await mouseDown(dragStart);
       await mouseOver(dragEnd);
@@ -1623,8 +1623,8 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // There is one `TD` element with `display: none`, just before the cell.
-      const dragStart = spec().$container.find('tr:eq(3) td:eq(1)');
-      const dragEnd = spec().$container.find('tr:eq(2) td:eq(1)'); // Merged cell.
+      const dragStart = spec().$container.find('.ht_master tr:eq(3) td:eq(1)');
+      const dragEnd = spec().$container.find('.ht_master tr:eq(2) td:eq(1)'); // Merged cell.
 
       await mouseDown(dragStart);
       await mouseOver(dragEnd);
@@ -1674,9 +1674,9 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const dragStart = spec().$container.find('tr:eq(2) td:eq(1)'); // Merged cell.
+      const dragStart = spec().$container.find('.ht_master tr:eq(2) td:eq(1)'); // Merged cell.
       // There is one `TD` element with `display: none`, just before the cell.
-      const dragEnd = spec().$container.find('tr:eq(2) td:eq(3)');
+      const dragEnd = spec().$container.find('.ht_master tr:eq(2) td:eq(3)');
 
       await mouseDown(dragStart);
       await mouseOver(dragEnd);
@@ -1726,9 +1726,9 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const dragStart = spec().$container.find('tr:eq(2) td:eq(1)'); // Merged cell.
+      const dragStart = spec().$container.find('.ht_master tr:eq(2) td:eq(1)'); // Merged cell.
       // There is one `TD` element with `display: none`, just before the cell.
-      const dragEnd = spec().$container.find('tr:eq(3) td:eq(1)');
+      const dragEnd = spec().$container.find('.ht_master tr:eq(3) td:eq(1)');
 
       await mouseDown(dragStart);
       await mouseOver(dragEnd);
@@ -1778,8 +1778,8 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const dragStart = spec().$container.find('tr:eq(2) td:eq(1)'); // Merged cell.
-      const dragEnd = spec().$container.find('tr:eq(2) td:eq(0)');
+      const dragStart = spec().$container.find('.ht_master tr:eq(2) td:eq(1)'); // Merged cell.
+      const dragEnd = spec().$container.find('.ht_master tr:eq(2) td:eq(0)');
 
       await mouseDown(dragStart);
       await mouseOver(dragEnd);
@@ -1829,8 +1829,8 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const dragStart = spec().$container.find('tr:eq(2) td:eq(1)'); // Merged cell.
-      const dragEnd = spec().$container.find('tr:eq(1) td:eq(1)');
+      const dragStart = spec().$container.find('.ht_master tr:eq(2) td:eq(1)'); // Merged cell.
+      const dragEnd = spec().$container.find('.ht_master tr:eq(1) td:eq(1)');
 
       await mouseDown(dragStart);
       await mouseOver(dragEnd);
@@ -1879,7 +1879,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const mergeArea = spec().$container.find('tr:eq(2) td:eq(1)');
+      const mergeArea = spec().$container.find('.ht_master tr:eq(2) td:eq(1)');
 
       await selectColumns(2, 3);
 
@@ -1948,7 +1948,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const mergeArea = spec().$container.find('tr:eq(2) td:eq(1)');
+      const mergeArea = spec().$container.find('.ht_master tr:eq(2) td:eq(1)');
 
       // Selected 3 ranges containing merged area.
       await selectCells([[0, 1, 4, 3], [0, 1, 4, 3], [0, 1, 4, 3]]);
@@ -1999,7 +1999,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       columnMapper.setValueAtIndex(1, true);
       await render();
 
-      const mergeArea = spec().$container.find('tr:eq(2) td:eq(1)');
+      const mergeArea = spec().$container.find('.ht_master tr:eq(2) td:eq(1)');
 
       // After changes introduced in Handsontable 12.0.0 we handle shortcuts only by listening Handsontable.
       // Please keep in mind that selectColumns/selectRows doesn't set instance to listening (see #7290).
@@ -2169,7 +2169,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Click on the first visible cell (merged area).
-      await simulateClick(spec().$container.find('tr:eq(1) td:eq(0)'));
+      await simulateClick(spec().$container.find('.ht_master tr:eq(1) td:eq(0)'));
 
       expect(rowOnCellMouseDown).toEqual(0);
       expect(columnOnCellMouseDown).toEqual(2);
@@ -2200,7 +2200,7 @@ describe('MergeCells cooperation with hidden columns', () => {
       await render();
 
       // Click on the first visible cell (merged area).
-      await simulateClick(spec().$container.find('tr:eq(1) td:eq(0)'));
+      await simulateClick(spec().$container.find('.ht_master tr:eq(1) td:eq(0)'));
 
       expect(rowOnCellMouseDown).toEqual(0);
       expect(columnOnCellMouseDown).toEqual(2);

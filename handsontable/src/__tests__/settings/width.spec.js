@@ -224,7 +224,7 @@ describe('settings', () => {
 
         expect($(hot.rootElement).width()).toBeAroundValue(200, 1);
 
-        const holder = hot.rootElement.querySelector('.wtHolder');
+        const holder = hot.rootElement.querySelector('.ht_master .wtHolder');
 
         expect(holder).toBeDefined();
         // Width should constrain the grid. When height is omitted, the table should still clip
@@ -244,7 +244,7 @@ describe('settings', () => {
 
         expect($(hot.rootElement).width()).toBeAroundValue(200, 1);
 
-        const holder = hot.rootElement.querySelector('.wtHolder');
+        const holder = hot.rootElement.querySelector('.ht_master .wtHolder');
 
         expect(holder).toBeDefined();
         expect(window.getComputedStyle(hot.rootElement).overflowX).toBe('clip');
@@ -268,7 +268,7 @@ describe('settings', () => {
         expect(hot.view.isHorizontallyScrollableByWindow()).toBe(false);
         expect(hot.view.isVerticallyScrollableByWindow()).toBe(true);
 
-        const holder = hot.rootElement.querySelector('.wtHolder');
+        const holder = hot.rootElement.querySelector('.ht_master .wtHolder');
 
         expect(holder.scrollWidth).toBeGreaterThan(holder.clientWidth);
         expect(hot.countRenderedRows()).toBeLessThan(100);
@@ -327,7 +327,7 @@ describe('settings', () => {
           width: 'auto',
         });
 
-        const holder = hot.rootElement.querySelector('.wtHolder');
+        const holder = hot.rootElement.querySelector('.ht_master .wtHolder');
 
         expect(holder).toBeDefined();
         // `width: 'auto'` fills the container naturally — no horizontal overflow to clip.
@@ -353,7 +353,7 @@ describe('settings', () => {
         expect($(hot.rootElement).width()).toBeAroundValue(200, 1);
         expect(window.getComputedStyle(hot.rootElement).overflowX).toBe('clip');
 
-        const holder = hot.rootElement.querySelector('.wtHolder');
+        const holder = hot.rootElement.querySelector('.ht_master .wtHolder');
 
         expect(holder).toBeDefined();
         expect(holder.getBoundingClientRect().width).toBeAroundValue(200, 1);

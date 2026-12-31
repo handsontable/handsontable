@@ -6,7 +6,7 @@
     "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "chromium 151.0.7922.34",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-14T13:32:34.702Z"
+    "at": "2026-12-18T11:44:19.941Z"
   },
   "steps": {
     "open-editor": "expanded list box a row 1 3 items",
@@ -15,7 +15,7 @@
     "arrow-down-third": "alto menu item 3 of 3 3 of 3",
     "type-narrow": "alf a row 1 list box pop up expanded combo box 1 choice available alfa",
     "arrow-down-narrowed": "menu item 1 of 1 alfa menu item 1 of 1",
-    "commit-choice": "a al column 1 row al al",
-    "back-to-committed": "a alfa column 1 row alfa al"
+    "commit-choice": "a al column 2 row 2 al al",
+    "back-to-committed": "a alfa column 2 row 1 alfa al"
   }
 }

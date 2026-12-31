@@ -138,7 +138,7 @@ export class ColumnHeaderBorderOwnershipPage {
         hiderHeight: wt.wtTable.hider.style.height,
       };
     }, name);
-    const scrollRange = await this.grid(testId).locator('.ht_master .wtHolder')
+    const scrollRange = await this.grid(testId).locator('.ht_master > .wtHolder')
       .evaluate(holder => holder.scrollHeight - holder.clientHeight);
 
     return { ...engine, scrollRange };

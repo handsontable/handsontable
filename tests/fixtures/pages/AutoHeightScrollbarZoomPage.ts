@@ -90,7 +90,7 @@ export class AutoHeightScrollbarZoomPage {
   async scrollbarSizes(): Promise<{ vertical: number, horizontal: number }> {
     return this.page.evaluate(() => {
       const holder = document.querySelector(
-        '[data-testid="grid"] .ht_master .wtHolder'
+        '[data-testid="grid"] .ht_master > .wtHolder'
       ) as HTMLElement;
 
       return {
@@ -110,7 +110,7 @@ export class AutoHeightScrollbarZoomPage {
   async tableOverflowBelowScrollBox(): Promise<number> {
     return this.page.evaluate(() => {
       const grid = document.querySelector('[data-testid="grid"]') as HTMLElement;
-      const hider = grid.querySelector('.ht_master .wtHider') as HTMLElement;
+      const hider = grid.querySelector('.ht_master > .wtHolder > .wtHider') as HTMLElement;
       const table = grid.querySelector('.ht_master table.htCore') as HTMLElement;
 
       return table.getBoundingClientRect().height - hider.getBoundingClientRect().height;

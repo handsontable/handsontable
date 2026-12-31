@@ -6,12 +6,12 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-12-08T15:15:28.667Z"
+    "at": "2026-12-10T10:11:35.690Z"
   },
   "steps": {
     "arrow-up-to-header": "price column header selected sub menu row 1 column 3",
     "f2-open-field": "header name edit selected price",
-    "type-name": "unselected",
+    "type-name": "selection removed",
     "enter-save": "cost column header sub menu row 1 column 3 header renamed to cost",
     "f2-open-again": "header name edit selected cost",
     "escape-cancel": "cost column header sub menu row 1 column 3"

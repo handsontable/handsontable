@@ -106,7 +106,7 @@
      * @returns {{hiderWidth: number, hiderHeight: number, renderedRows: number, spreaderWidth: number, spreaderHeight: number}}
      */
     window.readGeometry = function readGeometry() {
-      const hider = container.querySelector('.ht_master .wtHider');
+      const hider = container.querySelector('.ht_master > .wtHolder > .wtHider');
       const spreader = container.querySelector('.ht_master .wtSpreader');
 
       return {

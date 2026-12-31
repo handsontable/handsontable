@@ -64,7 +64,7 @@ This recipe shows how to configure Handsontable so screen readers can navigate t
 ## What You'll Build
 
 A grid that:
-- Exposes `role="treegrid"`, `role="row"`, and `role="gridcell"` on the DOM elements screen readers expect
+- Exposes `role="treegrid"`, `role="row"`, and `role="gridcell"`, so screen readers get one row per grid row and one cell per grid cell
 - Sets `aria-label` on each cell combining the column name and the cell value (e.g., `"Name: Ana García"`)
 - Marks each column header with `aria-sort="none"` initially, updated to `ascending` or `descending` when sorted
 - Moves focus one row down on both Tab and Enter so keyboard users advance predictably
@@ -86,7 +86,7 @@ const hot = new Handsontable(container, {
 ```
 
 **What's happening:**
-`ariaTags` is `true` by default, so Handsontable already stamps `role="treegrid"` on the grid's root element, `role="row"` on each row element, and `role="gridcell"` on each data cell. The example sets it explicitly so the dependency is visible. These roles come from ARIA's grid pattern and let screen readers announce the structure of the table.
+`ariaTags` is `true` by default, so Handsontable already stamps `role="treegrid"` on the grid's root element, `role="row"` on one row element per grid row, and `role="gridcell"` on each data cell. The grid draws headers and frozen rows and columns as separate tables, so the other copies of a row get `role="presentation"`. The example sets it explicitly so the dependency is visible. These roles come from ARIA's grid pattern and let screen readers announce the structure of the table.
 
 With `ariaTags: false` the DOM is still a visual table, but screen readers have no semantic cues to describe rows and cells as belonging to an interactive data grid. Set it to `false` only when you add your own ARIA markup.
 
@@ -177,7 +177,7 @@ The check `col >= 0` skips the corner above the row headers, where `col` is `-1`
 
 ## How It Works - Complete Flow
 
-1. **Initial render** -- `ariaTags: true` stamps `role="treegrid"`, `role="row"`, and `role="gridcell"` on the DOM. The `ColumnSorting` plugin sets `aria-sort="none"` on each header, and the `afterGetColHeader` hook adds it to any header that has none. The custom renderer sets `aria-label="Column: value"` on each cell.
+1. **Initial render** -- `ariaTags: true` stamps `role="treegrid"`, `role="row"`, and `role="gridcell"` on the DOM, so the accessibility tree holds one row per grid row. The `ColumnSorting` plugin sets `aria-sort="none"` on each header, and the `afterGetColHeader` hook adds it to any header that has none. The custom renderer sets `aria-label="Column: value"` on each cell.
 2. **User presses Tab** -- Focus moves to the next row in the same column (not the next cell sideways). Screen readers announce the new row.
 3. **User presses Enter** -- Any open editor commits the value and focus moves one row down.
 4. **User clicks a column header** -- The `columnSorting` plugin sorts the data and updates `aria-sort` on the header to `"ascending"` or `"descending"`. The custom renderer re-runs and updates all `aria-label` attributes to reflect the new row order.

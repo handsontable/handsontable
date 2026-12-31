@@ -300,7 +300,7 @@ export function transcriptCounts(transcript) {
 /**
  * The human-readable log of a transcript, one line per step. A transcript of a run that stopped at a
  * step (`incomplete`) says so in its header, with the step and the error, above the steps captured
- * before it.
+ * before it. What the reader said after the setup (`setupSpeech`) is a header line too, never a step.
  *
  * @param {object} transcript The transcript.
  * @returns {string} The log.
@@ -312,6 +312,9 @@ export function renderTranscriptLog(transcript) {
     `# golden: ${transcript.golden.status}${transcript.golden.differences.length ? ` (${transcript.golden.differences.length} differences)` : ''}`,
     ...(transcript.incomplete
       ? [`# INCOMPLETE: stopped at step ${transcript.incomplete.step}: ${String(transcript.incomplete.error).replace(/\s+/g, ' ').trim()}`]
+      : []),
+    ...(transcript.setupSpeech
+      ? [`# after the setup (${transcript.setupSpeech.durationMs} ms): ${transcript.setupSpeech.settled ? JSON.stringify(transcript.setupSpeech.spoken) : 'no announcement'}`]
       : []),
     '',
   ];

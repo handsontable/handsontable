@@ -40,10 +40,10 @@ describe('HiddenColumns', () => {
       expect(getCell(-1, 2)).toHaveClass(CSS_CLASS_BEFORE_HIDDEN_COLUMN);
       expect(getCell(-1, 3)).toBe(null);
       expect(getCell(-1, 4)).toHaveClass(CSS_CLASS_AFTER_HIDDEN_COLUMN);
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('D1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('E1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('D1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('E1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('B1');
     });
 
     it('should properly render hidden ranges after moving action (moving not hidden columns just after the hidden one)', async() => {
@@ -69,10 +69,10 @@ describe('HiddenColumns', () => {
       expect(getCell(-1, 0)).toHaveClass(CSS_CLASS_BEFORE_HIDDEN_COLUMN);
       expect(getCell(-1, 1)).toBe(null);
       expect(getCell(-1, 2)).toHaveClass(CSS_CLASS_AFTER_HIDDEN_COLUMN);
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('D1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('D1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('C1');
     });
 
     it('should properly render hidden ranges after moving action (moving only hidden column)', async() => {
@@ -98,10 +98,10 @@ describe('HiddenColumns', () => {
       expect(getCell(-1, 0)).toHaveClass(CSS_CLASS_BEFORE_HIDDEN_COLUMN);
       expect(getCell(-1, 1)).toBe(null);
       expect(getCell(-1, 2)).toHaveClass(CSS_CLASS_AFTER_HIDDEN_COLUMN);
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('D1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('D1');
     });
 
     it('should properly render hidden ranges after moving action (moving range of columns containing a hidden column)', async() => {
@@ -127,10 +127,10 @@ describe('HiddenColumns', () => {
       expect(getCell(-1, 1)).toHaveClass(CSS_CLASS_BEFORE_HIDDEN_COLUMN);
       expect(getCell(-1, 2)).toBe(null);
       expect(getCell(-1, 3)).toHaveClass(CSS_CLASS_AFTER_HIDDEN_COLUMN);
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(2)').text()).toEqual('E1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(3)').text()).toEqual('B1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(2)').text()).toEqual('E1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(3)').text()).toEqual('B1');
     });
 
     it('should properly render hidden ranges after moving action (shifts between hidden columns)', async() => {
@@ -158,8 +158,8 @@ describe('HiddenColumns', () => {
       expect(getCell(-1, 2)).toBe(null);
       expect(getCell(-1, 3)).toBe(null);
       expect(getCell(-1, 4)).toHaveClass(CSS_CLASS_AFTER_HIDDEN_COLUMN);
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('E1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('E1');
     });
 
     it('should properly render hidden ranges after moving action (moving part of hidden columns)', async() => {
@@ -192,8 +192,8 @@ describe('HiddenColumns', () => {
       expect(getCell(-1, 2)).toHaveClass(CSS_CLASS_BEFORE_HIDDEN_COLUMN);
       expect(getCell(-1, 3)).toBe(null);
       expect(getCell(-1, 4)).toHaveClass(CSS_CLASS_AFTER_HIDDEN_COLUMN);
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
-      expect(spec().$container.find('tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(0)').text()).toEqual('A1');
+      expect(spec().$container.find('.ht_master tbody tr:eq(0) td:eq(1)').text()).toEqual('C1');
     });
 
     describe('selection', () => {
@@ -218,8 +218,8 @@ describe('HiddenColumns', () => {
         await contextMenu();
         getPlugin('contextMenu').executeCommand(CONTEXTMENU_ITEM_SHOW);
 
-        expect(spec().$container.find('tr:eq(0) th').length).toBe(6);
-        expect(spec().$container.find('tr:eq(1) td').length).toBe(5);
+        expect(spec().$container.find('.ht_master tr:eq(0) th').length).toBe(6);
+        expect(spec().$container.find('.ht_master tr:eq(1) td').length).toBe(5);
         expect(getCell(0, 0).innerText).toBe('B1');
         expect(getCell(0, 1).innerText).toBe('C1');
         expect(getCell(0, 2).innerText).toBe('A1');
@@ -254,7 +254,7 @@ describe('HiddenColumns', () => {
             manualColumnMove: true,
           });
 
-          const $headerTH = spec().$container.find('thead th:eq(2)'); // header "E"
+          const $headerTH = spec().$container.find('.ht_master thead th:eq(2)'); // header "E"
 
           $headerTH.simulate('mousedown');
           $headerTH.simulate('mouseup');
@@ -277,13 +277,13 @@ describe('HiddenColumns', () => {
             manualColumnMove: true,
           });
 
-          const $firstHeaderTH = spec().$container.find('thead th:eq(2)');
-          const $lastHeaderTH = spec().$container.find('thead th:eq(4)');
+          const $firstHeaderTH = spec().$container.find('.ht_master thead th:eq(2)');
+          const $lastHeaderTH = spec().$container.find('.ht_master thead th:eq(4)');
 
           $firstHeaderTH
             .simulate('mousedown')
           ; // header "E"
-          spec().$container.find('thead th:eq(3)')
+          spec().$container.find('.ht_master thead th:eq(3)')
             .simulate('mouseover')
           ; // header "F"
           $lastHeaderTH
@@ -311,7 +311,7 @@ describe('HiddenColumns', () => {
             manualColumnMove: true,
           });
 
-          const $headerTH = spec().$container.find('thead th:eq(2)'); // header "3"
+          const $headerTH = spec().$container.find('.ht_master thead th:eq(2)'); // header "3"
 
           $headerTH.simulate('mousedown');
           $headerTH.simulate('mouseup');
@@ -334,13 +334,13 @@ describe('HiddenColumns', () => {
             manualColumnMove: true,
           });
 
-          const $firstHeaderTH = spec().$container.find('thead th:eq(2)');
-          const $lastHeaderTH = spec().$container.find('thead th:eq(4)');
+          const $firstHeaderTH = spec().$container.find('.ht_master thead th:eq(2)');
+          const $lastHeaderTH = spec().$container.find('.ht_master thead th:eq(4)');
 
           $firstHeaderTH
             .simulate('mousedown')
           ; // header "3"
-          spec().$container.find('thead th:eq(3)')
+          spec().$container.find('.ht_master thead th:eq(3)')
             .simulate('mouseover')
           ; // header "4"
           $lastHeaderTH
@@ -370,8 +370,8 @@ describe('HiddenColumns', () => {
             manualColumnMove: true,
           });
 
-          const $firstHeaderTH = spec().$container.find('thead th:eq(2)');
-          const $secondHeaderTH = spec().$container.find('thead th:eq(3)');
+          const $firstHeaderTH = spec().$container.find('.ht_master thead th:eq(2)');
+          const $secondHeaderTH = spec().$container.find('.ht_master thead th:eq(3)');
 
           $firstHeaderTH
             .simulate('mousedown')
@@ -401,8 +401,8 @@ describe('HiddenColumns', () => {
             manualColumnMove: true,
           });
 
-          const $firstHeaderTH = spec().$container.find('thead th:eq(2)');
-          const $secondHeaderTH = spec().$container.find('thead th:eq(3)');
+          const $firstHeaderTH = spec().$container.find('.ht_master thead th:eq(2)');
+          const $secondHeaderTH = spec().$container.find('.ht_master thead th:eq(3)');
 
           $secondHeaderTH
             .simulate('mousedown')
@@ -432,8 +432,8 @@ describe('HiddenColumns', () => {
             manualColumnMove: true,
           });
 
-          const $firstHeaderTH = spec().$container.find('thead th:eq(2)');
-          const $secondHeaderTH = spec().$container.find('thead th:eq(3)');
+          const $firstHeaderTH = spec().$container.find('.ht_master thead th:eq(2)');
+          const $secondHeaderTH = spec().$container.find('.ht_master thead th:eq(3)');
 
           $firstHeaderTH
             .simulate('mousedown')
@@ -463,8 +463,8 @@ describe('HiddenColumns', () => {
             manualColumnMove: true,
           });
 
-          const $firstHeaderTH = spec().$container.find('thead th:eq(2)');
-          const $secondHeaderTH = spec().$container.find('thead th:eq(3)');
+          const $firstHeaderTH = spec().$container.find('.ht_master thead th:eq(2)');
+          const $secondHeaderTH = spec().$container.find('.ht_master thead th:eq(3)');
 
           $secondHeaderTH
             .simulate('mousedown')

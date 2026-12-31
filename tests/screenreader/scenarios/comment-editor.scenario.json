@@ -12,7 +12,7 @@
       "id": "arrow-right-plain-cell",
       "action": {"press": "ArrowRight"},
       "expect": [["b1", "b 1"]],
-      "note": "B1, a cell without a comment, before the commented one. The setup gives both comments texts without the word `comment`, so the comment group of the later steps passes only on a reader that names the comment, never on its text. NVDA spells a cell value such as `B1` as `B 1`. Finding: VoiceOver with WebKit says nothing on this first arrow key."
+      "note": "B1, a cell without a comment, before the commented one. The setup gives both comments texts without the word `comment`, so the comment group of the later steps passes only on a reader that names the comment, never on its text. NVDA spells a cell value such as `B1` as `B 1`."
     },
     {
       "id": "arrow-down-commented-cell",

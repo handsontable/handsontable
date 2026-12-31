@@ -41,6 +41,6 @@ describe('Filters UI cooperation with HiddenColumn', () => {
     await keyUp('b');
     $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
 
-    expect(spec().$container.find('th:eq(1)').hasClass('htFiltersActive')).toEqual(true);
+    expect(spec().$container.find('.ht_master th:eq(1)').hasClass('htFiltersActive')).toEqual(true);
   });
 });

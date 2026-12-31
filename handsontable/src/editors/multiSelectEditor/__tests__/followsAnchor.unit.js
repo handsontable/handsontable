@@ -99,7 +99,7 @@ describe('MultiSelectEditor: the list follows its cell', () => {
 
     editor.beginEditing();
     refresh.mockClear();
-    scroll(hot.rootElement.querySelector('.wtHolder'));
+    scroll(hot.rootElement.querySelector('.ht_master > .wtHolder'));
 
     expect(refresh).not.toHaveBeenCalled();
   });

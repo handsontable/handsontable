@@ -62,7 +62,7 @@ export class WrapperSizePage {
         return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
       };
       const hot = (window as unknown as { hot: { rootElement: HTMLElement; rootWrapperElement: HTMLElement } }).hot;
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const scroller = document.scrollingElement as HTMLElement;
 
       return {

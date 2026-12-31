@@ -970,10 +970,10 @@ describe('NestedHeaders', () => {
       const $lastRow = spec().$container.find('.ht_master tbody tr:eq(3)');
       const $tbody = spec().$container.find('.ht_master tbody');
 
-      const $topBorder = spec().$container.find('.wtBorder.area').eq(0);
-      const $bottomBorder = spec().$container.find('.wtBorder.area').eq(2);
-      const $leftBorder = spec().$container.find('.wtBorder.area').eq(1);
-      const $rightBorder = spec().$container.find('.wtBorder.area').eq(3);
+      const $topBorder = spec().$container.find('.ht_master .wtBorder.area').eq(0);
+      const $bottomBorder = spec().$container.find('.ht_master .wtBorder.area').eq(2);
+      const $leftBorder = spec().$container.find('.ht_master .wtBorder.area').eq(1);
+      const $rightBorder = spec().$container.find('.ht_master .wtBorder.area').eq(3);
 
       expect($topBorder.offset().top).toEqual($firstRow.offset().top);
       expect($bottomBorder.offset().top).toEqual($lastRow.offset().top + $lastRow.height() - 1);
@@ -1067,7 +1067,7 @@ describe('NestedHeaders', () => {
       await simulateClick(getCell(-3, 7), 'LMB'); // Header "B"
 
       // Scroll position should place the right edge of header "B" (through col 8) at the viewport end.
-      const holder = spec().$container[0].querySelector('.wtHolder');
+      const holder = spec().$container[0].querySelector('.ht_master .wtHolder');
       let headerRightEdge = 0;
 
       for (let col = 0; col <= 8; col++) {
@@ -1096,7 +1096,7 @@ describe('NestedHeaders', () => {
       await simulateClick(getCell(-1, 3), 'LMB'); // Header "J"
 
       // Scroll position should place the right edge of header "J" (cols 3-4) at the viewport end.
-      const holder = spec().$container[0].querySelector('.wtHolder');
+      const holder = spec().$container[0].querySelector('.ht_master .wtHolder');
       let headerRightEdge = 0;
 
       for (let col = 0; col <= 4; col++) {
@@ -1175,7 +1175,7 @@ describe('NestedHeaders', () => {
       await scrollViewportTo(0, 9);
       await simulateClick(getCell(-3, 7), 'LMB'); // Header "B"
 
-      const holder = spec().$container[0].querySelector('.wtHolder');
+      const holder = spec().$container[0].querySelector('.ht_master .wtHolder');
       let headerRightEdge = 0;
 
       for (let col = 0; col <= 8; col++) {
@@ -1204,7 +1204,7 @@ describe('NestedHeaders', () => {
 
       await simulateClick(getCell(-1, 3), 'LMB'); // Header "J"
 
-      const holder = spec().$container[0].querySelector('.wtHolder');
+      const holder = spec().$container[0].querySelector('.ht_master .wtHolder');
       let headerRightEdge = 0;
 
       for (let col = 0; col <= 4; col++) {

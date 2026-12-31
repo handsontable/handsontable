@@ -12,7 +12,7 @@
       "id": "tab-page-size",
       "action": {"press": "Tab"},
       "expect": [["page size"], ["10"]],
-      "note": "Tab leaves the last cell of the first row for the bar's first control, the page size select, which holds 10. The scenario starts on the page (`start: page`): the page's first item is the `Input top` field, not the grid. VoiceOver with WebKit said nothing on this first key, as on the first key of other scenarios."
+      "note": "Tab leaves the last cell of the first row for the bar's first control, the page size select, which holds 10. The scenario starts on the page (`start: page`): the page's first item is the `Input top` field, not the grid."
     },
     {
       "id": "tab-next-page",

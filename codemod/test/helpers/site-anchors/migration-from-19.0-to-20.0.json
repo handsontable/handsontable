@@ -4,6 +4,21 @@
   "headings": [
     {
       "level": 2,
+      "markdown": "Changes in every grid",
+      "id": "changes-in-every-grid"
+    },
+    {
+      "level": 3,
+      "markdown": "1. The top overlays stand before the main table in the DOM",
+      "id": "the-top-overlays-stand-before-the-main-table-in-the-dom"
+    },
+    {
+      "level": 3,
+      "markdown": "2. Each grid row and each cell is exposed to screen readers once",
+      "id": "each-grid-row-and-each-cell-is-exposed-to-screen-readers-once"
+    },
+    {
+      "level": 2,
       "markdown": "Changes in specific features",
       "id": "changes-in-specific-features"
     },

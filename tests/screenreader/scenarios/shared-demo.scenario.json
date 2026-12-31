@@ -14,7 +14,7 @@
       "id": "arrow-right-past-hidden",
       "action": {"press": "ArrowRight"},
       "expect": [["1/1/20", "1 slash 1 slash 20"], ["sell date"], ["column 3"]],
-      "note": "The setup hides the Name column (the hiddenColumns plugin, with indicators) and selects Tagcat 1. ArrowRight skips the hidden column to Sell date, `1/1/20`. The ARIA column index stays contiguous: Sell date is column 3, counting the row headers, as if Name did not exist. Required: the value, the column's name and its position, which a column index that counted the hidden column would make `column 4`; both NVDA lanes say `column 3`. VoiceOver with Chromium says `column 2`, one lower, the overlay clones' finding `grid-core` records on `arrow-right`, and VoiceOver with WebKit says nothing on this first key after it enters the page, as on other pages."
+      "note": "The setup hides the Name column (the hiddenColumns plugin, with indicators) and selects Tagcat 1. ArrowRight skips the hidden column to Sell date, `1/1/20`. The ARIA column index stays contiguous: Sell date is column 3, counting the row headers, as if Name did not exist. Required: the value, the column's name and its position, which a column index that counted the hidden column would make `column 4`; both NVDA lanes say `column 3`. VoiceOver with Chromium says `column 2`, one lower, the overlay clones' finding `grid-core` records on `arrow-right`."
     },
     {
       "id": "up-to-header",

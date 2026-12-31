@@ -150,6 +150,19 @@ test.describe('merged cell across the fixedRowsBottom line', { tag: THEMES_TAG }
             .toEqual({ displayed: true, rowspan: '2', text: '', className: expect.any(String) });
           expect(await grid.topmostCellResolves(98, 1)).toBe(true);
         });
+
+        test('exposes the clone\'s slice to screen readers when the master renders none of the block', async () => {
+          const data = Array.from({ length: 100 }, (_, r) => Array.from({ length: 10 }, (__, c) => `R${r + 1}C${c + 1}`));
+          const longBlock = { row: 90, col: 1, rowspan: 10, colspan: 1 };
+
+          await grid.initGrid({ data, fixedRowsBottom: 2, mergeCells: mergeCellsFor(mode, longBlock) });
+
+          // The table that owns the block's first cell draws no part of it, so no table holds the origin.
+          expect(await grid.topmostCellResolves(90, 1)).toBe(false);
+          // The slice in the frozen bottom rows is then the only copy on screen: it stays exposed, in a row
+          // that carries the row role.
+          await expect.poll(() => grid.overlayCellExposure('bottom', 98, 1)).toEqual({ hidden: false, rowRole: 'row' });
+        });
       }
 
       // Same identity argument as above.

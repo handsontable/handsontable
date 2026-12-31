@@ -430,7 +430,7 @@ export class Positioner {
 
   /**
    * Reads the insets of the parent menu a submenu is moved by, in whole pixels: the top padding and
-   * border of its `.ht_master`, and the inline borders of its `.htCore`.
+   * border of its `.ht_master`, and the inline borders of the main table's `.htCore`.
    *
    * @returns {ParentMenuInsets|null} The insets, or `null` for a menu that is not a submenu.
    */
@@ -441,7 +441,9 @@ export class Positioner {
 
     const rootWindow = this.#parentContainer.ownerDocument.defaultView as Window;
     const master = rootWindow.getComputedStyle(this.#parentContainer.querySelector('.ht_master') as Element);
-    const core = rootWindow.getComputedStyle(this.#parentContainer.querySelector('.htCore') as Element);
+    // The main table: the top clones stand before `.ht_master` in the DOM, so the first `.htCore` is a clone's.
+    const core = rootWindow.getComputedStyle(this.#parentContainer
+      .querySelector('.ht_master > .wtHolder .htCore') as Element);
 
     return {
       paddingTop: Number.parseInt(master.paddingTop, 10),

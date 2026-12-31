@@ -315,6 +315,9 @@ function renderScenarios(transcripts, lines) {
       + (transcript.attempt > 0 ? ` Attempt ${transcript.attempt + 1}.` : '')
       + (transcript.incomplete
         ? `\n\n> Stopped at step ${escapeMarkdownText(transcript.incomplete.step)}: ${escapeMarkdownText(transcript.incomplete.error)}. The steps below are the ones captured before it.`
+        : '')
+      + (transcript.setupSpeech
+        ? `\n\nAfter the setup (${transcript.setupSpeech.durationMs} ms, before the first step): ${transcript.setupSpeech.settled ? escapeMarkdownText(transcript.setupSpeech.spoken) : '*(no announcement)*'}`
         : '');
     const rows = transcript.steps.map((step) => {
       const tokens = step.tokens.groups.length === 0

@@ -66,7 +66,7 @@ export class OverlaySelfResizePage {
     await this.page.goto(
       `/tests/fixtures/demo/walkontable/overlay-self-resize.html?theme=${this.theme}&bundle=${this.bundle}`
     );
-    await expect(this.grid.locator('.ht_master .wtHider')).toBeVisible();
+    await expect(this.grid.locator('.ht_master > .wtHolder > .wtHider')).toBeVisible();
     await this.page.waitForFunction(
       () => (window as any).readGeometry?.().hiderHeight > 0,
       undefined,

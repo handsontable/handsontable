@@ -243,7 +243,7 @@ export class RefreshDimensionsPage {
    */
   async mainHolderWidth(): Promise<number> {
     return this.page.evaluate(
-      () => document.querySelector<HTMLElement>('#grid .ht_master .wtHolder')!.offsetWidth,
+      () => document.querySelector<HTMLElement>('#grid .ht_master > .wtHolder')!.offsetWidth,
     );
   }
 

@@ -198,7 +198,7 @@ export const COMBOBOX_LIST_OPTIONS = ':is(.ht_master tbody td, li.ht-listbox__op
  * to the list element (`COMBOBOX_LIST`). For a read that scrolls it inside one `evaluate()`
  * (`DropdownEditorClipPage.reachableAcrossListScroll()`).
  */
-export const COMBOBOX_LIST_SCROLLER = ':is(.wtHolder, ul.ht-listbox)';
+export const COMBOBOX_LIST_SCROLLER = ':is(.ht_master > .wtHolder, ul.ht-listbox)';
 
 /**
  * A box in the page's coordinates, in CSS pixels.

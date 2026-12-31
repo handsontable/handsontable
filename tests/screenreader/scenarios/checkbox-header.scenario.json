@@ -11,7 +11,7 @@
       "id": "arrow-up-to-header",
       "action": {"press": "ArrowUp"},
       "expect": [["check all"], ["1 of 5 checked"], ["mixed", "half checked", "partially checked"]],
-      "note": "Navigable headers let ArrowUp enter the Done header, which holds the check all checkbox: `Check all (1 of 5 checked)` (the read-only row is not counted), mixed. Finding: no reader says the mixed state: the header cell holds the focus, and its name carries only the count. Finding: VoiceOver says nothing on this first arrow key, as on every scenario of this page."
+      "note": "Navigable headers let ArrowUp enter the Done header, which holds the check all checkbox: `Check all (1 of 5 checked)` (the read-only row is not counted), mixed. Finding: no reader says the mixed state: the header cell holds the focus, and its name carries only the count."
     },
     {
       "id": "space-check-all",

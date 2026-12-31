@@ -647,7 +647,7 @@ export class SharedDemoGridPage {
   async layoutMetrics(rows: number): Promise<LayoutMetrics> {
     return this.grid.evaluate((grid, rowCount) => {
       const { hot } = window as unknown as SharedDemoWindow;
-      const holder = grid.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = grid.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const root = grid.querySelector('.handsontable') as HTMLElement;
       const height = (selector: string) => (grid.querySelector(selector) as HTMLElement | null)?.offsetHeight ?? -1;
       const width = (selector: string) => (grid.querySelector(selector) as HTMLElement | null)?.offsetWidth ?? -1;

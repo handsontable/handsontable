@@ -91,6 +91,19 @@ test('a source index is mapped through the rendered window before it indexes the
   assert.match(finder, /aria-rowindex/, 'the row mapping must read the rows\' absolute aria-rowindex');
   assert.match(finder, /\.ht_master tbody tr/,
     'the mapping must read the master overlay, which carries the same window as the header overlays');
+  assert.match(finder, /\.ht_clone_inline_start tbody tr/,
+    'the row mapping must fall back to the rows that hold the row headers: the grid gives each row one '
+    + 'copy with a row role and its aria-rowindex, and with no columns between the frozen ones that copy '
+    + 'is not the master\'s');
+  assert.match(finder, /hasAttribute\('aria-rowindex'\)/,
+    'the row mapping must read whichever copy carries aria-rowindex: the master\'s row when there are '
+    + 'columns between the frozen ones, the inline-start overlay\'s row otherwise');
+  // A grep for the attribute alone passes with the branches swapped: pin that the master's rows win
+  // whenever any of them carries the index, and the row header rows are the fallback.
+  assert.match(finder,
+    /rows\.some\(row => row\.hasAttribute\('aria-rowindex'\)\)[^?]*\?\s*rows\s*:\s*rowHeaderRows/,
+    'the row mapping must read the master\'s rows when they carry aria-rowindex, and fall back to the '
+    + 'inline-start overlay\'s rows only when they do not');
   assert.doesNotMatch(finder, /thead tr:last-child/,
     'the mapping must not be read off the header row — a header\'s aria-colindex restarts at the '
     + 'window, which is the very thing being corrected for');

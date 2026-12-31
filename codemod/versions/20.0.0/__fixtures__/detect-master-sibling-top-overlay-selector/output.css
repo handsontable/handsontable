@@ -1,0 +1,9 @@
+/* TODO(handsontable-codemod 20.0.0/master-sibling-top-overlay-selector): Replace this sibling selector with one that names the overlay, such as .handsontable.ht_clone_top. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-top-overlays-stand-before-the-main-table-in-the-dom */
+.ht_master ~ .ht_clone_top th {
+  font-weight: 600;
+}
+
+/* TODO(handsontable-codemod 20.0.0/master-sibling-top-overlay-selector): Replace this sibling selector with one that names the overlay, such as .handsontable.ht_clone_top. See https://handsontable.com/docs/javascript-data-grid/migration-from-19.0-to-20.0#the-top-overlays-stand-before-the-main-table-in-the-dom */
+.handsontable .ht_master + .ht_clone_top_inline_start_corner {
+  border-bottom: 1px solid #ccc;
+}

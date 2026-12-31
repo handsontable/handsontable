@@ -666,11 +666,11 @@ describe('Selection using mouse interaction', () => {
       }
     });
 
-    spec().$container.find('tr:eq(1) td:eq(0)').simulate('mousedown');
-    spec().$container.find('tr:eq(1) td:eq(1)').simulate('mouseover');
-    spec().$container.find('tr:eq(2) td:eq(3)').simulate('mouseover');
+    spec().$container.find('.ht_master tr:eq(1) td:eq(0)').simulate('mousedown');
+    spec().$container.find('.ht_master tr:eq(1) td:eq(1)').simulate('mouseover');
+    spec().$container.find('.ht_master tr:eq(2) td:eq(3)').simulate('mouseover');
 
-    spec().$container.find('tr:eq(2) td:eq(3)').simulate('mouseup');
+    spec().$container.find('.ht_master tr:eq(2) td:eq(3)').simulate('mouseup');
 
     expect(getSelected()).toEqual([[0, 0, 1, 3]]);
     expect(`
@@ -788,7 +788,7 @@ describe('Selection using mouse interaction', () => {
       viewportColumnRenderingOffset: 10,
     });
 
-    spec().$container.find('thead th:eq(0)').simulate('mousedown');
+    spec().$container.find('.ht_master thead th:eq(0)').simulate('mousedown');
 
     expect(getSelected()).toEqual([[-1, 0, 9, 0]]);
     expect(`
@@ -819,11 +819,11 @@ describe('Selection using mouse interaction', () => {
       viewportColumnRenderingOffset: 10,
     });
 
-    spec().$container.find('thead th:eq(3)').simulate('mousedown');
+    spec().$container.find('.ht_master thead th:eq(3)').simulate('mousedown');
 
     await keyDown('control/meta');
 
-    await mouseDown(spec().$container.find('tr:eq(2) th:eq(0)')[0]);
+    await mouseDown(spec().$container.find('.ht_master tr:eq(2) th:eq(0)')[0]);
 
     await keyUp('control/meta');
 
@@ -862,8 +862,8 @@ describe('Selection using mouse interaction', () => {
 
     await keyDown('control/meta');
 
-    await mouseDown(spec().$container.find('thead th:eq(3)')[0]);
-    await mouseDown(spec().$container.find('tr:eq(3) th:eq(0)')[0]);
+    await mouseDown(spec().$container.find('.ht_master thead th:eq(3)')[0]);
+    await mouseDown(spec().$container.find('.ht_master tr:eq(3) th:eq(0)')[0]);
 
     await keyUp('control/meta');
 
@@ -1043,7 +1043,7 @@ describe('Selection using mouse interaction', () => {
       rowHeaders: true
     });
 
-    spec().$container.find('tr:eq(2) th:eq(0)').simulate('mousedown');
+    spec().$container.find('.ht_master tr:eq(2) th:eq(0)').simulate('mousedown');
 
     expect(getSelected()).toEqual([[1, -1, 1, 4]]);
     expect(`
@@ -1104,7 +1104,7 @@ describe('Selection using mouse interaction', () => {
       rowHeaders: true
     });
 
-    spec().$container.find('thead').find('th').eq(0).simulate('mousedown');
+    spec().$container.find('.ht_master thead').find('th').eq(0).simulate('mousedown');
 
     expect(getSelected()).toEqual([[-1, -1, 4, 4]]);
     expect(`

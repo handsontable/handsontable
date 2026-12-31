@@ -12,7 +12,7 @@
       "id": "tab-add-sheet",
       "action": {"press": "Tab"},
       "expect": [["add sheet"]],
-      "note": "Tab leaves the grid for the bar's first control, the add sheet button. VoiceOver with WebKit said nothing on this first key, as on the first key of other scenarios."
+      "note": "Tab leaves the grid for the bar's first control, the add sheet button."
     },
     {
       "id": "tab-all-sheets",

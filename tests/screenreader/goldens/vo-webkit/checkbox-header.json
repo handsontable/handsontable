@@ -3,17 +3,17 @@
   "scenario": "checkbox-header",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-11-24T11:21:15.126Z"
+    "at": "2026-12-18T10:56:05.696Z"
   },
   "steps": {
-    "arrow-up-to-header": "",
+    "arrow-up-to-header": "check all 1 of 5 checked done",
     "space-check-all": "check all 5 of 5 checked done",
     "space-uncheck-all": "check all 0 of 5 checked done",
     "arrow-down-to-cell": "check all 0 of 5 checked done unchecked",
-    "space-check-one": "check all 1 of 5 checked done checked",
+    "space-check-one": "",
     "arrow-up-header-mixed": "check all 1 of 5 checked done"
   }
 }

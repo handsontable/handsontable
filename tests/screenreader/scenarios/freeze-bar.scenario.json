@@ -11,7 +11,7 @@
       "id": "f6-to-first-bar",
       "action": {"press": "F6"},
       "expect": [["frozen columns at the start"], ["2"]],
-      "note": "F6 in the grid moves the focus to the first freeze bar, a separator next to the grid named by its edge, with the frozen count as its value (2 columns, 2 rows on this page). Finding (known): VoiceOver with Chromium says nothing on the first key of the page. Finding: VoiceOver with WebKit reads the name without the value in some runs, and nothing in others."
+      "note": "F6 in the grid moves the focus to the first freeze bar, a separator next to the grid named by its edge, with the frozen count as its value (2 columns, 2 rows on this page). Finding: VoiceOver with WebKit reads the name without the value in some runs, and nothing in others."
     },
     {
       "id": "arrow-grow",

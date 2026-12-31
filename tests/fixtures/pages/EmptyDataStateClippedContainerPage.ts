@@ -96,7 +96,7 @@ export class EmptyDataStateClippedContainerPage {
       const root = (window as unknown as { hot: { rootElement: HTMLElement } }).hot.rootElement
         .getBoundingClientRect();
       const toolbar = document.querySelector('[data-testid="toolbar"]')!.getBoundingClientRect();
-      const holder = document.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = document.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const pagination = document.querySelector('.ht-pagination');
 
       return {

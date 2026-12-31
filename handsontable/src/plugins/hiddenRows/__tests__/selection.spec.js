@@ -249,7 +249,7 @@ describe('HiddenRows', () => {
       $headerA.simulate('mouseover');
       $headerA.simulate('mouseup');
 
-      const $wtBorderAreas = spec().$container.find('.wtBorder.area');
+      const $wtBorderAreas = spec().$container.find('.ht_master .wtBorder.area');
       const $topBorderArea = $wtBorderAreas.eq(0);
       const $leftBorderArea = $wtBorderAreas.eq(1);
 

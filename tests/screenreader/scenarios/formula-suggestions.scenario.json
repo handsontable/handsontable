@@ -13,7 +13,7 @@
       "id": "open-editor",
       "action": {"press": "Enter"},
       "expect": [["formula editor"]],
-      "note": "Enter opens the formula editor on C1, which holds `=A1+B1`. VoiceOver with WebKit says nothing on this first key after it enters the page, as on other pages."
+      "note": "Enter opens the formula editor on C1, which holds `=A1+B1`."
     },
     {
       "id": "select-all",

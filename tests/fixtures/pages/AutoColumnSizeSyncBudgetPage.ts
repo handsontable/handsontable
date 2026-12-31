@@ -346,7 +346,7 @@ export class AutoColumnSizeSyncBudgetPage {
   async onScreenColumns(): Promise<number[]> {
     return this.page.evaluate(() => {
       const { hot } = window as unknown as FixtureWindow;
-      const holder = hot.rootElement.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = hot.rootElement.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const box = holder.getBoundingClientRect();
       const visibleStart = box.left;
       const visibleEnd = box.left + holder.clientWidth;
@@ -429,7 +429,7 @@ export class AutoColumnSizeSyncBudgetPage {
     return this.page.evaluate(() => {
       const { hot } = window as unknown as FixtureWindow;
 
-      return (hot.rootElement.querySelector('.ht_master .wtHolder') as HTMLElement).scrollWidth;
+      return (hot.rootElement.querySelector('.ht_master > .wtHolder') as HTMLElement).scrollWidth;
     });
   }
 
@@ -484,7 +484,7 @@ export class AutoColumnSizeSyncBudgetPage {
     return this.page.evaluate(([visualRow, visualColumn]) => {
       const { hot } = window as unknown as FixtureWindow;
       const cell = (hot as unknown as { getCell(r: number, c: number): HTMLElement | null }).getCell(visualRow, visualColumn);
-      const holder = hot.rootElement.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const holder = hot.rootElement.querySelector('.ht_master > .wtHolder') as HTMLElement;
 
       if (cell === null) {
         return false;

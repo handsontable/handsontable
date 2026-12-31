@@ -244,7 +244,7 @@ export class GridLayoutsPage {
 
     await this.page.mouse.move(0, 0);
 
-    await this.grid.locator('.ht_master .wtHolder').evaluate((holder, value) => {
+    await this.grid.locator('.ht_master > .wtHolder').evaluate((holder, value) => {
       holder.scrollTo(value, value);
     }, offset);
 

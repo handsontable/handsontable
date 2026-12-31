@@ -3,14 +3,14 @@
   "scenario": "filters-by-condition",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T09:06:12.433Z"
+    "at": "2026-12-18T10:46:44.936Z"
   },
   "steps": {
-    "open-menu": "",
-    "tab-to-condition": "n filter by condition list box pop up collapsed combo box menu column menu 9 items",
+    "open-menu": "clear column menu item group 4 of 9 menu column menu 9 items",
+    "tab-to-condition": "n filter by condition list box pop up collapsed combo box",
     "open-conditions": "",
     "arrow-down-is-empty": "is empty 2 of 10",
     "arrow-down-is-not-empty": "is not empty 3 of 10",

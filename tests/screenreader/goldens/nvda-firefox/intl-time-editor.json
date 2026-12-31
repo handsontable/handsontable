@@ -6,13 +6,13 @@
     "screenReader": "NVDA 0.2.1-2026.2",
     "browser": "firefox 153.0",
     "platform": "win32 10.0.26100",
-    "at": "2026-11-23T11:02:37.734Z"
+    "at": "2026-12-04T07:58:06.608Z"
   },
   "steps": {
     "arrive-on-time": "09 30 am row 1 column 3 c row 1 grouping multi line hours spin button 09",
     "open-editor": "",
     "type-time": "01 am slash pm edit has auto complete am",
-    "commit-time": "",
+    "commit-time": "10 15 am row 2 column 3 c row 2 grouping multi line hours spin button 10",
     "back-to-committed": "11 45 am row 1 column 3 c row 1 grouping multi line hours spin button 11"
   }
 }

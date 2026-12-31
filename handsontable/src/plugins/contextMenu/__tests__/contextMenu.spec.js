@@ -106,7 +106,7 @@ describe('ContextMenu', () => {
       const bLM = cs ? (parseFloat(cs.borderLeftWidth) || 0) : 0;
       const bRM = cs ? (parseFloat(cs.borderRightWidth) || 0) : 0;
 
-      expect($menu.find('.wtHider').width()).toEqual(215);
+      expect($menu.find('.ht_master .wtHider').width()).toEqual(215);
       expect($menu.width()).toEqual(215 + bLM + bRM);
     });
 
@@ -129,7 +129,7 @@ describe('ContextMenu', () => {
       await contextMenu();
       await sleep(300);
 
-      expect($menu.find('.wtHider').width()).toBeGreaterThanOrEqual(355);
+      expect($menu.find('.ht_master .wtHider').width()).toBeGreaterThanOrEqual(355);
     });
 
     it('should display a submenu with the minimum width', async() => {
@@ -162,7 +162,7 @@ describe('ContextMenu', () => {
 
       const $contextSubMenu = $(`.htContextMenuSub_${$item.text()}`);
 
-      expect($contextSubMenu.find('.wtHider').width()).toEqual(215);
+      expect($contextSubMenu.find('.ht_master .wtHider').width()).toEqual(215);
     });
   });
 
@@ -409,7 +409,7 @@ describe('ContextMenu', () => {
 
       await selectCell(0, 0);
 
-      spec().$container.find('.wtBorder.current:eq(0)').simulate('contextmenu');
+      spec().$container.find('.ht_master .wtBorder.current:eq(0)').simulate('contextmenu');
 
       expect($('.htContextMenu').is(':visible')).toBe(true);
     });
@@ -1916,11 +1916,11 @@ describe('ContextMenu', () => {
         rowHeaders: true
       });
 
-      spec().$container.find('thead tr:eq(0) th:eq(1)').simulate('mousedown');
-      spec().$container.find('thead tr:eq(0) th:eq(2)').simulate('mouseover');
-      spec().$container.find('thead tr:eq(0) th:eq(3)').simulate('mouseover');
-      spec().$container.find('thead tr:eq(0) th:eq(3)').simulate('mousemove');
-      spec().$container.find('thead tr:eq(0) th:eq(3)').simulate('mouseup');
+      spec().$container.find('.ht_master thead tr:eq(0) th:eq(1)').simulate('mousedown');
+      spec().$container.find('.ht_master thead tr:eq(0) th:eq(2)').simulate('mouseover');
+      spec().$container.find('.ht_master thead tr:eq(0) th:eq(3)').simulate('mouseover');
+      spec().$container.find('.ht_master thead tr:eq(0) th:eq(3)').simulate('mousemove');
+      spec().$container.find('.ht_master thead tr:eq(0) th:eq(3)').simulate('mouseup');
 
       await contextMenu();
 

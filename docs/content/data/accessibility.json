@@ -140,12 +140,6 @@
       "reportRef": null
     },
     {
-      "id": "overlay-tree",
-      "text": "A grid with headers exposes its column headers after the data rows and each row twice, so a screen reader can announce the wrong row number or header name.",
-      "criteria": ["1.3.1", "1.3.2"],
-      "reportRef": null
-    },
-    {
       "id": "menu-structure",
       "text": "The context menu and the column menu do not expose a valid menu structure, so some screen readers announce them as a table.",
       "criteria": ["1.3.1", "4.1.2"],
@@ -190,6 +184,24 @@
     {
       "id": "frozen-header-name",
       "text": "When you select a cell in a frozen row or column, NVDA might announce the wrong column header name.",
+      "criteria": [],
+      "reportRef": null
+    },
+    {
+      "id": "frozen-column-position",
+      "text": "In Firefox, NVDA reads a cell of a frozen column without its row and column position.",
+      "criteria": [],
+      "reportRef": null
+    },
+    {
+      "id": "firefox-cell-move",
+      "text": "In Firefox, NVDA does not say \"selected\" when you move to another cell, and in browse mode it stops on a blank line after each row of a grid that renders only part of its rows.",
+      "criteria": [],
+      "reportRef": null
+    },
+    {
+      "id": "header-read-twice",
+      "text": "When you read the grid cell by cell with the VoiceOver cursor, VoiceOver says the column header twice.",
       "criteria": [],
       "reportRef": null
     },

@@ -95,7 +95,7 @@ export class ScrollOwnerChangeListenersPage {
   async verticalOffsets(): Promise<{ master: number, rowHeaders: number }> {
     return this.page.evaluate(() => {
       const root = (window as any).hot.rootElement as HTMLElement;
-      const master = root.querySelector('.ht_master .wtHolder') as HTMLElement;
+      const master = root.querySelector('.ht_master > .wtHolder') as HTMLElement;
       const rowHeaders = root.querySelector('.ht_clone_inline_start .wtHolder') as HTMLElement;
 
       return { master: master.scrollTop, rowHeaders: rowHeaders.scrollTop };

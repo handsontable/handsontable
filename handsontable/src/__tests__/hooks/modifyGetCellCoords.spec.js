@@ -86,13 +86,13 @@ describe('Hook', () => {
         }
       });
 
-      await mouseDoubleClick(spec().$container.find('tr:eq(1) td:eq(1)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(1) td:eq(1)'));
 
       let editor = getActiveEditor();
 
       expect(editor.isOpened()).toBe(true);
       expect(editor.isInFullEditMode()).toBe(true);
-      expect(editor.TD).toBe(spec().$container.find('tr:eq(2) td:eq(0)')[0]);
+      expect(editor.TD).toBe(spec().$container.find('.ht_master tr:eq(2) td:eq(0)')[0]);
       expect(spec().$container.find('.handsontableInputHolder textarea').val()).toEqual('A2');
 
       // Closing the editor.
@@ -103,13 +103,13 @@ describe('Hook', () => {
       expect(editor.isOpened()).toBe(false);
       expect(editor.isInFullEditMode()).toBe(false);
 
-      await mouseDoubleClick(spec().$container.find('tr:eq(1) td:eq(2)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(1) td:eq(2)'));
 
       editor = getActiveEditor();
 
       expect(editor.isOpened()).toBe(true);
       expect(editor.isInFullEditMode()).toBe(true);
-      expect(editor.TD).toBe(spec().$container.find('tr:eq(2) td:eq(2)')[0]);
+      expect(editor.TD).toBe(spec().$container.find('.ht_master tr:eq(2) td:eq(2)')[0]);
       expect(spec().$container.find('.handsontableInputHolder textarea').val()).toEqual('C2');
     });
 
@@ -136,13 +136,13 @@ describe('Hook', () => {
         }
       });
 
-      await mouseDoubleClick(spec().$container.find('tr:eq(1) td:eq(1)'));
+      await mouseDoubleClick(spec().$container.find('.ht_master tr:eq(1) td:eq(1)'));
 
       const editor = getActiveEditor();
 
       expect(editor.isOpened()).toBe(true);
       expect(editor.isInFullEditMode()).toBe(true);
-      expect(editor.TD).toBe(spec().$container.find('tr:eq(2) td:eq(0)')[0]);
+      expect(editor.TD).toBe(spec().$container.find('.ht_master tr:eq(2) td:eq(0)')[0]);
       expect(editor.select).toBe(spec().$container.find('select')[0]);
       expect(editor.select.length).toBe(4);
       expect(editor.select.value).toBe('three');
