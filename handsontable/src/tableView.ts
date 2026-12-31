@@ -754,8 +754,9 @@ class TableView {
    * it at the old range.
    *
    * @param {Function} changeRowHeights The callback.
+   * @returns {boolean} `true` when it scrolled, so the cells drawn now are at the wrong place until the next draw.
    */
-  keepFirstVisibleRowInPlace(changeRowHeights: () => void): void {
+  keepFirstVisibleRowInPlace(changeRowHeights: () => void): boolean {
     const { wtOverlays: { topOverlay }, wtViewport } = this._wt;
     const firstScrolledRow = this._wt.wtSettings.getSetting<number>('fixedRowsTop');
 
@@ -779,6 +780,8 @@ class TableView {
       this.adjustElementsSize(true);
       topOverlay.setScrollPosition(scrollPosition + heightChange);
     }
+
+    return heightChange !== 0;
   }
 
   /**

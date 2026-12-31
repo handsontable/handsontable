@@ -15,6 +15,14 @@ The `stretchColumns` plugin grows columns to fill available width. Read this bef
 - **Measure the viewport with the stretched widths hidden.** `StretchCalculator#measureViewportWidth` sets `#isMeasuringViewport`, and `getStretchedWidth()` answers `null` while it is set. When the window owns the horizontal axis, `Viewport#measureWorkspaceWidth` sums the columns live through `modifyColWidth` to choose between the holder's width and the document's client width; with the previous stretched widths in that sum a shrink reads the OLD viewport back, falls through to the document width, and the columns overshoot the root by the page margins for good (review finding on #13493). The old `clear()` before measuring hid this by accident. The flag is safe because `getViewportWidth()` never resolves the layout snapshot (and so never builds the width cache) while this plugin's hook makes the column widths non-uniform.
 - **Do not reintroduce `clear()` + per-column `setValueAtIndex()`.** Each of those calls fires `change`; the single `setValues()` is what keeps "one real change → one notification" true.
 
+## AutoRowSize asks for a second pass
+
+`recalculateWidths()` runs `refreshStretching()` again inside the same render. AutoRowSize calls it after it measured the
+rows at the widths of the first pass, because the new heights can add or remove the vertical scrollbar. So
+`beforeStretchingColumnWidth` can run twice per column in a render that changed the widths. An unchanged render keeps
+its single pass. After `loadData()` and at init it is called before the first render, because the rows have to be
+measured at the stretched widths. Details: `../autoRowSize/AGENTS.md`, "Stretched columns are measured after StretchColumns".
+
 ## Where to look next
 
 - Strategy implementations: `strategies/`.

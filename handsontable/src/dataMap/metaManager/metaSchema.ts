@@ -983,7 +983,8 @@ export default (): Record<string, unknown> => {
      *
      * The rows past `syncLimit` are measured after the grid is rendered, and their heights are applied
      * together, when the last row is measured. Until then, a row that has not been on the screen keeps its previous
-     * height, which is the default height in a new grid.
+     * height, which is the default height in a new grid. After a column resize, or a change of the column widths
+     * that [`stretchH`](#stretchH) sets, the rows within `syncLimit` that are off the screen are measured this way too.
      *
      * Unlike [`colWidths`](#colWidths), which switches [`AutoColumnSize`](@/api/autoColumnSize.md)
      * off, the [`rowHeights`](#rowHeights) option does **not** disable this plugin. A height set

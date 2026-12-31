@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AutoRowSize column width change e2e fixture</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the
+    // Playwright projects, mapped through fixed allowlists to LITERALS so a
+    // crafted param can never be reflected into the document — no XSS. An
+    // ABSENT param keeps the default (main / plain UMD) so the fixture stays
+    // browsable by hand; an unknown value THROWS instead of falling back.
+    const htParams = new URLSearchParams(location.search);
+
+    window.htTheme = ({ main: 'main', horizon: 'horizon', classic: 'classic' })[htParams.get('theme') ?? 'main'];
+    if (!window.htTheme) {
+      throw new Error('Unknown ?theme= value: ' + JSON.stringify(htParams.get('theme')));
+    }
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+    window.htBundle = ({ umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' })[htParams.get('bundle') ?? 'umd'];
+    if (!window.htBundle) {
+      throw new Error('Unknown ?bundle= value: ' + JSON.stringify(htParams.get('bundle')));
+    }
+  </script>
+  <style>
+    body { font-family: sans-serif; margin: 1rem; }
+  </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    A grid with AutoRowSize whose columns change width: by a drag of a column edge, or by `stretchH` when the
+    host element changes width. The last column wraps once it is narrow, so every row changes its height.
+  -->
+  <div id="host" style="width: 1000px">
+    <div id="grid" data-testid="grid"></div>
+  </div>
+
+  <script>
+    // The bundle under test, selected above from the sanitized allowlist. The
+    // closing tag is split so the HTML parser does not end THIS script block.
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    const container = document.querySelector('[data-testid="grid"]');
+
+    container.className = `ht-theme-${window.htTheme}`;
+    window.renderCount = 0;
+
+    /**
+     * Builds the data. The first column holds the index of the row.
+     *
+     * @param {number} rows The number of rows.
+     * @param {string} text The text of the last column.
+     * @param {number} [columns] The number of columns.
+     * @returns {Array[]}
+     */
+    window.buildData = (rows, text, columns = 4) => Array.from({ length: rows }, (_, row) => [
+      row, ...Array(columns - 2).fill('b'), text,
+    ]);
+
+    /**
+     * Builds the grid.
+     *
+     * @param {object} options The options.
+     * @param {number} options.rows The number of rows.
+     * @param {string} options.text The text of the last column.
+     * @param {number} [options.columns] The number of columns.
+     * @param {number} [options.tallFromWidth] When set, the last column draws a block that is tall once the
+     * column is at least this wide, and short below it: the reverse of a text.
+     * @param {object} options.settings Grid settings to add.
+     */
+    window.buildGrid = function({ rows, text, columns, tallFromWidth, settings }) {
+      const columnSettings = {};
+
+      if (tallFromWidth !== undefined) {
+        columnSettings.cells = (row, column) => (column === 3 ? {
+          renderer(hot, td) {
+            const block = document.createElement('div');
+
+            block.style.height = hot.getColWidth(3) >= tallFromWidth ? '90px' : '10px';
+            td.replaceChildren(block);
+          },
+        } : {});
+      }
+
+      window.hot = new Handsontable(container, {
+        data: window.buildData(rows, text, columns),
+        height: 400,
+        rowHeaders: true,
+        colHeaders: true,
+        autoRowSize: true,
+        autoColumnSize: false,
+        licenseKey: window.htTestLicenseKey,
+        afterRender() {
+          window.renderCount += 1;
+        },
+        ...columnSettings,
+        ...settings,
+      });
+    };
+  </script>
+</body>
+</html>
