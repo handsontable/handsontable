@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed `autoRowSize` moving a scrolled grid to other rows after a column got narrower, and measuring wrong row heights when `stretchH` changed the column widths.",
+  "type": "fixed",
+  "issueOrPR": 14747,
+  "breaking": false,
+  "framework": "none"
+}
