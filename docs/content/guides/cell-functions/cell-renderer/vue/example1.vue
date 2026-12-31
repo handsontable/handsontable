@@ -55,8 +55,6 @@ const hotSettings = ref<GridSettings>({
     { renderer: componentRenderer },
   ],
   colWidths: 250,
-  autoRowSize: false,
-  autoColumnSize: false,
   height: 'auto',
   autoWrapRow: true,
   autoWrapCol: true,

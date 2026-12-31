@@ -1,10 +1,11 @@
 # Wrapper E2E (React / Angular / Vue) (reference)
 
-Wrapper functional tests drive the wrapper example apps (not a static demo) in a real browser. Same rules as core E2E, plus the gotchas below. No Playwright wrapper spec exists yet: `tests/e2e/` has no `wrappers/` directory, and the suite's one web server (`tests/support/static-server.mjs`) serves static files from the repo root, not a running example app. Put the first one under `tests/e2e/wrappers/<framework>/`.
+Wrapper functional tests run in `tests/e2e/wrappers/<framework>/` through `tests/playwright-wrappers.config.ts`. Same rules as core E2E, plus the gotchas below. How to build, run, and name the files: `tests/AGENTS.md`, "Wrapper specs". The first one to copy from is `tests/e2e/wrappers/react/component-autosize.spec.ts`.
 
 ## Driving the app
 
-- Serve the wrapper's example app (`examples/next/visual-tests/<framework>/demo`, or a purpose-built one) and point the page object at it. Add `data-testid` to the wrapper component and its controls.
+- The web server (`tests/support/static-server.mjs`) serves static files from the repo root, not a running example app. A React fixture is a page with script tags that loads the React, Handsontable, and wrapper UMD builds. Angular and Vue have no fixture yet: add a project to the config and a job step for the first one.
+- Add `data-testid` to the wrapper component and its controls.
 - One mounted instance per test; reset via navigation.
 
 ## React

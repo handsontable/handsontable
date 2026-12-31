@@ -20,7 +20,7 @@ on:
       # 'true' only when the respective job actually built + uploaded its
       # artifact (empty when scope-skipped). Consumers must gate `hot-prebuilt`
       # on the SPECIFIC artifacts they download — the module succeeding does not
-      # imply both bundles exist (e.g. a wrappers-only PR builds ES+CJS only).
+      # imply both bundles exist (e.g. a pull request that changes only the Vue wrapper builds ES+CJS only).
       umd-built:
         description: "'true' when the UMD artifact was produced"
         value: ${{ jobs.umd.outputs.built }}

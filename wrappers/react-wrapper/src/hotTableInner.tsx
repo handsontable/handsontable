@@ -10,12 +10,12 @@ import React, {
 import Handsontable from 'handsontable/base';
 import PropTypes from 'prop-types';
 import { ForwardedSettings, SettingsMapper } from './settingsMapper';
-import { RenderersPortalManager } from './renderersPortalManager';
+import { RenderersPortalManager, RenderersPortalManagerRef } from './renderersPortalManager';
+import { createGhostCells } from './ghostCells';
 import { HotColumn, isHotColumn } from './hotColumn';
 import { HotEditorHooks, HotTableProps, HotTableRef } from './types';
 import {
   HOT_DESTROYED_WARNING,
-  AUTOSIZE_WARNING,
   areEquivalentSettingsValue,
   copySettingsValue,
   EDITOR_PORTAL_HOST_CLASSNAME,
@@ -66,6 +66,11 @@ const HotTableInner = forwardRef<
   const editorPortalHostRef = useRef<HTMLElement | null>(null);
 
   /**
+   * Renders the component portals of the cells the auto-size plugins measure.
+   */
+  const ghostPortalManagerRef = useRef<RenderersPortalManagerRef>(null);
+
+  /**
    * Reference to the previous props object.
    */
   const prevProps = useRef<HotTableProps>();
@@ -113,13 +118,6 @@ const HotTableInner = forwardRef<
   const isHotInstanceDestroyed = useCallback((): boolean => {
     return !__hotInstance.current || __hotInstance.current.isDestroyed;
   }, [__hotInstance]);
-
-  /**
-   * Clear both the editor and the renderer cache.
-   */
-  const clearCache = useCallback((): void => {
-    context.componentRendererColumns.clear();
-  }, [context]);
 
   /**
    * Get the `Document` object corresponding to the main component element.
@@ -207,7 +205,6 @@ const HotTableInner = forwardRef<
 
     if (props.renderer) {
       newSettings.renderer = context.getRendererWrapper(props.renderer);
-      context.componentRendererColumns.set('global', true);
     } else if (props.hotRenderer) {
       newSettings.renderer = props.hotRenderer;
     } else {
@@ -230,25 +227,6 @@ const HotTableInner = forwardRef<
     namedGlobalEditor.current = editorSetting !== undefined;
 
     return newSettings;
-  };
-
-  /**
-   * Detect if `autoRowSize` or `autoColumnSize` is defined, and if so, throw an incompatibility warning.
-   *
-   * @param {Handsontable | null} hotInstance The Handsontable instance to check.
-   */
-  const displayAutoSizeWarning = (hotInstance: Handsontable | null): void => {
-    if (
-      hotInstance &&
-      (
-        hotInstance.getPlugin('autoRowSize')?.enabled ||
-        hotInstance.getPlugin('autoColumnSize')?.enabled
-      )
-    ) {
-      if (context.componentRendererColumns.size > 0) {
-        warn(AUTOSIZE_WARNING);
-      }
-    }
   };
 
   /**
@@ -292,6 +270,11 @@ const HotTableInner = forwardRef<
       context.pushCellPortalsIntoPortalManager();
     });
 
+    context.setGhostCells(createGhostCells(
+      __hotInstance.current,
+      portals => ghostPortalManagerRef.current?.(portals)
+    ));
+
     __hotInstance.current.init();
 
     const portalHost = editorPortalHostRef.current;
@@ -305,8 +288,6 @@ const HotTableInner = forwardRef<
       warn(MISSING_ROOT_PORTAL_WARNING);
     }
 
-    displayAutoSizeWarning(__hotInstance.current);
-
     if (!displayObsoleteRenderersEditorsWarning(props.children)) {
       displayChildrenOfTypeWarning(props.children, HotColumn);
     }
@@ -316,7 +297,6 @@ const HotTableInner = forwardRef<
      */
     return () => {
       editorPortalHostRef.current?.remove();
-      clearCache();
       getHotInstance()?.destroy();
     };
   }, []);
@@ -325,8 +305,6 @@ const HotTableInner = forwardRef<
    * Logic performed after the component update.
    */
   useUpdateEffect((): void => {
-    clearCache();
-
     const hotInstance = getHotInstance();
 
     // React guarantees child effects run before parent effects on each
@@ -344,7 +322,6 @@ const HotTableInner = forwardRef<
 
     hotInstance?.updateSettings(newGlobalSettings, false);
 
-    displayAutoSizeWarning(hotInstance);
     displayObsoleteRenderersEditorsWarning(props.children);
   });
 
@@ -386,7 +363,9 @@ const HotTableInner = forwardRef<
       >
         {hotColumnWrapped}
       </div>
-      <RenderersPortalManager ref={context.setRenderersPortalManagerRef} />
+      <RenderersPortalManager ref={ghostPortalManagerRef} />
+      <RenderersPortalManager ref={context.setRenderersPortalManagerRef}
+        onCommit={context.remeasureChangedContent} />
       <EditorContextProvider hooksRef={globalEditorHooksRef}
         hotCustomEditorInstanceRef={globalEditorClassInstance}>
         {editorPortal}

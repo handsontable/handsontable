@@ -111,7 +111,8 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       run-all: ${{ needs.checks.outputs.run-all == 'true' }}
-      run-umd: ${{ needs.checks.outputs.build-handsontable-umd == 'true' }}
+      # The React wrapper's browser specs load the UMD bundle too (Integration / React in the browser).
+      run-umd: ${{ needs.checks.outputs.build-handsontable-umd == 'true' || needs.checks.outputs.test-react-wrapper == 'true' }}
       run-es-cjs: ${{ needs.checks.outputs.build-handsontable-es-cjs == 'true' }}
     secrets: inherit
 

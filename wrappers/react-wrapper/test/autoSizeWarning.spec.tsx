@@ -8,201 +8,40 @@ import {
   mountComponent,
   RendererComponent
 } from './_helpers';
-import { AUTOSIZE_WARNING } from '../src/helpers';
 import { TEST_LICENSE_KEY } from './licenseKey';
 
 registerAllModules();
 
-describe('`autoRowSize`/`autoColumns` warning', () => {
-  it('should recognize whether `autoRowSize` or `autoColumnSize` is enabled and throw a warning, if a global component-based renderer' +
-    'is defined (using the default Handsontable settings - autoColumnSize is enabled by default)', async() => {
+describe('Component-based renderers with `autoRowSize` or `autoColumnSize`', () => {
+  const defaults = {
+    licenseKey: TEST_LICENSE_KEY,
+    data: createSpreadsheetData(3, 3),
+    width: 300,
+    height: 300,
+    init() {
+      mockElementDimensions(this.rootElement, 300, 300);
+    },
+  };
+
+  beforeEach(() => {
     console.warn = jest.fn();
-
-    mountComponent((
-      <HotTable licenseKey={TEST_LICENSE_KEY}
-        id="test-hot"
-        data={createSpreadsheetData(3, 2)}
-        width={300}
-        height={300}
-        init={function() {
-          mockElementDimensions(this.rootElement, 300, 300);
-        }}
-        renderer={RendererComponent}/>
-    ));
-
-    expect(console.warn).toHaveBeenCalledWith(AUTOSIZE_WARNING);
   });
 
-  it('should recognize whether `autoRowSize` or `autoColumnSize` is enabled and throw a warning, if a global component-based renderer' +
-    'is defined', async() => {
-    console.warn = jest.fn();
+  it('should not warn about a global component-based renderer', () => {
+    mountComponent(<HotTable {...defaults} autoRowSize={true} autoColumnSize={true} renderer={RendererComponent}/>);
 
-    mountComponent((
-      <HotTable licenseKey={TEST_LICENSE_KEY}
-        id="test-hot"
-        data={createSpreadsheetData(3, 2)}
-        width={300}
-        height={300}
-        autoRowSize={false}
-        autoColumnSize={true}
-        init={function() {
-          mockElementDimensions(this.rootElement, 300, 300);
-        }}
-        renderer={RendererComponent}/>
-    ));
-
-    expect(console.warn).toHaveBeenCalledWith(AUTOSIZE_WARNING);
+    expect(console.warn).not.toHaveBeenCalled();
   });
 
-  it('should recognize whether `autoRowSize` or `autoColumnSize` is enabled and throw a warning, if a ' +
-    'component-based renderer is defined for any column (using the default Handsontable settings - ' +
-    'autoColumnSize enabled by default)', async() => {
-    console.warn = jest.fn();
-
+  it('should not warn about a component-based renderer of a column', () => {
     mountComponent((
-      <HotTable licenseKey={TEST_LICENSE_KEY}
-        id="test-hot"
-        data={createSpreadsheetData(3, 3)}
-        width={300}
-        height={300}
-        init={function() {
-          mockElementDimensions(this.rootElement, 300, 300);
-        }}>
+      <HotTable {...defaults} autoRowSize={true} autoColumnSize={true}>
         <HotColumn/>
         <HotColumn renderer={RendererComponent}/>
         <HotColumn/>
       </HotTable>
     ));
 
-    expect(console.warn).toHaveBeenCalledWith(AUTOSIZE_WARNING);
-  });
-
-  it('should recognize whether `autoRowSize` or `autoColumnSize` is enabled and throw a warning, if a component-based renderer' +
-    'is defined for any column', async() => {
-    console.warn = jest.fn();
-
-    mountComponent((
-      <HotTable licenseKey={TEST_LICENSE_KEY}
-        id="test-hot"
-        data={createSpreadsheetData(3, 3)}
-        width={300}
-        height={300}
-        autoColumnSize={false}
-        autoRowSize={true}
-        init={function() {
-          mockElementDimensions(this.rootElement, 300, 300);
-        }}>
-        <HotColumn/>
-        <HotColumn renderer={RendererComponent}/>
-        <HotColumn/>
-      </HotTable>
-    ));
-
-    expect(console.warn).toHaveBeenCalledWith(AUTOSIZE_WARNING);
-  });
-
-  it('should throw a warning, when `autoRowSize` or `autoColumnSize` is defined, and both function-based and component-based renderers are defined', async() => {
-    console.warn = jest.fn();
-
-    mountComponent((
-      <HotTable licenseKey={TEST_LICENSE_KEY}
-        id="test-hot"
-        data={createSpreadsheetData(3, 3)}
-        width={300}
-        height={300}
-        autoRowSize={false}
-        autoColumnSize={true}
-        columns={function(columnIndex) {
-          return {
-            renderer() {}
-          };
-        }}
-        init={function() {
-          mockElementDimensions(this.rootElement, 300, 300);
-        }}>
-        <HotColumn/>
-        <HotColumn renderer={RendererComponent}/>
-        <HotColumn/>
-      </HotTable>
-    ));
-
-    expect(console.warn).toHaveBeenCalledWith(AUTOSIZE_WARNING);
-  });
-
-  it('should NOT throw any warnings, when `autoRowSize` or `autoColumnSize` is defined, but only global function-based renderers were defined', async() => {
-    console.warn = jest.fn();
-
-    mountComponent((
-      <HotTable licenseKey={TEST_LICENSE_KEY}
-        id="test-hot"
-        data={createSpreadsheetData(3, 3)}
-        width={300}
-        height={300}
-        autoRowSize={true}
-        autoColumnSize={false}
-        hotRenderer={function() {}}
-        init={function() {
-          mockElementDimensions(this.rootElement, 300, 300);
-        }}>
-        <HotColumn/>
-        <HotColumn/>
-        <HotColumn/>
-      </HotTable>
-    ));
-
-    expect(console.warn).not.toHaveBeenCalledWith(AUTOSIZE_WARNING);
-  });
-
-  it('should NOT throw any warnings, when `autoRowSize` or `autoColumnSize` is defined, but only function-based renderers were defined for columns', async() => {
-    console.warn = jest.fn();
-
-    mountComponent((
-      <HotTable licenseKey={TEST_LICENSE_KEY}
-        id="test-hot"
-        data={createSpreadsheetData(3, 3)}
-        width={300}
-        height={300}
-        autoRowSize={true}
-        autoColumnSize={true}
-        columns={[{ renderer() {} }]}
-        init={function() {
-          mockElementDimensions(this.rootElement, 300, 300);
-        }}>
-        <HotColumn/>
-        <HotColumn/>
-        <HotColumn/>
-      </HotTable>
-    ));
-
-    expect(console.warn).not.toHaveBeenCalledWith(AUTOSIZE_WARNING);
-  });
-
-  it('should NOT throw any warnings, when `autoRowSize` or `autoColumnSize` is defined, but only function-based renderers were defined for columns, when ' +
-    'the `columns` option is defined as a function', async() => {
-    console.warn = jest.fn();
-
-    mountComponent((
-      <HotTable licenseKey={TEST_LICENSE_KEY}
-        id="test-hot"
-        data={createSpreadsheetData(3, 3)}
-        width={300}
-        height={300}
-        autoRowSize={false}
-        autoColumnSize={true}
-        columns={function(columnIndex) {
-          return {
-            renderer() {}
-          };
-        }}
-        init={function() {
-          mockElementDimensions(this.rootElement, 300, 300);
-        }}>
-        <HotColumn/>
-        <HotColumn/>
-        <HotColumn/>
-      </HotTable>
-    ));
-
-    expect(console.warn).not.toHaveBeenCalledWith(AUTOSIZE_WARNING);
+    expect(console.warn).not.toHaveBeenCalled();
   });
 });

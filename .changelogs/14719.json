@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the `AutoColumnSize` and `AutoRowSize` plugins to measure React component renderers, which changes the widths of these columns by default. To keep the old widths, set `autoColumnSize={false}`.",
+  "type": "changed",
+  "issueOrPR": 14719,
+  "breaking": true,
+  "framework": "react"
+}

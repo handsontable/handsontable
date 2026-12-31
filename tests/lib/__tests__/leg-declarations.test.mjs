@@ -1186,7 +1186,8 @@ test('a comment, a string or a regex holding a marker or a call is text, not cod
 const SKIPPED_MODULES = new Set(['fixtures/test.ts', 'fixtures/bundle.ts', 'fixtures/quarantine.ts']);
 
 /**
- * Every spec under `tests/e2e/`, relative to the tests package, sorted.
+ * Every spec under `tests/e2e/`, relative to the tests package, sorted. The specs of `e2e/wrappers/` are left out:
+ * they run on one theme and one bundle through `playwright-wrappers.config.ts`, so they have no legs to declare.
  *
  * @returns {string[]} The spec paths.
  */
@@ -1196,7 +1197,9 @@ function specPaths() {
       const full = path.join(dir, entry.name);
 
       if (entry.isDirectory()) {
-        walk(full, out);
+        if (path.relative(TESTS_ROOT, full) !== path.join('e2e', 'wrappers')) {
+          walk(full, out);
+        }
       } else if (entry.name.endsWith('.spec.ts')) {
         out.push(path.relative(TESTS_ROOT, full).split(path.sep).join('/'));
       }

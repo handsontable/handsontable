@@ -20,6 +20,7 @@ import { repoRoot } from '../.github/scripts/lib/repo-root.mjs';
 import { selectRatchetedFiles } from '../.github/scripts/lib/lint-ratchet.mjs';
 import { lintable, runEslint } from './lint-files.mjs';
 import { filterCached, recordGreen } from './e2e-run-cache.mjs';
+import { playwrightRuns } from './playwright-runs.mjs';
 
 // npx/npm are .cmd shims on Windows; spawnSync needs a shell there or it ENOENTs
 // (a hook that fails-closed on every push just trains people to use --no-verify).
@@ -559,17 +560,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`pre-push: running ${toRun.length} changed Playwright spec(s)…`);
     // Local smoke = the default theme only (fast); CI runs the full theme
     // matrix (main/horizon/classic).
-    const pw = spawnSync('npx', ['playwright', 'test', '--project=e2e-main', ...toRun], {
-      cwd: path.join(root, 'tests'),
-      stdio: 'inherit',
-      shell: WIN,
-      env,
-    });
+    playwrightRuns(toRun).forEach(({ args, specs }) => {
+      const pw = spawnSync('npx', ['playwright', 'test', ...args], {
+        cwd: path.join(root, 'tests'),
+        stdio: 'inherit',
+        shell: WIN,
+        env,
+      });
 
-    if (pw.status !== 0) {
-      process.exit(pw.status ?? 1);
-    }
-    recordGreen(root, toRun);
+      if (pw.status !== 0) {
+        process.exit(pw.status ?? 1);
+      }
+      recordGreen(root, specs);
+    });
   }
 
   // 5) Run any changed Jest unit test. Jest maps imports to src, so the leg builds

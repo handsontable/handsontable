@@ -416,6 +416,15 @@ export class AutoRowSize extends BasePlugin {
    */
   #rowsOwedToColumnSweep = false;
   /**
+   * `true` when every row was measured while some columns had a width from provisional content (see `GhostCells`).
+   */
+  #hasMeasuredAtProvisionalWidths = false;
+  /**
+   * Counts the sweeps. The content of a measured cell can start another sweep, and the one it interrupted stops then.
+   */
+  #sweepId = 0;
+
+  /**
    * `true` while `calculateAllRowsHeight()` runs for the measure owed to AutoColumnSize's sweep. The sweep
    * then measures no row synchronously and starts with an idle task.
    *
@@ -747,7 +756,7 @@ export class AutoRowSize extends BasePlugin {
       }
     });
 
-    if (this.ghostTable.rows.length) {
+    if (this.ghostTable.rows.length && this.ghostTable.fillCells()) {
       this.hot._batchExecutionWithoutHooks(() => {
         this.ghostTable.getHeights((row: number, height: number) => {
           if (row < 0) {
@@ -795,10 +804,20 @@ export class AutoRowSize extends BasePlugin {
    * Stores the height measured for a row. A height that goes to `rowHeightsMap` while a sweep is unsettled is the
    * newest one, so it replaces what the sweep measured for the row.
    *
+   * A height measured from provisional content (see `GhostCells`) never replaces a known one. The rows above the
+   * viewport would move the rows in view, and the measurement that follows holds the first row where it then is.
+   *
    * @param {number} physicalRow Physical row index.
    * @param {number} height The height to store.
    */
   #storeMeasuredHeight(physicalRow: number, height: number): void {
+    const knownHeight = this.#pendingRowHeights.getValueAtIndex(physicalRow) ??
+      this.rowHeightsMap.getValueAtIndex(physicalRow);
+
+    if (knownHeight !== null && this.hot._getGhostCells().isRowDeferred(physicalRow)) {
+      return;
+    }
+
     if (!this.#isMeasuringToPending) {
       this.rowHeightsMap.setValueAtIndex(physicalRow, height);
     }
@@ -938,6 +957,10 @@ export class AutoRowSize extends BasePlugin {
     this.#sweepOverwritesHeights = overwriteCache;
     this.#rowsMovedInSweep = false;
     this.#isFullRecalculation = false;
+    this.#hasMeasuredAtProvisionalWidths = this.hot._getGhostCells().hasDeferredColumns();
+    this.#sweepId += 1;
+
+    const sweepId = this.#sweepId;
 
     if (overwriteCache) {
       this.#pendingRowHeights.clear();
@@ -985,6 +1008,10 @@ export class AutoRowSize extends BasePlugin {
         throw error;
       }
 
+      if (!this.hot || this.#sweepId !== sweepId) {
+        return;
+      }
+
       const firstRow = current;
 
       current = current + AutoRowSize.CALCULATION_STEP + 1;
@@ -998,7 +1025,7 @@ export class AutoRowSize extends BasePlugin {
 
       // `length` is the index of the last row, so a chunk that would start on it still runs.
       if (current <= length) {
-        this.#idleSweepTimer = requestIdleTask(() => loop(true));
+        this.#idleSweepTimer = requestIdleTask(() => this.#runCommittable(() => loop(true)));
 
         // After the next chunk is queued: the render runs hooks, and one that starts another sweep cancels it.
         if (idleTasksOnly && firstRow <= lastSyncRow && current > lastSyncRow) {
@@ -1025,12 +1052,16 @@ export class AutoRowSize extends BasePlugin {
         throw error;
       }
 
+      if (!this.hot || this.#sweepId !== sweepId) {
+        return;
+      }
+
       current = syncLimit + 1;
     }
     // async: `length` is the index of the last row, which the synchronous part may have stopped just before
     if (current <= length) {
       if (idleTasksOnly) {
-        this.#idleSweepTimer = requestIdleTask(() => loop(true));
+        this.#idleSweepTimer = requestIdleTask(() => this.#runCommittable(() => loop(true)));
       } else {
         loop(false);
       }
@@ -1522,7 +1553,7 @@ export class AutoRowSize extends BasePlugin {
       samples.forEach((sample, row) => this.ghostTable.addRow(row, sample));
     });
 
-    if (this.ghostTable.rows.length) {
+    if (this.ghostTable.rows.length && this.ghostTable.fillCells()) {
       this.hot._batchExecutionWithoutHooks(() => {
         this.ghostTable.getHeights((visualRow: number, height: number) => {
           const physicalRow = this.hot.toPhysicalRow(visualRow);
@@ -1536,12 +1567,78 @@ export class AutoRowSize extends BasePlugin {
   }
 
   /**
+   * Runs a callback in which a framework wrapper may render the content of the measured cells (see `GhostCells`).
+   *
+   * @param {Function} callback The callback.
+   */
+  #runCommittable(callback: () => void): void {
+    // An idle task can outlive the grid.
+    if (this.hot) {
+      this.hot._getGhostCells().runCommittable(callback);
+    }
+  }
+
+  /**
+   * Measures again the rows whose height came from provisional content (see `GhostCells`). Every row is measured
+   * again when the column widths they were all measured against changed.
+   *
+   * @private
+   * @param {number[]} visualRows The visual rows.
+   * @param {boolean} haveWidthsChanged Whether the columns measured before these rows changed their width.
+   * @returns {boolean} `true` when the grid has to be drawn again.
+   */
+  measureDeferredRows(visualRows: number[], haveWidthsChanged: boolean): boolean {
+    const measureAll = haveWidthsChanged && this.#hasMeasuredAtProvisionalWidths;
+
+    this.#hasMeasuredAtProvisionalWidths = false;
+
+    if (!this.enabled || !this.hot.countCols()) {
+      return false;
+    }
+
+    if (measureAll) {
+      // Not `recalculateAllRowsHeight()`: it can render, and that render holds the first row in view itself. Held
+      // twice, the grid moves by the same change twice.
+      this.hot.view.keepFirstVisibleRowInPlace(() => this.#recalculateAllRows());
+
+      return true;
+    }
+
+    const readHeights = () => visualRows.map(row => this.rowHeightsMap.getValueAtIndex(this.hot.toPhysicalRow(row)));
+    const previousHeights = readHeights();
+
+    this.hot.view.keepFirstVisibleRowInPlace(() => this.#calculateSpecificRowsHeight(visualRows));
+
+    return !!this.hot && readHeights().some((height, index) => height !== previousHeights[index]);
+  }
+
+  /**
+   * Measures every row again because the content of the cells changed without a data change.
+   *
+   * @private
+   */
+  remeasureContent(): void {
+    if (this.enabled) {
+      this.hot.view.keepFirstVisibleRowInPlace(() => this.#onAfterFontsLoad());
+    }
+  }
+
+  /**
    * Recalculates all rows height (overwrite cache values).
    *
    * When the plugin is still measuring rows, the heights measured so far apply first, which can render the grid. The
    * heights of the rows past `syncLimit` then apply together, when the last row is measured.
    */
   recalculateAllRowsHeight(): void {
+    this.hot._getGhostCells().invalidate();
+    this.#recalculateAllRowsAfterHandOver();
+  }
+
+  /**
+   * Measures every row again, after the heights of a sweep in flight apply. It keeps the content a framework wrapper
+   * rendered for the measured cells.
+   */
+  #recalculateAllRowsAfterHandOver(): void {
     if (this.hot.view.isVisible() && this.#storeHeightsOfInterruptedSweep()) {
       this.#recalculateAllRows();
     }
@@ -1918,7 +2015,7 @@ export class AutoRowSize extends BasePlugin {
 
     this.hot._registerTimeout(() => {
       this.#columnResizeRecalcScheduled = false;
-      this.recalculateAllRowsHeight();
+      this.#recalculateAllRowsAfterHandOver();
     }, 0);
   };
 
@@ -1930,7 +2027,9 @@ export class AutoRowSize extends BasePlugin {
     let newSize = size;
 
     if (isDblClick) {
-      this.calculateRowsHeight(row, undefined, true);
+      // A double-click is an event of its own, so the content can be committed. The size returned here becomes a
+      // manual one, which a later measurement would not correct.
+      this.#runCommittable(() => this.calculateRowsHeight(row, undefined, true));
 
       newSize = this.getRowHeight(row);
     }

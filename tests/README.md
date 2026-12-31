@@ -9,6 +9,7 @@ The single Playwright package for Handsontable: functional end-to-end tests in `
 ```
 tests/
 ├── playwright.config.ts   # one config; projects split e2e (flake-strict) from visual
+├── playwright-wrappers.config.ts # the specs of e2e/wrappers/, which load a built wrapper (AGENTS.md, "Wrapper specs")
 ├── playwright.a11y.config.ts # the axe scan's config: one project over a11y/, the e2e server inherited
 ├── playwright.a11y-checks.config.ts # the accessibility checks beyond axe: one project per check of EVIDENCE_CHECKS
 ├── playwright.screenreader.config.ts # the screen reader lanes' config: one project per screen reader and browser, through Guidepup

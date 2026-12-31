@@ -64,8 +64,6 @@ const ExampleComponent = () => {
       data={data}
       autoWrapRow={true}
       autoWrapCol={true}
-      autoRowSize={false}
-      autoColumnSize={false}
       height="auto"
     >
       {/* use the `data` prop to reference the column data */}

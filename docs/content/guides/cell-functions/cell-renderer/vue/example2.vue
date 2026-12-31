@@ -55,8 +55,6 @@ const hotSettings = ref<GridSettings>({
   ],
   height: 'auto',
   stretchH: 'all',
-  autoRowSize: false,
-  autoColumnSize: false,
   autoWrapRow: true,
   autoWrapCol: true,
   // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/

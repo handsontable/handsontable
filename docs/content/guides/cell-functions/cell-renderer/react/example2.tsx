@@ -61,8 +61,6 @@ const ExampleComponent = () => {
         data={data}
         colHeaders={['Employee']}
         rowHeaders={true}
-        autoRowSize={false}
-        autoColumnSize={false}
         height="auto"
       >
         <HotColumn width={200} renderer={CustomRenderer} />

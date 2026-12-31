@@ -367,6 +367,25 @@ test('fills its container', { tag: THEMES_TAG }, async({ page, theme, bundle }) 
   highlighted cell or header), which every engine agrees on, rather than where the focus went
   (`shared-demo-keyboard-navigation.spec.ts`).
 
+## Wrapper specs
+
+Specs in `e2e/wrappers/<framework>/` load a built wrapper, which the theme legs and the engines job do not have. So
+`playwright.config.ts` and `playwright-engines.config.ts` ignore the folder, and `playwright-wrappers.config.ts` runs it, one
+project per framework, on the main theme and the plain UMD bundle. In CI that is the `React in the browser` job of
+`integration.yml`, after the job that builds the wrapper.
+
+- **Build first:** `npm run build --prefix handsontable`, then `npm run build --prefix wrappers/react-wrapper`, then
+  `npx playwright test --config playwright-wrappers.config.ts`. Pre-push and the Claude Stop hook choose this config for the
+  folder (`scripts/playwright-runs.mjs`).
+- **The React fixture is a page with script tags** (`fixtures/demo/react-component-autosize.html`). It uses `react` and
+  `react-dom` 18.3.1, because React 19 ships no script-tag build.
+- **Name a React fixture `react-*.html` and its page object `React*.ts`**, or a pull request that changes only that file
+  does not run the job (`react-wrapper-e2e` in `checks.yml`).
+- **No leg tags.** These specs run on one theme, so the leg-declaration sweep skips the folder.
+- **Not on the durations page.** The job uploads its report for the flake ledger, but no durations file.
+
+Pinned by `.github/scripts/__tests__/playwright-wrappers.test.mjs`.
+
 ## Fixture contract (never get these wrong)
 
 - **Every grid takes the internal test key, and a lock fails the test.** A fixture loads

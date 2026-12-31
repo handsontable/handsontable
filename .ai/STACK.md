@@ -182,7 +182,7 @@
 - `code-quality.yml` - SonarCloud, CodeQL, FOSSA, npm audit
 - `unit.yml` / `types.yml` / `e2e.yml` / `walkontable.yml` / `emitted-types.yml` - the test tiers
 - `manual-qa.yml` - the human merge gate, and a `CI Gate` dependency like every module above
-- `integration.yml` - wrapper tests, ESM/CJS format checks, pkg.pr.new PR package preview
+- `integration.yml` - wrapper tests, the React wrapper's browser specs, ESM/CJS format checks, pkg.pr.new PR package preview
 - `performance.yml` (PR) / `performance-tests.yml` (develop golden baseline) - the CDP perf suite
 - `visual.yml` - visual regression render matrix and the reg-suit comparison, scoped by its `tier` input (`pr` | `seed` | `full`, the table in `visual-tests/src/config.mjs`), plus the `approve` job that holds a `changed` verdict on the `visual-approval` environment (the R2 screenshot purge lives in `pr-cleanup.yml`)
 - `visual-seed.yml` / `visual-nightly.yml` - writes `base/develop` on every develop push under a concurrency group that never cancels (develop.yml's cancellation kept the seed from landing; see that file's header) / the weekday full-matrix render that compares against that seed and never writes the goldens

@@ -169,6 +169,8 @@ export default defineConfig<TestOptions>({
     ...E2E_BUNDLES.flatMap(({ bundle, suffix }) => E2E_THEMES.map(theme => ({
       name: `e2e-${theme}${suffix}`,
       testDir: 'e2e',
+      // These need a wrapper build and run through `playwright-wrappers.config.ts`.
+      testIgnore: 'wrappers/**',
       grep: legGrep({ theme, bundle, fullMatrix: FULL_MATRIX }),
       use: { ...devices['Desktop Chrome'], theme, bundle },
     }))),

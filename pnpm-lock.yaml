@@ -745,6 +745,12 @@ importers:
       hyperformula-ui:
         specifier: 0.3.7
         version: 0.3.7(hyperformula@3.3.0)
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: 18.3.1
+        version: 18.3.1(react@18.3.1)
 
   visual-tests:
     devDependencies:
