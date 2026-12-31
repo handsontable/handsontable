@@ -1,18 +1,18 @@
 /**
  * Readers for the menus, the Filters panel and the editor lists in the Jasmine suite.
  *
- * Today these surfaces are nested Handsontable grids. A spec that reads them through these helpers,
- * instead of querying `.ht_master .htCore td` itself, keeps working when they are rebuilt as semantic
- * DOM. A reader that finds no open surface returns `null`, so a negative assertion cannot pass when the
+ * The menus are lists (`ul.ht-menu__list` with one `li` per item) since 20.0, and the `handsontable` editor
+ * list is still a nested grid. A spec that reads them through these helpers, instead of querying their
+ * markup itself, keeps working when a surface is rebuilt. A reader that finds no open surface returns `null`, so a negative assertion cannot pass when the
  * surface never opened; a reader of one item returns `undefined` when the open menu has no such item. The Playwright suite has the same readers as page objects
  * (`tests/fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts`, `ComboboxPage.ts`).
  */
 
 /**
- * The path from a menu container to its own item cells. It is written out to the cell, so the cells
- * of a grid nested in an item (the Filters value list in the column menu) never match.
+ * The path from a menu container to its own items. It is written out to the item, so the items of a list
+ * in a section (the Filters value list in the column menu) never match.
  */
-const OWN_ITEM_CELLS = ':scope > .ht_master > .wtHolder > .wtHider > .wtSpreader > table.htCore > tbody > tr > td';
+const OWN_ITEM_CELLS = ':scope > .ht-menu__list > li';
 
 /**
  * The check mark and the mixed mark a checkable item draws before its label.
@@ -196,7 +196,7 @@ export function getFilterValueLabels() {
 export function getFilterConditionLabels(n) {
   // The popup opened last is moved to the end of its container, so the DOM order of the popups is not the
   // order of the selects: the list is found through the n-th select's button, whose id names it.
-  const button = document.querySelectorAll('.htFiltersMenuCondition .htUISelect button')[n - 1];
+  const button = document.querySelectorAll('.htFiltersMenuCondition .htUISelect .ht-select')[n - 1];
   const list = button ? document.getElementById(`${button.id}-list`) : null;
   const menu = list ? list.closest('.htFiltersConditionsMenu') : null;
 

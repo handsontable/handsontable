@@ -87,6 +87,16 @@ test.describe('the shared UI layer styles render as today\'s controls', { tag: T
     expect(icon.fromLeft).toBeLessThan(parseFloat(await ui.styleOf('search-labeled', 'padding-left')));
   });
 
+  test('the search input keeps the room for its icon that the list select keeps for its arrow', async() => {
+    const search = await ui.iconInBox('search-box-labeled', '.ht-field__icon', 'input');
+    const arrow = await ui.iconInBox('list-select-box', '.ht-select__icon', '.ht-select');
+
+    // Mirrored: the search icon at the inline start, the arrow at the inline end.
+    expect(await ui.styleOf('search-labeled', 'padding-left')).toBe(await ui.styleOf('list-select', 'padding-right'));
+    expect(search.fromLeft).toBeCloseTo(arrow.fromRight, 1);
+    expect((await ui.sizeOf('search-labeled')).height).toBe((await ui.sizeOf('list-select')).height);
+  });
+
   test('the search input and the textarea have the box of the text input', async() => {
     for (const property of [
       'border-top-width', 'border-top-color', 'border-top-left-radius', 'padding-top', 'padding-right', 'font-size',

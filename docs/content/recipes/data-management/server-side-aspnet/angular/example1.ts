@@ -187,9 +187,9 @@ export class AppComponent {
 
     pagination:     { pageSize: 10 },
     columnSorting:  true,
-    filters:        true,
+    filters:        { panel: ['byCondition', 'buttons'], conditions: 1 },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    dropdownMenu:   ['filter_by_condition', 'filter_action_bar'] as any,
+    dropdownMenu:   ['filters'],
     contextMenu:    true,
     emptyDataState: true,
     notification:   true,

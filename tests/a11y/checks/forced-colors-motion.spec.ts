@@ -306,14 +306,14 @@ async function forcedColors(page: Page, testInfo: TestInfo, theme: string) {
   // A menu's highlight: the item ArrowDown moves onto, before and after.
   await selectCell(page, root, [1, 1]);
   await page.keyboard.press('Shift+F10');
-  await expect(page.locator('.htContextMenu .ht_master .htCore tbody td').first()).toBeVisible();
+  await expect(page.locator('.htContextMenu > .ht-menu__list > li').first()).toBeVisible();
 
   const itemBox = await page.evaluate(() => {
     const menu = [...document.querySelectorAll('.htContextMenu')].find(node => node.getBoundingClientRect().width > 0);
-    // As `measureMenuHighlight()` in focus-contrast.spec.ts: ArrowDown skips a disabled or hidden item, so
-    // the box must be one it can land on.
-    const cells = [...(menu?.querySelectorAll('.ht_master .htCore tbody td') ?? [])].filter(td => !td.classList.contains('htSeparator')
-      && !td.classList.contains('htDisabled') && td.getBoundingClientRect().height > 0);
+    // As `measureMenuHighlight()` in focus-contrast.spec.ts: the box must be one ArrowDown can land on.
+    // ArrowDown stops on every item but a separator, a disabled one included.
+    const cells = [...(menu?.querySelectorAll(':scope > .ht-menu__list > li') ?? [])].filter(item => !item.classList.contains('htSeparator')
+      && item.getBoundingClientRect().height > 0);
     const current = cells.findIndex(td => td.classList.contains('current'));
     const rect = (cells[current + 1] ?? cells[1])?.getBoundingClientRect();
 

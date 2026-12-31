@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Changed the Filters controls of the column menu into one panel, drawn as a section of `div` elements below the menu items, with the new `filters.panel` and `filters.conditions` settings. The panel's buttons, fields, and And/Or radios are the shared controls (`button.ht-button`, `input.ht-input`, `fieldset.ht-radio-group`) with the 19.x class names on them, so selectors on the 19.x inner `input` of a button, on `.htUIInput > input`, and on `td.htFiltersMenu*` cells no longer match, and Tab on the panel's last control closes the menu. The `filter_by_condition`, `filter_operators`, `filter_by_condition2`, `filter_by_value`, and `filter_action_bar` menu keys are deprecated and still show the panel's parts until 21.0: list `filters` instead.",
+  "type": "changed",
+  "issueOrPR": 14649,
+  "breaking": true,
+  "framework": "none"
+}

@@ -61,7 +61,7 @@ test.describe('menu item position', () => {
     await menu.goto();
     await menu.openContextMenuByKeyboard();
 
-    const disabled = menu.menu(CONTEXT_MENU).locator('td[aria-disabled="true"]').first();
+    const disabled = menu.menu(CONTEXT_MENU).locator(':scope > li[aria-disabled="true"]').first();
 
     await expect(disabled).toHaveAttribute('aria-posinset', /^\d+$/);
     await expect(disabled).toHaveAttribute('aria-setsize', /^\d+$/);
@@ -99,21 +99,18 @@ test.describe('menu item position', () => {
     expect(submenuSize).not.toBe(parentSize);
   });
 
-  test('renumbers the open column menu when Filters shows and hides its rows', async() => {
+  test('counts the items only in a column menu that shows the Filters panel', async() => {
     await menu.goto();
     await menu.openDropdownMenuByKeyboard();
 
-    const withoutOperators = expectNumberedInOrder(await menu.positions(DROPDOWN_MENU));
+    const size = expectNumberedInOrder(await menu.positions(DROPDOWN_MENU));
+    const panel = menu.page.locator('.htDropdownMenu .ht-filters-panel');
 
-    // "Begins with" shows the operators and the second condition, which "None" keeps hidden. The
-    // menu stays open: Filters shows the rows and renders the same menu grid again.
-    await menu.chooseFirstConditionWithKeyboard('Begins with', 'Tab');
-    await expect.poll(() => menu.setSize(DROPDOWN_MENU)).toBe(withoutOperators + 2);
-    expect(expectNumberedInOrder(await menu.positions(DROPDOWN_MENU))).toBe(withoutOperators + 2);
-
-    await menu.chooseFirstConditionWithKeyboard('None', 'Shift+Tab');
-    await expect.poll(() => menu.setSize(DROPDOWN_MENU)).toBe(withoutOperators);
-    expect(expectNumberedInOrder(await menu.positions(DROPDOWN_MENU))).toBe(withoutOperators);
+    // The panel is a section beside the items, not rows of the menu: its parts are no items, so they take no
+    // position and the set holds the items alone.
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('[aria-posinset], [aria-setsize]')).toHaveCount(0);
+    expect(await menu.setSize(DROPDOWN_MENU)).toBe(size);
 
     await menu.page.keyboard.press('Escape');
     await expect(menu.menu(DROPDOWN_MENU)).toBeHidden();
@@ -139,7 +136,7 @@ test.describe('sheets bar menu item position', () => {
     await page.keyboard.press('Enter');
     await expect(fixture.openMenu).toBeVisible();
 
-    const items = fixture.openMenu.locator('td[role^="menuitem"]');
+    const items = fixture.openMenu.locator(':scope > .ht-menu__list > li[role^="menuitem"]');
 
     await expect(items).toHaveCount(4);
 
@@ -157,14 +154,14 @@ test.describe('sheets bar menu item position', () => {
     await page.keyboard.press('Enter');
     await expect(fixture.openMenu).toBeVisible();
 
-    const table = fixture.openMenu.locator('.ht_master table.htCore').first();
+    const list = fixture.openMenu.locator(':scope > .ht-menu__list').first();
 
-    expect(expectNumberedInOrder(await menuRowPositions(table))).toBe(12);
+    expect(expectNumberedInOrder(await menuRowPositions(list))).toBe(12);
 
     // ArrowUp from the first sheet wraps to the last one, at the end of the scrolled list.
     await page.keyboard.press('ArrowUp');
 
-    const current = fixture.openMenu.locator('td.current');
+    const current = fixture.openMenu.locator(':scope > .ht-menu__list > li.current');
 
     await expect(current).toHaveAttribute('aria-posinset', '12');
     await expect(current).toHaveAttribute('aria-setsize', '12');
@@ -178,7 +175,7 @@ test.describe('sheets bar menu item position', () => {
     await page.keyboard.press('Enter');
     await expect(fixture.openMenu).toBeVisible();
 
-    const rows = await menuRowPositions(fixture.openMenu.locator('.ht_master table.htCore').first());
+    const rows = await menuRowPositions(fixture.openMenu.locator(':scope > .ht-menu__list').first());
 
     expect(rows.some(row => row.separator)).toBe(true);
     expectNumberedInOrder(rows);

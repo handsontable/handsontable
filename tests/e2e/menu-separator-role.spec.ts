@@ -46,10 +46,10 @@ test.describe('menu separators', { tag: THEMES_TAG }, () => {
       expect(['menuitem', 'menuitemcheckbox']).toContain(item.role);
       expect(item.ariaLabel).toBe(item.text);
       expect(item.ariaLabel).not.toBe('');
-      expect(item.tabindex).toBe(item.ariaDisabled === 'true' ? null : '-1');
+      // A disabled item is reachable by the keyboard too (it is announced as disabled), so every item,
+      // and only an item, is a roving focus target.
+      expect(item.tabindex).toBe('-1');
     }
-
-    expect(items.filter(item => item.tabindex === '-1').length).toBeGreaterThan(0);
   }
 
   test.beforeEach(async({ page, theme, bundle }) => {

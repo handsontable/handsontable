@@ -112,6 +112,8 @@ const dictionary = {
   [C.FILTERS_LABELS_CONJUNCTION]: 'Un',
   [C.FILTERS_LABELS_DISJUNCTION]: 'Vai',
   [C.FILTERS_LABELS_SECOND_CONDITION]: 'Otrais nosacījums',
+  [C.FILTERS_LABELS_PANEL]: 'Filtri',
+  [C.FILTERS_LABELS_OPERATOR]: 'Nosacījumu apvienošana',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Izvēlēties visu',
   [C.FILTERS_BUTTONS_CLEAR]: 'Noņemt izvēli',

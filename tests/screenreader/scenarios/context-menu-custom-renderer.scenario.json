@@ -11,7 +11,7 @@
     {
       "id": "open-menu",
       "action": {"press": "Shift+F10"},
-      "after": {"visible": ".htContextMenu .ht_master .htCore tbody td"},
+      "after": {"visible": ".htContextMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["insert row above"], ["menu"]],
       "note": "Shift+F10 on Alice opens the context menu with its first item highlighted. The fixture's menu holds four items: Insert row above, Insert row below, Highlight row (the custom item) and Alignment, with a separator before and after the custom item."
     },
@@ -47,7 +47,7 @@
     {
       "id": "close-menu",
       "action": {"press": "Escape"},
-      "after": {"hidden": ".htContextMenu .ht_master .htCore tbody td"},
+      "after": {"hidden": ".htContextMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["alice"]],
       "note": "Escape closes the context menu and the focus returns to Alice, the cell it opened on."
     }

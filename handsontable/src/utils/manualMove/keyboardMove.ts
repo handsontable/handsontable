@@ -603,7 +603,9 @@ export class KeyboardMove {
    * Ends the keyboard move when the grid loses its selection or the keyboard (a click outside the grid, an opened
    * menu). The keys that steer the move no longer reach the grid then, and the undo step the move holds would stay
    * open: `undo()` would do nothing, and a write made meanwhile would join the move's undo step. The plugin
-   * registers it on `afterDeselect` and `afterUnlisten`.
+   * registers it on `afterDeselect` and `afterUnlisten`, and on `beforeContextMenuShow` and
+   * `beforeDropdownMenuShow`: a menu takes the keys in the grid's own shortcut manager, so the grid keeps listening
+   * and fires no `afterUnlisten`.
    */
   onGridLeft = () => {
     if (!this.#isTreeRewriting()) {

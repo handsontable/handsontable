@@ -63,13 +63,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
@@ -77,10 +74,10 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     await openDropdownByConditionMenu();
     await selectDropdownByConditionMenuOption('Begins with');
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht-menu__list').width();
     const inputEl = $(dropdownMenuRootElement()).find('input')[0];
     const widthOfInput = $(inputEl).width();
-    const tdEl = $(inputEl).closest('td')[0];
+    const tdEl = $(inputEl).closest('.ht-menu__section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(inputEl, tdEl);
 
     expect(widthOfInput).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -96,21 +93,18 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht-menu__list').width();
     const selectEl = $(conditionSelectRootElements().first)[0];
     const widthOfSelect = $(selectEl).width();
-    const tdEl = $(selectEl).closest('td')[0];
+    const tdEl = $(selectEl).closest('.ht-menu__section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(selectEl, tdEl);
 
     expect(widthOfSelect).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -126,21 +120,18 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht-menu__list').width();
     const inputEl = $(dropdownMenuRootElement()).find('.htUIMultipleSelectSearch input')[0];
     const widthOfInput = $(inputEl).width();
-    const tdEl = $(inputEl).closest('td')[0];
+    const tdEl = $(inputEl).closest('.ht-menu__section')[0];
     const parentsPaddings = sumHorizontalBoxDelta(inputEl, tdEl);
 
     expect(widthOfInput).toBeAroundValue(widthOfMenu - parentsPaddings, 1);
@@ -156,23 +147,20 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
 
     await openDropdownByConditionMenu();
-    $(conditionMenuRootElements().first).find('tbody td:contains("Begins with")')
+    $(conditionMenuRootElements().first).find('.ht-listbox__option:contains("Begins with")')
       .simulate('mousedown')
       .simulate('mouseup');
 
-    const widthOfMenu = $(dropdownMenuRootElement()).find('table.htCore').width();
+    const widthOfMenu = $(dropdownMenuRootElement()).find('.ht-menu__list').width();
     const widthOfValueBox = $(byValueBoxRootElement()).width();
 
     expect(widthOfValueBox).toEqual(widthOfMenu);
@@ -188,19 +176,16 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {}
+          filters: {}
         }
       },
-      filters: true
+      filters: { panel: ['byCondition', 'byValue'] }
     });
 
     await dropdownMenu(1);
 
     await openDropdownByConditionMenu();
-    $(conditionMenuRootElements().first).find('tbody td:contains("Begins with")')
+    $(conditionMenuRootElements().first).find('.ht-listbox__option:contains("Begins with")')
       .simulate('mousedown')
       .simulate('mouseup');
 
@@ -219,11 +204,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
           custom: {
             name: 'This is very long text which should expand the drop-down menu...'
           },
-          filter_by_condition: {},
-          filter_operators: {},
-          filter_by_condition2: {},
-          filter_by_value: {},
-          filter_action_bar: {}
+          filters: {}
         }
       },
       filters: true
@@ -235,7 +216,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const firstWidth = $menu.find('.wtHider').width();
+    const firstWidth = $menu.find('.ht-menu__list').outerWidth();
 
     await updateSettings({ dropdownMenu: true });
 
@@ -243,7 +224,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const nextWidth = $menu.find('.wtHider').width();
+    const nextWidth = $menu.find('.ht-menu__list').outerWidth();
 
     expect(nextWidth).toBeLessThan(firstWidth);
   });
@@ -262,7 +243,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const firstWidth = $menu.find('.wtHider').width();
+    const firstWidth = $menu.find('.ht-menu__list').outerWidth();
 
     await mouseDown(this.$container);
 
@@ -270,7 +251,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const nextWidth = $menu.find('.wtHider').width();
+    const nextWidth = $menu.find('.ht-menu__list').outerWidth();
 
     expect(nextWidth).toEqual(firstWidth);
   });
@@ -290,7 +271,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     await waitForNextAnimationFrames(2);
 
     const $conditionalMenu = $('.htFiltersConditionsMenu');
-    const firstWidth = $conditionalMenu.find('.wtHider').width();
+    const firstWidth = $conditionalMenu.find('.ht-listbox').outerWidth();
 
     await updateSettings({ language: 'en-US' });
 
@@ -300,7 +281,7 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await waitForNextAnimationFrames(2);
 
-    const nextWidth = $conditionalMenu.find('.wtHider').width();
+    const nextWidth = $conditionalMenu.find('.ht-listbox').outerWidth();
 
     expect(nextWidth).toBeLessThanOrEqual(firstWidth);
   });
@@ -345,18 +326,18 @@ describe('Filters UI cooperation with DropdownMenu', () => {
 
     await dropdownMenu(0);
 
-    const firstWidth = $menu.find('.wtHider').width();
+    const firstWidth = $menu.find('.ht-menu__list').outerWidth();
 
     await openDropdownByConditionMenu();
 
     await waitForNextAnimationFrames(2);
 
     const $conditionalMenu = $('.htFiltersConditionsMenu');
-    const $conditionalMenuItems = $conditionalMenu.find('tbody td:not(.htSeparator)');
+    const $conditionalMenuItems = $conditionalMenu.find('.ht-listbox__option');
 
     $conditionalMenuItems.eq(1).simulate('mousedown').simulate('mouseup');
 
-    const nextWidth = $menu.find('.wtHider').width();
+    const nextWidth = $menu.find('.ht-menu__list').outerWidth();
 
     expect(nextWidth).toBe(firstWidth);
   });
@@ -854,13 +835,14 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     await waitForNextAnimationFrames(2);
 
     {
-      const menuShortcutManager = getPlugin('dropdownMenu').menu.hotMenu.getShortcutManager();
+      const menuShortcutManager = getShortcutManager();
+      const { shortcutsContextName } = getPlugin('dropdownMenu').menu;
 
-      expect(menuShortcutManager.getActiveContextName()).toBe('menu');
+      expect(menuShortcutManager.getActiveContextName()).toBe(shortcutsContextName);
 
       byValueMultipleSelect().element.querySelector('input').focus();
 
-      expect(menuShortcutManager.getActiveContextName()).toBe('menu:filters');
+      expect(menuShortcutManager.getActiveContextName()).toBe(`${shortcutsContextName}:sections`);
     }
 
     await updateSettings({ dropdownMenu: true });
@@ -868,13 +850,14 @@ describe('Filters UI cooperation with DropdownMenu', () => {
     await waitForNextAnimationFrames(2);
 
     {
-      const menuShortcutManager = getPlugin('dropdownMenu').menu.hotMenu.getShortcutManager();
+      const menuShortcutManager = getShortcutManager();
+      const { shortcutsContextName } = getPlugin('dropdownMenu').menu;
 
-      expect(menuShortcutManager.getActiveContextName()).toBe('menu');
+      expect(menuShortcutManager.getActiveContextName()).toBe(shortcutsContextName);
 
       byValueMultipleSelect().element.querySelector('input').focus();
 
-      expect(menuShortcutManager.getActiveContextName()).toBe('menu:filters');
+      expect(menuShortcutManager.getActiveContextName()).toBe(`${shortcutsContextName}:sections`);
     }
   });
 });

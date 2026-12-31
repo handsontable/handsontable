@@ -134,7 +134,7 @@ describe('SheetsBar UI contract', () => {
 
       hot.rootWrapperElement.querySelector('.ht-sheets-bar__all').click();
 
-      const marks = document.querySelectorAll('.htSheetsBarMenu td .selected');
+      const marks = document.querySelectorAll('.htSheetsBarMenu .ht-menu__list > li .selected');
 
       expect(marks.length).toBe(1);
       expect(marks[0].getAttribute('aria-hidden')).toBe('true');

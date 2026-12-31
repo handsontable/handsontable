@@ -483,14 +483,16 @@ describe('Layout slots', () => {
 
   it('throws when getLayoutManager is called on a non-root instance', async() => {
     handsontable({
-      contextMenu: true,
+      columns: [{ type: 'handsontable', handsontable: { data: [['a']] } }],
     });
 
-    await contextMenu();
+    await selectCell(0, 0);
+    await keyDownUp('enter');
 
-    const hotMenu = getPlugin('contextMenu').menu.hotMenu;
+    // The list of the `handsontable` editor is a grid the editor builds, not a root instance.
+    const listHot = getActiveEditor().htEditor;
 
-    expect(() => hotMenu.getLayoutManager())
+    expect(() => listHot.getLayoutManager())
       .toThrowError('The LayoutManager is only available for the main Handsontable instance.');
   });
 });

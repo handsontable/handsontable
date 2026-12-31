@@ -588,8 +588,8 @@ What stays, on purpose:
   `init` listener replayed index syncs that nothing postpones, so it was removed, not moved.
 - **`!this.hot.view` guards on the disable path** (NestedHeaders' `clearColspans()`, CollapsibleColumns'
   `clearButtons()`): `disablePlugin()` can run before the view exists and has no step.
-- **A nested grid's own `afterInit`** (the context menu's `hotMenu`) belongs to that grid, not to a plugin of
-  this one.
+- **A nested grid's own `afterInit`** (the `handsontable` editor's list; the menus' `hotMenu` until 20.0) belongs
+  to that grid, not to a plugin of this one.
 
 Do not move `enablePlugin()` itself later: plugins add their hooks there, before the init settings pass adds
 the hooks declared in the settings, so a later enable would run every user callback ahead of the plugin's on

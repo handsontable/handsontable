@@ -143,7 +143,7 @@ export class MenuOpenFailurePage {
    * @param {string} label The row's visible text.
    */
   async hoverMenuItem(plugin: MenuPlugin, label: string): Promise<void> {
-    await this.openMenu(plugin).locator('td').filter({ hasText: label }).first().hover();
+    await this.openMenu(plugin).locator('.ht-menu__list > li').filter({ hasText: label }).first().hover();
   }
 
   /**
@@ -153,7 +153,7 @@ export class MenuOpenFailurePage {
    * @param {string} label The row's visible text.
    */
   async clickMenuItem(plugin: MenuPlugin, label: string): Promise<void> {
-    await this.openMenu(plugin).locator('td').filter({ hasText: label }).first().click();
+    await this.openMenu(plugin).locator('.ht-menu__list > li').filter({ hasText: label }).first().click();
   }
 
   /**
@@ -186,12 +186,12 @@ export class MenuOpenFailurePage {
   }
 
   /**
-   * How many menu grids are alive in the page.
+   * How many menu item lists are alive in the page.
    */
-  async menuGridCount(): Promise<number> {
+  async menuListCount(): Promise<number> {
     return this.page.evaluate(() => (window as unknown as {
-      htMenuGridCount: () => number;
-    }).htMenuGridCount());
+      htMenuListCount: () => number;
+    }).htMenuListCount());
   }
 
   /**
@@ -253,7 +253,8 @@ export class MenuOpenFailurePage {
   }
 
   /**
-   * Paint the open menu again, which calls every item's `name()` with the menu fully open.
+   * Call every drawn item's `name()` again with the menu fully open, as a paint would. The menu paints
+   * its items once per open, so the fixture calls them itself.
    */
   async repaintMenu(): Promise<void> {
     await this.page.evaluate(() => (window as unknown as { htRepaintMenu: () => void }).htRepaintMenu());
@@ -356,10 +357,10 @@ export class MenuOpenFailurePage {
     }).htCaptureMenu());
   }
 
-  /** What the remembered menu ended up as: still open, and still holding a grid? */
-  async capturedMenuState(): Promise<{ isOpened: boolean; hasGrid: boolean }> {
+  /** What the remembered menu ended up as: still open, and still holding its list of items? */
+  async capturedMenuState(): Promise<{ isOpened: boolean; hasList: boolean }> {
     return this.page.evaluate(() => (window as unknown as {
-      htCapturedMenuState: () => { isOpened: boolean; hasGrid: boolean };
+      htCapturedMenuState: () => { isOpened: boolean; hasList: boolean };
     }).htCapturedMenuState());
   }
 

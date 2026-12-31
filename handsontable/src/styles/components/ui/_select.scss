@@ -84,13 +84,22 @@
       }
     }
 
-    // The list variant (`utils/ui/select/listSelect.ts`): a button that shows the chosen label,
-    // with its list in a popup. It renders as the condition select of the Filters panel does
+    // The list variant (`utils/ui/select/listSelect.ts`): a focusable `div` that shows the chosen label,
+    // with its list in a popup. A `div`, not a `button` (VoiceOver with WebKit misread a `button` with the
+    // combobox role), so it sets the box model and the text selection a `button` gets from the browser. It renders as the condition select of the Filters panel does
     // today. It shares the `ht-select` class with the native variant, so every property that one
     // sets is set again here.
     .ht-select--list {
       position: relative;
       display: block;
+      box-sizing: border-box;
+      user-select: none;
+      // A `button` resets these in the browser's own stylesheet; a `div` would inherit them from the host page.
+      letter-spacing: normal;
+      word-spacing: normal;
+      text-transform: none;
+      text-indent: 0;
+      text-shadow: none;
       inline-size: 100%;
       margin: 0;
       padding-block: var(--ht-input-vertical-padding);
@@ -112,11 +121,11 @@
       // Not while focused or open: the focus look wins over the hover look, as it does on the
       // condition select today, or a select opened with the pointer shows the hover colors for as
       // long as the pointer stays on it.
-      &:hover:not(:disabled, :focus, [data-ht-open]) {
+      &:hover:not([data-ht-disabled], :focus, [data-ht-open]) {
         @include mixins.control-state-colors(input, hover);
       }
 
-      &:disabled {
+      &[data-ht-disabled] {
         @include mixins.control-state-colors(input, disabled);
 
         opacity: 1;

@@ -242,7 +242,7 @@ export class ContextMenuCheckedItemsPage {
     // checked one `\u2013Top`, not `Top`. Anchoring on the label alone would silently match nothing
     // in exactly the states these tests care about - which is how the first version of this page
     // object failed.
-    const cell = scope.locator('td')
+    const cell = scope.locator('.ht-menu__list > li')
       .filter({ hasText: new RegExp(`^\\s*[\u2713\u2013]?\\s*${label}\\s*$`) })
       .first();
 

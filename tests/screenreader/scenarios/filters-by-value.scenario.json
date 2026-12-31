@@ -11,16 +11,16 @@
     {
       "id": "open-menu",
       "action": {"press": "Shift+Alt+ArrowDown"},
-      "after": {"visible": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"visible": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["insert column left"], ["menu"]],
-      "note": "The menu of the Color column opens with its first item highlighted. The value list of this column holds Blue, Green and Red, sorted by label. Finding: VoiceOver says nothing when the column menu opens, on both browsers, as dropdown-menu records; NVDA with Chromium reads the item and its position (`1 of 9`) without the word menu, as in grid-core. The items carry `aria-posinset` and `aria-setsize`, so the readers that name a position agree, as grid-core records: `1 of 9` with NVDA on both browsers."
+      "note": "The menu of the Color column opens with its first item highlighted. The value list of this column holds Blue, Green and Red, sorted by label. Finding: VoiceOver says nothing when the column menu opens, on both browsers, as dropdown-menu records; NVDA with Chromium reads the item and its position without the word menu, as in grid-core. The items carry `aria-posinset` and `aria-setsize` over the six menu items (`1 of 6`); the Filters controls are a section beside the menu, not menu items."
     },
     {
       "id": "tab-to-condition",
       "action": {"press": "Tab"},
-      "expect": [["none"]],
+      "expect": [["none"], ["filter by condition"]],
       "severity": {"none": "moderate"},
-      "note": "The first Tab leaves the menu's own highlight for the first component, the Filter by condition select: a listbox that shows its current option, `None`. The tree golden gives that listbox no name of its own (the `Filter by condition:` label is the menu item's), so only the option is required. Finding: the condition select is read as `list` (NVDA, both browsers) or `list box` (VoiceOver with Chromium), with neither its name nor its current option; only VoiceOver with WebKit reads the option. VoiceOver with WebKit reads the select's value cut to its first letter and says nothing when the list opens (a button with the combobox role); the group is moderate until that gap of the list select is fixed."
+      "note": "The first Tab moves from the menu to the first control of the Filters section, the Filter by condition select: a button with the combobox role, named by its own visually hidden label (tree golden: combobox \"Filter by condition\"), showing its current option, `None`. Both the name and the option are required. VoiceOver with WebKit reads the select's value cut to its first letter and says nothing when the list opens (a button with the combobox role); the group is moderate until that gap of the list select is fixed."
     },
     {
       "id": "tab-to-search",
@@ -61,7 +61,7 @@
     {
       "id": "apply-filter",
       "action": {"press": "Enter"},
-      "after": {"hidden": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"hidden": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["green"]],
       "note": "Enter on OK applies the filter (Red rows hidden, Blue and Green kept) and closes the menu; the focus returns to the grid's focus cell, row 0 of the Color column, which is now Bob's `Green` (filters-menu-focus-order.spec.ts: the focus is back on the grid's focus cell). Every reader reads the cell (the recording): applying a filter keeps the focus in the grid, where Escape in dropdown-menu does not."
     },

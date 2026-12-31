@@ -88,7 +88,7 @@ export class SubmenuHoverDelayPage {
    * The bounding box of a parent-menu item, by its visible label.
    */
   async itemBox(label: string): Promise<MenuGeometry> {
-    const box = await this.page.locator('.htContextMenu .ht_master .htCore td')
+    const box = await this.page.locator('.htContextMenu > .ht-menu__list > li')
       .filter({ hasText: new RegExp(`^${label}$`) })
       .first()
       .boundingBox();
@@ -124,10 +124,19 @@ export class SubmenuHoverDelayPage {
   }
 
   /**
+   * Clicks a parent-menu item by its visible label, with the pointer coming from where it rests.
+   */
+  async clickItem(label: string): Promise<void> {
+    const item = await this.itemBox(label);
+
+    await this.page.mouse.click(item.left + 20, (item.top + item.bottom) / 2);
+  }
+
+  /**
    * The centre point of one item inside the open "Alignment" submenu.
    */
   async submenuItemPoint(label: string): Promise<{ x: number; y: number }> {
-    const box = await this.alignmentSubmenu.locator('.ht_master .htCore td')
+    const box = await this.alignmentSubmenu.locator(':scope > .ht-menu__list > li')
       .filter({ hasText: new RegExp(`^${label}$`) })
       .first()
       .boundingBox();
@@ -265,10 +274,67 @@ export class SubmenuHoverDelayPage {
   }
 
   /**
+   * The accessible name of the element that has the browser focus.
+   */
+  async focusedItemName(): Promise<string | null> {
+    return this.page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null);
+  }
+
+  /**
+   * The focus mark the focused item draws: its computed `box-shadow`, `none` when it draws none.
+   */
+  async focusedItemMark(): Promise<string | null> {
+    return this.page.evaluate(() => {
+      const focused = document.activeElement;
+
+      return focused ? getComputedStyle(focused).boxShadow : null;
+    });
+  }
+
+  /**
+   * Sends a key to the focused element and reads, in the same task, the labels of the menu items that draw a focus
+   * mark (a computed `box-shadow` other than `none`), in every open menu. One task, because a submenu the keyboard
+   * opens takes the DOM focus 150 ms after the key, and a read in a later round trip can land after that.
+   *
+   * @param {string} key The `KeyboardEvent#key` value.
+   * @param {number} keyCode The legacy key code the shortcut manager also reads.
+   */
+  async markedItemsRightAfterKey(key: string, keyCode: number): Promise<string[]> {
+    return this.page.evaluate(([eventKey, eventKeyCode]) => {
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {
+        key: eventKey, code: eventKey, keyCode: eventKeyCode, bubbles: true, cancelable: true,
+      }));
+
+      return Array.from(document.querySelectorAll<HTMLElement>('.ht-menu__list > .ht-menu__item'))
+        .filter(item => getComputedStyle(item).boxShadow !== 'none')
+        .map(item => item.getAttribute('aria-label') ?? item.textContent?.trim() ?? '');
+    }, [key, keyCode] as const);
+  }
+
+  /**
+   * The labels of the menu items that draw a focus mark, in every open menu.
+   */
+  async markedItems(): Promise<string[]> {
+    return this.page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.ht-menu__list > .ht-menu__item'))
+      .filter(item => getComputedStyle(item).boxShadow !== 'none')
+      .map(item => item.getAttribute('aria-label') ?? item.textContent?.trim() ?? ''));
+  }
+
+  /**
+   * Whether the parent menu's "Alignment" item reports its submenu open (`aria-expanded`).
+   */
+  async alignmentExpanded(): Promise<string | null> {
+    return this.page.locator('.htContextMenu > .ht-menu__list > li')
+      .filter({ hasText: /^Alignment$/ })
+      .first()
+      .getAttribute('aria-expanded');
+  }
+
+  /**
    * The labels of every item in the "Alignment" submenu, separators excluded.
    */
   async submenuItemLabels(): Promise<string[]> {
-    return this.alignmentSubmenu.locator('.ht_master .htCore td:not(.htSeparator)')
+    return this.alignmentSubmenu.locator(':scope > .ht-menu__list > li:not(.htSeparator)')
       .allInnerTexts()
       .then(labels => labels.map(label => label.trim()).filter(Boolean));
   }

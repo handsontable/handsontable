@@ -89,8 +89,8 @@
     },
     {
       "level": 3,
-      "markdown": "17. The Filter by condition select is a button with a list",
-      "id": "the-filter-by-condition-select-is-a-button-with-a-list"
+      "markdown": "17. The Filter by condition select is a combobox with a list",
+      "id": "the-filter-by-condition-select-is-a-combobox-with-a-list"
     },
     {
       "level": 3,
@@ -116,6 +116,16 @@
       "level": 3,
       "markdown": "22. Moving columns and rows adds menu items and a keyboard shortcut",
       "id": "moving-columns-and-rows-adds-menu-items-and-a-keyboard-shortcut"
+    },
+    {
+      "level": 3,
+      "markdown": "23. The filter panel is a section of the column menu",
+      "id": "the-filter-panel-is-a-section-of-the-column-menu"
+    },
+    {
+      "level": 3,
+      "markdown": "24. Menus are lists, and `hotMenu` is removed",
+      "id": "menus-are-lists-and-hotmenu-is-removed"
     },
     {
       "level": 2,

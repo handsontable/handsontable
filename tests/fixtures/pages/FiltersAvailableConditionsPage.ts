@@ -258,7 +258,7 @@ export class FiltersAvailableConditionsPage {
    * never reaches the button.
    */
   async confirmMenuWithKeyboard(): Promise<void> {
-    const okButton = this.menu.locator('.htUIButtonOK input');
+    const okButton = this.menu.locator('.htUIButtonOK');
 
     for (let i = 0; i < 20; i++) {
       if (await okButton.evaluate(button => button === document.activeElement)) {
@@ -278,7 +278,7 @@ export class FiltersAvailableConditionsPage {
    * Confirm the menu with the "OK" button and wait for it to close.
    */
   async confirmMenu(): Promise<void> {
-    await this.menu.locator('.htUIButtonOK input').click();
+    await this.menu.locator('.htUIButtonOK').click();
     await expect(this.menu).toBeHidden();
   }
 }

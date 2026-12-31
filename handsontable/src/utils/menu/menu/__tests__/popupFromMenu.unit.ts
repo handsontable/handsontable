@@ -6,7 +6,7 @@ import { TEST_LICENSE_KEY } from '../../../../../test/helpers/licenseKey';
 
 /**
  * A popup of the shared UI layer opened from an element of an open menu, on a real grid. The popup
- * is appended to the grid's portal, outside every `.htMenu`, so the menu must be told that a press
+ * is appended to the grid's portal, outside every `.ht-menu`, so the menu must be told that a press
  * in it is not a press outside the menu.
  */
 describe('Menu: a popup of the shared UI layer opened from a menu', () => {
@@ -72,9 +72,9 @@ describe('Menu: a popup of the shared UI layer opened from a menu', () => {
   }
 
   it('should stay open on a press in a popup that was opened from inside the menu', () => {
-    const { menu, popup, content } = openMenuWithPopup(menuContainer => menuContainer.querySelector('td')!);
+    const { menu, popup, content } = openMenuWithPopup(menuContainer => menuContainer.querySelector('li')!);
 
-    expect(content.closest('.htMenu')).toBe(null);
+    expect(content.closest('.ht-menu')).toBe(null);
 
     press(content);
 
@@ -84,7 +84,7 @@ describe('Menu: a popup of the shared UI layer opened from a menu', () => {
   });
 
   it('should stay open on a press in a popup that was opened from a popup of the menu', () => {
-    const first = openMenuWithPopup(menuContainer => menuContainer.querySelector('td')!);
+    const first = openMenuWithPopup(menuContainer => menuContainer.querySelector('li')!);
     const nestedContent = document.createElement('ul');
     const nested = createPopup({
       rootDocument: document,
@@ -112,7 +112,7 @@ describe('Menu: a popup of the shared UI layer opened from a menu', () => {
     // control sits in the menu's document.
     const foreign = frame.contentDocument!.createElement('button');
     const { menu, popup, content } = openMenuWithPopup(
-      menuContainer => menuContainer.querySelector('td')!.appendChild(foreign)
+      menuContainer => menuContainer.querySelector('li')!.appendChild(foreign)
     );
 
     expect(foreign instanceof HTMLElement).toBe(false);
@@ -125,7 +125,7 @@ describe('Menu: a popup of the shared UI layer opened from a menu', () => {
   });
 
   it('should close, and not throw, on a press dispatched on the document itself', () => {
-    const { menu, popup } = openMenuWithPopup(menuContainer => menuContainer.querySelector('td')!);
+    const { menu, popup } = openMenuWithPopup(menuContainer => menuContainer.querySelector('li')!);
 
     expect(() => {
       document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
@@ -146,7 +146,7 @@ describe('Menu: a popup of the shared UI layer opened from a menu', () => {
   });
 
   it('should close on a press outside the menu and its popup', () => {
-    const { menu, popup } = openMenuWithPopup(menuContainer => menuContainer.querySelector('td')!);
+    const { menu, popup } = openMenuWithPopup(menuContainer => menuContainer.querySelector('li')!);
 
     press(outside);
 

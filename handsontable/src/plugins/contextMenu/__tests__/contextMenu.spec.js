@@ -20,7 +20,7 @@ describe('ContextMenu', () => {
 
     await contextMenu();
 
-    let items = $('.htContextMenu tbody td');
+    let items = $('.htContextMenu .ht-menu__list > li');
     let actions = items.not('.htSeparator');
     let separators = items.filter('.htSeparator');
 
@@ -40,7 +40,7 @@ describe('ContextMenu', () => {
     await sleep(300);
     await contextMenu();
 
-    items = $('.htContextMenu tbody td');
+    items = $('.htContextMenu .ht-menu__list > li');
     actions = items.not('.htSeparator');
     separators = items.filter('.htSeparator');
 
@@ -64,7 +64,7 @@ describe('ContextMenu', () => {
     await sleep(300);
     await contextMenu();
 
-    items = $('.htContextMenu tbody td');
+    items = $('.htContextMenu .ht-menu__list > li');
     actions = items.not('.htSeparator');
     separators = items.filter('.htSeparator');
 
@@ -101,13 +101,13 @@ describe('ContextMenu', () => {
       // menu plugin. The outer menu width equals hider width plus the menu
       // container's horizontal borders, which differ between themes.
       const menuEl = $menu.filter(':visible')[0] || $menu[0];
-      const htMaster = menuEl.querySelector('.ht_master');
-      const cs = htMaster ? window.getComputedStyle(htMaster) : null;
-      const bLM = cs ? (parseFloat(cs.borderLeftWidth) || 0) : 0;
-      const bRM = cs ? (parseFloat(cs.borderRightWidth) || 0) : 0;
+      const list = menuEl.querySelector('.ht-menu__list');
+      const cs = window.getComputedStyle(list);
+      const inlineBox = ['borderLeftWidth', 'borderRightWidth', 'paddingLeft', 'paddingRight']
+        .reduce((sum, key) => sum + (parseFloat(cs[key]) || 0), 0);
 
-      expect($menu.find('.wtHider').width()).toEqual(215);
-      expect($menu.width()).toEqual(215 + bLM + bRM);
+      expect($(list).find('> li').first().outerWidth()).toEqual(215);
+      expect($menu.width()).toEqual(215 + inlineBox);
     });
 
     it('should expand menu when one of items is wider then default width of the menu', async() => {
@@ -129,7 +129,7 @@ describe('ContextMenu', () => {
       await contextMenu();
       await sleep(300);
 
-      expect($menu.find('.wtHider').width()).toBeGreaterThanOrEqual(355);
+      expect($menu.find('.ht-menu__list > li').first().outerWidth()).toBeGreaterThanOrEqual(355);
     });
 
     it('should display a submenu with the minimum width', async() => {
@@ -154,7 +154,7 @@ describe('ContextMenu', () => {
       await contextMenu();
       await sleep(300);
 
-      const $item = $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator').eq(1);
+      const $item = $('.htContextMenu .ht-menu__list').find('> li').not('.htSeparator').eq(1);
 
       $item.simulate('mouseover');
 
@@ -162,7 +162,7 @@ describe('ContextMenu', () => {
 
       const $contextSubMenu = $(`.htContextMenuSub_${$item.text()}`);
 
-      expect($contextSubMenu.find('.wtHider').width()).toEqual(215);
+      expect($contextSubMenu.find('.ht-menu__list > li').first().outerWidth()).toEqual(215);
     });
   });
 
@@ -192,7 +192,7 @@ describe('ContextMenu', () => {
       const menu = getPlugin('contextMenu').menu;
 
       expect(menu.getSelectedItem()).toBe(null);
-      expect(document.activeElement).toBe(menu.hotMenu.rootElement);
+      expect(document.activeElement).toBe(menu.container);
     });
 
     it('should not open context menu after right click on inner htCore', async() => {
@@ -210,7 +210,7 @@ describe('ContextMenu', () => {
 
       document.addEventListener('contextmenu', rewriteEventPrevention);
 
-      const contextMenuHtCore = $('.htContextMenu .ht_master .htCore')[0];
+      const contextMenuHtCore = $('.htContextMenu .ht-menu__list')[0];
       const contextmenuEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
 
       contextMenuHtCore.dispatchEvent(contextmenuEvent);
@@ -482,8 +482,7 @@ describe('ContextMenu', () => {
 
       // Order of events occurrence on Windows machines is "mousedown" -> "mouseup" -> "contextmenu" (other OS'
       // have "mousedown" -> "contextmenu" -> "mouseup").
-      $('.htContextMenu .ht_master .htCore')
-        .find('tbody td')
+      $('.htContextMenu .ht-menu__list').find('> li')
         .not('.htSeparator')
         .eq(0)
         .simulate('mouseenter', { button: 2 })
@@ -508,8 +507,7 @@ describe('ContextMenu', () => {
       await contextMenu();
 
       // Order of events occurrence on macOS machines is "mousedown" -> "contextmenu" -> "mouseup"
-      $('.htContextMenu .ht_master .htCore')
-        .find('tbody td')
+      $('.htContextMenu .ht-menu__list').find('> li')
         .not('.htSeparator')
         .eq(0)
         .simulate('mouseenter', { button: 2 })
@@ -672,7 +670,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const items = $('.htContextMenu tbody td');
+      const items = $('.htContextMenu .ht-menu__list > li');
       const actions = items.not('.htSeparator');
       const separators = items.filter('.htSeparator');
 
@@ -696,11 +694,11 @@ describe('ContextMenu', () => {
       });
 
       await contextMenu();
-      let items = $('.htContextMenu tbody td');
+      let items = $('.htContextMenu .ht-menu__list > li');
       let actions = items.not('.htSeparator');
 
       expect(actions.length).toEqual(1);
-      expect($('.htContextMenu tbody td.htDisabled').text()).toBe([
+      expect($('.htContextMenu .ht-menu__list > li.htDisabled').text()).toBe([
         'No available options',
       ].join(''));
 
@@ -711,7 +709,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      items = $('.htContextMenu tbody td');
+      items = $('.htContextMenu .ht-menu__list > li');
       actions = items.not('.htSeparator');
 
       expect(actions.length).toEqual(1);
@@ -745,13 +743,20 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const item = $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator').eq(9);
+      const item = $('.htContextMenu .ht-menu__list').find('> li').not('.htSeparator').eq(9);
+
+      expect(item.text()).toBe('Alignment');
 
       item.simulate('mouseover');
 
-      const contextSubMenu = $(`.htContextMenuSub_${item.text()}`).find('tbody td');
+      // The submenu container holds its list of items once it opens; neither exists yet.
+      const contextSubMenuItems = $(`.htContextMenuSub_${item.text()} .ht-menu__list > .ht-menu__item`);
 
-      expect(contextSubMenu.length).toEqual(0);
+      expect(contextSubMenuItems.length).toEqual(0);
+      expect(getPlugin('contextMenu').menu.subMenus.alignment?.isOpened() ?? false).toBe(false);
+
+      // The control: the same selector finds the items once the delay has passed.
+      await waitUntil(() => $(`.htContextMenuSub_${item.text()} .ht-menu__list > .ht-menu__item`).length > 0);
     });
 
     it('should open subMenu with delay', async() => {
@@ -763,7 +768,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const item = $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator').eq(9);
+      const item = $('.htContextMenu .ht-menu__list').find('> li').not('.htSeparator').eq(9);
 
       item.simulate('mouseover');
 
@@ -783,13 +788,13 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const item = $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator').eq(9);
+      const item = $('.htContextMenu .ht-menu__list').find('> li').not('.htSeparator').eq(9);
 
       item.simulate('mouseover');
 
       await sleep(300);
 
-      expect(getPlugin('contextMenu').menu.hotSubMenus.alignment.hotMenu.getSelected()).toBeUndefined();
+      expect(getPlugin('contextMenu').menu.hotSubMenus.alignment.getSelectedIndex()).toBe(-1);
     });
 
     it('should NOT open subMenu if there is no subMenu for item', async() => {
@@ -801,7 +806,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const item = $('.htContextMenu .ht_master .htCore').find('tbody td').not('.htSeparator').eq(8);
+      const item = $('.htContextMenu .ht-menu__list').find('> li').not('.htSeparator').eq(8);
 
       item.simulate('mouseover');
 
@@ -919,7 +924,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const items = $('.htContextMenu tbody td');
+      const items = $('.htContextMenu .ht-menu__list > li');
       const actions = items.not('.htSeparator');
       const separators = items.filter('.htSeparator');
 
@@ -959,7 +964,7 @@ describe('ContextMenu', () => {
       await simulateClick(rowHeader, 'RMB');
       await contextMenu();
 
-      expect($('.htContextMenu tbody td.htDisabled').text()).toBe([
+      expect($('.htContextMenu .ht-menu__list > li.htDisabled').text()).toBe([
         'Insert column left',
         'Insert column right',
         'Remove columns',
@@ -982,7 +987,7 @@ describe('ContextMenu', () => {
       await simulateClick(header, 'RMB');
       await contextMenu();
 
-      expect($('.htContextMenu tbody td.htDisabled').text()).toBe([
+      expect($('.htContextMenu .ht-menu__list > li.htDisabled').text()).toBe([
         'Insert row above',
         'Insert row below',
         'Remove rows',
@@ -1008,7 +1013,7 @@ describe('ContextMenu', () => {
       await simulateClick(corner, 'RMB');
       await contextMenu(corner);
 
-      expect($('.htContextMenu tbody td.htDisabled').text()).toBe([
+      expect($('.htContextMenu .ht-menu__list > li.htDisabled').text()).toBe([
         'Undo',
         'Redo',
         'Read only',
@@ -1033,7 +1038,7 @@ describe('ContextMenu', () => {
       await simulateClick(header, 'RMB');
       await contextMenu(header);
 
-      expect($('.htContextMenu tbody td.htDisabled').text()).toBe([
+      expect($('.htContextMenu .ht-menu__list > li.htDisabled').text()).toBe([
         'Insert column left',
         'Insert column right',
         'Remove column',
@@ -1064,7 +1069,7 @@ describe('ContextMenu', () => {
         await simulateClick(corner, 'RMB');
         await contextMenu(corner);
 
-        expect($('.htContextMenu tbody td.htDisabled').text()).toBe([
+        expect($('.htContextMenu .ht-menu__list > li.htDisabled').text()).toBe([
           'Insert row above',
           'Insert column left',
           'Remove row',
@@ -1094,7 +1099,7 @@ describe('ContextMenu', () => {
         await simulateClick(corner, 'RMB');
         await contextMenu(corner);
 
-        expect($('.htContextMenu tbody td.htDisabled').text()).toBe([
+        expect($('.htContextMenu .ht-menu__list > li.htDisabled').text()).toBe([
           'Insert row above',
           'Insert column left',
           'Insert column right',
@@ -1166,7 +1171,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const items = $('.htContextMenu tbody td');
+      const items = $('.htContextMenu .ht-menu__list > li');
       const actions = items.not('.htSeparator');
       const separators = items.filter('.htSeparator');
 
@@ -1195,7 +1200,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const items = $('.htContextMenu tbody td');
+      const items = $('.htContextMenu .ht-menu__list > li');
       const actions = items.not('.htSeparator');
 
       expect(actions.length).toEqual(10);
@@ -1551,8 +1556,7 @@ describe('ContextMenu', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $undoMenuItem = $('.htContextMenu .ht_master .htCore')
-        .find('tbody td:contains("Undo")');
+      const $undoMenuItem = $('.htContextMenu .ht-menu__list').find('> li:contains("Undo")');
 
       expect($undoMenuItem.length).toBe(0);
     });
@@ -1578,8 +1582,7 @@ describe('ContextMenu', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $undoMenuItem = $('.htContextMenu .ht_master .htCore')
-        .find('tbody td:contains("Undo")');
+      const $undoMenuItem = $('.htContextMenu .ht-menu__list').find('> li:contains("Undo")');
 
       expect($undoMenuItem.length).toBe(0);
     });
@@ -1614,8 +1617,7 @@ describe('ContextMenu', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $undoMenuItem = $('.htContextMenu .ht_master .htCore')
-        .find('tbody td:contains("Redo")');
+      const $undoMenuItem = $('.htContextMenu .ht-menu__list').find('> li:contains("Redo")');
 
       expect($undoMenuItem.length).toBe(0);
     });
@@ -1641,8 +1643,7 @@ describe('ContextMenu', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $undoMenuItem = $('.htContextMenu .ht_master .htCore')
-        .find('tbody td:contains("Redo")');
+      const $undoMenuItem = $('.htContextMenu .ht-menu__list').find('> li:contains("Redo")');
 
       expect($undoMenuItem.length).toBe(0);
     });
@@ -1656,7 +1657,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      expect($('.htContextMenu .ht_master .htCore').find('tbody td').length).toEqual(2);
+      expect($('.htContextMenu .ht-menu__list').find('> li').length).toEqual(2);
     });
 
     it('should not close menu after clicking on submenu root item', async() => {
@@ -1683,7 +1684,7 @@ describe('ContextMenu', () => {
       await selectCell(1, 0, 3, 0);
       await contextMenu();
 
-      $('.htContextMenu .ht_master .htCore tbody td')
+      $('.htContextMenu .ht-menu__list > li')
         .not('.htSeparator')
         .eq(2) // "Alignment"
         .simulate('mousemove')
@@ -1697,7 +1698,7 @@ describe('ContextMenu', () => {
       // wait for a debounced delay in the appearing sub-menu
       await sleep(500);
 
-      $('.htContextMenuSub_Alignment .ht_master .htCore tbody td')
+      $('.htContextMenuSub_Alignment .ht-menu__list > li')
         .not('.htSeparator')
         .eq(0) // "Left"
         .simulate('mousemove')
@@ -1719,7 +1720,7 @@ describe('ContextMenu', () => {
       await selectCell(1, 0, 3, 0);
       await contextMenu();
 
-      $('.htContextMenu .ht_master .htCore tbody td')
+      $('.htContextMenu .ht-menu__list > li')
         .not('.htSeparator')
         .eq(2) // "Insert column left"
         .simulate('mousemove')
@@ -1754,12 +1755,12 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const $menu = $('.htContextMenu .ht_master .htCore');
+      const $menu = $('.htContextMenu .ht-menu__list');
 
-      expect($menu.find('tbody td:eq(9)').text()).toEqual('Undo');
-      expect($menu.find('tbody td:eq(9)').hasClass('htDisabled')).toBe(true);
-      expect($menu.find('tbody td:eq(10)').text()).toEqual('Redo');
-      expect($menu.find('tbody td:eq(10)').hasClass('htDisabled')).toBe(true);
+      expect($menu.find('> li:eq(9)').text()).toEqual('Undo');
+      expect($menu.find('> li:eq(9)').hasClass('htDisabled')).toBe(true);
+      expect($menu.find('> li:eq(10)').text()).toEqual('Redo');
+      expect($menu.find('> li:eq(10)').hasClass('htDisabled')).toBe(true);
     });
 
     it('should disable undo when there is nothing to undo ', async() => {
@@ -1770,20 +1771,20 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      let $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      let $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
 
       expect(getPlugin('undoRedo').isUndoAvailable()).toBe(false);
-      expect($menu.find('tbody td:eq(9)').text()).toEqual('Undo');
-      expect($menu.find('tbody td:eq(9)').hasClass('htDisabled')).toBe(true);
+      expect($menu.find('> li:eq(9)').text()).toEqual('Undo');
+      expect($menu.find('> li:eq(9)').hasClass('htDisabled')).toBe(true);
 
       await closeContextMenu();
 
       await setDataAtCell(0, 0, 'foo');
 
       await contextMenu();
-      $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
       expect(getPlugin('undoRedo').isUndoAvailable()).toBe(true);
-      expect($menu.find('tbody td:eq(9)').hasClass('htDisabled')).toBe(false);
+      expect($menu.find('> li:eq(9)').hasClass('htDisabled')).toBe(false);
     });
 
     it('should disable redo when there is nothing to redo ', async() => {
@@ -1794,11 +1795,11 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      let $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      let $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
 
       expect(getPlugin('undoRedo').isRedoAvailable()).toBe(false);
-      expect($menu.find('tbody td:eq(10)').text()).toEqual('Redo');
-      expect($menu.find('tbody td:eq(10)').hasClass('htDisabled')).toBe(true);
+      expect($menu.find('> li:eq(10)').text()).toEqual('Redo');
+      expect($menu.find('> li:eq(10)').hasClass('htDisabled')).toBe(true);
 
       await closeContextMenu();
       await setDataAtCell(0, 0, 'foo');
@@ -1806,9 +1807,9 @@ describe('ContextMenu', () => {
       getPlugin('undoRedo').undo();
 
       await contextMenu();
-      $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
       expect(getPlugin('undoRedo').isRedoAvailable()).toBe(true);
-      expect($menu.find('tbody td:eq(10)').hasClass('htDisabled')).toBe(false);
+      expect($menu.find('> li:eq(10)').hasClass('htDisabled')).toBe(false);
     });
 
     it('should disable Insert row in context menu when maxRows is reached', async() => {
@@ -1820,21 +1821,21 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      let $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      let $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
 
-      expect($menu.find('tbody td:eq(0)').text()).toEqual('Insert row above');
-      expect($menu.find('tbody td:eq(0)').hasClass('htDisabled')).toBe(false);
-      expect($menu.find('tbody td:eq(1)').text()).toEqual('Insert row below');
-      expect($menu.find('tbody td:eq(1)').hasClass('htDisabled')).toBe(false);
+      expect($menu.find('> li:eq(0)').text()).toEqual('Insert row above');
+      expect($menu.find('> li:eq(0)').hasClass('htDisabled')).toBe(false);
+      expect($menu.find('> li:eq(1)').text()).toEqual('Insert row below');
+      expect($menu.find('> li:eq(1)').hasClass('htDisabled')).toBe(false);
 
       await closeContextMenu();
       await alter('insert_row_above');
       await contextMenu();
 
-      $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
 
-      expect($menu.find('tbody td:eq(0)').hasClass('htDisabled')).toBe(true);
-      expect($menu.find('tbody td:eq(1)').hasClass('htDisabled')).toBe(true);
+      expect($menu.find('> li:eq(0)').hasClass('htDisabled')).toBe(true);
+      expect($menu.find('> li:eq(1)').hasClass('htDisabled')).toBe(true);
     });
 
     it('should disable Insert col in context menu when maxCols is reached', async() => {
@@ -1846,20 +1847,20 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      let $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      let $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
 
-      expect($menu.find('tbody td:eq(3)').text()).toEqual('Insert column left');
-      expect($menu.find('tbody td:eq(3)').hasClass('htDisabled')).toBe(false);
-      expect($menu.find('tbody td:eq(4)').text()).toEqual('Insert column right');
-      expect($menu.find('tbody td:eq(4)').hasClass('htDisabled')).toBe(false);
+      expect($menu.find('> li:eq(3)').text()).toEqual('Insert column left');
+      expect($menu.find('> li:eq(3)').hasClass('htDisabled')).toBe(false);
+      expect($menu.find('> li:eq(4)').text()).toEqual('Insert column right');
+      expect($menu.find('> li:eq(4)').hasClass('htDisabled')).toBe(false);
 
       await closeContextMenu();
       await alter('insert_col_start');
       await contextMenu();
 
-      $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
-      expect($menu.find('tbody td:eq(3)').hasClass('htDisabled')).toBe(true);
-      expect($menu.find('tbody td:eq(4)').hasClass('htDisabled')).toBe(true);
+      $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
+      expect($menu.find('> li:eq(3)').hasClass('htDisabled')).toBe(true);
+      expect($menu.find('> li:eq(4)').hasClass('htDisabled')).toBe(true);
     });
 
     it('should NOT disable Insert col in context menu when only one column exists', async() => {
@@ -1873,12 +1874,12 @@ describe('ContextMenu', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      const $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
 
-      expect($menu.find('tbody td:eq(3)').text()).toEqual('Insert column left');
-      expect($menu.find('tbody td:eq(3)').hasClass('htDisabled')).toBe(false);
-      expect($menu.find('tbody td:eq(4)').text()).toEqual('Insert column right');
-      expect($menu.find('tbody td:eq(4)').hasClass('htDisabled')).toBe(false);
+      expect($menu.find('> li:eq(3)').text()).toEqual('Insert column left');
+      expect($menu.find('> li:eq(3)').hasClass('htDisabled')).toBe(false);
+      expect($menu.find('> li:eq(4)').text()).toEqual('Insert column right');
+      expect($menu.find('> li:eq(4)').hasClass('htDisabled')).toBe(false);
     });
 
     it('should disable Remove col in context menu when rows are selected by headers', async() => {
@@ -1902,10 +1903,10 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      const $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
 
-      expect($menu.find('tbody td:eq(0)').text()).toEqual('Remove columns');
-      expect($menu.find('tbody td:eq(0)').hasClass('htDisabled')).toBe(true);
+      expect($menu.find('> li:eq(0)').text()).toEqual('Remove columns');
+      expect($menu.find('> li:eq(0)').hasClass('htDisabled')).toBe(true);
     });
 
     it('should disable Remove row in context menu when columns are selected by headers', async() => {
@@ -1924,10 +1925,10 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const $menu = $(getPlugin('contextMenu').menu.container).find('.ht_master .htCore');
+      const $menu = $(getPlugin('contextMenu').menu.container).find('.ht-menu__list');
 
-      expect($menu.find('tbody td:eq(1)').text()).toEqual('Remove rows');
-      expect($menu.find('tbody td:eq(1)').hasClass('htDisabled')).toBe(true);
+      expect($menu.find('> li:eq(1)').text()).toEqual('Remove rows');
+      expect($menu.find('> li:eq(1)').hasClass('htDisabled')).toBe(true);
     });
   });
 
@@ -1954,8 +1955,8 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      expect($('.htContextMenu .ht_master .htCore').find('tbody td').length).toEqual(2);
-      expect($('.htContextMenu .ht_master .htCore').find('tbody td').text())
+      expect($('.htContextMenu .ht-menu__list').find('> li').length).toEqual(2);
+      expect($('.htContextMenu .ht-menu__list').find('> li').text())
         .toEqual(['CustomItem1', 'CustomItem2'].join(''));
 
       await selectContextMenuOption('CustomItem1');
@@ -1989,7 +1990,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      expect($('.htContextMenu .ht_master .htCore').find('tbody td').text()).toEqual('Enable my custom option');
+      expect($('.htContextMenu .ht-menu__list').find('> li').text()).toEqual('Enable my custom option');
 
       await selectContextMenuOption('Enable my custom option');
 
@@ -1997,7 +1998,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      expect($('.htContextMenu .ht_master .htCore').find('tbody td').text()).toEqual('Disable my custom option');
+      expect($('.htContextMenu .ht-menu__list').find('> li').text()).toEqual('Disable my custom option');
     });
 
     it('should bind HOT instace to menu\'s `name` function', async() => {
@@ -2072,8 +2073,8 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      expect($('.htContextMenu .ht_master .htCore').find('tbody td').length).toEqual(2);
-      expect($('.htContextMenu .ht_master .htCore').find('tbody td').text())
+      expect($('.htContextMenu .ht-menu__list').find('> li').length).toEqual(2);
+      expect($('.htContextMenu .ht-menu__list').find('> li').text())
         .toEqual(['Remove row', 'Delete column'].join(''));
 
       await selectContextMenuOption('Remove row');
@@ -2160,8 +2161,8 @@ describe('ContextMenu', () => {
       await contextMenu();
       await sleep(10);
 
-      expect($('.htContextMenu .ht_master .htCore').find('tbody td').html())
-        .toBe('<div class="htItemWrapper"><img src=""> XSS item</div>');
+      expect($('.htContextMenu .ht-menu__list').find('> li').html())
+        .toBe('<div class="ht-menu__label htItemWrapper" role="presentation"><img src=""> XSS item</div>');
       expect(window.__testFunction).not.toHaveBeenCalled();
 
       delete window.__testFunction;
@@ -2179,7 +2180,7 @@ describe('ContextMenu', () => {
       await contextMenu();
       await scrollWindowTo(0, 0);
 
-      $('.htContextMenu .ht_master .htCore').find('tr td:eq("0")').simulate('mouseenter');
+      $('.htContextMenu .ht-menu__list').find('> li:eq(0)').simulate('mouseenter');
 
       const scrollHeight = typeof window.scrollY !== 'undefined' ? window.scrollY : document.documentElement.scrollTop;
 
@@ -2209,8 +2210,7 @@ describe('ContextMenu', () => {
       await contextMenu();
       await scrollWindowTo(0, 0);
 
-      $('.htContextMenu .ht_master .htCore')
-        .find('tbody td')
+      $('.htContextMenu .ht-menu__list').find('> li')
         .not('.htSeparator')
         .eq(0)
         .simulate('mousedown')
@@ -2238,7 +2238,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const item = $('.htContextMenu .ht_master .htCore').find('tbody td:eq(0)');
+      const item = $('.htContextMenu .ht-menu__list').find('> li:eq(0)');
 
       item
         .simulate('mouseenter')
@@ -2268,7 +2268,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const item = $('.htContextMenu .ht_master .htCore').find('tbody td:eq(0)');
+      const item = $('.htContextMenu .ht-menu__list').find('> li:eq(0)');
 
       item
         .simulate('mouseenter')
@@ -2298,7 +2298,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const item = $('.htContextMenu .ht_master .htCore').find('tbody td:eq(0)');
+      const item = $('.htContextMenu .ht-menu__list').find('> li:eq(0)');
 
       item
         .simulate('mouseenter')
@@ -2328,7 +2328,7 @@ describe('ContextMenu', () => {
 
       await contextMenu();
 
-      const item = $('.htContextMenu .ht_master .htCore').find('tbody td:eq(0)');
+      const item = $('.htContextMenu .ht-menu__list').find('> li:eq(0)');
 
       item
         .simulate('mouseenter')
@@ -2358,7 +2358,7 @@ describe('ContextMenu', () => {
       await contextMenu();
 
       // Order of events occurrence on Windows machines is "mousedown" -> "mouseup" -> "contextmenu"
-      $('.htContextMenu .ht_master .htCore').find('tbody td:eq(0)')
+      $('.htContextMenu .ht-menu__list').find('> li:eq(0)')
         .simulate('mouseenter', { button: 2 })
         .simulate('mousedown', { button: 2 })
         .simulate('mouseup', { button: 2 })
@@ -2387,7 +2387,7 @@ describe('ContextMenu', () => {
       await contextMenu();
 
       // Order of events occurrence on macOS machines is "mousedown" -> "contextmenu" -> "mouseup"
-      $('.htContextMenu .ht_master .htCore').find('tbody td:eq(0)')
+      $('.htContextMenu .ht-menu__list').find('> li:eq(0)')
         .simulate('mouseenter', { button: 2 })
         .simulate('mousedown', { button: 2 })
         .simulate('contextmenu')
@@ -2550,7 +2550,7 @@ describe('ContextMenu', () => {
       await selectCell(1, 0, 3, 0);
       await contextMenu();
 
-      $('.htContextMenu .ht_master .htCore tbody td')
+      $('.htContextMenu .ht-menu__list > li')
         .not('.htSeparator')
         .eq(2) // "Insert column left"
         .simulate('mousemove')
@@ -2861,17 +2861,17 @@ describe('ContextMenu', () => {
 
       await sleep(100);
 
-      const cmInstance = getPlugin('contextMenu').menu.hotMenu;
+      const navigator = getPlugin('contextMenu').menu.getNavigator();
 
-      cmInstance.selectCell(3, 0);
-
-      expect(window.scrollX).toBe(beginningScrollX);
-
-      cmInstance.selectCell(4, 0);
+      navigator.setCurrentPage(3);
 
       expect(window.scrollX).toBe(beginningScrollX);
 
-      cmInstance.selectCell(6, 0);
+      navigator.setCurrentPage(4);
+
+      expect(window.scrollX).toBe(beginningScrollX);
+
+      navigator.setCurrentPage(6);
 
       expect(window.scrollX).toBe(beginningScrollX);
     });
@@ -2923,9 +2923,9 @@ describe('ContextMenu', () => {
 
       await sleep(200);
 
-      const $menu = $('.htContextMenu .ht_master .htCore');
+      const $menu = $('.htContextMenu .ht-menu__list');
 
-      expect($menu.find('tbody td').text()).toContain('My custom item');
+      expect($menu.find('> li').text()).toContain('My custom item');
       expect(cb.calls.count()).toBe(1);
       expect(cb.calls.argsFor(0)[0].items.cust1.key).toBe('cust1');
       expect(cb.calls.argsFor(0)[0].items.cust1.name).toBe('My custom item');
@@ -2978,7 +2978,7 @@ describe('ContextMenu', () => {
 
       await sleep(200);
 
-      const items = $('.htContextMenu tbody td');
+      const items = $('.htContextMenu .ht-menu__list > li');
       const actions = items.not('.htSeparator');
 
       expect(actions.text()).toEqual([
@@ -3170,7 +3170,7 @@ describe('ContextMenu', () => {
 
     await contextMenu();
 
-    expect(getPlugin('contextMenu').menu.hotMenu.getSettings().layoutDirection).toBe('ltr');
+    expect(getPlugin('contextMenu').menu.container.getAttribute('dir')).toBe('ltr');
   });
 
   it('should close the context menu after call `useTheme`', async() => {
@@ -3229,7 +3229,7 @@ describe('ContextMenu', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const items = $('.htContextMenu tbody td').not('.htSeparator');
+      const items = $('.htContextMenu .ht-menu__list > li').not('.htSeparator');
 
       expect(items.length).toBe(1);
       expect(items.text()).toContain('Insert row above');

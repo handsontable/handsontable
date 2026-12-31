@@ -41,6 +41,15 @@ export interface Context {
    */
   // eslint-disable-next-line no-use-before-define
   getFallbackContext(): Context | null;
+  /**
+   * Internal. Sets whether a key that no shortcut of this context (or of its fallbacks) runs for goes on to the
+   * `'global'`-scoped contexts while this context is the active one.
+   */
+  setGlobalShortcutsPassThrough(enabled: boolean): void;
+  /**
+   * Internal. Tells whether a key this context leaves unanswered goes on to the `'global'`-scoped contexts.
+   */
+  hasGlobalShortcutsPassThrough(): boolean;
 }
 
 /**
@@ -110,6 +119,31 @@ export const createContext = (name: string, scope: string = 'table'): Context =>
    */
   const getFallbackContext = (): Context | null => {
     return fallbackContext;
+  };
+
+  /**
+   * Whether a key that no shortcut of this context runs for goes on to the `'global'`-scoped contexts. A surface
+   * that takes the grid's keys without being the grid (an open menu) turns it on: the grid listens for it, so the
+   * manager never takes the path that runs the global contexts while the grid does not listen.
+   */
+  let globalShortcutsPassThrough = false;
+
+  /**
+   * Sets whether a key this context leaves unanswered goes on to the `'global'`-scoped contexts.
+   *
+   * @param {boolean} enabled `true` to pass such keys on.
+   */
+  const setGlobalShortcutsPassThrough = (enabled: boolean): void => {
+    globalShortcutsPassThrough = enabled;
+  };
+
+  /**
+   * Tells whether a key this context leaves unanswered goes on to the `'global'`-scoped contexts.
+   *
+   * @returns {boolean}
+   */
+  const hasGlobalShortcutsPassThrough = (): boolean => {
+    return globalShortcutsPassThrough;
   };
 
   /**
@@ -327,5 +361,7 @@ export const createContext = (name: string, scope: string = 'table'): Context =>
     removeShortcutsByGroup,
     setFallbackContext,
     getFallbackContext,
+    setGlobalShortcutsPassThrough,
+    hasGlobalShortcutsPassThrough,
   };
 };

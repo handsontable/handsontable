@@ -211,9 +211,9 @@ export const SHORTCUT_PROBES = [
   // Select none unticks every value of the full list; Select all ticks them again after an Enter on Select none. Neither
   // applies the filter or closes the menu: that is the OK button's.
   { section: 'Column filter keyboard shortcuts', keys: 'Enter / Space',
-    probe: { setup: 'dropdown-menu', at: [5, 5], prepare: [{ focus: '.htUISelectionControls .htUIClearAll button' }],
-      press: ['Enter', 'Space', { key: 'Enter', prepare: ['Enter', { focus: '.htUISelectionControls .htUISelectAll button' }] },
-        { key: 'Space', prepare: ['Enter', { focus: '.htUISelectionControls .htUISelectAll button' }] }],
+    probe: { setup: 'dropdown-menu', at: [5, 5], prepare: [{ focus: '.htUISelectionControls .htUIClearAll' }],
+      press: ['Enter', 'Space', { key: 'Enter', prepare: ['Enter', { focus: '.htUISelectionControls .htUISelectAll' }] },
+        { key: 'Space', prepare: ['Enter', { focus: '.htUISelectionControls .htUISelectAll' }] }],
       expect: 'filter-checked-changes', forbid: ['filters', 'menu-closes'] } },
   { section: 'Comments keyboard shortcuts', keys: 'Ctrl+Alt+M', probe: { setup: 'cell', at: [5, 5], press: 'Control+Alt+m', expect: 'comment-opens' } },
   // Ctrl+Enter saves what was typed; Escape closes the editor and puts the comment back as it was.

@@ -279,6 +279,8 @@ export class ResizeGesture {
     this.#hot.addHook('afterRedo', this.#onHistoryRestored);
     this.#hot.addHook('afterSelection', this.#onSelectionChange);
     this.#hot.addHook('beforeKeyDown', this.#onBeforeKeyDown);
+    this.#hot.addHook('beforeContextMenuShow', this.#onMenuShow);
+    this.#hot.addHook('beforeDropdownMenuShow', this.#onMenuShow);
   }
 
   /**
@@ -602,6 +604,8 @@ export class ResizeGesture {
     this.#hot.removeHook('afterRedo', this.#onHistoryRestored);
     this.#hot.removeHook('afterSelection', this.#onSelectionChange);
     this.#hot.removeHook('beforeKeyDown', this.#onBeforeKeyDown);
+    this.#hot.removeHook('beforeContextMenuShow', this.#onMenuShow);
+    this.#hot.removeHook('beforeDropdownMenuShow', this.#onMenuShow);
     this.#endWaitingResizes();
     this.detach();
   }
@@ -986,6 +990,15 @@ export class ResizeGesture {
     if (this.#keyboardActive && !KEYBOARD_RESIZE_KEYS.has(event.key)) {
       this.#endKeyboardResize(false);
     }
+  };
+
+  /**
+   * A menu that opens ends the keyboard resize without storing anything. The menu takes the keys in the grid's own
+   * shortcut manager, so its arrow keys, `Enter` and `Escape` pass `#onBeforeKeyDown`, and the resize would go on
+   * with the next arrow key after the menu closes.
+   */
+  #onMenuShow = () => {
+    this.#endKeyboardResize(false);
   };
 
   /**

@@ -178,7 +178,7 @@ export class EmptyDataStateShortcutsPage {
     const menu = this.page.locator('.htContextMenu.handsontable').locator('visible=true');
 
     await expect(menu).toBeVisible();
-    await menu.locator('.ht_master td').filter({ hasText: item }).click();
+    await menu.locator('.ht-menu__list > li').filter({ hasText: item }).click();
     await expect(menu).toBeHidden();
   }
 

@@ -318,6 +318,7 @@ describe('a draft manifest with no guide yet', () => {
       '20.0.0/list-editor-nested-grid-members',
       '20.0.0/menu-item-predefined-key',
       '20.0.0/dropdown-menu-entry-render',
+      '20.0.0/filters-panel-menu-keys',
     ]) {
       assert.equal(manifest.rules.find(item => item.id === id)?.kind, 'detect', `the draft lost the report rule ${id}`);
     }
@@ -418,6 +419,7 @@ describe('a draft manifest with no guide yet', () => {
     assert.match(listed.out, /^20\.0\.0\/list-editor-nested-grid-members +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/menu-item-predefined-key +detect +report$/m);
     assert.match(listed.out, /^20\.0\.0\/dropdown-menu-entry-render +detect +report$/m);
+    assert.match(listed.out, /^20\.0\.0\/filters-panel-menu-keys +detect +report$/m);
     // Counted from the manifest and the listed rows, not written down: the draft grows (see the test above).
     const manifest = withDraft.selected[0];
     const rows = listed.out.split('\n').filter(line => /^20\.0\.0\//.test(line));

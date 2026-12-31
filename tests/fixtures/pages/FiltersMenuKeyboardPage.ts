@@ -13,10 +13,10 @@ import { chooseConditionWithKeyboard } from './filtersMenuKeyboard';
  * `toBeFocused()` per hop and never spells a selector. The class hooks are the plugin's own stable
  * names, and the roles come from the elements themselves.
  *
- * The menu is a Handsontable instance of its own, and the value list is another one nested inside one
- * of its cells, so every menu-row locator here is scoped to the menu's OWN table (`:scope > .ht_master`).
- * An unscoped `td.current` would also match the list's focused row. A submenu is a third instance,
- * whose container carries the menu's class as well; the base class's `menu` root leaves those
+ * The menu's items are the `li` children of its own `ul.ht-menu__list`, and the value list is another
+ * list in the Filters section beside it, so every menu-row locator here is scoped to the menu's OWN
+ * list (`:scope > .ht-menu__list`). An unscoped `li` would also match the value list's rows. A submenu is
+ * another container, which carries the menu's class as well; the base class's `menu` root leaves those
  * containers out, so `highlightedItem` never reads a submenu's row while one exists.
  */
 export class FiltersMenuKeyboardPage extends FiltersValueListPage {
@@ -42,15 +42,15 @@ export class FiltersMenuKeyboardPage extends FiltersValueListPage {
    */
   constructor(page: Page, theme = 'main', bundle = 'umd', fixture = 'filters-value-list.html') {
     super(page, theme, bundle, fixture);
-    this.menuRows = this.menu.locator(':scope > .ht_master .htCore tbody td');
-    this.highlightedItem = this.menu.locator(':scope > .ht_master .htCore tbody td.current');
+    this.menuRows = this.menu.locator(':scope > .ht-menu__list > li');
+    this.highlightedItem = this.menu.locator(':scope > .ht-menu__list > li.current');
     // `Menu.createContainer()` names a submenu after its item: `<menu class>Sub_<item name>`.
     this.alignmentSubmenu = page.locator('.htDropdownMenuSub_Alignment');
-    this.selectAllLink = this.menu.locator('.htUISelectAll button');
-    this.clearLink = this.menu.locator('.htUIClearAll button');
+    this.selectAllLink = this.menu.locator('.htUISelectAll');
+    this.clearLink = this.menu.locator('.htUIClearAll');
     // The class the plugin puts on the header cell of a filtered column.
     this.activeFilterHeaders = page.locator('.ht_clone_top th.htFiltersActive');
-    this.separatorRows = this.menu.locator(':scope > .ht_master .htCore tbody td.htSeparator');
+    this.separatorRows = this.menu.locator(':scope > .ht-menu__list > li.htSeparator');
     page.on('pageerror', (error) => { this.pageErrors.push(error.message); });
   }
 
@@ -69,6 +69,22 @@ export class FiltersMenuKeyboardPage extends FiltersValueListPage {
     }
 
     await this.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  }
+
+  /**
+   * Opens the column menu from the keyboard and waits for the menu alone, for a configuration whose panel may
+   * show no list of values, or no panel at all.
+   *
+   * @param {number} row Visual row index to select first.
+   * @param {number} col Visual column index whose menu opens.
+   */
+  async openMenuOnly(row: number, col: number): Promise<void> {
+    await this.page.evaluate(([r, c]) => (window as unknown as {
+      hot: { selectCell: (row: number, column: number) => void }
+    }).hot.selectCell(r, c), [row, col]);
+    await this.page.keyboard.press('Alt+Shift+ArrowDown');
+
+    await expect(this.menu).toBeVisible();
   }
 
   /**

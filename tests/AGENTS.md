@@ -730,7 +730,14 @@ them through `fixtures/pages/MenuPage.ts`, `FilterPanelPage.ts` and `ComboboxPag
 `.ht_master td` selectors of its own, so a rebuild changes those three files and no spec.
 The Filters value list was the first to move (20.0): it is `ul.ht-filters-value-list` with one `li` per
 value, and "Select all" and "Select none" are `button` elements. The `autocomplete` and `dropdown` lists
-moved next. The `handsontable` editor's list is still a nested grid.
+moved next. The menus followed (20.0): a menu container (`.htContextMenu`, `.htDropdownMenu`, a
+`…Sub_<label>` submenu, `.htSheetsBarMenu`) holds `ul.ht-menu__list` as a direct child, one `li` per DRAWN
+item (a hidden item is not drawn), with the old cell classes (`current`, `htSeparator`, `htDisabled`,
+`htSubmenu`). Scope a menu row as `<container> > .ht-menu__list > li`, never as a descendant `li` (the
+Filters value list in the column menu's section is one too). A capped menu scrolls on that `ul`. A
+disabled item is a keyboard stop now; only a separator is skipped. `menu.hotMenu` is gone: a page object
+that needs the menu's state uses `getSelectedIndex()`, `getDrawnItems()`, `getItemElement()` or
+`getNavigator()`. The `handsontable` editor's list is still a nested grid.
 
 - Each takes a scope: where the surface renders (a `Page`, a `FrameLocator`, or the `uiContainer`
   element as a `Locator`). `MenuPage(scope, kind)` covers `itemLabels()`, `item()`, `clickItem()`,
@@ -931,8 +938,8 @@ Loop over `UI_HOSTS` with one `test.describe` per host (`e2e/ui-hosts.spec.ts`).
 - A spec that loops over the hosts declares `BUNDLES_TAG`: a shadow root, an iframe and Trusted Types
   are load surfaces the minified bundle changes ("Declaring the legs").
 - In the `ui-container` host the menus render in the parent page while the grid lives in the iframe, so a
-  node the menu builds through the iframe's document keeps the iframe's realm and the menu grid cannot
-  find the cell a press lands on. `MenuPage.elementsFromAnotherRealm()` counts such nodes, and
+  node the menu builds through the iframe's document keeps the iframe's realm, which realm checks
+  (`isHTMLElement()`) reject: the 19.x menu grid then found no cell under a press. `MenuPage.elementsFromAnotherRealm()` counts such nodes, and
   `e2e/menu-ui-container-pointer.spec.ts` pins it with real presses, in both directions.
 - `fixtures/demo/menu-ui-container-placement.html` (`?layout=`, page object
   `MenuUiContainerPlacementPage`) puts the uiContainer away from the grid's frame: two frames up, past a

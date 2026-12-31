@@ -216,7 +216,7 @@ describe('ContextMenu keyboard shortcut', () => {
       await selectCell(1, 1);
       await keyDownUp(keyboardShortcut);
 
-      const firstItem = getPlugin('contextMenu').menu.hotMenu.getCell(0, 0);
+      const firstItem = getPlugin('contextMenu').menu.getItemElement(0);
 
       expect(document.activeElement).toBe(firstItem);
     });

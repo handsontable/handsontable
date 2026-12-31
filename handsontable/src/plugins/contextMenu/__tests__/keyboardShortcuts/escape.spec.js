@@ -34,7 +34,8 @@ describe('ContextMenu keyboard shortcut', () => {
 
       await openContextSubmenuOption('Alignment');
       await sleep(300);
-      await keyDownUp('arrowdown');
+      // A hover leaves the keys with the parent menu; ArrowRight takes them into the submenu it opened.
+      await keyDownUp('arrowright');
 
       expect($('.htContextMenuSub_Alignment').is(':visible')).toBe(true);
 

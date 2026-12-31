@@ -94,10 +94,37 @@ describe('createValueList', () => {
       expect((list.element.children[0] as HTMLElement).title).toBe('');
     });
 
-    it('takes no checkbox into the Tab order', async() => {
-      const { inputs } = listOf(itemsOf(3));
+    it('is one Tab stop: the first value it shows, then the current value', async() => {
+      layOut();
 
-      expect(inputs().map(input => input.tabIndex)).toEqual([-1, -1, -1]);
+      const { list, inputs } = listOf(itemsOf(3));
+
+      expect(inputs().map(input => input.tabIndex)).toEqual([0, -1, -1]);
+
+      list.focusItem(2);
+
+      expect(inputs().map(input => input.tabIndex)).toEqual([-1, -1, 0]);
+
+      list.clearActive();
+
+      expect(inputs().map(input => input.tabIndex)).toEqual([0, -1, -1]);
+    });
+
+    it('moves the Tab stop to a value the focus lands on from outside the list', async() => {
+      layOut();
+
+      const { inputs, outside } = listOf(itemsOf(3));
+
+      outside.focus();
+      inputs()[1].focus();
+
+      expect(inputs().map(input => input.tabIndex)).toEqual([-1, 0, -1]);
+    });
+
+    it('takes no Tab stop when it lists no value', async() => {
+      const { list } = listOf([]);
+
+      expect(list.element.querySelectorAll('[tabindex="0"]').length).toBe(0);
     });
 
     it('lists two values that read the same as text as two rows', async() => {
@@ -247,7 +274,7 @@ describe('createValueList', () => {
       expect(tab.defaultPrevented).toBe(false);
     });
 
-    it('keeps the keys it uses from the menu around it, and lets the others through', async() => {
+    it('keeps the keys it uses from the menu around it, and lets Tab and the others through', async() => {
       const { list, press } = listOf(itemsOf(3));
       const seen: string[] = [];
       const onDocument = (event: KeyboardEvent) => seen.push(event.key);
@@ -257,7 +284,8 @@ describe('createValueList', () => {
       ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', 'Escape', 'Tab', 'a'].forEach(key => press(key));
       document.removeEventListener('keydown', onDocument);
 
-      expect(seen).toEqual(['a']);
+      // Tab travels on: the column menu moves the focus between the controls of the panel.
+      expect(seen).toEqual(['Tab', 'a']);
     });
 
     it('tells the owner when the focus comes in from outside, not when it moves inside', async() => {

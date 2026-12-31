@@ -173,6 +173,35 @@ describe('createButton', () => {
     });
   });
 
+  describe('link variant', () => {
+    it('adds the link modifier and writes no name of its own', async() => {
+      const button = createButton({ ...createTestContext(), label: 'Select all', variant: 'link' });
+
+      expect(button.element.className).toBe('ht-button ht-button--link');
+      expect(button.element.tagName).toBe('BUTTON');
+      expect(button.element.type).toBe('button');
+      expect(button.element.textContent).toBe('Select all');
+      expect(button.element.hasAttribute('aria-label')).toBe(false);
+    });
+
+    it('runs its callback on activation, and not while it is disabled', async() => {
+      const button = createButton({ ...createTestContext(), label: 'Select all', variant: 'link' });
+      const callback = jest.fn();
+
+      button.onActivate(callback);
+      button.element.click();
+      button.setDisabled(true);
+      button.element.click();
+
+      expect(callback).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays out of the button types a setting accepts', async() => {
+      expect(isButtonType('link')).toBe(false);
+      expect(resolveButtonType('link')).toBe('secondary');
+    });
+  });
+
   describe('icon class name', () => {
     it('adds the extra class to the icon, and keeps it on an icon set later', async() => {
       const button = createButton({

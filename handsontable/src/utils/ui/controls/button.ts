@@ -8,6 +8,7 @@ const [LABEL] = A11Y_LABEL('');
 
 const BLOCK = 'ht-button';
 const GHOST_VARIANT = 'ghost';
+const LINK_VARIANT = 'link';
 
 /**
  * The class of a button's icon. A surface that rebuilds the icon through `syncIcon()` passes it
@@ -32,7 +33,7 @@ export function createButton(options: ButtonOptions): ButtonHandle {
     iconPosition = 'start', iconOnly = false, flipInRtl = false, disabled = false, keepFocusable = false,
   } = options;
   const showsIconOnly = iconOnly && icon !== undefined;
-  const resolvedVariant = variant === GHOST_VARIANT ? GHOST_VARIANT : resolveButtonType(variant);
+  const resolvedVariant = variant === GHOST_VARIANT || variant === LINK_VARIANT ? variant : resolveButtonType(variant);
   const button = rootDocument.createElement('button');
   const disabledModel = { ariaTags, keepFocusable };
   const removeListeners: (() => void)[] = [];

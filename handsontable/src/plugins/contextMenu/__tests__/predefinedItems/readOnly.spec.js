@@ -242,7 +242,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(-1, 1)); // Column header "B"
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
           return this.textContent === 'Read only';
         });
 
@@ -261,7 +261,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(1, -1)); // Row header "2"
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
           return this.textContent === 'Read only';
         });
 
@@ -280,7 +280,7 @@ describe('ContextMenu', () => {
         await selectCell(1, -1);
         getPlugin('contextMenu').open({ top: 0, left: 0 });
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
           return this.textContent === 'Read only';
         });
 
@@ -299,7 +299,7 @@ describe('ContextMenu', () => {
         await selectCell(-1, 1);
         getPlugin('contextMenu').open({ top: 0, left: 0 });
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
           return this.textContent === 'Read only';
         });
 
@@ -318,7 +318,7 @@ describe('ContextMenu', () => {
         await selectCell(-1, -1);
         getPlugin('contextMenu').open({ top: 0, left: 0 });
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
           return this.textContent === 'Read only';
         });
 
@@ -335,7 +335,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(-1, 1)); // Column header "B"
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
           return this.textContent === 'Read only';
         });
 
@@ -352,7 +352,7 @@ describe('ContextMenu', () => {
 
         await contextMenu(getCell(1, -1)); // Row header "2"
 
-        const readOnlyItem = $('.htContextMenu tbody tr td').filter(function() {
+        const readOnlyItem = $('.htContextMenu .ht-menu__list > li').filter(function() {
           return this.textContent === 'Read only';
         });
 

@@ -6,6 +6,11 @@ import 'handsontable/styles/handsontable.min.css';
 import 'handsontable/styles/ht-theme-main.min.css';
 
 import { fetchRows, onRowsCreate, onRowsRemove, onRowsUpdate } from './ordersProvider';
+import type { FiltersSettings } from 'handsontable/plugins/filters';
+
+// Declared outside the component, so the same object is passed on every render: a new `filters` object
+// would reset the filters that are applied.
+const filtersSettings: FiltersSettings = { panel: ['byCondition', 'buttons'] };
 
 registerAllModules();
 
@@ -36,7 +41,7 @@ const COLUMNS: GridSettings['columns'] = [
 
 const HIDDEN_COLUMNS = { columns: [0] };
 const PAGINATION = { pageSize: 50 };
-const DROPDOWN_MENU = ['filter_by_condition', 'filter_operators', 'filter_by_condition2', 'filter_action_bar'];
+const DROPDOWN_MENU = ['filters'];
 const CONTEXT_MENU = ['row_above', 'row_below', 'remove_row'];
 
 // memo keeps parent re-renders (the stats bar updates after every fetch) away from HotTable.
@@ -54,7 +59,7 @@ const OrdersGrid = memo(forwardRef<HotTableRef>((_, ref) => (
     pagination={PAGINATION}
     // Single-column, server-driven sort. multiColumnSorting would disable dataProvider.
     columnSorting={true}
-    filters={true}
+    filters={filtersSettings}
     dropdownMenu={DROPDOWN_MENU}
     notification={true}
     emptyDataState={true}

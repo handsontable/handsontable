@@ -77,7 +77,7 @@ describe('DropdownMenu: the list of items and sections', () => {
    * @returns {string[]}
    */
   function sectionKeys(menu) {
-    return Array.from(menu.container.querySelectorAll('.ht-menu-section')).map(element => element.dataset.key);
+    return Array.from(menu.container.querySelectorAll('.ht-menu__section')).map(element => element.dataset.key);
   }
 
   /**
@@ -87,7 +87,7 @@ describe('DropdownMenu: the list of items and sections', () => {
    * @returns {string[]}
    */
   function itemTexts(menu) {
-    return menu.hotMenu.getSourceData()
+    return menu.getDrawnItems()
       .map(item => (typeof item.name === 'function' ? item.name.call(hot) : item.name));
   }
 
@@ -111,21 +111,20 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     const menu = openMenu();
 
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
-    expect(menu.hotMenu.rootElement).toBe(menu.container);
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
     expect(menu.container.getAttribute('role')).toBe('menu');
-    expect(menu.hotMenu.rootElement.getAttribute('aria-label')).toBe('Column menu');
+    expect(menu.container.getAttribute('aria-label')).toBe('Column menu');
   });
 
-  it('should read an entry with a render function as a section, drawn after the menu grid in the listed order', () => {
+  it('should read an entry with a render function as a section, drawn after the items in the listed order', () => {
     createGrid({ dropdownMenu: ['col_left', 'col_right', inputSection('first'), inputSection('second')] });
 
     const menu = openMenu();
-    const panel = menu.container.querySelector('.ht-menu-sections');
-    const fieldsets = panel.querySelectorAll(':scope > fieldset.ht-menu-section');
+    const panel = menu.container.querySelector('.ht-menu__sections');
+    const fieldsets = panel.querySelectorAll(':scope > fieldset.ht-menu__section');
 
     expect(panel.parentElement).toBe(menu.container);
-    expect(menu.container.querySelector(':scope > .ht_master').contains(panel)).toBe(false);
+    expect(menu.container.querySelector(':scope > .ht-menu__list').contains(panel)).toBe(false);
     expect(sectionKeys(menu)).toEqual(['first', 'second']);
     expect(fieldsets[0].querySelector(':scope > legend').textContent).toBe('Title of first');
     expect(fieldsets[0].querySelector('input')).not.toBeNull();
@@ -272,7 +271,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     hot.getPlugin('dropdownMenu').close();
 
     expect(cleanup).toHaveBeenCalledTimes(1);
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
   });
 
   it('should name the popup as a group and the items as the column actions while a section shows', () => {
@@ -283,11 +282,11 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.container.getAttribute('role')).toBe('group');
     expect(menu.container.getAttribute('aria-label')).toBe('Column menu');
 
-    const items = menu.container.querySelector(':scope > .ht_master');
+    const items = menu.container.querySelector(':scope > .ht-menu__list');
 
     expect(items.getAttribute('role')).toBe('menu');
     expect(items.getAttribute('aria-label')).toBe('Column actions');
-    expect(items.querySelector('.ht-menu-sections')).toBeNull();
+    expect(items.querySelector('.ht-menu__sections')).toBeNull();
   });
 
   it('should take both names from the language', () => {
@@ -296,7 +295,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     const menu = openMenu();
 
     expect(menu.container.getAttribute('aria-label')).toBe(plPL['DropdownMenu:label']);
-    expect(menu.container.querySelector(':scope > .ht_master').getAttribute('aria-label'))
+    expect(menu.container.querySelector(':scope > .ht-menu__list').getAttribute('aria-label'))
       .toBe(plPL['DropdownMenu:itemsLabel']);
   });
 
@@ -310,7 +309,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.container.querySelector('legend').textContent).toBe('Title of probe');
   });
 
-  it('should show the sections alone, with no menu grid in the tree, when the list holds no item', () => {
+  it('should show the sections alone, with no items in the tree, when the list holds no item', () => {
     createGrid({ dropdownMenu: [inputSection('probe')] });
 
     const menu = openMenu();
@@ -318,7 +317,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(menu.isOpened()).toBe(true);
     expect(sectionKeys(menu)).toEqual(['probe']);
 
-    const items = menu.container.querySelector(':scope > .ht_master');
+    const items = menu.container.querySelector(':scope > .ht-menu__list');
 
     expect(items.hidden).toBe(true);
     expect(items.hasAttribute('role')).toBe(false);
@@ -336,7 +335,7 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     expect(() => plugin.open({ top: 0, left: 0 })).toThrowError('render failed');
     expect(plugin.menu.isClosed()).toBe(true);
-    expect(plugin.menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(plugin.menu.container.querySelector('.ht-menu__sections')).toBeNull();
   });
 
   it('should run the cleanup of a section drawn before the render() of another section threw', () => {
@@ -364,10 +363,10 @@ describe('DropdownMenu: the list of items and sections', () => {
     });
 
     const menu = openMenu();
-    const destroy = jest.spyOn(menu.hotMenu, 'destroy');
+    const list = menu.container.querySelector(':scope > .ht-menu__list');
 
     expect(() => hot.getPlugin('dropdownMenu').close()).toThrowError('cleanup failed');
-    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(list.isConnected).toBe(false);
     expect(menu.isClosed()).toBe(true);
     expect(menu.container.childElementCount).toBe(0);
   });
@@ -451,6 +450,25 @@ describe('DropdownMenu: the list of items and sections', () => {
     expect(hot.getPlugin('dropdownMenu').menu.menuItems.map(item => item.key)).toEqual(['col_left']);
   });
 
+  it('should not report a section followed by a separator only, in its string or its object form', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    createGrid({
+      dropdownMenu: [
+        'col_left',
+        { key: 'first', title: 'First', render() {} },
+        '---------',
+        { name: '---------' },
+      ],
+    });
+    openMenu();
+
+    const messages = warn.mock.calls.map(([message]) => String(message)).filter(m => m.includes('stands before'));
+
+    warn.mockRestore();
+    expect(messages).toEqual([]);
+  });
+
   it('should report every section listed before an item, once each', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -482,7 +500,7 @@ describe('DropdownMenu: the list of items and sections', () => {
     const menu = openMenu();
 
     expect(title).toHaveBeenCalledTimes(1);
-    expect(menu.container.querySelector('.ht-menu-section legend').textContent).toBe('Columns');
+    expect(menu.container.querySelector('.ht-menu__section legend').textContent).toBe('Columns');
   });
 
   it('should leave out, with one warning, a section whose `title` function returns an empty text', () => {
@@ -492,7 +510,7 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     const menu = openMenu();
 
-    expect(menu.container.querySelector('.ht-menu-section')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__section')).toBeNull();
     hot.getPlugin('dropdownMenu').close();
     openMenu();
 
@@ -535,10 +553,13 @@ describe('DropdownMenu: the list of items and sections', () => {
     createGrid({ dropdownMenu: ({ column }) => (column === 0 ? ['col_left'] : ['col_left', inputSection('probe')]) });
 
     const plainMenu = openMenu(0);
-    const role = plainMenu.container.getAttribute('role');
-    const label = plainMenu.container.getAttribute('aria-label');
+
+    expect(plainMenu.container.getAttribute('role')).toBe('menu');
 
     hot.getPlugin('dropdownMenu').close();
+
+    // A closed menu leaves its container as it was before it opened: no role, no name.
+    expect(plainMenu.container.hasAttribute('role')).toBe(false);
 
     const menu = openMenu(1);
 
@@ -546,9 +567,8 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     hot.getPlugin('dropdownMenu').close();
 
-    expect(role).toBe('menu');
-    expect(menu.container.getAttribute('role')).toBe(role);
-    expect(menu.container.getAttribute('aria-label')).toBe(label);
+    expect(menu.container.hasAttribute('role')).toBe(false);
+    expect(menu.container.hasAttribute('aria-label')).toBe(false);
   });
 
   it('should leave a role and a name the owner wrote on the container alone with ariaTags off', () => {
@@ -574,7 +594,7 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     const menu = openMenu();
 
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
 
     const reports = warn.mock.calls.map(([message]) => String(message)).filter(message => message.includes('`title`'));
 
@@ -590,7 +610,7 @@ describe('DropdownMenu: the list of items and sections', () => {
 
     const menu = openMenu();
 
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
     expect(warn.mock.calls.filter(([message]) => String(message).includes('non-empty string `key`'))).toHaveLength(1);
   });
 
@@ -617,7 +637,7 @@ describe('DropdownMenu: the list of items and sections', () => {
       dropdownMenu: [{ key: 'col_left', name: 'Add before' }, { key: 'freeze_column', name: 'Pin' }, 'col_right'],
     });
 
-    const items = openMenu(1).hotMenu.getSourceData();
+    const items = openMenu(1).getDrawnItems();
 
     expect(items.map(item => item.key)).toEqual(['col_left', 'freeze_column', 'col_right']);
     expect(items[0].name).toBe('Add before');
@@ -638,6 +658,143 @@ describe('DropdownMenu: the list of items and sections', () => {
     const menu = openMenu();
 
     expect(itemTexts(menu)).toEqual(['Insert column left', 'Own item']);
-    expect(menu.container.querySelector('.ht-menu-sections')).toBeNull();
+    expect(menu.container.querySelector('.ht-menu__sections')).toBeNull();
+  });
+
+  it('should name the retired key the list holds when the section it places stands before an item', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    createGrid({
+      dropdownMenu: ['old_probe', '---------', 'col_left'],
+      afterDropdownMenuDefaultOptions(options) {
+        options.items.push({ key: 'probe', title: 'Probe', render() {}, retiredKeys: ['old_probe'] });
+      },
+    });
+    openMenu();
+
+    const messages = warn.mock.calls.map(([message]) => String(message))
+      .filter(message => message.includes('stands before a menu item'));
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('"old_probe"');
+    expect(messages[0]).toContain('"probe" section');
+  });
+
+  describe('the pointer and the keyboard in the sections', () => {
+    const SUB_MENU_HOVER_DELAY = 300;
+
+    /**
+     * Waits until the menu lifts the hover guard it arms for two frames after it is positioned.
+     *
+     * @returns {Promise<void>}
+     */
+    function waitForHoverGuard() {
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      });
+    }
+
+    /**
+     * Dispatches a mouse event of the given type on an element.
+     *
+     * @param {HTMLElement} target The element.
+     * @param {string} type The event type.
+     * @param {object} [init] Extra event options.
+     */
+    function pointer(target, type, init = {}) {
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+    }
+
+    /**
+     * Moves the pointer onto an item, as a real move does: `mouseover` and then `mousemove`.
+     *
+     * @param {object} menu The opened menu.
+     * @param {number} row The item row.
+     */
+    function moveOntoItem(menu, row) {
+      const item = menu.getItemElement(row);
+
+      pointer(item, 'mouseover');
+      pointer(item, 'mousemove');
+    }
+
+    /**
+     * Presses Tab, or Shift+Tab, on the document.
+     *
+     * @param {boolean} [shift=false] `true` for Shift+Tab.
+     */
+    function pressTab(shift = false) {
+      document.documentElement.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Tab', code: 'Tab', keyCode: 9, shiftKey: shift, bubbles: true, cancelable: true,
+      }));
+    }
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('should not return Shift+Tab to an item the pointer left before a move over the items that is on no item',
+      async() => {
+        createGrid({ dropdownMenu: ['col_left', 'col_right', 'remove_col', inputSection('fields')] });
+
+        const menu = openMenu();
+
+        const items = menu.container.querySelector(':scope > .ht-menu__list');
+
+        await waitForHoverGuard();
+        moveOntoItem(menu, 2);
+        pointer(menu.getItemElement(2), 'mouseout', { relatedTarget: items });
+
+        expect(menu.enterSections(false)).toBe(true);
+
+        pointer(items, 'mousemove');
+        pressTab(true);
+
+        expect(menu.getSelectedIndex()).toBe(0);
+      });
+
+    it('should return Shift+Tab to the item the pointer moved over while the keyboard was in the sections',
+      async() => {
+        createGrid({ dropdownMenu: ['col_left', 'col_right', 'remove_col', inputSection('fields')] });
+
+        const menu = openMenu();
+
+        await waitForHoverGuard();
+
+        expect(menu.enterSections(false)).toBe(true);
+
+        moveOntoItem(menu, 1);
+        pressTab(true);
+
+        expect(menu.getSelectedIndex()).toBe(1);
+      });
+
+    it('should not open a sub-menu a hover armed before Tab moved the keyboard into the sections', async() => {
+      createGrid({ dropdownMenu: ['col_left', 'alignment', inputSection('fields')] });
+
+      const menu = openMenu();
+
+      await waitForHoverGuard();
+      jest.useFakeTimers();
+      pointer(menu.getItemElement(1), 'mouseover');
+      menu.getNavigator().toFirstItem();
+      pressTab();
+      jest.advanceTimersByTime(SUB_MENU_HOVER_DELAY);
+
+      expect(menu.isAllSubMenusClosed()).toBe(true);
+    });
+
+    it('should open the sub-menu of the item the pointer rests on when no key is pressed', async() => {
+      createGrid({ dropdownMenu: ['col_left', 'alignment', inputSection('fields')] });
+
+      const menu = openMenu();
+
+      await waitForHoverGuard();
+      jest.useFakeTimers();
+      pointer(menu.getItemElement(1), 'mouseover');
+      jest.advanceTimersByTime(SUB_MENU_HOVER_DELAY);
+
+      expect(menu.isAllSubMenusClosed()).toBe(false);
+    });
   });
 });

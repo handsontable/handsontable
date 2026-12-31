@@ -128,7 +128,7 @@ export class NestedGridInjectCoreCssPage {
     const menu = this.page.locator('.htContextMenu:visible');
 
     await expect(menu).toBeVisible();
-    await menu.locator('td', { hasText: 'Alignment' }).hover();
+    await menu.locator('.ht-menu__list > li', { hasText: 'Alignment' }).hover();
     await expect(this.page.locator('.htContextMenuSub_Alignment:visible')).toBeVisible();
   }
 

@@ -95,6 +95,14 @@ The browser clipboard outlives a test (each test gets a fresh context, not a fre
 clipboard test must copy a value no other test in the file copies.** Otherwise a broken copy still pastes
 the leftover from an earlier test and the assertion passes.
 
+### A copy or a cut a menu command asked for fires on the menu item
+
+Since 20.0 a menu is a list in the grid's portal, and the copy and cut items run `copy()` and `cut()` with the
+focus on the menu's `li`, outside the grid's root, so `#isGridClipboardTarget()` rejects that target. `onCopy()`
+and `onCut()` accept it while `#isTriggeredByCopy` or `#isTriggeredByCut` is set and the target is inside a
+`.ht-menu` (`#isMenuItemTarget()`). A native copy with the focus in a menu is still left alone. Pinned by
+`tests/e2e/clipboard.spec.ts` (copy and cut through the context menu).
+
 ### A popup with a focus layer keeps the native events off the cells
 
 A popup of the shared UI layer that takes the keyboard makes the grid listen, with the cells out of the

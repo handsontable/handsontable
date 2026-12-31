@@ -27,13 +27,13 @@ visualTest(__filename, {
   // menu's default list, so the one submenu container, found by the class every submenu carries, is
   // Alignment's.
   const submenu = tablePage.locator('.htDropdownMenu[class*="htDropdownMenuSub_"]');
-  const firstOption = submenu.locator(':scope > .ht_master .htCore tbody td').first();
+  const firstOption = submenu.locator('.ht-menu__item').first();
 
   await openHeaderDropdownMenu('A');
   await tablePage.keyboard.press('ArrowUp'); // highlights "Alignment", the last item
   await tablePage.keyboard.press('ArrowLeft'); // opens it and highlights its first option
   await expect(submenu).toBeVisible();
-  await expect(firstOption).toHaveClass(/\bcurrent\b/);
+  await expect(firstOption).toHaveAttribute('data-ht-active', '');
 
   // the mirrored dropdown menu with its submenu open, first option highlighted
   await tablePage.screenshot({ path: helpers.screenshotPath() });

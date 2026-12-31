@@ -216,23 +216,19 @@ test.describe('turning filtering off for one column', () => {
     expect(grid.pageErrors).toEqual([]);
   });
 
-  test('keeps the Tab focus inside a menu that has no filter controls', async({ page }) => {
-    // The menu's Tab focus navigator is built once, when the plugin is enabled, and it holds every
-    // filter component's elements. In an opted-out column none of them render, so Tab could hand the
-    // focus to an element that is not on screen - which fails silently, with no page error.
-    // The first assertion is what fails when the column switch is removed; the Tab walk is the
-    // safety net that the switch did not break keyboard navigation.
+  test('Tab in a menu that has no filter controls leaves the menu for the next cell', async({ page }) => {
+    // In an opted-out column the menu shows no Filters panel, so it is a plain menu: Tab closes it and moves
+    // the selection, as in a grid without Filters. The focus must land on a cell, never on a panel control that
+    // is not on screen.
     await grid.openMenuWithKeyboard(1, 2);
 
     await expect(grid.conditionBlock).toHaveCount(0);
     await expect(grid.actionBar).toHaveCount(0);
 
-    for (let press = 0; press < 4; press += 1) {
-      await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
 
-      // Never 'detached', never 'nowhere', and never out of the menu into the page behind it.
-      await expect.poll(() => grid.focusLocation()).toBe('menu');
-    }
+    // Never 'detached', never 'nowhere'.
+    await expect.poll(() => grid.focusLocation()).toBe('grid');
 
     expect(grid.pageErrors).toEqual([]);
   });

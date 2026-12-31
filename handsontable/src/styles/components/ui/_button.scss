@@ -77,6 +77,45 @@
       }
     }
 
+    // The link variant: a text action among other content, drawn in a link color with no border and no fill. It
+    // keeps the bordered variants' line height and is never shorter than the hit-area token, so it stays a 24px
+    // pointer target (WCAG 2.5.8). The `ht-button` minimum width is for a bordered button and does not apply to a
+    // run of text.
+
+    // The color is the theme's link token, at rest and under the pointer. Its contrast is the theme's to
+    // set: a token under 4.5:1 on the background is corrected in the theme's design source, never here.
+    .ht-button--link {
+      min-inline-size: 0;
+      min-block-size: var(--ht-icon-button-hit-area-size);
+      padding-block: 0;
+      padding-inline: var(--ht-gap-size);
+      border-style: none;
+      background-color: transparent;
+      color: var(--ht-link-color);
+      // The `ht-button` transition covers `all`, which would fade the focus outline in.
+      transition: none;
+
+      &:hover {
+        color: var(--ht-link-hover-color);
+        text-decoration: underline;
+      }
+
+      // `form-elements/_button.scss` takes the outline off every `ht-button` with `!important`. A link button has no
+      // border or shadow to mark the focus with, so it gets the outline back, in the button's own text color: the
+      // accent color the ghost variant uses is under 3:1 on the background in two themes (horizon 2.45:1, classic
+      // 3.08:1).
+      &:focus-visible {
+        outline: 2px solid currentcolor !important;
+        outline-offset: 0;
+      }
+
+      &:disabled,
+      &[data-ht-disabled] {
+        color: var(--ht-disabled-color);
+        text-decoration: none;
+      }
+    }
+
     // An icon-only ghost button is the pointer target and nothing more: the icon with no padding,
     // which the icon-only floor above grows to the hit-area token, the icon centered by its auto
     // margins. It sets no size of its own, so a surface or a host rule on the button sizes it. It
@@ -105,6 +144,11 @@
     // native `:disabled` button gets the gray text by itself (`core/_icon.scss` does the same for
     // its icon). A disabled button that stays focusable has to ask for it.
     @media (forced-colors: active) {
+      // A link button reads as a link in forced colors too.
+      .ht-button--link:not(:disabled, [data-ht-disabled]) {
+        color: LinkText;
+      }
+
       .ht-button[data-ht-disabled] {
         color: GrayText;
         border-color: GrayText;

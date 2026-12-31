@@ -95,9 +95,9 @@ new Handsontable(container, {
     },
   ],
   // enable filtering
-  filters: true,
+  filters: { conditions: 1 },
   // enable the column menu, but display only the filter menu items
-  dropdownMenu: ['filter_by_condition', 'filter_by_value', 'filter_action_bar'],
+  dropdownMenu: ['filters'],
   height: 'auto',
   autoWrapRow: true,
   autoWrapCol: true,

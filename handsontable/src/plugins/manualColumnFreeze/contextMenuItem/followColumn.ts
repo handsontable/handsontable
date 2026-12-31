@@ -25,6 +25,11 @@ export function followColumn(hot: HotInstance, column: number, action: () => voi
     return;
   }
 
+  // The freeze changed which columns the grid draws, and the selection's listeners read the selected cell from
+  // the DOM (the focus manager, CopyPaste's Safari workaround). The grid listens while its menu is open, so they
+  // run here: without a draw first they ask for a cell the table has not drawn yet, and the read throws.
+  hot.render();
+
   // Both selections reset the focus to their first cell, so it is put back on the row it was on: a keyboard user
   // who froze from a header stays on the header (`navigableHeaders`), and one inside a range stays on their row.
   const focusRow = range.highlight.row;

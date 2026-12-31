@@ -2,10 +2,10 @@ import { test, expect } from '../fixtures/test';
 import { MenuOpenFailurePage } from '../fixtures/pages/MenuOpenFailurePage';
 
 /**
- * DEV-41 / DEV-2922. `Menu.open()` assigns `this.hotMenu` — which is all `isOpened()` reads —
- * then runs the whole nested-grid `hotMenu.init()`, and only afterwards creates `#navigator`.
- * Rendering the items inside that init calls each item's `name()`, `disabled()`, `checked()` and
- * `ariaLabel()` callbacks, all public features, so user code can throw in the gap.
+ * DEV-41 / DEV-2922. `Menu.open()` assigned `this.hotMenu` (the nested menu grid of 19.x) — which
+ * was all `isOpened()` read — then ran the whole `hotMenu.init()`, and only afterwards created
+ * `#navigator`. Rendering the items during the build calls each item's `name()`, `disabled()`,
+ * `checked()` and `ariaLabel()` callbacks, all public features, so user code can throw in the gap.
  *
  * It used to be unrecoverable. `close()` guarded on `isOpened()` alone and then called
  * `this.#navigator!.clear()` — the `!` is a TypeScript assertion, erased at build time, so there
@@ -192,8 +192,8 @@ for (const plugin of ['dropdownMenu', 'contextMenu'] as const) {
         await grid.setItemMode('close', plugin);
         await grid.openMenuOf(plugin);
 
-        // The open in progress wins. The close() lands while the menu grid is mid-build, and tearing
-        // it down under its own `init()` is what broke the page before.
+        // The open in progress wins. The close() lands while the menu is mid-build, and tearing it
+        // down under its own build is what broke the page before.
         await expect(grid.openMenu(plugin)).toBeVisible();
         await expect.poll(() => grid.menuState()).toEqual({ isOpened: true, containerDisplay: 'block' });
 
@@ -304,14 +304,14 @@ for (const plugin of ['dropdownMenu', 'contextMenu'] as const) {
 
         // What the menu still owes whatever the application did: its own state. It is closed, not
         // stuck mid-transition, and the container it leaves behind is empty - so the next open builds
-        // one menu, not a second grid on top of the old one.
+        // one menu, not a second list on top of the old one.
         await expect.poll(() => grid.menuState()).toEqual({ isOpened: false, containerDisplay: 'none' });
-        expect(await grid.menuGridCount()).toBe(0);
+        expect(await grid.menuListCount()).toBe(0);
         expect(await grid.subMenuContainerCount()).toBe(0);
 
         await grid.openMenuOf(plugin);
         await expect(grid.openMenu(plugin)).toBeVisible();
-        expect(await grid.menuGridCount()).toBe(1);
+        expect(await grid.menuListCount()).toBe(1);
       });
     }
 
@@ -329,7 +329,7 @@ for (const plugin of ['dropdownMenu', 'contextMenu'] as const) {
       // leave a menu that says it is open and holds a live grid, with nothing left that could close
       // it - and with the grid's own `outsideClickDeselects` switched off for the life of the page.
       expect(pageErrors).toEqual([]);
-      expect(await grid.capturedMenuState()).toEqual({ isOpened: false, hasGrid: false });
+      expect(await grid.capturedMenuState()).toEqual({ isOpened: false, hasList: false });
       expect(await grid.hostOutsideClickDeselects()).toBe(hostSetting);
       expect((await grid.hookLog()).map(entry => entry.event)).toEqual(['beforeShow', 'afterHide']);
     });
@@ -348,7 +348,7 @@ for (const plugin of ['dropdownMenu', 'contextMenu'] as const) {
         // The same swap one step earlier, before the menu has shown anything, and it used to end the
         // same way: a finished menu that nobody holds.
         expect(pageErrors).toEqual([]);
-        expect(await grid.capturedMenuState()).toEqual({ isOpened: false, hasGrid: false });
+        expect(await grid.capturedMenuState()).toEqual({ isOpened: false, hasList: false });
         expect(await grid.hostOutsideClickDeselects()).toBe(hostSetting);
         expect((await grid.hookLog()).map(entry => entry.event)).toEqual(['beforeShow', 'afterHide']);
       });
@@ -377,11 +377,11 @@ for (const plugin of ['dropdownMenu', 'contextMenu'] as const) {
 
         // The host is gone, so the failed open's cleanup must not touch it. `#resetToClosed()` ended
         // by writing the host's `outsideClickDeselects` back, which throws once every method on a
-        // destroyed grid throws - and that throw escaped the rollback, so the half-built menu grid
-        // was never destroyed and kept 79 document listeners alive past the teardown. That is the
+        // destroyed grid throws - and that throw escaped the rollback, so the half-built menu (a grid
+        // then) was never destroyed and kept 79 document listeners alive past the teardown. That is the
         // DEV-41 leak itself: the listeners outlive the page the grid was on.
         await expect.poll(() => grid.listenerCount()).toBe(0);
-        expect(await grid.menuGridCount()).toBe(0);
+        expect(await grid.menuListCount()).toBe(0);
 
         // The application still hears about its own error, and still gets the other half of the pair.
         expect(pageErrors).toHaveLength(1);

@@ -77,6 +77,7 @@ afterEach(() => {
 
 describeSelectContract({
   name: 'list',
+  isDisabled: control => control.hasAttribute('data-ht-disabled'),
   create: (options: SelectOptions) => {
     const select = createListSelect({
       ...options,
@@ -91,7 +92,7 @@ describeSelectContract({
   // A user opens the list and clicks the option. A disabled option, and the option already
   // chosen, change nothing.
   chooseAsUser: (handle, value) => {
-    const button = handle.control as HTMLButtonElement;
+    const button = handle.control;
 
     button.click();
 
@@ -125,16 +126,30 @@ describe('createListSelect', () => {
     expect(popup().className).toBe('ht-popup handsontable');
   });
 
-  it('builds a button that shows the chosen label, with an arrow icon, in a field', async() => {
+  it('builds a focusable div that shows the chosen label, with an arrow icon, in a field', async() => {
     const { select, button } = setup({ value: 'neq', className: 'htUISelectCaption' });
 
-    expect(button.tagName).toBe('BUTTON');
-    expect(button.type).toBe('button');
+    // A `div`, not a `button`: VoiceOver with WebKit misread a `button` with the combobox role.
+    expect(button.tagName).toBe('DIV');
+    expect(button.tabIndex).toBe(0);
+    // A `label` element names no `div`, so the name goes through `aria-labelledby`.
+    expect(button.getAttribute('aria-labelledby')).toBe(select.label.id);
+    expect(select.label.textContent).toBe('Condition');
     expect(button.className).toBe('ht-select ht-select--list htUISelectCaption');
     expect(button.querySelector('.ht-select__value')!.textContent).toBe('Is not equal to');
     expect(button.querySelector('.ht-icon')!.classList.contains('ht-select__icon')).toBe(true);
     expect(button.parentElement!.className).toBe('ht-field__control');
     expect(select.element.querySelector('label')!.htmlFor).toBe('cond');
+  });
+
+  it('stays a native button named by its label with ariaTags off', async() => {
+    const { select, button } = setup({ ariaTags: false });
+
+    // No role is written then, so a `div` would have no name and no semantics: the native button keeps both.
+    expect(button.tagName).toBe('BUTTON');
+    expect((button as HTMLButtonElement).type).toBe('button');
+    expect(select.element.querySelector('label')!.htmlFor).toBe(button.id);
+    expect(button.hasAttribute('aria-labelledby')).toBe(false);
   });
 
   it('is a collapsed combobox that controls a listbox named as the select is', async() => {
@@ -172,7 +187,7 @@ describe('createListSelect', () => {
 
     expect(popup().hasAttribute('data-ht-open')).toBe(true);
     expect(profile.place).toHaveBeenCalled();
-    expect(profile.place.mock.calls[0][0].anchor).toBe(button);
+    expect(profile.place.mock.calls[0][0].anchor === button).toBe(true);
   });
 
   it.each(['Enter', ' ', 'ArrowDown', 'ArrowUp', 'Home', 'End'])('opens on %p with the chosen option current', async(key) => {
@@ -187,7 +202,13 @@ describe('createListSelect', () => {
     // reader that gets both at once (VoiceOver) reads neither.
     expect(button.hasAttribute('aria-activedescendant')).toBe(false);
 
-    jest.advanceTimersByTime(50);
+    // 150 ms: VoiceOver read no option of a list that opened with a reference written 50 ms after the open, on the
+    // first open of a page, in WebKit and Chromium.
+    jest.advanceTimersByTime(149);
+
+    expect(button.hasAttribute('aria-activedescendant')).toBe(false);
+
+    jest.advanceTimersByTime(1);
 
     expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-2');
     // The key is the select's: no click from Enter, no page scroll, no grid shortcut.
@@ -200,7 +221,7 @@ describe('createListSelect', () => {
     jest.useFakeTimers();
     select.setValue('missing');
     press('ArrowDown');
-    jest.advanceTimersByTime(50);
+    jest.advanceTimersByTime(150);
 
     expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-0');
   });
@@ -217,7 +238,7 @@ describe('createListSelect', () => {
     expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-2');
 
     press('Escape');
-    jest.advanceTimersByTime(50);
+    jest.advanceTimersByTime(150);
 
     // The delayed write finds the list closed and names nothing.
     expect(button.hasAttribute('aria-activedescendant')).toBe(false);
@@ -231,7 +252,7 @@ describe('createListSelect', () => {
     press('ArrowDown');
     // The user scrolls the list with the wheel before the delay ends.
     list().scrollTop = 40;
-    jest.advanceTimersByTime(50);
+    jest.advanceTimersByTime(150);
 
     expect(list().scrollTop).toBe(40);
   });
@@ -521,12 +542,12 @@ describe('createListSelect', () => {
     // Prevented, so a browser that would take the focus away from a pressed button does not;
     // focused by the select, so a browser that would not focus it has the focus there anyway.
     expect(press.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(button);
+    expect(document.activeElement === button).toBe(true);
 
     button.blur();
     button.click();
 
-    expect(document.activeElement).toBe(button);
+    expect(document.activeElement === button).toBe(true);
     expect(button.getAttribute('aria-expanded')).toBe('true');
   });
 
@@ -536,7 +557,7 @@ describe('createListSelect', () => {
 
     label.click();
 
-    expect(document.activeElement).toBe(button);
+    expect(document.activeElement === button).toBe(true);
     expect(button.getAttribute('aria-expanded')).toBe('false');
 
     button.click();
@@ -633,7 +654,7 @@ describe('createListSelect', () => {
 
     // The list prevents the press, so the button does not lose the focus before the click.
     expect(press.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(button);
+    expect(document.activeElement === button).toBe(true);
     expect(button.getAttribute('aria-expanded')).toBe('true');
   });
 
@@ -753,12 +774,32 @@ describe('createListSelect', () => {
     select.setDisabled(true);
 
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.disabled).toBe(true);
+    expect(button.hasAttribute('data-ht-disabled')).toBe(true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    // Out of the Tab order, as a disabled native control is.
+    expect(button.tabIndex).toBe(-1);
 
     button.click();
     press('Enter');
 
     expect(button.hasAttribute('data-ht-open')).toBe(false);
+  });
+
+  it('sets the native disabled state on the button with ariaTags off, and clears it again', async() => {
+    const { select, button } = setup({ ariaTags: false });
+
+    select.setDisabled(true);
+
+    // No ARIA state is written then, so the native property is what a screen reader hears.
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+    expect(button.hasAttribute('data-ht-disabled')).toBe(true);
+
+    select.setDisabled(false);
+
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(button.hasAttribute('data-ht-disabled')).toBe(false);
+    expect(button.tabIndex).toBe(0);
   });
 
   it('tells the surface that the list closed, once per close, and before a change is reported', async() => {
@@ -807,7 +848,7 @@ describe('createListSelect', () => {
 
     jest.useFakeTimers();
     press('ArrowDown');
-    jest.advanceTimersByTime(50);
+    jest.advanceTimersByTime(150);
 
     expect(Array.from(list().children).map(item => item.textContent)).toEqual(['Alpha', 'Equal']);
     expect(button.getAttribute('aria-activedescendant')).toBe('cond-list-option-1');

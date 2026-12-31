@@ -35,7 +35,7 @@ test(config.name, async({ page }) => {
       const state = await page.evaluate(() => {
         const menu = (window as any).__hot.getPlugin('contextMenu').menu;
 
-        return { opened: !!menu?.isOpened(), items: menu?.hotMenu?.countRows() ?? 0 };
+        return { opened: !!menu?.isOpened(), items: menu?.getDrawnItems?.().length ?? 0 };
       });
 
       if (!state.opened || state.items === 0) {

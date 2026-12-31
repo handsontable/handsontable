@@ -273,7 +273,7 @@ export class FiltersFixedRowsPage {
    * Confirm the menu with the "OK" button and wait for it to close.
    */
   async confirmMenu(): Promise<void> {
-    await this.menu.locator('.htUIButtonOK input').click();
+    await this.menu.locator('.htUIButtonOK').click();
     await expect(this.menu).toBeHidden();
   }
 
@@ -290,7 +290,7 @@ export class FiltersFixedRowsPage {
    * Click the "Select none" link, which unchecks every value the list holds.
    */
   async clearAllValues(): Promise<void> {
-    await this.menu.locator('.htUIMultipleSelect .htUIClearAll button').click();
+    await this.menu.locator('.htUIMultipleSelect .htUIClearAll').click();
 
     await expect(this.valueList.first().locator('input[type="checkbox"]')).not.toBeChecked();
   }

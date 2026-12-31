@@ -132,8 +132,8 @@ export class ColumnSummaryReadOnlyPage {
   /**
    * The labels of the open menu's own visible rows.
    *
-   * Read from the menu's own table only: a descendant `td` selector would also match a nested
-   * Handsontable (the Filters value list) living inside one of the menu's cells.
+   * Read from the menu's own list only: a descendant `li` selector would also match a list a section
+   * holds (the Filters value list).
    */
   async visibleItems(): Promise<string[]> {
     await expect(this.openMenu()).toBeVisible();
@@ -141,13 +141,13 @@ export class ColumnSummaryReadOnlyPage {
     return this.page.evaluate(() => {
       const menus = Array.from(document.querySelectorAll('.htContextMenu, .htDropdownMenu'))
         .filter(menu => (menu as HTMLElement).offsetParent !== null);
-      const ownTable = menus[menus.length - 1]?.querySelector(':scope > .ht_master table.htCore');
+      const ownList = menus[menus.length - 1]?.querySelector(':scope > ul.ht-menu__list');
 
-      if (!ownTable) {
+      if (!ownList) {
         return [];
       }
 
-      return Array.from(ownTable.querySelectorAll(':scope > tbody > tr > td'))
+      return Array.from(ownList.querySelectorAll(':scope > li'))
         .filter(cell => cell.getBoundingClientRect().height > 0)
         // The check mark is a span inside the item, so strip a leading check or mixed glyph.
         .map(cell => (cell.textContent ?? '').replace(/^[✓–]/, '').trim())
@@ -189,7 +189,7 @@ export class ColumnSummaryReadOnlyPage {
    * The "Read only" item's `<td>` in the open menu.
    */
   private async readOnlyItem(): Promise<Locator> {
-    const item = this.openMenu().locator('td').filter({ hasText: /^\s*[✓–]?\s*Read only\s*$/ }).first();
+    const item = this.openMenu().locator('.ht-menu__list > li').filter({ hasText: /^\s*[✓–]?\s*Read only\s*$/ }).first();
 
     await expect(item).toBeVisible();
 

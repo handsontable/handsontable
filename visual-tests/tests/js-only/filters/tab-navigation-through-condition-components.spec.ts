@@ -9,9 +9,9 @@ test.beforeEach(async({ page }) => {
 /**
  * The focus ring on each kind of control the Tab order reaches in the filter's condition section: the
  * condition select, a condition's input (a native date input on this grid's date column, with "Is between" chosen, so both of its inputs are on
- * screen), the checked "And" radio, and the unchecked "Or" radio. A checked and an unchecked radio take
- * different focus tokens (`--ht-radio-checked-focus-*` against `--ht-radio-focus-*`), so each gets a
- * capture. The second input and the search input share the first input's `:focus` rule, and the second
+ * screen), the checked "And" radio, and the "Or" radio after an arrow key moved the focus and the check to
+ * it, which leaves "And" unchecked and unfocused beside it. The radio group is one Tab stop, so the keyboard
+ * never rests on an unchecked radio. The second input and the search input share the first input's `:focus` rule, and the second
  * select shares the first one's, so they would repeat a ring already shown.
  * `tests/e2e/filters-menu-focus-order.spec.ts` asserts the order hop by hop. The bare `classic` pass stays
  * in the declaration: it is the delivery-path parity check `visual-tests/AGENTS.md` (Tiers) describes,
@@ -67,8 +67,8 @@ visualTest(__filename, {
   // Choosing a condition focuses its first input on a 10 ms timer
   // (handsontable/src/plugins/filters/component/condition.ts), so wait for the hand-off before
   // photographing it.
-  const firstInput = menu.getByRole('menuitem').filter({ hasText: 'Is between' })
-    .getByPlaceholder('Value', { exact: true });
+  const firstInput = menu.locator('.htFiltersMenuCondition').first()
+    .getByPlaceholder('Value', { exact: true }).first();
 
   await expect(firstInput).toBeFocused();
 
@@ -83,12 +83,13 @@ visualTest(__filename, {
   // the checked "And" radio focused
   await tablePage.screenshot({ path: helpers.screenshotPath() });
 
-  // The focus controller owns Tab here, so the focus moves to "Or" without checking it: only an arrow
-  // key would move the check inside the radio group.
-  await tablePage.keyboard.press('Tab');
+  // The And/Or choice is one Tab stop, as a group of radio buttons is in the browser: an arrow key moves
+  // the focus inside it, and the check with it.
+  await tablePage.keyboard.press('ArrowRight');
   await expect(orRadio).toBeFocused();
-  await expect(andRadio).toBeChecked();
+  await expect(orRadio).toBeChecked();
+  await expect(andRadio).not.toBeChecked();
 
-  // the unchecked "Or" radio focused, with "And" still checked
+  // the "Or" radio focused and checked, with "And" unchecked beside it
   await tablePage.screenshot({ path: helpers.screenshotPath() });
 });

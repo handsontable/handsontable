@@ -37,22 +37,21 @@
       - gridcell
   - textbox "Color, row 1"
 # portal
-- menu "Column menu":
-  - menuitem "Insert column left"
-  - menuitem "Insert column right"
-  - separator
-  - menuitem "Remove column"
-  - separator
-  - menuitem "Clear column"
-  - separator
-  - menuitemcheckbox "Read only"
-  - separator
-  - menuitem "Alignment"
-  - separator
-  - menuitem "Filter by condition:":
-    - text: Filter by condition
+- group "Column menu":
+  - menu "Column actions":
+    - menuitem "Insert column left"
+    - menuitem "Insert column right"
+    - separator
+    - menuitem "Remove column"
+    - separator
+    - menuitem "Clear column"
+    - separator
+    - menuitemcheckbox "Read only"
+    - separator
+    - menuitem "Alignment"
+  - group "Filters":
+    - text: Filters Filter by condition
     - combobox "Filter by condition": None
-  - menuitem "Filter by value:":
     - group "Filter by value:":
       - text: "Filter by value:"
       - search:
@@ -70,7 +69,6 @@
         - listitem:
           - checkbox "Red" [checked]
           - text: Red
-  - menuitem "Action bar":
     - button "OK"
     - button "Cancel"
 - status

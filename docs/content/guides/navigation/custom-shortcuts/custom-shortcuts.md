@@ -422,12 +422,12 @@ After completing these steps, you have custom keyboard shortcuts registered in t
 
 Every keyboard action is registered in a particular context:
 
-| Context  | Description                                                       | Type     |
-| -------- | ----------------------------------------------------------------- | -------- |
-| `grid`   | Activates when the user navigates the data grid (initial context) | Built-in |
-| `editor` | Activates when the user opens a cell editor                       | Built-in |
-| `menu`   | Activates when the user opens a cell's context menu               | Built-in |
-| Custom   | Your custom context                                               | Custom   |
+| Context    | Description                                                         | Type     |
+| ---------- | ------------------------------------------------------------------- | -------- |
+| `grid`     | Activates when the user navigates the data grid (initial context)   | Built-in |
+| `editor`   | Activates when the user opens a cell editor                         | Built-in |
+| `menu:<n>` | Activates when the user opens a menu. A submenu uses `menu:<n>:sub` | Built-in |
+| Custom     | Your custom context                                                 | Custom   |
 
 When the user interacts with the keyboard, only actions registered for the currently-active context are executed. Only one context is active at a time.
 

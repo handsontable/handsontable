@@ -101,8 +101,9 @@
           // One list: the items, then the section (an entry with a `render` function).
           dropdownMenu: ({ column }) => [
             ...(noItems ? [] : ['col_left', 'col_right', '---------', 'alignment', 'clear_column']),
-            ...(filters && !noItems ? ['---------', 'filter_by_condition', 'filter_by_value', 'filter_action_bar'] : []),
-            // The last column gets no section.
+            // The Filters panel is a section too, placed by its key.
+            ...(filters && !noItems ? ['filters'] : []),
+            // The last column gets no section of the application.
             ...(column === 4 ? [] : [noteSection]),
           ],
           ariaTags,

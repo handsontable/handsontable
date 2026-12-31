@@ -82,10 +82,20 @@ test.describe('the comment context menu items are offered only where there is a 
     expect(await grid.itemState('Delete comment')).toEqual(DISABLED);
   });
 
-  test('skips the disabled item on the keyboard', async() => {
+  test('reaches the disabled item on the keyboard, and Enter on it writes nothing', async() => {
+    const writesBefore = await grid.commentMetaWrites();
+
     await grid.openMenuOnCell(0, 1);
 
-    expect(await grid.keyboardReaches('Delete comment')).toBe(false);
+    // A disabled item is a stop of the keyboard, announced as disabled, as in a native menu.
+    expect(await grid.keyboardReaches('Delete comment')).toBe(true);
+    expect(await grid.itemState('Delete comment')).toEqual(DISABLED);
+
+    await grid.page.keyboard.press('Enter');
+
+    // The menu treats the disabled item as passive: it stays open and runs no callback.
+    await expect(grid.menu()).toBeVisible();
+    expect(await grid.commentMetaWrites()).toEqual(writesBefore);
 
     await grid.closeMenu();
 

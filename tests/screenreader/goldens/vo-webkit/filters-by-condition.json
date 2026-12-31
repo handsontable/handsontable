@@ -3,23 +3,23 @@
   "scenario": "filters-by-condition",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T09:06:12.433Z"
+    "at": "2026-12-17T15:32:27.417Z"
   },
   "steps": {
     "open-menu": "",
-    "tab-to-condition": "n filter by condition list box pop up collapsed combo box menu column menu 9 items",
+    "tab-to-condition": "n filter by condition list box pop up collapsed combo box filters group",
     "open-conditions": "",
     "arrow-down-is-empty": "is empty 2 of 10",
     "arrow-down-is-not-empty": "is not empty 3 of 10",
     "arrow-down-is-equal-to": "is equal to 4 of 10",
-    "choose-condition": "value edit text",
-    "type-value": "0 1890 value",
+    "choose-condition": "value edit text filters group",
+    "type-value": "0 1890",
     "shift-tab-to-select": "is equal filter by condition list box pop up collapsed combo box",
-    "shift-tab-to-menu": "clear column menu item group 4 of 11",
-    "shift-tab-to-cancel": "cancel button",
+    "shift-tab-to-menu": "clear column menu item group 4 of 6 menu column actions 6 items",
+    "shift-tab-to-cancel": "cancel button filters group",
     "shift-tab-to-ok": "ok button",
     "apply-filter": "price 1890 table 5 columns"
   }

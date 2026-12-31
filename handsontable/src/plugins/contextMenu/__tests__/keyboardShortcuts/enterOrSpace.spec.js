@@ -32,11 +32,11 @@ describe('ContextMenu keyboard shortcut', () => {
 
       await contextMenu();
 
-      const menuHot = getPlugin('contextMenu').menu.hotMenu;
+      const menu = getPlugin('contextMenu').menu;
 
       await keyDownUp('arrowdown');
 
-      expect(menuHot.getSelected()).toEqual([[0, 0, 0, 0]]);
+      expect(menu.getSelectedIndex()).toBe(0);
 
       expect(itemAction).not.toHaveBeenCalled();
 
@@ -78,9 +78,7 @@ describe('ContextMenu keyboard shortcut', () => {
       await keyDownUp('arrowdown');
       await keyDownUp(keyboardShortcut);
 
-      expect(getPlugin('contextMenu').menu.hotSubMenus.alignment.hotMenu.getSelected()).toEqual([
-        [0, 0, 0, 0]
-      ]);
+      expect(getPlugin('contextMenu').menu.hotSubMenus.alignment.getSelectedIndex()).toBe(0);
     });
   });
 });

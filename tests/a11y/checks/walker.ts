@@ -378,7 +378,7 @@ export async function snapshot(page: Page, root: string): Promise<GridSnapshot> 
     };
     const menus = [...document.querySelectorAll('.htContextMenu, .htDropdownMenu')]
       .filter(node => (portal?.contains(node) || container?.contains(node)) && visible(node));
-    const highlighted = menus.at(-1)?.querySelector('.ht_master .htCore tbody td.current');
+    const highlighted = menus.at(-1)?.querySelector(':scope > .ht-menu__list > li.current');
     const editor = hot?.getActiveEditor();
     const editorOpen = !!editor?.isOpened();
     // The open list's highlighted option: its label and the column of its highlighted cell, which a scroll of

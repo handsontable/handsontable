@@ -72,7 +72,7 @@ describe('Filters UI Conditional component', () => {
     const uiSelect = dropdownMenuRootElement().querySelector('.htUISelect');
     const uiSelectRect = uiSelect.getBoundingClientRect();
 
-    $(uiSelect.querySelector('button')).simulate('click');
+    $(uiSelect.querySelector('.ht-select')).simulate('click');
 
     const condMenuRect = conditionMenuRootElements().first.getBoundingClientRect();
 
@@ -394,7 +394,7 @@ describe('Filters UI Conditional component', () => {
 
     expect(isConditionMenuOpened()).toBe(true);
 
-    $(document.querySelector('.htDropdownMenu.handsontable table tr td')).simulate('mousedown');
+    $(document.querySelector('.htDropdownMenu .ht-menu__list > li')).simulate('mousedown');
 
     expect($(conditionMenuRootElements().first).is(':visible')).toBe(false);
     expect($(dropdownMenuRootElement()).is(':visible')).toBe(true);
@@ -528,13 +528,13 @@ describe('Filters UI Conditional component', () => {
     // is empty (test for condition which doesn't have input elements to provide filtered values)
     await selectDropdownByConditionMenuOption('Is empty');
 
-    expect(getPlugin('dropdownMenu').menu.hotMenu.isListening()).toBe(true);
+    expect(isListening()).toBe(true);
 
     // is equal to (test for condition which has input elements to provide filtered values, that focusable elements
     // can cause the menu focus)
     await selectDropdownByConditionMenuOption('Is equal to');
 
-    expect(getPlugin('dropdownMenu').menu.hotMenu.isListening()).toBe(true);
+    expect(isListening()).toBe(true);
   });
 
   it('should not blur filter component\'s input element when it is clicked', async() => {
@@ -726,7 +726,7 @@ describe('Filters UI Conditional component', () => {
     // Is equal to '5'
     document.activeElement.value = '5';
     await keyUp('5');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
 
     await dropdownMenu(0);
 
@@ -747,7 +747,7 @@ describe('Filters UI Conditional component', () => {
     // Is equal to '5'
     document.activeElement.value = '5';
     await keyUp('5');
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input')).simulate('click');
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK')).simulate('click');
 
     await dropdownMenu(5);
 

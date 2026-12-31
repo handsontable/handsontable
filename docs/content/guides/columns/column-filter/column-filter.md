@@ -174,8 +174,17 @@ const hotSettings = {
 <span style="display: none;"></span>
 
 By default, the column menu presents the filtering interface along with other default items such as
-**Insert column left**. To display only the filtering interface, pass an array of filter items in
-the configuration.
+**Insert column left**. To display only the filtering interface, list the `filters` key alone in the
+[`dropdownMenu`](@/api/options.md#dropdownmenu) option. To pick the parts of the interface, use the
+`panel` and `conditions` settings of the [`filters`](@/api/options.md#filters) option.
+
+If `panel` leaves out `'buttons'`, the panel has no **OK** and **Cancel** buttons, and Handsontable logs no
+message. Pressing <kbd>**Enter**</kbd> applies the filter only with
+`searchMode: 'apply'`.
+
+Pressing **OK** changes only the parts the panel draws. A condition the panel does not show, such as a
+second condition with `conditions: 1` set through the API, stays on the column. Without the And/Or
+operators in the panel, **OK** joins the conditions with And.
 
 ::: only-for javascript
 
@@ -731,14 +740,13 @@ To change the setting at runtime, pass the whole `filters` object to
 
 To hide every filter control in a column's menu, set `filters` to `false` for that column. See
 [Enable filtering for individual columns](#enable-filtering-for-individual-columns). To hide only
-the **Filter by condition** section, leave `filter_by_condition` out of the
-[`dropdownMenu`](@/api/options.md#dropdownmenu) items.
+the **Filter by condition** part, leave `byCondition` out of the `panel` setting of the
+[`filters`](@/api/options.md#filters) option.
 
-`availableConditions` changes what the condition lists contain, not which parts the menu shows. The
-[`dropdownMenu`](@/api/options.md#dropdownmenu) option decides that, through the filter item keys
-listed in [Column menu](@/guides/accessories-and-menus/column-menu/column-menu.md#filter-menu-items).
-If your `dropdownMenu` configuration leaves out or hides `filter_by_condition`, the setting has
-nothing to act on.
+`availableConditions` changes what the condition lists contain, not which parts the panel shows. The
+`panel` setting decides that. See
+[Column menu](@/guides/accessories-and-menus/column-menu/column-menu.md#filter-menu-items).
+If `panel` leaves out `byCondition`, the setting has nothing to act on.
 
 In the following demo, the **Price** column follows a grid-level rule that removes **Is not
 between** from numeric columns. The **Brand** column offers a short list of its own, and the
@@ -1114,11 +1122,11 @@ over the header, apply additional styling to `th .relative:hover .changeType`.
 ## Change the width of the filter menu
 
 If the text data in your columns is too long to fit in the filters container, you can adjust the
-column menu's width for better user experience. You can achieve this with by styling
-`.htDropdownMenu table.htCore`.
+column menu's width for better user experience. Style the list of the menu's items,
+`.ht-menu--column .ht-menu__list`. The filter panel takes the width of that list.
 
 ```css
-.handsontable .htDropdownMenu table.htCore {
+.handsontable.ht-menu--column .ht-menu__list {
   width: 300px !important;
 }
 ```
@@ -1480,29 +1488,13 @@ for the first column:
 
 ```js
 handsontableInstance.updateSettings({
-  // enable filtering, for all columns
-  filters: true,
-  // enable the column menu, for all columns
-  // but display only the 'Filter by value' list and the 'OK' and
+  // enable filtering for all columns
+  // and display only the 'Filter by value' list and the 'OK' and
   // 'Cancel' buttons
-  dropdownMenu: {
-    items: {
-      filter_by_value: {
-        // hide the 'Filter by value' list from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-      filter_action_bar: {
-        // hide the 'OK' and 'Cancel' buttons from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-    },
-  },
+  filters: { panel: ['byValue', 'buttons'] },
+  // enable the column menu for all columns,
+  // and show the filter in the first column's menu only
+  dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : []),
 });
 ```
 
@@ -1515,28 +1507,12 @@ const hotTableComponentRef = useRef(null);
 
 hotTableComponentRef.current.hotInstance.updateSettings({
   // enable filtering for all columns
-  filters: true,
-  // enable the column menu for all columns
-  // but display only the 'Filter by value' list and the 'OK' and
+  // and display only the 'Filter by value' list and the 'OK' and
   // 'Cancel' buttons
-  dropdownMenu: {
-    items: {
-      filter_by_value: {
-        // hide the 'Filter by value' list from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-      filter_action_bar: {
-        // hide the 'OK' and 'Cancel' buttons from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-    },
-  },
+  filters: { panel: ['byValue', 'buttons'] },
+  // enable the column menu for all columns,
+  // and show the filter in the first column's menu only
+  dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : []),
 });
 ```
 
@@ -1548,26 +1524,13 @@ hotTableComponentRef.current.hotInstance.updateSettings({
 @ViewChild(HotTableComponent, {static: false}) hotTable!: HotTableComponent;
 
 this.hotTable.hotInstance!.updateSettings({
-  // enable filtering, for all columns
-  filters: true,
-  // enable the column menu, for all columns
-  // but display only the 'Filter by value' list and the 'OK' and 'Cancel' buttons
-  dropdownMenu: {
-    items: {
-      filter_by_value: {
-        // hide the 'Filter by value' list from all columns but the first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-      filter_action_bar: {
-        // hide the 'OK' and 'Cancel' buttons from all columns but the first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-    },
-  },
+  // enable filtering for all columns
+  // and display only the 'Filter by value' list and the 'OK' and
+  // 'Cancel' buttons
+  filters: { panel: ['byValue', 'buttons'] },
+  // enable the column menu for all columns,
+  // and show the filter in the first column's menu only
+  dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : []),
 });
 ```
 
@@ -1580,28 +1543,12 @@ const hotTableRef = useTemplateRef<InstanceType<typeof HotTable>>('hotTableRef')
 
 hotTableRef.value.hotInstance.updateSettings({
   // enable filtering for all columns
-  filters: true,
-  // enable the column menu for all columns
-  // but display only the 'Filter by value' list and the 'OK' and
+  // and display only the 'Filter by value' list and the 'OK' and
   // 'Cancel' buttons
-  dropdownMenu: {
-    items: {
-      filter_by_value: {
-        // hide the 'Filter by value' list from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-      filter_action_bar: {
-        // hide the 'OK' and 'Cancel' buttons from all columns but the
-        // first one
-        hidden() {
-          return this.getSelectedRangeLast().to.col > 0;
-        },
-      },
-    },
-  },
+  filters: { panel: ['byValue', 'buttons'] },
+  // enable the column menu for all columns,
+  // and show the filter in the first column's menu only
+  dropdownMenu: ({ column }) => (column === 0 ? ['filters'] : []),
 });
 ```
 
@@ -1938,11 +1885,12 @@ At the moment, filtering comes with the following limitations:
 
 Use keyboard and pointer interactions together to control the filtering UI:
 
-- Press <kbd>**Tab**</kbd> and <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to move between filtering components, such as the search input, **Select all**, **Select none**, condition controls, and action bar controls.
-- When the search input is focused, press <kbd>**Arrow up**</kbd> and <kbd>**Arrow down**</kbd> to move through the **Filter by value** list.
+- Press <kbd>**Tab**</kbd> and <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> to move between filtering components: the condition controls, the search input, **Select all**, **Select none**, the **Filter by value** list, and the action bar controls. The **Filter by value** list is one stop.
+- Press <kbd>**Tab**</kbd> on the last control to close the column menu and move the selection to the next column. Press <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> on the first filtering component to return to the menu item you left.
+- When the search input is focused, press <kbd>**Arrow down**</kbd> to enter the **Filter by value** list. In the list, press <kbd>**Arrow up**</kbd> and <kbd>**Arrow down**</kbd> to move through the values.
 - When **Select all** or **Select none** is focused, press <kbd>**Enter**</kbd> or <kbd>**Space**</kbd> to run the action.
-- If you hover a non-filter menu item (for example, **Clear column**), the filter-components focus order resets. The next <kbd>**Tab**</kbd> focuses the first filter component.
-- When the column menu holds [sections](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu), <kbd>**Tab**</kbd> moves from the last filtering component to the first control of the sections, and <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> moves back.
+- Hovering a menu item moves neither the focus nor the next <kbd>**Tab**</kbd> stop. If you move the pointer over a menu item while a filtering component has the focus, <kbd>**Shift**</kbd>+<kbd>**Tab**</kbd> on the first filtering component returns to that item.
+- When the column menu holds other [sections](@/guides/accessories-and-menus/column-menu/column-menu.md#add-your-own-controls-to-the-column-menu), their controls join the same <kbd>**Tab**</kbd> order, in the order the sections are drawn. <kbd>**Tab**</kbd> on the last control of the last section closes the menu.
 
 For a reference list of filter-related shortcuts, see [Keyboard shortcuts](@/guides/navigation/keyboard-shortcuts/keyboard-shortcuts.md#column-filter-keyboard-shortcuts).
 

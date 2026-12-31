@@ -20,8 +20,8 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
     const menu = page.locator('.htContextMenu');
 
     await expect(menu).toBeVisible();
-    await expect(grid.icon('arrow-right', menu.locator('td.htSubmenu'))).toHaveCount(1);
-    await expect(grid.icon('arrow-right', menu.locator('td.htSubmenu'))).toHaveClass(/ht-icon--flip-rtl/);
+    await expect(grid.icon('arrow-right', menu.locator('.ht-menu__list > li.htSubmenu'))).toHaveCount(1);
+    await expect(grid.icon('arrow-right', menu.locator('.ht-menu__list > li.htSubmenu'))).toHaveClass(/ht-icon--flip-rtl/);
   });
 
   // 18.1 pinned the RTL submenu arrow and check marks at `4 * gap` from the menu's left edge, NOT
@@ -38,7 +38,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
     await expect(menu).toBeVisible();
 
-    const icon = grid.icon('arrow-right', menu.locator('td.htSubmenu'));
+    const icon = grid.icon('arrow-right', menu.locator('.ht-menu__list > li.htSubmenu'));
 
     await expect(icon).toHaveCount(1);
 
@@ -558,7 +558,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
       await conditionsMenu.locator('li', { hasText: /^Is equal to$/ }).click();
       await expect(conditionsMenu).toBeHidden();
 
-      // Setting a condition reveals the AND/OR operators row - two `RadioInputUI` instances.
+      // Setting a condition reveals the AND/OR operators row - the two radios of the shared radio group.
       const operators = menu.locator('.htFiltersMenuOperators');
       const radios = operators.locator('.htUIRadio input[type="radio"]');
 
@@ -594,7 +594,7 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
       // Click the way a real user does - on the row's label, which is the actual top element at
       // every point in the row (icon included) and natively toggles its associated input.
-      await operators.locator('label[for="disjunction"]').click();
+      await operators.locator('.htUIRadio').filter({ has: operators.page().locator('input[value="disjunction"]') }).click();
       await expect(secondRadio).toBeChecked();
     });
 
@@ -1896,13 +1896,15 @@ test.describe('Icon elements', { tag: [THEMES_TAG, BUNDLES_TAG] }, () => {
 
       expect(maskImage).not.toBe('none');
 
-      // The retired div was a hardcoded 16x16 on every theme. The slot keeps that box instead of
-      // inheriting `--ht-icon-size`, which is 12px on classic - so this must hold on all three
-      // themes, not only where the token happens to be 16px.
+      // The icon is the shared search field's own, so its box is the theme's icon size (12px on classic),
+      // as in every other search field of the grid.
       const box = await searchIcon.boundingBox();
+      const iconSize = await searchIcon.evaluate(
+        element => parseFloat(getComputedStyle(element).getPropertyValue('--ht-icon-size')));
 
-      expect(box?.width).toBe(16);
-      expect(box?.height).toBe(16);
+      expect(iconSize).toBeGreaterThan(0);
+      expect(box?.width).toBe(iconSize);
+      expect(box?.height).toBe(iconSize);
     });
 
     test('a selected item shows its tick, driven by input:checked + .ht-icon', async({ page, theme, bundle }) => {

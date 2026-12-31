@@ -430,7 +430,8 @@ export class Positioner {
 
   /**
    * Reads the insets of the parent menu a submenu is moved by, in whole pixels: the top padding and
-   * border of its `.ht_master`, and the inline borders of its `.htCore`.
+   * border of its list of items (`ul.ht-menu__list`). The inline insets are zero: the list draws no element
+   * between its side and the items.
    *
    * @returns {ParentMenuInsets|null} The insets, or `null` for a menu that is not a submenu.
    */
@@ -440,14 +441,21 @@ export class Positioner {
     }
 
     const rootWindow = this.#parentContainer.ownerDocument.defaultView as Window;
-    const master = rootWindow.getComputedStyle(this.#parentContainer.querySelector('.ht_master') as Element);
-    const core = rootWindow.getComputedStyle(this.#parentContainer.querySelector('.htCore') as Element);
+    // The list of the parent menu's items draws the menu box. The inline insets were the borders of the menu
+    // grid's table, which had none, so they stay zero and a submenu opens where it did.
+    const list = this.#parentContainer.querySelector(':scope > .ht-menu__list');
+
+    if (!list) {
+      return null;
+    }
+
+    const box = rootWindow.getComputedStyle(list);
 
     return {
-      paddingTop: Number.parseInt(master.paddingTop, 10),
-      borderTop: Number.parseInt(master.borderTop, 10),
-      borderLeft: Number.parseInt(core.borderLeftWidth, 10),
-      borderRight: Number.parseInt(core.borderRightWidth, 10),
+      paddingTop: Number.parseInt(box.paddingTop, 10),
+      borderTop: Number.parseInt(box.borderTop, 10),
+      borderLeft: 0,
+      borderRight: 0,
     };
   }
 }

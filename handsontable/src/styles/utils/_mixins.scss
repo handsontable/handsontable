@@ -62,6 +62,17 @@ $font-family-stack: var(--ht-font-family), -apple-system, BlinkMacSystemFont, "S
   font-family: $font-family-stack;
 }
 
+// The box of a menu: the context and column menus, their submenus, and the list of a Filters condition select.
+@mixin menu-box {
+  @include menu-box-shadow;
+
+  border: var(--ht-menu-border-width, 1px) solid var(--ht-menu-border-color, #e5e5e9);
+  border-radius: var(--ht-menu-border-radius);
+  overflow: hidden;
+  padding: var(--ht-menu-vertical-padding, 8px) var(--ht-menu-horizontal-padding, 0);
+  background-color: var(--ht-background-color, #ffffff);
+}
+
 @mixin menu-box-shadow {
   box-shadow: var(--ht-menu-shadow-x, 0) var(--ht-menu-shadow-y, 0)
     var(--ht-menu-shadow-blur, 8px) color-mix(in srgb, var(--ht-menu-shadow-color, rgba(0, 0, 0)) var(--ht-menu-shadow-opacity, 100%), transparent);

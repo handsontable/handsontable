@@ -563,7 +563,7 @@ describe('FocusScopeManager focus catchers', () => {
   const makeMenu = () => {
     const menu = document.createElement('div');
 
-    menu.className = 'htMenu';
+    menu.className = 'ht-menu';
 
     return menu;
   };
@@ -602,7 +602,7 @@ describe('FocusScopeManager focus catchers', () => {
   it('should keep the catchers out of the Tab order while a popup with a focus layer holds the focus', () => {
     const popup = document.createElement('div');
 
-    // The marker of the shared UI layer's popup (`utils/ui/popup/marker.ts`), with no `htMenu` class.
+    // The marker of the shared UI layer's popup (`utils/ui/popup/marker.ts`), with no `ht-menu` class.
     popup.setAttribute(FOCUS_LAYER_ATTRIBUTE, '');
     focusIn(popup, portal);
     manager.deactivateScope('grid');
@@ -889,7 +889,7 @@ describe('FocusScopeManager with the grid scope disabled and an application scop
     const menu = document.createElement('div');
 
     activateAppScope();
-    menu.className = 'htMenu';
+    menu.className = 'ht-menu';
     made.portal.appendChild(menu);
     focusIn(document.createElement('div'), menu);
 

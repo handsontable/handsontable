@@ -110,7 +110,7 @@ export class SheetsBarUiPage {
    * @returns {Locator} The row's cell.
    */
   menuItem(text: string): Locator {
-    return this.openMenu.locator('td', { hasText: text }).first();
+    return this.openMenu.locator('.ht-menu__list > li', { hasText: text }).first();
   }
 
   /**

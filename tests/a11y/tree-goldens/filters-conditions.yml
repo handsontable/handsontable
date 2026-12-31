@@ -49,22 +49,21 @@
       - gridcell
   - textbox "Price, row 1"
 # portal
-- menu "Column menu":
-  - menuitem "Insert column left" [disabled]
-  - menuitem "Insert column right" [disabled]
-  - separator
-  - menuitem "Remove column" [disabled]
-  - separator
-  - menuitem "Clear column"
-  - separator
-  - menuitemcheckbox "Read only"
-  - separator
-  - menuitem "Alignment"
-  - separator
-  - menuitem "Filter by condition:":
-    - text: Filter by condition
+- group "Column menu":
+  - menu "Column actions":
+    - menuitem "Insert column left" [disabled]
+    - menuitem "Insert column right" [disabled]
+    - separator
+    - menuitem "Remove column" [disabled]
+    - separator
+    - menuitem "Clear column"
+    - separator
+    - menuitemcheckbox "Read only"
+    - separator
+    - menuitem "Alignment"
+  - group "Filters":
+    - text: Filters Filter by condition
     - combobox "Filter by condition": None
-  - menuitem "Filter by value:":
     - group "Filter by value:":
       - text: "Filter by value:"
       - search:
@@ -88,7 +87,6 @@
         - listitem:
           - checkbox "1890" [checked]
           - text: "1890"
-  - menuitem "Action bar":
     - button "OK"
     - button "Cancel"
 - status

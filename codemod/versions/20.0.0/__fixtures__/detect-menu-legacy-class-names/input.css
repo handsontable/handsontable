@@ -1,0 +1,11 @@
+.handsontable.htDropdownMenu .htFiltersMenuCondition {
+  padding-top: 4px;
+}
+
+.htContextMenu .htItemWrapper {
+  font-weight: 600;
+}
+
+.htUIButton.htUIButtonOK {
+  background: #1a42e8;
+}

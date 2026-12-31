@@ -15,7 +15,7 @@ interface FixtureWindow {
     getSelected(): SelectedRange[] | undefined;
     selectCell(row: number, col: number, endRow?: number, endCol?: number): boolean;
     selectAll(): void;
-    getPlugin(name: string): { menu?: { hotMenu?: { getSelectedRangeLast(): { highlight: { row: number } } | undefined } } };
+    getPlugin(name: string): { menu?: { getSelectedIndex(): number } };
   };
   companion: {
     getPlugin(name: 'pagination'): { setPage(page: number): void };
@@ -288,9 +288,9 @@ export class SelectionAnnouncementPage {
    */
   contextMenuHighlightedRow(): Promise<number | null> {
     return this.page.evaluate(() => {
-      const range = (window as unknown as FixtureWindow).hot.getPlugin('contextMenu').menu?.hotMenu?.getSelectedRangeLast();
+      const index = (window as unknown as FixtureWindow).hot.getPlugin('contextMenu').menu?.getSelectedIndex() ?? -1;
 
-      return range ? range.highlight.row : null;
+      return index === -1 ? null : index;
     });
   }
 }

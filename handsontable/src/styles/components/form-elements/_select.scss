@@ -4,7 +4,7 @@
 
 @mixin output {
   .handsontable {
-    .htUISelect {
+    :is(.htUISelect, .ht-filters-panel__select) {
       cursor: pointer;
       position: relative;
       outline: none !important;

@@ -11,6 +11,7 @@ export type {
   AvailableCondition,
   FiltersSettings,
   FiltersColumnSettings,
+  FiltersPanelPart,
 } from './filters';
 export type {
   AvailableConditions,

@@ -29,7 +29,7 @@ describe('DropdownMenu keyboard shortcut', () => {
         .toBe(window.scrollY + document.documentElement.clientHeight);
     });
 
-    it('should move the menu item selection to the last active item', async() => {
+    it('should move the menu item selection to the last item, also when it is disabled', async() => {
       handsontable({
         colHeaders: true,
         dropdownMenu: generateRandomDropdownMenuItems(200, (i, item) => {
@@ -44,14 +44,14 @@ describe('DropdownMenu keyboard shortcut', () => {
       await dropdownMenu();
       await keyDownUp(keyboardShortcut);
 
-      expect(getPlugin('dropdownMenu').menu.getSelectedItem().name).toBe('Test item 103');
+      expect(getPlugin('dropdownMenu').menu.getSelectedItem().name).toBe('Test item 200');
 
       await keyDownUp(keyboardShortcut);
 
-      expect(getPlugin('dropdownMenu').menu.getSelectedItem().name).toBe('Test item 103');
+      expect(getPlugin('dropdownMenu').menu.getSelectedItem().name).toBe('Test item 200');
     });
 
-    it('should not select the menu when all items are disabled', async() => {
+    it('should select a disabled item, announced as disabled, when all items are disabled', async() => {
       handsontable({
         colHeaders: true,
         dropdownMenu: generateRandomDropdownMenuItems(200, (i, item) => {
@@ -64,7 +64,10 @@ describe('DropdownMenu keyboard shortcut', () => {
       await dropdownMenu();
       await keyDownUp(keyboardShortcut);
 
-      expect(getPlugin('dropdownMenu').menu.getSelectedItem()).toBe(null);
+      const menu = getPlugin('dropdownMenu').menu;
+
+      expect(menu.getSelectedItem().name).toBe('Test item 200');
+      expect(menu.getItemElement(199).getAttribute('aria-disabled')).toBe('true');
     });
   });
 });

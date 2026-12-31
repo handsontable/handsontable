@@ -44,9 +44,10 @@
       cursor: pointer;
     }
 
-    // Room for the search icon, which lies over the input's inline start.
+    // Room for the search icon, which lies over the input's inline start: the room the list select
+    // (`ht-select--list`) keeps for its arrow at the inline end, mirrored.
     .ht-input--search {
-      padding-inline-start: calc(2 * var(--ht-input-horizontal-padding) + var(--ht-icon-size));
+      padding-inline-start: calc(var(--ht-input-horizontal-padding) + var(--ht-icon-size));
       // The browser's own search field look and its clear button are not part of the design.
       appearance: none;
 

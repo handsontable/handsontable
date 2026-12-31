@@ -17,14 +17,14 @@
     {
       "id": "open-menu",
       "action": {"press": "Shift+Alt+ArrowDown"},
-      "after": {"visible": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"visible": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["insert column left"], ["menu"]],
       "note": "Shift+Alt+ArrowDown on the focused header opens its column's menu with the first item highlighted, as on a cell in the dropdown-menu scenario."
     },
     {
       "id": "close-menu",
       "action": {"press": "Escape"},
-      "after": {"hidden": ".htDropdownMenu .ht_master .htCore tbody td"},
+      "after": {"hidden": ".htDropdownMenu > .ht-menu__list > .ht-menu__item"},
       "expect": [["age"], ["submenu", "sub menu", "has popup", "menu pop up", "popup"]],
       "note": "Escape closes the menu, and the focus returns to the highlighted cell. On a grid with navigableHeaders the highlight stays on the header row nearest the data, so that is the Age header. Required: the label and that the header opens a menu, as on `up-to-header`. Both VoiceOver lanes say nothing on `up-to-header`, so this is the step where every lane says the popup state."
     },

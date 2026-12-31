@@ -3,20 +3,20 @@
   "scenario": "filters-by-value",
   "project": "vo-webkit",
   "recorded": {
-    "screenReader": "VoiceOver (macOS 26.7.2)",
+    "screenReader": "VoiceOver (macOS 26.7.3)",
     "browser": "webkit 26.5",
     "platform": "darwin 25.6.0",
-    "at": "2026-12-09T09:08:39.860Z"
+    "at": "2026-12-17T15:34:17.038Z"
   },
   "steps": {
     "open-menu": "",
-    "tab-to-condition": "n filter by condition list box pop up collapsed combo box menu column menu 9 items",
-    "tab-to-search": "filter by value search filter by value edit text",
+    "tab-to-condition": "n filter by condition list box pop up collapsed combo box filters group",
+    "tab-to-search": "filter by value search search text field search",
     "type-search": "e 2 of 3 values shown re",
     "arrow-into-list": "green checked checkbox filter by value group",
     "arrow-down-next": "red checked checkbox",
     "space-uncheck": "unchecked red checkbox",
-    "tab-to-ok": "ok button menu column menu 9 items",
+    "tab-to-ok": "ok button filters group",
     "apply-filter": "color green table 3 columns",
     "arrow-down-filtered": "color blue"
   }

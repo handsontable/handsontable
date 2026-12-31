@@ -132,7 +132,10 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
   selection again because of the update marks the same source (NestedRows does, after it collapses the parents again).
 - **A cleared selection and a grid that lost the keyboard end the mode** (`onGridLeft`, on `afterDeselect` and
   `afterUnlisten`). Neither fires `afterSelection` or a key, so the move stayed on with its undo hold open, and the
-  next undo step of an unrelated edit joined it.
+  next undo step of an unrelated edit joined it. A menu that opens ends it too (`onGridLeft` on `beforeContextMenuShow`
+  and `beforeDropdownMenuShow`): since 20.0 a menu runs its keys in the grid's own shortcut manager, so the grid keeps
+  listening and no `afterUnlisten` fires, and the next arrow key after the menu closed moved the block. Pinned by
+  `__tests__/menuOpen.unit.js`.
 - **No keyboard move starts while a header press is held.** `canMove()` asks the drag controller
   (`isPressed(this)`): the indexes the drag's release moves are the ones it pressed, and a keyboard move between the
   press and the release would make the release move other tracks.

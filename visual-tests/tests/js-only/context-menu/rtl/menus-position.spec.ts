@@ -30,7 +30,7 @@ visualTest(__filename, {
   // without `exportFile` settings. So the one submenu container, found by the class every submenu
   // carries, is Alignment's.
   const submenu = tablePage.locator('.htContextMenu[class*="htContextMenuSub_"]');
-  const firstOption = submenu.locator(':scope > .ht_master .htCore tbody td').first();
+  const firstOption = submenu.locator('.ht-menu__item').first();
 
   await clickRelativeToViewport(80, 80, 'right'); // top-left
   await tablePage.keyboard.press('ArrowUp');
@@ -38,7 +38,7 @@ visualTest(__filename, {
   await tablePage.keyboard.press('ArrowUp'); // highlights "Alignment", counting from the end
   await tablePage.keyboard.press('ArrowLeft'); // opens it and highlights its first option
   await expect(submenu).toBeVisible();
-  await expect(firstOption).toHaveClass(/\bcurrent\b/);
+  await expect(firstOption).toHaveAttribute('data-ht-active', '');
 
   // the mirrored menu with the submenu flipped to its right, first option highlighted
   await tablePage.screenshot({ path: helpers.screenshotPath() });

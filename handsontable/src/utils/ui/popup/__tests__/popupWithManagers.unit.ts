@@ -618,7 +618,7 @@ describe('isInsideFocusOwnerOf', () => {
     const menu = document.createElement('div');
     const item = menu.appendChild(document.createElement('button'));
 
-    menu.className = 'htMenu';
+    menu.className = 'ht-menu';
 
     expect(isInsideFocusOwnerOf(menu, item)).toBe(false);
     // An owner outside the container is not this container's business.

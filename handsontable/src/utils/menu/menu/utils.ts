@@ -86,7 +86,7 @@ export function isItemSelectionDisabled(itemToTest: MenuItemLike) {
  * @returns {boolean}
  */
 export function isSeparator(cell: HTMLElement) {
-  return hasClass(cell, 'htSeparator');
+  return hasClass(cell, 'ht-menu__item--separator') || hasClass(cell, 'htSeparator');
 }
 
 /**
@@ -94,7 +94,7 @@ export function isSeparator(cell: HTMLElement) {
  * @returns {boolean}
  */
 export function hasSubMenu(cell: HTMLElement) {
-  return hasClass(cell, 'htSubmenu');
+  return hasClass(cell, 'ht-menu__item--submenu') || hasClass(cell, 'htSubmenu');
 }
 
 /**
@@ -102,7 +102,7 @@ export function hasSubMenu(cell: HTMLElement) {
  * @returns {boolean}
  */
 export function isDisabled(cell: HTMLElement) {
-  return hasClass(cell, 'htDisabled');
+  return hasClass(cell, 'ht-menu__item--disabled') || hasClass(cell, 'htDisabled');
 }
 
 /**
@@ -110,7 +110,7 @@ export function isDisabled(cell: HTMLElement) {
  * @returns {boolean}
  */
 export function isSelectionDisabled(cell: HTMLElement) {
-  return hasClass(cell, 'htSelectionDisabled');
+  return hasClass(cell, 'ht-menu__item--unselectable') || hasClass(cell, 'htSelectionDisabled');
 }
 
 /**
@@ -194,82 +194,31 @@ interface MenuItemPositions {
 }
 
 /**
- * The positions of each menu grid's items, counted once per render. Dropped on the menu grid's
- * `beforeRender`, which runs before every render that can change the rows or hide some of them.
- */
-const itemPositionsCache = new WeakMap<HotInstance, MenuItemPositions>();
-/**
- * The menu grids that already drop their cached positions on `beforeRender`, so the hook is added
- * once per grid.
- */
-const gridsDroppingPositions = new WeakSet<HotInstance>();
-
-/**
- * Counts the position of every item a menu grid draws, in one walk over its rows.
+ * Counts the position of every item a menu draws, in one walk over its list: the 1-based position of each item
+ * among the items a user can reach, and their count.
  *
- * @param {Core} menuHot The menu's own Handsontable instance.
- * @returns {MenuItemPositions}
+ * A separator is not an item; a disabled one is. Both attributes are written explicitly so every browser says
+ * the same position: without them, NVDA with Firefox restarted the count after each separator and VoiceOver with
+ * WebKit counted the separators (DEV-4172). The menu draws its items once per open, so it counts them once.
+ *
+ * @param {object[]} items The items the menu draws, in order.
+ * @returns {{positions: number[], setSize: number}} The position of each item (`0` for a separator) and the
+ * item count.
  */
-function countMenuItemPositions(menuHot: HotInstance): MenuItemPositions {
-  const rowCount = menuHot.countRows();
-  const positions = new Array<number>(rowCount).fill(0);
+export function countMenuItemPositions(items: MenuItemLike[]): MenuItemPositions {
+  const positions = new Array<number>(items.length).fill(0);
   let setSize = 0;
 
-  for (let row = 0; row < rowCount; row++) {
-    const physicalRow = menuHot.toPhysicalRow(row);
-
-    if (physicalRow === null || menuHot.rowIndexMapper.isHidden(physicalRow)) {
-      continue;
-    }
-
-    const item = menuHot.getSourceDataAtRow(physicalRow) as MenuItemLike | undefined;
-
+  items.forEach((item, index) => {
     if (!item || isItemSeparator(item)) {
-      continue;
+      return;
     }
 
     setSize += 1;
-    positions[row] = setSize;
-  }
+    positions[index] = setSize;
+  });
 
   return { positions, setSize };
-}
-
-/**
- * Where a menu row sits among the items its menu draws, as `aria-posinset` and `aria-setsize` give it.
- *
- * Both count the rows a user can reach: a separator is not an item, and a row the menu grid hides
- * (the Filters plugin hides its second condition and the operators while the first condition is
- * "None") is not drawn. A disabled item still counts. Without both attributes each browser derived
- * the position from the table markup its own way, so screen readers disagreed on it (DEV-4172).
- *
- * The renderer asks for every cell, so the whole menu is counted once, on the first call of a render,
- * and the result is kept until the menu grid's next `beforeRender`.
- *
- * @param {Core} menuHot The menu's own Handsontable instance.
- * @param {number} visualRow The visual index of the row.
- * @returns {{position: number, setSize: number} | null} The 1-based position and the item count, or
- * `null` for a row that is not an item (a separator, a hidden row).
- */
-export function getMenuItemPosition(
-  menuHot: HotInstance,
-  visualRow: number,
-): { position: number; setSize: number } | null {
-  let cached = itemPositionsCache.get(menuHot);
-
-  if (!cached) {
-    cached = countMenuItemPositions(menuHot);
-    itemPositionsCache.set(menuHot, cached);
-
-    if (!gridsDroppingPositions.has(menuHot)) {
-      gridsDroppingPositions.add(menuHot);
-      menuHot.addHook('beforeRender', () => itemPositionsCache.delete(menuHot));
-    }
-  }
-
-  const position = cached.positions[visualRow] ?? 0;
-
-  return position > 0 ? { position, setSize: cached.setSize } : null;
 }
 
 /**

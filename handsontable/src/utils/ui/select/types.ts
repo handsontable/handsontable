@@ -85,9 +85,12 @@ export interface ListSelectOptions extends SelectOptions {
  * the other without a change.
  *
  * The native variant is a styled `select` element, for a plain form field. The list variant is a
- * `button` with a listbox popup, for a select whose list follows the theme or sits in a popup.
+ * focusable `div` (the select-only combobox pattern) with a listbox popup, for a select whose list follows the
+ * theme or sits in a popup.
  */
-export interface SelectHandle<C extends HTMLSelectElement | HTMLButtonElement = HTMLSelectElement | HTMLButtonElement>
+export interface SelectHandle<
+  C extends HTMLSelectElement | HTMLButtonElement | HTMLDivElement = HTMLSelectElement | HTMLDivElement,
+>
   extends ControlHandle<HTMLDivElement, C> {
   /**
    * The `label` element. A surface whose language can change writes the new name here.
@@ -131,7 +134,7 @@ export type NativeSelectHandle = SelectHandle<HTMLSelectElement>;
 /**
  * The handle of the list variant.
  */
-export interface ListSelectHandle extends SelectHandle<HTMLButtonElement> {
+export interface ListSelectHandle extends SelectHandle<HTMLDivElement | HTMLButtonElement> {
   /**
    * Closes the list without a choice. For the surface around the select: a panel that closes
    * while the list is open closes the list in its own `onClose`.

@@ -308,7 +308,7 @@ describe('i18n', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $contextMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $contextMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($contextMenuItem.text()).toEqual(INSERT_ROW_ABOVE_IN_POLISH_LANGUAGE);
     });
@@ -324,7 +324,7 @@ describe('i18n', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $contextMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $contextMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($contextMenuItem.text()).toEqual(INSERT_ROW_ABOVE_IN_DEFAULT_LANGUAGE);
     });
@@ -340,7 +340,7 @@ describe('i18n', () => {
 
       await contextMenu();
 
-      const $contextMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $contextMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($contextMenuItem.text()).toEqual(INSERT_ROW_ABOVE_IN_POLISH_LANGUAGE);
     });
@@ -358,7 +358,7 @@ describe('i18n', () => {
 
       await contextMenu();
 
-      const $contextMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $contextMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($contextMenuItem.text()).toEqual(INSERT_ROW_ABOVE_IN_DEFAULT_LANGUAGE);
     });
@@ -377,7 +377,7 @@ describe('i18n', () => {
 
       await contextMenu();
 
-      const $contextMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $contextMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($contextMenuItem.text()).toEqual(INSERT_ROW_ABOVE_IN_DEFAULT_LANGUAGE);
     });
@@ -396,7 +396,7 @@ describe('i18n', () => {
 
       await contextMenu();
 
-      const $contextMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $contextMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($contextMenuItem.text()).toEqual(INSERT_ROW_ABOVE_IN_POLISH_LANGUAGE);
     });
@@ -418,7 +418,7 @@ describe('i18n', () => {
 
       await waitForNextAnimationFrames(19);
 
-      const $submenuItem = $('.htContextMenu').eq(1).find('tbody td:not(.htSeparator)').eq(0);
+      const $submenuItem = $('.htContextMenu').eq(1).find('.ht-menu__list > li:not(.htSeparator)').eq(0);
 
       expect($submenuItem.text()).toEqual(ALIGN_LEFT_IN_POLISH);
     });
@@ -434,8 +434,8 @@ describe('i18n', () => {
       await selectCell(0, 0, 2, 2);
       await contextMenu();
 
-      const $removeRowItem = $('.htContextMenu').eq(0).find('tbody td:not(.htSeparator)').eq(0);
-      const $removeColumnItem = $('.htContextMenu').eq(0).find('tbody td:not(.htSeparator)').eq(1);
+      const $removeRowItem = $('.htContextMenu').eq(0).find('.ht-menu__list > li:not(.htSeparator)').eq(0);
+      const $removeColumnItem = $('.htContextMenu').eq(0).find('.ht-menu__list > li:not(.htSeparator)').eq(1);
 
       expect($removeRowItem.text()).toEqual(REMOVE_ROW_PLURAL_IN_DEFAULT_LANGUAGE);
       expect($removeColumnItem.text()).toEqual(REMOVE_COLUMN_PLURAL_IN_DEFAULT_LANGUAGE);
@@ -453,7 +453,7 @@ describe('i18n', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $freezeColumnMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $freezeColumnMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($freezeColumnMenuItem.text()).toEqual(FREEZE_COLUMN_IN_POLISH_LANGUAGE);
     });
@@ -470,7 +470,7 @@ describe('i18n', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $addCommentMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $addCommentMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($addCommentMenuItem.text()).toEqual(ADD_COMMENT_IN_POLISH_LANGUAGE);
     });
@@ -487,7 +487,7 @@ describe('i18n', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $bordersMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $bordersMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($bordersMenuItem.text()).toEqual(BORDERS_IN_POLISH);
     });
@@ -504,7 +504,7 @@ describe('i18n', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $mergeCellsMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $mergeCellsMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($mergeCellsMenuItem.text()).toEqual(MERGE_CELLS_IN_POLISH);
     });
@@ -521,7 +521,7 @@ describe('i18n', () => {
       await selectCell(0, 0);
       await contextMenu();
 
-      const $copyMenuItem = $('.htContextMenu tbody td:not(.htSeparator)');
+      const $copyMenuItem = $('.htContextMenu .ht-menu__list > li:not(.htSeparator)');
 
       expect($copyMenuItem.text()).toEqual(COPY_IN_POLISH);
     });

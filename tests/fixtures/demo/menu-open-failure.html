@@ -35,9 +35,9 @@
     DEV-41 / DEV-2922. A dropdown menu and a context menu sharing one item whose `name()` misbehaves.
 
     `name` as a function is a public menu-item feature, and the menu calls it while RENDERING the
-    items — that is, inside `hotMenu.init()`, while `Menu.open()` is still building the menu and
-    before it creates the navigator. `isOpened()` used to be `this.hotMenu !== null`, so it already
-    said `true` in that window. A throw there left the menu "open" for good: every later document
+    items — that is, while `Menu.open()` is still building the menu and before it creates the
+    navigator. `isOpened()` used to be `this.hotMenu !== null` (the nested menu grid of 19.x), so it
+    already said `true` in that window. A throw there left the menu "open" for good: every later document
     `mousedown` reached `close()` and died on the missing navigator, the menu could never be opened
     again, and `destroy()` threw too, so the document listener leaked past an SPA page change.
 
@@ -107,24 +107,43 @@
     /** The message the hide hook throws. */
     window.HT_HIDE_ERROR = 'DEV-41 fixture: after*Hide listener failed';
 
-    /** While true, the next sub-menu grid to be destroyed throws from `afterDestroy`. Once only. */
+    /** While true, the open sub-menu's teardown throws when it next closes. Once only. */
     window.htThrowOnSubMenuTeardown = false;
 
     /** The message the sub-menu teardown throws. */
     window.HT_TEARDOWN_ERROR = 'DEV-41 fixture: sub-menu teardown failed';
 
     /**
-     * Throws from `afterDestroy`, but only for a sub-menu's grid, and only once. `afterDestroy` runs
-     * after the grid has already emptied its DOM and dropped its listeners, so this models teardown
-     * that did its own work and then failed in application code - the case where every step of the
-     * menu's teardown that comes after it still has to run.
+     * Makes the teardown of every open sub-menu of the menu under test throw, once. A sub-menu is no
+     * grid since the menus became lists, so no grid hook (`afterDestroy`) runs in its teardown any
+     * more, and no public hook does either. The throw is planted on the sub-menu's own
+     * `closeAllSubMenus()`, which `close()` calls first inside its teardown, so it models teardown
+     * that failed partway: everything `close()` still owes after it (its state, its emptied
+     * container) has to happen anyway.
      */
-    Handsontable.hooks.add('afterDestroy', function() {
-      if (window.htThrowOnSubMenuTeardown && this.rootContainer.className.includes('Sub_Parent')) {
-        window.htThrowOnSubMenuTeardown = false;
-        throw new Error(window.HT_TEARDOWN_ERROR);
+    function armSubMenuTeardownThrow() {
+      const menu = window.hot.getPlugin(window.htMenuPlugin).menu;
+      const subMenus = Object.values(menu.hotSubMenus).filter(subMenu => subMenu.isOpened());
+
+      if (subMenus.length === 0) {
+        throw new Error('No sub-menu is open to arm its teardown');
       }
-    });
+
+      subMenus.forEach((subMenu) => {
+        const original = subMenu.closeAllSubMenus;
+
+        subMenu.closeAllSubMenus = function(...args) {
+          subMenu.closeAllSubMenus = original;
+
+          if (window.htThrowOnSubMenuTeardown) {
+            window.htThrowOnSubMenuTeardown = false;
+            throw new Error(window.HT_TEARDOWN_ERROR);
+          }
+
+          return original.apply(this, args);
+        };
+      });
+    }
 
     /**
      * The sub-menu item's `name()`.
@@ -313,8 +332,8 @@
 
     /**
      * What the menu under test believes about itself. `isOpened()` is the exact invariant DEV-41
-     * broke, and it is not observable from the DOM alone: the stranded menu kept `hotMenu` set
-     * while its container was already hidden.
+     * broke, and it is not observable from the DOM alone: the stranded menu kept its grid
+     * (`hotMenu`, in 19.x) while its container was already hidden.
      */
     window.htMenuState = () => {
       const menu = window.hot.getPlugin(window.htMenuPlugin).menu;
@@ -326,11 +345,19 @@
     };
 
     /**
-     * Paint the open menu again. The default `renderMode` is `'always'`, so this calls every item's
-     * `name()` once more - with the menu fully open this time, which is the probe's positive control.
+     * Call every drawn item's `name()` once more - with the menu fully open this time, which is the
+     * probe's positive control. The menu paints its items once per open and has no repaint of its
+     * own any more (the old menu grid's `render()` is gone), so the callbacks are called here the way
+     * the paint calls them: on the item object, with the host grid as `this`.
      */
     window.htRepaintMenu = () => {
-      window.hot.getPlugin(window.htMenuPlugin).menu.hotMenu.render();
+      const menu = window.hot.getPlugin(window.htMenuPlugin).menu;
+
+      menu.getDrawnItems().forEach((item) => {
+        if (typeof item.name === 'function') {
+          item.name.call(window.hot);
+        }
+      });
     };
 
     /**
@@ -345,6 +372,7 @@
         window.htThrowOnHide = true;
       } else if (name === 'subMenuTeardownThrows') {
         window.htThrowOnSubMenuTeardown = true;
+        armSubMenuTeardownThrow();
       } else {
         throw new Error('Unknown switch: ' + JSON.stringify(name));
       }
@@ -359,12 +387,12 @@
     window.htSubMenuContainerCount = () => document.querySelectorAll('.htMenu[class*="Sub_Parent"]').length;
 
     /**
-     * How many menu grids are alive in the page. A closed menu's grid empties its container, so
-     * after a close this is 0 - and a grid that teardown skipped is still counted.
+     * How many menu item lists are alive in the page. A closed menu removes its list and empties its
+     * container, so after a close this is 0 - and a list that teardown skipped is still counted.
      *
      * @returns {number}
      */
-    window.htMenuGridCount = () => document.querySelectorAll('.htMenu .ht_master').length;
+    window.htMenuListCount = () => document.querySelectorAll('.htMenu > ul.ht-menu__list').length;
 
     /**
      * Tear the grid down the way an SPA route change does. Reported rather than thrown, because
@@ -418,14 +446,14 @@
 
     /**
      * What the remembered menu ended up as. A build that ran on after its menu was destroyed
-     * finishes as a menu that reports itself open and still holds a grid, with nothing left that
-     * could ever close it.
+     * finishes as a menu that reports itself open and still holds its list of items, with nothing
+     * left that could ever close it.
      *
      * @returns {object}
      */
     window.htCapturedMenuState = () => ({
       isOpened: window.htMenuRef.isOpened(),
-      hasGrid: window.htMenuRef.hotMenu !== null && window.htMenuRef.hotMenu !== undefined,
+      hasList: window.htMenuRef.container.querySelector(':scope > ul.ht-menu__list') !== null,
     });
 
     /**

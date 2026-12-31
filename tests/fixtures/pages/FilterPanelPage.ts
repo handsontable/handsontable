@@ -43,8 +43,8 @@ export class FilterPanelPage {
     this.#panel = scope.locator('.htDropdownMenu:not([class*="htDropdownMenuSub_"])').filter({ visible: true });
     this.#valueSearch = this.#panel.locator('.htUIMultipleSelectSearch input');
     this.#valueRows = this.#panel.locator('.htUIMultipleSelect .ht-filters-value-list > li');
-    this.#okButton = this.#panel.locator('.htUIButtonOK input');
-    this.#cancelButton = this.#panel.locator('.htUIButtonCancel input');
+    this.#okButton = this.#panel.locator('.htUIButtonOK');
+    this.#cancelButton = this.#panel.locator('.htUIButtonCancel');
   }
 
   /**
@@ -69,7 +69,7 @@ export class FilterPanelPage {
    * @returns {Locator} The row.
    */
   #conditionRow(n: ConditionIndex): Locator {
-    return this.#panel.locator('td.htFiltersMenuCondition').nth(n - 1);
+    return this.#panel.locator('.htFiltersMenuCondition').nth(n - 1);
   }
 
   /**
@@ -79,7 +79,7 @@ export class FilterPanelPage {
    * @returns {Locator} The button.
    */
   #conditionButton(n: ConditionIndex): Locator {
-    return this.#conditionRow(n).locator('.htUISelect button');
+    return this.#conditionRow(n).locator('.htUISelect .ht-select');
   }
 
   /**
@@ -101,7 +101,7 @@ export class FilterPanelPage {
    */
   async #isConditionListOpen(n: ConditionIndex): Promise<boolean> {
     // A count, not an attribute read: the second select is not drawn until the first has a condition.
-    return (await this.#conditionRow(n).locator('.htUISelect button[data-ht-open]').count()) > 0;
+    return (await this.#conditionRow(n).locator('.htUISelect .ht-select[data-ht-open]').count()) > 0;
   }
 
   /**
@@ -217,7 +217,7 @@ export class FilterPanelPage {
    */
   async operator(): Promise<FilterOperator> {
     return await this.#panel
-      .locator('td.htFiltersMenuOperators input[type="radio"]:checked')
+      .locator('.htFiltersMenuOperators input[type="radio"]:checked')
       .getAttribute('value') as FilterOperator;
   }
 
@@ -227,10 +227,11 @@ export class FilterPanelPage {
    * @param {FilterOperator} operator The operator to check.
    */
   async setOperator(operator: FilterOperator): Promise<void> {
-    const operators = this.#panel.locator('td.htFiltersMenuOperators');
+    const operators = this.#panel.locator('.htFiltersMenuOperators');
     const radio = operators.locator(`input[type="radio"][value="${operator}"]`);
 
-    await operators.locator(`label[for="${operator}"]`).click();
+    // The label of the shared radio (`label.ht-radio`) holds its input.
+    await operators.locator(`label:has(> input[type="radio"][value="${operator}"])`).click();
     await expect(radio).toBeChecked();
   }
 
@@ -309,14 +310,14 @@ export class FilterPanelPage {
    * Checks every value with the "Select all" link.
    */
   async selectAllValues(): Promise<void> {
-    await this.#panel.locator('.htUIMultipleSelect .htUISelectAll button').click();
+    await this.#panel.locator('.htUIMultipleSelect .htUISelectAll').click();
   }
 
   /**
    * Unchecks every value with the "Clear" link.
    */
   async clearValues(): Promise<void> {
-    await this.#panel.locator('.htUIMultipleSelect .htUIClearAll button').click();
+    await this.#panel.locator('.htUIMultipleSelect .htUIClearAll').click();
   }
 
   /**

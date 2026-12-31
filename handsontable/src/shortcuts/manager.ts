@@ -142,8 +142,9 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
 
   /**
    * Tells whether the context belongs to this manager, which has been destroyed. A shortcut can forward
-   * its keys to a context of another manager (a submenu forwards Tab to the main menu after closing
-   * itself, which destroys the submenu's grid and its manager), and that one still runs.
+   * its keys to a context of another manager (`forwardToContext`): a shortcut of a grid destroyed while it
+   * runs may forward to a context of a grid that still runs. Until 20.0 a submenu, a grid of its own, did
+   * that with Tab.
    *
    * @param {object} context The context to check.
    * @returns {boolean}
@@ -209,7 +210,7 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
   };
 
   /**
-   * A callback function for listening events from the recorder.
+   * Runs the shortcuts of a context for the pressed keys, and of its fallbacks when it runs none.
    *
    * A context may declare a fallback, so that the keys it does not answer keep working while it is
    * active - an overlay that covers the grid without replacing it, for example. The chain is walked
@@ -227,10 +228,9 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
    * (coming from [`KeyboardEvent.key`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key/Key_Values)),
    * in lowercase or uppercase, unified across browsers.
    * @param {object | string} context The context object or name.
-   * @returns {boolean}
+   * @returns {{ hasRunAnyShortcut: boolean, isExecutionCancelled: boolean }}
    */
-  const recorderCallback = (
-    event: KeyboardEvent, keys: string[], context: string | Context = getActiveContextName()): boolean => {
+  const runContextChain = (event: KeyboardEvent, keys: string[], context: string | Context) => {
     let currentContext = (isContextObject(context) ? context : getContext(context)) ?? null;
     // Allocated only once a fallback is actually walked - this runs on every keydown, and almost no
     // context declares one. Nothing stops an integration from forming a cycle.
@@ -240,26 +240,39 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
       const { hasRunAnyShortcut, isExecutionCancelled } = runContextShortcuts(event, keys, currentContext);
 
       if (hasRunAnyShortcut) {
-        return isExecutionCancelled;
+        return { hasRunAnyShortcut, isExecutionCancelled };
       }
 
       const fallbackContext = currentContext.getFallbackContext();
 
       if (fallbackContext === null) {
-        return false;
+        break;
       }
 
       visitedContexts ??= new Set<Context>();
       visitedContexts.add(currentContext);
 
       if (visitedContexts.has(fallbackContext)) {
-        return false;
+        break;
       }
 
       currentContext = fallbackContext;
     }
 
-    return false;
+    return { hasRunAnyShortcut: false, isExecutionCancelled: false };
+  };
+
+  /**
+   * Runs the shortcuts of the given context, walking its fallbacks (see `runContextChain()`).
+   *
+   * @param {KeyboardEvent} event The keyboard event.
+   * @param {string[]} keys Normalized pressed keys.
+   * @param {object | string} context The context object or name.
+   * @returns {boolean} Whether a shortcut canceled further handling.
+   */
+  const recorderCallback = (
+    event: KeyboardEvent, keys: string[], context: string | Context = getActiveContextName()): boolean => {
+    return runContextChain(event, keys, context).isExecutionCancelled;
   };
 
   /**
@@ -303,6 +316,33 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
   };
 
   /**
+   * Runs the active context for a key the table pipeline handles. When nothing in it ran and the context passes
+   * unanswered keys on (`setGlobalShortcutsPassThrough()`), the `'global'`-scoped contexts run next, as they do
+   * while the grid does not listen. The grid's own context is not reached: only the global contexts run, without
+   * their fallbacks.
+   *
+   * @param {KeyboardEvent} event The keyboard event.
+   * @param {string[]} keys Normalized pressed keys.
+   * @returns {boolean} Whether a shortcut canceled further handling.
+   */
+  const runActiveContextShortcuts = (event: KeyboardEvent, keys: string[]): boolean => {
+    const activeContext = getContext(getActiveContextName());
+
+    if (!activeContext) {
+      return false;
+    }
+
+    const { hasRunAnyShortcut, isExecutionCancelled } = runContextChain(event, keys, activeContext);
+
+    if (hasRunAnyShortcut || !activeContext.hasGlobalShortcutsPassThrough() || activeContext.scope === 'global' ||
+        isContextOfDestroyedManager(activeContext)) {
+      return isExecutionCancelled;
+    }
+
+    return runGlobalScopedShortcuts(event, keys);
+  };
+
+  /**
    * Internal key recorder.
    *
    * @private
@@ -312,7 +352,7 @@ export const createShortcutManager = ({ ownerWindow, handleEvent, beforeKeyDown,
     handleEventWithScope,
     beforeKeyDown,
     afterKeyDown,
-    recorderCallback,
+    runActiveContextShortcuts,
     runGlobalScopedShortcuts,
   );
 

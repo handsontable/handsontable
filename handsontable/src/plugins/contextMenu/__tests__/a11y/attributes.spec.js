@@ -48,25 +48,25 @@ describe('a11y DOM attributes (ARIA tags)', () => {
     await contextMenu();
 
     const cMenu = getPlugin('contextMenu').menu;
-    const separators = cMenu.container.querySelectorAll('td.htSeparator');
+    const separators = cMenu.container.querySelectorAll('li.htSeparator');
 
     expect(separators.length).toBeGreaterThan(0);
     expect(filterElementsByAttribute(
       cMenu.container,
-      'td',
+      'li',
       'role',
       'menuitem'
-    ).length).toEqual(cMenu.hotMenu.countRows() - 1 - separators.length);
+    ).length).toEqual(cMenu.getDrawnItems().length - 1 - separators.length);
   });
 
-  it('should expose the separators of the context menu as unnamed `role=separator` cells', async() => {
+  it('should expose the separators of the context menu as unnamed `role=separator` items', async() => {
     handsontable({
       contextMenu: true
     });
 
     await contextMenu();
 
-    const separators = [...getPlugin('contextMenu').menu.container.querySelectorAll('td.htSeparator')];
+    const separators = [...getPlugin('contextMenu').menu.container.querySelectorAll('li.htSeparator')];
 
     expect(separators.length).toBeGreaterThan(0);
     expect(separators.map(td => td.getAttribute('role'))).toEqual(separators.map(() => 'separator'));
@@ -85,7 +85,7 @@ describe('a11y DOM attributes (ARIA tags)', () => {
 
     expect(filterElementsByAttribute(
       cMenu.container,
-      'td',
+      'li',
       'role',
       'menuitem'
     ).length).toBe(7);
@@ -102,7 +102,7 @@ describe('a11y DOM attributes (ARIA tags)', () => {
 
     const menuItemCheckboxes = filterElementsByAttribute(
       cMenu.container,
-      'td',
+      'li',
       'role',
       'menuitemcheckbox'
     );
@@ -122,7 +122,7 @@ describe('a11y DOM attributes (ARIA tags)', () => {
     await contextMenu();
 
     {
-      const readOnlyElement = $(getPlugin('contextMenu').menu.container).find('td:contains(Read only)');
+      const readOnlyElement = $(getPlugin('contextMenu').menu.container).find('li:contains(Read only)');
 
       expect(readOnlyElement.attr('aria-checked')).toEqual('true');
       expect(readOnlyElement.attr('aria-label')).toEqual('Read only');
@@ -134,7 +134,7 @@ describe('a11y DOM attributes (ARIA tags)', () => {
     await contextMenu();
 
     {
-      const readOnlyElement = $(getPlugin('contextMenu').menu.container).find('td:contains(Read only)');
+      const readOnlyElement = $(getPlugin('contextMenu').menu.container).find('li:contains(Read only)');
 
       expect(readOnlyElement.attr('aria-checked')).toEqual('false');
       expect(readOnlyElement.attr('aria-label')).toEqual('Read only');
@@ -152,14 +152,14 @@ describe('a11y DOM attributes (ARIA tags)', () => {
 
     await waitForNextAnimationFrames(19);
 
-    const separators = cMenu.container.querySelectorAll('td.htSeparator');
-    const ariaLabelledCells = [...cMenu.container.querySelectorAll('td')]
+    const separators = cMenu.container.querySelectorAll('li.htSeparator');
+    const ariaLabelledCells = [...cMenu.container.querySelectorAll('li')]
       .filter(el => el.hasAttribute('aria-label'));
 
     expect(separators.length).toBeGreaterThan(0);
-    expect(ariaLabelledCells.length).toBe(cMenu.hotMenu.countRows() - separators.length);
+    expect(ariaLabelledCells.length).toBe(cMenu.getDrawnItems().length - separators.length);
 
-    expect(cMenu.hotMenu.getCell(0, 0).getAttribute('aria-label')).toBe('Insert row above');
+    expect(cMenu.getItemElement(0).getAttribute('aria-label')).toBe('Insert row above');
   });
 
   it('should assign the `tabindex` attribute to all the options of the context menu', async() => {
@@ -173,10 +173,10 @@ describe('a11y DOM attributes (ARIA tags)', () => {
 
     expect(filterElementsByAttribute(
       cMenu.container,
-      'td',
+      'li',
       'tabindex',
       '-1',
-    ).length).toBe(10);
+    ).length).toBe(12); // Every item but the separators, disabled ones (Undo, Redo) included.
   });
 
   it('should assign the `aria-disabled` attribute to all the disabled options of the context menu', async() => {
@@ -189,8 +189,8 @@ describe('a11y DOM attributes (ARIA tags)', () => {
     const cMenu = getPlugin('contextMenu').menu;
 
     // Undo and Redo options
-    expect(cMenu.hotMenu.getCell(9, 0).getAttribute('aria-disabled')).toEqual('true');
-    expect(cMenu.hotMenu.getCell(10, 0).getAttribute('aria-disabled')).toEqual('true');
+    expect(cMenu.getItemElement(9).getAttribute('aria-disabled')).toEqual('true');
+    expect(cMenu.getItemElement(10).getAttribute('aria-disabled')).toEqual('true');
   });
 
   it('should assign the `aria-expanded` attribute to all the expandable options of the context menu and set it to' +
@@ -205,13 +205,13 @@ describe('a11y DOM attributes (ARIA tags)', () => {
 
     expect(filterElementsByAttribute(
       cMenu.container,
-      'td',
+      'li',
       'aria-expanded',
       'false'
     ).length).toEqual(1);
 
-    const $expandableItem = $(cMenu.hotMenu.getCell(14, 0));
-    const $unExpandableItem = $(cMenu.hotMenu.getCell(16, 0));
+    const $expandableItem = $(cMenu.getItemElement(14));
+    const $unExpandableItem = $(cMenu.getItemElement(16));
 
     expect($expandableItem.get(0).getAttribute('aria-expanded')).toEqual('false');
 
@@ -246,13 +246,13 @@ describe('a11y DOM attributes (ARIA tags)', () => {
 
     expect(filterElementsByAttribute(
       cMenu.container,
-      'td',
+      'li',
       'aria-expanded',
       'false'
     ).length).toBe(1);
 
-    const $unExpandableItem = $(cMenu.hotMenu.getCell(0, 0));
-    const $expandableItem = $(cMenu.hotMenu.getCell(1, 0));
+    const $unExpandableItem = $(cMenu.getItemElement(0));
+    const $expandableItem = $(cMenu.getItemElement(1));
 
     await keyDownUp('arrowdown');
     await keyDownUp('arrowright');

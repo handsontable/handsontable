@@ -154,7 +154,7 @@ describe('Filters condition component input type', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
 
-    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK input'))
+    $(dropdownMenuRootElement().querySelector('.htUIButton.htUIButtonOK'))
       .simulate('click');
 
     // Only '2014-01-29' (id=1) and '2014-01-08' (id=8) are strictly before '2014-12-08'.
