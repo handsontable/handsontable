@@ -404,6 +404,7 @@ export class CustomBorders extends BasePlugin {
     this.addHook('afterRemoveCol', this.#onAfterRemoveCol);
     this.addHook('beforeRowMove', this.#onBeforeRowMove);
     this.addHook('afterRowMove', this.#onAfterRowMove);
+    this.addHook('afterDetachChild', this.#onAfterDetachChild);
     this.addHook('beforeColumnMove', this.#onBeforeColumnMove);
     this.addHook('afterColumnMove', this.#onAfterColumnMove);
     this.addHook('beforeViewRender', this.#onBeforeViewRender);
@@ -2579,11 +2580,29 @@ The border style will be ignored.`);
 
     this.#rowMoveSnapshot = null;
 
+    // NestedRows moves the rows under fixed physical indexes, so the snapshot names the old places. The cell meta has
+    // moved with the rows.
+    if (this.hot.getPlugin('nestedRows')?.getTreeMoves()?.getReportedMoves()) {
+      this.#deferRebuildAfterIndexChange();
+      this.#scheduleMetaSyncRender();
+
+      return;
+    }
+
     if (!snapshot || !orderChanged) {
       return;
     }
 
     this.#applyMoveSnapshot('row', snapshot, physicalIndex => this.hot.toVisualRow(physicalIndex));
+  };
+
+  /**
+   * `afterDetachChild` hook callback. The row hooks of a detach report other indexes than the rows take, so the borders
+   * are read from the cell meta, which has moved with the rows.
+   */
+  #onAfterDetachChild = () => {
+    this.#deferRebuildAfterIndexChange();
+    this.#scheduleMetaSyncRender();
   };
 
   /**

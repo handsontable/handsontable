@@ -1,4 +1,5 @@
 import { BasePlugin } from '../base';
+import { IndexMap } from '../../translations';
 import LooseBindsMap from './maps/looseBindsMap';
 import StrictBindsMap from './maps/strictBindsMap';
 import { LICENSE } from './feature.generated';
@@ -134,34 +135,39 @@ export class BindRowsWithHeaders extends BasePlugin {
   }
 
   /**
-   * Returns the header number of every physical row while the strict strategy keeps them, or `null`.
-   * The loose strategy's numbers always equal the physical indexes, so there is nothing to keep. A data load
-   * re-initializes the map to the identity order, so a caller that loads other data and comes back (a
-   * SheetsBar switch) keeps them through {@link BindRowsWithHeaders#_exportStrictHeaders} and
-   * {@link BindRowsWithHeaders#_importStrictHeaders}.
+   * Returns the header number of every physical row, or `null` when they equal the physical indexes under the loose
+   * strategy, which they do until NestedRows moves a row. A data load re-initializes the map to the identity order, so
+   * a caller that loads other data and comes back (a SheetsBar switch) keeps them through
+   * {@link BindRowsWithHeaders#_exportHeaders} and {@link BindRowsWithHeaders#_importHeaders}.
    *
    * @private
    * @returns {number[]|null}
    */
-  _exportStrictHeaders(): number[] | null {
-    if (!(this.headerIndexes instanceof StrictBindsMap)) {
+  _exportHeaders(): number[] | null {
+    if (!(this.headerIndexes instanceof IndexMap)) {
       return null;
     }
 
-    return (this.headerIndexes.getValues() as number[]).slice();
+    const headers = this.headerIndexes.getValues() as number[];
+
+    if (!(this.headerIndexes instanceof StrictBindsMap) && headers.every((header, row) => header === row)) {
+      return null;
+    }
+
+    return headers.slice();
   }
 
   /**
-   * Puts back the header numbers {@link BindRowsWithHeaders#_exportStrictHeaders} returned, one per physical
-   * row. Nothing is written while the strategy is not strict, or when the numbers do not cover every row the
-   * map holds (the data gained or lost rows since they were exported). Returns whether they were written.
+   * Puts back the header numbers {@link BindRowsWithHeaders#_exportHeaders} returned, one per physical row. Nothing is
+   * written when the numbers do not cover every row the map holds (the data gained or lost rows since they were
+   * exported). Returns whether they were written.
    *
    * @private
    * @param {number[]} headers The header number of every physical row.
    * @returns {boolean}
    */
-  _importStrictHeaders(headers: number[]): boolean {
-    if (!(this.headerIndexes instanceof StrictBindsMap) || headers.length !== this.headerIndexes.getLength()) {
+  _importHeaders(headers: number[]): boolean {
+    if (!(this.headerIndexes instanceof IndexMap) || headers.length !== this.headerIndexes.getLength()) {
       return false;
     }
 

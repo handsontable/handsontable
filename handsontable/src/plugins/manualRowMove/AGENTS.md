@@ -163,6 +163,11 @@ shared utility or a proper public method on this plugin.
 
 If you change move semantics, check `nestedRows` in the same pass.
 
+`moveRows()` hands the move to that plugin (`getPlugin('nestedRows').moveRows()`) once `beforeRowMove` let it through,
+and answers `false` whether or not the rows moved. The plugin is read after the hook, because a listener can rebuild it,
+and the call passes the original `rows`, never the hook's return value. `dragRows()` asks it for the real drop index
+first (`getTreeMoves()?.getDropIndex()`), so the hook arguments name the place the rows take.
+
 ## DataProvider blocks this plugin
 
 `registerConflict('dataProvider', ['manualRowMove', …])`: with a complete server-backed `dataProvider`

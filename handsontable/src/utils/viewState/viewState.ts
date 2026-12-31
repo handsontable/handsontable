@@ -299,7 +299,7 @@ function captureAxisState(hot: HotInstance, covers: PartFilter = () => true) {
   // request for a scroll position on a million-row grid must not pay for.
   return {
     rowSequence: covers('rowOrder') ? hot.rowIndexMapper.getIndexesSequence().slice() : [],
-    rowHeaders: covers('rowOrder') ? captureStrictRowHeaders(hot) : undefined,
+    rowHeaders: covers('rowOrder') ? captureRowHeaders(hot) : undefined,
     unsortedRowSequence: covers('sort') ? captureUnsortedRowSequence(hot) : [],
     columnSequence: covers('columnOrder') ? hot.columnIndexMapper.getIndexesSequence().slice() : [],
     hiddenRows: covers('hiddenRows') ? hiddenRowsMap?.getHiddenIndexes() ?? [] : [],
@@ -320,11 +320,12 @@ function getEnabledBindRowsWithHeaders(hot: HotInstance) {
 }
 
 /**
- * Captures the row header numbers the `'strict'` BindRowsWithHeaders strategy keeps, by physical row. A data
- * load re-initializes them to the physical indexes, so a sheet switch would renumber every inserted row.
+ * Captures the row header numbers BindRowsWithHeaders keeps, by physical row, when they differ from what a data
+ * load re-initializes them to: a sheet switch would renumber every inserted row (`'strict'`) and every moved
+ * nested row.
  */
-function captureStrictRowHeaders(hot: HotInstance): number[] | undefined {
-  return getEnabledBindRowsWithHeaders(hot)?._exportStrictHeaders() ?? undefined;
+function captureRowHeaders(hot: HotInstance): number[] | undefined {
+  return getEnabledBindRowsWithHeaders(hot)?._exportHeaders() ?? undefined;
 }
 
 /**
@@ -982,7 +983,7 @@ function restoreAxisState(hot: HotInstance, state: ViewState, covers: PartFilter
   }
 
   if (state.rowHeaders) {
-    getEnabledBindRowsWithHeaders(hot)?._importStrictHeaders(state.rowHeaders);
+    getEnabledBindRowsWithHeaders(hot)?._importHeaders(state.rowHeaders);
   }
 
   return notApplied;

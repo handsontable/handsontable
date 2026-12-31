@@ -9,7 +9,7 @@ registerPlugin(ManualRowMove);
 
 /**
  * The `'strict'` strategy numbers an inserted row past the highest number, and a data load renumbers every
- * row by its physical index. `_exportStrictHeaders()` and `_importStrictHeaders()` carry the numbers across
+ * row by its physical index. `_exportHeaders()` and `_importHeaders()` carry the numbers across
  * such a load.
  */
 describe('BindRowsWithHeaders -> strict header numbers across a data load', () => {
@@ -59,7 +59,7 @@ describe('BindRowsWithHeaders -> strict header numbers across a data load', () =
 
     hot.alter('insert_row_above', 0, 1);
 
-    const exported = plugin._exportStrictHeaders();
+    const exported = plugin._exportHeaders();
     const headers = rowHeaders();
 
     expect(headers).toEqual([5, 1, 2, 3, 4]);
@@ -67,7 +67,7 @@ describe('BindRowsWithHeaders -> strict header numbers across a data load', () =
     hot.loadData([['x'], ['a'], ['b'], ['c'], ['d']]);
 
     expect(rowHeaders()).toEqual([1, 2, 3, 4, 5]);
-    expect(plugin._importStrictHeaders(exported)).toBe(true);
+    expect(plugin._importHeaders(exported)).toBe(true);
 
     hot.render();
 
@@ -76,7 +76,7 @@ describe('BindRowsWithHeaders -> strict header numbers across a data load', () =
 
   it('returns a copy, so a later insert does not change the exported numbers', () => {
     const plugin = buildGrid('strict');
-    const exported = plugin._exportStrictHeaders();
+    const exported = plugin._exportHeaders();
 
     hot.alter('insert_row_above', 0, 1);
 
@@ -88,19 +88,22 @@ describe('BindRowsWithHeaders -> strict header numbers across a data load', () =
 
     hot.alter('insert_row_above', 0, 1);
 
-    const exported = plugin._exportStrictHeaders();
+    const exported = plugin._exportHeaders();
 
     hot.loadData([['a'], ['b'], ['c'], ['d']]);
 
-    expect(plugin._importStrictHeaders(exported)).toBe(false);
+    expect(plugin._importHeaders(exported)).toBe(false);
     expect(rowHeaders()).toEqual([1, 2, 3, 4]);
   });
 
-  it('exports nothing and writes nothing with the loose strategy', () => {
+  it('exports the loose numbers only once they differ from the physical indexes', () => {
     const plugin = buildGrid(true);
 
-    expect(plugin._exportStrictHeaders()).toBeNull();
-    expect(plugin._importStrictHeaders([3, 2, 1, 0])).toBe(false);
-    expect(rowHeaders()).toEqual([1, 2, 3, 4]);
+    expect(plugin._exportHeaders()).toBeNull();
+    expect(plugin._importHeaders([3, 2, 1, 0])).toBe(true);
+    hot.render();
+
+    expect(rowHeaders()).toEqual([4, 3, 2, 1]);
+    expect(plugin._exportHeaders()).toEqual([3, 2, 1, 0]);
   });
 });

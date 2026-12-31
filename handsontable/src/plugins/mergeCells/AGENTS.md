@@ -508,7 +508,7 @@ Three parts of `mergeCells.ts` carry this, and each has a reason that is easy to
   the whole row sequence, which is real allocation per drop on a large grid, and with nothing trimmed the
   answer is the one the old path already gave: a fragment draws exactly the rows it owns. `nestedRows` is
   the reason to keep the guard cheap rather than clever — its `rowMoveController` reorders the source data
-  and fires `afterRowMove` by hand while its `beforeRowMove` returns `false`, so `moveIndexes` never runs
+  and fires `afterRowMove` by hand in place of ManualRowMove's own move, so `moveIndexes` never runs
   and the sequence the plan would read is the pre-move one. Nothing splits on that path today, so the plan
   is never read there; do not start depending on it without a spec for that path.
 - **The split is read from the plan, never from how many fragments came back.** `#countVisualRuns` counts

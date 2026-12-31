@@ -263,6 +263,13 @@ meta once; an insert right after a trim shifts once), and by the filter, untrim 
 cases in `__tests__/clearBordersTrimmedRows.unit.js`. That file's only trim case ends with `untrimAll()`,
 so it pins `afterUntrimRow`, not `afterTrimRow`.
 
+## A move or a detach of nested rows rebuilds the model from the meta too
+
+NestedRows rewrites the source under fixed physical indexes, so the `#rowMoveSnapshot` of physical rows names the old
+places: the border was drawn on the row that took the place. `#onAfterRowMove` asks NestedRows for `getReportedMoves()`
+and `#onAfterDetachChild` always defers a rebuild, because the cell meta moves with the rows. The border of the detached
+row itself is lost: `DataManager#moveCellsMeta()` resets that meta. Pinned by `__tests__/nestedRowsMove.unit.js`.
+
 ## The priority is 335: enable after every plugin that rewrites an index map
 
 `updatePlugin()` runs from the plugin's own `afterUpdateSettings` listener, in `PLUGIN_PRIORITY` order, and

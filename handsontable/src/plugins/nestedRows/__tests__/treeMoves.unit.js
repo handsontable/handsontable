@@ -360,7 +360,7 @@ describe('NestedRows tree moves', () => {
         .map(([state]) => [state.trimmedIndexesChanged && 'trimmed', state.hiddenIndexesChanged && 'hidden']
           .filter(Boolean).join());
 
-      hot.updateSettings({ hiddenRows: { rows: [physicalNames().indexOf('B1')] } });
+      hot.updateSettings({ hiddenRows: { rows: [physicalNames().indexOf('A2')] } });
       collapse('C');
       hot.addHook('afterRowSequenceCacheUpdate', onCacheUpdate);
 

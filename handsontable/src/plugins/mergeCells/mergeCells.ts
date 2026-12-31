@@ -4659,7 +4659,8 @@ export class MergeCells extends BasePlugin {
    * @returns {MoveWindow | null} `null` for an empty move.
    */
   #getMoveWindow(axis: 'column' | 'row', indexes: number[], finalIndex: number): MoveWindow | null {
-    if (indexes.length === 0) {
+    // An earlier listener that cancels the move hands its `false` on as the first argument.
+    if (!Array.isArray(indexes) || indexes.length === 0) {
       return null;
     }
 

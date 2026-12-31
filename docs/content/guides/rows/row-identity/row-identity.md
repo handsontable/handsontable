@@ -138,7 +138,6 @@ The lookups compare ids by identity (`===`), so use strings or numbers. An objec
 | The ids only need to last while the grid is open                      | `rowId: true`                     |
 | You replace or reorder the data (`loadData()`, `updateData()`)        | A row key (a property or a function) |
 | You send changes to a server, or store the ids anywhere               | A row key                         |
-| You use [nested rows](@/guides/rows/row-parent-child/row-parent-child.md) | A row key                     |
 
 Generated ids belong to the grid, not to the data:
 
@@ -261,8 +260,6 @@ When the [`dataProvider`](@/api/options.md#dataprovider) option sets its own `ro
 ## Known limitations
 
 - A row key is read from the data every time. Change ids through the API (for example, [`setDataAtRowProp()`](@/api/core.md#setdataatrowprop)), so the lookups find a new id right away. A new id written directly into the source data may not be found until Handsontable tracks another change to the data.
-
-- With [nested rows](@/guides/rows/row-parent-child/row-parent-child.md), use a row key. Generated ids stay with row positions when a row is moved or detached between parents, so they no longer match the moved records. Handsontable logs a console warning for this combination.
 
 - With [`dataDotNotation`](@/api/options.md#datadotnotation) set to `false`, a string key with a dot still reads a nested property when the row has no property named exactly as the key. A column with the same `data` path shows nothing for that row, while the row still has an id.
 

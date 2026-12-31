@@ -652,13 +652,22 @@ describe('Row identity', () => {
       expectIdsToFollowRecords(ids);
     });
 
-    it('should warn once that generated ids do not follow nested rows', () => {
+    it('should keep generated ids on nested rows that move, without a warning', () => {
       const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
-      createGrid({ rowId: true, data: createTree(), columns: [{ data: 'name' }], nestedRows: true });
-      hot.updateSettings({ colHeaders: true });
+      createGrid({
+        rowId: true, data: createTree(), columns: [{ data: 'name' }], nestedRows: true, manualRowMove: true,
+      });
 
-      expect(warnSpy.mock.calls.filter(([message]) => String(message).includes('`nestedRows`')).length).toBe(1);
+      const readIds = () => Object.fromEntries(hot.getDataAtCol(0).map((name, row) => [name, hot.getRowId(row)]));
+      const ids = readIds();
+      const names = hot.getDataAtCol(0);
+
+      hot.getPlugin('manualRowMove').dragRows([2], 1);
+
+      expect(hot.getDataAtCol(0)).not.toEqual(names);
+      expect(readIds()).toEqual(ids);
+      expect(warnSpy.mock.calls.filter(([message]) => String(message).includes('`nestedRows`'))).toEqual([]);
 
       warnSpy.mockRestore();
     });

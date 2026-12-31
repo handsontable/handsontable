@@ -5,7 +5,8 @@ import { arrayEach } from '../../../helpers/array';
 import { warnOnce } from '../../../helpers/console';
 import type { NestedRows } from '../nestedRows';
 import { recordMetaRowsShift } from '../../../dataMap/dataJournal';
-import type { IndexMap } from '../../../translations';
+import { IndexesSequence, LinkedPhysicalIndexToValueMap, type IndexMap } from '../../../translations';
+import { isDerivedIndexMap } from '../../../translations/indexMapperSnapshot';
 
 type ReadTreeResult = number | { result: unknown; end: boolean };
 
@@ -1010,89 +1011,58 @@ class DataManager {
       atAxisEnd: physicalRow === this.hot.rowIndexMapper.getNumberOfIndexes() - 1,
     });
     this.hot._getMetaManager().createRow(physicalRow, 1);
-    // The index-mapper insert before this one is not always at the row's physical index (the parent branch of
-    // `addChildAtIndex()` passes a position inside the parent, or one past the last row), so the declared row
+    // The index-mapper insert before this one is not always at the row's physical index (it
+    // counts in visual indexes, and a trimmed row above makes the two differ), so the declared row
     // heights are moved to it, and a row that does not end the rows gets no entry.
     this.hot._alignInsertedRowSizes(physicalRow, 1);
   }
 
   /**
-   * Captures, by row object, which entry of an array `rowHeights` or `minRowHeights` each row was declared
-   * at, for a hand-built change that renumbers rows without the index mapper (a detach, a row move). The
-   * index mapper keeps those entries on their rows for an insert or a removal, but a rewrite of the tree
-   * moves the data under fixed physical indexes, so the entries have to follow the row objects.
+   * Captures, by row object, what the grid keeps per row in the row index maps: the trimmed and the hidden rows, the
+   * row heights, the checked rows, the header labels, the generated row ids. The maps hold physical indexes, so
+   * a change that rewrites the tree under fixed indexes (a detach, a row move) would leave every value on the row that
+   * takes the place. Call it while the collapsed parents are expanded: `CollapsingUI` keeps those itself. A map that
+   * lists something else than one value per row (an order of rows, a linked map) stays as it is.
    *
-   * @returns {Function|null} Puts each row's entry back at the row's new physical index; `null` when neither
-   * option is an array.
+   * @returns {Function} Puts each row's values at the row's new physical index.
    */
-  captureRowSizeOrigins(): (() => void) | null {
-    const origins = this.hot._readRowSizeOrigins();
-
-    if (origins === null) {
-      return null;
-    }
-
-    // The cache lists every row object by its physical index, so a copy of it needs no walk of the tree.
+  captureRowState(): () => void {
+    const { trimmingMapsCollection, hidingMapsCollection, variousMapsCollection } = this.hot.rowIndexMapper;
+    // The values are copied now: the hooks a detach fires before the restore can change them in place.
+    const states = [trimmingMapsCollection, hidingMapsCollection, variousMapsCollection]
+      .flatMap(collection => Array.from(collection.collection as Map<string, IndexMap>))
+      .filter(([name, map]) => map !== this.plugin.collapsedRowsMap && !isDerivedIndexMap(name) &&
+        !(map instanceof IndexesSequence) && !(map instanceof LinkedPhysicalIndexToValueMap))
+      .map(([, map]) => ({ map, values: map.getValues().slice() }));
     const rows: (RowObject | null)[] = this.cache.rows.slice();
 
     return () => {
-      const moved = new Map<'rowHeights' | 'minRowHeights', unknown[]>();
+      const moves = rows.flatMap((row, from) => {
+        const to = row === null ? null : this.getRowIndex(row);
 
-      origins.forEach((values, option) => {
-        const next: unknown[] = new Array(values.length).fill(null);
-
-        rows.forEach((row, physicalRow) => {
-          const newPhysicalRow = row === null ? null : this.getRowIndex(row);
-
-          if (newPhysicalRow !== null && newPhysicalRow < next.length) {
-            next[newPhysicalRow] = values[physicalRow] ?? null;
-          }
-        });
-
-        moved.set(option, next);
+        return to === null || to === from ? [] : [{ from, to }];
       });
+      const changedStates = states
+        .filter(({ values }) => moves.some(({ from, to }) => values[from] !== values[to]));
 
-      this.hot._writeRowSizeOrigins(moved);
-    };
-  }
-
-  /**
-   * Captures, by row object, which rows the other plugins trim or hide (TrimRows, Filters, HiddenRows). Their index
-   * maps hold physical indexes, so a row move, which rewrites the tree under fixed indexes, would leave the flag of a
-   * row on the row that takes its place. Call it while the collapsed parents are expanded: `CollapsingUI` keeps those.
-   *
-   * @returns {Function} Puts each row's flags back at the row's new physical index.
-   */
-  captureRowVisibility(): () => void {
-    const { trimmingMapsCollection, hidingMapsCollection } = this.hot.rowIndexMapper;
-    const maps = [trimmingMapsCollection, hidingMapsCollection]
-      .flatMap(collection => collection.get() as IndexMap[])
-      .filter(map => map.getValues().includes(true));
-    const rows: (RowObject | null)[] = maps.length > 0 ? this.cache.rows.slice() : [];
-
-    const restore = () => {
-      maps.forEach((map) => {
-        const values = map.getValues();
-        const next = values.slice();
-
-        rows.forEach((row, physicalRow) => {
-          const newPhysicalRow = row === null ? null : this.getRowIndex(row);
-
-          if (newPhysicalRow !== null) {
-            next[newPhysicalRow] = values[physicalRow];
-          }
-        });
-
-        map.setValues(next);
-      });
-    };
-
-    // One update of the row index for all the maps, so no listener sees one of them moved and another one not yet.
-    return () => {
-      if (maps.length > 0) {
-        // Flushed at once, also inside a batch of the application: the cell meta is written by visual index next.
-        this.hot._batchExecutionWithoutHooks(restore, true);
+      if (changedStates.length === 0) {
+        return;
       }
+
+      // One update of the row index for all the maps, so no listener sees one of them moved and another one not yet.
+      // Flushed at once, also inside a batch of the application: the cell meta is written by visual index next.
+      this.hot._batchExecutionWithoutHooks(() => {
+        changedStates.forEach(({ map, values }) => {
+          // A listener can have written to a row that stays where it is.
+          const next = map.getValues().slice();
+
+          moves.forEach(({ from, to }) => {
+            next[to] = values[from];
+          });
+
+          map.setValues(next);
+        });
+      }, true);
     };
   }
 
@@ -1222,7 +1192,9 @@ class DataManager {
     }
 
     if (parent && parentIndex !== null) {
-      const finalChildIndex = parentIndex + index + 1;
+      // Read before the splice. The siblings above can have descendants, so their number does not give the row.
+      const finalChildIndex = this.getRowIndex(parent.__children?.[index]) ??
+        parentIndex + this.countChildren(parent) + 1;
 
       this.hot.runHooks('beforeCreateRow', finalChildIndex, 1);
 
@@ -1242,8 +1214,6 @@ class DataManager {
 
       this.hot.rowIndexMapper.insertIndexes(finalChildIndex, 1);
 
-      // Read the real index instead of reusing `finalChildIndex`: that one assumes every preceding
-      // sibling is a leaf, so a sibling with descendants would splice the meta above the new row.
       this.shiftCellsMeta(this.getRowIndex(childElement));
 
       this.hot.runHooks('afterCreateRow', finalChildIndex, 1);
@@ -1380,20 +1350,18 @@ class DataManager {
     const indexWithinParent = this.getRowIndexWithinParent(element);
     const parent = this.getRowParent(element);
     const grandparent = this.getRowParent(parent!);
-    const grandparentRowIndex = this.getRowIndex(grandparent) ?? 0;
-    let movedElementRowIndex: number | null = null;
     // Set inside the branch that actually restructures the tree, so the cell meta move below can
     // never run on its own. Re-testing `indexWithinParent` there would be a second copy of this
     // condition, free to drift away from the one the data operation is gated on.
     let hasMovedTheRow = false;
 
     // Captured only for a detach that moves the row, which is the only one the restore below runs for.
-    let restoreRowSizeOrigins: (() => void) | null = null;
+    let restoreRowState: (() => void) | null = null;
 
     this.hot.runHooks('beforeDetachChild', parent, element, source);
 
     if (indexWithinParent !== null && indexWithinParent !== undefined) {
-      restoreRowSizeOrigins = this.captureRowSizeOrigins();
+      restoreRowState = this.captureRowState();
 
       const removedRowIndexes = Array.from(
         new Array(childRowIndex + childCount + 1).keys()
@@ -1420,8 +1388,6 @@ class DataManager {
       );
 
       if (grandparent) {
-        movedElementRowIndex = grandparentRowIndex + this.countChildren(grandparent);
-
         const lastGrandparentChild = this.getChild(grandparent, this.countChildren(grandparent) - 1);
         const lastGrandparentChildIndex = this.getRowIndex(lastGrandparentChild) ?? 0;
 
@@ -1430,8 +1396,7 @@ class DataManager {
         grandparent.__children!.push(element);
 
       } else {
-        movedElementRowIndex = this.hot.countRows() + 1;
-        this.hot.runHooks('beforeCreateRow', movedElementRowIndex - 2, childCount + 1, source);
+        this.hot.runHooks('beforeCreateRow', this.hot.countRows() - 1, childCount + 1, source);
 
         this.data!.push(element);
       }
@@ -1442,14 +1407,15 @@ class DataManager {
     this.rewriteCache();
 
     if (hasMovedTheRow) {
-      // Read the destination instead of reusing `movedElementRowIndex`: that one is derived
-      // arithmetically from the grandparent position, and a sibling that owns descendants breaks
-      // the formula.
-      this.moveCellsMeta(childPhysicalIndex, this.getRowIndex(element), childCount + 1);
-      restoreRowSizeOrigins?.();
-    }
+      // Read, never derived from the position of the grandparent: a sibling that owns descendants breaks the formula.
+      const finalPhysicalIndex = this.getRowIndex(element);
+      const finalRowIndex = finalPhysicalIndex ?? 0;
 
-    this.hot.runHooks('afterCreateRow', movedElementRowIndex! - 2, childCount + 1, source);
+      this.moveCellsMeta(childPhysicalIndex, finalPhysicalIndex, childCount + 1);
+      restoreRowState?.();
+
+      this.hot.runHooks('afterCreateRow', this.hot.toVisualRow(finalRowIndex) ?? finalRowIndex, childCount + 1, source);
+    }
 
     this.hot.runHooks('afterDetachChild', parent, element, this.getRowIndex(element), source);
 

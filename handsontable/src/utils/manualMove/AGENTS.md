@@ -96,8 +96,8 @@ menus through `tests/fixtures/pages/MenuPage.ts`.
 - **Every step goes through `drag*()`, not `move*()`.** `drag*()` converts the drop index with `countFinalIndex()`
   and calls `move*()`, so it is one pair of hooks, and the hooks get the drop index a pointer drop would give.
 - **With NestedRows, the row moves go through the tree** (`MoveOwner#getTree()`, the `TreeMoves` type; the only
-  implementation is `../../plugins/nestedRows/utils/rowMoveController.ts`). Its `beforeRowMove` listener moves the
-  rows itself and returns `false`, so `dragRows()` answers `false` for a move that was made. Five things follow:
+  implementation is `../../plugins/nestedRows/utils/rowMoveController.ts`). ManualRowMove hands
+  it the move after `beforeRowMove`, so `dragRows()` answers `false` for a move that was made. Five things follow:
   - `run(drag)` tells a made move from a refused one, and `hasMoved()` tells it when a listener threw.
   - `canMove()` and `canDrop()` answer before the move, so the menu items of a parent or a top-level row are
     disabled. `getAllowedStepDropIndex()` walks past a refused drop: a step skips a collapsed parent, where a pointer
