@@ -16,8 +16,11 @@ import { AGENT_REPLIES_ENDPOINT, CHAT_ENDPOINT, FEEDBACK_ENDPOINT, STORAGE_KEYS 
 
 export interface ChatMessage {
   id: string;
-  /** `agent` is a reply a teammate wrote from Slack. It is never sent to the model and never rated. */
-  role: 'user' | 'assistant' | 'agent';
+  /**
+   * `agent` is a reply a teammate wrote from Slack. `handoff` is the fixed reply to "Talk to human"
+   * (SU-1227), made in the browser. Neither is sent to the model or rated.
+   */
+  role: 'user' | 'assistant' | 'agent' | 'handoff';
   content: string;
   ts: number;
   feedback?: 'up' | 'down';
@@ -49,6 +52,7 @@ interface ThreadState {
 type Action =
   | { type: 'ADD_USER'; message: ChatMessage }
   | { type: 'ADD_AGENT'; replies: AgentReply[]; now: number }
+  | { type: 'ADD_HANDOFF'; message: ChatMessage }
   | { type: 'BEGIN_ASSISTANT'; message: ChatMessage }
   | { type: 'BEGIN_SUPPORT_SEND' }
   | { type: 'SUPPORT_SENT'; id: string }
@@ -78,6 +82,8 @@ export function reducer(state: ThreadState, action: Action): ThreadState {
           ts,
         })),
       };
+    case 'ADD_HANDOFF':
+      return { ...state, messages: [...state.messages, action.message] };
     case 'BEGIN_ASSISTANT':
       return { ...state, messages: [...state.messages, action.message], streaming: true, error: null };
     case 'BEGIN_SUPPORT_SEND':
@@ -110,9 +116,11 @@ export function reducer(state: ThreadState, action: Action): ThreadState {
     case 'CLEAR':
       return { messages: [], streaming: false, error: null };
     case 'RETRY_POP': {
-      // Drop the bot's answers to the last question; a Support reply stays.
+      // Drop the bot's answers to the last question and a handoff under them; a Support reply stays.
       const lastUser = state.messages.map((m) => m.role).lastIndexOf('user');
-      const messages = state.messages.filter((m, i) => !(i > lastUser && m.role === 'assistant'));
+      const messages = state.messages.filter(
+        (m, i) => !(i > lastUser && (m.role === 'assistant' || m.role === 'handoff'))
+      );
       return { ...state, messages, error: null };
     }
     case 'NO_FEEDBACK':
@@ -557,6 +565,11 @@ export function useAssistant({ active = false }: { active?: boolean } = {}) {
     };
   }, [active, pollThreadId, applyPollState]);
 
+  // "Talk to human" (SU-1227): a fixed reply with the Support form. Nothing is sent anywhere.
+  const talkToHuman = useCallback(() => {
+    dispatch({ type: 'ADD_HANDOFF', message: { id: uid(), role: 'handoff', content: '', ts: Date.now() } });
+  }, []);
+
   const setFeedback = useCallback((id: string, feedback: 'up' | 'down') => {
     const messages = messagesRef.current;
     const target = messages.find((m) => m.id === id);
@@ -592,5 +605,5 @@ export function useAssistant({ active = false }: { active?: boolean } = {}) {
       });
   }, []);
 
-  return { state, send, sendToSupport, canWriteToSupport, stop, retry, clear, clearAndSend, setFeedback };
+  return { state, send, talkToHuman, sendToSupport, canWriteToSupport, stop, retry, clear, clearAndSend, setFeedback };
 }

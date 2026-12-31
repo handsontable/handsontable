@@ -9,7 +9,7 @@ import {
   WELCOME,
 } from './constants';
 import { IconClose, IconRetry, IconSend, IconStop, IllustrationWelcome } from './icons';
-import { outgoingMessage, retryableAssistantId } from './agentReplies';
+import { handoffAnchorId, outgoingMessage, retryableAssistantId } from './agentReplies';
 import type { ChatMessage } from './useAssistant';
 
 interface Props {
@@ -22,6 +22,7 @@ interface Props {
   /** True while Support can still be written to: the conversation has a live Slack thread. */
   canWriteToSupport: boolean;
   onSend: (text: string) => void;
+  onTalkToHuman: () => void;
   onSendToSupport: (text: string) => void;
   onStop: () => void;
   onRetry: () => void;
@@ -37,6 +38,7 @@ export function Thread({
   onPendingDraftConsumed,
   canWriteToSupport,
   onSend,
+  onTalkToHuman,
   onSendToSupport,
   onStop,
   onRetry,
@@ -132,6 +134,7 @@ export function Thread({
 
   const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
   const retryableId = retryableAssistantId(messages);
+  const handoffId = handoffAnchorId(messages);
   const empty = messages.length === 0;
   const showCounter = draft.length >= INPUT_COUNTER_FROM;
   const atLimit = draft.length >= INPUT_MAX_CHARS;
@@ -168,6 +171,12 @@ export function Thread({
                 streaming={streaming}
                 canReplyToSupport={canWriteToSupport && !toSupport}
                 onReplyToSupport={startSupportReply}
+                canTalkToHuman={m.id === handoffId}
+                onTalkToHuman={() => {
+                  onTalkToHuman();
+                  // The button goes away with the click, so the focus needs a new home.
+                  composerRef.current?.focus();
+                }}
                 onRetry={onRetry}
                 onFeedback={onFeedback}
               />

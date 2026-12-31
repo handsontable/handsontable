@@ -117,6 +117,19 @@ export const SUPPORT_UI = {
   backToBot: 'You are replying to the bot again',
 } as const;
 
+/** "Talk to human" (SU-1227): the button, the fixed reply with the Support form, and the notice. */
+export const HANDOFF_UI = {
+  button: 'Talk to human',
+  reply:
+    "I'm sorry you didn't get an answer that works for you. Please send your question or concern to our Support team using",
+  formLink: 'this form',
+  formUrl: 'https://handsontable.com/contact/#support',
+  notice: 'Replies may take a while. In the meantime, you can also ask on',
+  forumLink: 'our forum',
+  forumUrl: 'https://forum.handsontable.com/',
+  noticeEnd: 'or browse earlier answers there.',
+} as const;
+
 /** How long the "replying to the bot again" notice stays under the input. */
 export const BACK_TO_BOT_NOTICE_MS = 4000;
 

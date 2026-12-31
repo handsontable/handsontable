@@ -73,7 +73,7 @@ export function DocsAssistantWidget() {
   const pendingOpenerRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(open);
   const resizingRef = useRef(false);
-  const { state, send, sendToSupport, canWriteToSupport, stop, retry, clear, clearAndSend, setFeedback } =
+  const { state, send, talkToHuman, sendToSupport, canWriteToSupport, stop, retry, clear, clearAndSend, setFeedback } =
     useAssistant({ active: open });
   const { visible: bubbleVisible, dismiss: dismissBubble, hideForFocus } = useProactiveBubble(open);
 
@@ -285,6 +285,7 @@ export function DocsAssistantWidget() {
           onPendingDraftConsumed={() => setPendingDraft(null)}
           canWriteToSupport={canWriteToSupport}
           onSend={send}
+          onTalkToHuman={talkToHuman}
           onSendToSupport={sendToSupport}
           onStop={stop}
           onRetry={retry}
