@@ -916,7 +916,7 @@ The simplest approach: write a plain function, manipulate the `td` element, and 
 
 #### Vue component renderer
 
-For richer cell content, use Vue's `h` and `render` helpers to mount a Vue component into the `td` element on every render call.
+For richer cell content, use Vue's `h` and `render` helpers to mount a Vue component into a container inside the `td` element. To learn why the container is needed, see [Declare a custom renderer as a component](@/guides/cell-functions/cell-renderer/cell-renderer.md#declare-a-custom-renderer-as-a-component).
 
 ::: example #example2 :vue3
 

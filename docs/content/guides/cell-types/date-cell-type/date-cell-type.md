@@ -225,6 +225,10 @@ const hotSettings = ref({
 
 For `intl-date` and `date` cells, source data **must** be in **ISO 8601 date format** (`YYYY-MM-DD`) for dates to work correctly. The `dateFormat` object only affects how dates are displayed; sorting and filtering rely on the underlying ISO value.
 
+::: warning
+Convert your dates to `YYYY-MM-DD` strings before you set [`allowInvalid`](@/api/options.md#allowinvalid) to `false`. When data loads, Handsontable replaces a date in any other format, such as a `Date` object, `'01/02/2025'`, or `'2025-01-02T00:00:00.000Z'`, with `null` in your source data. It does the same with a date that doesn't exist, such as `2025-02-30`. This happens without an edit, and the original value is lost.
+:::
+
 ## Format dates
 
 To control how dates are displayed in [cell renderers](@/guides/cell-functions/cell-renderer/cell-renderer.md), use the [`dateFormat`](@/api/options.md#dateformat) option.

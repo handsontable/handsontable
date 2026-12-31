@@ -193,7 +193,11 @@ The following example implements `@handsontable/angular-wrapper` with a custom r
 
 Handsontable's Vue wrapper lets you create custom cell renderers using Vue components.
 
-To use a Vue component as a renderer, define the component with `defineComponent`, then write a renderer function that mounts it into the cell `td` element with Vue's `render` and `h` helpers. Mounting with `render(h(Component, props), td)` reuses the same component instance across re-renders -- Vue patches the existing tree instead of remounting it. To pass static props alongside the cell data, merge them into the second argument of `h()`.
+To use a Vue component as a renderer, define the component with `defineComponent`. Then write a renderer function that mounts it into a container element inside the cell, with Vue's `render` and `h` helpers. Store a reference to the container in a property of the `td` element, and reuse the container on each render call. Vue then patches the existing component instead of mounting a new one. To pass static props alongside the cell data, merge them into the second argument of `h()`.
+
+Don't mount the component into the `td` element itself. The grid reuses `td` elements, so the same element can show a component column now and a text column after a scroll or a column move. Vue's `render` doesn't clear what another renderer left in the cell, and it keeps updating its own nodes after another renderer removes them. In both cases, the cell shows another column's text. To prevent this, check on each render call that the container is still inside the cell, and put it back if it isn't.
+
+The grid doesn't unmount the component. If the component uses a timer, a subscription, or shared state, keep a list of the containers, and call `render(null, container)` for each one when you destroy the grid.
 
 ::: tip
 
@@ -209,7 +213,7 @@ Be sure to turn those options off in your Handsontable configuration, as keeping
 
 :::
 
-If your component needs access to a Vue application context -- for example, global components, plugins, or `provide` / `inject` -- use `createApp(Component, props).mount(td)` instead of `render()`. Store a reference to the mounted app on the `td` element and call `app.unmount()` at the start of each render call to avoid leaking app instances:
+If your component needs access to a Vue application context -- for example, global components, plugins, or `provide` / `inject` -- use `createApp(Component, props).mount(td)` instead of `render()`. Store a reference to the mounted app on the `td` element and call `app.unmount()` at the start of each render call to avoid leaking app instances. You don't need a container here, because `mount()` clears the cell first. The following example injects a currency formatter into the cell component:
 
 ::: example #example2 :vue3
 
