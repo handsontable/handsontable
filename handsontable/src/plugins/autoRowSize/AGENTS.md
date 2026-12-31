@@ -37,11 +37,11 @@ wrap differently at close widths; that is the sampling trade-off, and `samplingR
 - **A cell with `rowspan` above 1 sends no `width`.** The ghost table measures it on its first row alone, so
   picking it because it is narrow gives that row the height its rows share. It can still be one of the usual
   samples, and the sampler then counts it as the widest, so the narrow cells beside it are picked.
-- **No cell sends a `width` while StretchColumns is enabled.** The rows are measured before it computes the widths:
-  at init and after `loadData()` the stretched widths do not exist yet, and a render measures first as well
-  (`PLUGIN_PRIORITY` 40 against 155). A column that `stretchH` widens still looks narrow then, and picking its cell
-  stores a row several lines too tall. StretchColumns itself reads the row heights to predict the scrollbar, so the
-  two cannot just be swapped. Such a grid samples the way it did before the rule, and a cell can still be missed.
+- **No cell sends a `width` while StretchColumns is enabled.** Every render still measures its rows once before
+  StretchColumns computes the widths (see "Stretched columns are measured after StretchColumns" below), and a column
+  that `stretchH` widens can look narrow then. Such a grid samples the way it did before the rule, and a cell can
+  still be missed. Every row is now measured again at the stretched widths, so the rule can probably be turned on;
+  nobody has tried it yet.
 - **A width that is not a finite number is dropped.** A `modifyColWidth` hook can return `'100px'`.
 - **A header sends no `width`.** The column header height keeps its own samples.
 - **A block drawn on a covered cell sends none.** It has its own bucket and is always measured.
@@ -341,7 +341,7 @@ sweep showed rows far above the ones the user was on after the next draw. The ru
   the outer call that a listener started the same sweep, so the rows within `syncLimit` are not measured twice. A
   listener that measured a part of the grid only does not stop it.
 - **A column resize hands over too; `loadData()` and the fonts do not.** The resize restarts the sweep from a timeout,
-  where a render is safe, so it calls the public method. The other restarts call `#recalculateAllRows()`, which drops
+  where a render is safe. The other restarts call `#recalculateAllRows()`, which drops
   the heights: they belong to the old data or fonts, and a render in the middle of `loadData()` or `afterFontsLoad`
   comes before the core is ready for it.
 - **A measurement that ends inside `syncLimit` settles what an interrupted sweep left.** `calculateAllRowsHeight()`
@@ -363,9 +363,75 @@ Not covered:
   always reset every height, so before this rule those rows had one only until the next load. The rows on the screen
   are measured at each draw.
 - A wheel *up* into unmeasured tall rows moves the rows in view by what the rows above them gain.
-- The synchronous part of a sweep started on a scrolled grid writes to `rowHeightsMap` at once.
+- The synchronous part of a sweep started by `calculateAllRowsHeight()` or a web font on a scrolled grid writes to
+  `rowHeightsMap` with no scroll correction. `recalculateAllRowsHeight()` and a column resize do correct it, see the
+  next section.
+- `recalculateAllRowsHeight()` called while the renders are held scrolls at once, so a scrolled grid shows no rows until
+  they resume. Nobody sees that in a `batch()`, which ends in the same task.
+- A page or a filter that brings or removes the scrollbar changes the stretched widths, so every row is measured again in
+  idle tasks.
+- An `updateSettings()` that makes the drawn rows taller moves the view by the rows drawn above it, two or three.
 
 Pinned by `tests/e2e/auto-row-size-scroll-while-measuring.spec.ts`, whose fixture holds the idle tasks.
+
+## A new column width keeps the first row in view (DEV-4441)
+
+A narrower column makes every row taller, and the pixel scroll position then belongs to a row far above. The view is
+held in each place that writes heights:
+
+- **The render of the resize** (`#onBeforeRender` while `#columnResizeRecalcScheduled` is on) measures the drawn rows
+  inside `keepFirstVisibleRowInPlace()`, the frozen ones included (they set where the view starts). The engine draws a few rows above the view, and their growth alone moved the
+  grid by two or three rows. Other renders are not held.
+- **The sweep after the resize runs in idle tasks alone** (`#recalculateAllRowsInIdleTasks()`). A sweep with a
+  synchronous part writes 500 rows with nothing drawn after it. That took a grid from row 3000 to row 715.
+- **`recalculateAllRowsHeight()` stays synchronous up to `syncLimit`**, because callers read the heights after it. It
+  holds the row, measures the drawn rows in the same hold, and renders when that scrolled the grid. Those rows go through
+  `#measureDrawnRows()`, not `calculateVisibleRowsHeight()`: that one overwrites heights only inside a full render. Without the render the old cells stay on the screen at the
+  new scroll position, because the engine takes its own scroll write as handled.
+
+- **The retry of an abandoned sweep holds the row too** (`#isAbandonedSweepOwed`): a grid hidden in the middle of a sweep
+  lost its row when it was shown again. `clearCache()` and new data turn the flag off, because they drop the heights the hold is
+  computed from.
+
+- **A sweep of every row drops the heights of the trimmed rows** (`#clearTrimmedRowHeights()`). It walks the visual rows,
+  so a filtered-out row kept the height from the old column width, and the headers stood off their rows once the filter
+  was cleared. A render after a trim change looks for a row with no height (`#hasUnmeasuredRowReturned()`) and measures
+  the rows that have none in idle tasks. Never overwrite there: with Filters, TrimRows or NestedRows on, an inserted row
+  reports a trim change too, and each insert measured the whole grid again. That sweep jumps over the measured
+  rows: idle tasks run tens of milliseconds apart, so walking 20,000 of them took 17 seconds.
+
+Pinned by `tests/e2e/auto-row-size-column-width-change.spec.ts`.
+
+## Stretched columns are measured after StretchColumns (DEV-4444)
+
+`#onBeforeRender` runs before StretchColumns (`PLUGIN_PRIORITY` 40 against 155), and has to: that plugin reads the row
+heights to predict the scrollbar. So the heights it sees are from the previous widths.
+`#onBeforeRenderAfterStretch` measures again, once the widths of the render are known.
+
+- **It registers with `AFTER_STRETCH_ORDER_INDEX`, not by the order of the plugins.** `updateSettings()` can enable
+  StretchColumns later than this plugin.
+- **It compares with the widths the rows were measured at** (`#measuredStretchedWidths`), not with those of the last
+  render. `loadData()` measures new rows at the same final width, so a comparison between renders sees no change.
+- **At init and after `loadData()` the columns are stretched before the rows are measured** (`#measureRowsOfNewData()`).
+  Measured without that, every row was as tall as its text in the unstretched column. Do not leave it to the next
+  render: an application that scrolls, or calls `recalculateAllRowsHeight()`, in the same `batch()` as `loadData()` needs
+  the heights by then, and ended up hundreds of rows away.
+- **StretchColumns computes once more after the heights changed** (`recalculateWidths()`). Without it the last column
+  stayed short by the width of a scrollbar the grid did not have.
+- **The drawn rows are measured at once, the frozen ones included, and the rest in idle tasks.** A window that is
+  being resized changes the widths on every frame, and a synchronous part would run each time. Each new width starts
+  the sweep over, so the rows off the screen wait until the width stops changing.
+- **A measurement already owed is not doubled.** During a column resize its timeout covers the rows. During a sweep of
+  AutoColumnSize the listener sets `#rowsOwedToColumnSweep`: `recalculateAllColumnsWidth()` does not.
+- **A renderer that throws in the full measurement needs no `catch` here.** `#abandonSweep()` owes it to the next render
+  and clears the recorded widths. A throw while the drawn rows are measured has no such cleanup, as in any render.
+- **`MAX_SWEEPS_IN_CHAIN` stops a loop.** Heights decide the scrollbar, and the scrollbar the widths. For a text this
+  settles, because a narrower column never makes it shorter. A renderer that gets taller in a wider column flips the
+  scrollbar for ever. Only the renders a sweep asked for count (`#pendingRowHeightsOwed`, `#syncRowHeightsOwed`). Counted
+  over every render while a sweep runs, the fourth width an application set during one sweep was never measured.
+
+Pinned by `tests/e2e/auto-row-size-column-width-change.spec.ts` and `tests/e2e/auto-row-size-stretch-scrollbar.spec.ts`
+(which needs scrollbars that take up space).
 
 ## The sweep reaches the last row
 

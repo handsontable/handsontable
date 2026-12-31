@@ -185,6 +185,16 @@ export class StretchColumns extends BasePlugin {
   }
 
   /**
+   * Computes the stretched widths now. AutoRowSize calls it before it measures new data, and after it changed row
+   * heights, because those decide whether a vertical scrollbar takes room from the columns.
+   *
+   * @private
+   */
+  recalculateWidths(): void {
+    this.#stretchCalculator!.refreshStretching();
+  }
+
+  /**
    * Hook that modifies the column width - applies by the stretching logic.
    *
    * @param {number} width The column width.

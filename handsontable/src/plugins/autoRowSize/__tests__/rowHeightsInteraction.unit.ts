@@ -1,5 +1,5 @@
 import Handsontable from 'handsontable/base';
-import { registerPlugin, AutoRowSize, TrimRows } from 'handsontable/plugins';
+import { registerPlugin, AutoRowSize, StretchColumns, TrimRows } from 'handsontable/plugins';
 import { TEST_LICENSE_KEY } from '../../../../test/helpers/licenseKey';
 
 registerPlugin(AutoRowSize);
@@ -17,6 +17,17 @@ function buildGrid(settings: Record<string, unknown> = {}) {
     licenseKey: TEST_LICENSE_KEY,
     ...settings,
   });
+}
+
+/**
+ * Builds a grid with AutoRowSize on in the given container.
+ *
+ * @param {HTMLElement} container The container of the grid.
+ * @param {object} settings Settings merged over the defaults.
+ * @returns {object} The Handsontable instance.
+ */
+function buildGridIn(container: HTMLElement, settings: Record<string, unknown>) {
+  return new Handsontable(container, { autoRowSize: true, licenseKey: TEST_LICENSE_KEY, ...settings });
 }
 
 describe('AutoRowSize and the rowHeights option', () => {
@@ -742,6 +753,127 @@ describe('AutoRowSize heights measured in idle tasks', () => {
     expect(storedHeights()[300]).toBe(MEASURED_HEIGHT);
 
     hot.resumeRender();
+  });
+});
+
+describe('AutoRowSize heights of new data with stretched columns', () => {
+  const MEASURED_HEIGHT = 80;
+  let container: HTMLElement;
+  let hot: ReturnType<typeof buildGrid>;
+
+  /**
+   * The stored heights of every row.
+   *
+   * @returns {Array<number|null>}
+   */
+  function storedHeights(): Array<number | null> {
+    return hot.getPlugin('autoRowSize').rowHeightsMap.getValues();
+  }
+
+  beforeEach(() => {
+    registerPlugin(StretchColumns);
+
+    container = document.createElement('div');
+    document.body.appendChild(container);
+
+    hot = new Handsontable(container, {
+      data: Array.from({ length: 50 }, (_, row) => [`r${row}`]),
+      autoRowSize: true,
+      stretchH: 'all',
+      width: 200,
+      height: 200,
+      licenseKey: TEST_LICENSE_KEY,
+    });
+
+    const plugin = hot.getPlugin('autoRowSize');
+
+    // jsdom has no layout, so the ghost table would report 0 for every row.
+    jest.spyOn(plugin.ghostTable, 'getHeights').mockImplementation((callback) => {
+      plugin.ghostTable.rows.forEach(({ row }: { row: number }) => callback(row, MEASURED_HEIGHT));
+    });
+    // For the same reason every row is drawn, and a drawn row is measured by the draw, not by the sweep.
+    jest.spyOn(plugin, 'getFirstVisibleRow').mockReturnValue(0);
+    jest.spyOn(plugin, 'getLastVisibleRow').mockReturnValue(9);
+  });
+
+  afterEach(() => {
+    hot.destroy();
+    container.remove();
+    jest.restoreAllMocks();
+  });
+
+  it('should be measured once the grid is visible when the data is loaded into a hidden one', () => {
+    const isVisible = jest.spyOn(hot.view, 'isVisible').mockReturnValue(false);
+    const idleTasks: FrameRequestCallback[] = [];
+
+    // `requestIdleTask` falls back to `requestAnimationFrame` in jsdom.
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => idleTasks.push(callback));
+
+    hot.loadData(Array.from({ length: 40 }, (_, row) => [`new ${row}`]));
+
+    expect(storedHeights()[30]).toBeNull();
+
+    isVisible.mockReturnValue(true);
+    hot.render();
+    idleTasks.forEach(task => task(0));
+
+    expect(storedHeights()).toEqual(Array(40).fill(MEASURED_HEIGHT));
+  });
+
+  it('should be measured by the next render when a renderer threw while they were measured', () => {
+    const { ghostTable } = hot.getPlugin('autoRowSize');
+    const addRow = jest.spyOn(ghostTable, 'addRow').mockImplementation(() => {
+      throw new Error('renderer');
+    });
+
+    expect(() => hot.loadData(Array.from({ length: 40 }, (_, row) => [`new ${row}`]))).toThrow('renderer');
+
+    addRow.mockRestore();
+    hot.render();
+
+    expect(storedHeights()).toEqual(Array(40).fill(MEASURED_HEIGHT));
+  });
+});
+
+describe('AutoRowSize and a row inserted into a grid that can trim rows', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('should not measure the other rows again', () => {
+    registerPlugin(TrimRows);
+
+    const container = document.createElement('div');
+
+    document.body.appendChild(container);
+
+    const hot = buildGridIn(container, {
+      data: Array.from({ length: 50 }, (_, row) => [`r${row}`]),
+      trimRows: true,
+    });
+    const plugin = hot.getPlugin('autoRowSize');
+    const idleTasks: FrameRequestCallback[] = [];
+
+    jest.spyOn(plugin.ghostTable, 'getHeights').mockImplementation((callback) => {
+      plugin.ghostTable.rows.forEach(({ row }: { row: number }) => callback(row, 80));
+    });
+    jest.spyOn(plugin, 'getFirstVisibleRow').mockReturnValue(0);
+    jest.spyOn(plugin, 'getLastVisibleRow').mockReturnValue(9);
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => idleTasks.push(callback));
+    plugin.recalculateAllRowsHeight();
+
+    const addRow = jest.spyOn(plugin.ghostTable, 'addRow');
+
+    hot.alter('insert_row_below', 49, 1);
+    idleTasks.forEach(task => task(0));
+
+    const measuredBelowTheFold = addRow.mock.calls.map(([row]) => row).filter(row => row > 9);
+
+    expect(new Set(measuredBelowTheFold)).toEqual(new Set([50]));
+    expect(plugin.rowHeightsMap.getValueAtIndex(50)).toBe(80);
+
+    hot.destroy();
+    container.remove();
   });
 });
 

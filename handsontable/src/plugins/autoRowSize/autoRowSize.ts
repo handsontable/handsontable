@@ -24,6 +24,11 @@ const PENDING_ROW_HEIGHTS_MAP_NAME = 'autoRowSize.pending';
  * change the target row, so it measures around the row the grid scrolls to.
  */
 const SCROLL_TARGET_ORDER_INDEX = 1000;
+// Runs after StretchColumns computed the widths of the render. That plugin registers with the default order, and
+// it can be enabled before or after this one.
+const AFTER_STRETCH_ORDER_INDEX = 1;
+// How many times the rows are measured again before the widths they decide count as unstable.
+const MAX_SWEEPS_IN_CHAIN = 3;
 const FIRST_COLUMN_NOT_RENDERED_CLASS_NAME = 'htFirstDatasetColumnNotRendered';
 const AUTO_ROW_SIZE_CLASS_NAME = 'htAutoRowSize';
 
@@ -58,12 +63,15 @@ const AUTO_ROW_SIZE_CLASS_NAME = 'htAutoRowSize';
  * that has not been on the screen keeps its previous height, which is the default height in a new grid. The first row
  * on the screen stays in place when the heights are applied.
  *
+ * After a user resizes a column, or after the grid changes the widths of columns stretched with
+ * [`stretchH`](@/api/options.md#stretchh), the rows on the screen are measured at once and all other rows in the async
+ * part.
+ *
  * To speed up the calculations, the plugin samples a subset of the cells in each row rather than measuring every
  * cell. By default, it skips a cell whose value it has already sampled in that row, on the assumption that identical
  * values render at the same height. On top of these samples, it measures the narrowest cells of each text length,
  * because the same text can wrap into more lines in a narrower column. It does not do so when the
- * [`stretchH`](@/api/options.md#stretchh) option is on, because the stretched widths are not known yet when the rows
- * are first measured.
+ * [`stretchH`](@/api/options.md#stretchh) option is on.
  *
  * Sampling accepts additional options:
  * - *samplingRatio* - Defines how many samples for the same length will be used to calculate, and up to how many of
@@ -406,6 +414,13 @@ export class AutoRowSize extends BasePlugin {
    */
   #fullRecalculationScheduled = false;
   /**
+   * `true` when the scheduled full recalculation repeats an abandoned sweep. The heights from before that sweep are
+   * still stored then, so the first row in view can be held. After a cleared cache there is nothing to hold it by.
+   *
+   * @type {boolean}
+   */
+  #isAbandonedSweepOwed = false;
+  /**
    * `true` when the rows were measured (at init, after `loadData()`, or after a web font loaded) while
    * AutoColumnSize was still measuring columns in idle tasks. The columns it had not reached kept their
    * default or fallback-font widths, so the text wrapped more in them, and the rows outside the rendered
@@ -494,6 +509,12 @@ export class AutoRowSize extends BasePlugin {
    */
   #mergedBlocksChanged = false;
   /**
+   * `true` when a change of what is trimmed can have brought back rows that no measurement has reached.
+   *
+   * @type {boolean}
+   */
+  #trimmedRowsChanged = false;
+  /**
    * The covered cells that merged blocks were drawn on at the last comparison, with the width of the block
    * from each. The key holds the physical row and column and that width, and the value the physical row.
    * A block whose top-left cell is hidden is measured on the cell it is drawn on, so a height cached for
@@ -525,6 +546,21 @@ export class AutoRowSize extends BasePlugin {
    * @type {Map<number, number>}
    */
   #sampledColumnWidths = new Map<number, number>();
+  /**
+   * The stretched column widths that the last measurement of every row started with, by physical column. `null`
+   * when no such measurement started, or it was abandoned.
+   *
+   * @type {Array<number | null> | null}
+   */
+  #measuredStretchedWidths: Array<number | null> | null = null;
+  /**
+   * How many times changed stretched widths started a sweep, counted over the renders those sweeps caused. Row
+   * heights decide whether there is a scrollbar, and the scrollbar changes the widths. For a text this settles, but
+   * a renderer that gets taller in a wider column can flip the scrollbar without end.
+   *
+   * @type {number}
+   */
+  #sweepsInChain = 0;
 
   /**
    * Initializes the plugin, registers the row heights map, and sets up the row resize hook.
@@ -586,6 +622,7 @@ export class AutoRowSize extends BasePlugin {
     this.addHook('afterFormulasValuesUpdate', this.#onAfterFormulasValuesUpdate);
     this.addHook('beforeViewRender', this.#onBeforeViewRender);
     this.addHook('beforeRender', this.#onBeforeRender);
+    this.addHook('beforeRender', this.#onBeforeRenderAfterStretch, AFTER_STRETCH_ORDER_INDEX);
     this.addHook(
       'beforeViewportScrollVertically', this.#onBeforeViewportScrollVertically, SCROLL_TARGET_ORDER_INDEX
     );
@@ -666,6 +703,7 @@ export class AutoRowSize extends BasePlugin {
 
     this.headerHeight = null;
     this.#rowsOwedToColumnSweep = false;
+    this.#measuredStretchedWidths = null;
     this.#mergedBlocksChanged = false;
     this.#blockCarriers.clear();
     this.#blockOrigins.clear();
@@ -989,6 +1027,11 @@ export class AutoRowSize extends BasePlugin {
 
       current = current + AutoRowSize.CALCULATION_STEP + 1;
 
+      if (!overwriteCache) {
+        // The idle tasks are tens of milliseconds apart, so a walk over measured rows would take seconds.
+        current = this.#getFirstRowMissedBySweep(current);
+      }
+
       if (current > length && this.#rowsMovedInSweep) {
         // One more walk, from the first row this one stepped over.
         this.#rowsMovedInSweep = false;
@@ -1030,6 +1073,7 @@ export class AutoRowSize extends BasePlugin {
     // async: `length` is the index of the last row, which the synchronous part may have stopped just before
     if (current <= length) {
       if (idleTasksOnly) {
+        current = overwriteCache ? current : this.#getFirstRowMissedBySweep();
         this.#idleSweepTimer = requestIdleTask(() => loop(true));
       } else {
         loop(false);
@@ -1052,11 +1096,12 @@ export class AutoRowSize extends BasePlugin {
   /**
    * The first visual row that the sweep in flight has no height for.
    *
+   * @param {number} [fromRow=0] The visual row to start from.
    * @returns {number} The row count when there is none.
    */
-  #getFirstRowMissedBySweep(): number {
+  #getFirstRowMissedBySweep(fromRow = 0): number {
     const countRows = this.hot.countRows();
-    let visualRow = 0;
+    let visualRow = fromRow;
 
     while (visualRow < countRows && !this.#isMissedBySweep(this.hot.toPhysicalRow(visualRow))) {
       visualRow += 1;
@@ -1223,15 +1268,24 @@ export class AutoRowSize extends BasePlugin {
    * render starts over.
    */
   #abandonSweep(): void {
+    this.#dropSweep();
+    this.#fullRecalculationScheduled = true;
+    this.#isAbandonedSweepOwed = true;
+  }
+
+  /**
+   * Stops the sweep in flight and drops what it measured.
+   */
+  #dropSweep(): void {
     cancelIdleTask(this.#idleSweepTimer);
     this.#idleSweepTimer = 0;
     this.inProgress = false;
     this.#pendingRowHeightsOwed = false;
     this.#syncRowHeightsOwed = false;
     this.#pendingRowHeights.clear();
-    this.#fullRecalculationScheduled = true;
+    this.#measuredStretchedWidths = null;
 
-    // The ghost table has to be emptied too, or the retry above dies on arrival. `GhostTable#addRow`
+    // The ghost table has to be emptied too, or the next sweep dies on arrival. `GhostTable#addRow`
     // pushes its row object BEFORE it runs the renderers and only fills in `.table` once they have
     // all returned, so a renderer that throws leaves a half-built entry behind - and `getHeights()`
     // reads `.table` on every row it holds. Only the success path calls `clean()`, so without this
@@ -1262,8 +1316,8 @@ export class AutoRowSize extends BasePlugin {
    * @param {object} cellMeta The meta object of the cell.
    * @returns {number|undefined} `undefined` when the width must not decide which cells are measured. A cell that
    * spans several rows can use the height of all of them, so a narrow one must not decide the height of the first.
-   * With StretchColumns on, the rows are measured before it widens the columns, so a column that looks narrow here
-   * can end up wide. A `modifyColWidth` hook can return something that is not a number.
+   * With StretchColumns on, every render measures its rows once before the columns get their new widths, so a column
+   * that looks narrow here can end up wide. A `modifyColWidth` hook can return something that is not a number.
    */
   #getSampledCellWidth(column: number, cellMeta: CellProperties): number | undefined {
     if (Number(cellMeta.rowspan) > 1 || this.hot.getPlugin('stretchColumns')?.enabled) {
@@ -1305,6 +1359,10 @@ export class AutoRowSize extends BasePlugin {
 
     if (trimmedIndexesChanged || indexesSequenceChanged) {
       this.#rowsMovedInSweep = true;
+    }
+
+    if (trimmedIndexesChanged) {
+      this.#trimmedRowsChanged = true;
     }
   };
 
@@ -1540,10 +1598,23 @@ export class AutoRowSize extends BasePlugin {
    *
    * When the plugin is still measuring rows, the heights measured so far apply first, which can render the grid. The
    * heights of the rows past `syncLimit` then apply together, when the last row is measured.
+   *
+   * The first row on the screen stays in place. When the grid has to scroll for that, it renders.
    */
   recalculateAllRowsHeight(): void {
-    if (this.hot.view.isVisible() && this.#storeHeightsOfInterruptedSweep()) {
+    if (!this.hot.view.isVisible() || !this.#storeHeightsOfInterruptedSweep()) {
+      return;
+    }
+
+    // The rows within `syncLimit` get their heights at once, so the rows below them move. The drawn rows are measured
+    // here as well, or the render below would do it, and the ones above the view would move it again.
+    const hasScrolled = this.hot.view.keepFirstVisibleRowInPlace(() => {
       this.#recalculateAllRows();
+      this.#measureDrawnRows();
+    });
+
+    if (hasScrolled) {
+      this.hot.render();
     }
   }
 
@@ -1553,6 +1624,8 @@ export class AutoRowSize extends BasePlugin {
    */
   #recalculateAllRows(): void {
     if (this.hot.view.isVisible()) {
+      this.#measuredStretchedWidths = this.#getStretchedWidths();
+      this.#clearTrimmedRowHeights();
       this.calculateAllRowsHeight({ from: 0, to: this.hot.countCols() - 1 }, true);
       this.#isFullRecalculation = true;
     }
@@ -1596,7 +1669,8 @@ export class AutoRowSize extends BasePlugin {
    * of Handsontable's [Core](@/api/core.md).
    *
    * While the plugin is still measuring rows, a row past `syncLimit` that has not been drawn yet can return
-   * `defaultHeight`, even when it is already measured.
+   * `defaultHeight`, even when it is already measured. After a column resize, or a change of the stretched column
+   * widths, any row off the screen can return its previous height until the plugin has measured it again.
    *
    * @param {number} row A visual row index.
    * @param {number} [defaultHeight] If no height is found, `defaultHeight` is returned instead.
@@ -1704,6 +1778,7 @@ export class AutoRowSize extends BasePlugin {
       // moment every height was dropped. AutoColumnSize leaves its counterpart alone for the same
       // reason.
       this.#fullRecalculationScheduled = true;
+      this.#isAbandonedSweepOwed = false;
     }
   }
 
@@ -1852,9 +1927,21 @@ export class AutoRowSize extends BasePlugin {
    * changes before the next render.
    */
   #onBeforeRender = () => {
+    // Only a render that a sweep asked for continues a chain. Any other one brings a change of its own.
+    if (!this.#pendingRowHeightsOwed && !this.#syncRowHeightsOwed) {
+      this.#sweepsInChain = 0;
+    }
+
     this.#applyPendingRowHeights();
     this.#remeasureMovedBlocks();
-    this.calculateVisibleRowsHeight();
+
+    if (this.#columnResizeRecalcScheduled) {
+      // The rows drawn above the first one in view change their height with the column.
+      this.hot.view.keepFirstVisibleRowInPlace(() => this.#measureDrawnRows());
+    } else {
+      this.calculateVisibleRowsHeight();
+    }
+
     this.#drainRowRefreshQueue();
 
     // A column re-measure owed to this render counts as running, whichever of the two listeners runs
@@ -1862,13 +1949,14 @@ export class AutoRowSize extends BasePlugin {
     // The band on screen was measured above, against the final widths, so the rest goes to idle tasks: on a
     // wide grid the synchronous part of a full sweep is a task as long as the init measure. It waits for
     // columns and rows for the reasons `#fullRecalculationScheduled` does.
-    if (this.#rowsOwedToColumnSweep &&
-        this.hot.view.isVisible() &&
-        this.hot.countCols() > 0 &&
-        this.hot.countRows() > 0 &&
-        !this.#isColumnSweepRunning()) {
-      this.#rowsOwedToColumnSweep = false;
-      this.#recalculateAllRowsInIdleTasks();
+    if (this.#canMeasureAllRows() && !this.#isColumnSweepRunning()) {
+      if (this.#rowsOwedToColumnSweep) {
+        this.#rowsOwedToColumnSweep = false;
+        this.#recalculateAllRowsInIdleTasks();
+
+      } else if (this.#hasUnmeasuredRowReturned()) {
+        this.#measureAllRowsInIdleTasks(false);
+      }
     }
 
     // A wiped cache is restored in full, so the rows below the fold are measured too and not just
@@ -1893,8 +1981,16 @@ export class AutoRowSize extends BasePlugin {
       // otherwise leave every unmeasured row at the default height for the instance's life.
       this.#fullRecalculationScheduled = false;
 
+      const isAbandonedSweepOwed = this.#isAbandonedSweepOwed;
+
+      this.#isAbandonedSweepOwed = false;
+
       try {
-        this.#recalculateAllRows();
+        if (isAbandonedSweepOwed) {
+          this.hot.view.keepFirstVisibleRowInPlace(() => this.#recalculateAllRows());
+        } else {
+          this.#recalculateAllRows();
+        }
       } catch (error) {
         this.#fullRecalculationScheduled = true;
 
@@ -1907,7 +2003,8 @@ export class AutoRowSize extends BasePlugin {
    * Schedules a single full row-height recalculation per column-resize gesture. The hook fires
    * once per selected column, so the recalculation is deferred until the gesture's synchronous
    * loop (and the render that applies the new widths) has finished — the heights are then
-   * measured once, against the final column widths.
+   * measured once, against the final column widths. They are measured in idle tasks alone, because
+   * the heights of such a sweep apply in a render that keeps the first row in view in place.
    */
   #onBeforeColumnResize = () => {
     if (this.#columnResizeRecalcScheduled) {
@@ -1918,7 +2015,10 @@ export class AutoRowSize extends BasePlugin {
 
     this.hot._registerTimeout(() => {
       this.#columnResizeRecalcScheduled = false;
-      this.recalculateAllRowsHeight();
+
+      if (this.hot.view.isVisible() && this.#storeHeightsOfInterruptedSweep()) {
+        this.#recalculateAllRowsInIdleTasks();
+      }
     }, 0);
   };
 
@@ -1985,14 +2085,242 @@ export class AutoRowSize extends BasePlugin {
    * schedules a full recalculation through `#abandonSweep()`.
    */
   #recalculateAllRowsInIdleTasks(): void {
+    this.#measuredStretchedWidths = this.#getStretchedWidths();
+    this.#clearTrimmedRowHeights();
+    this.#measureAllRowsInIdleTasks(true);
+  }
+
+  /**
+   * Walks every row from idle tasks only.
+   *
+   * @param {boolean} overwriteCache `false` measures only the rows that have no height.
+   */
+  #measureAllRowsInIdleTasks(overwriteCache: boolean): void {
     this.#measureRowsInIdleTasksOnly = true;
 
     try {
-      this.calculateAllRowsHeight({ from: 0, to: this.hot.countCols() - 1 }, true);
+      this.calculateAllRowsHeight({ from: 0, to: this.hot.countCols() - 1 }, overwriteCache);
     } finally {
       this.#measureRowsInIdleTasksOnly = false;
     }
   }
+
+  /**
+   * Drops the heights of the trimmed rows. A measurement of every row walks the visual rows, so it does not reach
+   * them, and a height from before it would be out of date when they come back.
+   */
+  #clearTrimmedRowHeights(): void {
+    const { rowIndexMapper } = this.hot;
+    const countIndexes = rowIndexMapper.getNumberOfIndexes();
+
+    if (rowIndexMapper.getNotTrimmedIndexesLength() === countIndexes) {
+      return;
+    }
+
+    this.hot._batchExecutionWithoutHooks(() => {
+      rangeEach(0, countIndexes - 1, (physicalRow) => {
+        if (rowIndexMapper.isTrimmed(physicalRow)) {
+          this.#clearRowHeight(physicalRow);
+        }
+      });
+    }, true);
+  }
+
+  /**
+   * Whether a row that was trimmed came back with no height. A sweep in flight reaches it by itself. An inserted row
+   * answers `true` as well: a registered trimming map reports a change for it.
+   *
+   * @returns {boolean}
+   */
+  #hasUnmeasuredRowReturned(): boolean {
+    if (!this.#trimmedRowsChanged) {
+      return false;
+    }
+
+    this.#trimmedRowsChanged = false;
+
+    return !this.#isSweepUnsettled() && this.hot.rowIndexMapper.getNotTrimmedIndexes()
+      .some(physicalRow => this.rowHeightsMap.getValueAtIndex(physicalRow) === null);
+  }
+
+  /**
+   * Measures every row of new data. With StretchColumns enabled the columns are stretched first: the stretched widths
+   * went with the old data, and without them the rows would be measured in columns that are too narrow. No row has
+   * a height at that point, so the widths are computed as if the rows had the default one. When the measured heights
+   * bring or remove the scrollbar, the rows are measured once more.
+   *
+   * A grid that cannot be measured now has no measured widths, so the first render that can measures it.
+   */
+  #measureRowsOfNewData(): void {
+    this.#isAbandonedSweepOwed = false;
+
+    if (!this.#isStretchingColumns()) {
+      this.#recalculateAllRowsOwingColumnSweep();
+
+      return;
+    }
+
+    this.#dropSweep();
+
+    if (!this.#canMeasureAllRows()) {
+      return;
+    }
+
+    this.#stretchColumnsAgain();
+    this.#recalculateAllRowsOwingColumnSweep();
+
+    if (this.#stretchColumnsAgain()) {
+      this.#recalculateAllRowsOwingColumnSweep();
+    }
+  }
+
+  /**
+   * Whether StretchColumns is enabled.
+   *
+   * @returns {boolean}
+   */
+  #isStretchingColumns(): boolean {
+    return this.hot.getPlugin('stretchColumns')?.enabled === true;
+  }
+
+  /**
+   * Whether this moment can measure every row: a hidden grid measures nothing, and with no columns every row would
+   * get a near-empty height.
+   *
+   * @returns {boolean}
+   */
+  #canMeasureAllRows(): boolean {
+    return this.hot.countCols() > 0 && this.hot.countRows() > 0 && this.hot.view.isVisible();
+  }
+
+  /**
+   * Reads the stretched width of each column. Keyed by the physical column, so moving columns alone is no change.
+   *
+   * @returns {Array<number | null>} `null` for a column that is not stretched. Empty without StretchColumns.
+   */
+  #getStretchedWidths(): Array<number | null> {
+    const widths: Array<number | null> = [];
+
+    if (this.#isStretchingColumns()) {
+      const stretchColumns = this.hot.getPlugin('stretchColumns');
+
+      rangeEach(0, this.hot.countCols() - 1, (visualColumn) => {
+        widths[this.hot.toPhysicalColumn(visualColumn)] = stretchColumns.getColumnWidth(visualColumn);
+      });
+    }
+
+    return widths;
+  }
+
+  /**
+   * Whether the columns are stretched to the given widths now.
+   *
+   * @param {Array<number | null>} widths The widths, by physical column.
+   * @returns {boolean}
+   */
+  #isStretchedTo(widths: Array<number | null>): boolean {
+    const currentWidths = this.#getStretchedWidths();
+    const length = Math.max(widths.length, currentWidths.length);
+
+    for (let column = 0; column < length; column++) {
+      if ((widths[column] ?? null) !== (currentWidths[column] ?? null)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Lets StretchColumns compute the widths outside its own pass: for new data, or after the row heights changed and
+   * the vertical scrollbar can have come or gone with them.
+   *
+   * @returns {boolean} `true` when a width changed.
+   */
+  #stretchColumnsAgain(): boolean {
+    if (!this.#isStretchingColumns()) {
+      return false;
+    }
+
+    const widths = this.#getStretchedWidths();
+
+    this.hot.getPlugin('stretchColumns').recalculateWidths();
+
+    return !this.#isStretchedTo(widths);
+  }
+
+  /**
+   * Measures the rows drawn now, the frozen ones included, and overwrites their heights.
+   */
+  #measureDrawnRows(): void {
+    if (!this.hot.countCols()) {
+      return;
+    }
+
+    const { view } = this.hot;
+    const countRows = this.hot.countRows();
+    const firstVisibleRow = this.getFirstVisibleRow();
+    const lastVisibleRow = this.getLastVisibleRow();
+    const frozenRows: number[] = [];
+
+    rangeEach(0, Math.min(view.countFixedRowsTop(), countRows) - 1, row => frozenRows.push(row));
+    rangeEach(Math.max(countRows - view.countFixedRowsBottom(), 0), countRows - 1, row => frozenRows.push(row));
+
+    if (firstVisibleRow !== -1 && lastVisibleRow !== -1) {
+      this.calculateRowsHeight({ from: firstVisibleRow, to: lastVisibleRow }, undefined, true);
+    }
+
+    this.#calculateSpecificRowsHeight(frozenRows);
+  }
+
+  /**
+   * Measures the rows again after the stretched widths changed. The drawn rows are measured at once, and the first
+   * one in view stays where it is. The other rows are measured in idle tasks, unless a measurement that is
+   * already owed covers them.
+   */
+  #remeasureRowsAfterStretch(): void {
+    this.hot.view.keepFirstVisibleRowInPlace(() => {
+      this.#measureDrawnRows();
+
+      if (this.#stretchColumnsAgain()) {
+        this.#measureDrawnRows();
+      }
+    });
+
+    if (this.#columnResizeRecalcScheduled) {
+      return;
+    }
+
+    if (this.#isColumnSweepRunning()) {
+      this.#rowsOwedToColumnSweep = true;
+
+      return;
+    }
+
+    if (this.#sweepsInChain < MAX_SWEEPS_IN_CHAIN) {
+      this.#sweepsInChain += 1;
+      this.#recalculateAllRowsInIdleTasks();
+    }
+  }
+
+  /**
+   * Measures the rows at the widths StretchColumns computed for this render. `#onBeforeRender` runs before that
+   * plugin, and has to: the row heights tell it whether there is a scrollbar.
+   *
+   * @param {boolean} isFullRender Whether the render is a full one. StretchColumns computes nothing in another.
+   */
+  #onBeforeRenderAfterStretch = (isFullRender: boolean) => {
+    if (!isFullRender || !this.#canMeasureAllRows()) {
+      return;
+    }
+
+    const isMeasured = this.#measuredStretchedWidths === null ?
+      !this.#isStretchingColumns() : this.#isStretchedTo(this.#measuredStretchedWidths);
+
+    if (!isMeasured) {
+      this.#remeasureRowsAfterStretch();
+    }
+  };
 
   /**
    * Triggers a full row height recalculation after new data is loaded, skipping the initial
@@ -2000,7 +2328,7 @@ export class AutoRowSize extends BasePlugin {
    */
   #onAfterLoadData = (_sourceData: unknown[], isFirstLoad: boolean) => {
     if (!isFirstLoad) {
-      this.#recalculateAllRowsOwingColumnSweep();
+      this.#measureRowsOfNewData();
     }
   };
 
@@ -2086,7 +2414,7 @@ export class AutoRowSize extends BasePlugin {
    * Triggers the first full row height recalculation after Handsontable has finished initializing.
    */
   #onInit = () => {
-    this.#recalculateAllRowsOwingColumnSweep();
+    this.#measureRowsOfNewData();
     this.#isInitialized = true;
   };
 
