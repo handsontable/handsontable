@@ -197,6 +197,7 @@ const securityItems = [
 const technicalSpecificationItems = [
   // TODO { path: 'guides/technical-specification/about-handsontable/about-handsontable' },
   { path: 'guides/technical-specification/supported-browsers/supported-browsers' },
+  { path: 'guides/technical-specification/supported-frameworks/supported-frameworks' },
   { path: 'guides/technical-specification/software-license/software-license' },
   { path: 'guides/technical-specification/third-party-licenses/third-party-licenses' },
   { path: 'guides/technical-specification/documentation-license/documentation-license' },

@@ -220,6 +220,8 @@ For more information on `@handsontable/angular`, see the [15.3 documentation](ht
 | Older than 16   | [@handsontable/angular](https://www.npmjs.com/package/@handsontable/angular) (deprecated)   |
 | 16 and newer    | [@handsontable/angular-wrapper](https://www.npmjs.com/package/@handsontable/angular-wrapper)        |
 
+For the Angular versions that each Handsontable release line supports, see [Supported frameworks](@/guides/technical-specification/supported-frameworks/supported-frameworks.md).
+
 ### Troubleshooting
 
 If you're using Angular 21 or newer, please note that older versions of `@handsontable/angular-wrapper` are incompatible due to recent breaking changes in Angular. To ensure smooth integration, upgrade to `@handsontable/angular-wrapper@16.2` or later.
@@ -512,7 +514,7 @@ To set Handsontable's [configuration options](@/guides/configuration/configurati
 
 ::: tip
 
-`@handsontable/react-wrapper` requires at least React@18 and is built with functional editors and renderers components in mind.
+`@handsontable/react-wrapper` requires at least React@18 and is built with functional editors and renderers components in mind. For the React versions that each Handsontable release line supports, see [Supported frameworks](@/guides/technical-specification/supported-frameworks/supported-frameworks.md).
 
 :::
 
@@ -656,10 +658,7 @@ Handsontable needs a license key. The `license-key` attribute sits in a comment 
 
 `@handsontable/vue3` requires Vue 3. Vue 2 is not supported -- use [Handsontable 16.2.0](https://handsontable.com/docs/16.2/javascript-data-grid/vue-installation/) if you need Vue 2.
 
-| Handsontable version | Vue 3 version      |
-| -------------------- | ------------------ |
-| `11.0.0` and lower   | No Vue 3 support   |
-| `11.1.0` and higher  | `3.2.0` and higher |
+For the Vue versions that each Handsontable release line supports, see [Supported frameworks](@/guides/technical-specification/supported-frameworks/supported-frameworks.md).
 
 :::
 
