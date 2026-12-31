@@ -1,4 +1,5 @@
 import EventManager from '../../../../../eventManager';
+import { isMacOS, setPlatformMeta } from '../../../../../helpers/browser';
 import {
   NativeScrollInput,
   type NativeScrollInputDeps,
@@ -239,5 +240,338 @@ describe('NativeScrollInput#registerScrollableElementListeners', () => {
     expect(listenersOn(eventManager, elements.wtRootElement)).toEqual(['wheel']);
 
     eventManager.destroy();
+  });
+});
+
+describe('NativeScrollInput wheel at the horizontal edge', () => {
+  let eventManager: EventManager;
+  let macOS: boolean;
+
+  beforeEach(() => {
+    macOS = isMacOS();
+  });
+
+  afterEach(() => {
+    setPlatformMeta({ platform: macOS ? 'MacIntel' : 'Win32' });
+    eventManager?.destroy();
+    document.body.innerHTML = '';
+  });
+
+  /**
+   * Gives an element a horizontal scroll range, which jsdom has no layout for.
+   *
+   * @param {HTMLElement} element The element.
+   * @param {number} clientWidth The width of its view.
+   * @param {number} scrollWidth The width of its content.
+   * @param {number} scrollLeft Where it is scrolled to.
+   */
+  const setRange = (element: HTMLElement, clientWidth: number, scrollWidth: number, scrollLeft: number) => {
+    Object.defineProperty(element, 'clientWidth', { configurable: true, value: clientWidth });
+    Object.defineProperty(element, 'scrollWidth', { configurable: true, value: scrollWidth });
+    element.scrollLeft = scrollLeft;
+  };
+
+  /**
+   * Builds the input over a master holder with one cell in it. Neither axis moves, which is what the
+   * translation reports at an edge, unless a test turns `state.movesColumns` or
+   * `state.movesRows` on.
+   *
+   * @param {object} [options] The shape of the grid.
+   * @param {number} [options.scrollLeft] The holder's scroll offset, out of a range of 400.
+   * @param {number} [options.scrollWidth] The width of the holder's content; its view is 100 wide.
+   * @param {boolean} [options.rtl] Whether the holder is laid out right to left.
+   * @param {boolean} [options.windowOwnsColumns] Whether the window scrolls the columns.
+   * @returns {object} The cell to turn the wheel over, the holder, and the state that says what
+   *   the grid can move.
+   */
+  const createGrid = ({ scrollLeft = 0, scrollWidth = 500, rtl = false, windowOwnsColumns = false } = {}) => {
+    const wtRootElement = document.createElement('div');
+    const holder = document.createElement('div');
+    const cell = document.createElement('div');
+    const state = { movesColumns: false, movesRows: false };
+
+    holder.style.overflow = 'auto';
+    holder.style.direction = rtl ? 'rtl' : 'ltr';
+    holder.appendChild(cell);
+    wtRootElement.appendChild(holder);
+    document.body.appendChild(wtRootElement);
+    setRange(holder, 100, scrollWidth, scrollLeft);
+    eventManager = new EventManager();
+
+    const input = new NativeScrollInput({
+      wtSettings: { getSetting: () => false },
+      rootDocument: document,
+      rootWindow: window,
+      geometryReader: {
+        getComputedStyle: (element: Element) => window.getComputedStyle(element),
+        getMaximumScrollLeft: (element: HTMLElement) => element.scrollWidth - element.clientWidth,
+        getMaximumScrollTop: (element: HTMLElement) => element.scrollHeight - element.clientHeight,
+      },
+      wtTable: { wtRootElement, holder },
+      eventManager,
+      getTopOverlay: () => ({ mainTableScrollableElement: holder }),
+      getInlineStartOverlay: () => ({ mainTableScrollableElement: windowOwnsColumns ? window : holder }),
+      getCloneableOverlays: () => [],
+      getScrollMirroredOverlays: () => [],
+      getScrollableElement: () => holder,
+      scrollVertically: () => state.movesRows,
+      scrollHorizontally: () => state.movesColumns,
+      registerStickyScrollListeners: () => {},
+      resetStickyScroll: () => {},
+      observeResize: () => {},
+    } as unknown as NativeScrollInputDeps);
+
+    input.registerScrollableElementListeners();
+
+    return { cell, holder, state };
+  };
+
+  /**
+   * Turns the wheel over an element and reports whether the input canceled the event.
+   *
+   * @param {HTMLElement} element The element under the pointer.
+   * @param {object} init The wheel event init dictionary.
+   * @param {number} [time] The time stamp of the event, in milliseconds.
+   * @returns {boolean}
+   */
+  const isCanceled = (element: HTMLElement, init: WheelEventInit, time = 0) => {
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init });
+
+    Object.defineProperty(event, 'timeStamp', { value: time });
+    element.dispatchEvent(event);
+
+    return event.defaultPrevented;
+  };
+
+  it('should cancel a sideways wheel past the start edge and past the end edge', () => {
+    expect(isCanceled(createGrid({ scrollLeft: 0 }).cell, { deltaX: -10 })).toBe(true);
+    expect(isCanceled(createGrid({ scrollLeft: 400 }).cell, { deltaX: 10 })).toBe(true);
+  });
+
+  it('should cancel a sideways wheel past both edges of an RTL grid, which scrolls into negative offsets', () => {
+    expect(isCanceled(createGrid({ rtl: true, scrollLeft: 0 }).cell, { deltaX: 10 })).toBe(true);
+    expect(isCanceled(createGrid({ rtl: true, scrollLeft: -400 }).cell, { deltaX: -10 })).toBe(true);
+  });
+
+  it('should not cancel a wheel too small to move a grid that is not at its edge', () => {
+    expect(isCanceled(createGrid({ scrollLeft: 200 }).cell, { deltaX: -0.3 })).toBe(false);
+    expect(isCanceled(createGrid({ rtl: true, scrollLeft: -200 }).cell, { deltaX: 0.3 })).toBe(false);
+  });
+
+  it('should not cancel a wheel that is mostly vertical, or as vertical as it is sideways', () => {
+    expect(isCanceled(createGrid().cell, { deltaX: -10, deltaY: -20 })).toBe(false);
+    expect(isCanceled(createGrid().cell, { deltaX: -10, deltaY: -10 })).toBe(false);
+  });
+
+  it('should not cancel a wheel with Ctrl held, which zooms the page', () => {
+    expect(isCanceled(createGrid().cell, { deltaX: -10, ctrlKey: true })).toBe(false);
+  });
+
+  it('should not cancel a Shift + vertical wheel, which the browser converts itself', () => {
+    setPlatformMeta({ platform: 'Win32' });
+
+    expect(isCanceled(createGrid().cell, { deltaY: -10, shiftKey: true })).toBe(false);
+  });
+
+  it('should not cancel a sideways wheel when the columns fit, or when the window scrolls them', () => {
+    expect(isCanceled(createGrid({ scrollWidth: 100 }).cell, { deltaX: -10 })).toBe(false);
+    expect(isCanceled(createGrid({ windowOwnsColumns: true }).cell, { deltaX: -10 })).toBe(false);
+  });
+
+  it('should leave the wheel to an element inside the cell until that one reaches its own edge', () => {
+    const { cell } = createGrid();
+    const inner = document.createElement('div');
+
+    inner.style.overflowX = 'auto';
+    cell.appendChild(inner);
+    setRange(inner, 50, 150, 40);
+
+    expect(isCanceled(inner, { deltaX: -10 })).toBe(false);
+
+    inner.scrollLeft = 0;
+
+    expect(isCanceled(inner, { deltaX: -10 })).toBe(true);
+  });
+
+  it('should cancel a sideways wheel over an element that only clips its content', () => {
+    const { cell } = createGrid();
+    const clipped = document.createElement('div');
+
+    clipped.style.overflow = 'hidden';
+    cell.appendChild(clipped);
+    setRange(clipped, 50, 150, 40);
+
+    expect(isCanceled(clipped, { deltaX: -10 })).toBe(true);
+  });
+
+  it('should leave the wheel to a text input that can still scroll, whose overflow is not `auto`', () => {
+    const { cell } = createGrid();
+    const input = document.createElement('input');
+
+    input.style.overflowX = 'clip';
+    cell.appendChild(input);
+    setRange(input, 50, 150, 40);
+
+    expect(isCanceled(input, { deltaX: -10 })).toBe(false);
+  });
+
+  it('should leave the wheel to an element that can still scroll inside an open shadow root', () => {
+    const { cell } = createGrid();
+    const inner = document.createElement('div');
+
+    inner.style.overflowX = 'auto';
+    cell.attachShadow({ mode: 'open' }).appendChild(inner);
+    setRange(inner, 50, 150, 40);
+
+    const event = new WheelEvent('wheel', { bubbles: true, composed: true, cancelable: true, deltaX: -10 });
+
+    inner.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('should count a holder a rounding pixel short of its range as being at the edge', () => {
+    expect(isCanceled(createGrid({ scrollLeft: 399 }).cell, { deltaX: 0.3 })).toBe(true);
+    expect(isCanceled(createGrid({ scrollLeft: 398 }).cell, { deltaX: 0.3 })).toBe(false);
+  });
+
+  it('should cancel at the edge when the host filters the grid out of the composed path', () => {
+    const { cell } = createGrid();
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: -10 });
+
+    document.body.style.overflowX = 'auto';
+    setRange(document.body, 100, 500, 200);
+    event.composedPath = () => [document.body, document, window];
+    cell.dispatchEvent(event);
+    document.body.removeAttribute('style');
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('should keep canceling the small uneven steps of a swipe that began sideways', () => {
+    const { cell } = createGrid();
+
+    expect(isCanceled(cell, { deltaX: -1 }, 0)).toBe(true);
+    expect(isCanceled(cell, { deltaX: -1, deltaY: -1 }, 100)).toBe(true);
+    expect(isCanceled(cell, { deltaX: 0, deltaY: -2 }, 590)).toBe(true);
+    expect(isCanceled(cell, { deltaX: -3, deltaY: -2 }, 900)).toBe(true);
+  });
+
+  it('should cancel the uneven steps of a swipe that still scrolls the columns', () => {
+    const { cell, state } = createGrid({ scrollLeft: 200 });
+
+    state.movesColumns = true;
+    expect(isCanceled(cell, { deltaX: -10 }, 0)).toBe(true);
+
+    state.movesColumns = false;
+    expect(isCanceled(cell, { deltaX: 0, deltaY: -1 }, 20)).toBe(true);
+    expect(isCanceled(cell, { deltaX: -0.3 }, 40)).toBe(true);
+  });
+
+  it('should leave a vertical wheel right after a sideways swipe to the page', () => {
+    const { cell } = createGrid();
+
+    isCanceled(cell, { deltaX: -10 }, 0);
+
+    expect(isCanceled(cell, { deltaY: -60 }, 20)).toBe(false);
+    expect(isCanceled(cell, { deltaY: -1 }, 40)).toBe(false);
+  });
+
+  it('should let go of a swipe that turns vertical in small steps', () => {
+    const { cell } = createGrid();
+
+    isCanceled(cell, { deltaX: -10 }, 0);
+
+    const canceled = Array.from({ length: 6 }, (_, index) => isCanceled(cell, { deltaY: -10 }, 20 + (index * 20)));
+
+    expect(canceled).toEqual([true, true, true, false, false, false]);
+  });
+
+  it('should follow a long swipe whose vertical steps add up, as long as it keeps moving sideways', () => {
+    const { cell } = createGrid();
+    const canceled = Array.from({ length: 6 }, (_, index) => [
+      isCanceled(cell, { deltaX: -20 }, index * 40),
+      isCanceled(cell, { deltaY: -15 }, (index * 40) + 20),
+    ]).flat();
+
+    expect(canceled).toEqual(Array(12).fill(true));
+  });
+
+  it('should let go of a vertical scroll with small sideways steps in it, and not catch it again', () => {
+    const { cell } = createGrid();
+    const canceled = Array.from({ length: 12 }, (_, index) => {
+      isCanceled(cell, { deltaX: -1 }, index * 40);
+
+      return isCanceled(cell, { deltaY: -8 }, (index * 40) + 20);
+    });
+
+    expect(canceled).toEqual([...Array(4).fill(true), ...Array(8).fill(false)]);
+  });
+
+  it('should follow a swipe again when the gesture turns from vertical back to sideways', () => {
+    const { cell } = createGrid();
+
+    isCanceled(cell, { deltaX: -10 }, 0);
+    isCanceled(cell, { deltaY: -500 }, 20);
+    isCanceled(cell, { deltaX: -40 }, 40);
+
+    expect(isCanceled(cell, { deltaX: -1, deltaY: -1 }, 60)).toBe(true);
+  });
+
+  it('should not follow a swipe when all columns fit, even if it scrolled the rows', () => {
+    const { cell, state } = createGrid({ scrollWidth: 100 });
+
+    state.movesRows = true;
+    isCanceled(cell, { deltaX: -20, deltaY: 3 }, 0);
+    state.movesRows = false;
+
+    expect(isCanceled(cell, { deltaX: -20 }, 20)).toBe(false);
+  });
+
+  it('should stop following a swipe once all columns fit', () => {
+    const { cell, holder } = createGrid();
+
+    isCanceled(cell, { deltaX: -10 }, 0);
+    setRange(holder, 100, 100, 0);
+
+    expect(isCanceled(cell, { deltaX: -10 }, 20)).toBe(false);
+  });
+
+  it('should let go of a swipe after a pause', () => {
+    const { cell } = createGrid();
+
+    isCanceled(cell, { deltaX: -10 }, 0);
+
+    expect(isCanceled(cell, { deltaX: -1, deltaY: -1 }, 501)).toBe(false);
+  });
+
+  it('should not follow a swipe over columns the window scrolls', () => {
+    const { cell, state } = createGrid({ windowOwnsColumns: true });
+
+    state.movesColumns = true;
+    isCanceled(cell, { deltaX: -10 }, 0);
+    state.movesColumns = false;
+
+    expect(isCanceled(cell, { deltaX: -1, deltaY: -1 }, 20)).toBe(false);
+  });
+
+  it('should leave an uneven step of a swipe to an element inside the cell that can scroll', () => {
+    const { cell } = createGrid();
+    const inner = document.createElement('div');
+
+    inner.style.overflowX = 'auto';
+    inner.style.overflowY = 'auto';
+    cell.appendChild(inner);
+    setRange(inner, 50, 150, 0);
+    Object.defineProperty(inner, 'clientHeight', { configurable: true, value: 50 });
+    Object.defineProperty(inner, 'scrollHeight', { configurable: true, value: 150 });
+    inner.scrollTop = 40;
+
+    expect(isCanceled(inner, { deltaX: -10 }, 0)).toBe(true);
+    expect(isCanceled(inner, { deltaX: -1, deltaY: -1 }, 20)).toBe(false);
+
+    inner.scrollTop = 0;
+
+    expect(isCanceled(inner, { deltaX: -1, deltaY: -1 }, 40)).toBe(true);
   });
 });

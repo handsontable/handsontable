@@ -1,17 +1,15 @@
 import { test, expect } from '@playwright/test';
 
 /**
- * Fails when the grids in docs examples stop containing horizontal overscroll, or start containing
- * vertical overscroll.
+ * Fails when the docs styles change the `overscroll-behavior` of the grids in examples.
  *
- * A touchpad swipe that reaches the left edge of a grid chains to the page, where the browser takes
- * it as its Back gesture. `overscroll-behavior-x: contain` in `src/styles/interactive-example.css`
- * stops that. The vertical axis must stay `auto`: containing it too stops the page from scrolling
- * while the pointer is over a grid, which is why core's blanket `overscroll-behavior: none` was
- * reverted in #12748.
+ * A touchpad swipe past the edge of a grid must not go Back. The grid takes care of that itself, by
+ * canceling the wheel. `overscroll-behavior-x: contain` on the holders looks like a shortcut and is not:
+ * Chromium then drops the whole wheel once it has any sideways part, so a slightly diagonal swipe over a
+ * grid at its top or bottom edge no longer scrolls the page. Safari goes Back in spite of it.
  *
- * Playwright cannot perform a touchpad swipe, so this asserts the property that stops it, on the
- * element the browser reads it from: the master `.wtHolder`, the scroll container of each grid.
+ * This asserts the property on the element the browser reads it from: the master `.wtHolder`, the scroll
+ * container of each grid.
  */
 
 const PAGES = [
@@ -48,7 +46,7 @@ test.beforeEach(async({ page, baseURL }) => {
 });
 
 PAGES.forEach(({ prefix, path }) => {
-  test(`${prefix}: example grids contain horizontal overscroll only`, async({ page, baseURL }) => {
+  test(`${prefix}: example grids keep the default overscroll behavior`, async({ page, baseURL }) => {
     await page.goto(`${baseURL}${path}`);
     await expect(page.getByText('We are verifying your connection')).toHaveCount(0, { timeout: 30000 });
     await expect(page.getByText('Page not found (404)')).toHaveCount(0);
@@ -66,6 +64,6 @@ PAGES.forEach(({ prefix, path }) => {
     }));
 
     expect(overscroll.length).toBeGreaterThan(0);
-    expect(overscroll, `every example grid on ${path}`).toEqual(overscroll.map(() => ({ x: 'contain', y: 'auto' })));
+    expect(overscroll, `every example grid on ${path}`).toEqual(overscroll.map(() => ({ x: 'auto', y: 'auto' })));
   });
 });

@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed a sideways touchpad swipe over the grid triggering the browser's Back navigation when the grid was already at its horizontal edge. A scrollable container around the grid no longer receives that sideways scroll either.",
+  "type": "fixed",
+  "issueOrPR": 14715,
+  "breaking": false,
+  "framework": "none"
+}

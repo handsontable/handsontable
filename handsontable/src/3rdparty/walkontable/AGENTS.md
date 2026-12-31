@@ -1460,7 +1460,7 @@ The owners live on the overlays: the top and bottom overlays carry the vertical 
 `trimmingContainer`, the inline-start overlay the horizontal one, and
 `isVerticallyScrollableByWindow()` reads the top overlay's field. `isHorizontallyScrollableByWindow()`
 reads the inline-start overlay's owner **and** `isScrolledByWindow()` (see the page-offset rule below): it is `false` in the reverse split, where the window owns the axis but the holder scrolls the columns.
-Nine rules follow.
+Ten rules follow.
 
 - **A decision about the other axis goes through the viewport predicate, never `this.trimmingContainer`.**
   The width of the top and bottom clones is a horizontal question and the height of the inline-start
@@ -1501,6 +1501,40 @@ Nine rules follow.
   horizontal-only gesture there still has to be preventable. Pinned by the two exact-distance wheel
   tests in `tests/e2e/width-window-scroll.spec.ts`; a "moved more than zero" assertion cannot see a
   doubling, which is how this survived a full review round.
+- **A sideways wheel past the edge of the grid is consumed too, although it scrolls nothing.** Left to the
+  browser it reaches the page, and on a touchpad the browser reads it as Back.
+  `NativeScrollInput#isSidewaysWheelPastEdge` cancels it. **Do not replace it with, or add,
+  `overscroll-behavior-x: contain` on the holders.** Safari 27.2 goes Back in spite of it (measured with a
+  touchpad), the corner holders are no scroll containers, and Chromium drops the WHOLE wheel once it
+  carries any sideways delta: over a holder at its edge, `deltaX: -1, deltaY: -60` scrolled the page by 0
+  instead of 60. A touchpad swipe is rarely free of such noise, so the page would stop scrolling under the
+  grid, the defect a blanket `overscroll-behavior: none` once caused. **The check on a single event is not
+  enough, so the grid follows the swipe** (`#followSidewaysSwipe()`). A slow swipe is uneven: between its
+  sideways events come some like `(-1, -1)`. In real Chrome every logged swipe that went Back had at least
+  one event the grid let through, some of them after a start in the middle of the columns, and no swipe
+  did with every event canceled. So a sideways event the grid consumed, one that scrolled the columns
+  included, starts a swipe (only where the columns have somewhere to scroll), and the events after it are
+  canceled even when they moved nothing. The swipe ends after a pause (`SWIPE_MAX_PAUSE`) or once it
+  drifts vertically (`SWIPE_MAX_DRIFT`), and the event that ends it passes, so a vertical scroll right
+  after a swipe moves the page. Sideways movement takes only its own length off the drift. Do not clear
+  the drift on a sideways event: a vertical scroll with the odd `(-1, 0)` in it then never moves the page.
+  The price is that a swipe close to 45 degrees keeps the page still. Do not compare the totals of the
+  whole gesture instead: a long swipe would then swallow the vertical scroll after it. Playwright's wheel
+  cannot show Back, so test a change here with a real touchpad, slowly, in Chrome. Outside a swipe, **keep
+  the cancel as narrow as it is.** It leaves the event alone when the gesture is not mostly sideways, when
+  the window owns the columns or they all fit, when the holder has more than a pixel left to go (a delta
+  too small to move it is not an edge), and when a scrollable element inside a cell can still move:
+  without that last check, a `div` in a cell stopped scrolling while the grid sat at its edge. An element
+  that only clips (`overflow: hidden`, a `textEllipsis` cell) does not count as scrollable, but a text
+  `<input>` does, because Chromium scrolls its text by wheel. A scrollable container AROUND the grid does
+  not get the wheel either, the same as the page: that is accepted, not an oversight. The deltas are read
+  without the Shift conversion, so Shift + wheel past the edge stays with the browser, as
+  `tests/e2e/shift-wheel-scroll.spec.ts` pins. Not covered: a swipe whose first event is not mostly
+  sideways, until one that is arrives; a touch pan, which sends no wheel; a wheel while an arrow key is
+  held, which returns before all of this; a wheel over an open cell editor, which sits in the grid's root
+  element outside every holder, so these listeners never see it; a scroller inside a closed shadow root;
+  and a grid the page scrolls sideways, where Back is the page's own gesture. Pinned by
+  `test/unit/overlay/nativeScrollInput.unit.ts` and `tests/e2e/horizontal-overscroll.spec.ts`.
 - **The grid converts Shift + wheel into a horizontal scroll itself.** Chromium outside macOS (Windows,
   Linux, ChromeOS, Android) and Firefox on every platform leave `deltaX` at 0 on a Shift + wheel event
   and apply the Shift-to-horizontal conversion only as the default action. The grid scrolls from the event and then consumes it, so that default action never

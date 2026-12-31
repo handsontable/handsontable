@@ -481,6 +481,8 @@ If your grid's contents don't fit in the viewport, the browser's native scrollba
 
 A grid without a fixed height listens to page scroll events and runs code on every scroll step. On a page with many grids, give each grid a fixed height. See [Many grids on one page](@/guides/optimization/many-grids/many-grids.md).
 
+When the page scrolls the columns, a sideways touchpad swipe past the edge of the page can trigger the browser's Back or Forward navigation. A grid that scrolls its own columns keeps that swipe to itself, so the most reliable way to avoid it is to set a grid width that is narrower than the columns. If the page has to scroll the columns, set `overscroll-behavior-x: contain` on the `html` element. This turns the swipe navigation off for the whole page, and Safari doesn't always follow it.
+
 ## Stretch columns to fit the grid width
 
 Setting the grid's width doesn't change the width of your columns. When the columns are narrower than the grid, the space on the right stays empty. To redistribute the column widths so they fill the grid's width, use the [`stretchH`](@/api/options.md#stretchh) option: `'all'` stretches all columns proportionally, and `'last'` stretches only the last column.
