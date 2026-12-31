@@ -338,6 +338,13 @@ const tokensKeys = [
   'async-error-background-color',
   'async-error-marker-color',
 
+  // Pending Changes Variables
+  'pending-cell-background-color',
+  'pending-cell-foreground-color',
+  'pending-cell-marker-color',
+  'pending-removed-foreground-color',
+  'pending-impact-foreground-color',
+
   // Hidden Indicator Variables
   'hidden-indicator-color',
 

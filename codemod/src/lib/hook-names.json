@@ -286,5 +286,11 @@
   "afterColumnCollapse",
   "beforeColumnExpand",
   "afterColumnExpand",
-  "modifyAutoColumnSizeSeed"
+  "modifyAutoColumnSizeSeed",
+  "afterStartChanges",
+  "beforeCommitChanges",
+  "afterCommitChanges",
+  "beforeDiscardChanges",
+  "afterDiscardChanges",
+  "afterUpdateChanges"
 ]

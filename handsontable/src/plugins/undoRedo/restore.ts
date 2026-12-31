@@ -17,7 +17,7 @@ import { safeBatch } from '../../utils/safeBatch';
 import type { IndexMapSnapshot } from '../../translations/indexMapperSnapshot';
 import type { GridStateSnapshot, GridStateTracker } from './snapshot/gridState';
 import type { StepRecord } from './entry';
-import { toFinalIndex } from './restoredCells';
+import { replaysInOverlay, toFinalIndex } from './restoredCells';
 
 /**
  * Which way a step is replayed.
@@ -346,7 +346,9 @@ function applyMetaStates(hot: HotInstance, metas: CellMetaKeyStateEntry[]) {
 
 /**
  * Replays a `cells` entry: the old values for an undo (in reverse write order, so a cell written
- * twice ends on its first old value), the new values for a redo.
+ * twice ends on its first old value), the new values for a redo. A write the cell value overlay took never
+ * reached the data source, so its replay does not either: the overlay puts its own cell back. The two
+ * layers need no common order: the overlay holds a value over whatever the source holds.
  *
  * @param {HotInstance} hot The Handsontable instance.
  * @param {CellsJournalOp} op The journal entry.
@@ -361,11 +363,21 @@ function replayCells(
   const deltas = direction === 'undo' ? op.changes.slice().reverse() : op.changes;
   const changes: SourceChange[] = [];
 
-  deltas.forEach(({ physicalRow, prop, oldValue, newValue }) => {
-    const row = toRow === null ? physicalRow : toRow(op, physicalRow);
+  deltas.forEach((delta) => {
+    const row = toRow === null ? delta.physicalRow : toRow(op, delta.physicalRow);
 
-    if (row !== null) {
-      changes.push([row, prop, deepClone(direction === 'undo' ? oldValue : newValue)]);
+    if (row === null) {
+      return;
+    }
+
+    const value = deepClone(direction === 'undo' ? delta.oldValue : delta.newValue);
+
+    if (delta.overlay !== undefined && replaysInOverlay(hot, delta)) {
+      hot._getDataSource().restoreOverlayCell(
+        row, delta.prop, direction === 'undo' ? delta.overlay.heldBefore : delta.overlay.heldAfter, value);
+
+    } else {
+      changes.push([row, delta.prop, value]);
     }
   });
 

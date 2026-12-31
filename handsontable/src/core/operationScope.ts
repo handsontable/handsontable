@@ -1,4 +1,5 @@
 import type { JournalOp } from '../dataMap/dataJournal';
+import { error as logError } from '../helpers/console';
 
 /**
  * One user action, from the first mutating call to the moment it settles. Every operation that runs
@@ -129,6 +130,11 @@ export class OperationScope {
    */
   #settleListeners = new Set<SettleListener>();
   /**
+   * Called when a transaction settled, after every settle listener (UndoRedo records the step there). A
+   * listener here can make its own changes, which open a transaction of their own, recorded after this one.
+   */
+  #afterSettleListeners = new Set<SettleListener>();
+  /**
    * The transactions that settled, so none settles twice.
    */
   #settled = new WeakSet<OperationTransaction>();
@@ -183,6 +189,16 @@ export class OperationScope {
    */
   isActive(): boolean {
     return this.current() !== null;
+  }
+
+  /**
+   * Tells whether a transaction is open, also while the scope is suppressed: a suppressed pass (a data load, a
+   * settings update) can run inside an operation, which settles after it. `isActive()` answers `false` there.
+   *
+   * @returns {boolean}
+   */
+  isOpen(): boolean {
+    return this.#stack.length > 0;
   }
 
   /**
@@ -525,12 +541,33 @@ export class OperationScope {
   }
 
   /**
+   * Registers a listener called once a transaction settled and every settle listener ran, whenever it was
+   * added. A listener that throws does not keep the others from running; the first error is thrown after them,
+   * or reported to the console when the transaction was aborted by an error of its own, which is thrown.
+   *
+   * @param {Function} listener The listener.
+   */
+  addAfterSettleListener(listener: SettleListener) {
+    this.#afterSettleListeners.add(listener);
+  }
+
+  /**
+   * Removes a listener registered by `addAfterSettleListener()`.
+   *
+   * @param {Function} listener The listener.
+   */
+  removeAfterSettleListener(listener: SettleListener) {
+    this.#afterSettleListeners.delete(listener);
+  }
+
+  /**
    * Drops every open transaction and listener. Nothing settles after this call.
    */
   destroy() {
     this.#stack.length = 0;
     this.#openListeners.clear();
     this.#settleListeners.clear();
+    this.#afterSettleListeners.clear();
     this.#yieldingHolds.clear();
     this.#journaling = false;
   }
@@ -625,5 +662,44 @@ export class OperationScope {
       }
     });
     this.#settleListeners.forEach(listener => listener(transaction));
+
+    if (this.#afterSettleListeners.size > 0) {
+      this.#runAfterSettleListeners(transaction);
+    }
+  }
+
+  /**
+   * Hands a settled transaction to the after-settle listeners. Each one runs even when one before it threw, and
+   * the first error is thrown once all of them ran. Not for a transaction an operation's own error aborted:
+   * that error is on its way to the caller, so the listener's error is reported to the console instead.
+   *
+   * @param {OperationTransaction} transaction The transaction.
+   */
+  #runAfterSettleListeners(transaction: OperationTransaction) {
+    let firstError: { error: unknown } | null = null;
+
+    Array.from(this.#afterSettleListeners).forEach((listener) => {
+      try {
+        listener(transaction);
+      } catch (error) {
+        firstError ??= { error };
+      }
+    });
+
+    if (firstError === null) {
+      return;
+    }
+
+    const { error } = firstError as { error: unknown };
+
+    // The transaction settles inside a `finally` block. Thrown from there, the listener's error would take
+    // the place of the error that aborted the operation, and the caller would never see what failed first.
+    if (transaction.aborted) {
+      logError(error);
+
+      return;
+    }
+
+    throw error;
   }
 }

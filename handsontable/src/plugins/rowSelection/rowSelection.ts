@@ -540,6 +540,9 @@ export class RowSelection extends BasePlugin {
     this.addHook('afterOnCellMouseDown', this.#onAfterOnCellMouseDown);
     this.addHook('beforeChange', this.#onBeforeChange);
     this.addHook('afterChange', this.#onAfterChange);
+    // A cell value layer (PendingChanges) holds `afterChange` back: an edit of the bound column still changes
+    // the selection the grid shows, and a value the layer gives up changes it back.
+    this.addHeldChangesListener(this.#onAfterChange);
     // An edit renders before `afterChange` runs; the header state must be dropped, and the bound
     // column's rows marked, before that render.
     this.addHook('beforeChangeRender', this.#onBeforeChangeRender);
@@ -2965,7 +2968,8 @@ export class RowSelection extends BasePlugin {
    * @param {string} source The change source.
    */
   #onAfterChange = (changes: Array<unknown[] | null> | null, source: string) => {
-    if (!changes) {
+    // A cell value layer writes the changes it held (a PendingChanges commit): they were heard when made.
+    if (!changes || this.hot._isReportingHeldChanges()) {
       return;
     }
 

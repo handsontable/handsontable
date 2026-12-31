@@ -356,6 +356,30 @@ Tests: `dataMap/__tests__/dataMap.unit.js` pins the guard against a hand-built c
 renders, so the per-row probe alone would make any value come out right and the column probe would go
 untested), and `tests/e2e/sort-value-getter-guard.spec.ts` pins the viewport split in a real browser.
 
+**The gather runs inside `this.hot._runOnCommittedValues('sort', …)`, once per sort, around every sorted
+column's read.** With a value overlay that sends sorting to committed values (PendingChanges) the sort
+ignores pending edits, so an edited row keeps its place until `commit()`. It is also what keeps the fast
+loop: while an overlay is registered `DataMap#getAtColumnForRows()` turns the loop off (the loop reads the
+source rows directly and would miss the overlay), and the wrap suspends the overlay for the gather, so the
+guard above is back to its usual answer. Without the wrap a sort under PendingChanges took the per-cell
+path for every cell. Rules: keep the wrap around the gather only, not the comparators or the sort hooks
+(the comparators get plain values, and `beforeColumnSort` / `afterColumnSort` are application code that
+must see the pending layer); keep it one call for all sort configs, so the overlay is asked once per sort,
+not once per column; and with no overlay it is a plain call (one `null` check). The re-sort on commit is
+PendingChanges' side (`../pendingChanges/AGENTS.md`, "Sorting, filters and summaries"): it calls
+`sort(getSortConfig())` through `getPlugin()`, and this plugin never names PendingChanges. Pinned by
+`__tests__/committedReads.unit.js` (committed order, an overlay that keeps sorting on pending values, and
+the fast loop taken under an overlay).
+
+The performance guard is `performance-tests/scenarios/sorting-pending-changes`: the `sorting` scenario's
+grid (100000 x 100) with PendingChanges on and one pending edit in the sorted column, so the gather runs
+while the overlay holds a value. Local run on this branch (Apple M4 Pro, five iterations, 2026-12-08):
+hook time 35 ms for `sorting` and 35 ms for `sorting-pending-changes` (total 37 ms and 39 ms). An A/B over
+three interleaved rounds against two worktree builds measured the hook time of `sorting-pending-changes` at
+42 / 44 / 45 ms on the commit before the wrap (`dbad3d9b17`, the per-cell path) and 34 / 35 / 35 ms after
+it, with `sorting` at 34-35 ms on `develop`, before and after. So a regression of the wrap shows as
+`sorting-pending-changes` drifting about 25% away from `sorting`.
+
 ## Fixed rows are out of the sort by default, and the flag is grid-level (DEV-1713, DEV-59)
 
 Rows pinned by `fixedRowsTop` and `fixedRowsBottom` take no part in the sort. That landed in #12627
@@ -691,7 +715,10 @@ either group, or register the shortcut under another one, and that order breaks:
 ## Testing
 
 - `npm run test:e2e --prefix handsontable -- --testPathPattern='columnSorting'`
-- `npm run test:unit --prefix handsontable -- --testPathPattern='columnSorting'`
+- `npm run test:unit --prefix handsontable -- --testPathPattern='columnSorting'` (includes
+  `__tests__/committedReads.unit.js`, the committed-value gather).
+- Under PendingChanges, in a real browser: `tests/e2e/pending-changes-committed-views.spec.ts`; the
+  performance guard: `performance-tests/scenarios/sorting-pending-changes`.
 
 `__tests__/` has `a11y/`, `rtl/`, `sortFunction/` and a dedicated `keyboardShortcuts.spec.js` — a sorting
 change usually touches more than the main spec.
@@ -780,3 +807,12 @@ properties the previous one set (`ColumnStatesManager#updateAllColumnsProperties
 default of each one: `indicator`, `headerAction`, `sortEmptyCells` and `compareFunctionFactory`. A new key of the
 object form must be added there, or a sheet that leaves it out keeps the previous sheet's value. MultiColumnSorting
 inherits the override.
+
+## Rows a cell value layer keeps in place
+
+`sortByPresetSortStates()` asks `Core#_getRowsKeptInPlace('sort')` before it resets the sequence, and puts
+the rows it names back at the positions they held on screen (`keepRowsInPlace()` in `utils.ts`, one linear
+merge). PendingChanges names the rows inserted during a session: they have no committed values, so a sort
+would drop them to the end. The plugin never names PendingChanges, and with no layer the call is one `null`
+check. A cleared sort needs no such step: the unsorted order holds each kept row at its on-screen position,
+because an insert takes that position in it.

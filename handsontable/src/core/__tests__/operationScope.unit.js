@@ -13,6 +13,22 @@ describe('OperationScope', () => {
     scope.addSettleListener(transaction => settled.push(transaction));
   });
 
+  it('should tell an open transaction also while the scope is suppressed', () => {
+    expect(scope.isOpen()).toBe(false);
+
+    scope.run('batch', undefined, () => {
+      scope.suppress(() => {
+        expect(scope.isActive()).toBe(false);
+        expect(scope.isOpen()).toBe(true);
+      });
+    });
+
+    scope.suppress(() => {
+      expect(scope.isOpen()).toBe(false);
+    });
+    expect(scope.isOpen()).toBe(false);
+  });
+
   it('should open a transaction for the outermost operation and settle it when the operation returns', () => {
     const result = scope.run('change', 'edit', () => {
       expect(scope.isActive()).toBe(true);
@@ -534,5 +550,103 @@ describe('OperationScope', () => {
 
     expect(suppressedInside).toBe(true);
     expect(settled.map(transaction => transaction.name)).toEqual(['restore']);
+  });
+
+  describe('after-settle listeners', () => {
+    it('should run after every settle listener, also one added later', () => {
+      const order = [];
+
+      scope.addAfterSettleListener(() => order.push('after'));
+      scope.addSettleListener(() => order.push('late settle'));
+      scope.run('change', undefined, () => {});
+
+      expect(order).toEqual(['late settle', 'after']);
+      expect(settled.length).toBe(1);
+    });
+
+    it('should let a write made in an after-settle listener open a transaction of its own, after the first', () => {
+      const names = [];
+      const writeOnce = jest.fn(() => {
+        scope.removeAfterSettleListener(writeOnce);
+        scope.run('reply', undefined, () => {});
+      });
+
+      scope.addSettleListener(transaction => names.push(transaction.name));
+      scope.addAfterSettleListener(writeOnce);
+      scope.run('change', undefined, () => {});
+
+      expect(names).toEqual(['change', 'reply']);
+      expect(writeOnce).toHaveBeenCalledTimes(1);
+    });
+
+    it('should run the other after-settle listeners when one throws, and rethrow its error after them', () => {
+      const second = jest.fn();
+
+      scope.addAfterSettleListener(() => {
+        throw new Error('listener boom');
+      });
+      scope.addAfterSettleListener(second);
+
+      expect(() => scope.run('change', undefined, () => {})).toThrow('listener boom');
+      expect(second).toHaveBeenCalledTimes(1);
+      expect(settled.length).toBe(1);
+      expect(scope.isOpen()).toBe(false);
+    });
+
+    it('should let the error of the operation through when an after-settle listener throws too', () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const second = jest.fn();
+      const listenerError = new Error('listener boom');
+
+      scope.addAfterSettleListener(() => {
+        throw listenerError;
+      });
+      scope.addAfterSettleListener(second);
+
+      try {
+        expect(() => scope.run('change', undefined, () => {
+          throw new Error('operation boom');
+        })).toThrow('operation boom');
+        expect(second).toHaveBeenCalledTimes(1);
+        expect(settled.length).toBe(1);
+        expect(settled[0].aborted).toBe(true);
+        expect(scope.isOpen()).toBe(false);
+        // The listener's error is not lost: it is reported, since only one error can be thrown.
+        expect(consoleError).toHaveBeenCalledWith(listenerError);
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
+
+    it('should run after the settle listeners of a held transaction, when its last hold is released', () => {
+      const after = jest.fn(() => expect(settled.length).toBe(1));
+      let hold;
+
+      scope.addAfterSettleListener(after);
+      scope.run('change', undefined, () => {
+        hold = scope.hold();
+      });
+
+      expect(after).not.toHaveBeenCalled();
+
+      hold.release();
+
+      expect(after).toHaveBeenCalledTimes(1);
+    });
+
+    it('should stop calling a removed after-settle listener and call none after destroy', () => {
+      const removed = jest.fn();
+      const kept = jest.fn();
+
+      scope.addAfterSettleListener(removed);
+      scope.addAfterSettleListener(kept);
+      scope.removeAfterSettleListener(removed);
+      scope.run('change', undefined, () => {});
+      scope.destroy();
+      scope.run('change', undefined, () => {});
+
+      expect(removed).not.toHaveBeenCalled();
+      expect(kept).toHaveBeenCalledTimes(1);
+    });
   });
 });

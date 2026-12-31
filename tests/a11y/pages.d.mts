@@ -11,6 +11,7 @@ export type A11yState =
   | 'selection-key'
   | 'selection-hover'
   | 'async-pending'
+  | 'pending-changes'
   | 'formula-suggestions'
   | 'formula-function-help'
   | 'formula-error-range'

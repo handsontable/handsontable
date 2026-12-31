@@ -1,3 +1,5 @@
+import { countLowerIndexes, getFirstInsertedIndex } from '../translations/indexShift';
+
 /**
  * A source record followed by its physical row while something waits on it (a change that waits for its
  * validator, an editor that waits for the answer). `physicalRow` is `null` once a removal took the row.
@@ -51,30 +53,6 @@ export interface RecordTracker {
 }
 
 /**
- * Returns how many items of a sorted list are lower than a value.
- *
- * @param {number[]} sorted The list, in ascending order.
- * @param {number} value The value.
- * @returns {number}
- */
-function countLower(sorted: number[], value: number): number {
-  let low = 0;
-  let high = sorted.length;
-
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-
-    if (sorted[middle] < value) {
-      low = middle + 1;
-    } else {
-      high = middle;
-    }
-  }
-
-  return low;
-}
-
-/**
  * Creates a tracker that keeps the physical row of each followed record current on the index mapper's
  * `indexesInserted` and `indexesRemoved` local hooks. A row a removal takes leaves its record with a `null`
  * physical row. The tracker listens only while it follows a record, so an idle grid pays nothing, and an
@@ -125,7 +103,7 @@ export function createRecordTracker(getIndexMapper: () => TrackedIndexMapper): R
     }
 
     const rowsBefore = listenedMapper!.getNumberOfIndexes() - insertedIndexes.length;
-    const firstRow = mode === 'end' ? Math.min(insertedIndexes[0] + 1, rowsBefore) : insertedIndexes[0];
+    const firstRow = getFirstInsertedIndex(insertedIndexes, mode, rowsBefore);
     const amount = insertedIndexes.length;
 
     holds.forEach((_, record) => {
@@ -153,7 +131,7 @@ export function createRecordTracker(getIndexMapper: () => TrackedIndexMapper): R
         return;
       }
 
-      const lower = countLower(sorted, record.physicalRow);
+      const lower = countLowerIndexes(sorted, record.physicalRow);
       const isRemoved = sorted[lower] === record.physicalRow;
 
       if (isRemoved || lower > 0) {

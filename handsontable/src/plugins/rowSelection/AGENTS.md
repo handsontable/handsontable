@@ -193,6 +193,11 @@ from a "select all" checkbox (PRO-87, modeled on AG Grid's `rowSelection`). Read
 
 ## A checkbox column as the selection (`checkboxLocation: { column }`)
 
+With PendingChanges an edit of the bound column holds `afterChange` back until the commit, so `#onAfterChange`
+is also added with `addHeldChangesListener()`: the selection follows the value the grid shows (a `selectRows()`
+returns `true` and reports `api` at once, a discard deselects again), and the commit's `afterChange` is
+skipped (`_isReportingHeldChanges()`), as it was heard when made.
+
 `getBoundColumn()` resolves the column (a `data` prop through `propToCol()`, or a physical index through
 `toVisualColumn()`); a column that is not `type: 'checkbox'` warns once and falls back to the row header
 location. The warning is skipped once the grid settings no longer turn the plugin on: an

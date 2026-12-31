@@ -72,6 +72,7 @@ export const PLUGIN_COVERAGE = {
   nestedRows: { pages: ['nested-rows'] },
   notification: { pages: ['notification'] },
   pagination: { pages: ['pagination'] },
+  pendingChanges: { pages: ['pending-changes'] },
   rowSelection: { pages: ['row-selection'] },
   search: { none: 'adds a class to matching cells and draws no element of its own' },
   selectionHandles: { pages: ['selection-handles'] },

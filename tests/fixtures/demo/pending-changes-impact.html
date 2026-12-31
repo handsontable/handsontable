@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Handsontable e2e fixture - pending changes and their impact</title>
+  <link rel="stylesheet" href="/handsontable/styles/handsontable.min.css">
+  <script>
+    // Theme and bundle come from the ?theme=/?bundle= query params set by the Playwright
+    // projects, mapped through fixed allowlists to LITERALS so a crafted param can never be
+    // reflected into the document. An ABSENT param keeps the default (main / plain UMD) so the
+    // fixture stays browsable by hand; an unknown value THROWS rather than falling back: a typo
+    // in the project config must be one red leg, never a silently mislabeled green one.
+    const htParams = new URLSearchParams(location.search);
+
+    // `Object.hasOwn`, not a bare lookup: a plain object inherits `constructor`, `toString` and
+    // `__proto__`, so `?theme=constructor` would resolve to a truthy inherited value, sail past the
+    // guard below and be written into the document. Only the map's own keys are allowed.
+    const htPick = (map, value, fallback, label) => {
+      const key = value ?? fallback;
+
+      if (!Object.hasOwn(map, key)) {
+        throw new Error('Unknown ?' + label + '= value: ' + JSON.stringify(value));
+      }
+
+      return map[key];
+    };
+
+    window.htTheme = htPick(
+      { main: 'main', horizon: 'horizon', classic: 'classic' }, htParams.get('theme'), 'main', 'theme');
+    window.htBundle = htPick(
+      { umd: 'handsontable.js', 'full-min': 'handsontable.full.min.js' }, htParams.get('bundle'), 'umd', 'bundle');
+    // `?renderMode=onChange` repaints only the cells marked changed.
+    window.htRenderMode = htPick(
+      { always: undefined, onChange: 'onChange' }, htParams.get('renderMode'), 'always', 'renderMode');
+    // `?narrow=1` makes the order value column 80px wide.
+    window.htNarrow = htPick({ 0: false, 1: true }, htParams.get('narrow'), '0', 'narrow');
+    // `?rows=exact` gives every row an exact height (`rowHeights: 40`), which moves the cell's nodes into
+    // the `.htCellClip` wrapper.
+    window.htRowHeights = htPick({ auto: undefined, exact: 40 }, htParams.get('rows'), 'auto', 'rows');
+
+    // Written into <head> so the themed stylesheet is present before first render.
+    document.write('<link rel="stylesheet" href="/handsontable/styles/ht-theme-' + window.htTheme + '.min.css">');
+  </script>
+  <style> body { font-family: sans-serif; margin: 1rem; } </style>
+  <script src="/tests/fixtures/demo/test-license-key.js"></script>
+</head>
+<body>
+  <!--
+    Fixture for the impact of pending changes (`pendingChanges: { showImpact: true }`). One grid over
+    `window.appData`, array rows `[Item, Qty, Unit price, Order value, Status]`: three orders whose `Order value`
+    is `=B*C` in a currency format (Bolts 50 x $2, Nuts 120 x $1.50, Washers 80 x $0.25), a `Total` row whose
+    `Order value` is `=SUM(D1:D3)`, and a `Status` column that declares `dependsOn: [1]` and computes `Bulk`
+    above 100 pieces, `Standard` otherwise, with a `valueGetter`. The order value and status columns are
+    read-only. HyperFormula is loaded as an external script on the base-bundle leg only (the full bundle carries
+    it). Cells carry data-testid="cell-<row>-<col>" by visual position.
+  -->
+  <div id="grid" data-testid="grid"></div>
+
+  <script>
+    if (window.htBundle === 'handsontable.js') {
+      document.write('<scr' + 'ipt src="/tests/node_modules/hyperformula/dist/hyperformula.full.min.js"></scr' + 'ipt>');
+    }
+  </script>
+  <script>
+    document.write('<scr' + 'ipt src="/handsontable/dist/' + window.htBundle + '"></scr' + 'ipt>');
+  </script>
+  <script>
+    window.appData = [
+      ['Bolts', 50, 2, '=B1*C1', null],
+      ['Nuts', 120, 1.5, '=B2*C2', null],
+      ['Washers', 80, 0.25, '=B3*C3', null],
+      ['Total', null, null, '=SUM(D1:D3)', null],
+    ];
+
+    const currency = { style: 'currency', currency: 'USD', minimumFractionDigits: 2 };
+    const container = document.getElementById('grid');
+
+    container.className = `ht-theme-${window.htTheme}`;
+
+    try {
+      const hot = new Handsontable(container, {
+        data: window.appData,
+        formulas: { engine: HyperFormula },
+        colHeaders: ['Item', 'Qty', 'Unit price', 'Order value', 'Status'],
+        columns: [
+          {},
+          { type: 'numeric' },
+          { type: 'numeric', numericFormat: currency },
+          { type: 'numeric', numericFormat: currency, readOnly: true },
+          {
+            readOnly: true,
+            dependsOn: [1],
+            valueGetter(value, row) {
+              const qty = this.getDataAtCell(row, 1);
+
+              if (typeof qty !== 'number') {
+                return null;
+              }
+
+              return qty > 100 ? 'Bulk' : 'Standard';
+            },
+          },
+        ],
+        colWidths: [100, 80, 100, window.htNarrow ? 80 : 180, 160],
+        rowHeights: window.htRowHeights,
+        rowHeaders: true,
+        width: 760,
+        height: 240,
+        renderMode: window.htRenderMode,
+        pendingChanges: { showImpact: true },
+        afterRenderer(td, row, col) {
+          td.setAttribute('data-testid', `cell-${row}-${col}`);
+        },
+        licenseKey: window.htTestLicenseKey,
+      });
+
+      window.hot = hot;
+    } catch (error) {
+      window.htBuildError = String(error && error.stack || error);
+    }
+  </script>
+</body>
+</html>

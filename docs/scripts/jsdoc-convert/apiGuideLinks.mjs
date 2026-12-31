@@ -73,6 +73,7 @@ export const apiGuideLinks = {
   'nestedRows.md': 'guides/rows/row-parent-child/row-parent-child.md',
   'notification.md': 'guides/dialog/notification/notification.md',
   'pagination.md': 'guides/rows/rows-pagination/rows-pagination.md',
+  'pendingChanges.md': 'guides/data-management/pending-changes/pending-changes.md',
   'rowSelection.md': 'guides/rows/row-selection/row-selection.md',
   'search.md': 'guides/navigation/searching-values/searching-values.md',
   'selectionHandles.md': 'guides/cell-features/selection/selection.md',

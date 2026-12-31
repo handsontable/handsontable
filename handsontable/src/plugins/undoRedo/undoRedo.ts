@@ -1,6 +1,6 @@
 import type { HotInstance } from '../../core/types';
 import type { OperationTransaction } from '../../core/operationScope';
-import type { JournalOp } from '../../dataMap/dataJournal';
+import { stripOverlayChanges, type JournalOp } from '../../dataMap/dataJournal';
 import { BasePlugin } from '../base';
 import { Hooks } from '../../core/hooks';
 import { deepClone } from '../../helpers/object';
@@ -71,6 +71,43 @@ Hooks.getSingleton().register('beforeUndo');
 Hooks.getSingleton().register('afterUndo');
 Hooks.getSingleton().register('beforeRedo');
 Hooks.getSingleton().register('afterRedo');
+
+/**
+ * What a transaction that ends a step group takes in when its step is recorded.
+ */
+interface GroupMerge {
+  /**
+   * The group.
+   */
+  group: object;
+  /**
+   * The journal entries the transaction had recorded when it asked for the merge. The cell changes a value
+   * overlay took in them belong to the layer the group was recorded over, like the ones in the group's own
+   * steps, so they are left out of the merged step. What the transaction records later is kept.
+   */
+  earlierEntries: ReadonlySet<JournalOp>;
+  /**
+   * The last of those entries, which can still grow: a later cell write may join it.
+   */
+  lastEarlierEntry: JournalOp | undefined;
+  /**
+   * How many cell changes that last entry held when the transaction asked.
+   */
+  lastEarlierChanges: number;
+}
+
+/**
+ * Returns a transaction's journal without the cell changes a value overlay took before the transaction asked
+ * to end a step group. Entries are shared unless changes were taken out of them.
+ *
+ * @param {JournalOp[]} journal The journal of the transaction (and of the ones that joined it).
+ * @param {GroupMerge} merge What the transaction recorded when it asked.
+ * @returns {JournalOp[]}
+ */
+function stripEarlierOverlayChanges(journal: JournalOp[], merge: GroupMerge): JournalOp[] {
+  return stripOverlayChanges(journal, (op, delta, index) => !merge.earlierEntries.has(op) ||
+    index >= (op === merge.lastEarlierEntry ? merge.lastEarlierChanges : op.changes.length));
+}
 
 /**
  * Tells whether a value is a non-null object.
@@ -277,6 +314,35 @@ export class UndoRedo extends BasePlugin {
    * run. It runs once the last pending transaction settles.
    */
   #owesColumnsCheck = false;
+
+  /**
+   * The change sources another plugin asked never to record: writes that are not the user's actions. Kept
+   * while the plugin is disabled, because the plugin that added one adds it once, when it is enabled itself.
+   */
+  #unrecordedSources = new Set<string>();
+
+  /**
+   * The open step group, or `null`. A plain object used as an identity: every step recorded while it is open
+   * is tagged with it, and the tagged steps are the top run of the undo stack (and, once undone, the bottom
+   * run of the redo stack), so they can be replaced by one step or removed without leaving a hole.
+   */
+  #stepGroup: object | null = null;
+
+  /**
+   * The group each tagged step belongs to. A step keeps its tag when it moves between the stacks.
+   */
+  #stepGroups = new WeakMap<object, object>();
+
+  /**
+   * The group each transaction closed while it ran (`_closeStepGroup()`): its own step still belongs to it.
+   */
+  #closedGroups = new WeakMap<OperationTransaction, object>();
+
+  /**
+   * The group each transaction's step takes in when it is recorded (`_mergeStepGroup()`), with the part of
+   * the transaction's own journal that was written before it asked.
+   */
+  #mergingGroups = new WeakMap<OperationTransaction, GroupMerge>();
 
   /**
    * The flag that determines if new actions should be ignored.
@@ -565,7 +631,7 @@ export class UndoRedo extends BasePlugin {
    * @param {string} [source] Source of the action. It is defined just for more general actions (not related to plugins).
    */
   done(wrappedAction: Function, source?: string) {
-    if (this.#ignoreNewActions || BLOCKED_SOURCES.has(source)) {
+    if (this.#ignoreNewActions || this.#isBlockedSource(source)) {
       return;
     }
 
@@ -751,6 +817,282 @@ export class UndoRedo extends BasePlugin {
   }
 
   /**
+   * Makes a change source one that never records an undo step, the way the grid's own `auto` rows do not.
+   * It is judged by the source of the outermost operation: such a write made inside another action is part
+   * of that action's step. As for `auto`, a row or column such a write adds or removes anywhere but at the
+   * end of its axis drops the history.
+   *
+   * @private
+   * @param {string} source The change source.
+   */
+  _addUnrecordedSource(source: string): void {
+    this.#unrecordedSources.add(source);
+  }
+
+  /**
+   * Takes back {@link UndoRedo#_addUnrecordedSource}.
+   *
+   * @private
+   * @param {string} source The change source.
+   */
+  _removeUnrecordedSource(source: string): void {
+    this.#unrecordedSources.delete(source);
+  }
+
+  /**
+   * Opens a step group: every step recorded from now on belongs to it, until it is closed, merged or dropped.
+   * Does nothing while a group is open, or while the plugin is disabled. A history reset does not close it:
+   * what is recorded after the reset still belongs to it.
+   *
+   * A group that was closed with its steps left on the stacks is opened again, not replaced by a new one,
+   * in two cases: when `step` is one of its steps (the caller reopens the group because an undo or a redo of
+   * that step brought its state back), and when the operation that runs now is the one that closed it.
+   *
+   * @private
+   * @param {object} [step] A step whose group is to be opened again, when it has one.
+   */
+  _beginStepGroup(step?: unknown): void {
+    if (!this.enabled || this.#stepGroup !== null) {
+      return;
+    }
+
+    const transaction = this.hot._getOperationScope().current();
+    const ofStep = isRecord(step) ? this.#stepGroups.get(step) : undefined;
+    const closedHere = transaction === null ? undefined : this.#closedGroups.get(transaction);
+
+    this.#stepGroup = ofStep ?? closedHere ?? {};
+  }
+
+  /**
+   * Closes the open step group and leaves its steps where they are, still its own: what is recorded from now
+   * on belongs to no group. The step of the operation that runs now is the group's last one. Used when the
+   * caller has nothing left for the group to end (a session with nothing pending anymore), so that later
+   * steps are not removed or merged with it. Does nothing with no group open.
+   *
+   * @private
+   */
+  _closeStepGroup(): void {
+    const group = this.#stepGroup;
+    const transaction = this.hot._getOperationScope().current();
+
+    this.#stepGroup = null;
+
+    if (group !== null && transaction !== null) {
+      this.#closedGroups.set(transaction, group);
+    }
+  }
+
+  /**
+   * Closes the open step group and removes its steps from both stacks, without undoing them: the caller put
+   * the grid back itself, and what it left of the group's changes becomes a change made outside any step.
+   * The stack hooks announce it, and cannot veto it. When the grid then has another row or column count, or
+   * other index maps, than before the group's first step, the older steps no longer describe it and the
+   * whole history is dropped. Does nothing with no group open.
+   *
+   * @private
+   * @fires Hooks#beforeUndoStackChange
+   * @fires Hooks#afterUndoStackChange
+   * @fires Hooks#beforeRedoStackChange
+   * @fires Hooks#afterRedoStackChange
+   */
+  _dropStepGroup(): void {
+    const group = this.#stepGroup;
+
+    this.#stepGroup = null;
+
+    if (group !== null) {
+      this.#dropGroupSteps(group);
+    }
+  }
+
+  /**
+   * Closes the open step group and makes the operation that runs now end it: when that operation's step is
+   * recorded, the group's steps at the top of the undo stack are replaced by it. The one step that results
+   * starts where the group's first step started and holds every data change the group made, without the cell
+   * changes a value overlay took in the group's steps (they never reached the data source). Its undo is the
+   * undo of every step it took in, from the last to the first.
+   *
+   * Call it inside an operation, before the operation changes anything it wants in the step as its own:
+   * the cell changes a value overlay took in the operation before the call are left out too, as the group's
+   * are (an edit made earlier in the `batch()` that ends the group). The merge waits for the operation's
+   * step: an operation that settles later (a write of it waits for a validator) merges then, and one that
+   * records no step drops the group's steps the way {@link UndoRedo#_dropStepGroup} does. So does a call made
+   * outside any operation. Does nothing with no group open.
+   *
+   * @private
+   * @fires Hooks#beforeUndoStackChange
+   * @fires Hooks#afterUndoStackChange
+   * @fires Hooks#beforeRedoStackChange
+   * @fires Hooks#afterRedoStackChange
+   */
+  _mergeStepGroup(): void {
+    const group = this.#stepGroup;
+    const transaction = this.hot._getOperationScope().current();
+
+    this.#stepGroup = null;
+
+    if (group === null) {
+      return;
+    }
+
+    if (transaction === null) {
+      this.#dropGroupSteps(group);
+
+      return;
+    }
+
+    const lastEntry = transaction.journal[transaction.journal.length - 1];
+
+    this.#mergingGroups.set(transaction, {
+      group,
+      earlierEntries: new Set(transaction.journal),
+      lastEarlierEntry: lastEntry,
+      lastEarlierChanges: lastEntry?.type === 'cells' ? lastEntry.changes.length : 0,
+    });
+  }
+
+  /**
+   * Returns the records of a group's steps at the top of the undo stack, the oldest first.
+   *
+   * @param {object} [group] The group.
+   * @returns {StepRecord[]} An empty list for no group.
+   */
+  #readGroupRun(group: object | undefined): StepRecord[] {
+    const run: StepRecord[] = [];
+
+    if (group === undefined) {
+      return run;
+    }
+
+    const count = this.#countGroupRun(this.doneActions, group, true);
+
+    for (let index = this.doneActions.length - count; index < this.doneActions.length; index += 1) {
+      const step = this.doneActions[index];
+      const record = isRecord(step) ? this.#records.get(step) : undefined;
+
+      // Every tagged step has a record: only a recorded step is tagged.
+      if (record !== undefined) {
+        run.push(record);
+      }
+    }
+
+    return run;
+  }
+
+  /**
+   * Counts the steps of a group at one end of a stack: the top of the undo stack, the bottom of the redo
+   * stack. A legacy `done()` action is never tagged, so it ends the run.
+   *
+   * @param {Array} stack The stack.
+   * @param {object} group The group.
+   * @param {boolean} fromTop `true` to count down from the top.
+   * @returns {number}
+   */
+  #countGroupRun(stack: unknown[], group: object, fromTop: boolean): number {
+    let count = 0;
+
+    while (count < stack.length) {
+      const step = stack[fromTop ? stack.length - 1 - count : count];
+
+      if (!isRecord(step) || this.#stepGroups.get(step) !== group) {
+        break;
+      }
+
+      count += 1;
+    }
+
+    return count;
+  }
+
+  /**
+   * Tells whether a stack holds a step of a group.
+   *
+   * @param {Array} stack The stack.
+   * @param {object} group The group.
+   * @returns {boolean}
+   */
+  #holdsGroupStep(stack: unknown[], group: object): boolean {
+    return stack.some(step => isRecord(step) && this.#stepGroups.get(step) === group);
+  }
+
+  /**
+   * Removes a group's steps from both stacks and makes the current grid state the one the next step starts
+   * from, or drops the history when the grid no longer has the shape the older steps were recorded on.
+   *
+   * @param {object} group The group.
+   */
+  #dropGroupSteps(group: object) {
+    const undoCount = this.#countGroupRun(this.doneActions, group, true);
+    const redoCount = this.#countGroupRun(this.undoneActions, group, false);
+    const firstIndex = this.doneActions.length - undoCount;
+    const firstStep = this.doneActions[firstIndex];
+    const baseline = isRecord(firstStep) ? this.#records.get(firstStep)?.before : undefined;
+
+    this.#dropFromStack(this.doneActions, undoCount, 'beforeUndoStackChange', 'afterUndoStackChange', firstIndex);
+
+    // A stack-change listener can destroy the grid, which clears `this.hot` and the stacks.
+    if (!this.hot) {
+      return;
+    }
+
+    this.#dropFromStack(this.undoneActions, redoCount, 'beforeRedoStackChange', 'afterRedoStackChange');
+
+    if (!this.hot) {
+      return;
+    }
+
+    // A legacy `done()` action ends a run, so a step of the group can sit under one. It cannot be taken out
+    // without leaving a hole, and left there it would be undone or redone against a grid the caller put
+    // back itself: the undo of a row insert whose row is gone already removes another record.
+    if (this.#holdsGroupStep(this.doneActions, group) || this.#holdsGroupStep(this.undoneActions, group)) {
+      this.#resetHistory();
+
+      return;
+    }
+
+    // `#columnProps` needs no reset here: every settings update drops it while both stacks are empty
+    // (`#dropSteps()` from `updatePlugin()`), before anything compares it.
+    this.#followDroppedGroup(baseline);
+  }
+
+  /**
+   * After a group's steps were removed: what stays of them in the grid is a change made outside any step.
+   * It is judged against the state before the group's first step, the one the older steps lead up to, and
+   * the next step then starts from the grid as it is. While a transaction is pending the base state stays:
+   * it is where that transaction's step starts.
+   *
+   * @param {GridStateSnapshot} [baseline] The state before the group's first step, when it had one on the
+   *   undo stack.
+   */
+  #followDroppedGroup(baseline: GridStateSnapshot | undefined) {
+    const current = this.#tracker?.capture() ?? null;
+
+    if (current === null) {
+      return;
+    }
+
+    if (baseline !== undefined) {
+      this.#detectStructureChange(current, baseline);
+    }
+
+    // A history reset above cleared the pending transactions too, and the next one captures the state anyway.
+    if (this.#pending.size === 0) {
+      this.#lastState = current;
+    }
+  }
+
+  /**
+   * Tells whether a change source never records a step: one of `BLOCKED_SOURCES`, or one another plugin
+   * added.
+   *
+   * @param {string} [source] The change source.
+   * @returns {boolean}
+   */
+  #isBlockedSource(source: string | undefined): boolean {
+    return BLOCKED_SOURCES.has(source) || (source !== undefined && this.#unrecordedSources.has(source));
+  }
+
+  /**
    * Pops the step at the top of a stack, announcing the change through the stack's two hooks.
    *
    * @param {Array} stack The stack.
@@ -836,13 +1178,20 @@ export class UndoRedo extends BasePlugin {
 
   /**
    * Puts a step on the undo stack and clears the redo stack, announcing both changes. A
-   * `beforeUndoStackChange` listener returning `false` keeps the step off the stack.
+   * `beforeUndoStackChange` listener returning `false` keeps the step off the stack. A recorded step pushed
+   * while a step group is open is tagged with it.
    *
    * @param {*} step The step.
    * @param {string} [source] The source of the change the step records.
+   * @param {number} [replaces=0] How many steps at the top of the stack the step takes the place of: the
+   *   steps of the group it merged.
+   * @param {object|null} [group] The group to tag the step with. A step that merged a group is in none:
+   *   a group opened while it ran starts after it.
    * @returns {boolean} `true` when the step was stacked.
    */
-  #pushStep(step: unknown, source: string | undefined): boolean {
+  #pushStep(
+    step: unknown, source: string | undefined, replaces = 0, group: object | null = this.#stepGroup,
+  ): boolean {
     const doneActionsCopy = this.#copyForStackHooks(this.doneActions, 'beforeUndoStackChange', 'afterUndoStackChange');
 
     // A listener of any hook below can destroy the grid, which clears `this.hot` and the stacks.
@@ -856,7 +1205,13 @@ export class UndoRedo extends BasePlugin {
     // Taken before the push, as it always was. The redo stack is empty after the first step of a run.
     const undoneActionsCopy = this.undoneActions.slice();
 
-    this.doneActions.push(step);
+    this.doneActions.splice(this.doneActions.length - replaces, replaces, step);
+
+    // A legacy `done()` action has no record, so it is never part of a group.
+    if (group !== null && isRecord(step) && this.#records.has(step)) {
+      this.#stepGroups.set(step, group);
+    }
+
     // A step of the legacy `done()` opens no transaction, so the rows are copied here.
     this.#ensureDatasetRows();
     this.#trimUndoStack();
@@ -944,18 +1299,20 @@ export class UndoRedo extends BasePlugin {
   }
 
   /**
-   * Drops the first `count` steps of a stack, announcing the change through the stack's two hooks.
+   * Drops `count` steps of a stack from `start`, announcing the change through the stack's two hooks.
    *
    * @param {Array} stack The stack.
    * @param {number} count How many steps to drop.
    * @param {string} beforeHook The hook fired before the change.
    * @param {string} afterHook The hook fired after the change.
+   * @param {number} [start=0] The index of the first step to drop.
    */
   #dropFromStack(
     stack: unknown[],
     count: number,
     beforeHook: 'beforeUndoStackChange' | 'beforeRedoStackChange',
     afterHook: 'afterUndoStackChange' | 'afterRedoStackChange',
+    start = 0,
   ) {
     if (count <= 0 || stack.length === 0) {
       return;
@@ -964,7 +1321,7 @@ export class UndoRedo extends BasePlugin {
     const stackCopy = this.#copyForStackHooks(stack, beforeHook, afterHook);
 
     if (stackCopy === null) {
-      stack.splice(0, count);
+      stack.splice(start, count);
 
       return;
     }
@@ -975,7 +1332,7 @@ export class UndoRedo extends BasePlugin {
       return;
     }
 
-    stack.splice(0, count);
+    stack.splice(start, count);
     this.hot.runHooks(afterHook, stackCopy, stack.slice());
   }
 
@@ -990,12 +1347,26 @@ export class UndoRedo extends BasePlugin {
    */
   #findHost(): OperationTransaction | undefined {
     for (const transaction of this.#pending) {
-      if (transaction.holds > 0 && transaction.journal.length > 0 && !this.#isUnrecorded(transaction)) {
+      if (transaction.holds > 0 && this.#hasOpenStep(transaction) && !this.#isUnrecorded(transaction)) {
         return transaction;
       }
     }
 
     return undefined;
+  }
+
+  /**
+   * Tells whether a transaction that is still running already has a part of its step that nothing else may
+   * come between: a change it journaled, or a step group it ends (`_mergeStepGroup()`). The group's steps
+   * sit at the top of the undo stack until the transaction's own step takes them in, so a step recorded
+   * meanwhile would land on top of them and leave them behind as steps of their own, and an undo would take
+   * one of them out from under the merge.
+   *
+   * @param {OperationTransaction} transaction The transaction.
+   * @returns {boolean}
+   */
+  #hasOpenStep(transaction: OperationTransaction): boolean {
+    return transaction.journal.length > 0 || this.#mergingGroups.has(transaction);
   }
 
   /**
@@ -1008,7 +1379,7 @@ export class UndoRedo extends BasePlugin {
    */
   #hasHeldChange(): boolean {
     for (const transaction of this.#pending) {
-      if (transaction.holds > 0 && transaction.journal.length > 0) {
+      if (transaction.holds > 0 && this.#hasOpenStep(transaction)) {
         return true;
       }
     }
@@ -1024,7 +1395,7 @@ export class UndoRedo extends BasePlugin {
    * @returns {boolean}
    */
   #isUnrecorded(transaction: OperationTransaction): boolean {
-    return this.#ignoredTransactions.has(transaction) || BLOCKED_SOURCES.has(transaction.source);
+    return this.#ignoredTransactions.has(transaction) || this.#isBlockedSource(transaction.source);
   }
 
   /**
@@ -1085,9 +1456,10 @@ export class UndoRedo extends BasePlugin {
    * settings update disables and enables again keeps its map names, so it drops nothing.
    *
    * @param {GridStateSnapshot} [current] The grid state now, when the caller captured it already.
+   * @param {GridStateSnapshot|null} [lastState] The state to compare with, when it is not the last recorded
+   *   one.
    */
-  #detectStructureChange(current = this.#tracker?.capture() ?? null) {
-    const lastState = this.#lastState;
+  #detectStructureChange(current = this.#tracker?.capture() ?? null, lastState = this.#lastState) {
 
     if (current === null || lastState === null) {
       return;
@@ -1428,6 +1800,7 @@ export class UndoRedo extends BasePlugin {
     this.#tracker?.destroy();
     this.#tracker = null;
     this.#lastState = null;
+    this.#stepGroup = null;
     this.#datasetRows = null;
     this.#datasetArray = null;
     this.#pending.clear();
@@ -1549,6 +1922,8 @@ export class UndoRedo extends BasePlugin {
     const tracker = this.#tracker;
     const joined = this.#joined.get(transaction) ?? [];
     const isUnrecorded = this.#isUnrecorded(transaction);
+    const merge = this.#mergingGroups.get(transaction);
+    const mergedGroup = merge?.group;
 
     this.#pending.delete(transaction);
     this.#joined.delete(transaction);
@@ -1569,6 +1944,13 @@ export class UndoRedo extends BasePlugin {
         return;
       }
 
+      // The host's step is the one this transaction's changes end up in, so it ends the group. A host
+      // that ends a group already keeps it: a group opened after that one closed recorded nothing on the
+      // stack, because every step made while the host waits joins the host.
+      if (merge !== undefined && !this.#mergingGroups.has(host)) {
+        this.#mergingGroups.set(host, merge);
+      }
+
       // The ones that joined an unrecorded transaction go on to the host.
       this.#joined.set(host, hostJoined.concat(isUnrecorded ? joined : [transaction, ...joined]));
 
@@ -1576,7 +1958,7 @@ export class UndoRedo extends BasePlugin {
     }
 
     const after = tracker.capture();
-    const before = this.#lastState ?? after;
+    const ownBefore = this.#lastState ?? after;
     const group = this.#mergeJoined(transaction, joined);
 
     this.#lastState = after;
@@ -1589,27 +1971,56 @@ export class UndoRedo extends BasePlugin {
         this.#resetHistory();
       }
 
+      this.#dropMergedGroup(mergedGroup);
+
       return;
     }
 
     if (
-      (group.journal.length === 0 && after === before) ||
+      (group.journal.length === 0 && after === ownBefore) ||
       this.#openEpochs.get(transaction) !== this.#epoch
     ) {
+      this.#dropMergedGroup(mergedGroup);
+
       return;
     }
 
-    const { step, selection } = createStep(this.hot, group, before, this.#selectionsBefore.get(transaction));
+    // The steps of the group this transaction ends become part of its step: the step starts where the
+    // first of them started, and replays their journals before its own. A journal is replayed against the
+    // grid the entries before it left, and the undo stack is in that order, so the journals joined in stack
+    // order are one valid journal.
+    const run = this.#readGroupRun(mergedGroup);
+    const before = run.length === 0 ? ownBefore : run[0].before;
+    const ownJournal = merge === undefined ? group.journal : stripEarlierOverlayChanges(group.journal, merge);
+    const journal = run.length === 0 ?
+      ownJournal : run.flatMap(record => stripOverlayChanges(record.journal)).concat(ownJournal);
+    const { step, selection } = createStep(
+      this.hot, journal === group.journal ? group : { ...group, journal }, before,
+      this.#selectionsBefore.get(transaction));
 
     this.#records.set(step, {
       epoch: this.#epoch,
       before,
       after,
-      journal: group.journal,
+      journal,
       selection,
     });
 
-    if (!this.#pushStep(step, transaction.source) || !this.hot) {
+    // A step that merged a group is in none. Any other one is in the group its transaction closed, or in
+    // the open one.
+    const stepGroup = mergedGroup === undefined ? this.#closedGroups.get(transaction) ?? this.#stepGroup : null;
+
+    if (!this.#pushStep(step, transaction.source, run.length, stepGroup)) {
+      // The steps of a group that is closed must not stay behind as steps of their own.
+      if (this.hot) {
+        this.#dropMergedGroup(mergedGroup);
+      }
+
+      return;
+    }
+
+    // The last stack hook of the push can destroy the grid.
+    if (!this.hot) {
       return;
     }
 
@@ -1621,6 +2032,17 @@ export class UndoRedo extends BasePlugin {
       (this.#columnProps === null || this.#columnProps.length !== this.hot.columnIndexMapper.getNumberOfIndexes())
     ) {
       this.#columnProps = this.#readColumnProps();
+    }
+  }
+
+  /**
+   * Drops the steps of the group a transaction was to merge, when the transaction recorded no step.
+   *
+   * @param {object} [group] The group, when the transaction ended one.
+   */
+  #dropMergedGroup(group: object | undefined) {
+    if (group !== undefined) {
+      this.#dropGroupSteps(group);
     }
   }
 

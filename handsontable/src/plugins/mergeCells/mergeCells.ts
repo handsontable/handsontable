@@ -654,6 +654,9 @@ export class MergeCells extends BasePlugin {
     // `afterChange` after a validated paste. Made while the cut merge still exists, that selection
     // grows over the whole merge.
     this.addHook('afterChange', this.#onAfterPasteChange, -1);
+    // A cell value layer (PendingChanges) holds `afterChange` back: the paste and the fill still count.
+    this.addHeldChangesListener(this.#onAfterChange);
+    this.addHeldChangesListener(this.#onAfterPasteChange, -1);
     this.addHook('beforeDrawBorders', this.#onBeforeDrawAreaBorders);
     this.addHook('afterDrawSelection', this.#onAfterDrawSelection);
     this.addHook('beforeBeginEditing', this.#onBeforeBeginEditing);
