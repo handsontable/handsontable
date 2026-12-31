@@ -42,6 +42,12 @@ The fix is `_persistedMetaProps`:
 The set is created lazily — only matched cells pay for it. It is read as an **own** property only: an
 inherited set belongs to the column or grid layer, and a `delete` through the prototype chain would edit it.
 
+A query tests the visual rows only, so a match in a **trimmed** row (filtered out, or under a collapsed parent)
+would keep its mark past the next query. `#unmarkTrimmedRows()` clears those marks after the loop. It is skipped
+when no cell of the run reached the default callback: a query like that changes no marks in the visible rows
+either. With no visible rows no callback runs at all, and the marks are cleared.
+`__tests__/trimmedRows.unit.ts` pins both sides.
+
 ## `query()` stores meta for the matches only
 
 One `query()` used to call `getCellMeta()` twice per cell (once in `query()`, once in the default callback),
