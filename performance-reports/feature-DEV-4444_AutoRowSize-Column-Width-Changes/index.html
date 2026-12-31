@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance Report - PR #14747</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #1f2328;
+  background: #ffffff;
+  padding: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+a { color: #0969da; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.report-header {
+  border-bottom: 1px solid #d0d7de;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+}
+.report-header h1 {
+  font-size: 24px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.report-header .meta {
+  color: #656d76;
+  font-size: 13px;
+}
+
+/* Dashboard counters */
+.dashboard {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.counter-card {
+  flex: 1;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  padding: 12px 16px;
+  text-align: center;
+}
+.counter-card .count {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.counter-card .label {
+  font-size: 12px;
+  color: #656d76;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.counter-card.regression .count { color: #cf222e; }
+.counter-card.improvement .count { color: #1a7f37; }
+.counter-card.neutral .count { color: #656d76; }
+.counter-card.unknown .count { color: #9a6700; }
+
+/* Filter + sort bar */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.filter-group, .sort-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.controls label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #656d76;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #1f2328;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.btn:hover { background: #eaeef2; }
+.btn.active {
+  background: #0969da;
+  color: #ffffff;
+  border-color: #0969da;
+}
+
+/* Scenario cards */
+.scenario-card {
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+.scenario-card.regression { border-left: 3px solid #cf222e; }
+.scenario-card.improvement { border-left: 3px solid #1a7f37; }
+.scenario-card.neutral-up { border-left: 3px solid #bf8700; }
+.scenario-card.neutral-down { border-left: 3px solid #0969da; }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  cursor: pointer;
+  user-select: none;
+  background: #f6f8fa;
+}
+.card-header:hover { background: #eaeef2; }
+.card-header h3 {
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-header .arrow {
+  display: inline-block;
+  transition: transform 0.15s;
+  font-size: 12px;
+  color: #656d76;
+}
+.card-header .arrow.open { transform: rotate(90deg); }
+/* Keeps the badge and the baseline-spread note together on the right, so the header stays a
+   two-part flex layout however many notes are attached. */
+.card-header .header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.card-header .baseline-spread {
+  font-size: 12px;
+  color: #656d76;
+  white-space: nowrap;
+}
+
+/* Change badge */
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.regression { background: #ffebe9; color: #cf222e; }
+.badge.improvement { background: #dafbe1; color: #1a7f37; }
+.badge.neutral-up { background: #fff8c5; color: #bf8700; }
+.badge.neutral-down { background: #ddf4ff; color: #0969da; }
+.badge.neutral { background: #f6f8fa; color: #656d76; }
+.badge.unknown { background: #f6f8fa; color: #656d76; }
+
+/* Card body */
+.card-body {
+  padding: 16px;
+  display: none;
+  border-top: 1px solid #d0d7de;
+}
+.card-body.open { display: block; }
+
+/* Quick metrics row */
+.quick-metrics {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.quick-metric {
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+}
+.quick-metric .metric-label {
+  font-size: 11px;
+  color: #656d76;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.quick-metric .metric-value {
+  font-size: 18px;
+  font-weight: 600;
+}
+.quick-metric .metric-change {
+  font-size: 12px;
+}
+
+/* Chart area */
+.chart-container {
+  margin: 16px 0;
+  overflow-x: auto;
+}
+.chart-container svg {
+  display: block;
+}
+
+/* Expandable sections */
+.expand-section {
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  margin-top: 12px;
+}
+.expand-header {
+  padding: 8px 12px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #656d76;
+  background: #f6f8fa;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.expand-header:hover { background: #eaeef2; }
+.expand-header .arrow {
+  display: inline-block;
+  transition: transform 0.15s;
+  font-size: 10px;
+}
+.expand-header .arrow.open { transform: rotate(90deg); }
+.expand-body {
+  display: none;
+  padding: 12px;
+}
+.expand-body.open { display: block; }
+
+/* Tables */
+.metrics-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.metrics-table th {
+  text-align: left;
+  padding: 6px 10px;
+  font-weight: 600;
+  border-bottom: 2px solid #d0d7de;
+  color: #656d76;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+.metrics-table th:hover { color: #1f2328; }
+.metrics-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #eaeef2;
+}
+.metrics-table tr:last-child td { border-bottom: none; }
+.metrics-table .bold { font-weight: 600; }
+.metrics-table .num { font-variant-numeric: tabular-nums; text-align: right; }
+/* Not scoped to .metrics-table: the baseline-spread note in a card header carries this class too,
+   and a table-only rule made that flag a silent no-op. The card-header rule below beats
+   .card-header .baseline-spread (two classes) on specificity, so the warning colour actually wins
+   there instead of just the bold weight. */
+.cv-warn { color: #cf222e; font-weight: 600; }
+.card-header .baseline-spread.cv-warn { color: #cf222e; }
+
+/* Hook timing */
+.hook-timing {
+  font-size: 13px;
+  color: #656d76;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #f6f8fa;
+  border-radius: 6px;
+}
+
+/* Tooltip */
+.tooltip {
+  position: fixed;
+  background: #1f2328;
+  color: #ffffff;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  pointer-events: none;
+  z-index: 1000;
+  white-space: nowrap;
+  display: none;
+}
+
+/* No results */
+.empty-state {
+  text-align: center;
+  padding: 40px;
+  color: #656d76;
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.__PERF_DATA__ = {"meta":{"prNumber":"14747","branch":"feature/DEV-4444_AutoRowSize-Column-Width-Changes","baseBranch":"develop","pagesUrl":"https://handsontable.github.io/handsontable/performance-reports/feature-DEV-4444_AutoRowSize-Column-Width-Changes/","commit":"1edf91956b5b8dfb9df6f76543eab852dc5dff19","runId":"52983297750","generatedAt":"2026-12-31T15:08:18.741Z","environment":"Chromium 151.0.7922.34 · Apple M1 ×8 · darwin arm64","baselineUnavailable":null},"baseline":{"timestamp":"2026-12-31T08:32:04.860Z","isMedian":true,"isSelfCompare":false,"medianWindowSize":5,"medianSourceTimestamps":["2026-12-31T08:32:04.860Z","2026-12-30T10:48:53.000Z","2026-12-30T09:04:49.747Z","2026-12-28T10:55:51.774Z","2026-12-28T09:13:38.787Z"],"chromium":"151.0.7922.34","unavailableReason":null},"runShift":-0.008571179313334794,"thresholds":{"timing":10,"cvWarning":15},"summary":{"total":30,"regressions":1,"improvements":0,"notAssessed":0,"noBaseline":0,"neutral":29},"hasBaseline":true,"scenarios":[{"name":"autocomplete-open","title":"Autocomplete Open","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":2.282873734480824,"totalChange":4.364255651903857,"totalChangeVsShift":4.373201666173743,"heapThreshold":5,"badgeChange":4.364255651903857,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":6.4708000064849855,"baseline":6.140800197219848,"change":5.373889373807338,"incomplete":false},"rendering":{"current":1.4561998844146729,"baseline":1.4523996829986572,"change":0.2616498378855115,"incomplete":false},"painting":{"current":0.3040002346038818,"baseline":0.29360013008117675,"change":3.5422683633789838,"incomplete":false},"total":{"current":8.23100012550354,"baseline":7.886800010299682,"change":4.364255651903857}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":6.4708000064849855,"baseline":6.140800197219848,"change":5.373889373807338,"incomplete":false,"cv":28.958226749050485},{"label":"Rendering","key":"rendering","current":1.4561998844146729,"baseline":1.4523996829986572,"change":0.2616498378855115,"incomplete":false,"cv":3.557815979099816},{"label":"Painting","key":"painting","current":0.3040002346038818,"baseline":0.29360013008117675,"change":3.5422683633789838,"incomplete":false,"cv":2.6925302781752007},{"label":"System","key":"other","current":1.4837997077941893,"baseline":1.4253998207092287,"change":4.097088145830057,"incomplete":false,"cv":10.675755744564697},{"label":"Idle","key":"idle","current":42.02280015945435,"baseline":42.007999897003174,"change":0.03523200934932053,"incomplete":false,"cv":10.33943882656049},{"label":"Total active","key":"total-active","current":8.23100012550354,"baseline":7.886800010299682,"change":4.364255651903857,"incomplete":false,"cv":23.14030527108634,"isBold":true},{"label":"Trace window","key":"trace-window","current":52,"baseline":51,"change":1.9607843137254901,"cv":4.6090101877657625,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"13115 kB","baselineDisplay":"13108 kB","change":0.051228842240976034,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"14.0 MB","baselineDisplay":"14.0 MB","change":0.2479326260631373,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"13.0 MB","baselineDisplay":"13.0 MB","change":0.05489953508518501,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"797","baselineDisplay":"797","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"842","baselineDisplay":"842","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"253","baselineDisplay":"253","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"253","baselineDisplay":"253","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":14012000,"baseline":13977345.6,"change":0.2479326260631373},"cv":{"scripting":28.958226749050485,"rendering":3.557815979099816,"painting":2.6925302781752007},"runs":5},{"name":"cell-editing","title":"Cell Editing","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.5017138680065596,"totalChange":-0.3415065199684501,"totalChangeVsShift":-0.3329638795862788,"heapThreshold":5,"badgeChange":-0.3415065199684501,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":167.5059990723928,"baseline":169.0710018380483,"change":-0.9256482475655972,"incomplete":false},"rendering":{"current":155.81866216659546,"baseline":155.59500090281168,"change":0.14374579034418103,"incomplete":false},"painting":{"current":27.543331623077393,"baseline":27.404333273569744,"change":0.5072130313117534,"incomplete":false},"total":{"current":350.86799286206565,"baseline":352.07033601442976,"change":-0.3415065199684501}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":167.5059990723928,"baseline":169.0710018380483,"change":-0.9256482475655972,"incomplete":false,"cv":3.5052551626494752},{"label":"Rendering","key":"rendering","current":155.81866216659546,"baseline":155.59500090281168,"change":0.14374579034418103,"incomplete":false,"cv":2.1767616806478043},{"label":"Painting","key":"painting","current":27.543331623077393,"baseline":27.404333273569744,"change":0.5072130313117534,"incomplete":false,"cv":5.796912341972125},{"label":"System","key":"other","current":50.747006034851076,"baseline":53.30400253423054,"change":-4.797006562007092,"incomplete":false,"cv":6.844854362110615},{"label":"Idle","key":"idle","current":2000.7020010948181,"baseline":2000.5723319848378,"change":0.0064816006853244765,"incomplete":false,"cv":0.5652438646108092},{"label":"Total active","key":"total-active","current":350.86799286206565,"baseline":352.07033601442976,"change":-0.3415065199684501,"incomplete":false,"cv":3.0714412720671427,"isBold":true},{"label":"Trace window","key":"trace-window","current":2402,"baseline":2406,"change":-0.1662510390689942,"cv":0.5237848227605625,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"16717 kB","baselineDisplay":"16711 kB","change":0.03718107157923144,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"18.8 MB","baselineDisplay":"18.7 MB","change":0.3875596896015928,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"16.9 MB","baselineDisplay":"16.8 MB","change":0.03363214238884384,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"866","baselineDisplay":"866","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1210","baselineDisplay":"1215","change":-0.411522633744856,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"238","baselineDisplay":"238","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"411","baselineDisplay":"395","change":4.050632911392405,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":18780677.333333332,"baseline":18708172,"change":0.3875596896015928},"cv":{"scripting":3.5052551626494752,"rendering":2.1767616806478043,"painting":5.796912341972125},"runs":3},{"name":"checkbox-column-set-data","title":"Checkbox Column Set Data","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.3602835451429458,"totalChange":2.5690199752346348,"totalChangeVsShift":2.57781210344572,"heapThreshold":5,"badgeChange":2.5690199752346348,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":84.19200006637573,"baseline":82.07699989509582,"change":2.5768487810021377,"incomplete":false},"rendering":{"current":1.3443998336791991,"baseline":1.3063994884490966,"change":2.908784454226553,"incomplete":false},"painting":{"current":0.5665996551513672,"baseline":0.5630003929138183,"change":0.6393001288899414,"incomplete":false},"total":{"current":86.1029995552063,"baseline":83.94639977645875,"change":2.5690199752346348}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":84.19200006637573,"baseline":82.07699989509582,"change":2.5768487810021377,"incomplete":false,"cv":23.0202647482395},{"label":"Rendering","key":"rendering","current":1.3443998336791991,"baseline":1.3063994884490966,"change":2.908784454226553,"incomplete":false,"cv":3.876395343890225},{"label":"Painting","key":"painting","current":0.5665996551513672,"baseline":0.5630003929138183,"change":0.6393001288899414,"incomplete":false,"cv":4.083398531444534},{"label":"System","key":"other","current":20.313800562286378,"baseline":20.420799871063235,"change":-0.5239721727476365,"incomplete":false,"cv":16.636596492524248},{"label":"Idle","key":"idle","current":29.998799800872803,"baseline":22.65339970588684,"change":32.425155563194096,"incomplete":false,"cv":13.33908391984483},{"label":"Total active","key":"total-active","current":86.1029995552063,"baseline":83.94639977645875,"change":2.5690199752346348,"incomplete":false,"cv":22.469488042516797,"isBold":true},{"label":"Trace window","key":"trace-window","current":136,"baseline":127,"change":7.086614173228346,"cv":14.34404352069865,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"69552 kB","baselineDisplay":"69552 kB","change":0.0002484465105489465,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"76.7 MB","baselineDisplay":"76.7 MB","change":0.010066583963065165,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"70.1 MB","baselineDisplay":"70.0 MB","change":0.009800565739680338,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"993","baselineDisplay":"993","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1098","baselineDisplay":"1098","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"207","baselineDisplay":"207","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"207","baselineDisplay":"207","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":76681196,"baseline":76673477.6,"change":0.010066583963065165},"cv":{"scripting":23.0202647482395,"rendering":3.876395343890225,"painting":4.083398531444534},"runs":5},{"name":"checkbox-header-toggle","title":"Checkbox Header Toggle","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.0971600830423938,"totalChange":0.1967965884911233,"totalChangeVsShift":0.20538537175294191,"heapThreshold":5,"badgeChange":0.1967965884911233,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":169.1392000389099,"baseline":168.85420004806517,"change":0.1687846620123231,"incomplete":false},"rendering":{"current":1.713199758529663,"baseline":1.674400520324707,"change":2.3172017527462243,"incomplete":false},"painting":{"current":0.7274004459381104,"baseline":0.7141996860504151,"change":1.8483289961518516,"incomplete":false},"total":{"current":171.5798002433777,"baseline":171.24280025444028,"change":0.1967965884911233}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":169.1392000389099,"baseline":168.85420004806517,"change":0.1687846620123231,"incomplete":false,"cv":3.1335378639381037},{"label":"Rendering","key":"rendering","current":1.713199758529663,"baseline":1.674400520324707,"change":2.3172017527462243,"incomplete":false,"cv":5.877836883644913},{"label":"Painting","key":"painting","current":0.7274004459381104,"baseline":0.7141996860504151,"change":1.8483289961518516,"incomplete":false,"cv":5.467688978268584},{"label":"System","key":"other","current":44.63859932899475,"baseline":43.633399886322024,"change":2.3037385243679602,"incomplete":false,"cv":7.8852745277582095},{"label":"Idle","key":"idle","current":23.21920042037964,"baseline":22.96899995803833,"change":1.089296281067503,"incomplete":false,"cv":15.895401456012404},{"label":"Total active","key":"total-active","current":171.5798002433777,"baseline":171.24280025444028,"change":0.1967965884911233,"incomplete":false,"cv":3.047988022711409,"isBold":true},{"label":"Trace window","key":"trace-window","current":239,"baseline":238,"change":0.42016806722689076,"cv":3.1200849760945304,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"59031 kB","baselineDisplay":"59030 kB","change":0.0016086673206346953,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"79.4 MB","baselineDisplay":"80.8 MB","change":-1.8159564715366048,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"62.1 MB","baselineDisplay":"62.1 MB","change":0.011225042098090075,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1001","baselineDisplay":"1001","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1106","baselineDisplay":"1106","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"207","baselineDisplay":"207","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"207","baselineDisplay":"207","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":79371850.4,"baseline":80839867.2,"change":-1.8159564715366048},"cv":{"scripting":3.1335378639381037,"rendering":5.877836883644913,"painting":5.467688978268584},"runs":5},{"name":"column-autosize-refill","title":"Column Autosize Refill","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.2958564693385017,"totalChange":2.5609870377318074,"totalChangeVsShift":2.569778477366391,"heapThreshold":5,"badgeChange":2.5609870377318074,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":16.953666809717813,"baseline":16.47233345222473,"change":2.9220714775420804,"incomplete":false},"rendering":{"current":12.18833335240682,"baseline":11.940333127975464,"change":2.076995857429699,"incomplete":false},"painting":{"current":1.5209997495015461,"baseline":1.4846665064493816,"change":2.4472326205469845,"incomplete":false},"total":{"current":30.662999911626176,"baseline":29.897333086649578,"change":2.5609870377318074}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":16.953666809717813,"baseline":16.47233345222473,"change":2.9220714775420804,"incomplete":false,"cv":9.287697570448266},{"label":"Rendering","key":"rendering","current":12.18833335240682,"baseline":11.940333127975464,"change":2.076995857429699,"incomplete":false,"cv":1.9656073293430154},{"label":"Painting","key":"painting","current":1.5209997495015461,"baseline":1.4846665064493816,"change":2.4472326205469845,"incomplete":false,"cv":1.432908101244676},{"label":"System","key":"other","current":0,"baseline":0,"change":null,"incomplete":false,"cv":null},{"label":"Idle","key":"idle","current":17.741666714350384,"baseline":16.0686670144399,"change":10.41156493197018,"incomplete":false,"cv":6.540668619865526},{"label":"Total active","key":"total-active","current":30.662999911626176,"baseline":29.897333086649578,"change":2.5609870377318074,"incomplete":false,"cv":5.986012040113102,"isBold":true},{"label":"Trace window","key":"trace-window","current":43,"baseline":41,"change":4.878048780487805,"cv":4.878904686248749,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"21808 kB","baselineDisplay":"21805 kB","change":0.015715118292348354,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"22.6 MB","baselineDisplay":"22.6 MB","change":0.04306513728675694,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"21.6 MB","baselineDisplay":"21.6 MB","change":0.032376085951743884,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"2675","baselineDisplay":"2675","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"3175","baselineDisplay":"3175","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"207","baselineDisplay":"207","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"207","baselineDisplay":"207","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":22642129.333333332,"baseline":22632382.666666668,"change":0.04306513728675694},"cv":{"scripting":9.287697570448266,"rendering":1.9656073293430154,"painting":1.432908101244676},"runs":3},{"name":"column-menu-open-20k","title":"Column Menu Open 20k","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.7271188007382265,"totalChange":1.6640849926250245,"totalChangeVsShift":1.6727995505873894,"heapThreshold":5,"badgeChange":1.6640849926250245,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":53.353400008773804,"baseline":52.569999959564214,"change":1.4902036328935993,"incomplete":false},"rendering":{"current":5.283199787139893,"baseline":5.108599424362183,"change":3.417773606305198,"incomplete":false},"painting":{"current":0.40380034446716306,"baseline":0.3954000473022461,"change":2.124505857354067,"incomplete":false},"total":{"current":59.04040014038086,"baseline":58.07399943122864,"change":1.6640849926250245}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":53.353400008773804,"baseline":52.569999959564214,"change":1.4902036328935993,"incomplete":false,"cv":5.245141683266814},{"label":"Rendering","key":"rendering","current":5.283199787139893,"baseline":5.108599424362183,"change":3.417773606305198,"incomplete":false,"cv":1.688855338020957},{"label":"Painting","key":"painting","current":0.40380034446716306,"baseline":0.3954000473022461,"change":2.124505857354067,"incomplete":false,"cv":1.873030051703433},{"label":"System","key":"other","current":16.685399563217164,"baseline":16.253199981307983,"change":2.659166086716664,"incomplete":false,"cv":14.536092287194416},{"label":"Idle","key":"idle","current":15.553000354766846,"baseline":23.181199979782104,"change":-32.90683671107763,"incomplete":false,"cv":56.56379470266687},{"label":"Total active","key":"total-active","current":59.04040014038086,"baseline":58.07399943122864,"change":1.6640849926250245,"incomplete":false,"cv":4.602210036609593,"isBold":true},{"label":"Trace window","key":"trace-window","current":91,"baseline":98,"change":-7.142857142857142,"cv":9.219659214727152,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"20190 kB","baselineDisplay":"20188 kB","change":0.011420855472787973,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"27.1 MB","baselineDisplay":"27.3 MB","change":-0.4752930083715223,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"19.9 MB","baselineDisplay":"19.9 MB","change":0.031834099600179015,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1124","baselineDisplay":"1123","change":0.08904719501335707,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1497","baselineDisplay":"1497","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"469","baselineDisplay":"469","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"536","baselineDisplay":"536","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":27126399.2,"baseline":27255944.8,"change":-0.4752930083715223},"cv":{"scripting":5.245141683266814,"rendering":1.688855338020957,"painting":1.873030051703433},"runs":5},{"name":"column-menu-open-50k","title":"Column Menu Open 50k","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.3159123473525027,"totalChange":-0.8191643046043473,"totalChangeVsShift":-0.8106626086368252,"heapThreshold":5,"badgeChange":-0.8191643046043473,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":114.08940042076111,"baseline":114.98040021362303,"change":-0.7749144995203733,"incomplete":false},"rendering":{"current":5.145999717712402,"baseline":5.245000743865967,"change":-1.8875312128286499,"incomplete":false},"painting":{"current":0.38740034103393556,"baseline":0.3854001522064209,"change":0.5189901498646471,"incomplete":false},"total":{"current":119.62280047950745,"baseline":120.61080110969542,"change":-0.8191643046043473}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":114.08940042076111,"baseline":114.98040021362303,"change":-0.7749144995203733,"incomplete":false,"cv":3.639084779723656},{"label":"Rendering","key":"rendering","current":5.145999717712402,"baseline":5.245000743865967,"change":-1.8875312128286499,"incomplete":false,"cv":0.602889061887867},{"label":"Painting","key":"painting","current":0.38740034103393556,"baseline":0.3854001522064209,"change":0.5189901498646471,"incomplete":false,"cv":4.779340980621763},{"label":"System","key":"other","current":26.7007999080658,"baseline":27.780999224472048,"change":-3.888266608692422,"incomplete":false,"cv":13.535224485086077},{"label":"Idle","key":"idle","current":24.590199613571166,"baseline":25.857600021362305,"change":-4.901461878689726,"incomplete":false,"cv":38.7678122712875},{"label":"Total active","key":"total-active","current":119.62280047950745,"baseline":120.61080110969542,"change":-0.8191643046043473,"incomplete":false,"cv":3.4578614508402308,"isBold":true},{"label":"Trace window","key":"trace-window","current":171,"baseline":175,"change":-2.2857142857142856,"cv":5.5169480304424585,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"30696 kB","baselineDisplay":"30696 kB","change":0.001193650446811346,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"48.0 MB","baselineDisplay":"48.0 MB","change":-0.11256472634149145,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"30.5 MB","baselineDisplay":"30.5 MB","change":0.02369487601253353,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1126","baselineDisplay":"1126","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1497","baselineDisplay":"1497","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"471","baselineDisplay":"471","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"536","baselineDisplay":"536","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":47980160.8,"baseline":48034230.4,"change":-0.11256472634149145},"cv":{"scripting":3.639084779723656,"rendering":0.602889061887867,"painting":4.779340980621763},"runs":5},{"name":"context-menu-open","title":"Context Menu Open","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":3.8144753220884264,"totalChange":1.220071408946471,"totalChangeVsShift":1.2287479064461593,"heapThreshold":5,"badgeChange":1.220071408946471,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":4.333200217437744,"baseline":4.255000039291382,"change":1.8378420076204198,"incomplete":false},"rendering":{"current":2.050000286102295,"baseline":2.0468001842498778,"change":0.1563465685142123,"incomplete":false},"painting":{"current":0.2703998565673828,"baseline":0.27159996032714845,"change":-0.4418644827193989,"incomplete":false},"total":{"current":6.653600360107421,"baseline":6.573400183868408,"change":1.220071408946471}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":4.333200217437744,"baseline":4.255000039291382,"change":1.8378420076204198,"incomplete":false,"cv":15.194133968909322},{"label":"Rendering","key":"rendering","current":2.050000286102295,"baseline":2.0468001842498778,"change":0.1563465685142123,"incomplete":false,"cv":1.9337694223954296},{"label":"Painting","key":"painting","current":0.2703998565673828,"baseline":0.27159996032714845,"change":-0.4418644827193989,"incomplete":false,"cv":1.3486437020144155},{"label":"System","key":"other","current":4.216799687194824,"baseline":4.198800525283813,"change":0.42867389871524897,"incomplete":false,"cv":7.7284757020054125},{"label":"Idle","key":"idle","current":32.72839994430542,"baseline":30.582600021362303,"change":7.016407765998486,"incomplete":false,"cv":10.658187089331857},{"label":"Total active","key":"total-active","current":6.653600360107421,"baseline":6.573400183868408,"change":1.220071408946471,"incomplete":false,"cv":10.286633305957402,"isBold":true},{"label":"Trace window","key":"trace-window","current":44,"baseline":42,"change":4.761904761904762,"cv":7.360920429303308,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"19125 kB","baselineDisplay":"19115 kB","change":0.05628385982892601,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"19.6 MB","baselineDisplay":"19.6 MB","change":0.05360915964113303,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"18.7 MB","baselineDisplay":"18.7 MB","change":0.03381157764949792,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1687","baselineDisplay":"1687","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1855","baselineDisplay":"1855","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"307","baselineDisplay":"307","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"376","baselineDisplay":"376","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":19560871.2,"baseline":19550390.4,"change":0.05360915964113303},"cv":{"scripting":15.194133968909322,"rendering":1.9337694223954296,"painting":1.3486437020144155},"runs":5},{"name":"filtering","title":"Filtering","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.7782003180301166,"totalChange":0.536356077496056,"totalChangeVsShift":0.5449739675053467,"heapThreshold":5,"badgeChange":0.536356077496056,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":44.858399697113036,"baseline":44.627800313568116,"change":0.5167168937851756,"incomplete":false},"rendering":{"current":6.20579981803894,"baseline":6.170799922943115,"change":0.5671857057898595,"incomplete":false},"painting":{"current":0.7450001239776611,"baseline":0.7342000961303711,"change":1.470992431656167,"incomplete":false},"total":{"current":51.80919963912964,"baseline":51.53280033264161,"change":0.536356077496056}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":44.858399697113036,"baseline":44.627800313568116,"change":0.5167168937851756,"incomplete":false,"cv":7.575351359472774},{"label":"Rendering","key":"rendering","current":6.20579981803894,"baseline":6.170799922943115,"change":0.5671857057898595,"incomplete":false,"cv":1.539894591733023},{"label":"Painting","key":"painting","current":0.7450001239776611,"baseline":0.7342000961303711,"change":1.470992431656167,"incomplete":false,"cv":2.3557013430634752},{"label":"System","key":"other","current":8.833200148773193,"baseline":8.947799595260621,"change":-1.2807556234063215,"incomplete":false,"cv":48.69649607936004},{"label":"Idle","key":"idle","current":18.770000171661376,"baseline":18.67180004119873,"change":0.5259274962562354,"incomplete":false,"cv":43.41831954660675},{"label":"Total active","key":"total-active","current":51.80919963912964,"baseline":51.53280033264161,"change":0.536356077496056,"incomplete":false,"cv":6.699650245687281,"isBold":true},{"label":"Trace window","key":"trace-window","current":79,"baseline":79,"change":0,"cv":7.3221369540295385,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"274384 kB","baselineDisplay":"274378 kB","change":0.0023115571413310464,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"281.9 MB","baselineDisplay":"281.9 MB","change":0.004497255089216047,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"273.7 MB","baselineDisplay":"273.7 MB","change":0.0027589728950964784,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1930","baselineDisplay":"1930","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1931","baselineDisplay":"1931","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"262","baselineDisplay":"262","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"262","baselineDisplay":"262","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":{"current":46.58000001907349,"baseline":46.76000003814697,"change":-0.3849444373965728,"cv":8.789484907506374},"heap":{"current":281873494.4,"baseline":281860818.4,"change":0.004497255089216047},"cv":{"scripting":7.575351359472774,"rendering":1.539894591733023,"painting":2.3557013430634752},"runs":5},{"name":"get-data","title":"Get Data","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.41242994778342035,"totalChange":-0.2232874189200608,"totalChangeVsShift":-0.2147346448981846,"heapThreshold":5,"badgeChange":-0.2232874189200608,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":546.324800069046,"baseline":547.5482002735138,"change":-0.22343242181358192,"incomplete":false},"rendering":{"current":0.035600137710571286,"baseline":0.035199975967407225,"change":1.1368239101486421,"incomplete":false},"painting":{"current":0.05180001258850098,"baseline":0.05160002708435059,"change":0.38756860306191593,"incomplete":false},"total":{"current":546.4122002193451,"baseline":547.6350002765655,"change":-0.2232874189200608}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":546.324800069046,"baseline":547.5482002735138,"change":-0.22343242181358192,"incomplete":false,"cv":4.58419775142653},{"label":"Rendering","key":"rendering","current":0.035600137710571286,"baseline":0.035199975967407225,"change":1.1368239101486421,"incomplete":false,"cv":165.5226640857096},{"label":"Painting","key":"painting","current":0.05180001258850098,"baseline":0.05160002708435059,"change":0.38756860306191593,"incomplete":false,"cv":5.356693473128584},{"label":"System","key":"other","current":26.230999462890622,"baseline":24.702799899673458,"change":6.186341505512359,"incomplete":false,"cv":88.76746320030155},{"label":"Idle","key":"idle","current":17.335400295257568,"baseline":16.523399972915648,"change":4.914244790254494,"incomplete":false,"cv":42.35819417355689},{"label":"Total active","key":"total-active","current":546.4122002193451,"baseline":547.6350002765655,"change":-0.2232874189200608,"incomplete":false,"cv":4.586442155859679,"isBold":true},{"label":"Trace window","key":"trace-window","current":590,"baseline":588,"change":0.3401360544217687,"cv":1.540825827772234,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"272605 kB","baselineDisplay":"272596 kB","change":0.0034856037390200156,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"332.4 MB","baselineDisplay":"332.4 MB","change":-0.001100689848509911,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"272.0 MB","baselineDisplay":"271.9 MB","change":0.0026167238199451487,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1756","baselineDisplay":"1756","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1756","baselineDisplay":"1756","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":332369716.8,"baseline":332373375.2,"change":-0.001100689848509911},"cv":{"scripting":4.58419775142653,"rendering":165.5226640857096,"painting":5.356693473128584},"runs":5},{"name":"initial-load","title":"Initial Load","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.5426578785393434,"totalChange":0.9252348561211808,"totalChangeVsShift":0.9338860804850357,"heapThreshold":5,"badgeChange":0.9252348561211808,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":27.086799814224243,"baseline":26.68379958724976,"change":1.5102805192969915,"incomplete":false},"rendering":{"current":11.052198934555054,"baseline":11.088600444793702,"change":-0.32827867159501295,"incomplete":false},"painting":{"current":1.239000177383423,"baseline":1.2446000099182128,"change":-0.44993029810098517,"incomplete":false},"total":{"current":39.377998926162725,"baseline":39.01700004196168,"change":0.9252348561211808}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":27.086799814224243,"baseline":26.68379958724976,"change":1.5102805192969915,"incomplete":false,"cv":4.490250947720098},{"label":"Rendering","key":"rendering","current":11.052198934555054,"baseline":11.088600444793702,"change":-0.32827867159501295,"incomplete":false,"cv":2.0087655896212904},{"label":"Painting","key":"painting","current":1.239000177383423,"baseline":1.2446000099182128,"change":-0.44993029810098517,"incomplete":false,"cv":1.444916770932594},{"label":"System","key":"other","current":3.6824007492065434,"baseline":3.956400312423706,"change":-6.925476230419904,"incomplete":false,"cv":67.942345522828},{"label":"Idle","key":"idle","current":14.637400388717651,"baseline":14.708800125122071,"change":-0.4854218957158281,"incomplete":false,"cv":47.45093764744205},{"label":"Total active","key":"total-active","current":39.377998926162725,"baseline":39.01700004196168,"change":0.9252348561211808,"incomplete":false,"cv":2.680238429075057,"isBold":true},{"label":"Trace window","key":"trace-window","current":58,"baseline":58,"change":0,"cv":9.556499267029782,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"270007 kB","baselineDisplay":"270011 kB","change":-0.0011753611695784643,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"276.5 MB","baselineDisplay":"276.5 MB","change":0.0041376307395228715,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"272.5 MB","baselineDisplay":"272.5 MB","change":0.002456605265901126,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"50","baselineDisplay":"51","change":-1.9607843137254901,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1933","baselineDisplay":"1933","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"33","baselineDisplay":"33","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":276517507.2,"baseline":276506066.4,"change":0.0041376307395228715},"cv":{"scripting":4.490250947720098,"rendering":2.0087655896212904,"painting":1.444916770932594},"runs":5},{"name":"initial-load-autosize","title":"Initial Load Autosize","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.1454309624656545,"totalChange":0.3340445791194787,"totalChangeVsShift":0.34264512716106754,"heapThreshold":5,"badgeChange":0.3340445791194787,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":570.9783335030874,"baseline":569.0810000483194,"change":0.33340305766785977,"incomplete":false},"rendering":{"current":15.080333630243937,"baseline":15.013665914535522,"change":0.444046884271413,"incomplete":false},"painting":{"current":0.9476668039957682,"baseline":0.957333485285441,"change":-1.0097506708219455,"incomplete":false},"total":{"current":587.006333937327,"baseline":585.0519994481404,"change":0.3340445791194787}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":570.9783335030874,"baseline":569.0810000483194,"change":0.33340305766785977,"incomplete":false,"cv":7.963252012941408},{"label":"Rendering","key":"rendering","current":15.080333630243937,"baseline":15.013665914535522,"change":0.444046884271413,"incomplete":false,"cv":1.8738164627200762},{"label":"Painting","key":"painting","current":0.9476668039957682,"baseline":0.957333485285441,"change":-1.0097506708219455,"incomplete":false,"cv":3.3274411970981057},{"label":"System","key":"other","current":48.21866556994119,"baseline":50.01666657066344,"change":-3.594803740433281,"incomplete":false,"cv":48.944363155134496},{"label":"Idle","key":"idle","current":7.824333906173706,"baseline":1.9869999090830486,"change":293.77625889195144,"incomplete":false,"cv":137.0980630461177},{"label":"Total active","key":"total-active","current":587.006333937327,"baseline":585.0519994481404,"change":0.3340445791194787,"incomplete":false,"cv":7.729431221741214,"isBold":true},{"label":"Trace window","key":"trace-window","current":643,"baseline":635,"change":1.2598425196850394,"cv":4.940087145962237,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"146874 kB","baselineDisplay":"146872 kB","change":0.0016613111924913527,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"167.3 MB","baselineDisplay":"167.0 MB","change":0.1656927735334559,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"151.4 MB","baselineDisplay":"151.5 MB","change":-0.057379161800479354,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"51","baselineDisplay":"51","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"2538","baselineDisplay":"2538","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"33","baselineDisplay":"33","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":167307176,"baseline":167030418.66666666,"change":0.1656927735334559},"cv":{"scripting":7.963252012941408,"rendering":1.8738164627200762,"painting":3.3274411970981057},"runs":3},{"name":"pagination-next-page","title":"Pagination Next Page","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.6877047318106313,"totalChange":-0.18407739488126437,"totalChangeVsShift":-0.175521259809841,"heapThreshold":5,"badgeChange":-0.18407739488126437,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":284.3182000827789,"baseline":284.7319997161865,"change":-0.14532951470859803,"incomplete":false},"rendering":{"current":44.273999547958375,"baseline":44.45219988822937,"change":-0.40088081291604133,"incomplete":false},"painting":{"current":0.770200252532959,"baseline":0.7856000900268555,"change":-1.9602642221400544,"incomplete":false},"total":{"current":329.36239988327026,"baseline":329.9697996944427,"change":-0.18407739488126437}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":284.3182000827789,"baseline":284.7319997161865,"change":-0.14532951470859803,"incomplete":false,"cv":1.2398906946301504},{"label":"Rendering","key":"rendering","current":44.273999547958375,"baseline":44.45219988822937,"change":-0.40088081291604133,"incomplete":false,"cv":3.7869524877940544},{"label":"Painting","key":"painting","current":0.770200252532959,"baseline":0.7856000900268555,"change":-1.9602642221400544,"incomplete":false,"cv":2.1518891842395034},{"label":"System","key":"other","current":1.5210000709533689,"baseline":1.5818002048492417,"change":-3.8437303086370216,"incomplete":false,"cv":223.60679774997894},{"label":"Idle","key":"idle","current":9.051400232315064,"baseline":11.175999975204467,"change":-19.010377126012237,"incomplete":false,"cv":30.95124645548583},{"label":"Total active","key":"total-active","current":329.36239988327026,"baseline":329.9697996944427,"change":-0.18407739488126437,"incomplete":false,"cv":1.517658495545331,"isBold":true},{"label":"Trace window","key":"trace-window","current":322,"baseline":324,"change":-0.6172839506172839,"cv":5.302505907286618,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"75180 kB","baselineDisplay":"75169 kB","change":0.014248377139844143,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"123.1 MB","baselineDisplay":"123.0 MB","change":0.06726262046544419,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"75.2 MB","baselineDisplay":"75.2 MB","change":0.01715944101016018,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1510","baselineDisplay":"1510","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"2330","baselineDisplay":"2330","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"209","baselineDisplay":"209","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"209","baselineDisplay":"209","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":123075260,"baseline":122992532,"change":0.06726262046544419},"cv":{"scripting":1.2398906946301504,"rendering":3.7869524877940544,"painting":2.1518891842395034},"runs":5},{"name":"paste-extend-rows","title":"Paste Extend Rows","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":5.699916603899362,"totalChange":1.8390678771834632,"totalChangeVsShift":1.8477974345282533,"heapThreshold":5,"badgeChange":1.8390678771834632,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":146.5447996295929,"baseline":143.90439985542298,"change":1.8348290787652415,"incomplete":false},"rendering":{"current":4.477600526809693,"baseline":4.394400119781494,"change":1.8933279801643426,"incomplete":false},"painting":{"current":0.4514000415802002,"baseline":0.4396000862121582,"change":2.684247737464538,"incomplete":false},"total":{"current":151.47380019798277,"baseline":148.73840006141663,"change":1.8390678771834632}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":146.5447996295929,"baseline":143.90439985542298,"change":1.8348290787652415,"incomplete":false,"cv":6.2888136695398975},{"label":"Rendering","key":"rendering","current":4.477600526809693,"baseline":4.394400119781494,"change":1.8933279801643426,"incomplete":false,"cv":3.9893251061265427},{"label":"Painting","key":"painting","current":0.4514000415802002,"baseline":0.4396000862121582,"change":2.684247737464538,"incomplete":false,"cv":7.925215783362484},{"label":"System","key":"other","current":37.36499994621276,"baseline":37.47520047874451,"change":-0.2940625563677869,"incomplete":false,"cv":22.50989297391658},{"label":"Idle","key":"idle","current":22.802999782562257,"baseline":14.21399998664856,"change":60.426338848891824,"incomplete":false,"cv":20.510391901815},{"label":"Total active","key":"total-active","current":151.47380019798277,"baseline":148.73840006141663,"change":1.8390678771834632,"incomplete":false,"cv":6.206005785765309,"isBold":true},{"label":"Trace window","key":"trace-window","current":212,"baseline":199,"change":6.532663316582915,"cv":7.667064364149777,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"17667 kB","baselineDisplay":"17667 kB","change":0.00039396223442637917,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"53.0 MB","baselineDisplay":"53.0 MB","change":-0.014862959435751309,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"31.7 MB","baselineDisplay":"31.7 MB","change":0.019638533208317346,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"959","baselineDisplay":"959","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1027","baselineDisplay":"1027","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"238","baselineDisplay":"238","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"242","baselineDisplay":"242","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":{"current":167.49999995231627,"baseline":165.17999997138978,"change":1.4045283819641212,"cv":6.494166908274987},"heap":{"current":52956008,"baseline":52963880,"change":-0.014862959435751309},"cv":{"scripting":6.2888136695398975,"rendering":3.9893251061265427,"painting":7.925215783362484},"runs":5},{"name":"row-selection-deselect-all","title":"Row Selection Deselect All","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.2834481110238847,"totalChange":-0.39831776680642245,"totalChangeVsShift":-0.3897799962354953,"heapThreshold":5,"badgeChange":-0.39831776680642245,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":8.581399910736085,"baseline":8.393200140762328,"change":2.2422886005034925,"incomplete":false},"rendering":{"current":5.78339991569519,"baseline":5.970799922943115,"change":-3.138608053635003,"incomplete":false},"painting":{"current":1.538800096511841,"baseline":1.6032000541687013,"change":-4.0169632909757675,"incomplete":false},"total":{"current":15.903599922943116,"baseline":15.967200117874144,"change":-0.39831776680642245}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":8.581399910736085,"baseline":8.393200140762328,"change":2.2422886005034925,"incomplete":false,"cv":13.052219144082727},{"label":"Rendering","key":"rendering","current":5.78339991569519,"baseline":5.970799922943115,"change":-3.138608053635003,"incomplete":false,"cv":3.7066109147069337},{"label":"Painting","key":"painting","current":1.538800096511841,"baseline":1.6032000541687013,"change":-4.0169632909757675,"incomplete":false,"cv":2.345064254027119},{"label":"System","key":"other","current":4.475599724960327,"baseline":4.743000096511841,"change":-5.637789713480472,"incomplete":false,"cv":26.062212708931508},{"label":"Idle","key":"idle","current":16.407200384140015,"baseline":15.378600215911865,"change":6.688516209452423,"incomplete":false,"cv":10.333129051214344},{"label":"Total active","key":"total-active","current":15.903599922943116,"baseline":15.967200117874144,"change":-0.39831776680642245,"incomplete":false,"cv":6.605933135483029,"isBold":true},{"label":"Trace window","key":"trace-window","current":37,"baseline":36,"change":2.7777777777777777,"cv":8.888819148802245,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"74602 kB","baselineDisplay":"74589 kB","change":0.017916898475366858,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"78.9 MB","baselineDisplay":"78.9 MB","change":0.029398480441717015,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"74.3 MB","baselineDisplay":"74.3 MB","change":0.008690419971295004,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1735","baselineDisplay":"1735","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1735","baselineDisplay":"1735","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"206","baselineDisplay":"206","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"206","baselineDisplay":"206","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":{"current":1.0400001049041747,"baseline":1.0799999713897706,"change":-3.7036914393731903,"cv":8.600263916421188},"heap":{"current":78917067.2,"baseline":78893873.6,"change":0.029398480441717015},"cv":{"scripting":13.052219144082727,"rendering":3.7066109147069337,"painting":2.345064254027119},"runs":5},{"name":"row-selection-scroll","title":"Row Selection Scroll","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.2985756528483538,"totalChange":0.04798135959292622,"totalChangeVsShift":0.056557386541267185,"heapThreshold":5,"badgeChange":0.04798135959292622,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":2017.6830057315826,"baseline":2022.9500055751803,"change":-0.26036233367517686,"incomplete":false},"rendering":{"current":2908.750343322754,"baseline":2905.509332180023,"change":0.11154709113596135,"incomplete":false},"painting":{"current":1123.9659967422485,"baseline":1119.0383364359539,"change":0.4403477652060501,"incomplete":false},"total":{"current":6050.399345796585,"baseline":6047.497674191158,"change":0.04798135959292622}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":2017.6830057315826,"baseline":2022.9500055751803,"change":-0.26036233367517686,"incomplete":false,"cv":0.6174183008114981},{"label":"Rendering","key":"rendering","current":2908.750343322754,"baseline":2905.509332180023,"change":0.11154709113596135,"incomplete":false,"cv":0.5422762042667147},{"label":"Painting","key":"painting","current":1123.9659967422485,"baseline":1119.0383364359539,"change":0.4403477652060501,"incomplete":false,"cv":0.06855801731511878},{"label":"System","key":"other","current":336.50498890749617,"baseline":333.9183295447032,"change":0.7746383273777893,"incomplete":false,"cv":12.668626271845488},{"label":"Idle","key":"idle","current":10355.793998559317,"baseline":10383.260992685953,"change":-0.26453148144869437,"incomplete":false,"cv":0.9221103409013661},{"label":"Total active","key":"total-active","current":6050.399345796585,"baseline":6047.497674191158,"change":0.04798135959292622,"incomplete":false,"cv":0.4033681822800241,"isBold":true},{"label":"Trace window","key":"trace-window","current":16742,"baseline":16760,"change":-0.10739856801909309,"cv":0.3160740786718177,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"152089 kB","baselineDisplay":"152091 kB","change":-0.0016726777867127527,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"166.8 MB","baselineDisplay":"168.7 MB","change":-1.1166047826125258,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"152.2 MB","baselineDisplay":"152.2 MB","change":-0.004235893436903556,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"2436","baselineDisplay":"2436","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"8906","baselineDisplay":"8861","change":0.5078433585374111,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"219","baselineDisplay":"219","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"219","baselineDisplay":"219","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":166825592,"baseline":168709409.33333334,"change":-1.1166047826125258},"cv":{"scripting":0.6174183008114981,"rendering":0.5422762042667147,"painting":0.06855801731511878},"runs":3},{"name":"row-selection-select-all","title":"Row Selection Select All","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.1462676826054723,"totalChange":-2.2503492938911904,"totalChangeVsShift":-2.2419702778705197,"heapThreshold":5,"badgeChange":-2.2503492938911904,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":9.219800164031982,"baseline":9.596999830627443,"change":-3.930391510393511,"incomplete":false},"rendering":{"current":5.62280011177063,"baseline":5.6180003643035885,"change":0.08543515763257432,"incomplete":false},"painting":{"current":2.271799993515015,"baseline":2.293400239944458,"change":-0.9418437328656805,"incomplete":false},"total":{"current":17.114400269317628,"baseline":17.50840043487549,"change":-2.2503492938911904}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":9.219800164031982,"baseline":9.596999830627443,"change":-3.930391510393511,"incomplete":false,"cv":12.543468003641516},{"label":"Rendering","key":"rendering","current":5.62280011177063,"baseline":5.6180003643035885,"change":0.08543515763257432,"incomplete":false,"cv":7.078804900308219},{"label":"Painting","key":"painting","current":2.271799993515015,"baseline":2.293400239944458,"change":-0.9418437328656805,"incomplete":false,"cv":5.878803143213694},{"label":"System","key":"other","current":4.777199814987183,"baseline":4.363600211715698,"change":9.478402768453071,"incomplete":false,"cv":10.807859769815323},{"label":"Idle","key":"idle","current":16.750599908828736,"baseline":15.84280023574829,"change":5.730045570050502,"incomplete":false,"cv":25.34356824665037},{"label":"Total active","key":"total-active","current":17.114400269317628,"baseline":17.50840043487549,"change":-2.2503492938911904,"incomplete":false,"cv":5.713585191007333,"isBold":true},{"label":"Trace window","key":"trace-window","current":39,"baseline":38,"change":2.631578947368421,"cv":12.41401502968278,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"74536 kB","baselineDisplay":"74536 kB","change":-0.0001352367120579475,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"78.8 MB","baselineDisplay":"78.8 MB","change":0.007931732208199144,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"74.2 MB","baselineDisplay":"74.2 MB","change":0.009465867324833892,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1735","baselineDisplay":"1735","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1735","baselineDisplay":"1735","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"206","baselineDisplay":"206","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"206","baselineDisplay":"206","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":{"current":1.0000000476837159,"baseline":1,"change":0.000004768371586472142,"cv":7.071069160567577},"heap":{"current":78818796,"baseline":78812544.8,"change":0.007931732208199144},"cv":{"scripting":12.543468003641516,"rendering":7.078804900308219,"painting":5.878803143213694},"runs":5},{"name":"scroll-down","title":"Scroll Down","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.24021736052901219,"totalChange":-0.1376271694372193,"totalChangeVsShift":-0.12906705269239982,"heapThreshold":5,"badgeChange":-0.1376271694372193,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":1624.635338742574,"baseline":1626.021337978999,"change":-0.08523868685190349,"incomplete":false},"rendering":{"current":1959.9230003356934,"baseline":1961.3363347053528,"change":-0.07205976581633797,"incomplete":false},"painting":{"current":692.3763334751129,"baseline":695.4713362058004,"change":-0.44502232796142727,"incomplete":false},"total":{"current":4276.934672553381,"baseline":4282.829008890152,"change":-0.1376271694372193}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":1624.635338742574,"baseline":1626.021337978999,"change":-0.08523868685190349,"incomplete":false,"cv":0.9999392338097475},{"label":"Rendering","key":"rendering","current":1959.9230003356934,"baseline":1961.3363347053528,"change":-0.07205976581633797,"incomplete":false,"cv":0.11804372720029516},{"label":"Painting","key":"painting","current":692.3763334751129,"baseline":695.4713362058004,"change":-0.44502232796142727,"incomplete":false,"cv":0.2848105574855703},{"label":"System","key":"other","current":310.4293297538757,"baseline":309.1969916197459,"change":0.3985608422883197,"incomplete":false,"cv":0.4891011575370166},{"label":"Idle","key":"idle","current":12183.972330967585,"baseline":12724.11799367269,"change":-4.245053865216454,"incomplete":false,"cv":0.4140079892266241},{"label":"Total active","key":"total-active","current":4276.934672553381,"baseline":4282.829008890152,"change":-0.1376271694372193,"incomplete":false,"cv":0.3094198119579373,"isBold":true},{"label":"Trace window","key":"trace-window","current":16771,"baseline":17310,"change":-3.1138070479491624,"cv":0.2621542893921723,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"27116 kB","baselineDisplay":"27108 kB","change":0.029594746743080845,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"39.5 MB","baselineDisplay":"39.9 MB","change":-0.9978155792825292,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"27.3 MB","baselineDisplay":"27.2 MB","change":0.032183688204663594,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"2134","baselineDisplay":"2134","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"2284","baselineDisplay":"2282","change":0.0876424189307625,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":39499581.333333336,"baseline":39897686.666666664,"change":-0.9978155792825292},"cv":{"scripting":0.9999392338097475,"rendering":0.11804372720029516,"painting":0.2848105574855703},"runs":3},{"name":"scroll-left","title":"Scroll Left","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.3488537042463381,"totalChange":-0.17326770598662095,"totalChangeVsShift":-0.1647106443179669,"heapThreshold":10,"badgeChange":-0.17326770598662095,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":791.2213415177663,"baseline":793.8493373750051,"change":-0.3310446621935511,"incomplete":false},"rendering":{"current":724.9026565551758,"baseline":722.9806683858236,"change":0.2658422629256933,"incomplete":false},"painting":{"current":200.77766998608908,"baseline":203.0516618092855,"change":-1.119908009091912,"incomplete":false},"total":{"current":1716.901668059031,"baseline":1719.8816675701141,"change":-0.17326770598662095}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":791.2213415177663,"baseline":793.8493373750051,"change":-0.3310446621935511,"incomplete":false,"cv":1.7976397721543504},{"label":"Rendering","key":"rendering","current":724.9026565551758,"baseline":722.9806683858236,"change":0.2658422629256933,"incomplete":false,"cv":0.2375411858065056},{"label":"Painting","key":"painting","current":200.77766998608908,"baseline":203.0516618092855,"change":-1.119908009091912,"incomplete":false,"cv":0.0676730434887107},{"label":"System","key":"other","current":193.15566477457682,"baseline":195.61599306678772,"change":-1.2577337126882522,"incomplete":false,"cv":1.4969796074244535},{"label":"Idle","key":"idle","current":14772.773000478745,"baseline":14768.193996588388,"change":0.031005848727432977,"incomplete":false,"cv":0.08486557129423376},{"label":"Total active","key":"total-active","current":1716.901668059031,"baseline":1719.8816675701141,"change":-0.17326770598662095,"incomplete":false,"cv":0.9162754502288196,"isBold":true},{"label":"Trace window","key":"trace-window","current":16683,"baseline":16685,"change":-0.01198681450404555,"cv":0.03171793215925901,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"20107 kB","baselineDisplay":"20102 kB","change":0.023785593239950463,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"22.8 MB","baselineDisplay":"22.9 MB","change":-0.16335576908733965,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"20.2 MB","baselineDisplay":"20.2 MB","change":0.018167906831442683,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1080","baselineDisplay":"1080","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1350","baselineDisplay":"1350","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":22843561.333333332,"baseline":22880938.666666668,"change":-0.16335576908733965},"cv":{"scripting":1.7976397721543504,"rendering":0.2375411858065056,"painting":0.0676730434887107},"runs":3},{"name":"scroll-right","title":"Scroll Right","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.48704790250613156,"totalChange":-0.22193326948010203,"totalChangeVsShift":-0.21338037938170018,"heapThreshold":10,"badgeChange":-0.22193326948010203,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":788.3516660544077,"baseline":790.245990983963,"change":-0.23971332359391098,"incomplete":false},"rendering":{"current":705.2196627457937,"baseline":706.7586697737376,"change":-0.21775566310867508,"incomplete":false},"painting":{"current":188.17899910608926,"baseline":188.48633241653442,"change":-0.16305336652526392,"incomplete":false},"total":{"current":1681.7503279062907,"baseline":1685.490993174235,"change":-0.22193326948010203}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":788.3516660544077,"baseline":790.245990983963,"change":-0.23971332359391098,"incomplete":false,"cv":1.673600463588883},{"label":"Rendering","key":"rendering","current":705.2196627457937,"baseline":706.7586697737376,"change":-0.21775566310867508,"incomplete":false,"cv":0.6468526690867166},{"label":"Painting","key":"painting","current":188.17899910608926,"baseline":188.48633241653442,"change":-0.16305336652526392,"incomplete":false,"cv":0.799973054583085},{"label":"System","key":"other","current":181.23334661992394,"baseline":179.11566648483276,"change":1.1822975492043288,"incomplete":false,"cv":3.012605669156323},{"label":"Idle","key":"idle","current":14843.07132546107,"baseline":14823.241011619568,"change":0.1337785294454619,"incomplete":false,"cv":0.289681709248488},{"label":"Total active","key":"total-active","current":1681.7503279062907,"baseline":1685.490993174235,"change":-0.22193326948010203,"incomplete":false,"cv":0.9516986857666421,"isBold":true},{"label":"Trace window","key":"trace-window","current":16706,"baseline":16689,"change":0.10186350290610582,"cv":0.21846387634256742,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"20104 kB","baselineDisplay":"20097 kB","change":0.034399229563420126,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"22.8 MB","baselineDisplay":"22.9 MB","change":-0.39432439584214357,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"20.2 MB","baselineDisplay":"20.2 MB","change":0.03345777009507188,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1350","baselineDisplay":"1350","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1350","baselineDisplay":"1350","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":22785714.666666668,"baseline":22875920,"change":-0.39432439584214357},"cv":{"scripting":1.673600463588883,"rendering":0.6468526690867166,"painting":0.799973054583085},"runs":3},{"name":"scroll-up","title":"Scroll Up","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.35234294491437124,"totalChange":-0.4547890294317173,"totalChangeVsShift":-0.44625609952886336,"heapThreshold":5,"badgeChange":-0.4547890294317173,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":1647.4596684824626,"baseline":1655.8226682796478,"change":-0.5050661497389787,"incomplete":false},"rendering":{"current":1953.9386638800304,"baseline":1961.3533356189728,"change":-0.3780385514577583,"incomplete":false},"painting":{"current":696.6466655731201,"baseline":700.5053350925446,"change":-0.5508408467602414,"incomplete":false},"total":{"current":4298.044997935613,"baseline":4317.681338991165,"change":-0.4547890294317173}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":1647.4596684824626,"baseline":1655.8226682796478,"change":-0.5050661497389787,"incomplete":false,"cv":0.5321503632039912},{"label":"Rendering","key":"rendering","current":1953.9386638800304,"baseline":1961.3533356189728,"change":-0.3780385514577583,"incomplete":false,"cv":0.09140098327448988},{"label":"Painting","key":"painting","current":696.6466655731201,"baseline":700.5053350925446,"change":-0.5508408467602414,"incomplete":false,"cv":0.12938026706459502},{"label":"System","key":"other","current":311.26499247042335,"baseline":316.6649960225423,"change":-1.7052732761579217,"incomplete":false,"cv":0.3136029386142899},{"label":"Idle","key":"idle","current":12160.358342885971,"baseline":12082.409999688467,"change":0.6451390343442566,"incomplete":false,"cv":0.47388617486051887},{"label":"Total active","key":"total-active","current":4298.044997935613,"baseline":4317.681338991165,"change":-0.4547890294317173,"incomplete":false,"cv":0.210363545077766,"isBold":true},{"label":"Trace window","key":"trace-window","current":16770,"baseline":16736,"change":0.20315487571701724,"cv":0.3464960021039738,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"27098 kB","baselineDisplay":"27095 kB","change":0.010451931375689212,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"41.8 MB","baselineDisplay":"41.3 MB","change":1.3794814328334641,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"27.3 MB","baselineDisplay":"27.3 MB","change":0.025108034742319804,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1762","baselineDisplay":"1762","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"2287","baselineDisplay":"2282","change":0.21910604732690622,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":41841370.666666664,"baseline":41272030.666666664,"change":1.3794814328334641},"cv":{"scripting":0.5321503632039912,"rendering":0.09140098327448988,"painting":0.12938026706459502},"runs":3},{"name":"search-query","title":"Search Query","status":"regression","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":4.211035425180579,"totalChange":12.191262470523426,"totalChangeVsShift":12.200879409088717,"heapThreshold":5,"badgeChange":12.191262470523426,"badgeIsHeap":false,"isRegression":true,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":594.9519999996185,"baseline":530.386999924469,"change":12.173186764446333,"incomplete":false},"rendering":{"current":0.12920002937316893,"baseline":0.031000089645385743,"change":316.7730830817127,"incomplete":false},"painting":{"current":0.05619988441467285,"baseline":0.048799991607666016,"change":15.163717376222625,"incomplete":false},"total":{"current":595.1373999134063,"baseline":530.4668000057221,"change":12.191262470523426}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":594.9519999996185,"baseline":530.386999924469,"change":12.173186764446333,"incomplete":false,"cv":1.5845867237875046},{"label":"Rendering","key":"rendering","current":0.12920002937316893,"baseline":0.031000089645385743,"change":316.7730830817127,"incomplete":false,"cv":3.2562760035165477},{"label":"Painting","key":"painting","current":0.05619988441467285,"baseline":0.048799991607666016,"change":15.163717376222625,"incomplete":false,"cv":10.252462382169227},{"label":"System","key":"other","current":45.76560048904419,"baseline":23.71500007362365,"change":92.98165864205798,"incomplete":false,"cv":8.681748231358275},{"label":"Idle","key":"idle","current":16.696199560165404,"baseline":16.368800258636476,"change":2.0001423217085565,"incomplete":false,"cv":42.74620963136115},{"label":"Total active","key":"total-active","current":595.1373999134063,"baseline":530.4668000057221,"change":12.191262470523426,"incomplete":false,"cv":1.5843519194878513,"isBold":true},{"label":"Trace window","key":"trace-window","current":658,"baseline":568,"change":15.845070422535212,"cv":2.0162650905069612,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"133728 kB","baselineDisplay":"133710 kB","change":0.013897557162099592,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"137.1 MB","baselineDisplay":"135.9 MB","change":0.8210847101447505,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"134.0 MB","baselineDisplay":"134.0 MB","change":0.005183995820998129,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1444","baselineDisplay":"1444","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1444","baselineDisplay":"1444","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":137058226.4,"baseline":135942027.2,"change":0.8210847101447505},"cv":{"scripting":1.5845867237875046,"rendering":3.2562760035165477,"painting":10.252462382169227},"runs":5},{"name":"set-cell-meta-loop","title":"Set Cell Meta Loop","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.8624114227860182,"totalChange":2.4644886656439753,"totalChangeVsShift":2.4732718335210624,"heapThreshold":5,"badgeChange":2.4644886656439753,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":121.65100003178914,"baseline":118.72899996376039,"change":2.461066857230022,"incomplete":false},"rendering":{"current":0.0516667366027832,"baseline":0.05033334096272787,"change":2.6491300091577936,"incomplete":false},"painting":{"current":0.06066664059956869,"baseline":0.055333216985066734,"change":9.63873764278215,"incomplete":false},"total":{"current":121.76333340899149,"baseline":118.83466652170817,"change":2.4644886656439753}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":121.65100003178914,"baseline":118.72899996376039,"change":2.461066857230022,"incomplete":false,"cv":3.8878457323171682},{"label":"Rendering","key":"rendering","current":0.0516667366027832,"baseline":0.05033334096272787,"change":2.6491300091577936,"incomplete":false,"cv":144.71299586378532},{"label":"Painting","key":"painting","current":0.06066664059956869,"baseline":0.055333216985066734,"change":9.63873764278215,"incomplete":false,"cv":17.156547453023578},{"label":"System","key":"other","current":6.637333145777386,"baseline":7.7550003935496035,"change":-14.412213940077459,"incomplete":false,"cv":9.905576848797667},{"label":"Idle","key":"idle","current":19.022666772206623,"baseline":12.429332892100016,"change":53.04656281510714,"incomplete":false,"cv":41.47005183542757},{"label":"Total active","key":"total-active","current":121.76333340899149,"baseline":118.83466652170817,"change":2.4644886656439753,"incomplete":false,"cv":3.8333483613455384,"isBold":true},{"label":"Trace window","key":"trace-window","current":147,"baseline":140,"change":5,"cv":7.507085983274687,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"50817 kB","baselineDisplay":"50813 kB","change":0.007635827396608732,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"77.5 MB","baselineDisplay":"77.8 MB","change":-0.4128931516319417,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"64.3 MB","baselineDisplay":"64.3 MB","change":0.011054510917875255,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1756","baselineDisplay":"1756","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1756","baselineDisplay":"1756","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":77474217.33333333,"baseline":77795429.33333333,"change":-0.4128931516319417},"cv":{"scripting":3.8878457323171682,"rendering":144.71299586378532,"painting":17.156547453023578},"runs":3},{"name":"sheetsbar-structural-ops","title":"Sheetsbar Structural Ops","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.3157147174315218,"totalChange":-0.6291960964704599,"totalChangeVsShift":-0.6206781165914665,"heapThreshold":5,"badgeChange":-0.6291960964704599,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":78.46480001678466,"baseline":79.12139999046326,"change":-0.8298639480061494,"incomplete":false},"rendering":{"current":4.602200174331665,"baseline":4.475399732589722,"change":2.8332763399565595,"incomplete":false},"painting":{"current":0.13200001716613768,"baseline":0.12899994850158691,"change":2.325635552105561,"incomplete":false},"total":{"current":83.19900020828247,"baseline":83.72579967155457,"change":-0.6291960964704599}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":78.46480001678466,"baseline":79.12139999046326,"change":-0.8298639480061494,"incomplete":false,"cv":3.4311994717134793},{"label":"Rendering","key":"rendering","current":4.602200174331665,"baseline":4.475399732589722,"change":2.8332763399565595,"incomplete":false,"cv":1.3332154291468603},{"label":"Painting","key":"painting","current":0.13200001716613768,"baseline":0.12899994850158691,"change":2.325635552105561,"incomplete":false,"cv":3.972782318436364},{"label":"System","key":"other","current":39.197399432754516,"baseline":38.497800506591794,"change":1.8172438865512137,"incomplete":false,"cv":18.838638690178264},{"label":"Idle","key":"idle","current":24.402200269699094,"baseline":28.181599855422974,"change":-13.41087661847775,"incomplete":false,"cv":14.323439347134197},{"label":"Total active","key":"total-active","current":83.19900020828247,"baseline":83.72579967155457,"change":-0.6291960964704599,"incomplete":false,"cv":3.2522207698551875,"isBold":true},{"label":"Trace window","key":"trace-window","current":147,"baseline":150,"change":-2,"cv":5.671201360725533,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"79979 kB","baselineDisplay":"79877 kB","change":0.1288619267335259,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"119.0 MB","baselineDisplay":"119.0 MB","change":0.01859516465221231,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"79.7 MB","baselineDisplay":"79.6 MB","change":0.004957761897535029,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1011","baselineDisplay":"1011","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1013","baselineDisplay":"1013","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"217","baselineDisplay":"217","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":119033714.4,"baseline":119011584,"change":0.01859516465221231},"cv":{"scripting":3.4311994717134793,"rendering":1.3332154291468603,"painting":3.972782318436364},"runs":5},{"name":"sorting","title":"Sorting","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.8565539443687037,"totalChange":0.19502581821972784,"totalChangeVsShift":0.2036144496926573,"heapThreshold":5,"badgeChange":0.19502581821972784,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":41.455600054931644,"baseline":41.363200151062,"change":0.2233867387730841,"incomplete":false},"rendering":{"current":3.697999906539917,"baseline":3.698800039291382,"change":-0.02163222512612857,"incomplete":false},"painting":{"current":0.7757999420166015,"baseline":0.7779998779296875,"change":-0.28276815658894017,"incomplete":false},"total":{"current":45.92939990348817,"baseline":45.840000068283075,"change":0.19502581821972784}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":41.455600054931644,"baseline":41.363200151062,"change":0.2233867387730841,"incomplete":false,"cv":11.472456431354287},{"label":"Rendering","key":"rendering","current":3.697999906539917,"baseline":3.698800039291382,"change":-0.02163222512612857,"incomplete":false,"cv":3.034754884040106},{"label":"Painting","key":"painting","current":0.7757999420166015,"baseline":0.7779998779296875,"change":-0.28276815658894017,"incomplete":false,"cv":3.45800824583432},{"label":"System","key":"other","current":6.828800122070312,"baseline":6.989599884414673,"change":-2.3005574711495327,"incomplete":false,"cv":56.79162012961719},{"label":"Idle","key":"idle","current":19.800599908828737,"baseline":21.17500033378601,"change":-6.490674867968396,"incomplete":false,"cv":24.489588190370768},{"label":"Total active","key":"total-active","current":45.92939990348817,"baseline":45.840000068283075,"change":0.19502581821972784,"incomplete":false,"cv":10.48323203513766,"isBold":true},{"label":"Trace window","key":"trace-window","current":72,"baseline":74,"change":-2.7027027027027026,"cv":12.143704221178599,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"273320 kB","baselineDisplay":"273313 kB","change":0.002743523428971406,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"286.4 MB","baselineDisplay":"286.4 MB","change":0.0011977998985894514,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"274.0 MB","baselineDisplay":"274.0 MB","change":0.0027037160635640144,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1811","baselineDisplay":"1811","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1813","baselineDisplay":"1813","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"206","baselineDisplay":"206","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"206","baselineDisplay":"206","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":{"current":41.3,"baseline":41.26000003814697,"change":0.09694610231712396,"cv":12.732025887443065},"heap":{"current":286395172.8,"baseline":286391742.4,"change":0.0011977998985894514},"cv":{"scripting":11.472456431354287,"rendering":3.034754884040106,"painting":3.45800824583432},"runs":5},{"name":"source-data-validator-load","title":"Initial Load (`sourceDataValidator`)","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.0851916191393356,"totalChange":-0.4241002845413365,"totalChangeVsShift":-0.41556472402566325,"heapThreshold":5,"badgeChange":-0.4241002845413365,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":1092.0775994686126,"baseline":1096.7311999729154,"change":-0.4243155026881502,"incomplete":false},"rendering":{"current":11.1507999420166,"baseline":11.18280029296875,"change":-0.2861568669188303,"incomplete":false},"painting":{"current":1.2394001960754395,"baseline":1.2578001022338867,"change":-1.4628641010418502,"incomplete":false},"total":{"current":1104.4677996067046,"baseline":1109.171800368118,"change":-0.4241002845413365}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":1092.0775994686126,"baseline":1096.7311999729154,"change":-0.4243155026881502,"incomplete":false,"cv":2.1043193896016463},{"label":"Rendering","key":"rendering","current":11.1507999420166,"baseline":11.18280029296875,"change":-0.2861568669188303,"incomplete":false,"cv":0.7424557829494788},{"label":"Painting","key":"painting","current":1.2394001960754395,"baseline":1.2578001022338867,"change":-1.4628641010418502,"incomplete":false,"cv":0.6667890547969455},{"label":"System","key":"other","current":23.18580046615607,"baseline":22.92259989585873,"change":1.1482143015761928,"incomplete":false,"cv":22.346600792738602},{"label":"Idle","key":"idle","current":11.41899995803833,"baseline":12.770400047302246,"change":-10.582284691616998,"incomplete":false,"cv":83.0213171301549},{"label":"Total active","key":"total-active","current":1104.4677996067046,"baseline":1109.171800368118,"change":-0.4241002845413365,"incomplete":false,"cv":2.0799075116497074,"isBold":true},{"label":"Trace window","key":"trace-window","current":1139,"baseline":1143,"change":-0.3499562554680665,"cv":1.896278407941631,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"270033 kB","baselineDisplay":"270017 kB","change":0.00599429013645063,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"277.0 MB","baselineDisplay":"277.0 MB","change":0.017963009562939693,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"272.5 MB","baselineDisplay":"272.5 MB","change":0.0024343499245641585,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"50","baselineDisplay":"51","change":-1.9607843137254901,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1933","baselineDisplay":"1933","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"33","baselineDisplay":"33","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":277001112.8,"baseline":276951364,"change":0.017963009562939693},"cv":{"scripting":2.1043193896016463,"rendering":0.7424557829494788,"painting":0.6667890547969455},"runs":5},{"name":"undo-edit","title":"Undo Edit","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.0041352350034738,"totalChange":-0.06512371821959581,"totalChangeVsShift":-0.05655738654127829,"heapThreshold":5,"badgeChange":-0.06512371821959581,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":10.181199996185303,"baseline":10.162199752807616,"change":0.18696978843027307,"incomplete":false},"rendering":{"current":5.028000020980835,"baseline":5.042799997329712,"change":-0.2934872760512687,"incomplete":false},"painting":{"current":0.7497998237609863,"baseline":0.7643999576568603,"change":-1.910012389407799,"incomplete":false},"total":{"current":15.958999840927124,"baseline":15.969399707794189,"change":-0.06512371821959581}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":10.181199996185303,"baseline":10.162199752807616,"change":0.18696978843027307,"incomplete":false,"cv":104.85857444324182},{"label":"Rendering","key":"rendering","current":5.028000020980835,"baseline":5.042799997329712,"change":-0.2934872760512687,"incomplete":false,"cv":125.64540946558307},{"label":"Painting","key":"painting","current":0.7497998237609863,"baseline":0.7643999576568603,"change":-1.910012389407799,"incomplete":false,"cv":63.23728314478634},{"label":"System","key":"other","current":1.9627997886657718,"baseline":2.0342005615234378,"change":-3.510016377352343,"incomplete":false,"cv":58.94951447165966},{"label":"Idle","key":"idle","current":22.65,"baseline":22.961199951171874,"change":-1.3553296510359116,"incomplete":false,"cv":42.09869259262259},{"label":"Total active","key":"total-active","current":15.958999840927124,"baseline":15.969399707794189,"change":-0.06512371821959581,"incomplete":false,"cv":109.42122679548673,"isBold":true},{"label":"Trace window","key":"trace-window","current":40,"baseline":40,"change":0,"cv":21.42318969577106,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"273841 kB","baselineDisplay":"273838 kB","change":0.0010397369586398301,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"274.5 MB","baselineDisplay":"274.5 MB","change":0.0015013209132079272,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"273.9 MB","baselineDisplay":"273.9 MB","change":0.002276732380751825,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1934","baselineDisplay":"1934","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"2131","baselineDisplay":"2131","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"237","baselineDisplay":"237","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"240","baselineDisplay":"240","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":{"current":13.919999980926514,"baseline":13.999999952316283,"change":-0.5714283690160552,"cv":92.30189637612997},"heap":{"current":274482412.8,"baseline":274478292,"change":0.0015013209132079272},"cv":{"scripting":104.85857444324182,"rendering":125.64540946558307,"painting":63.23728314478634},"runs":5},{"name":"undo-remove-rows","title":"Undo Remove Rows","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":1.3531182287342962,"totalChange":-0.5986771921587788,"totalChangeVsShift":-0.590156596225544,"heapThreshold":5,"badgeChange":-0.5986771921587788,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":26.143000074768064,"baseline":26.374399839401246,"change":-0.8773650435354687,"incomplete":false},"rendering":{"current":7.865199756622315,"baseline":7.830400228500366,"change":0.44441570170689765,"incomplete":false},"painting":{"current":0.1950000762939453,"baseline":0.20439987182617186,"change":-4.598728682286279,"incomplete":false},"total":{"current":34.20319990768432,"baseline":34.409199939727785,"change":-0.5986771921587788}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":26.143000074768064,"baseline":26.374399839401246,"change":-0.8773650435354687,"incomplete":false,"cv":5.206622797589763},{"label":"Rendering","key":"rendering","current":7.865199756622315,"baseline":7.830400228500366,"change":0.44441570170689765,"incomplete":false,"cv":1.2243456570439106},{"label":"Painting","key":"painting","current":0.1950000762939453,"baseline":0.20439987182617186,"change":-4.598728682286279,"incomplete":false,"cv":0.95931308568866},{"label":"System","key":"other","current":5.546999696350097,"baseline":5.401599779129028,"change":2.6917936012748047,"incomplete":false,"cv":101.26889874834868},{"label":"Idle","key":"idle","current":28.039000368118288,"baseline":27.59460015296936,"change":1.610460788289797,"incomplete":false,"cv":11.9616720952751},{"label":"Total active","key":"total-active","current":34.20319990768432,"baseline":34.409199939727785,"change":-0.5986771921587788,"incomplete":false,"cv":4.193118590574104,"isBold":true},{"label":"Trace window","key":"trace-window","current":68,"baseline":67,"change":1.4925373134328357,"cv":5.690942030080279,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"274129 kB","baselineDisplay":"274117 kB","change":0.0044696240497211544,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"291.5 MB","baselineDisplay":"291.4 MB","change":0.02053120937632804,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"273.8 MB","baselineDisplay":"273.8 MB","change":0.0019866351958752024,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1756","baselineDisplay":"1756","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1758","baselineDisplay":"1758","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":{"current":37.71999998092652,"baseline":37.59999995231628,"change":0.31914901266600343,"cv":17.759887943195135},"heap":{"current":291483484,"baseline":291423651.2,"change":0.02053120937632804},"cv":{"scripting":5.206622797589763,"rendering":1.2243456570439106,"painting":0.95931308568866},"runs":5},{"name":"undo-sort","title":"Undo Sort","status":"neutral-down","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.3975308779599669,"totalChange":-2.0943820479733772,"totalChangeVsShift":-2.0859896625744834,"heapThreshold":5,"badgeChange":-2.0943820479733772,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":8.144799973297118,"baseline":8.391400060653687,"change":-2.9387239980709365,"incomplete":false},"rendering":{"current":3.5026000499725343,"baseline":3.515799903869629,"change":-0.37544383235707657,"incomplete":false},"painting":{"current":0.6843999862670899,"baseline":0.6884000301361084,"change":-0.5810638718635233,"incomplete":false},"total":{"current":12.331800009536742,"baseline":12.595599994659425,"change":-2.0943820479733772}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":8.144799973297118,"baseline":8.391400060653687,"change":-2.9387239980709365,"incomplete":false,"cv":11.77599013902487},{"label":"Rendering","key":"rendering","current":3.5026000499725343,"baseline":3.515799903869629,"change":-0.37544383235707657,"incomplete":false,"cv":2.9416872398499496},{"label":"Painting","key":"painting","current":0.6843999862670899,"baseline":0.6884000301361084,"change":-0.5810638718635233,"incomplete":false,"cv":3.0519746429500767},{"label":"System","key":"other","current":1.8053998836517338,"baseline":1.6618002502441407,"change":8.641209037397628,"incomplete":false,"cv":93.72638265382331},{"label":"Idle","key":"idle","current":22.48500003814697,"baseline":23.741400146484374,"change":-5.292021955678338,"incomplete":false,"cv":5.8138430223955675},{"label":"Total active","key":"total-active","current":12.331800009536742,"baseline":12.595599994659425,"change":-2.0943820479733772,"incomplete":false,"cv":8.375977499137043,"isBold":true},{"label":"Trace window","key":"trace-window","current":37,"baseline":38,"change":-2.631578947368421,"cv":9.683983522394273,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"274639 kB","baselineDisplay":"274626 kB","change":0.0046675844550060595,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"278.1 MB","baselineDisplay":"278.1 MB","change":0.002267777335637451,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"273.7 MB","baselineDisplay":"273.7 MB","change":0.002362667040283577,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"1813","baselineDisplay":"1813","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"1813","baselineDisplay":"1813","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"206","baselineDisplay":"206","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"206","baselineDisplay":"206","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":{"current":11.419999980926514,"baseline":11.440000009536742,"change":-0.1748254247688442,"cv":21.110411433449638},"heap":{"current":278128850.4,"baseline":278122543.2,"change":0.002267777335637451},"cv":{"scripting":11.77599013902487,"rendering":2.9416872398499496,"painting":3.0519746429500767},"runs":5},{"name":"validate-cells","title":"Validate Cells","status":"neutral-up","hasBaseline":true,"baselineIncomplete":false,"baselineSpread":0.6375888260788823,"totalChange":0.06882540621007237,"totalChangeVsShift":0.07740321989218035,"heapThreshold":5,"badgeChange":0.06882540621007237,"badgeIsHeap":false,"isRegression":false,"notAssessed":false,"incompleteLabel":null,"incompleteReason":null,"metrics":{"scripting":{"current":438.0357999507904,"baseline":437.70879978637697,"change":0.07470724019554553,"incomplete":false},"rendering":{"current":1.3160001277923583,"baseline":1.330000114440918,"change":-1.052630484505235,"incomplete":false},"painting":{"current":0.6141999244689942,"baseline":0.6245999813079834,"change":-1.665074791902868,"incomplete":false},"total":{"current":439.96600000305176,"baseline":439.6633998821259,"change":0.06882540621007237}},"detailedMetrics":[{"label":"Scripting","key":"scripting","current":438.0357999507904,"baseline":437.70879978637697,"change":0.07470724019554553,"incomplete":false,"cv":1.5714802951209288},{"label":"Rendering","key":"rendering","current":1.3160001277923583,"baseline":1.330000114440918,"change":-1.052630484505235,"incomplete":false,"cv":4.770613260146575},{"label":"Painting","key":"painting","current":0.6141999244689942,"baseline":0.6245999813079834,"change":-1.665074791902868,"incomplete":false,"cv":3.4179285750391095},{"label":"System","key":"other","current":15.189400463867187,"baseline":15.73659975395203,"change":-3.4772396746471284,"incomplete":false,"cv":43.052731802884665},{"label":"Idle","key":"idle","current":23.990599584579467,"baseline":25.54900016784668,"change":-6.099653892634329,"incomplete":false,"cv":19.395054672600814},{"label":"Total active","key":"total-active","current":439.96600000305176,"baseline":439.6633998821259,"change":0.06882540621007237,"incomplete":false,"cv":1.549405137779932,"isBold":true},{"label":"Trace window","key":"trace-window","current":479,"baseline":480,"change":-0.20833333333333334,"cv":1.583063767025376,"neutral":true,"note":"harness wall clock"}],"memory":[{"label":"Min JS heap","currentDisplay":"16140 kB","baselineDisplay":"16155 kB","change":-0.09466766089911911,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max JS heap","currentDisplay":"81.7 MB","baselineDisplay":"81.7 MB","change":0.01851131816768688,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"JS heap after GC","currentDisplay":"19.2 MB","baselineDisplay":"19.2 MB","change":-0.009042341513510048,"incomplete":false,"incompleteLabel":null,"neutral":true},{"label":"Min Nodes","currentDisplay":"2853","baselineDisplay":"2853","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Nodes","currentDisplay":"2853","baselineDisplay":"2853","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Min Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false},{"label":"Max Listeners","currentDisplay":"204","baselineDisplay":"204","change":0,"incomplete":false,"incompleteLabel":null,"neutral":false}],"hookTiming":null,"heap":{"current":81725136,"baseline":81710010.4,"change":0.01851131816768688},"cv":{"scripting":1.5714802951209288,"rendering":4.770613260146575,"painting":3.4179285750391095},"runs":5}]};
+</script>
+<script>
+(function() {
+  'use strict';
+
+  const data = window.__PERF_DATA__;
+  const app = document.getElementById('app');
+
+  // --- State ---
+  let filterMode = 'all';
+  let sortKey = 'name';
+  let sortAsc = true;
+
+  // --- Tooltip (created once, outside render cycle) ---
+  const tooltip = buildTooltip();
+  document.body.appendChild(tooltip);
+
+  // --- Render ---
+  function render() {
+    app.innerHTML = '';
+    app.appendChild(buildHeader());
+    app.appendChild(buildDashboard());
+    app.appendChild(buildControls());
+    app.appendChild(buildScenarioList());
+  }
+
+  function buildHeader() {
+    const header = el('div', 'report-header');
+    header.appendChild(elText('h1', '\u26A1 Performance Report'));
+    const parts = [];
+    if (data.meta.prNumber) parts.push('PR #' + data.meta.prNumber);
+    if (data.meta.branch !== 'unknown') parts.push(data.meta.branch + ' vs ' + data.meta.baseBranch);
+    parts.push('Generated: ' + new Date(data.meta.generatedAt).toUTCString());
+    if (data.meta.commit) parts.push('commit ' + String(data.meta.commit).slice(0, 7));
+    if (data.meta.runId) parts.push('run ' + data.meta.runId);
+    header.appendChild(elText('div', parts.join(' \u00B7 '), 'meta'));
+
+    // The browser and machine the run executed on: the Chromium build is what the baseline was
+    // selected on, and the CPU model is what a later replay will test the runner lottery against.
+    if (data.meta.environment) {
+      header.appendChild(elText('div', 'Environment: ' + data.meta.environment, 'meta'));
+    }
+
+    // No baseline and a known reason: say it, or the page reads as if comparing silently stopped.
+    if (!data.baseline && data.meta.baselineUnavailable) {
+      header.appendChild(elText('div', 'No comparable develop baseline: ' + data.meta.baselineUnavailable, 'meta'));
+    }
+
+    // States what every delta below was measured against. Without it the report reads identically
+    // whether the baseline was a five-run median or one fluke develop push.
+    const baseline = data.baseline;
+    if (baseline) {
+      let text;
+      if (baseline.isSelfCompare) {
+        const why = baseline.unavailableReason
+          ? ': ' + baseline.unavailableReason
+          : ', no develop baseline was available';
+        text = 'Baseline: this run compared against itself' + why
+          + ' (every delta below is 0% by construction)';
+      } else if (baseline.isMedian) {
+        const sources = baseline.medianSourceTimestamps || [];
+        text = 'Baseline: median of ' + baseline.medianWindowSize + ' develop runs';
+        if (sources.length > 1) {
+          text += ' (' + sources[sources.length - 1] + ' to ' + sources[0] + ')';
+        }
+      } else if (baseline.timestamp) {
+        text = 'Baseline: single develop run ' + baseline.timestamp;
+      } else {
+        text = 'Baseline: unknown';
+      }
+      if (!baseline.isSelfCompare && baseline.chromium) {
+        text += ', Chromium ' + baseline.chromium;
+      }
+      header.appendChild(elText('div', text, 'meta'));
+    }
+
+    // How far the whole run sits from the baseline. Named so a reader can tell a row that moved
+    // with the runner from one that moved on its own; the gate still judges the raw delta.
+    if (data.runShift != null) {
+      header.appendChild(elText(
+        'div',
+        'Run shift: ' + fmtPct(data.runShift) + ' \u2014 the median delta across scenarios, i.e. how much'
+          + ' faster or slower this runner ran than the baseline\'s. "vs shift" figures remove it;'
+          + ' the regression gate judges the raw delta.',
+        'meta'
+      ));
+    }
+
+    return header;
+  }
+
+  function buildDashboard() {
+    const dash = el('div', 'dashboard');
+    dash.appendChild(counterCard(data.summary.total, 'Total Scenarios', 'neutral'));
+    dash.appendChild(counterCard(data.summary.regressions, 'Regressions', 'regression'));
+    dash.appendChild(counterCard(data.summary.improvements, 'Improvements', 'improvement'));
+    dash.appendChild(counterCard(data.summary.neutral, 'Neutral', 'neutral'));
+    if (data.summary.notAssessed > 0) {
+      dash.appendChild(counterCard(data.summary.notAssessed, 'Not assessed', 'unknown'));
+    }
+    if (data.summary.noBaseline > 0) {
+      dash.appendChild(counterCard(data.summary.noBaseline, 'No baseline', 'unknown'));
+    }
+    return dash;
+  }
+
+  function counterCard(count, label, cls) {
+    const card = el('div', 'counter-card ' + cls);
+    card.appendChild(elText('div', count, 'count'));
+    card.appendChild(elText('div', label, 'label'));
+    return card;
+  }
+
+  function buildControls() {
+    const controls = el('div', 'controls');
+
+    // Filter
+    const filterGroup = el('div', 'filter-group');
+    filterGroup.appendChild(elText('label', 'Filter:'));
+
+    const filters = [
+      ['all', 'All'],
+      ['regression', 'Regressions'],
+      ['improvement', 'Improvements'],
+      ['neutral', 'Neutral'],
+    ];
+
+    // Offered only when there is one, mirroring the counter card. Without its own filter a
+    // not-assessed scenario would be reachable from All alone, having just been excluded from
+    // Neutral -- less discoverable than before, not more.
+    if (data.summary.notAssessed > 0) {
+      filters.push(['notAssessed', 'Not assessed']);
+    }
+
+    if (data.summary.noBaseline > 0) {
+      filters.push(['noBaseline', 'No baseline']);
+    }
+
+    for (const [mode, text] of filters) {
+      const btn = elText('button', text, 'btn' + (filterMode === mode ? ' active' : ''));
+      btn.dataset.filter = mode;
+      btn.addEventListener('click', () => {
+        filterMode = mode;
+        render();
+      });
+      filterGroup.appendChild(btn);
+    }
+
+    controls.appendChild(filterGroup);
+
+    // Sort
+    const sortGroup = el('div', 'sort-group');
+    sortGroup.appendChild(elText('label', 'Sort:'));
+
+    const sorts = [
+      ['name', 'Name'],
+      ['total', 'Total'],
+      ['change', 'Change %'],
+    ];
+
+    for (const [key, text] of sorts) {
+      const arrow = sortKey === key ? (sortAsc ? ' \u2191' : ' \u2193') : '';
+      const btn = elText('button', text + arrow, 'btn' + (sortKey === key ? ' active' : ''));
+      btn.dataset.sort = key;
+      btn.addEventListener('click', () => {
+        if (sortKey === key) {
+          sortAsc = !sortAsc;
+        } else {
+          sortKey = key;
+          sortAsc = true;
+        }
+        render();
+      });
+      sortGroup.appendChild(btn);
+    }
+
+    controls.appendChild(sortGroup);
+    return controls;
+  }
+
+  function buildScenarioList() {
+    const list = el('div', 'scenario-list');
+    let scenarios = getFilteredSorted();
+
+    if (scenarios.length === 0) {
+      const empty = el('div', 'empty-state');
+      empty.textContent = 'No scenarios match the current filter.';
+      list.appendChild(empty);
+      return list;
+    }
+
+    for (const s of scenarios) {
+      list.appendChild(buildScenarioCard(s));
+    }
+
+    return list;
+  }
+
+  function getFilteredSorted() {
+    let list = [...data.scenarios];
+
+    // Filter
+    if (filterMode === 'regression') {
+      list = list.filter(s => s.isRegression || s.status === 'regression');
+    } else if (filterMode === 'improvement') {
+      list = list.filter(s => s.status === 'improvement');
+    } else if (filterMode === 'neutral') {
+      // Excludes the not-assessed and the no-baseline scenarios, matching the counter card of the
+      // same name. Without this the Neutral list is longer than the Neutral count, and a scenario
+      // nothing could be said about reads as one that was checked and cleared.
+      list = list.filter(s => !s.isRegression && s.status !== 'regression'
+        && s.status !== 'improvement' && !s.notAssessed && s.hasBaseline);
+    } else if (filterMode === 'notAssessed') {
+      list = list.filter(s => s.notAssessed);
+    } else if (filterMode === 'noBaseline') {
+      list = list.filter(s => !s.hasBaseline);
+    }
+
+    // Sort
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === 'name') {
+        cmp = a.title.localeCompare(b.title);
+      } else if (sortKey === 'total') {
+        cmp = a.metrics.total.current - b.metrics.total.current;
+      } else if (sortKey === 'change') {
+        cmp = (a.totalChange || 0) - (b.totalChange || 0);
+      }
+      return sortAsc ? cmp : -cmp;
+    });
+
+    return list;
+  }
+
+  function buildScenarioCard(scenario) {
+    const card = el('div', 'scenario-card ' + scenario.status);
+    const autoExpand = scenario.isRegression;
+
+    // Header
+    const header = el('div', 'card-header');
+    const titleRow = el('h3');
+    const arrow = elText('span', '\u25B6', 'arrow' + (autoExpand ? ' open' : ''));
+    titleRow.appendChild(arrow);
+    titleRow.appendChild(document.createTextNode(scenario.title));
+    header.appendChild(titleRow);
+
+    // The verdict's own label, not a fixed "baseline incomplete": saying the baseline failed when
+    // this run is the side that missed a category sends a maintainer to re-run develop for nothing.
+    const badgeText = scenario.baselineIncomplete && !scenario.badgeIsHeap
+      ? scenario.incompleteLabel
+      : fmtPct(scenario.badgeChange) + (scenario.badgeIsHeap ? ' heap' : '');
+    const right = el('div', 'header-right');
+    // Naming which side missed which category is the whole point of the label, and the short form
+    // on the badge cannot carry it. Without this the HTML report -- the artifact a reader opens
+    // precisely to get the detail -- is the one surface that loses it.
+    const badgeTitle = scenario.baselineIncomplete ? scenario.incompleteReason : null;
+
+    // How far apart the develop runs behind the baseline sit. A wide spread means the delta beside
+    // it is measured against a moving target, which the percentage alone does not say.
+    if (data.hasBaseline && scenario.baselineSpread != null) {
+      const spread = elText(
+        'span', 'baseline spread ' + fmtCvValue(scenario.baselineSpread), 'baseline-spread'
+      );
+      if (scenario.baselineSpread > data.thresholds.cvWarning) spread.classList.add('cv-warn');
+      right.appendChild(spread);
+    }
+
+    // The delta with the run's common shift removed, beside the raw one the badge carries. Neutral
+    // styling on purpose: it informs the reading of the badge, it does not compete with it. Shown
+    // for every row that has one, heap-only regressions included, as the markdown table does.
+    if (data.hasBaseline && scenario.totalChangeVsShift != null) {
+      const vsShift = elText('span', 'vs shift ' + fmtPct(scenario.totalChangeVsShift), 'baseline-spread');
+      vsShift.title = 'Total delta relative to this run\'s shift of ' + fmtPct(data.runShift);
+      right.appendChild(vsShift);
+    }
+
+    const badge = elText('span', badgeText, 'badge ' + scenario.status);
+
+    if (badgeTitle) badge.title = badgeTitle;
+    right.appendChild(badge);
+    header.appendChild(right);
+
+    header.addEventListener('click', () => {
+      const body = card.querySelector('.card-body');
+      body.classList.toggle('open');
+      arrow.classList.toggle('open');
+    });
+
+    card.appendChild(header);
+
+    // Body
+    const body = el('div', 'card-body' + (autoExpand ? ' open' : ''));
+
+    // Quick metrics
+    body.appendChild(buildQuickMetrics(scenario));
+
+    // Chart
+    if (data.hasBaseline) {
+      body.appendChild(buildChart(scenario));
+
+      if (scenario.heap) {
+        body.appendChild(buildHeapChart(scenario));
+      }
+    }
+
+    // Hook timing
+    if (scenario.hookTiming) {
+      body.appendChild(buildHookTimingEl(scenario.hookTiming));
+    }
+
+    // Detailed metrics (expandable)
+    body.appendChild(buildExpandSection('Detailed Metrics', () => buildMetricsTable(scenario), autoExpand));
+
+    // Memory (expandable)
+    if (scenario.memory && scenario.memory.length > 0) {
+      body.appendChild(buildExpandSection('Memory & DOM', () => buildMemoryTable(scenario)));
+    }
+
+    card.appendChild(body);
+    return card;
+  }
+
+  function buildQuickMetrics(scenario) {
+    const row = el('div', 'quick-metrics');
+    const keys = ['scripting', 'rendering', 'painting', 'total'];
+    const labels = { scripting: 'Scripting', rendering: 'Rendering', painting: 'Painting', total: 'Total' };
+
+    for (const key of keys) {
+      const m = scenario.metrics[key];
+      const item = el('div', 'quick-metric');
+      item.appendChild(elText('span', labels[key], 'metric-label'));
+      item.appendChild(elText('span', Math.round(m.current) + ' ms', 'metric-value'));
+      if (data.hasBaseline && m.change != null) {
+        const changeEl = elText('span', fmtPct(m.change), 'metric-change');
+        const cls = classifyChangeCss(m.change);
+        changeEl.style.color = statusColor(cls);
+        item.appendChild(changeEl);
+      }
+      row.appendChild(item);
+    }
+
+    return row;
+  }
+
+  function buildChart(scenario) {
+    const container = el('div', 'chart-container');
+    const metrics = [
+      { label: 'Scripting', ...scenario.metrics.scripting },
+      { label: 'Rendering', ...scenario.metrics.rendering },
+      { label: 'Painting', ...scenario.metrics.painting },
+    ];
+
+    const maxVal = Math.max(...metrics.flatMap(m => [m.current, m.baseline]), 1);
+    const LABEL_W = 90;
+    const BAR_AREA = 460;
+    const BAR_H = 16;
+    const BAR_GAP = 3;
+    const GROUP_GAP = 16;
+    const groupH = BAR_H * 2 + BAR_GAP;
+    const totalH = metrics.length * (groupH + GROUP_GAP) + 36;
+    const W = LABEL_W + BAR_AREA + 100;
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', totalH);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + totalH);
+
+    // Legend
+    const legendY = 12;
+    svg.appendChild(svgRect(LABEL_W, legendY - 9, 10, 10, '#6c8ebf', 1));
+    svg.appendChild(svgText(LABEL_W + 14, legendY, 'Baseline (' + data.meta.baseBranch + ')', '#656d76', 11));
+    svg.appendChild(svgRect(LABEL_W + 140, legendY - 9, 10, 10, '#d4a03c', 1));
+    svg.appendChild(svgText(LABEL_W + 154, legendY, 'Current (PR)', '#656d76', 11));
+
+    let y = 30;
+    for (const m of metrics) {
+      const bw = Math.max(1, (m.baseline / maxVal) * BAR_AREA);
+      const cw = Math.max(1, (m.current / maxVal) * BAR_AREA);
+
+      // Label
+      svg.appendChild(svgText(LABEL_W - 8, y + BAR_H - 2, m.label, '#1f2328', 12, 'end'));
+
+      // Baseline bar
+      const bBar = svgRect(LABEL_W, y, bw, BAR_H, '#6c8ebf', 2);
+      bBar.dataset.tooltip = m.label + ' baseline: ' + Math.round(m.baseline) + ' ms';
+      svg.appendChild(bBar);
+      svg.appendChild(svgText(LABEL_W + bw + 6, y + BAR_H - 4, Math.round(m.baseline) + ' ms', '#656d76', 11));
+
+      // Current bar
+      const cy = y + BAR_H + BAR_GAP;
+      const cBar = svgRect(LABEL_W, cy, cw, BAR_H, '#d4a03c', 2);
+      cBar.dataset.tooltip = m.label + ' current: ' + Math.round(m.current) + ' ms';
+      svg.appendChild(cBar);
+      svg.appendChild(svgText(LABEL_W + cw + 6, cy + BAR_H - 4, Math.round(m.current) + ' ms', '#656d76', 11));
+
+      y += groupH + GROUP_GAP;
+    }
+
+    container.appendChild(svg);
+    return container;
+  }
+
+  function buildHeapChart(scenario) {
+    const heap = scenario.heap;
+    const container = el('div', 'chart-container');
+    const cur = heap.current;
+    const hasBaseline = heap.baseline != null;
+    const base = hasBaseline ? heap.baseline : 0;
+    const maxVal = Math.max(cur, base, 1);
+    const LABEL_W = 90;
+    const BAR_AREA = 460;
+    const BAR_H = 16;
+    const BAR_GAP = 3;
+    const totalH = (BAR_H * 2) + BAR_GAP + 36;
+    const W = LABEL_W + BAR_AREA + 100;
+    const mb = bytes => (bytes / 1e6).toFixed(1) + ' MB';
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', totalH);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + totalH);
+
+    // Legend (JS heap is in MB on its own scale -- not comparable to the ms chart above).
+    const legendY = 12;
+    svg.appendChild(svgRect(LABEL_W, legendY - 9, 10, 10, '#6c8ebf', 1));
+    svg.appendChild(svgText(LABEL_W + 14, legendY, 'Baseline (' + data.meta.baseBranch + ')', '#656d76', 11));
+    svg.appendChild(svgRect(LABEL_W + 140, legendY - 9, 10, 10, '#d4a03c', 1));
+    svg.appendChild(svgText(LABEL_W + 154, legendY, 'Current (PR)', '#656d76', 11));
+
+    const y = 30;
+
+    svg.appendChild(svgText(LABEL_W - 8, y + BAR_H - 2, 'JS Heap', '#1f2328', 12, 'end'));
+
+    // Draw the baseline bar only when the golden snapshot has heap data; otherwise show "no baseline"
+    // rather than a misleading 0 MB bar.
+    if (hasBaseline) {
+      const bw = Math.max(1, (base / maxVal) * BAR_AREA);
+      const bBar = svgRect(LABEL_W, y, bw, BAR_H, '#6c8ebf', 2);
+
+      bBar.dataset.tooltip = 'JS heap baseline: ' + mb(base);
+      svg.appendChild(bBar);
+      svg.appendChild(svgText(LABEL_W + bw + 6, y + BAR_H - 4, mb(base), '#656d76', 11));
+    } else {
+      svg.appendChild(svgText(LABEL_W, y + BAR_H - 4, 'no baseline', '#8c959f', 11));
+    }
+
+    const cy = y + BAR_H + BAR_GAP;
+    const cw = Math.max(1, (cur / maxVal) * BAR_AREA);
+    const cBar = svgRect(LABEL_W, cy, cw, BAR_H, '#d4a03c', 2);
+
+    cBar.dataset.tooltip = 'JS heap current: ' + mb(cur);
+    svg.appendChild(cBar);
+    svg.appendChild(svgText(LABEL_W + cw + 6, cy + BAR_H - 4, mb(cur), '#656d76', 11));
+
+    container.appendChild(svg);
+
+    return container;
+  }
+
+  function buildHookTimingEl(hookTiming) {
+    const div = el('div', 'hook-timing');
+    let text = 'Hook timing: ' + Math.round(hookTiming.current) + ' ms';
+    if (hookTiming.baseline != null) {
+      text = 'Hook timing: ' + Math.round(hookTiming.baseline)
+        + ' ms \u2192 ' + Math.round(hookTiming.current) + ' ms';
+      if (hookTiming.change != null) {
+        text += ' (' + fmtPct(hookTiming.change) + ')';
+      }
+    }
+    if (hookTiming.cv != null) {
+      text += ' \u00B7 CV ' + fmtCvValue(hookTiming.cv, false);
+    }
+    div.textContent = text;
+    return div;
+  }
+
+  function buildMetricsTable(scenario) {
+    const table = el('table', 'metrics-table');
+    const thead = el('thead');
+    const headRow = el('tr');
+
+    const headers = data.hasBaseline
+      ? ['Metric', 'Baseline', 'Current', 'Change', 'CV%']
+      : ['Metric', 'Value', 'CV%'];
+
+    for (const h of headers) {
+      headRow.appendChild(elText('th', h));
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = el('tbody');
+    for (const row of scenario.detailedMetrics) {
+      const tr = el('tr');
+      const labelTd = elText(
+        'td', row.note ? row.label + ' (' + row.note + ')' : row.label, row.isBold ? 'bold' : ''
+      );
+      tr.appendChild(labelTd);
+
+      if (data.hasBaseline) {
+        tr.appendChild(elText('td', Math.round(row.baseline) + ' ms', 'num'));
+        tr.appendChild(elText('td', Math.round(row.current) + ' ms', 'num'));
+        const changeTd = elText(
+          'td', row.incomplete ? scenario.incompleteLabel : fmtPct(row.change), 'num'
+        );
+        // An informational row (harness wall clock) states its number without a verdict on it.
+        changeTd.style.color = row.neutral || row.incomplete
+          ? statusColor('neutral')
+          : statusColor(classifyChangeCss(row.change));
+        if (row.note) changeTd.title = row.note;
+        tr.appendChild(changeTd);
+      } else {
+        tr.appendChild(elText('td', Math.round(row.current) + ' ms', 'num'));
+      }
+
+      // The run's own spread: shown, never flagged.
+      tr.appendChild(elText('td', fmtCvValue(row.cv, false), 'num'));
+
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    return table;
+  }
+
+  function buildMemoryTable(scenario) {
+    const table = el('table', 'metrics-table');
+    const thead = el('thead');
+    const headRow = el('tr');
+    const headers = data.hasBaseline
+      ? ['Metric', 'Baseline', 'Current', 'Change']
+      : ['Metric', 'Value'];
+    for (const h of headers) {
+      headRow.appendChild(elText('th', h));
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = el('tbody');
+    for (const row of scenario.memory) {
+      const tr = el('tr');
+      tr.appendChild(elText('td', row.label));
+      if (data.hasBaseline) {
+        tr.appendChild(elText('td', row.baselineDisplay, 'num'));
+        tr.appendChild(elText('td', row.currentDisplay, 'num'));
+        const changeTd = elText(
+          'td',
+          row.incomplete ? (row.incompleteLabel || scenario.incompleteLabel) : fmtPct(row.change),
+          'num'
+        );
+        // Memory is banded on the scenario's heap threshold, which is an order of magnitude tighter
+        // than the timing one because heap barely moves run to run -- except on the scenarios whose
+        // peak heap depends on GC timing, which carry a wider band (heapThresholdFor). An
+        // informational row (the live heap, no threshold derived yet) states its delta unbanded.
+        changeTd.style.color = row.incomplete || row.neutral
+          ? statusColor('neutral')
+          : statusColor(classifyChangeCss(row.change, scenario.heapThreshold));
+        tr.appendChild(changeTd);
+      } else {
+        tr.appendChild(elText('td', row.currentDisplay, 'num'));
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    return table;
+  }
+
+  function buildExpandSection(title, contentFn, autoOpen) {
+    const section = el('div', 'expand-section');
+    const header = el('div', 'expand-header');
+    const arrow = elText('span', '\u25B6', 'arrow' + (autoOpen ? ' open' : ''));
+    header.appendChild(arrow);
+    header.appendChild(document.createTextNode(' ' + title));
+
+    const body = el('div', 'expand-body' + (autoOpen ? ' open' : ''));
+
+    header.addEventListener('click', () => {
+      // Lazy-render content on first expand
+      if (!body.dataset.rendered) {
+        body.appendChild(contentFn());
+        body.dataset.rendered = '1';
+      }
+      body.classList.toggle('open');
+      arrow.classList.toggle('open');
+    });
+
+    // If auto-open, render immediately
+    if (autoOpen) {
+      body.appendChild(contentFn());
+      body.dataset.rendered = '1';
+    }
+
+    section.appendChild(header);
+    section.appendChild(body);
+    return section;
+  }
+
+  function buildTooltip() {
+    const tip = el('div', 'tooltip');
+    tip.id = 'tooltip';
+
+    document.addEventListener('mouseover', (e) => {
+      const target = e.target.closest('[data-tooltip]');
+      if (target) {
+        tip.textContent = target.dataset.tooltip;
+        tip.style.display = 'block';
+      }
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (tip.style.display === 'block') {
+        tip.style.left = (e.clientX + 12) + 'px';
+        tip.style.top = (e.clientY - 8) + 'px';
+      }
+    });
+
+    document.addEventListener('mouseout', (e) => {
+      if (e.target.closest('[data-tooltip]')) {
+        tip.style.display = 'none';
+      }
+    });
+
+    return tip;
+  }
+
+  // --- Helpers ---
+
+  function el(tag, cls) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  function elText(tag, text, cls) {
+    const e = el(tag, cls);
+    e.textContent = text;
+    return e;
+  }
+
+  function svgRect(x, y, w, h, fill, rx) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', x);
+    rect.setAttribute('y', y);
+    rect.setAttribute('width', w);
+    rect.setAttribute('height', h);
+    rect.setAttribute('fill', fill);
+    if (rx) rect.setAttribute('rx', rx);
+    return rect;
+  }
+
+  function svgText(x, y, text, fill, size, anchor) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const t = document.createElementNS(ns, 'text');
+    t.setAttribute('x', x);
+    t.setAttribute('y', y);
+    t.setAttribute('fill', fill);
+    t.setAttribute('font-size', size);
+    t.setAttribute('font-family', '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif');
+    if (anchor) t.setAttribute('text-anchor', anchor);
+    t.textContent = text;
+    return t;
+  }
+
+  // Mirrors fmtPct() in thresholds.mjs: a tiny negative reads "+0.0%", never "-0.0%".
+  function fmtPct(pct) {
+    if (pct == null) return '--';
+    const rounded = Number(pct.toFixed(1)) + 0;
+    return (rounded >= 0 ? '+' : '') + rounded.toFixed(1) + '%';
+  }
+
+  // Mirrors classifyChange() in thresholds.mjs. The band edge is not restated here: it comes from
+  // the serialized thresholds, so a row can never be painted red at a percentage the comment
+  // reports as within tolerance.
+  function classifyChangeCss(pct, threshold) {
+    const edge = threshold != null ? threshold : data.thresholds.timing;
+    if (pct == null) return 'neutral';
+    if (pct > edge) return 'regression';
+    if (pct > 0) return 'neutral-up';
+    if (pct < -edge) return 'improvement';
+    if (pct < 0) return 'neutral-down';
+    return 'neutral';
+  }
+
+  // Mirrors fmtCvValue() in thresholds.mjs, warning glyph and `flag` included, so the markdown comment
+  // and this report flag the same spreads: a wide baseline, never the run's own.
+  function fmtCvValue(cv, flag) {
+    if (cv == null) return 'n/a';
+    return cv.toFixed(1) + '%' + (flag !== false && cv > data.thresholds.cvWarning ? ' \u26A0\uFE0F' : '');
+  }
+
+  function statusColor(cls) {
+    const colors = {
+      'regression': '#cf222e',
+      'neutral-up': '#bf8700',
+      'improvement': '#1a7f37',
+      'neutral-down': '#0969da',
+      'neutral': '#656d76',
+    };
+    return colors[cls] || '#656d76';
+  }
+
+  // --- Init ---
+  document.body.appendChild(buildTooltip());
+  render();
+})();
+</script>
+</body>
+</html>
