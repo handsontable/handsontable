@@ -19,8 +19,8 @@ const dictionary = {
   [C.DROPDOWNMENU_ITEMS_LABEL]: 'Ações da coluna',
   [C.CONTEXTMENU_ITEMS_ROW_ABOVE]: 'Inserir linha acima',
   [C.CONTEXTMENU_ITEMS_ROW_BELOW]: 'Inserir linha abaixo',
-  [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Inserir coluna esquerda',
-  [C.CONTEXTMENU_ITEMS_INSERT_RIGHT]: 'Inserir coluna direita',
+  [C.CONTEXTMENU_ITEMS_INSERT_LEFT]: 'Inserir coluna à esquerda',
+  [C.CONTEXTMENU_ITEMS_INSERT_RIGHT]: 'Inserir coluna à direita',
   [C.CONTEXTMENU_ITEMS_REMOVE_ROW]: ['Excluir linha', 'Excluir linhas'],
   [C.CONTEXTMENU_ITEMS_REMOVE_COLUMN]: ['Excluir coluna', 'Excluir colunas'],
   [C.CONTEXTMENU_ITEMS_UNDO]: 'Desfazer',
@@ -49,7 +49,7 @@ const dictionary = {
   [C.CONTEXTMENU_ITEMS_BORDERS_RIGHT]: 'Direita',
   [C.CONTEXTMENU_ITEMS_BORDERS_BOTTOM]: 'Inferior',
   [C.CONTEXTMENU_ITEMS_BORDERS_LEFT]: 'Esquerda',
-  [C.CONTEXTMENU_ITEMS_REMOVE_BORDERS]: 'Excluir bordas(s)',
+  [C.CONTEXTMENU_ITEMS_REMOVE_BORDERS]: 'Excluir borda(s)',
 
   [C.CONTEXTMENU_ITEMS_ADD_COMMENT]: 'Incluir comentário',
   [C.CONTEXTMENU_ITEMS_EDIT_COMMENT]: 'Editar comentário',
@@ -96,7 +96,7 @@ const dictionary = {
   [C.FILTERS_CONDITIONS_GREATER_THAN]: 'Maior que',
   [C.FILTERS_CONDITIONS_GREATER_THAN_OR_EQUAL]: 'Maior ou igual a',
   [C.FILTERS_CONDITIONS_LESS_THAN]: 'Menor que',
-  [C.FILTERS_CONDITIONS_LESS_THAN_OR_EQUAL]: 'Maior ou igual a',
+  [C.FILTERS_CONDITIONS_LESS_THAN_OR_EQUAL]: 'Menor ou igual a',
   [C.FILTERS_CONDITIONS_BETWEEN]: 'Está entre',
   [C.FILTERS_CONDITIONS_NOT_BETWEEN]: 'Não está entre',
   [C.FILTERS_CONDITIONS_AFTER]: 'Depois',
@@ -117,7 +117,7 @@ const dictionary = {
   [C.FILTERS_LABELS_SECOND_CONDITION]: 'Segunda condição',
 
   [C.FILTERS_BUTTONS_SELECT_ALL]: 'Selecionar tudo',
-  [C.FILTERS_BUTTONS_CLEAR]: 'Deselecionar tudo',
+  [C.FILTERS_BUTTONS_CLEAR]: 'Desmarcar tudo',
   [C.FILTERS_BUTTONS_OK]: 'OK',
   [C.FILTERS_BUTTONS_CANCEL]: 'Cancelar',
 
