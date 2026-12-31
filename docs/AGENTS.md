@@ -1315,13 +1315,23 @@ Starlight sets `scroll-padding-top` on `<html>` (the header height plus 1.5rem),
 
 A new fixed or sticky panel that scrolls and starts under the header gets the same rule. `tests/keyboardFocusVisibility.spec.ts` pins the table of contents case and the code block copy button, which shows on `:focus-visible` as well as on hover (WCAG 2.4.7).
 
-## 2.26 The social preview image is set in one module
+## 2.26 Every page has its own social preview image
 
-Starlight emits `og:title`, `og:description`, and `twitter:card=summary_large_image`, but no image, so link previews on LinkedIn, Slack, and X show a blank card unless the site adds one. The VuePress-to-Starlight migration (#12195) dropped it with no failing check. `src/lib/social-image.mjs` now owns it: `SOCIAL_IMAGE` names the file in `public/` (`handsontable-docs-cover.png`), its absolute URL, its size, and its alt text, and `socialImageHead()` returns the `og:image*` and `twitter:image*` entries that `astro.config.mjs` spreads into the Starlight `head`.
+Starlight emits `og:title`, `og:description`, and `twitter:card=summary_large_image`, but no image, so link previews on LinkedIn, Slack, and X show a blank card unless the site adds one. The VuePress-to-Starlight migration (#12195) dropped it with no failing check. Two modules own it now:
 
-- **The URL is absolute,** because crawlers don't resolve a relative `og:image`. So a pull request preview serves the production copy of the file: a new or resized image shows only after the production deploy.
-- **The size is declared by hand and checked.** `src/lib/__tests__/social-image.test.mjs` (`npm run docs:test:plugins`) reads the PNG header and fails when `width` or `height` does not match the file, and it fails when the config stops spreading `socialImageHead()`. Replace the image with another PNG of about 1.91:1 to 2:1 and update both numbers in `SOCIAL_IMAGE`.
-- **Every page gets the same image.** A page-specific image needs a frontmatter `head` entry, which Starlight merges over the config's.
+- **`src/lib/social-image.mjs` sets the tags.** `socialImageHead()` returns the entries of the cover (`public/handsontable-docs-cover.png`, "Read the docs"), which `astro.config.mjs` spreads into the Starlight `head` of the whole site. `withSocialCard()`, called by the content loader, adds the page's own entries, which replace the cover's. The landing pages and the 404 page keep the cover. A page that sets an `og:image` in its own frontmatter `head` gets no card. Set all six entries of `imageHead()` there: any you leave out keep the cover's value, so X would still show the cover.
+- **`src/lib/social-card.mjs` draws the cards.** On `astro:build:done` it writes one JPEG per page to `dist/social/<slug>.jpg`: the cover's design with the frontmatter `title` as the headline and the last word in the selection box. The four frameworks share it. The dev server draws none.
+
+What to know before you change it:
+
+- **A title that does not fit gets the cover, with a build warning.** The font size steps down until the title fits its line cap (`SIZES`), so a normal title needs nothing. Look for `[social-cards]` in the build log, or for the warning on the run page.
+- **The brand fonts are downloaded from `handsontable.com/fonts` at build time,** because this repository is public. Never commit them. When the download fails three times, every page gets the cover, and the build passes. The cards are part of the version's image, so rebuild that image to repair it: a `deploy-only` run does not. A page that shows the cover this way keeps the alt text with its own title, because the tags are written before the cards are drawn. If the website moves its font files, update `FONT_URLS`.
+- **The title is drawn as glyph outlines** (`fontkitten`), because `sharp` resolves SVG text through the machine's fonts and ignores a font file on macOS. `fontkitten` has no kerning.
+- **To change the design, replace two files together:** the cover in `public/`, and `src/assets/social-card-background.png`, which is the cover without its headline. The source is the "Docs ogg" frame of the "Branding-2026" Figma file; hide the headline layer to export the background. Then check `COLUMN`, `BOX`, and `SIZES`.
+- **The size is declared by hand and checked.** The tests (`npm run docs:test:plugins`) read both files and fail when `SOCIAL_IMAGE` does not match them. Keep a ratio of about 1.91:1 to 2:1.
+- **A page's entries are always the full group, `og:image` first.** Starlight appends page entries after the config's, and Open Graph reads a size as part of the `og:image` above it, so a partial group would leave the size tags on their own.
+- **The URL is absolute,** because crawlers don't resolve a relative `og:image`, and a build always writes the production address. `docs-staging.yml` runs `deploy/pointSocialImagesAtDeploy.mjs` on the copy it deploys, so the tags of a pull request preview, of develop staging, and of RC staging point at that deploy, and a preview link shared on Slack shows its card.
+- **A frozen version uses its own cards.** `deploy/rewriteVersionedPaths.mjs` adds the version to the card URLs, so a page that a later release renames or drops keeps its image.
 
 This is tooling, not content, so the docs sync does not port it to `prod-docs/*`: it reaches the live site at the next prod-docs cut or through a hand cherry-pick.
 

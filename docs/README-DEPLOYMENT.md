@@ -102,7 +102,7 @@ The deploy assembles the multi-version site (current plus previous versions, pul
 
 During assembly, four scripts post-process the frozen previous-version builds (which are never rebuilt):
 
-- `rewriteVersionedPaths.mjs` prefixes root-relative links in Astro builds (>= 17.1) with their version segment, including the `/docs/` base inside Vite's `_astro/preload-helper.*.js`.
+- `rewriteVersionedPaths.mjs` prefixes root-relative links in Astro builds (>= 17.1) with their version segment, including the `/docs/` base inside Vite's `_astro/preload-helper.*.js`. It also points the social card URLs in the `og:image` and `twitter:image` tags at the version's own `/docs/<version>/social/` copies.
 - `injectBannerTopCss.mjs` injects a CSS override into legacy VuePress builds, so the "newer version available" banner renders at the top of the page instead of the bottom (PRO-1303).
 - `stripCanonicalLinks.mjs` removes the canonical link from every previous version (see [Older versions stay out of search results](#older-versions-stay-out-of-search-results)).
 - `injectOldDocsNotice.mjs` gives every previous version the old-docs banner and popup of the current docs, and installs their script and stylesheet once under `/docs/_old-docs-notice/` with a content hash in the file names. The hash guards against edge and browser caching: a new Pages deployment does not keep the old hashed files, so a stale cached page requests files that now answer 404, and shows no notice or an unstyled one until the page is reloaded. It runs after `rewriteVersionedPaths.mjs` and `stripCanonicalLinks.mjs`.

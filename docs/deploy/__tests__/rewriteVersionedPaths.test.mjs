@@ -51,6 +51,21 @@ test('leaves fully-qualified URLs untouched, even ones containing "/docs/"', asy
   });
 });
 
+test('points the social card of a frozen page at the copy of its own version', async () => {
+  const card = version => ['property="og:image"', 'name="twitter:image"']
+    .map(key => `<meta ${key} content="https://handsontable.com/docs/${version}social/api/filters.jpg"/>`)
+    .join('');
+  const cover = '<meta property="og:image" content="https://handsontable.com/docs/handsontable-docs-cover.png"/>';
+
+  await withFixtureDir({ 'index.html': card('') + cover }, async (dir) => {
+    assert.equal(await rewriteVersionedPaths(dir, '20.0'), 1);
+    assert.equal(await readFile(join(dir, 'index.html'), 'utf-8'), card('20.0/') + cover);
+
+    // A second run finds nothing left to rewrite.
+    assert.equal(await rewriteVersionedPaths(dir, '20.0'), 0);
+  });
+});
+
 test('is idempotent: does not double-prefix already-versioned paths', async () => {
   const alreadyPrefixed = '<a href="/docs/17.1/react-data-grid/installation/">React</a>';
 
