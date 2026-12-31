@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-31T08:50:16.188Z",
+  "generatedAt": "2026-12-31T14:44:21.408Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 259,
+    "tests": 251,
     "needsTicket": 52,
     "quarantined": 1,
-    "entries": 1766
+    "entries": 1725
   },
   "rows": [
     {
@@ -1751,39 +1751,6 @@
       "needsTicket": true
     },
     {
-      "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "tier": "playwright",
-      "file": "e2e/side-layout-slots.spec.ts",
-      "line": 493,
-      "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
-      "count7": 0,
-      "count30": 13,
-      "countAll": 21,
-      "runs30": 10,
-      "flakyRuns30": 10,
-      "branches30": 9,
-      "nightlyRuns30": 0,
-      "openBranches30": 9,
-      "legs": [
-        "e2e-webkit"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-12-10T07:25:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48487763790",
-        "branch": "feature/DEV-4267_SD-A14-Handoff-package",
-        "leg": "e2e-webkit",
-        "status": "flaky",
-        "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-        "source": "ci"
-      },
-      "needsTicket": true
-    },
-    {
       "key": "playwright|e2e/walkontable/rows-past-max-element-height-scrollbar.spec.ts|rows past the maximum element height, over a horizontal scrollbar › a row removed elsewhere leaves the last row whole above the scrollbar",
       "tier": "playwright",
       "file": "e2e/walkontable/rows-past-max-element-height-scrollbar.spec.ts",
@@ -1814,6 +1781,39 @@
         "leg": "e2e-classic",
         "status": "failed",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
+        "source": "ci"
+      },
+      "needsTicket": true
+    },
+    {
+      "key": "playwright|e2e/side-layout-slots.spec.ts|side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
+      "tier": "playwright",
+      "file": "e2e/side-layout-slots.spec.ts",
+      "line": 493,
+      "title": "side layout slots › when the window owns horizontal scrolling › docks the end panel after the table's last column, reachable by scrolling the page",
+      "count7": 0,
+      "count30": 12,
+      "countAll": 21,
+      "runs30": 9,
+      "flakyRuns30": 9,
+      "branches30": 8,
+      "nightlyRuns30": 0,
+      "openBranches30": 8,
+      "legs": [
+        "e2e-webkit"
+      ],
+      "statuses": [
+        "flaky"
+      ],
+      "isolation": [],
+      "quarantine": null,
+      "lastSeen": {
+        "seenAt": "2026-12-10T07:25:04Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/48487763790",
+        "branch": "feature/DEV-4267_SD-A14-Handoff-package",
+        "leg": "e2e-webkit",
+        "status": "flaky",
+        "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
         "source": "ci"
       },
       "needsTicket": true
@@ -3353,13 +3353,13 @@
       "line": null,
       "title": "Pagination keyboard shortcut \"Shift\" + \"Tab\" cooperation with Dialog plugin should move the focus through the grid component (dialog is opened and pagination UI is detached)",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -3388,13 +3388,13 @@
       "line": null,
       "title": "Pagination keyboard shortcut \"Tab\" cooperation with Dialog plugin should move the focus through the grid component (dialog is opened and pagination UI is detached)",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "UMD (theme: main)"
       ],
@@ -3423,13 +3423,13 @@
       "line": 231,
       "title": "dialog Tab containment › a native Tab that would leave the dialog past a button the engine skips is put back inside",
       "count7": 0,
-      "count30": 1,
+      "count30": 0,
       "countAll": 1,
-      "runs30": 1,
+      "runs30": 0,
       "flakyRuns30": 0,
-      "branches30": 1,
+      "branches30": 0,
       "nightlyRuns30": 0,
-      "openBranches30": 1,
+      "openBranches30": 0,
       "legs": [
         "e2e-webkit"
       ],
@@ -8648,7 +8648,7 @@
       "title": "maxLength › list editors that share the text editor input › caps typing in a dropdown cell and marks a long option picked from it as invalid",
       "count7": 0,
       "count30": 0,
-      "countAll": 4,
+      "countAll": 3,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
@@ -8715,14 +8715,13 @@
       "title": "walkontable inline-end overlay (ltr) › follows the vertical scroll of the grid row by row",
       "count7": 0,
       "count30": 0,
-      "countAll": 3,
+      "countAll": 1,
       "runs30": 0,
       "flakyRuns30": 0,
       "branches30": 0,
       "nightlyRuns30": 0,
       "openBranches30": 0,
       "legs": [
-        "e2e-classic",
         "e2e-main"
       ],
       "statuses": [
@@ -8737,312 +8736,6 @@
         "leg": "e2e-main",
         "status": "flaky",
         "error": "Error: expect(locator).toBeVisible() failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/__tests__/settings/tableClassName.spec.js|settings tableClassName should add class name every table element inside handsontable wrapper element (as array, with overlays)",
-      "tier": "jasmine",
-      "file": "handsontable/src/__tests__/settings/tableClassName.spec.js",
-      "line": null,
-      "title": "settings tableClassName should add class name every table element inside handsontable wrapper element (as array, with overlays)",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (6 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-02T13:51:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/37010304762",
-        "branch": "feature/HOT-14987_fixedColumnsEnd",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected 9 to equal 6.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/__tests__/settings/tableClassName.spec.js|settings tableClassName should add class name every table element inside handsontable wrapper element (as array, without overlays)",
-      "tier": "jasmine",
-      "file": "handsontable/src/__tests__/settings/tableClassName.spec.js",
-      "line": null,
-      "title": "settings tableClassName should add class name every table element inside handsontable wrapper element (as array, without overlays)",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (6 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-02T13:51:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/37010304762",
-        "branch": "feature/HOT-14987_fixedColumnsEnd",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected 9 to equal 6.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/__tests__/settings/tableClassName.spec.js|settings tableClassName should add class name every table element inside handsontable wrapper element (as string with spaces, with overlays)",
-      "tier": "jasmine",
-      "file": "handsontable/src/__tests__/settings/tableClassName.spec.js",
-      "line": null,
-      "title": "settings tableClassName should add class name every table element inside handsontable wrapper element (as string with spaces, with overlays)",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (6 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-02T13:51:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/37010304762",
-        "branch": "feature/HOT-14987_fixedColumnsEnd",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected 9 to equal 6.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/__tests__/settings/tableClassName.spec.js|settings tableClassName should add class name every table element inside handsontable wrapper element (as string with spaces, without overlays)",
-      "tier": "jasmine",
-      "file": "handsontable/src/__tests__/settings/tableClassName.spec.js",
-      "line": null,
-      "title": "settings tableClassName should add class name every table element inside handsontable wrapper element (as string with spaces, without overlays)",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (6 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-02T13:51:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/37010304762",
-        "branch": "feature/HOT-14987_fixedColumnsEnd",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected 9 to equal 6.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/__tests__/settings/tableClassName.spec.js|settings tableClassName should add class name every table element inside handsontable wrapper element (as string, with overlays)",
-      "tier": "jasmine",
-      "file": "handsontable/src/__tests__/settings/tableClassName.spec.js",
-      "line": null,
-      "title": "settings tableClassName should add class name every table element inside handsontable wrapper element (as string, with overlays)",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (6 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-02T13:51:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/37010304762",
-        "branch": "feature/HOT-14987_fixedColumnsEnd",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected 9 to equal 6.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "jasmine|handsontable/src/__tests__/settings/tableClassName.spec.js|settings tableClassName should add class name every table element inside handsontable wrapper element (as string, without overlays)",
-      "tier": "jasmine",
-      "file": "handsontable/src/__tests__/settings/tableClassName.spec.js",
-      "line": null,
-      "title": "settings tableClassName should add class name every table element inside handsontable wrapper element (as string, without overlays)",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 6,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "UMD (theme: classic)",
-        "UMD (theme: horizon)",
-        "UMD (theme: main)",
-        "UMD.min (theme: classic)",
-        "UMD.min (theme: horizon)",
-        "UMD.min (theme: main)"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [
-        "fails alone (6 failed)"
-      ],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-02T13:51:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/37010304762",
-        "branch": "feature/HOT-14987_fixedColumnsEnd",
-        "leg": "UMD (theme: classic)",
-        "status": "failed",
-        "error": "Expected 9 to equal 6.",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/walkontable/inline-end-overlay.spec.ts|walkontable inline-end overlay (rtl) › follows the vertical scroll of the grid row by row",
-      "tier": "playwright",
-      "file": "e2e/walkontable/inline-end-overlay.spec.ts",
-      "line": 74,
-      "title": "walkontable inline-end overlay (rtl) › follows the vertical scroll of the grid row by row",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 1,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-02T13:51:04Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/37010304762",
-        "branch": "feature/HOT-14987_fixedColumnsEnd",
-        "leg": "e2e-main",
-        "status": "flaky",
-        "error": "Error: expect(locator).toBeVisible() failed",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "visual|visual-tests/tests/cross-browser/columns-filter.spec.ts|columns-filter-2",
-      "tier": "visual",
-      "file": "visual-tests/tests/cross-browser/columns-filter.spec.ts",
-      "line": null,
-      "title": "columns-filter-2",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 1,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "cross-browser/webkit"
-      ],
-      "statuses": [
-        "failed"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-02T10:19:49Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/36884849426",
-        "branch": "feature/DEV-3219_React-examples-CRA-to-Vite",
-        "leg": "cross-browser/webkit",
-        "status": "failed",
-        "error": "differs from base/develop (full tier); render sha256 4fc6d0de5bac",
         "source": "ci"
       },
       "needsTicket": false
