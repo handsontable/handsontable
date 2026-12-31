@@ -1,7 +1,7 @@
 import { BasePlugin } from '../base';
 import { Hooks } from '../../core/hooks';
 import { arrayReduce } from '../../helpers/array';
-import { addClass, removeClass, offset, getTrimmingContainer } from '../../helpers/dom/element';
+import { addClass, removeClass, offset, getTrimmingContainer, isElementNode } from '../../helpers/dom/element';
 import { isImmediatePropagationStopped, isPastPointerDragTolerance } from '../../helpers/dom/event';
 import { rangeEach } from '../../helpers/number';
 import BacklightUI from './ui/backlight';
@@ -537,7 +537,7 @@ export class ManualRowMove extends BasePlugin {
     const rootElementOffset = offset(rootElement);
     const trimmingContainer = getTrimmingContainer(rootElement);
     const tableScroll = wtTable.holder.scrollTop;
-    const trimmingContainerScroll = trimmingContainer instanceof HTMLElement
+    const trimmingContainerScroll = isElementNode(trimmingContainer)
       ? trimmingContainer.scrollTop : 0;
 
     const pixelsAbove = rootElementOffset.top - trimmingContainerScroll;

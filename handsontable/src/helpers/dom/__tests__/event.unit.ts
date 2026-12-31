@@ -4,7 +4,9 @@ import {
   getTouchPointById,
   hasPointerTraveled,
   hasTouchList,
+  isEvent,
   isLeftClick,
+  isMouseEvent,
   isPastPointerDragTolerance,
   isRightClick,
   isTouchEvent,
@@ -207,6 +209,41 @@ describe('DomEvent helper', () => {
     it('should return true for a distance past the tolerance on either axis', () => {
       expect(isPastPointerDragTolerance(4, 0)).toBe(true);
       expect(isPastPointerDragTolerance(0, -4)).toBe(true);
+    });
+  });
+
+  describe('isEvent and isMouseEvent', () => {
+    it('should accept the events of an iframe, whose constructors are not the ones of the page', () => {
+      const frame = document.createElement('iframe');
+
+      document.body.appendChild(frame);
+
+      const frameWindow = frame.contentWindow as Window & typeof globalThis;
+      const mouseEvent = new frameWindow.MouseEvent('mousedown');
+      const keyboardEvent = new frameWindow.KeyboardEvent('keydown');
+
+      expect(mouseEvent instanceof MouseEvent).toBe(false);
+      expect([isEvent(mouseEvent), isMouseEvent(mouseEvent)]).toEqual([true, true]);
+      expect([isEvent(keyboardEvent), isMouseEvent(keyboardEvent)]).toEqual([true, false]);
+
+      frame.remove();
+    });
+
+    it('should tell a mouse event from the other events of the page', () => {
+      expect([isEvent(new MouseEvent('click')), isMouseEvent(new MouseEvent('click'))]).toEqual([true, true]);
+      expect(isMouseEvent(new WheelEvent('wheel'))).toBe(true);
+      expect([isEvent(new KeyboardEvent('keydown')), isMouseEvent(new KeyboardEvent('keydown'))])
+        .toEqual([true, false]);
+      expect([isEvent(new TouchEvent('touchstart')), isMouseEvent(new TouchEvent('touchstart'))])
+        .toEqual([true, false]);
+    });
+
+    it('should reject the positions a menu opens at and empty values', () => {
+      const position = { top: 1, left: 2, width: 3, height: 4 };
+
+      [position, { ...position, button: 0 }, null, undefined, 'click'].forEach((value) => {
+        expect([isEvent(value), isMouseEvent(value)]).toEqual([false, false]);
+      });
     });
   });
 });

@@ -954,11 +954,11 @@ export class CopyPaste extends BasePlugin {
    * @returns {boolean}
    */
   #isTypingIntoFormControl() {
-    const { HTMLTextAreaElement, HTMLInputElement, HTMLSelectElement } = this.hot.rootWindow;
+    const { rootWindow } = this.hot;
     const activeElement = getDeepActiveElement(this.hot.rootDocument);
-    const isEntryControl = activeElement instanceof HTMLTextAreaElement ||
-      activeElement instanceof HTMLSelectElement ||
-      (activeElement instanceof HTMLInputElement && !NON_TEXT_INPUT_TYPES.has(activeElement.type));
+    const isEntryControl = activeElement instanceof rootWindow.HTMLTextAreaElement ||
+      activeElement instanceof rootWindow.HTMLSelectElement ||
+      (activeElement instanceof rootWindow.HTMLInputElement && !NON_TEXT_INPUT_TYPES.has(activeElement.type));
 
     return isEntryControl && activeElement.closest('.ht_editor_hidden') === null;
   }

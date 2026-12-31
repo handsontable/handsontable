@@ -8,6 +8,7 @@ import {
   hasClass,
   isChildOf,
   getParent,
+  isElementNode,
   isHTMLElement,
   isHTMLInputElement,
 } from '../../../helpers/dom/element';
@@ -546,7 +547,7 @@ class Event {
     if (!lastCoords || lastCoords.row !== coords.row || lastCoords.col !== coords.col) {
       const TD = this.#deps.wtTable.getCell(coords);
 
-      if (TD instanceof HTMLElement) {
+      if (isElementNode(TD)) {
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         this.#mouseOverOutsideLastCoords = { row: coords.row, col: coords.col };
         this.callListener('onCellMouseOverOutside', event, coords, TD);

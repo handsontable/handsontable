@@ -34,10 +34,12 @@ import {
   innerWidth,
   isChildOf,
   isDetached,
+  isElementNode,
   isHTMLElement,
   isInput,
   isOutsideInput,
   isVisible,
+  isWindow,
   matchesCSSRules,
   offset,
   outerHeight,
@@ -57,9 +59,11 @@ import {
   getFirstChangedTouch,
   getTouchPointById,
   hasTouchList,
+  isEvent,
   isImmediatePropagationStopped,
   isLeftClick,
   isRightClick,
+  isMouseEvent,
   isTouchEvent,
   offsetRelativeTo,
   stopImmediatePropagation,
@@ -157,3 +161,8 @@ setOverlayPosition(domElement, 0, 0);
 selectElementIfAllowed(domElement);
 stopImmediatePropagation(domEvent);
 isHTMLElement(domElement);
+
+const isElement: boolean = isElementNode(domElement);
+const isWindowObject: boolean = isWindow(window);
+const isDomEvent: boolean = isEvent(domEvent);
+const isMouse: boolean = isMouseEvent(domEvent);

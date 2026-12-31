@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed mouse, touch, and keyboard interactions, and the `scrollViewportTo()` and `contextMenu.open()` methods, for a grid that the parent page builds inside an iframe.",
+  "type": "fixed",
+  "issueOrPR": 14721,
+  "breaking": false,
+  "framework": "none"
+}

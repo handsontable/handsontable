@@ -1,4 +1,5 @@
 import { isSafari } from '../../../../../helpers/browser';
+import { isMouseEvent } from '../../../../../helpers/dom/event';
 import type { EngineContext } from '../../wire';
 import type { default as Overlays } from '../overlays';
 import type { Overlay } from '../regions/_base';
@@ -104,7 +105,7 @@ export class StickyScrollStrategy {
     const { eventManager, rootDocument } = this.#deps;
 
     eventManager.addEventListener(rootDocument, 'mousedown', (event) => {
-      if (event instanceof MouseEvent) {
+      if (isMouseEvent(event)) {
         this.#mouseDown = this.#isScrollbarTarget(event);
       }
     });

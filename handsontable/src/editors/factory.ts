@@ -1,4 +1,5 @@
 import { BaseEditor } from './baseEditor/baseEditor';
+import { isElementNode } from '../helpers/dom/element';
 import EventManager from '../eventManager';
 import { throwWithCause } from '../helpers/errors';
 import type { CellProperties, CellValue } from '../settings';
@@ -176,7 +177,7 @@ export const editorFactory = <TProperties, TMethods = Record<string, unknown>>(
         afterInit(editor);
       }
 
-      if (editor.preventCloseElement && editor.preventCloseElement instanceof HTMLElement) {
+      if (isElementNode(editor.preventCloseElement)) {
         editor.eventManager = new EventManager(editor.hot);
         editor.eventManager.addEventListener(editor.preventCloseElement, 'mousedown', (event: Event) => {
           event.stopPropagation();

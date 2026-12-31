@@ -1,6 +1,7 @@
 import type { HotInstance } from '../../core/types';
 import type { Context } from '../../shortcuts/context';
 import { armPick, type ArmedPick } from '../../utils/armedPick';
+import { isElementNode } from '../../helpers/dom/element';
 import { announce } from '../../utils/a11yAnnouncer';
 import * as C from '../../i18n/constants';
 import type CommentEditor from './commentEditor';
@@ -219,7 +220,7 @@ export class CommentResize {
     this.#pick = armPick({
       doc: this.#hot.rootDocument,
       root: this.#hot.rootElement,
-      isAnchor: target => target instanceof Node && input.contains(target),
+      isAnchor: target => isElementNode(target) && input.contains(target),
       onPick: event => this.#applyPickedSize(event),
       onEnd: (reason) => {
         this.#pick = null;

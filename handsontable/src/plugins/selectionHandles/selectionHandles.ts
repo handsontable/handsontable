@@ -1,6 +1,6 @@
 import type CellCoords from '../../3rdparty/walkontable/src/cell/coords';
 import { BasePlugin } from '../base';
-import { addClass, removeClass } from '../../helpers/dom/element';
+import { addClass, removeClass, isElementNode } from '../../helpers/dom/element';
 import { getCellCoordsFromMousePosition } from '../../helpers/dom/cellCoords';
 import { armPick, type ArmedPick } from '../../utils/armedPick';
 import { announce } from '../../utils/a11yAnnouncer';
@@ -297,7 +297,7 @@ export class SelectionHandles extends BasePlugin {
       doc: this.hot.rootDocument,
       root,
       // a press on any handle is left to the handle: it ends the pick, and on another handle it starts that one
-      isAnchor: target => target instanceof Element && target.closest('.wtSelectionHandle') !== null,
+      isAnchor: target => isElementNode(target) && target.closest('.wtSelectionHandle') !== null,
       onPick: (event) => {
         const range = this.hot.selection.getSelectedRange().peekByIndex(session.layer);
         const start = range?.getTopStartCorner();

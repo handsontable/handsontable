@@ -1,5 +1,5 @@
 import type { WalkontableInstance } from './3rdparty/walkontable/src/types';
-import { innerHeight, outerHeight } from './helpers/dom/element';
+import { innerHeight, outerHeight, isHTMLTableCellElement } from './helpers/dom/element';
 
 /**
  * A measurement-only ("shadow") probe of the rendered grid.
@@ -178,7 +178,7 @@ export class RenderSizeProbe {
         // trip loses the cell's own borders. It loses exactly one pixel since DEV-2786, where the
         // header gained a permanent `border-bottom` - which left the master's content-driven header
         // row a pixel taller than the height written to the frozen overlays' corner cell.
-        if (cell instanceof HTMLTableCellElement && cell.rowSpan <= 1) {
+        if (isHTMLTableCellElement(cell) && cell.rowSpan <= 1) {
           const cellHeight = outerHeight(cell);
 
           if (maxHeight === undefined || cellHeight > maxHeight) {

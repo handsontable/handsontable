@@ -51,12 +51,35 @@ export function isMiddleClick(event: Event): boolean {
 }
 
 /**
+ * Check if the value is a DOM event, from any realm. Every frame has its own `Event` constructor, so
+ * `instanceof Event` misses an event of a grid in an iframe.
+ *
+ * @param {*} value The value to check.
+ * @returns {boolean}
+ */
+export function isEvent(value: unknown): value is Event {
+  return typeof value === 'object' && value !== null &&
+    'preventDefault' in value && typeof value.preventDefault === 'function';
+}
+
+/**
+ * Check if the value is a mouse event (a pointer, wheel or drag event is one too), from any realm.
+ *
+ * @param {*} value The value to check.
+ * @returns {boolean}
+ */
+export function isMouseEvent(value: unknown): value is MouseEvent {
+  return isEvent(value) && 'button' in value && typeof value.button === 'number';
+}
+
+/**
  * Check if the provided event is a touch event.
  *
  * @param {Event} event The event object.
  * @returns {boolean}
  */
 export function isTouchEvent(event: Event): boolean {
+  // eslint-disable-next-line no-restricted-syntax -- the documented same-frame check, see `hasTouchList()`
   return typeof TouchEvent !== 'undefined' && event instanceof TouchEvent;
 }
 

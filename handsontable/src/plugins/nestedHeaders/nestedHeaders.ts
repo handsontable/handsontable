@@ -7,7 +7,7 @@ import {
 import { A11Y_GRIDCELL } from '../../helpers/a11y';
 import { isNumeric, clamp } from '../../helpers/number';
 import { toSingleLine } from '../../helpers/templateLiteralTag';
-import { isLeftClick, isRightClick, isTouchEvent } from '../../helpers/dom/event';
+import { hasTouchList, isLeftClick, isRightClick } from '../../helpers/dom/event';
 import { warn } from '../../helpers/console';
 import {
   ACTIVE_HEADER_TYPE,
@@ -1487,7 +1487,7 @@ export class NestedHeaders extends BasePlugin {
         this.#getColumnsToSelectFromAnchor(anchor, headerNodeData, coords.row) :
         this.#getColumnsToSelectFromRange(currentSelection, headerNodeData, coords);
 
-    } else if (isLeftClick(event) || (isRightClick(event) && allowRightClickSelection) || isTouchEvent(event)) {
+    } else if (isLeftClick(event) || (isRightClick(event) && allowRightClickSelection) || hasTouchList(event)) {
       columnsToSelect = [columnIndex, columnIndex + origColspan - 1, coords.row];
     }
 

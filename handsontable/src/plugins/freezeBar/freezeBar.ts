@@ -1,7 +1,7 @@
 import { BasePlugin } from '../base';
 import { A11Y_LABEL } from '../../helpers/a11y';
 import * as C from '../../i18n/constants';
-import { getDeepActiveElement, getTrimmingContainer, setAttribute } from '../../helpers/dom/element';
+import { getDeepActiveElement, getTrimmingContainer, setAttribute, isElementNode } from '../../helpers/dom/element';
 import { clampFixedColumnsEnd } from '../../3rdparty/walkontable/src/settings/fixedColumnsEnd';
 import { getMaxFittingFrozenCount, MIN_SCROLLABLE_SIZE } from '../../utils/frozenAreaFit';
 import { getElementScaleFactor, normalizeVisualDelta } from '../../utils/manualResize/utils';
@@ -1201,7 +1201,7 @@ export class FreezeBar extends BasePlugin {
    */
   #startPick(edge: FreezeEdge) {
     // a press on any bar is left to the bar: it ends the pick, and on another bar it starts that one
-    const isAnchor = (target: EventTarget | null) => target instanceof Node && EDGES.some(
+    const isAnchor = (target: EventTarget | null) => isElementNode(target) && EDGES.some(
       other => [this.#bars[other], ...(this.#segments[other]?.values() ?? [])].some(piece => piece?.contains(target))
     );
 
@@ -1248,7 +1248,7 @@ export class FreezeBar extends BasePlugin {
    */
   #getPickedCount(edge: FreezeEdge, event: MouseEvent): number | null {
     const origin = event.composedPath?.()[0] ?? event.target;
-    const cell = origin instanceof Element ? origin.closest<HTMLElement>('td, th') : null;
+    const cell = isElementNode(origin) ? origin.closest<HTMLElement>('td, th') : null;
 
     if (!cell || !this.hot.rootElement.contains(cell)) {
       return null;

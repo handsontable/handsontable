@@ -18,6 +18,7 @@ import {
   hasClass,
   getDeepActiveElement,
   getShadowHostChain,
+  isElementNode,
   isHTMLElement,
   isInput,
   isOutsideInput,
@@ -1029,7 +1030,7 @@ class TableView {
       this.#textSelectionOverlay = null;
 
       const activeElement = getDeepActiveElement(rootDocument);
-      const activeHTMLElement = isHTMLElement(activeElement) ? activeElement : null;
+      const activeHTMLElement = isElementNode(activeElement) ? activeElement : null;
       // Both resolved once and handed to the verdicts below. Each is needed twice, and this
       // listener runs for every `mouseup` on the document: the surface test walks the focused
       // element's ancestors up to the open editor's `preventCloseElement`, and the roots are an
@@ -1061,7 +1062,7 @@ class TableView {
           isFocusLostToOutside && selection.isSelected() &&
           !this.#isPathWithinGrid(eventPath) && !isRightClick(event)) {
         const clickTarget = eventPath.length > 0 ? eventPath[0] : event.target;
-        const clickTargetElement = isHTMLElement(clickTarget) ? clickTarget : activeHTMLElement;
+        const clickTargetElement = isElementNode(clickTarget) ? clickTarget : activeHTMLElement;
         const outsideClickDeselects = typeof this.settings.outsideClickDeselects === 'function' ?
           this.settings.outsideClickDeselects(clickTargetElement) :
           this.settings.outsideClickDeselects;
@@ -2863,7 +2864,7 @@ class TableView {
   #getActiveEditorSurface(): HTMLElement | null {
     const editor = this.hot.getActiveEditor();
 
-    if (!editor?.isOpened() || !isHTMLElement(editor.preventCloseElement)) {
+    if (!editor?.isOpened() || !isElementNode(editor.preventCloseElement)) {
       return null;
     }
 

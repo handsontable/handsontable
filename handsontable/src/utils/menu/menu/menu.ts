@@ -38,7 +38,7 @@ import {
   outerHeight,
   removeClass,
 } from '../../../helpers/dom/element';
-import { hasTouchList, isRightClick } from '../../../helpers/dom/event';
+import { hasTouchList, isRightClick, isEvent } from '../../../helpers/dom/event';
 import { debounce } from '../../../helpers/function';
 import { isDefined } from '../../../helpers/mixed';
 import { mixin } from '../../../helpers/object';
@@ -1561,7 +1561,7 @@ export class Menu {
     const currentRect = anchorRectProvider?.() ?? null;
     let point: { top: unknown; left: unknown; width: unknown; height: unknown };
 
-    if (coords instanceof Event) {
+    if (isEvent(coords)) {
       const { clientX, clientY } = coords as MouseEvent;
       const target = eventTargetEl(coords);
 

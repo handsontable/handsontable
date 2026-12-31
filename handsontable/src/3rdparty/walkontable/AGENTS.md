@@ -1550,8 +1550,8 @@ Nine rules follow.
   the holder from the window the same way, so an arrow-key scroll skipped `syncScrollPositions`
   for the whole key press and the clones kept the old band. Pinned by
   `tests/e2e/iframe-cross-realm-scroll.spec.ts`, which builds a grid in an iframe from the parent
-  page's constructor; nothing else in the suite crosses a realm, so an `instanceof` reintroduced
-  here stays green everywhere else. jsdom is a second such realm: its `window` fails
+  page's constructor. A bare `instanceof` on a DOM constructor is also a lint error
+  (`handsontable/AGENTS.md`, Lint). jsdom is a second such realm: its `window` fails
   `instanceof Window` too, which is why `getScrollTop(window)` returned `undefined` in every unit
   test and kept the window-scroll strategies' `scrollIntoView` call unreachable there — the
   `Element.prototype.scrollIntoView` stub in `test/bootstrap.js` exists because the fix made it

@@ -1,4 +1,5 @@
 import { eventTargetEl } from '../../../helpers/dom/element';
+import { isEvent } from '../../../helpers/dom/event';
 import { getViewportBox, type ViewportBox } from '../../ui/popup/placement/geometry';
 import {
   computeMenuSidePosition,
@@ -345,7 +346,7 @@ export class Positioner {
    * @returns {PlacementCursor}
    */
   #readCursor(coords: Event | DOMRect | Record<string, unknown>): PlacementCursor {
-    if (coords instanceof Event) {
+    if (isEvent(coords)) {
       const { clientY, clientX, pageY, pageX } = coords as Partial<MouseEvent>;
       const target = eventTargetEl(coords)!;
       const hasClientPoint = typeof clientX === 'number' && typeof clientY === 'number';
