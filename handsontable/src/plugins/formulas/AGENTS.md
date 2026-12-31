@@ -564,7 +564,9 @@ listener therefore asks `getTreeMoves()?.getReportedMoves()`, and `AxisSyncer#sy
 physical order, which NestedRows keeps. After an application sets another sequence (`setIndexesSequence()`), a nested
 move leaves the engine in a different order. The
 listener then writes the engine's formulas back to the source, whose rows moved as well: with the old text, the next
-reload of the sheet read another row. Pinned by `__tests__/nestedRowsMove.unit.js`.
+reload of the sheet read another row. It does so only when the engine made the moves: otherwise the engine's rows are
+not the source's, and the formulas would land on other records. Each move, so each keyboard step, pays one
+`getSheetFormulas()` scan for it. Pinned by `__tests__/nestedRowsMove.unit.js`.
 
 **`#onBeforeRemoveRow` relies on NestedRows expanding the removal list first.** NestedRows rewrites the
 `beforeRemoveRow` list by reference to cover the removed parent's whole subtree. It registers that listener

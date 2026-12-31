@@ -181,5 +181,143 @@ describe('Formulas with moves of nested rows', () => {
       hot.getPlugin('undoRedo').redo();
       expect(valueOf('b2')).toBe(100);
     });
+
+    describe('in the rows that move', () => {
+      // Every formula reads the value of its own row, so a formula written to another record shows at once.
+      const rows = () => {
+        let row = 0;
+        const record = (name, ...children) => {
+          row += 1;
+
+          return { name, value: row, double: `=B${row}*2`, __children: children.map(child => child()) };
+        };
+
+        return [
+          record('A', () => record('a1'), () => record('a2'), () => record('a3')),
+          record('G', () => record('g1')),
+          record('B', () => record('b1'), () => record('b2')),
+        ];
+      };
+      const flat = (list = data) => list.flatMap(item => [item, ...flat(item.__children ?? [])]);
+      const texts = () => flat().map(({ name, double }) => `${name}:${double}`);
+      // The formula of every record names the row the record is in, and the engine agrees.
+      const expectOwnRows = () => {
+        const { engine, sheetId } = hot.getPlugin('formulas');
+
+        expect(texts()).toEqual(flat().map(({ name }, row) => `${name}:=B${row + 1}*2`));
+        expect(engine.getSheetValues(sheetId).map(([name, , double]) => `${name}:${double}`))
+          .toEqual(flat().map(({ name, value }) => `${name}:${value * 2}`));
+      };
+      const columns = [{ data: 'name' }, { data: 'value' }, { data: 'double' }];
+
+      it.each([
+        ['nothing trimmed', {}],
+        ['trimmed rows on the way', { trimRows: [4, 5] }],
+      ])('writes each formula to its own record after a drag, with %s', (_, settings) => {
+        createGrid(rows(), { columns, ...settings });
+
+        const before = texts();
+
+        drag(['a1'], rowOf('b2'));
+        expect(sourceNames().join(' ')).toBe('A a2 a3 G g1 B b1 a1 b2');
+        expectOwnRows();
+
+        hot.updateSettings({});
+        expectOwnRows();
+
+        hot.getPlugin('undoRedo').undo();
+        expect(texts()).toEqual(before);
+        expectOwnRows();
+
+        hot.getPlugin('undoRedo').redo();
+        expect(sourceNames().join(' ')).toBe('A a2 a3 G g1 B b1 a1 b2');
+        expectOwnRows();
+      });
+
+      it.each([
+        ['nothing trimmed', {}],
+        ['trimmed rows on the way', { trimRows: [4, 5] }],
+      ])('writes the first formulas back when the rows return after two steps, with %s', (_, settings) => {
+        createGrid(rows(), { columns, ...settings });
+
+        const before = texts();
+        const origin = moves().captureOrigin([rowOf('a1')]);
+
+        moves().run(() => drag(['a1'], rowOf('a3')));
+        expectOwnRows();
+        moves().run(() => drag(['a1'], rowOf('b2')));
+        expectOwnRows();
+
+        moves().restore(origin, () => drag(['a1'], 1));
+        expect(texts()).toEqual(before);
+        expectOwnRows();
+      });
+
+      describe('from the keyboard', () => {
+        const press = (key, modifiers = {}) => {
+          ['keydown', 'keyup'].forEach(type => hot.rootDocument.activeElement.dispatchEvent(new KeyboardEvent(type, {
+            key, code: key === 'g' ? 'KeyG' : key, bubbles: true, cancelable: true, ...modifiers,
+          })));
+        };
+        const startMove = (name) => {
+          hot.selectRows(rowOf(name));
+          hot.listen();
+          press('g', { ctrlKey: true, altKey: true });
+        };
+
+        it('puts the tree and the formulas back in one undo', () => {
+          createGrid(rows(), { columns });
+
+          const before = texts();
+
+          startMove('a1');
+          press('ArrowDown');
+          press('ArrowDown');
+          press('Enter');
+          expect(sourceNames().join(' ')).toBe('A a2 a3 a1 G g1 B b1 b2');
+          expectOwnRows();
+
+          hot.getPlugin('undoRedo').undo();
+          expect(texts()).toEqual(before);
+          expectOwnRows();
+          expect(hot.getPlugin('undoRedo').isUndoAvailable()).toBe(false);
+
+          hot.getPlugin('undoRedo').redo();
+          expect(sourceNames().join(' ')).toBe('A a2 a3 a1 G g1 B b1 b2');
+          expectOwnRows();
+        });
+
+        it('puts the formulas back with Escape, and an undo after it changes nothing', () => {
+          createGrid(rows(), { columns });
+
+          const before = texts();
+
+          startMove('a1');
+          press('ArrowDown');
+          press('ArrowDown');
+          expect(sourceNames().join(' ')).toBe('A a2 a3 a1 G g1 B b1 b2');
+
+          press('Escape');
+          expect(texts()).toEqual(before);
+          expectOwnRows();
+
+          // The tree records a step for the cancelled move, also without Formulas.
+          hot.getPlugin('undoRedo').undo();
+          expect(texts()).toEqual(before);
+          expectOwnRows();
+        });
+      });
+
+      it('keeps the formulas on their records after moves in a batch', () => {
+        createGrid(rows(), { columns });
+
+        hot.batch(() => {
+          drag(['a1'], rowOf('b2'));
+          drag(['b1'], rowOf('a2'));
+        });
+
+        expectOwnRows();
+      });
+    });
   });
 });

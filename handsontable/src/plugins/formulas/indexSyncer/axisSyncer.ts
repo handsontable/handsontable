@@ -711,10 +711,11 @@ class AxisSyncer {
    *
    * @param {Array<{from: number, to: number}>} moves The physical index each element leaves, and the one it takes, counted
    * once the element is out.
+   * @returns {boolean} `false` when the engine did not make the moves, now or at all.
    */
-  syncPhysicalMoves(moves: Array<{ from: number; to: number }>) {
+  syncPhysicalMoves(moves: Array<{ from: number; to: number }>): boolean {
     if (this.#adoptedWhileHeld) {
-      return;
+      return false;
     }
 
     this.#syncMovesWithSheet(moves.map(({ from, to }) => {
@@ -724,6 +725,8 @@ class AxisSyncer {
       // The engine counts the target as a line of the sheet that still holds the moved element.
       return { from: hfFrom, to: hfTo > hfFrom ? hfTo + 1 : hfTo };
     }));
+
+    return this.#indexSyncer.getSheetId() !== null;
   }
 
   /**

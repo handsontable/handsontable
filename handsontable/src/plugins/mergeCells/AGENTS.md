@@ -511,6 +511,8 @@ Three parts of `mergeCells.ts` carry this, and each has a reason that is easy to
   and fires `afterRowMove` by hand in place of ManualRowMove's own move, so `moveIndexes` never runs
   and the sequence the plan would read is the pre-move one. Nothing splits on that path today, so the plan
   is never read there; do not start depending on it without a spec for that path.
+- **`beforeRowMove` and `beforeColumnMove` can bring `false` in place of the moved indexes.** The hook runner hands an
+  earlier listener's veto on as the first argument, so check `Array.isArray()` before you read it.
 - **The split is read from the plan, never from how many fragments came back.** `#countVisualRuns` counts
   the runs through `MergedCellsCollection.detectContiguousRuns`, the same helper the split uses, so the two
   cannot disagree. Counting fragments is wrong for a merge broken into a real run plus a single cell: the
