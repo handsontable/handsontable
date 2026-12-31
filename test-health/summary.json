@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-31T04:15:33.423Z",
+  "generatedAt": "2026-12-31T08:19:41.577Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -11,7 +11,7 @@
     "tests": 259,
     "needsTicket": 52,
     "quarantined": 1,
-    "entries": 1765
+    "entries": 1766
   },
   "rows": [
     {
@@ -1387,9 +1387,9 @@
       "file": "e2e/comment-popup.spec.ts",
       "line": 804,
       "title": "Comment popup › a cell sliding under a header or a frozen band › slides under a frozen column with the selected cell (rtl)",
-      "count7": 13,
-      "count30": 17,
-      "countAll": 17,
+      "count7": 14,
+      "count30": 18,
+      "countAll": 18,
       "runs30": 15,
       "flakyRuns30": 15,
       "branches30": 5,
@@ -1407,10 +1407,10 @@
       "isolation": [],
       "quarantine": null,
       "lastSeen": {
-        "seenAt": "2026-12-31T04:14:36Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52895042612",
-        "branch": "develop",
-        "leg": "e2e-horizon",
+        "seenAt": "2026-12-31T08:18:39Z",
+        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/52746242686/attempts/2",
+        "branch": "docs/DEV-4507_Per-Page-Social-Images",
+        "leg": "e2e-classic",
         "status": "flaky",
         "error": "Error: expect(received).toEqual(expected) // deep equality",
         "source": "ci"
