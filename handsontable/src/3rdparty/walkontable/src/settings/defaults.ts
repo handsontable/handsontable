@@ -160,6 +160,8 @@ export function getDefaults(settings: SettingsPort): Record<string, unknown> {
     // Number of renderable columns for the inline end overlay (right for LTR and left for RTL document
     // mode). Read it through `Settings#getSetting`, which clamps it against `fixedColumnsStart`.
     fixedColumnsEnd: 0,
+    // SPIKE: headers held by position: sticky in the master table, with no clones.
+    stickyHeaders: false,
     // Number of renderable rows for the top overlay.
     fixedRowsTop: 0,
     // Number of renderable rows for the bottom overlay.

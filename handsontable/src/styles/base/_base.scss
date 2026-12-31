@@ -1094,6 +1094,32 @@
     }
   }
 
+  // SPIKE: clone-free headers. The master table's own header cells are shown and held by
+  // `position: sticky`. The insets take back the spreader's transform (`spreaderOffset.ts`).
+  .handsontable.htStickyPanes {
+    .ht_master table.htCore > thead,
+    .ht_master table.htCore > tbody > tr > th {
+      visibility: visible;
+    }
+
+    .ht_master table.htCore > thead > tr > th {
+      position: sticky;
+      top: var(--ht-sticky-y, 0);
+      z-index: 20;
+    }
+
+    .ht_master table.htCore > tbody > tr > th {
+      position: sticky;
+      inset-inline-start: var(--ht-sticky-x, 0);
+      z-index: 10;
+    }
+
+    .ht_master table.htCore > thead > tr > th:first-child {
+      inset-inline-start: var(--ht-sticky-x, 0);
+      z-index: 30;
+    }
+  }
+
   .ht_master,
   .ht_clone_inline_start,
   .ht_clone_inline_end,

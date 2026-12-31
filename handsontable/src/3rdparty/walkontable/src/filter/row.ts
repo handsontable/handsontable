@@ -79,6 +79,11 @@ class RowFilter {
    * @returns {number}
    */
   visibleColHeadedRowToSourceRow(index: number) {
+    // SPIKE: a header keeps its place before the band at every band offset.
+    if (index < this.countTH) {
+      return index - this.countTH;
+    }
+
     return this.renderedToSource(this.offsettedTH(index));
   }
 
@@ -87,6 +92,10 @@ class RowFilter {
    * @returns {number}
    */
   sourceRowToVisibleColHeadedRow(index: number) {
+    if (index < 0) {
+      return this.countTH + index;
+    }
+
     return this.unOffsettedTH(this.sourceToRendered(index));
   }
 }

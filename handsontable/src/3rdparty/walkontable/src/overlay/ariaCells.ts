@@ -112,6 +112,9 @@ export function getTableRowBand(tableName: string): RowBand {
  * @returns {RowBand}
  */
 export function getRowBand(layout: OverlayOwnershipLayout, row: number): RowBand {
+  if (layout.stickyHeaders) {
+    return 'middle';
+  }
   if (row < layout.fixedRowsTop) {
     return 'top';
   }
@@ -840,6 +843,7 @@ export function readAriaTreeLayout(wtSettings: AriaTreeSettings): AriaTreeLayout
     fixedColumnsStart: wtSettings.getSetting('fixedColumnsStart') as number,
     fixedColumnsEnd: wtSettings.getSetting('fixedColumnsEnd') as number,
     rowHeadersCount: (wtSettings.getSetting('rowHeaders') as unknown[]).length,
+    stickyHeaders: !!wtSettings.getSetting('stickyHeaders'),
   };
 }
 

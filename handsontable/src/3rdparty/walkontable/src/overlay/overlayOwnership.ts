@@ -25,6 +25,8 @@ export interface OverlayOwnershipLayout {
   fixedRowsBottom: number;
   fixedColumnsStart: number;
   fixedColumnsEnd: number;
+  // SPIKE: headers are sticky cells of the master table, no clone draws anything.
+  stickyHeaders?: boolean;
 }
 
 /**
@@ -43,6 +45,10 @@ export interface OverlayOwnershipLayout {
  * @returns {string} The owning clone's type (a `CLONE_*` constant), or `MASTER_TABLE`.
  */
 export function resolveOwningOverlay(layout: OverlayOwnershipLayout, row: number, column: number): string {
+  if (layout.stickyHeaders) {
+    return MASTER_TABLE;
+  }
+
   const { totalRows, totalColumns, fixedRowsTop, fixedRowsBottom, fixedColumnsStart, fixedColumnsEnd } = layout;
   const isInTopRows = row < fixedRowsTop;
   const isInStartColumns = column < fixedColumnsStart;

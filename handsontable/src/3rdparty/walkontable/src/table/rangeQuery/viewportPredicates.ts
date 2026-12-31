@@ -100,7 +100,8 @@ const viewportPredicates = {
 
     // Check the headers only in case when the first rendered row is -1 or 0.
     // This is an indication that the overlay is placed on the most top position.
-    if (row < 0 && first <= 0) {
+    // SPIKE: sticky headers stay rendered in the master at every scroll position.
+    if (row < 0 && (first <= 0 || (this.isMaster && this.wtSettings.getSetting('stickyHeaders')))) {
       return !this.isRowHeaderRendered(row);
     }
 
@@ -176,7 +177,7 @@ const viewportPredicates = {
 
     // Check the headers only in case when the first rendered column is -1 or 0.
     // This is an indication that the overlay is placed on the most left position.
-    if (column < 0 && first <= 0) {
+    if (column < 0 && (first <= 0 || (this.isMaster && this.wtSettings.getSetting('stickyHeaders')))) {
       return !this.isColumnHeaderRendered(column);
     }
 

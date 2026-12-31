@@ -98,6 +98,7 @@ export function applySpreaderTransform(spreader: HTMLElement): void {
   const record = recordFor(spreader);
 
   record.lifted = false;
+  writeStickyCompensation(spreader, record.x, record.y);
 
   if (record.x === 0 && record.y === 0) {
     spreader.style.transform = '';
@@ -109,6 +110,23 @@ export function applySpreaderTransform(spreader: HTMLElement): void {
 }
 
 /**
+ * SPIKE: a sticky cell is placed by layout, and the transform that moves the spreader is not layout.
+ * The cell's inset takes the offset back, so the cell lands on the scrollport's edge.
+ *
+ * @param {HTMLElement} spreader The spreader element.
+ * @param {number} x The horizontal offset the transform applies.
+ * @param {number} y The vertical offset the transform applies.
+ */
+function writeStickyCompensation(spreader: HTMLElement, x: number, y: number): void {
+  if (spreader.dataset.htSticky !== '1') {
+    return;
+  }
+
+  spreader.style.setProperty('--ht-sticky-x', `${-Math.abs(x)}px`);
+  spreader.style.setProperty('--ht-sticky-y', `${-y}px`);
+}
+
+/**
  * Removes the transform and marks it lifted, keeping the recorded offset so it can be re-applied.
  * While lifted, `getSpreaderOffset()` reports zero.
  *
@@ -117,4 +135,5 @@ export function applySpreaderTransform(spreader: HTMLElement): void {
 export function clearSpreaderTransform(spreader: HTMLElement): void {
   recordFor(spreader).lifted = true;
   spreader.style.transform = '';
+  writeStickyCompensation(spreader, 0, 0);
 }

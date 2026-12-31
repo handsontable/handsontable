@@ -298,6 +298,7 @@ export default class CoreAbstract {
       fixedRowsBottom: this.wtSettings.getSetting<number>('fixedRowsBottom'),
       fixedColumnsStart: this.wtSettings.getSetting<number>('fixedColumnsStart'),
       fixedColumnsEnd,
+      stickyHeaders: !!this.wtSettings.getSetting('stickyHeaders'),
     }, coords.row, coords.col);
 
     if (owner === MASTER_TABLE) {

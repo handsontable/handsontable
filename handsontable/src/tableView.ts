@@ -1855,6 +1855,20 @@ class TableView {
   }
 
   /**
+   * SPIKE: checks whether the headers are sticky cells of the master table (no clones). Only a grid
+   * with no frozen row or column qualifies for now.
+   *
+   * @returns {boolean}
+   */
+  isStickyPanesActive(): boolean {
+    const settings = this.settings as unknown as Record<string, unknown>;
+
+    return settings.stickyPanes === true &&
+      !settings.fixedRowsTop && !settings.fixedRowsBottom &&
+      !settings.fixedColumnsStart && !settings.fixedColumnsEnd;
+  }
+
+  /**
    * The function returns the number of not hidden row indexes that fit between the first and
    * last fixed row in the bottom overlay.
    *
@@ -1991,11 +2005,21 @@ class TableView {
       // Number of renderable rows for the bottom overlay.
       fixedRowsBottom: () => this.countNotHiddenFixedRowsBottom(),
       // Enable the inline start overlay when conditions are met.
+      // SPIKE: sticky headers, only for a grid with no frozen row or column.
+      stickyHeaders: () => this.isStickyPanesActive(),
       shouldRenderInlineStartOverlay: () => {
+        if (this.isStickyPanesActive()) {
+          return false;
+        }
+
         return (this.settings.fixedColumnsStart ?? 0) > 0 || walkontableConfig.rowHeaders().length > 0;
       },
       // Enable the top overlay when conditions are met.
       shouldRenderTopOverlay: () => {
+        if (this.isStickyPanesActive()) {
+          return false;
+        }
+
         return (this.settings.fixedRowsTop ?? 0) > 0 || walkontableConfig.columnHeaders().length > 0;
       },
       // Enable the bottom overlay when conditions are met.
@@ -2611,6 +2635,12 @@ class TableView {
     this.activeWt = this._wt;
 
     const spreader = this._wt.wtTable.spreader;
+
+    if (this.isStickyPanesActive()) {
+      // SPIKE
+      (spreader as HTMLElement).dataset.htSticky = '1';
+      this.hot.rootElement.classList.add('htStickyPanes');
+    }
     // We have to cache width and height after Walkontable initialization.
     const { width, height } = this.hot.rootElement.getBoundingClientRect();
 
