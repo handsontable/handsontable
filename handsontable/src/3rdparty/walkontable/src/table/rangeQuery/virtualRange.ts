@@ -191,6 +191,19 @@ const columnRangeQuery: ColumnRangeQuery = {
    * @this Table
    */
   getRenderedColumnsCount(this: Table): number {
+    const calculator = this.deps.getWtViewport().columnsRenderCalculator;
+    // SPIKE: a piecewise band holds the frozen start columns and then the virtual band.
+    const frozen = this.isMaster && this.wtSettings.getSetting('stickyHeaders')
+      ? this.wtSettings.getSetting<number>('fixedColumnsStart') : 0;
+
+    if (frozen > 0 && calculator && calculator.count > 0) {
+      const start = calculator.startColumn ?? 0;
+      const end = calculator.endColumn ?? -1;
+
+      return Math.min(frozen, this.wtSettings.getSetting<number>('totalColumns')) +
+        Math.max(0, end - Math.max(start, frozen) + 1);
+    }
+
     return this.deps.getWtViewport().columnsRenderCalculator?.count ?? 0;
   },
 

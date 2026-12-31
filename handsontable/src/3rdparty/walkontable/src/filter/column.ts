@@ -20,7 +20,11 @@ class ColumnFilter {
    * @param {number} total The total width of the table.
    * @param {number} countTH The number of rendered row headers.
    */
-  constructor(offset: number, total: number, countTH: number) {
+  // SPIKE: the number of frozen start columns rendered before the virtual band (a piecewise band).
+  frozen;
+
+  constructor(offset: number, total: number, countTH: number, frozen = 0) {
+    this.frozen = frozen;
     this.offset = offset;
     this.total = total;
     this.countTH = countTH;
@@ -47,6 +51,10 @@ class ColumnFilter {
    * @returns {number}
    */
   renderedToSource(index: number) {
+    if (this.frozen > 0) {
+      return index < this.frozen ? index : index - this.frozen + Math.max(this.offset, this.frozen);
+    }
+
     return this.offsetted(index);
   }
 
@@ -55,6 +63,10 @@ class ColumnFilter {
    * @returns {number}
    */
   sourceToRendered(index: number) {
+    if (this.frozen > 0) {
+      return index < this.frozen ? index : index - Math.max(this.offset, this.frozen) + this.frozen;
+    }
+
     return this.unOffsetted(index);
   }
 

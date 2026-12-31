@@ -1097,6 +1097,18 @@
   // SPIKE: clone-free headers. The master table's own header cells are shown and held by
   // `position: sticky`. The insets take back the spreader's transform (`spreaderOffset.ts`).
   .handsontable.htStickyPanes {
+    // The trailing filler row runs past the hider's end by the height of the rendered rows.
+    .ht_master .wtHider {
+      overflow: clip;
+    }
+
+    .ht_master table.htCore > tbody.htStickyFiller > tr > td {
+      padding: 0;
+      border: 0;
+      background: none;
+      line-height: 0;
+    }
+
     .ht_master table.htCore > thead,
     .ht_master table.htCore > tbody > tr > th {
       visibility: visible;

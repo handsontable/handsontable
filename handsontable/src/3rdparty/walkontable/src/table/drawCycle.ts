@@ -381,6 +381,23 @@ function runCloneDrawCycle(table: Table, ctx: DrawContext): void {
 }
 
 /**
+ * SPIKE: the number of frozen start columns the master renders itself, as sticky cells before the
+ * virtual band.
+ *
+ * @param {Table} table The table.
+ * @returns {number}
+ */
+export function getStickyFrozenColumns(table: Table): number {
+  if (!table.isMaster || !table.wtSettings.getSetting('stickyHeaders')) {
+    return 0;
+  }
+
+  return Math.min(
+    table.wtSettings.getSetting<number>('fixedColumnsStart'), table.wtSettings.getSetting<number>('totalColumns')
+  );
+}
+
+/**
  * Rebuilds the row/column render filters from the current first-rendered row/column. Shared by both
  * cycles and called BEFORE the master `beforeDraw` gate, because the hook (and
  * `alignOverlaysWithTrimmingContainer` before it) may read the filters for the band about to render.
@@ -396,8 +413,19 @@ function buildRenderFilters(table: Table, ctx: DrawContext): { rowFilter: RowFil
   const startColumn = Math.max(table.getFirstRenderedColumn(), 0);
   const rowFilter =
     new RowFilter(startRow, table.wtSettings.getSetting<number>('totalRows'), ctx.columnHeadersCount);
-  const columnFilter =
-    new ColumnFilter(startColumn, table.wtSettings.getSetting<number>('totalColumns'), ctx.rowHeadersCount);
+  const frozenColumns = getStickyFrozenColumns(table);
+  const columnFilter = new ColumnFilter(
+    startColumn, table.wtSettings.getSetting<number>('totalColumns'), ctx.rowHeadersCount, frozenColumns
+  );
+
+  if (table.isMaster && table.spreader) {
+    let frozenWidth = 0;
+
+    for (let column = 0; column < frozenColumns; column++) {
+      frozenWidth += table.columnUtils?.getWidth(column) ?? 0;
+    }
+    table.spreader.dataset.htFrozenWidth = `${frozenWidth}`;
+  }
 
   table.rowFilter = rowFilter;
   table.columnFilter = columnFilter;

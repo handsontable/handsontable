@@ -1863,9 +1863,20 @@ class TableView {
   isStickyPanesActive(): boolean {
     const settings = this.settings as unknown as Record<string, unknown>;
 
+    // Frozen panes are allowed only on an axis that renders everything: the band is not piecewise yet.
+    // Frozen start columns have a real piecewise band; the other sides are still proxies.
+    const frozenColumns = !!settings.fixedColumnsEnd;
+    const frozenRows = !!settings.fixedRowsTop || !!settings.fixedRowsBottom;
+
+    // SPIKE: a page-level switch turns the mode on for every grid without a frozen pane, to run the
+    // existing suites against it.
+    if ((globalThis as Record<string, unknown>).__HT_SPIKE_STICKY__ === true && settings.stickyPanes !== false) {
+      return !frozenColumns && !frozenRows;
+    }
+
     return settings.stickyPanes === true &&
-      !settings.fixedRowsTop && !settings.fixedRowsBottom &&
-      !settings.fixedColumnsStart && !settings.fixedColumnsEnd;
+      (!frozenColumns || settings.renderAllColumns === true) &&
+      (!frozenRows || settings.renderAllRows === true);
   }
 
   /**
@@ -2024,7 +2035,7 @@ class TableView {
       },
       // Enable the bottom overlay when conditions are met.
       shouldRenderBottomOverlay: () => {
-        return (this.settings.fixedRowsBottom ?? 0) > 0;
+        return !this.isStickyPanesActive() && (this.settings.fixedRowsBottom ?? 0) > 0;
       },
       minSpareRows: () => this.settings.minSpareRows,
       renderAllRows: this.settings.renderAllRows,
@@ -2638,7 +2649,8 @@ class TableView {
 
     if (this.isStickyPanesActive()) {
       // SPIKE
-      (spreader as HTMLElement).dataset.htSticky = '1';
+      (spreader as HTMLElement).dataset.htSticky =
+        `${(this.settings as unknown as Record<string, unknown>).stickyPanesLayout ?? 3}`;
       this.hot.rootElement.classList.add('htStickyPanes');
     }
     // We have to cache width and height after Walkontable initialization.

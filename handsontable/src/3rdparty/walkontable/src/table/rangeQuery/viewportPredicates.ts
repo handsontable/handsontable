@@ -181,6 +181,11 @@ const viewportPredicates = {
       return !this.isColumnHeaderRendered(column);
     }
 
+    if (column >= 0 && this.isMaster && this.wtSettings.getSetting('stickyHeaders') &&
+      column < this.wtSettings.getSetting<number>('fixedColumnsStart')) {
+      return false;
+    }
+
     return column < first;
   },
 

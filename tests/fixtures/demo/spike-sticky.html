@@ -47,12 +47,46 @@
       data,
       colHeaders: true,
       rowHeaders: true,
-      width: num('width', 700),
-      height: num('height', 400),
+      width: params.get('window') === '1' ? undefined : num('width', 700),
+      height: params.get('window') === '1' ? undefined : num('height', 400),
       fixedRowsTop: num('fixedTop', 0),
       fixedColumnsStart: num('fixedStart', 0),
       stickyPanes: params.get('sticky') === '1',
+      stickyPanesLayout: num('layout', 1),
       renderer: params.get('svg') === '1' ? svgRenderer : undefined,
+      renderAllColumns: params.get('allCols') === '1',
+      colWidths: 80,
+      renderAllRows: params.get('allRows') === '1',
+      fixedRowsBottom: num('fixedBottom', 0),
+      fixedColumnsEnd: num('fixedEnd', 0),
+      rowHeights: 29,
+      mergeCells: params.get('merge') === '1' ? [{ row: 1, col: 1, rowspan: 3, colspan: 3 }] : false,
+      afterGetColHeader(col, th) {
+        const start = this.getSettings().stickyPanes && col >= 0 && col < this.getSettings().fixedColumnsStart;
+
+        th.classList.toggle('htStickyStart', start);
+        th.style.insetInlineStart = start ? `calc(var(--ht-sx, 0px) + ${50 + (col * 80)}px)` : '';
+        th.style.zIndex = start ? '25' : '';
+      },
+      afterRenderer(td, row, col) {
+        // Spike stand-in for the engine: a frozen cell is a sticky cell of its own row.
+        const s = this.getSettings();
+        const on = s.stickyPanes;
+        const start = on && col < s.fixedColumnsStart;
+        const end = on && col >= this.countCols() - s.fixedColumnsEnd;
+        const top = on && row < s.fixedRowsTop;
+        const bottom = on && row >= this.countRows() - s.fixedRowsBottom;
+        const frozen = start || end || top || bottom;
+
+        td.style.position = frozen ? 'sticky' : '';
+        td.classList.toggle('htStickyStart', !!start);
+        td.style.insetInlineStart = start ? `calc(var(--ht-sx, 0px) + ${50 + (col * 80)}px)` : '';
+        td.style.insetInlineEnd = end ? `${(this.countCols() - 1 - col) * 80}px` : '';
+        td.style.top = top ? `${30 + (row * 29)}px` : '';
+        td.style.bottom = bottom ? `${(this.countRows() - 1 - row) * 29}px` : '';
+        td.style.zIndex = frozen ? `${5 + ((start || end) && (top || bottom) ? 3 : 0)}` : '';
+        td.style.background = frozen ? '#f4f6fb' : '';
+      },
       autoRowSize: false,
       autoColumnSize: false,
       licenseKey: window.htTestLicenseKey,

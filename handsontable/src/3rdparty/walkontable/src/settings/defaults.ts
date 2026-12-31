@@ -173,7 +173,7 @@ export function getDefaults(settings: SettingsPort): Record<string, unknown> {
     // Enable the inline end overlay when conditions are met (right for LTR and left for RTL document mode).
     // Reads the clamped `fixedColumnsEnd`, so an end band that the start band fully covers renders nothing.
     shouldRenderInlineEndOverlay: () => {
-      return settings.getSetting('fixedColumnsEnd') > 0;
+      return !settings.getSetting('stickyHeaders') && settings.getSetting('fixedColumnsEnd') > 0;
     },
     // Enable the top overlay when conditions are met.
     shouldRenderTopOverlay: () => {
