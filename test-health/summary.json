@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-31T15:29:20.713Z",
+  "generatedAt": "2027-01-01T02:14:56.007Z",
   "windows": {
     "shortDays": 7,
     "longDays": 30
@@ -8,10 +8,10 @@
   "ticketThresholdRuns": 2,
   "retentionDays": 90,
   "totals": {
-    "tests": 253,
+    "tests": 252,
     "needsTicket": 52,
     "quarantined": 1,
-    "entries": 1727
+    "entries": 1726
   },
   "rows": [
     {
@@ -8769,39 +8769,6 @@
         "leg": "e2e-horizon-min",
         "status": "flaky",
         "error": "Error: expect(received).toBeLessThanOrEqual(expected)",
-        "source": "ci"
-      },
-      "needsTicket": false
-    },
-    {
-      "key": "playwright|e2e/walkontable/inline-end-overlay.spec.ts|walkontable inline-end overlay (ltr) › follows the vertical scroll of the grid row by row",
-      "tier": "playwright",
-      "file": "e2e/walkontable/inline-end-overlay.spec.ts",
-      "line": 74,
-      "title": "walkontable inline-end overlay (ltr) › follows the vertical scroll of the grid row by row",
-      "count7": 0,
-      "count30": 0,
-      "countAll": 1,
-      "runs30": 0,
-      "flakyRuns30": 0,
-      "branches30": 0,
-      "nightlyRuns30": 0,
-      "openBranches30": 0,
-      "legs": [
-        "e2e-main"
-      ],
-      "statuses": [
-        "flaky"
-      ],
-      "isolation": [],
-      "quarantine": null,
-      "lastSeen": {
-        "seenAt": "2026-10-02T16:03:16Z",
-        "runUrl": "https://github.com/handsontable/handsontable/actions/runs/37025157828",
-        "branch": "feature/HOT-14987_fixedColumnsEnd",
-        "leg": "e2e-main",
-        "status": "flaky",
-        "error": "Error: expect(locator).toBeVisible() failed",
         "source": "ci"
       },
       "needsTicket": false
