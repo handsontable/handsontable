@@ -38,4 +38,16 @@ describe('Filters condition (`gte`)', () => {
     expect(condition(data('4'), ['45'])).toBe(false);
     expect(condition(data(4), ['9.9'])).toBe(false);
   });
+
+  it('should not match empty cells', () => {
+    ['numeric', 'text'].forEach((type) => {
+      const data = dateRowFactory({ type });
+
+      expect(condition(data(null), [0])).toBe(false);
+      expect(condition(data(undefined), [0])).toBe(false);
+      expect(condition(data(''), [0])).toBe(false);
+    });
+
+    expect(condition(dateRowFactory({ type: 'numeric' })(0), [0])).toBe(true);
+  });
 });
