@@ -545,9 +545,10 @@ The following table contains all available filter operators for each built-in da
 | intl-date                                                        | Default operators plus:<br><br>Before (exclusive -- boundary date excluded)<br>Before or equal to (boundary date included)<br>After (exclusive -- boundary date excluded)<br>After or equal to (boundary date included)<br>Is between<br>Tomorrow<br>Today<br>Yesterday                                                |
 | intl-time                                                        | Default operators plus:<br><br>Begins with<br>Ends with<br>Contains<br>Does not contain<br>Before (exclusive -- boundary time excluded)<br>Before or equal to (boundary time included)<br>After (exclusive -- boundary time excluded)<br>After or equal to (boundary time included)<br>Is between                      |
 
-On a numeric column, an empty cell doesn't count as `0`. It doesn't match **Greater than**,
-**Greater than or equal to**, **Less than**, **Less than or equal to**, or **Is between**, and it always
-matches **Is not between**. To find empty cells, use **Is empty**.
+An empty cell never matches **Greater than**, **Greater than or equal to**, **Less than**,
+**Less than or equal to**, or **Is between**, and it always matches **Is not between**. This applies to
+every column type: on a numeric column, for example, an empty cell doesn't count as `0`. To find empty
+cells, use **Is empty**.
 
 On a checkbox column, **Is checked** keeps the cells whose value matches the column's
 [`checkedTemplate`](@/api/options.md#checkedtemplate), and **Is unchecked** keeps the cells whose value
