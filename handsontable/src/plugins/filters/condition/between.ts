@@ -1,6 +1,7 @@
 import { parseToLocalDate } from '../../../helpers/dateTime';
 import * as C from '../../../i18n/constants';
 import { registerCondition } from '../conditionRegisterer';
+import { isEmpty } from '../../../helpers/mixed';
 
 export const CONDITION_NAME = 'between';
 
@@ -16,6 +17,8 @@ type DataRow = {
 };
 
 /**
+ * An empty cell never matches.
+ *
  * @param {object} dataRow The object which holds and describes the single cell value.
  * @param {Array} inputValues An array of values to compare with.
  * @param {number} inputValues."0" The minimum value of the range.
@@ -23,6 +26,10 @@ type DataRow = {
  * @returns {boolean}
  */
 export function condition(dataRow: DataRow, [from, to]: (string | number | undefined)[]) {
+  if (isEmpty(dataRow.value)) {
+    return false;
+  }
+
   let fromValue = from;
   let toValue = to;
 

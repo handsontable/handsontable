@@ -1366,6 +1366,9 @@ export class Filters extends BasePlugin {
    * | `neq` | Not equal | `[value: string\|number]`, e.g. `['John']`. On `date` and `intl-date` columns, pass an ISO 8601 date string, e.g. `['2023-01-01']`. |
    * | `unchecked` | Is unchecked, for a `checkbox` column: the value matches the cell's `uncheckedTemplate` (`false` by default), ignoring letter case. An empty cell does not match unless the template is itself empty; use `empty` for it. With a `dataProvider`, your server must handle this name | `[]` |
    *
+   * An empty cell never matches `between`, `gt`, `gte`, `lt`, or `lte`, and always matches `not_between`. To find
+   * empty cells, use `empty`.
+   *
    * Possible operations on collection of conditions:
    *  * `conjunction` - [**Conjunction**](https://en.wikipedia.org/wiki/Logical_conjunction) on conditions collection (by default), i.e. for such operation: <br/> c1 AND c2 AND c3 AND c4 ... AND cn === TRUE, where c1 ... cn are conditions.
    *  * `disjunction` - [**Disjunction**](https://en.wikipedia.org/wiki/Logical_disjunction) on conditions collection, i.e. for such operation: <br/> c1 OR c2 OR c3 OR c4 ... OR cn === TRUE, where c1, c2, c3, c4 ... cn are conditions.

@@ -99,4 +99,16 @@ describe('Filters condition (`between`)', () => {
     expect(condition(data('foo'), ['f', 'z'])).toBe(true);
     expect(condition(data('f'), ['f', 'f'])).toBe(true);
   });
+
+  it('should not match empty cells', () => {
+    ['numeric', 'text'].forEach((type) => {
+      const data = dateRowFactory({ type });
+
+      expect(condition(data(null), [-5, 5])).toBe(false);
+      expect(condition(data(undefined), [-5, 5])).toBe(false);
+      expect(condition(data(''), [-5, 5])).toBe(false);
+    });
+
+    expect(condition(dateRowFactory({ type: 'numeric' })(0), [-5, 5])).toBe(true);
+  });
 });

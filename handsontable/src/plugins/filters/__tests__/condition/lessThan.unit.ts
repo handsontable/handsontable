@@ -36,4 +36,16 @@ describe('Filters condition (`lt`)', () => {
     expect(condition(data('45'), ['4'])).toBe(false);
     expect(condition(data('9.9'), [4])).toBe(false);
   });
+
+  it('should not match empty cells', () => {
+    ['numeric', 'text'].forEach((type) => {
+      const data = dateRowFactory({ type });
+
+      expect(condition(data(null), [4])).toBe(false);
+      expect(condition(data(undefined), [4])).toBe(false);
+      expect(condition(data(''), [4])).toBe(false);
+    });
+
+    expect(condition(dateRowFactory({ type: 'numeric' })(0), [4])).toBe(true);
+  });
 });
