@@ -1,0 +1,8 @@
+{
+  "issuesOrigin": "private",
+  "title": "Fixed the number filter conditions and \"Is between\", which kept rows with empty cells. \"Is not between\" now always keeps them.",
+  "type": "fixed",
+  "issueOrPR": 14749,
+  "breaking": false,
+  "framework": "none"
+}
